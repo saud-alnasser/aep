@@ -40,22 +40,22 @@ own repositories brought to best practice.
 
 # Checks
 
-- [ ] `protocol.md` states six rules, each once with its reason, the decision-rights table and the loop, in at most 1,000 words.
-- [ ] Shipped agent-facing text has no all-caps absolutes, "you do not decide", em dashes or curly quotes.
-- [ ] Eleven skills ship in every adapter (`vision`, `effort`, `review`, `learn`, `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`), and three agents (`reviewer`, `scout`, `builder`).
-- [ ] `vision` interviews, writes the vision, maps efforts, launches one thread or session per effort (T3 Code and Claude Code playbooks), collects, and projects the vision as a parent issue with sub-issues where the tracker is on.
-- [ ] `effort` runs spec, build, verify, one review and close with no ticket files; helpers are capped at three; UI is an outcome; product documents are read by label.
-- [ ] `learn` writes version-pinned references; `aep check` flags one whose version drifted; the user-scope home holds the profile, references and an optional label set and kit, and the session hook shows the profile.
-- [ ] `aep open` creates, re-enters, recreates, adopts and resumes after an interrupted run; refuses a number in use; stamps `accepted`; stacks on the current branch with `stack: true`.
-- [ ] `aep close` refuses unticked checks, needs a reason for `--stop`, removes a worktree holding a path longer than 260 characters, and reports a merged effort; merged efforts leave the board.
-- [ ] The guard asks, never denies, before merges, publishing, releases, force pushes, pushes to the real default branch or tags, and writes outside the project, for Bash, PowerShell, Monitor and the write tools.
-- [ ] `aep usage` reports weighted tokens, active time and sub-agents from a fixture transcript, and stops cleanly on a bad option.
-- [ ] An upgrade from a 4.x tree removes the retired payload and untouched seeded references, keeps the repository's files, and reports links into retired paths; shipped wrappers send a 4.x repository to `/aep:manage`.
-- [ ] The label job moves `status:` with the pull request and sets `size:`, `type:`, the diff's flags and `breaking changes`; `/aep:labels` gives a tracker the 37 labels.
-- [ ] The repository kit ships the integration check, title lint, labeler, release, dependency updates, `@claude`, issue forms, CODEOWNERS, community files, settings and starting shape, with least privilege and one writer per label, and `install` offers every piece opt-in.
-- [ ] `specs.md` describes 5.0 in at most 8,000 words, and `node src/scripts/verify.mjs` passes.
-- [ ] Release 5.0.0 is stamped: `protocol.md`, `stamps.json`, the plugin manifest and a CHANGELOG entry with upgrade notes.
-- [ ] This repository runs 5.0: `node .aep/scripts/aep.mjs check` reports no failures.
+- [x] `protocol.md` states six rules, each once with its reason, the decision-rights table and the loop, in at most 1,000 words: 937 words; verify budgets 28/28 and payload 124/124
+- [x] Shipped agent-facing text has no all-caps absolutes, "you do not decide", em dashes or curly quotes: verify register 129/129
+- [x] Eleven skills ship in every adapter (`vision`, `effort`, `review`, `learn`, `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`), and three agents (`reviewer`, `scout`, `builder`): src/adapters/claude/skills and opencode/skills list all eleven; claude/agents holds builder, reviewer, scout; verify adapters 18/18
+- [x] `vision` interviews, writes the vision, maps efforts, launches one thread or session per effort (T3 Code and Claude Code playbooks), collects, and projects the vision as a parent issue with sub-issues where the tracker is on: skills/vision.md with vision/t3code.md and vision/claude-code.md; tracker.md "Under a vision"; verify links 123/123
+- [x] `effort` runs spec, build, verify, one review and close with no ticket files; helpers are capped at three; UI is an outcome; product documents are read by label: skills/effort.md and effort/helpers.md; this effort ran on it with one spec.md and two reviewers
+- [x] `learn` writes version-pinned references; `aep check` flags one whose version drifted; the user-scope home holds the profile, references and an optional label set and kit, and the session hook shows the profile: skills/learn.md; check.mjs reports reference drift; verify check 3/3, hooks 23/23
+- [x] `aep open` creates, re-enters, recreates, adopts and resumes after an interrupted run; refuses a number in use; stamps `accepted`; stacks on the current branch with `stack: true`: verify open 30/30 and resume 13/13
+- [x] `aep close` refuses unticked checks, needs a reason for `--stop`, removes a worktree holding a path longer than 260 characters, and reports a merged effort; merged efforts leave the board: verify close 22/22 and merged 6/6
+- [x] The guard asks, never denies, before merges, publishing, releases, force pushes, pushes to the real default branch or tags, and writes outside the project, for Bash, PowerShell, Monitor and the write tools: verify guard 69/69
+- [x] `aep usage` reports weighted tokens, active time and sub-agents from a fixture transcript, and stops cleanly on a bad option: verify usage 14/14
+- [x] An upgrade from a 4.x tree removes the retired payload and untouched seeded references, keeps the repository's files, and reports links into retired paths; shipped wrappers send a 4.x repository to `/aep:manage`: verify upgrade 34/34, against the real 4.15 distribution (d008664)
+- [x] The label job moves `status:` with the pull request and sets `size:`, `type:`, the diff's flags and `breaking changes`; `/aep:labels` gives a tracker the 37 labels: seed/automation/github.yml, kit section 96/96 (one type list, every label in labels.json); labels.json holds 37
+- [x] The repository kit ships the integration check, title lint, labeler, release, dependency updates, `@claude`, issue forms, CODEOWNERS, community files, settings and starting shape, with least privilege and one writer per label, and `install` offers every piece opt-in: src/kit/ with kit/README.md; verify kit 96/96; install.md section 3; second review fixed in 8d61921
+- [x] `specs.md` describes 5.0 in at most 8,000 words, and `node src/scripts/verify.mjs` passes: specs.md 4,145 words; verify 824 passed, 0 failed
+- [x] Release 5.0.0 is stamped: `protocol.md`, `stamps.json`, the plugin manifest and a CHANGELOG entry with upgrade notes: protocol.md version 5.0.0, stamps.json, plugin.json 5.0.0, CHANGELOG 5.0.0 with its Upgrading section
+- [x] This repository runs 5.0: `node .aep/scripts/aep.mjs check` reports no failures: aep check: 260 artifacts, 0 failures, 0 warnings; .github runs the kit, integration runs verify
 
 # Out of scope
 
@@ -90,6 +90,4 @@ own repositories brought to best practice.
 
 # Needs you
 
-- Effort `56-surface-position` was accepted under 4.x and never closed; 5.0
-  removed `position/`. Abandon it, or say otherwise.
-- Pushing the branch and opening the pull request wait for your word.
+Nothing. Effort 56 was stopped at the human's word; the push, the pull request and the merge were approved.
