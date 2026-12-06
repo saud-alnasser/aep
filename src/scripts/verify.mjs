@@ -913,8 +913,52 @@ section('guard', async () => {
     const granted = { mergeGranted: (branch) => branch === '3-auto' };
     ok(decide('Bash', { command: 'gh pr merge 3-auto --squash --delete-branch' }, ctx('feature-x', granted)).decision === null, 'a granted merge, named by branch, is not asked');
     ok(decide('Bash', { command: 'gh pr merge 3-other --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge of a branch with no grant is asked');
-    ok(decide('Bash', { command: 'gh pr merge 12 --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge named by number is asked: the grant cannot be read');
-    const { resolveContext } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    // However the merge is named, the grant of the branch behind it is what counts.
+    const asked = [];
+    const forge = {
+      mergeGranted: (branch) => branch === '3-auto',
+      prBranch: ({ forge: tool, target }) => {
+        asked.push(tool);
+        return { 12: '3-auto', 13: '3-other' }[/(\d+)$/.exec(target)?.[1]] ?? null;
+      },
+      ownRepo: (spec) => /^(https:\/\/github\.com\/)?me\/repo(\/pull\/\d+)?$/i.test(String(spec)),
+    };
+    const merge = (tool, input, branch = 'feature-x') => decide(tool, input, ctx(branch, forge)).decision;
+    const ghMerge = (command, branch) => merge('Bash', { command }, branch);
+    const T3 = 'mcp__t3-code__pull_request_merge';
+    const grantCases = [
+      [ghMerge('gh pr merge 12 --squash'), null, 'by number, resolved to a granted branch'],
+      [ghMerge('gh pr merge "#12" --squash'), null, 'by #number'],
+      [ghMerge('gh pr merge https://github.com/me/repo/pull/12'), null, 'by URL'],
+      [ghMerge('gh pr merge 13 --squash'), 'ask', 'by number, resolved to a branch with no grant'],
+      [ghMerge('gh pr merge 14 --squash'), 'ask', 'by number the forge cannot resolve'],
+      [ghMerge('gh pr merge --squash --delete-branch', '3-auto'), null, 'with no argument, on a granted branch'],
+      [ghMerge('gh pr merge --squash', 'feature-x'), 'ask', 'with no argument, on a branch with no grant'],
+      [ghMerge('gh pr merge --squash --subject "feat: x y" 3-auto'), null, 'with valued options before the branch'],
+      [ghMerge('gh pr merge 3-auto --squash -R me/repo'), null, 'with -R naming this repository'],
+      [ghMerge('gh pr merge 3-auto --squash -R other/repo'), 'ask', 'with -R naming another repository'],
+      [ghMerge('gh pr merge 3-auto --squash --repo=other/repo'), 'ask', 'with --repo= naming another repository'],
+      [ghMerge('gh pr merge 3-auto --squash --admin'), 'ask', 'with --admin, past the rules'],
+      [ghMerge('glab mr merge 12'), null, 'glab by number'],
+      [ghMerge('glab mr merge 13'), 'ask', 'glab by number, no grant'],
+      [ghMerge('glab mr merge', '3-auto'), null, 'glab with no argument, on a granted branch'],
+      [merge(T3, { expectedHeadSha: 'a' }, '3-auto'), null, 'T3 Code\'s merge tool, defaulting to a granted branch'],
+      [merge(T3, { expectedHeadSha: 'a' }), 'ask', 'T3 Code\'s merge tool on a branch with no grant'],
+      [merge(T3, { expectedHeadSha: 'a', number: 12 }), null, 'T3 Code\'s merge tool by number'],
+      [merge(T3, { expectedHeadSha: 'a', number: 12, stack: true }), 'ask', 'T3 Code\'s merge tool merging a stack'],
+      [merge(T3, { expectedHeadSha: 'a', number: 12, repository: 'other/repo' }), 'ask', 'T3 Code\'s merge tool on another repository'],
+      [merge(T3, { expectedHeadSha: 'a', repository: 'me/repo' }, '3-auto'), null, 'T3 Code\'s merge tool naming this repository'],
+      [merge('mcp__github__merge_pull_request', { owner: 'me', repo: 'repo', pullNumber: 12 }), null, 'the GitHub MCP merge tool by number'],
+      [merge('mcp__github__merge_pull_request', { owner: 'other', repo: 'repo', pullNumber: 12 }), 'ask', 'the GitHub MCP merge tool on another repository'],
+      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 13 }), 'ask', 'the GitLab MCP merge tool, no grant'],
+      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 12 }), null, 'the GitLab MCP merge tool by iid'],
+    ];
+    for (const [actual, expected, label] of grantCases) eq(actual, expected, `guard grant: ${label}`);
+    ok(asked.at(-1) === 'glab' && asked.includes('gh'), 'a GitLab merge is resolved through glab, a GitHub one through gh', asked);
+    ok(/past the repository's rules/.test(decide('Bash', { command: 'gh pr merge 3-auto --admin' }, ctx('feature-x', forge)).reason ?? ''), 'an --admin merge says it bypasses the rules');
+    const { resolveContext, repoKey } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    eq([repoKey('git@github.com:Me/Repo.git'), repoKey('https://github.com/me/repo/pull/7'), repoKey('me/repo'), repoKey('repo')],
+      ['github.com/me/repo', 'github.com/me/repo', '/me/repo', null], 'repoKey reads scp, https and pull request URLs, and owner/name');
     const repo = installedRepo('guard-grant');
     const specAt = (branch, mode) => {
       git(repo, 'checkout', '-q', '-b', branch, 'main');
@@ -928,6 +972,26 @@ section('guard', async () => {
     const real = resolveContext({ cwd: repo, base: 'main' });
     ok(real.mergeGranted('4-auto') === true, 'the grant is read from the effort spec committed on the branch');
     ok(real.mergeGranted('5-human') === false && real.mergeGranted('main') === false, 'merge: human, or a branch with no effort, grants nothing');
+
+    // Pushed to a remote not named origin, and gone locally: the pushed copy is read.
+    const hub = path.join(TMP, 'guard-grant-hub.git');
+    git(TMP, 'init', '-q', '--bare', hub);
+    git(repo, 'remote', 'add', 'hub', hub);
+    git(repo, 'push', '-q', 'hub', 'main', '4-auto', '5-human');
+    git(repo, 'branch', '-q', '-D', '4-auto', '5-human');
+    const pushed = resolveContext({ cwd: repo, base: 'main' });
+    ok(pushed.mergeGranted('4-auto') === true && pushed.mergeGranted('5-human') === false, 'a branch only on a remote, whatever its name, is read from there');
+    // The pushed copy wins over a local one: what merges is what was pushed.
+    git(repo, 'branch', '-q', '5-human', 'hub/5-human');
+    git(repo, 'checkout', '-q', '5-human');
+    write(repo, '.aep/efforts/5-human/spec.md', '---\nstatus: accepted\nmerge: auto\n---\n\n# Outcome\n\nx\n');
+    git(repo, 'commit', '-q', '-am', 'local only');
+    git(repo, 'checkout', '-q', 'main');
+    ok(resolveContext({ cwd: repo, base: 'main' }).mergeGranted('5-human') === false, 'a grant committed locally but not pushed does not count');
+    git(repo, 'remote', 'set-url', 'hub', 'git@github.com:Me/Repo.git');
+    const owned = resolveContext({ cwd: repo, base: 'main' });
+    ok(owned.ownRepo('me/repo') && owned.ownRepo('https://github.com/me/repo/pull/4') && !owned.ownRepo('me/other') && !owned.ownRepo('gitlab.com/me/repo'),
+      'ownRepo matches any remote of the clone, by owner/name, URL or pull request URL');
   }
   const cases = [
     ['git push', 'feature-x', null, 'a plain push of a feature branch'],

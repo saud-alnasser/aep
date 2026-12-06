@@ -24,6 +24,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 
 const REASONS = {
   merge: 'This merges a pull request, and merging is the human\'s call unless they granted merge: auto for its effort.',
+  bypass: 'This merges past the repository\'s rules, which a merge: auto grant never covers.',
   publish: 'This publishes a package, which cannot be taken back.',
   release: 'This creates a release, which the human owns.',
   force: 'This force-pushes, which can overwrite work on the remote.',
@@ -35,14 +36,54 @@ const REASONS = {
 
 // --- context ------------------------------------------------------------------
 
-function git(cwd, args) {
+function run(program, args, cwd, timeout) {
   if (!cwd) return null;
   try {
-    const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    const result = spawnSync(program, args, { cwd, encoding: 'utf8', windowsHide: true, timeout });
     return result.status === 0 ? result.stdout.trim() : null;
   } catch {
     return null;
   }
+}
+
+function git(cwd, args) {
+  return cwd ? run('git', ['-C', cwd, ...args], cwd, 5000) : null;
+}
+
+function json(text) {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `host/owner/name` for a remote URL or an `owner/name` (host left empty), in
+ * lower case, or null. Reads https, ssh and scp-style URLs, with or without
+ * `.git`, and a pull request's own URL (`…/owner/name/pull/12`).
+ */
+export function repoKey(spec) {
+  if (typeof spec !== 'string' || !spec.trim()) return null;
+  let text = spec.trim().replace(/\.git$/, '').replace(/\/+$/, '');
+  let host = '';
+  const url = /^[a-z][\w+.-]*:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.+)$/i.exec(text);
+  const scp = /^(?:[^@/]+@)?([^/:]+):(?!\/)(.+)$/.exec(text);
+  if (url) [host, text] = [url[1], url[2]];
+  else if (scp) [host, text] = [scp[1], scp[2]];
+  text = text.replace(/\/(-\/)?(pull|pulls|merge_requests)\/\d+.*$/, '');
+  const parts = text.split('/').filter(Boolean);
+  if (!url && !scp && parts.length > 2) host = parts.shift();
+  if (parts.length < 2) return null;
+  return `${host.toLowerCase()}/${parts.join('/').toLowerCase()}`;
+}
+
+/** True where two repository keys name the same repository; an empty host matches any. */
+function sameKey(a, b) {
+  if (!a || !b) return false;
+  const [hostA, ...pathA] = a.split('/');
+  const [hostB, ...pathB] = b.split('/');
+  return pathA.join('/') === pathB.join('/') && (!hostA || !hostB || hostA === hostB);
 }
 
 function frontmatterField(file, field) {
@@ -112,15 +153,51 @@ export function resolveContext(context = {}) {
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   }
+  const remotes = (dir) => (git(dir ?? cwd, ['remote']) ?? '').split(/\r?\n/).filter(Boolean);
+  if (out.ownRepo === undefined) {
+    // Whether a repository named by a tool or a flag is this clone's: the same
+    // repository as one of its remotes, whatever the remote is called.
+    out.ownRepo = (spec, dir) => {
+      const key = repoKey(String(spec ?? ''));
+      return remotes(dir).some((name) => sameKey(key, repoKey(git(dir ?? cwd, ['remote', 'get-url', name]))));
+    };
+  }
+  if (out.prBranch === undefined) {
+    // The head branch of a pull request named by number or URL, asked of the
+    // forge's own CLI. Null where it cannot say, or where the pull request comes
+    // from a fork or another repository: then no grant here can cover it.
+    out.prBranch = ({ forge, target, dir }) => {
+      const where = dir ?? cwd;
+      const urls = remotes(where).map((name) => git(where, ['remote', 'get-url', name])).join(' ');
+      if (forge === 'glab' || (!forge && /gitlab/i.test(urls))) {
+        const mr = json(run('glab', ['mr', 'view', String(target), '-F', 'json'], where, 8000));
+        if (!mr?.source_branch || mr.source_project_id !== mr.target_project_id || !out.ownRepo(mr.web_url, where)) return null;
+        return mr.source_branch;
+      }
+      const pr = json(run('gh', ['pr', 'view', String(target), '--json', 'headRefName,isCrossRepository,url'], where, 8000));
+      if (!pr?.headRefName || pr.isCrossRepository || !out.ownRepo(pr.url, where)) return null;
+      return pr.headRefName;
+    };
+  }
   if (out.mergeGranted === undefined) {
     // Whether the human let this branch's effort merge itself: every effort
     // spec the branch adds or changes says `merge: auto`. Read from the branch,
-    // so a grant is what was committed, never what a session claims.
-    out.mergeGranted = (branch) => {
+    // so a grant is what was committed, never what a session claims. The branch
+    // is read as pushed where a remote holds it, else locally; the base as any
+    // copy of it, so a stale local base cannot hide the grant.
+    out.mergeGranted = (branch, dir) => {
+      const where = dir ?? cwd;
       if (!branch || !/^\w[\w./-]*$/.test(branch) || !out.base) return false;
-      const changed = git(cwd, ['diff', '--name-only', `${out.base}...${branch}`]);
-      const specs = (changed ?? '').split(/\r?\n/).filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
-      return specs.length > 0 && specs.every((file) => fieldIn(git(cwd, ['show', `${branch}:${file}`]), 'merge') === 'auto');
+      const exists = (ref) => git(where, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
+      const names = remotes(where);
+      const head = [...names.map((name) => `refs/remotes/${name}/${branch}`), `refs/heads/${branch}`].find(exists);
+      if (!head) return false;
+      const bases = [...names.map((name) => `refs/remotes/${name}/${out.base}`), `refs/heads/${out.base}`].filter(exists);
+      return bases.some((base) => {
+        const changed = git(where, ['diff', '--name-only', `${base}...${head}`]);
+        const specs = (changed ?? '').split(/\r?\n/).filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
+        return specs.length > 0 && specs.every((file) => fieldIn(git(where, ['show', `${head}:${file}`]), 'merge') === 'auto');
+      });
     };
   }
   if (out.isTag === undefined) {
@@ -385,17 +462,61 @@ function checkPublish(name, args) {
   return null;
 }
 
+/**
+ * A merge the human already granted is theirs, so it is not asked: the pull
+ * request's head branch is found (named, the current branch, or asked of the
+ * forge for a number or URL) and its effort specs say `merge: auto`. A merge
+ * past the repository's rules, of a whole stack, into another repository, or
+ * of a branch nobody can name is always asked.
+ */
+function checkMerge({ forge = null, target, repo, admin = false, stack = false, dir }, context) {
+  if (admin) return 'bypass';
+  if (stack) return 'merge';
+  if (typeof context?.mergeGranted !== 'function') return 'merge';
+  const where = dir ?? context.cwd;
+  if (repo !== undefined && repo !== null && repo !== '' && !context.ownRepo?.(repo, where)) return 'merge';
+  const named = target === undefined || target === null || target === '' ? null : String(target);
+  let branch = null;
+  if (named === null) branch = typeof context.branch === 'function' ? context.branch(where) : context.branch;
+  else if (!/^#?\d+$/.test(named) && !/^https?:\/\//i.test(named)) branch = named;
+  else branch = context.prBranch?.({ forge, target: named.replace(/^#/, ''), dir: where }) ?? null;
+  return branch && context.mergeGranted(branch, where) ? null : 'merge';
+}
+
+/** Options of `gh pr merge` and `glab mr merge` that take a value. */
+const MERGE_VALUE_OPTIONS = new Set(['-R', '--repo', '-t', '--subject', '-b', '--body', '-F', '--body-file', '--match-head-commit', '-A', '--author-email', '-m', '--message', '--squash-message', '--sha']);
+
+function mergeArgs(args) {
+  const words = [];
+  let repo;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const glued = /^(--repo|--subject|--body|--body-file|--match-head-commit|--author-email|--message|--squash-message|--sha)=(.*)$/s.exec(arg);
+    if (glued) {
+      if (glued[1] === '--repo') repo = glued[2];
+    } else if (MERGE_VALUE_OPTIONS.has(arg)) {
+      if (arg === '-R' || arg === '--repo') repo = args[i + 1];
+      i++;
+    } else if (!arg.startsWith('-')) words.push(arg);
+  }
+  return { words, repo, admin: args.includes('--admin') };
+}
+
 function checkForge(name, args, context) {
   const words = positionals(args);
   if (name === 'gh') {
-    // A merge named by branch, of an effort the human granted `merge: auto`, is
-    // theirs already. By number the branch is unknown here, so it is asked.
-    if (words[0] === 'pr' && words[1] === 'merge') return context?.mergeGranted?.(words[2]) ? null : 'merge';
+    if (words[0] === 'pr' && words[1] === 'merge') {
+      const merge = mergeArgs(args.slice(args.indexOf('merge') + 1));
+      return checkMerge({ forge: 'gh', target: merge.words[0], repo: merge.repo, admin: merge.admin }, context);
+    }
     if (words[0] === 'release' && words[1] === 'create') return 'release';
     if (words[0] === 'api') return checkApi(args);
   }
   if (name === 'glab') {
-    if (words[0] === 'mr' && words[1] === 'merge') return 'merge';
+    if (words[0] === 'mr' && words[1] === 'merge') {
+      const merge = mergeArgs(args.slice(args.indexOf('merge') + 1));
+      return checkMerge({ forge: 'glab', target: merge.words[0], repo: merge.repo }, context);
+    }
     if (words[0] === 'release' && words[1] === 'create') return 'release';
     if (words[0] === 'api') return checkApi(args);
   }
@@ -558,6 +679,25 @@ function checkWrite(target, context) {
 
 // --- decision -------------------------------------------------------------------
 
+/**
+ * What a runtime's merge tool names: T3 Code's `pull_request_merge` (`number`,
+ * defaulting to the current branch's, `repository`, `stack`), the GitHub MCP
+ * server's `merge_pull_request` (`owner`, `repo`, `pullNumber`), and the GitLab
+ * one's `merge_merge_request` (`project_id`, `merge_request_iid`).
+ */
+function mergeToolRequest(toolName, input) {
+  const target = input.number ?? input.pullNumber ?? input.pull_number ?? input.merge_request_iid ?? input.iid;
+  const repo = input.repository
+    ?? (input.owner && input.repo ? `${input.owner}/${input.repo}` : input.repo)
+    ?? input.project_id ?? input.projectId;
+  return {
+    forge: /merge_merge_request$/.test(toolName) ? 'glab' : null,
+    target,
+    repo,
+    stack: input.stack === true,
+  };
+}
+
 function reasonFor(found) {
   if (typeof found === 'string') return REASONS[found];
   if (found.kind === 'base') return REASONS.base(found.base);
@@ -573,7 +713,7 @@ function reasonFor(found) {
 export function decide(toolName, toolInput = {}, context = {}) {
   const input = toolInput ?? {};
   let found = null;
-  if (MERGE_TOOL.test(toolName ?? '')) found = 'merge';
+  if (MERGE_TOOL.test(toolName ?? '')) found = checkMerge(mergeToolRequest(toolName, input), resolveContext(context));
   else if (SHELL_TOOLS.has(toolName)) {
     const ctx = resolveContext(context);
     found = checkShell(input.command ?? '', ctx);
