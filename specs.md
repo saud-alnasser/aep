@@ -76,8 +76,8 @@ independent or read-only work and never to double-check; verification by
 runnable checks with evidence; one fresh reviewer; interview, then build; prune
 scaffolding as models improve.
 
-The research and measurements are kept in this repository under
-`.aep/efforts/67-aep-5/evidence/research/`.
+The measurements were taken from real sessions with `aep usage`, and the
+effort that recorded them is in this repository's history (#67).
 
 ---
 
