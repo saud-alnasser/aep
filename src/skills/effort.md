@@ -52,8 +52,8 @@ node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--num
 
 Work only in the `surface` it prints. Where `tracker:` is on, follow
 `[[skills/effort/tracker]]`.
-When the runtime has a completion condition (Claude Code's `/goal`), set it to
-your checks.
+A completion condition (Claude Code's `/goal`) is set by the message that
+started you, never by you; where one is set, it holds you to your checks.
 
 ## 3. Build
 
@@ -114,6 +114,8 @@ until the effort merges; run it again then, and it deletes the branch.
 End with: what changed and why it matters, the evidence, your significant
 decisions, what needs the human, and the branch or pull request. Plain and
 short.
+Where the message that started you names a thread or session to report to,
+sending the report there is your last action, whatever the outcome.
 
 ## Resuming
 

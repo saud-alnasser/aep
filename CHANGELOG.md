@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.1.3
+
+### Fixed
+
+- **A vision under T3 Code is woken when an effort finishes.** Each launch
+  links back to the vision thread with its environment and thread ids, which
+  the page now says how to read. Each effort also sends its report to that
+  thread as its last action, whatever the outcome, so a queued message starts
+  the vision's next turn. When a wait times out without `next`, the vision ends
+  its turn instead of polling. If a thread dies before it reports,
+  `/aep:vision <slug>` picks the vision up.
+- **Launch prompts fit Claude Code's `/goal`.** `/goal` takes the whole message
+  as its condition and refuses more than 4,000 characters, so a long launch
+  prompt failed at once. Launch prompts now stay short, with the brief in the
+  draft spec and the vision file, and the suite holds them to it.
+- **An effort no longer tries to set its own `/goal`.** Only the message that
+  starts a session can set one.
+
 ## 5.1.2
 
 ### Fixed

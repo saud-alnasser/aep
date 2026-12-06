@@ -13,6 +13,11 @@ what the session offers and correct this page.
 
 ## Launch one effort
 
+First read this thread's ids: `environmentId` from `t3_environment_read` (no
+arguments), `threadId` from `T3CODE_THREAD_ID`. Every launch links back with
+them. Never invent one: if `T3CODE_THREAD_ID` is unset, launch without the link
+and tell the human each finished effort needs `/aep:vision <slug>` here.
+
 After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 
 ```
@@ -20,41 +25,51 @@ t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
   message:           <the launch prompt below>
-  delegatedFrom:     { environmentId, threadId, title }   // this vision thread, when known
+  delegatedFrom:     { environmentId, threadId, title: <this thread's title> }
 ```
 
 Pass `branch`, or T3 records none and its pull request features stay off for
-that thread. Leave the model and modes to inherit yours unless the vision says
-otherwise; a mode above yours is refused. Launch every ready effort in the same
-turn.
+that thread. The model and modes inherit yours unless the vision says
+otherwise. Launch every ready effort in the same turn.
 
 ### The launch prompt
 
-When the provider is Claude Code, start the prompt with a completion condition,
-which Claude Code recognises only at the very start of a message:
+Fill in every `<...>`:
 
 ```
-/goal Effort <effort> is closed with `aep close`, every check in
-.aep/efforts/<effort>/spec.md ticked with evidence, or closed with --stop naming
-what only the human can settle.
+/goal Effort <effort> is closed with `aep close`, every check in its spec.md
+ticked with evidence or closed with --stop naming what only the human can
+settle, and its report is sent to the vision thread.
 
-Run /aep:effort on <effort>. You are in its worktree. The vision is
-<main checkout>/.aep/visions/<vision>.md (an absolute path); read it first. You own the design and the build. Do not
-ask the human anything mid-run: decide, record it under # Decisions, and put
-what only they can settle under # Needs you. Report when you close.
+Run /aep:effort on <effort> in this worktree. Read the vision first:
+<main checkout>/.aep/visions/<vision>.md. You own the design and the build. Do
+not ask the human anything mid-run: decide, record it under # Decisions, and
+put what only they can settle under # Needs you.
+
+Your last action, whatever the outcome: t3_thread_send (load it first if it is
+deferred) with threadId "<threadId>", environmentId "<environmentId>", mode
+"queue", and a message starting "Effort <effort> finished:" with the outcome,
+the pull request URL, and # Needs you.
 ```
 
-For other providers, drop the `/goal` paragraph. If a thread shows the `/goal`
-line as plain text, the provider did not take it; the rest of the prompt still
-drives the effort.
+Claude Code reads `/goal` only at the very start of a message, takes all that
+follows as the condition and the first instruction, and refuses more than 4,000
+characters. So the brief lives in the draft spec and the vision file, never in
+the prompt. For other providers, drop the word `/goal`. The queued report starts
+a turn here whether or not `delegatedFrom` wakes you.
 
 ## Collect
 
-`t3_thread_wait` on each launched thread. When it times out and returns `next`,
-do what `next` says and end your turn; T3 wakes you when a thread finishes.
-Never loop on waits or sleeps.
+Right after launching, `t3_thread_wait` once on each new thread. One that is
+idle at once failed to start (a refused `/goal` looks like this): read it, fix
+the cause, relaunch. On a timeout, do what `next` says if it returns one; with
+or without it, end your turn and do not wait again. The tool says to call again
+without `next`, but that is polling. Tell the human each effort wakes this
+thread when it reports, and `/aep:vision <slug>` (or `#<parent issue>`) picks
+the vision up if a thread dies first.
 
-When a thread finishes, `t3_thread_read` it for the final report, and read the
+A message starting "Effort <effort> finished:", or a wake from T3, starts your
+next turn. `t3_thread_read` that thread for the final report, and read the
 effort's `spec.md` on its branch for the ticked checks and `# Needs you`. Answer
 a thread's question with `t3_thread_send` to that thread. An effort that closed
 or stopped has no worktree any more: run `aep open <effort>` from the main
@@ -65,8 +80,7 @@ to the human by the `link` T3 returned, verbatim.
 
 An effort is its branch and spec, so any runtime can continue it. Commit first;
 uncommitted work does not cross. To continue in T3 an effort begun elsewhere,
-launch a thread with `existing_worktree` on its surface and `branch` set, as
-above. To continue outside T3, run `aep open <effort>` there; it re-enters the
+launch it as above. To continue outside T3, run `aep open <effort>` there; it re-enters the
 same worktree.
 
 ## Things that bite
@@ -79,4 +93,3 @@ same worktree.
 - Under Claude Code's sandbox, writes outside the thread's worktree are refused;
   the effort's own surface is inside it, so this only matters for the vision
   thread, which writes the vision file and drafts in the main checkout.
-- `T3CODE_THREAD_ID` is set in shells under T3. Never invent a thread id.

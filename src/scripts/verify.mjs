@@ -471,6 +471,29 @@ section('register', () => {
     && typographic.test(`a ${String.fromCharCode(0x2014)} b`) && !typographic.test('a - b "c"'), 'the scanners catch what they look for, and only that');
 });
 
+section('launch', () => {
+  // Claude Code takes the whole message after `/goal` as the condition and
+  // refuses more than 4,000 characters, so each launch prompt leaves room for
+  // the paths and ids filled into it.
+  const LIMIT = 2000;
+  const goals = (text) => [...text.matchAll(/^(?:claude -p ")?\/goal [\s\S]*?(?=\n```)/gm)].map((m) => m[0]);
+  for (const page of ['t3code', 'claude-code']) {
+    const prompts = goals(read(path.join(SRC, 'skills', 'vision', `${page}.md`)));
+    ok(prompts.length > 0, `vision/${page}.md has a /goal launch prompt`);
+    for (const prompt of prompts) ok(prompt.length <= LIMIT, `vision/${page}.md: the launch prompt is at most ${LIMIT} characters before it is filled in (${prompt.length})`);
+  }
+  ok(goals(`\`\`\`\n/goal ${'x'.repeat(LIMIT)}\n\`\`\``).every((p) => p.length > LIMIT), 'the length guard sees a long launch prompt');
+
+  // Under T3 the vision thread is woken by the effort's own report, not by a wait.
+  const t3 = read(path.join(SRC, 'skills', 'vision', 't3code.md'));
+  ok(!/when known/.test(t3), 'vision/t3code.md links every launch back, never "when known"');
+  ok(t3.includes('t3_environment_read') && t3.includes('T3CODE_THREAD_ID'), 'vision/t3code.md names where the vision thread\'s environment and thread ids come from');
+  const prompt = goals(t3)[0] ?? '';
+  ok(/t3_thread_send/.test(prompt) && /"queue"/.test(prompt) && /<threadId>/.test(prompt) && /<environmentId>/.test(prompt),
+    'the T3 launch prompt makes reporting back to the vision thread, by both ids, the effort\'s last action', prompt);
+  ok(/do not wait again/.test(t3) && /\/aep:vision <slug>/.test(t3), 'vision/t3code.md ends the turn on a timeout without `next`, and names the fallback');
+});
+
 section('install', () => {
   const repo = makeRepo('install', { 'README.md': '# fixture\n', 'package.json': JSON.stringify({ name: 'x', devDependencies: { vitest: '^3.1.0' } }) });
   const installer = path.join(SCRIPTS, 'install.mjs');
