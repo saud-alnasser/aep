@@ -70,7 +70,11 @@ function closedEffort(root, rel) {
   if (parts[0] !== 'efforts' || parts.length < 3) return false;
   const spec = path.join(root, 'efforts', parts[1], 'spec.md');
   if (!fs.existsSync(spec)) return false;
-  return readArtifact(spec).fields?.status === 'implemented';
+  // Implemented, or stopped: `aep close --stop` leaves `- stopped: <reason>`
+  // under `# Needs you`, and a stopped effort is as settled as a finished one.
+  const artifact = readArtifact(spec);
+  return artifact.fields?.status === 'implemented'
+    || /^# Needs you\s*$(?:(?!^# )[\s\S])*?^[-*]\s+stopped:/m.test(artifact.body);
 }
 
 function checkArtifact(root, file, out) {
