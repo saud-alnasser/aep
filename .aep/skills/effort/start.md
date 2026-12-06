@@ -14,22 +14,26 @@ There is nothing to settle; go to the spec.
 
 ## From an issue: `/aep:effort #<n>`
 
-Read the issue, then what hangs off it:
+Read the issue and what hangs off it in one call:
 
 ```
-gh issue view <n> --json title,body,state,assignees
-gh api repos/{owner}/{repo}/issues/<n>/sub_issues --jq 'length'
-gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by --jq '.[] | select(.state == "open") | .number'
+gh issue view <n> --json title,body,state,assignees,parent,subIssuesSummary,blockedBy,closedByPullRequestsReferences
 ```
 
-- **It has sub-issues**: it is a vision's parent issue. Point to
-  `/aep:vision #<n>` and stop.
-- **Assigned to someone else, or with an open pull request**: it is theirs.
-  Say so and stop.
+Then the first case that fits:
+
+- **Closed**: say so and stop; reopening it is the human's call.
+- **It has sub-issues**: it is a parent of other work. Point to
+  `/aep:vision #<n>`, which resumes its vision or adopts it as one, and stop.
+- **Assigned to someone else, or a linked pull request still open**
+  (`gh pr view <m> --json state`): it is theirs. Say so and stop.
 - **An open blocked-by issue**: it waits. Name the blocker and stop.
-- **Too big for one pull request** (below): recommend `/aep:vision #<n>`, which
-  keeps this issue as the vision's parent issue. Go on only with one coherent
-  part the human picks, and say in the issue what is left.
+- **Too big for one pull request** (below): for an issue with a `parent`, a
+  vision's sub-issue, say so to the human, and to the vision's thread where one
+  runs: the map is re-cut there, never a vision under it. For any other issue,
+  recommend `/aep:vision #<n>`, which keeps it as the vision's parent issue. If
+  the human picks one coherent part instead, work it with `Refs #<n>`, never
+  `Closes`, and comment on the issue what is left (`gh issue comment`).
 - **Otherwise** claim it: assign it to the human running you
   (`gh issue edit <n> --add-assignee @me`), read it as your brief (a vision's
   sub-issue names its vision), and open with `--number <n> --issue`.

@@ -18,7 +18,20 @@ An effort now starts in the right place, before any work.
   interview's brief and then the vision's parent issue, with the efforts as its
   sub-issues. No second issue is opened.
 - **The `start` page** of `/aep:effort` holds these rules, so every way in
-  settles the same questions.
+  settles the same questions. An issue with sub-issues and no vision is
+  adopted, its sub-issues becoming the first efforts; a vision's launched
+  efforts now assign their sub-issues, so nobody claims one twice.
+- **Clearer text for you.** Reports, questions, pull requests, issues and
+  commits take the core of Simplified Technical English (ASD-STE100): one topic
+  per sentence, the actor named, plain words. Structure is drawn as a sketch or
+  a table, and every choice comes explained, illustrated and recommended.
+
+### Changed
+
+- **AEP stays out of what people read.** Pull request and issue bodies carry
+  their metadata in a hidden HTML comment instead of a visible `AEP` block, and
+  agents never name AEP or its vocabulary outside `.aep/`, `AGENTS.md`, and
+  code comments. Bodies written by 5.0 are still read.
 
 ### Upgrading
 

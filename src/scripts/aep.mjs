@@ -630,7 +630,7 @@ function trackerSteps(where, settings, { branch, number, issue, needs }) {
   const template = (name) => `${where.aepRel}/templates/${name}.template.md`;
   const steps = issue ? [
     `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}`,
-    `fill the AEP block of issue #${number} from ${template('issue')}, in one edit`,
+    `fill the hidden block of issue #${number} from ${template('issue')}, in one edit`,
   ] : [
     `push ${branch} and open a draft pull request from ${template('pull-request')}; this effort has no issue`,
     `if the pull request's number is not ${number}, keep the effort's name; never rename it by hand`,
@@ -999,7 +999,7 @@ function close(root, args) {
     }
   }
   outcome.tracker = settings.tracker === 'none' ? [] : stopReason
-    ? ['update the AEP block of the pull request with the stop reason; leave it a draft']
+    ? ['update the hidden block of the pull request with the stop reason; leave it a draft']
     : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md`, 'mark the pull request ready for review'];
   const verb = stopReason ? 'stopped' : 'closed';
   if (adopted) outcome.summary = `${verb} ${effort} on ${branch}; the runtime's worktree at ${surface} is left as the runtime made it`;

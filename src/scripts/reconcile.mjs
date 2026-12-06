@@ -169,17 +169,23 @@ export function parseObservation(raw) {
 }
 
 /**
- * The effort a pull request's `AEP` block names on its `effort:` line, or null.
+ * The effort a pull request's hidden block names on its `effort:` line, or null.
  *
- * Only the folded block is read. The same words in the human part are prose a
- * person wrote, and a pull request that quotes another effort's path there must
- * not be tied to it.
+ * Only the block is read: an HTML comment, or the folded `AEP` block 5.0 wrote.
+ * The same words in the human part are prose a person wrote, and a pull request
+ * that quotes another effort's path there must not be tied to it.
  */
 export function effortOfBody(body) {
-  const block = /<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/i.exec(String(body ?? ''));
-  if (!block) return null;
-  const line = /^effort:\s*(?:\S*\/)?efforts\/([^/\s]+)\/?\s*$/m.exec(block[1]);
-  return line ? line[1] : null;
+  const text = String(body ?? '');
+  const blocks = [
+    ...[...text.matchAll(/<!--([\s\S]*?)-->/g)].map((match) => match[1]),
+    ...[...text.matchAll(/<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/gi)].map((match) => match[1]),
+  ];
+  for (const block of blocks) {
+    const line = /^\s*effort:\s*(?:\S*\/)?efforts\/([^/\s]+)\/?\s*$/m.exec(block);
+    if (line) return line[1];
+  }
+  return null;
 }
 
 /** An effort directory's numeric prefix: its issue's number, or its pull request's where it has no issue. */

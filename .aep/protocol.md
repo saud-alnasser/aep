@@ -111,7 +111,8 @@ Run `node .aep/scripts/aep.mjs --help` before guessing a flag.
 ## Talking to the human
 
 Lead with the outcome, then the evidence, then what needs them. Plain words,
-short sentences, no filler. `[[skills/write]]` covers text people keep.
+short sentences, no filler; draw what has a shape. `[[skills/write]]` covers
+the rest, and where AEP may be named.
 
 ## Ownership
 

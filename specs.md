@@ -243,7 +243,11 @@ asks once to work it as that issue. A request bigger than one pull request,
 or `#<n>` on an issue with sub-issues or too big for one, is sent to
 `/aep:vision` or `/aep:vision #<n>` before any work. `/aep:vision #<n>` on an
 ordinary issue takes it as the interview's brief and makes it the vision's
-parent issue, never a second one.
+parent issue, never a second one; on an issue with sub-issues and no vision it
+adopts them as the map's first efforts; on a vision's sub-issue it resumes that
+vision. A too-big sub-issue goes back to its vision to re-cut the map, never
+under a second vision, and a part worked alone says `Refs #<n>`, not `Closes`.
+Launched efforts' sub-issues are assigned, so each reads as claimed.
 
 Every effort lands the same way (the effort skill's landing page): it merges
 its base in, never rebasing a pushed branch, closes, and is marked ready only
@@ -322,6 +326,18 @@ Every part of a product document is read as vision (binding), hard fact
 (binding), decision (current, revisable with evidence) or illustration (not
 binding), defaulting to the lowest kind that fits. As-built detail is not
 written back into a document's vision.
+
+### 11.8 Writing for the human
+
+Text the human reads mid-task (reports, questions, pull request and issue
+bodies, commit messages) takes the core of ASD-STE100 without its word list:
+one topic per sentence, active voice with the actor named, the plain word
+first, one word per meaning. Structure is drawn: a fenced sketch, a table, or a
+rendered page for anything larger. A choice is explained, illustrated where
+the options differ in shape, and recommended. Text read outside `.aep/` never
+names AEP or its vocabulary; what scripts need rides in an HTML comment block
+in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
+`AEP` block 5.0 wrote).
 
 ## 12. Knowledge
 

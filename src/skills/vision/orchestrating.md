@@ -24,15 +24,26 @@ not to ask, launch with `merge: human` unless they granted more.
 
 ## Starting or resuming
 
-`/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its `AEP` block names
+`/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its hidden block names
 the vision file), in any session: read the state, mark in the map what merged,
 closed or was claimed, ask the launch question if this session has not, and
 carry on from the vision's launch step.
 
-`/aep:vision #<n>` on an ordinary issue, one with no sub-issues and no
-`vision:`, starts a new vision: the issue is the interview's brief, and it
-becomes the vision's parent issue. Once the human agrees, rewrite its body to
-the parent shape (`[[templates/issue.template]]`) and create the map's efforts
+`/aep:vision #<n>` reads the issue as `[[skills/effort/start]]` does, then
+takes the first case that fits:
+
+- **Its hidden block names a vision**: resume that vision.
+- **A `parent` whose hidden block names a vision**: resume the parent's vision.
+- **Assigned to someone else, or a linked pull request still open**: it is
+  theirs; say so and stop.
+- **Sub-issues, and no vision**: adopt it. The issue is the interview's brief,
+  and its open sub-issues are the map's first efforts.
+- **Otherwise**, an ordinary issue: a new vision, with the issue as the
+  interview's brief.
+
+Adopted or new, the issue becomes the vision's parent issue: once the human
+agrees, rewrite its body to the parent shape (`[[templates/issue.template]]`),
+keeping the author's text under `## Notes`, and create the map's other efforts
 as its sub-issues. Never open a second issue for the same vision.
 
 ## Which efforts run
@@ -47,8 +58,9 @@ An effort is ready to launch when all of these hold:
   open that is not one of yours. A claimed effort is followed, never launched.
 - It shares no files with a running effort.
 
-Launch every ready effort at once. Tell the human, one line each, what waits and
-on what.
+Launch every ready effort at once, and assign each one's sub-issue to the human
+running the vision (`gh issue edit <n> --add-assignee @me`), so it reads as
+claimed. Tell the human, one line each, what waits and on what.
 
 ## Parallel efforts stay mergeable
 

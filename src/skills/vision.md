@@ -102,7 +102,8 @@ one; otherwise say what remains.
 
 `/aep:vision <slug>` or `/aep:vision #<parent issue>`, in any session, picks
 the vision up from its state and carries on from step 4, per
-`[[skills/vision/orchestrating]]`.
+`[[skills/vision/orchestrating]]`. `/aep:vision #<n>` on an issue that is not
+yet a vision starts at step 1, with the issue as the brief.
 
 ## The vision is alive
 

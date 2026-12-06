@@ -1166,6 +1166,17 @@ function yamlBlock(text, key) {
   return out;
 }
 
+section('reconcile', async () => {
+  const { effortOfBody } = await load(path.join(SCRIPTS, 'reconcile.mjs'));
+  const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
+  const body = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(template)?.[1] ?? '';
+  ok(!/\bAEP\b/.test(body), 'the pull request body a reader sees never names AEP', body);
+  eq(effortOfBody(body.replace(/<effort>/g, '12-thing')), '12-thing', 'the hidden block in the template names its effort');
+  eq(effortOfBody('<!-- Title: feat: x -->\n\nfixes it\n\n<!--\neffort: .aep/efforts/9-x/\n-->'), '9-x', 'a title comment before the hidden block is skipped');
+  eq(effortOfBody('<details><summary>AEP</summary>\n\neffort: .aep/efforts/7-old/\n</details>'), '7-old', 'a 5.0 folded AEP block is still read');
+  eq(effortOfBody('see .aep/efforts/3-other/ for context\neffort: .aep/efforts/3-other/'), null, 'a path in the human part ties nothing');
+});
+
 section('kit', () => {
   const KIT = path.join(SRC, 'kit');
   const files = listFiles(KIT);

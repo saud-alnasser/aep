@@ -10,17 +10,17 @@ it something you would be proud to hand over.
 
 ## 1. Understand
 
+First settle where the effort starts, per `[[skills/effort/start]]`: from a
+vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
+which may match an open issue, or turn out to be a vision rather than one
+effort.
+
 Read `index.md`, the rules, contexts and references that apply, and the code you
 will change. If the effort comes from a vision, read its vision file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
 profile if the session did not already show it.
-
-First settle where the effort starts, per `[[skills/effort/start]]`: from a
-vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
-which may match an open issue, or turn out to be a vision rather than one
-effort.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
