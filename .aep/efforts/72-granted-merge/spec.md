@@ -47,22 +47,27 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
 
 # Checks
 
-- [ ] Every `<aep>/<path>` in the shipped skills names a path that exists under
-  `src/`, and the suite fails by name when one does not.
-- [ ] install.md defines `<aep>` as the `src/` folder for both the plugin
-  checkout and a clone.
-- [ ] Against worldline's `22-context-budget` (spec `merge: auto`), the guard
-  stands aside for `gh pr merge` by branch, by number, by URL, with no argument
-  from its worktree, and for `pull_request_merge` with and without `number`.
-- [ ] The guard still asks for: a branch whose spec is `merge: human` or has no
+- [x] Every `<aep>/<path>` in the shipped skills names a path that exists under
+  `src/`, and the suite fails by name when one does not: links section, 11
+  paths; `<aep>/kits/` in repo.md failed as "skills/repo.md: <aep>/kits/ exists under src/".
+- [x] install.md defines `<aep>` as the `src/` folder for both the plugin
+  checkout and a clone: src/skills/install.md "Finding the distribution", asserted in the links section.
+- [x] Against worldline's `22-context-budget` (spec `merge: auto`), the guard
+  stands aside for `gh pr merge` by branch and with no argument from its
+  worktree, and for `pull_request_merge` with no `number` and with its own
+  `repository`; by number and URL, `prBranch` resolves worldline #93 and #92 to
+  their branches (22 has no pull request yet): `node guard.mjs` on stdin events, under 1s.
+- [x] The guard still asks for: a branch whose spec is `merge: human` or has no
   spec, `--admin`, a `stack` merge, a pull request in another repository, a
-  cross-repository pull request, and any merge whose branch cannot be resolved.
-- [ ] The suite covers each case above with fakes, and a real repository for the
-  branch-or-remote read; every new guard fails by name when broken on purpose.
-- [ ] The upgrade in `/aep:manage` lands as an effort, so a merge the human
-  asked for has a committed grant.
-- [ ] `specs.md`, the landing page and the changelog say the same.
-- [ ] `node src/scripts/verify.mjs` passes and `aep check` is clean.
+  cross-repository pull request, and any merge whose branch cannot be resolved:
+  worldline #93 (no spec), #92 (branch deleted), `--admin`, `stack`, `-R a/b` all ask.
+- [x] The suite covers each case above with fakes, and a real repository for the
+  branch-or-remote read; every new guard fails by name when broken on purpose:
+  25 grant cases + 4 real-repo assertions; admin, stack, repo, local-first and no-argument mutations each failed by name.
+- [x] The upgrade in `/aep:manage` lands as an effort, so a merge the human
+  asked for has a committed grant: src/skills/manage.md "Upgrade", 4.x path kept separate (no `aep open` there).
+- [x] `specs.md`, the landing page and the changelog say the same: §11.1 and §18, landing step 3.2, CHANGELOG 5.1.4.
+- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 938 passed, 0 failed; 49 artifacts, 0 failures.
 
 # Out of scope
 
