@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.1
+
+### Fixed
+
+- **Merged work is tidied in every clone.** Where the local default branch
+  tracks nothing, or the remote is not named `origin`, the cleanup after a
+  merge now reads the remote's copy of the default branch, so it sees the merge
+  and deletes the branch instead of stopping.
+
 ## 5.1.0
 
 An effort now starts in the right place, before any work.

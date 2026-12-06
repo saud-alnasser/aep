@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.0
+**Version:** 5.1.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -402,7 +402,8 @@ the runtime owns it, keeping the branch. Removal survives paths longer than the
 platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
 runs from the main checkout or from inside the surface. On a merged effort,
-judged against the default branch's remote copy, fetched first, it tidies:
+judged against the default branch's remote copy (its upstream, else the same
+branch on `origin`, else on the only remote), fetched first, it tidies:
 removes every worktree left on the effort's local branches, deletes those
 branches, and fast-forwards the local default branch, keeping a worktree with
 uncommitted changes and naming it; it reports `closed: "merged"` with

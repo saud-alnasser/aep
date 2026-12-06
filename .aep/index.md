@@ -70,4 +70,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 ## Efforts
 
 - [[efforts/56-surface-position/spec]] (accepted)
-- 18 implemented, under efforts/
+- 19 implemented, under efforts/
