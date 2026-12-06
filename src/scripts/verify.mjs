@@ -81,7 +81,7 @@ const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-const OLD_RELEASE = 'd008664'; // the 4.15 distribution, for the upgrade fixture
+const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 
 // --- harness ------------------------------------------------------------------------
 
