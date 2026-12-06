@@ -1,57 +1,53 @@
-// Installs the protocol-owned payload into a repository's `.aep/`.
+// Installs the protocol-owned payload into a repository's `.aep/`, and updates
+// a tree an earlier release installed.
 //
 // The one rule that shapes every branch here: an upgrade may replace what the
-// protocol owns and must never touch what the repository owns. Ownership is a
-// fact about location, so a target is overwritten exactly when the manifest in
-// `contract.mjs` names it and preserved otherwise. That manifest is generated
-// from the payload, so it cannot disagree with what is being copied.
+// protocol owns and never touches what the repository owns. Ownership is a fact
+// about location, so a target is overwritten exactly when the manifest in
+// `contract.mjs` names it and preserved otherwise.
 //
-// The consequence worth stating: a repository file cannot stand at a path the
-// protocol ships. It is not silently overwritten so much as impossible to have,
-// because `validate.mjs` fails on a file in a protocol directory that the
-// manifest does not name.
+// The 5.0 upgrade removes more than earlier ones did, and each removal is
+// bounded by proof that the file is AEP's: a path a 4.x release shipped
+// (`RETIRED`), per-clone state nobody authors (`position/`), or a reference
+// byte-identical to a seed some release wrote (`SEEDED_REFERENCE_HASHES`).
+// Everything else under `.aep/` stays, and what looks out of date in it is
+// reported for a person to decide.
 //
-// Seeds are the same principle from the other side: shipped as repository-owned
-// starting points, written once, and never reconsidered by any later run.
-//
-//   node install.mjs --into <repo> [--update] [--adapters claude]
+//   node install.mjs --into <repo> [--update] [--adapters claude,opencode]
 //                     [--automation github] [--dry-run]
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED_FIELDS, readArtifact, walk, toPosix, isProtocolPath,
-  isRepositoryNote,
+  CANONICAL_ENTRYPOINT, RETIRED, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
-import { contentHash } from './release.mjs';
-import { mergeGuardrails, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { writeIndex } from './index.mjs';
 import {
+  AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
-  MOVES,
   NOTICES,
   PAYLOAD_DIRS,
   PAYLOAD_FILES,
   PAYLOAD_SCRIPTS,
   PER_CLONE_DIRS,
-  RETIRED_DIRS,
   REPOSITORY_DIRS,
+  RETIRED_DIRS,
+  SEEDED_REFERENCE_HASHES,
   SEEDS,
+  seededHashInput,
 } from './payload.mjs';
 
 const report = {
-  written: [], preserved: [], seeded: [], skipped: [], retired: [], created: [], edited: [],
-  moved: [], collided: [], relinked: [], notices: [], warnings: [], adapters: [],
-  pointed: [], unconverted: [], retiredDirs: [], automation: [],
+  written: [], preserved: [], seeded: [], skipped: [], created: [], edited: [], strays: [],
+  removed: [], seededReferences: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
+  notices: [], warnings: [], adapters: [], pruned: [], pointed: [], automation: [],
 };
 
-/**
- * Writes a paragraph wrapped, every line under the same indent.
- *
- * Wrapped here rather than in whatever declared the text, so each string stays
- * one string to write and one string to assert against.
- */
+/** Writes a paragraph wrapped, every line under the same indent. */
 function wrapped(text, indent) {
   let line = indent;
   for (const word of text.split(/\s+/)) {
@@ -69,27 +65,24 @@ function distributionRoot() {
   return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 }
 
-/**
- * True when an existing target must not be overwritten.
- * A path the manifest does not name belongs to the repository, whatever it
- * contains and whether or not it has frontmatter at all.
- */
+/** True when an existing target belongs to the repository and must not be overwritten. */
 function repositoryOwned(aep, target) {
-  if (!fs.existsSync(target)) return false;
-  return !isProtocolPath(toPosix(aep, target));
+  return fs.existsSync(target) && !isProtocolPath(toPosix(aep, target));
 }
+
+/** Whether the tree already declares the release being installed. Set once, in main. */
+let sameRelease = false;
 
 function copyFile(source, target, aep, dryRun) {
   if (repositoryOwned(aep, target)) {
     report.preserved.push(target);
     return;
   }
-  // The protection the `owner:` field used to give, recovered from content.
-  // A path the protocol ships is the protocol's whatever stands there, so this
-  // does not refuse the write. It refuses to make it silently, which is the
-  // half that mattered: somebody edited a shipped file, or wrote their own
-  // where one lands, and either way they are told rather than finding out later.
-  if (fs.existsSync(target) && fs.readFileSync(target, 'utf8') !== fs.readFileSync(source, 'utf8')) {
+  // A path the protocol ships is the protocol's whatever stands there, so the
+  // write goes ahead, but never silently over somebody's edit. Only a reinstall
+  // of the same release can tell an edit from the release's own change, so
+  // only that reports one.
+  if (sameRelease && fs.existsSync(target) && fs.readFileSync(target, 'utf8') !== fs.readFileSync(source, 'utf8')) {
     report.edited.push(target);
   }
   if (!dryRun) {
@@ -101,30 +94,8 @@ function copyFile(source, target, aep, dryRun) {
 
 function copyDir(sourceDir, targetDir, aep, dryRun) {
   if (!fs.existsSync(sourceDir)) return;
-  const shipped = new Set();
   for (const source of walk(sourceDir)) {
-    const relative = path.relative(sourceDir, source);
-    shipped.add(relative.split(path.sep).join('/'));
-    copyFile(source, path.join(targetDir, relative), aep, dryRun);
-  }
-
-  // A file left in a protocol directory that this release does not ship is
-  // either one a release retired or one the repository put somewhere it may not.
-  // The manifest names what ships now and so cannot tell them apart, and neither
-  // is deleted here: deciding a file is obsolete is /prune's job and the human's
-  // call, and a misplaced repository file is /validate's to name.
-  //
-  // A note the repository wrote beside a shipped skill is neither, and it is
-  // the one file here the manifest will never name. Reported, it would be
-  // offered to the human as protocol residue to prune, so an upgrade would
-  // advise deleting the extension point it is required to preserve.
-  if (fs.existsSync(targetDir)) {
-    for (const existing of walk(targetDir)) {
-      const relative = path.relative(targetDir, existing).split(path.sep).join('/');
-      if (shipped.has(relative)) continue;
-      if (isRepositoryNote(path.relative(aep, existing).split(path.sep).join('/'))) continue;
-      report.retired.push(existing);
-    }
+    copyFile(source, path.join(targetDir, path.relative(sourceDir, source)), aep, dryRun);
   }
 }
 
@@ -139,44 +110,11 @@ function precedes(a, b) {
   const left = release(a);
   const right = release(b);
   if (!left || !right) return false;
-  for (let i = 0; i < 3; i += 1) {
-    if (left[i] !== right[i]) return left[i] < right[i];
-  }
+  for (let i = 0; i < 3; i += 1) if (left[i] !== right[i]) return left[i] < right[i];
   return false;
 }
 
-/**
- * Applies the release's declared moves. Only under `--update`.
- *
- * A protocol-owned source is removed, because its content now ships at the
- * target and two copies of one text is worse than none. A **repository-owned**
- * file standing at the same path is not the protocol's to remove. The
- * repository wrote its own rule under a name the protocol has since vacated,
- * which is legal, so it stays, and the collision is reported for a human.
- *
- * A move applies only to a tree that predates it. Without that bound, a
- * repository which later writes its own `rules/precedence.md`, which it is
- * entitled to do once the name is vacated, would be reported as colliding
- * on every upgrade it ever runs, forever. A tree declaring nothing is treated as
- * predating everything: unknown is not the same as current, and the move only
- * ever removes a protocol-owned file whose content still exists at the target.
- *
- * Returns the moves whose source path is now vacant, which is what the link
- * repair below acts on. Derived from what was decided rather than from what is
- * on disk, so a dry run previews the same repairs a real run would make.
- */
-/**
- * Collects the notices for the releases this upgrade actually crosses.
- *
- * Gated by the same predicate as `applyMoves`, deliberately: a notice and a move
- * declared by one release must not disagree about whether that release is being
- * crossed. A tree declaring nothing predates everything, for the same reason it
- * does there: unknown is not the same as current.
- *
- * Nothing is decided here about whether a notice is *relevant*. Relevance is two
- * release numbers, and judgement at this point is what would make the output
- * untrustworthy.
- */
+/** The notices for the releases this upgrade crosses. A tree declaring nothing predates everything. */
 function collectNotices(declared) {
   for (const notice of NOTICES) {
     if (declared && !precedes(declared, notice.since)) continue;
@@ -184,104 +122,9 @@ function collectNotices(declared) {
   }
 }
 
-function applyMoves(aep, declared, dryRun) {
-  const vacated = [];
-  for (const move of MOVES) {
-    if (declared && !precedes(declared, move.since)) continue;
-    const source = path.join(aep, ...move.from.split('/'));
-    if (!fs.existsSync(source)) continue;
-
-    // Location cannot answer for a move source: the file left the payload, so
-    // the manifest does not name it, and a repository may legitimately have
-    // written its own under a name the protocol vacated. Content answers it.
-    // Anything that is not the protocol's own text, byte for byte under the
-    // release hash, is somebody's work and is left where it is.
-    if (contentHash(fs.readFileSync(source, 'utf8')) !== move.was) {
-      report.collided.push(
-        `${move.from} is not the protocol's text; ${move.to} now ships that. Left in place`,
-      );
-      continue;
-    }
-    if (!dryRun) fs.rmSync(source);
-    report.moved.push(`${move.from} → ${move.to}`);
-    vacated.push(move);
-  }
-  return vacated;
-}
-
 /**
- * Repairs links into files the moves vacated.
- *
- * The only thing in this program that writes into a file the repository owns,
- * so every condition here is a narrowing:
- *
- * - repository-owned Markdown only. Protocol-owned files are replaced wholesale
- *   by the copy above, and the generated index is regenerated straight after;
- * - only the declared targets, never a pattern;
- * - **outside fenced blocks only.** A link inside a fence is the syntax being
- *   shown rather than a reference being made, which is why the link checker
- *   strips fences before looking. Rewriting one edits somebody's example;
- *   leaving it costs nothing, because nothing was ever going to resolve it;
- * - **only where the source path is now vacant.** A repository that kept its own
- *   `rules/<name>.md` has a link that correctly points at *its* file, and
- *   redirecting that to a policy it never referenced would break a live link to
- *   fix an imaginary one;
- * - the target is replaced and nothing else. An alias or anchor the link
- *   carried survives verbatim, and no anchor is ever constructed.
- *
- * The file's `date` moves with it. `date` is the last-modified date and nothing
- * checks it, so a repair that leaves it alone leaves a false freshness claim in
- * a file the repository owns. It is one more field in a write that is happening
- * anyway, not a wider reach.
- */
-function rewriteMovedLinks(aep, vacated, today, dryRun) {
-  const moved = new Map(
-    vacated.map((move) => [move.from.replace(/\.md$/, ''), move.to.replace(/\.md$/, '')]),
-  );
-  if (moved.size === 0) return;
-
-  const derivedIndex = path.join(aep, 'index.md');
-  for (const file of walk(aep, { skip: PER_CLONE_DIRS })) {
-    // The index is derived and regenerated straight after, so repairing it is
-    // work that is about to be thrown away. Matched by path rather than by
-    // basename: a repository may legitimately own some other `index.md`.
-    if (!file.endsWith('.md') || file === derivedIndex) continue;
-    if (isProtocolPath(toPosix(aep, file))) continue;
-
-    const before = fs.readFileSync(file, 'utf8');
-    let replaced = 0;
-    // One pass over fences and links together, so a fence is consumed whole and
-    // the links inside it are never offered up for rewriting.
-    const after = before.replace(
-      /(^```[\s\S]*?^```)|\[\[([^\]|#]+?)((?:#[^\]|]*)?(?:\|[^\]]*)?)\]\]/gm,
-      (whole, fence, target, suffix) => {
-        if (fence !== undefined) return fence;
-        const destination = moved.get(target.trim());
-        if (!destination) return whole;
-        replaced += 1;
-        return `[[${destination}${suffix}]]`;
-      },
-    );
-    if (replaced === 0) continue;
-    // `date:` is retired, so a repaired file carries no last-modified stamp to
-    // move. Version control records when it changed, and it cannot go stale.
-    const stamped = after;
-    if (!dryRun) fs.writeFileSync(file, stamped, 'utf8');
-    report.relinked.push(`${file} (${replaced})`);
-  }
-}
-
-/**
- * Evidence that this repository is already running AEP 1.x.
- *
- * 1.x kept its state under the runtime's own directory, so `.aep/` is absent and
- * every "is AEP installed here?" check that looks only for `.aep/protocol.md`
- * answers *no*. Installing on that answer produces a fresh 2.0 tree beside a
- * live 1.x one, orphaning every context, spec, ticket, and decision the
- * repository had, reported as a successful install.
- *
- * Detection is by layout rather than by any version string, because the field
- * that would carry a version is itself one of the things that changed.
+ * Evidence that this repository is running AEP 1.x, which kept its state under
+ * the runtime's own directory. Installing beside it would orphan that state.
  */
 function legacyLayout(repo) {
   const found = [];
@@ -295,38 +138,12 @@ function legacyLayout(repo) {
   return found;
 }
 
-/** Whether a seed's evidence is present in the repository. */
-function detected(repo, detect) {
-  if (!detect) return true;
-  if (detect.paths?.some((candidate) => fs.existsSync(path.join(repo, candidate)))) return true;
-  if (detect.remote) {
-    try {
-      const remotes = execFileSync('git', ['remote', '-v'], {
-        cwd: repo,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      if (remotes.includes(detect.remote)) return true;
-    } catch {
-      // No git, or no remotes. Absence of evidence, so the seed does not install.
-    }
-  }
-  return false;
-}
-
 /** Seeds install once. An existing target is left exactly as it is. */
 function installSeeds(repo, from, aep, dryRun) {
   for (const seed of SEEDS) {
-    // The entrypoint is the one seed that lands outside `.aep/`: the harness
-    // loads it by name from the repository root, so it cannot live in the tree.
-    const base = seed.root ? repo : aep;
-    const target = path.join(base, ...seed.target.split('/'));
+    const target = path.join(seed.root ? repo : aep, ...seed.target.split('/'));
     if (fs.existsSync(target)) {
       report.skipped.push(`${seed.target} (already present)`);
-      continue;
-    }
-    if (!detected(repo, seed.detect)) {
-      report.skipped.push(`${seed.target} (not detected)`);
       continue;
     }
     if (!dryRun) {
@@ -337,18 +154,141 @@ function installSeeds(repo, from, aep, dryRun) {
   }
 }
 
+// --- retiring 4.x ---------------------------------------------------------------
+
+/** Removes a directory and the empty ones above it, up to but not including `stop`. */
+function removeEmptyUp(dir, stop, dryRun) {
+  let current = dir;
+  while (!same(current, stop) && fs.existsSync(current) && fs.readdirSync(current).length === 0) {
+    if (!dryRun) fs.rmdirSync(current);
+    current = path.dirname(current);
+  }
+}
+
+function same(a, b) {
+  return path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+}
+
 /**
- * The merge-time job each forge seed brings with it, keyed by the forge.
- *
- * Read off `SEEDS` rather than listed a second time here. A tracker reference
- * cannot be declared without its automation, so the pairing is already
- * guaranteed one file up, and a list beside it would be somewhere for the two
- * to come apart.
+ * Removes what earlier releases shipped and 5.0 retired. Every path removed is
+ * one a release put there, so nothing here is anybody's work; a retired
+ * directory still holding something else is left and reported.
  */
+function retirePayload(aep, dryRun) {
+  for (const rel of Object.keys(RETIRED).sort()) {
+    const file = path.join(aep, ...rel.split('/'));
+    if (!fs.existsSync(file) || isProtocolPath(rel)) continue;
+    if (!dryRun) fs.rmSync(file);
+    report.removed.push(`${rel}${RETIRED[rel] ? ` (now ${RETIRED[rel]})` : ' (retired, no successor)'}`);
+    removeEmptyUp(path.dirname(file), aep, dryRun);
+  }
+  for (const { dir, since, was, perClone } of RETIRED_DIRS) {
+    const full = path.join(aep, dir);
+    if (!fs.existsSync(full)) continue;
+    if (perClone) {
+      if (!dryRun) fs.rmSync(full, { recursive: true, force: true });
+      report.removed.push(`${dir}/ (per-clone state, retired in ${since}: ${was})`);
+      continue;
+    }
+    for (const file of walk(full).filter((entry) => !Object.hasOwn(RETIRED, toPosix(aep, entry)))) report.keptInRetired.push(`${toPosix(aep, file)} (${dir}/ retired in ${since}: ${was}; this file is not one AEP shipped)`);
+    if (!dryRun) removeEmptyDirs(full);
+    removeEmptyUp(full, aep, dryRun);
+  }
+  // A note the repository wrote beside a skill that is gone is reached by
+  // nothing now. It is the repository's, so it moves only by a person's hand.
+  const skills = path.join(aep, 'skills');
+  if (fs.existsSync(skills)) {
+    for (const file of walk(skills)) {
+      const rel = toPosix(aep, file);
+      const parts = rel.split('/');
+      // A retired page is AEP's and removed above; a dry run leaves it on disk,
+      // so it is skipped here rather than misreported as the repository's note.
+      if (parts.length !== 3 || isProtocolPath(rel) || isRepositoryNote(rel) || Object.hasOwn(RETIRED, rel)) continue;
+      const successor = RETIRED[`skills/${parts[1]}.md`];
+      report.orphanNotes.push(`${rel} (beside a retired skill; move it beside ${successor ?? 'a 5.0 skill'}, or into rules/)`);
+    }
+  }
+}
+
+/** Removes empty directories under `dir`, deepest first. */
+function removeEmptyDirs(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) removeEmptyDirs(path.join(dir, entry.name));
+  }
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+}
+
+/**
+ * Removes references a release seeded and nobody edited. The content is the
+ * proof: byte-identical to a seed means no human wrote in it, and anything
+ * else is the repository's knowledge and stays.
+ */
+function retireSeededReferences(aep, dryRun) {
+  const dir = path.join(aep, 'references');
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    const file = path.join(dir, entry.name);
+    const hash = crypto.createHash('sha256').update(seededHashInput(fs.readFileSync(file, 'utf8'))).digest('hex');
+    if (!SEEDED_REFERENCE_HASHES.has(hash)) continue;
+    if (!dryRun) fs.rmSync(file);
+    report.seededReferences.push(`references/${entry.name}`);
+  }
+}
+
+/**
+ * Links in files the repository owns that point into a retired path, with the
+ * successor. Reported, never rewritten: the file is the repository's, and a
+ * link's right target can depend on what the sentence around it says. Efforts
+ * are history and are not read.
+ */
+function reportRetiredLinks(repo, aep) {
+  const files = [];
+  for (const dir of REPOSITORY_DIRS.filter((name) => name !== 'efforts')) {
+    const full = path.join(aep, dir);
+    if (fs.existsSync(full)) files.push(...walk(full).filter((file) => file.endsWith('.md')));
+  }
+  for (const name of [CANONICAL_ENTRYPOINT, 'CLAUDE.md']) {
+    const file = path.join(repo, name);
+    if (fs.existsSync(file)) files.push(file);
+  }
+  const mention = /\.aep\/((?:policies|skills|agents|templates|scripts)\/[A-Za-z0-9_./-]+?\.(?:md|mjs))/g;
+  for (const file of files) {
+    const text = outsideFences(fs.readFileSync(file, 'utf8'));
+    const found = new Map();
+    for (const match of text.matchAll(/\[\[([^\]|#]+?)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
+      const target = match[1].trim();
+      const next = retiredSuccessor(target);
+      if (next !== undefined) found.set(`[[${target}]]`, next === null ? 'no successor; drop it' : `[[${next}]]`);
+    }
+    for (const match of text.matchAll(mention)) {
+      if (Object.hasOwn(RETIRED, match[1])) {
+        found.set(`.aep/${match[1]}`, RETIRED[match[1]] ? `.aep/${RETIRED[match[1]]}` : 'no successor; drop it');
+      }
+    }
+    for (const [from, to] of found) report.retiredLinks.push(`${toPosix(repo, file)}: ${from} -> ${to}`);
+  }
+}
+
+/** Files in a protocol directory that this release does not ship and nothing explains. */
+function reportStrays(aep) {
+  for (const dir of [...PAYLOAD_DIRS, 'scripts']) {
+    const full = path.join(aep, dir);
+    if (!fs.existsSync(full)) continue;
+    for (const file of walk(full)) {
+      const rel = toPosix(aep, file);
+      if (isProtocolPath(rel) || isRepositoryNote(rel) || Object.hasOwn(RETIRED, rel)) continue;
+      if (rel.split('/').length === 3 && rel.startsWith('skills/')) continue;
+      report.strays.push(rel);
+    }
+  }
+}
+
+// --- automation and entrypoints -------------------------------------------------
+
+/** The merge-time job each forge can carry, in the shape the offer reads. */
 const AUTOMATIONS = Object.fromEntries(
-  SEEDS
-    .filter((seed) => seed.automation)
-    .map((seed) => [path.basename(seed.target, '.md'), seed]),
+  Object.entries(AUTOMATION_SOURCES).map(([forge, source]) => [forge, { automation: source }]),
 );
 
 /**
@@ -378,17 +318,16 @@ function readAt(repo, relative) {
  * repository that assigns labels from a differently named workflow has the same
  * file to add this job to.
  */
-const ASSIGNS_LABELS = /actions\/labeler|assign-labels|add-labels|--add-label|add_labels|addLabels/;
+// `actions/labeler` is not among them: it writes only the families its own
+// config names, `area:` in the kit, so the job goes beside it in its own file.
+const ASSIGNS_LABELS = /assign-labels|add-labels|--add-label|add_labels|addLabels/;
 
 /**
  * The sentence a repository writes into its own rule when it declines the job,
  * and the whole of what stops the offer being made again.
  *
- * `[[skills/install]]` quotes this exact sentence to whoever records the
- * decision, and the suite asserts the skill and this constant are the same
- * string. A recorded decision nobody reads is a decision that stops working the
- * day the wording drifts, and the drift is invisible because both halves still
- * read well.
+ * Whoever records the decision writes this exact sentence; a recorded
+ * decision nobody reads stops working the day the wording drifts.
  */
 const DECLINED = 'The merge-time status job is declined';
 
@@ -688,53 +627,6 @@ function installEntrypoints(repo, requested, dryRun) {
   }
 }
 
-/**
- * Which contract a tree was written under, read from the tree itself.
- *
- * A tree carrying `owner:` on its artifacts is 2.x, classified by that field
- * because that is what the field was for. A tree without it is 3, classified by
- * the manifest. The version a tree declares is not consulted: a repository that
- * hand-edited its bootstrap, or one written before the field existed, declares
- * something that is not evidence of anything.
- *
- * **The removal condition is stated here rather than left to judgement: this
- * branch goes when no repository the maintainer knows of still declares a 2.x
- * layout.** A compatibility branch with no stated end is one nobody removes, and
- * it is read on every upgrade forever.
- */
-function carriesRetiredFields(aep) {
-  if (!fs.existsSync(aep)) return [];
-  return walk(aep)
-    .filter((file) => file.endsWith('.md'))
-    .filter((file) => {
-      const { fields } = readArtifact(file);
-      return RETIRED_FIELDS.some((field) => fields[field] !== undefined);
-    })
-    .map((file) => toPosix(aep, file));
-}
-
-/**
- * An effort still in flight whose spec holds the architecture 3 keeps in
- * `plan.md`.
- *
- * A landed effort is skipped, for the reason a landed effort's tracker
- * artifacts are never reshaped: the spec is the record of what was built and
- * reviewed, and splitting it rewrites that record to match a layout the work
- * was never done under. It would also mean an upgraded tree reporting the same
- * finished efforts on every upgrade it ever runs, with no action available that
- * would make the report stop.
- */
-function specsHoldingArchitecture(aep) {
-  const efforts = path.join(aep, 'efforts');
-  if (!fs.existsSync(efforts)) return [];
-  return walk(efforts)
-    .filter((file) => path.basename(file) === 'spec.md')
-    .filter((file) => {
-      const { fields, body } = readArtifact(file);
-      return fields.status !== 'implemented' && /^#\s+Architecture\s*$/m.test(body);
-    })
-    .map((file) => toPosix(aep, file));
-}
 
 function ensureDir(target, dryRun) {
   if (fs.existsSync(target)) return;
@@ -744,12 +636,12 @@ function ensureDir(target, dryRun) {
 
 function main() {
   const args = process.argv.slice(2);
-  const value = (flag, fallback) =>
-    args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback;
+  const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback);
 
   const repo = path.resolve(value('--into', process.cwd()));
   const from = path.resolve(value('--from', distributionRoot()));
   const dryRun = args.includes('--dry-run');
+  const update = args.includes('--update');
   const adapters = value('--adapters', null);
   const requested = adapters ? adapters.split(',').map((name) => name.trim()).filter(Boolean) : [];
   const automation = value('--automation', null);
@@ -764,136 +656,67 @@ function main() {
     process.stderr.write(`no such directory: ${repo}\n`);
     process.exit(2);
   }
-
   const unknown = requested.filter((name) => !(name in TARGETS));
   if (unknown.length > 0) {
-    process.stderr.write(
-      `unknown runtime${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}. ` +
-      `Known: ${Object.keys(TARGETS).join(', ')}
-`,
-    );
+    process.stderr.write(`unknown runtime${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}. Known: ${Object.keys(TARGETS).join(', ')}\n`);
     process.exit(2);
   }
-
   const unknownForges = forges.filter((name) => !(name in AUTOMATIONS));
   if (unknownForges.length > 0) {
-    process.stderr.write(
-      `no merge-time job ships for: ${unknownForges.join(', ')}. ` +
-      `Known: ${Object.keys(AUTOMATIONS).join(', ')}
-`,
-    );
+    process.stderr.write(`no merge-time job ships for: ${unknownForges.join(', ')}. Known: ${Object.keys(AUTOMATIONS).join(', ')}\n`);
     process.exit(2);
   }
-
-  // Both locations are read by OpenCode, so asking for both installs the same
-  // eighteen skills twice under one name, and which file the loader keeps is
-  // decided by whichever load finishes first. It is a warning rather than a
-  // refusal: a repository driven through a harness that reads the neutral
-  // location, with a provider that is not OpenCode, has a real use for both.
   if (requested.includes('opencode') && requested.includes('agents')) {
     report.warnings.push(
-      'opencode and agents are alternatives inside OpenCode. It reads .opencode/skills ' +
-      'and .agents/skills both, so every skill loads twice under one name and which ' +
-      'file wins is decided by a race in the loader. Both were written; remove one ' +
-      'unless this repository is driven through a harness with a non-OpenCode provider.',
+      'opencode and agents are alternatives inside OpenCode. It reads .opencode/skills and ' +
+      '.agents/skills both, so every skill loads twice under one name. Both were written; remove one.',
     );
   }
 
   const existing = fs.existsSync(path.join(aep, 'protocol.md'));
-
-  // Read before the payload overwrites it: what the tree declared on arrival is
-  // what decides which moves still apply, and one line later it declares this
-  // release instead.
-  //
-  // `version:` is where a 3 tree names its release and `aep:` is where a 2.x one
-  // did, so both are read. This is the same layout branch the migration needs,
-  // arriving early because everything downstream of it depends on the answer:
-  // a tree that declares nothing is treated as predating everything, so reading
-  // the wrong field replays every move and every notice on every upgrade.
-  const bootstrapFields = existing
-    ? readArtifact(path.join(aep, 'protocol.md')).fields
-    : {};
-  const declared = bootstrapFields.version ?? bootstrapFields.aep ?? null;
-
-  if (existing && !args.includes('--update')) {
-    process.stderr.write(
-      'this repository already has .aep/. Use --update, so repository-owned files are preserved deliberately\n',
-    );
+  const bootstrap = existing ? readArtifact(path.join(aep, 'protocol.md')).fields : {};
+  const declared = bootstrap.version ?? bootstrap.aep ?? null;
+  sameRelease = declared !== null && declared === readArtifact(path.join(from, 'protocol.md')).fields.version;
+  if (existing && !update) {
+    process.stderr.write('this repository already has .aep/. Use --update, so repository-owned files are preserved deliberately\n');
     process.exit(2);
   }
-
-  // A fresh install onto a 1.x tree is the one failure that reports success, so
-  // it is refused here rather than left to the caller to remember. `--migrate`
-  // is the deliberate path, and it is what /update's migration passes.
   const legacy = legacyLayout(repo);
-  if (legacy.length > 0 && !args.includes('--migrate') && !args.includes('--update')) {
+  if (legacy.length > 0 && !update && !args.includes('--migrate')) {
     process.stderr.write(
-      `this repository is running AEP 1.x (${legacy.join(', ')})\n` +
-        'installing over it would orphan its contexts, specs, tickets, and decisions.\n' +
-        'run /update, which converts what 2.0 has a representation for; or pass --migrate\n' +
-        'if you are performing that conversion now.\n',
+      `this repository is running AEP 1.x (${legacy.join(', ')}).\n` +
+      'Installing over it would orphan its contexts, specs, and decisions. Run the manage skill,\n' +
+      'which converts what 5.0 has a home for; or pass --migrate if you are doing that now.\n',
     );
     process.exit(2);
   }
 
-  for (const file of PAYLOAD_FILES) {
-    copyFile(path.join(from, file), path.join(aep, file), aep, dryRun);
+  // Retire before installing, so a 4.x file standing where 5.0 ships a file of
+  // the same name is replaced rather than reported.
+  if (update) {
+    retirePayload(aep, dryRun);
+    retireSeededReferences(aep, dryRun);
+    collectNotices(declared);
   }
-  for (const dir of PAYLOAD_DIRS) {
-    copyDir(path.join(from, dir), path.join(aep, dir), aep, dryRun);
-  }
+
+  for (const file of PAYLOAD_FILES) copyFile(path.join(from, file), path.join(aep, file), aep, dryRun);
+  for (const dir of PAYLOAD_DIRS) copyDir(path.join(from, dir), path.join(aep, dir), aep, dryRun);
   for (const script of PAYLOAD_SCRIPTS) {
     copyFile(path.join(from, 'scripts', script), path.join(aep, 'scripts', script), aep, dryRun);
   }
-
-  for (const dir of [...REPOSITORY_DIRS, ...PER_CLONE_DIRS]) {
-    ensureDir(path.join(aep, dir), dryRun);
-  }
-
-  // Moves apply to a tree that already exists, so they belong to an upgrade and
-  // to nothing else. A fresh install has nothing at the source paths anyway;
-  // the guard is here so that is a stated fact rather than a coincidence.
-  if (args.includes('--update')) {
-    const today = new Date().toISOString().slice(0, 10);
-    const vacated = applyMoves(aep, declared, dryRun);
-    rewriteMovedLinks(aep, vacated, today, dryRun);
-    // The copy above ran first and saw a moved file as one this release no
-    // longer ships. It is reported as moved, so it is not offered for pruning too.
-    const movedFrom = new Set(vacated.map((move) => path.join(aep, ...move.from.split('/'))));
-    report.retired = report.retired.filter((file) => !movedFrom.has(file));
-    collectNotices(declared);
-
-    // A directory a past release owned and this one does not ship. Reported
-    // rather than removed, and reported before the conversion list below,
-    // because a reader who deletes it themselves has answered the next item too.
-    for (const { dir, since, was } of RETIRED_DIRS) {
-      if (fs.existsSync(path.join(aep, dir))) {
-        report.retiredDirs.push(`.aep/${dir}/ (stopped being shipped in ${since}: ${was})`);
-      }
-    }
-
-    // What this script can recognise and must not convert. Both lists are the
-    // 2.x layout showing through, and both need a judgement -- a field carries
-    // content the manifest cannot place, and splitting a spec decides what is
-    // WHAT and what is HOW. `[[skills/update]]` does that with a human; the
-    // installer's whole job here is to make sure neither goes unnoticed.
-    for (const rel of carriesRetiredFields(aep)) {
-      report.unconverted.push(`${rel} (frontmatter written under an older contract)`);
-    }
-    for (const rel of specsHoldingArchitecture(aep)) {
-      report.unconverted.push(`${rel} (holds # Architecture, which 3 keeps in plan.md)`);
-    }
-  }
+  for (const dir of [...REPOSITORY_DIRS, ...PER_CLONE_DIRS]) ensureDir(path.join(aep, dir), dryRun);
 
   installSeeds(repo, from, aep, dryRun);
   installEntrypoints(repo, requested, dryRun);
-
   const ignoreTarget = path.join(aep, '.gitignore');
   if (!dryRun) fs.copyFileSync(path.join(from, GITIGNORE_SOURCE), ignoreTarget);
   report.written.push(ignoreTarget);
 
-  // Every adapter installs in the repository shape: it is written into a tree
-  // that has `.aep/`, so there is nowhere further to fall back to.
+  if (update) {
+    reportStrays(aep);
+    reportRetiredLinks(repo, aep);
+  }
+
   for (const name of requested) {
     const target = TARGETS[name];
     const into = path.join(repo, target.dir);
@@ -901,9 +724,9 @@ function main() {
       ? renderAdapter(from, target, 'repository').map((file) => file.relativePath)
       : writeAdapter(from, target, into, 'repository');
     for (const relative of files) report.written.push(path.join(into, relative));
-    // Named rather than folded into the written count: an adapter is a
-    // directory outside `.aep/` that the repository now owns, and a reader
-    // deciding whether that was what they asked for cannot see it in a total.
+    for (const relative of pruneAdapter(from, target, into, 'repository', { dryRun })) {
+      report.pruned.push(`${target.dir}/${relative}`);
+    }
     report.adapters.push(`${target.dir}/, ${files.length} wrappers`);
     if (name === 'claude') {
       const guard = mergeGuardrails(into, { dryRun });
@@ -916,10 +739,6 @@ function main() {
     }
   }
 
-  // Asked for by name, never by default. A workflow is executable and lands
-  // outside `.aep/`, which makes it a larger thing to put in somebody's
-  // repository than a reference file, so it arrives the way an adapter does:
-  // because the caller said so, having been shown the exact text first.
   for (const name of forges) offerAutomation(repo, aep, from, name, dryRun);
 
   const relative = (file) => path.relative(repo, file).split(path.sep).join('/');
@@ -928,52 +747,33 @@ function main() {
     process.stdout.write(`  ${entries.length} ${label}:\n`);
     for (const entry of entries) process.stdout.write(`      ${format(entry)}\n`);
   };
+  const asIs = (entry) => entry;
 
-  process.stdout.write(`${dryRun ? 'would install' : 'installed'} into ${repo}\n`);
+  process.stdout.write(`${dryRun ? 'would install' : 'installed'} into ${repo}${declared ? ` (from ${declared})` : ''}\n`);
   process.stdout.write(`  ${report.written.length} protocol files written\n`);
   process.stdout.write(`  ${report.created.length} directories created\n`);
-  list(`runtime adapter${report.adapters.length === 1 ? '' : 's'} installed`,
-    report.adapters, (entry) => entry);
+  list(`runtime adapter${report.adapters.length === 1 ? '' : 's'} installed`, report.adapters, asIs);
+  list('stale AEP wrappers removed from runtime directories', report.pruned, asIs);
   list('locally edited and replaced, recover from version control if wanted', report.edited);
-  list('runtime entrypoints pointing at the canonical one', report.pointed, (entry) => entry);
-  list('repository-owned starting points seeded, review each', report.seeded, (entry) => entry);
-  list('seeds skipped', report.skipped, (entry) => entry);
+  list('runtime entrypoints pointing at the canonical one', report.pointed, asIs);
+  list('repository-owned starting points seeded, review each', report.seeded, asIs);
+  list('seeds skipped', report.skipped, asIs);
   list('repository-owned files preserved', report.preserved);
-  list('protocol files moved by this release', report.moved, (entry) => entry);
-  list('links repaired in repository-owned files', report.relinked);
-  list('name collisions, a repository file stands where a moved one did', report.collided,
-    (entry) => entry);
-  list('protocol files no longer shipped, review then /prune', report.retired);
-  list('directories no longer shipped, review then /prune', report.retiredDirs,
-    (entry) => entry);
-  list('written under an older contract, /update converts these with you',
-    report.unconverted, (entry) => entry);
+  list('retired protocol files removed', report.removed, asIs);
+  list('seeded references removed, never edited', report.seededReferences, asIs);
+  list('files left in a retired directory, yours to move', report.keptInRetired, asIs);
+  list('notes beside a retired skill, yours to move', report.orphanNotes, asIs);
+  list('links into retired paths in files you own, yours to repair', report.retiredLinks, asIs);
+  list('files in a protocol directory this release does not ship', report.strays, asIs);
 
-  // Each forge leads with what it needs provisioned, because a repository that
-  // declines has to know what it declined, and on GitLab that is a credential a
-  // person creates. Then where the job goes, and then the text itself, verbatim
-  // and unindented: it is YAML somebody may have to paste, and a printed copy
-  // that is not byte-exact is worse than none.
   if (report.automation.length > 0) {
-    process.stdout.write(
-      `\n${report.automation.length} merge-time ` +
-      `job${report.automation.length === 1 ? '' : 's'}:\n`,
-    );
+    process.stdout.write(`\n${report.automation.length} merge-time job${report.automation.length === 1 ? '' : 's'}:\n`);
     for (const offer of report.automation) {
       process.stdout.write(`\n  ${offer.name}\n`);
-
-      // A decision already made gets neither the offer nor the text. Printing
-      // what was declined is how an offer nobody wants comes back by being read
-      // one more time, which is the thing the record exists to stop.
       if (offer.declined) {
-        wrapped(
-          `Declined here already, and recorded in ${offer.declined}. Nothing is ` +
-          'offered and nothing was written. Remove that record to be asked again.',
-          '   ',
-        );
+        wrapped(`Declined here already, and recorded in ${offer.declined}. Nothing is offered and nothing was written. Remove that record to be asked again.`, '   ');
         continue;
       }
-
       wrapped(offer.provisioning, '   ');
       if (offer.standing) {
         wrapped(`Already carried by ${offer.standing}. Nothing to do.`, '   ');
@@ -981,73 +781,35 @@ function main() {
       }
       if (offer.host) {
         if (offer.hosts.length > 1) {
-          wrapped(
-            `${offer.hosts.length} files here assign labels: ${offer.hosts.join(', ')}. ` +
-            `This reads ${offer.host}, the first of them.`,
-            '   ',
-          );
+          wrapped(`${offer.hosts.length} files here assign labels: ${offer.hosts.join(', ')}. This reads ${offer.host}, the first of them.`, '   ');
         }
-        // A paste that does not parse breaks a workflow the repository owns and
-        // AEP did not author, so where the file's own shape cannot take the
-        // addition the obstacle is named and nothing is proposed. The offer is
-        // still open; what it needs is a person who knows that file.
         if (offer.obstacle) {
-          wrapped(
-            `${offer.host} already assigns labels, but the job cannot be added to ` +
-            `it as it stands: ${offer.obstacle}. Nothing was written and nothing ` +
-            'is proposed, because a paste that does not parse would break a ' +
-            'workflow this repository owns. Adding it is a judgement about that ' +
-            "file, and it is a human's.",
-            '   ',
-          );
+          wrapped(`${offer.host} already assigns labels, but the job cannot be added to it as it stands: ${offer.obstacle}. Nothing was written and nothing is proposed, because a paste that does not parse would break a workflow this repository owns.`, '   ');
           continue;
         }
-        wrapped(
-          `${offer.joining} Nothing was written: the file is the repository's, ` +
-          "and the edit is a human's to make. Add each of these as it stands, " +
-          'and change nothing else in the file.',
-          '   ',
-        );
+        wrapped(`${offer.joining} Nothing was written: the file is the repository's, and the edit is a person's to make. Add each of these as it stands, and change nothing else in the file.`, '   ');
         for (const part of offer.addition) {
           wrapped(`Into ${part.into}:`, '   ');
           process.stdout.write(`\n${part.text}\n\n`);
         }
         continue;
       }
-      if (offer.would) {
-        wrapped(`Would be written whole to ${offer.would}:`, '   ');
-      } else {
-        wrapped(`Written whole to ${offer.wrote}. What it now runs:`, '   ');
-      }
+      wrapped(offer.would ? `Would be written whole to ${offer.would}:` : `Written whole to ${offer.wrote}. What it now runs:`, '   ');
       process.stdout.write(`\n${offer.text}\n`);
     }
   }
 
-  // Last, and not as a counted list. Everything above is what the upgrade did;
-  // this is the part it could not do for you, so it is the thing still open when
-  // the run ends, which is where a reader is actually looking.
   if (report.notices.length > 0) {
-    process.stdout.write(
-      `\n${report.notices.length} thing${report.notices.length === 1 ? '' : 's'} to check, ` +
-      'crossing these releases:\n',
-    );
+    process.stdout.write(`\n${report.notices.length} thing${report.notices.length === 1 ? '' : 's'} to check, crossing these releases:\n`);
     for (const notice of report.notices) {
       process.stdout.write(`\n  ${notice.since}\n`);
       wrapped(notice.check, '   ');
     }
   }
-
-  // Loudest thing in the run, and last: a warning is about what the caller
-  // asked for rather than about what the install did, so it sits where a
-  // reader is looking when the run ends.
-  for (const warning of report.warnings) {
-    process.stdout.write(`
-warning: ${warning}
-`);
-  }
-
+  for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
   if (!dryRun) {
-    process.stdout.write('\nnext: node .aep/scripts/index.mjs && node .aep/scripts/validate.mjs\n');
+    writeIndex(aep);
+    process.stdout.write('\nwrote .aep/index.md\nnext: node .aep/scripts/aep.mjs check\n');
   }
 }
 

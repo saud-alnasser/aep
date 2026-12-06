@@ -1,0 +1,32 @@
+# Path rules for .github/workflows/labeler.yml: the `area:` family only.
+#
+# Every name here has to match a label that already exists, byte for byte,
+# emoji included. A name that does not exist fails the run, since the job
+# cannot create labels. Check against `gh label list --limit 500`.
+#
+# Never add a `type:`, `size:`, `status:` or `priority:` label here, nor
+# `flag: dependencies`, `flag: release` or `flag: breaking changes`. AEP's label
+# job owns those, and with `sync-labels: true` two writers of one label race:
+# one adds it, the other removes it, and the last to run wins.
+#
+# One entry per area, filled from the repository's real layout: a workspace
+# package, an app, a crate, a top-level directory a diff can land in. Glob
+# syntax is minimatch, matched against each changed file's path.
+
+'🧭 area: {{area}}':
+  - changed-files:
+      - any-glob-to-any-file: ['{{area.glob}}']
+
+# For example, a monorepo with apps/web and packages/core:
+#
+# '🧭 area: web':
+#   - changed-files:
+#       - any-glob-to-any-file: ['apps/web/**']
+#
+# '🧭 area: core':
+#   - changed-files:
+#       - any-glob-to-any-file: ['packages/core/**']
+#
+# '🧭 area: ci':
+#   - changed-files:
+#       - any-glob-to-any-file: ['.github/**']

@@ -1,14 +1,11 @@
 # AEP — the repository that builds it
 
-This repository builds the **Agentic Engineering Protocol**: an agent-agnostic,
-filesystem-first engineering protocol whose canonical state is plain files under
-`.aep/`.
+This repository builds the **Agentic Engineering Protocol**: a filesystem protocol
+for building software with AI agents, whose state is plain files under `.aep/`.
 
 ## Start here
 
-**Read `.aep/protocol.md`.** It is the bootstrap — the primitives, where state
-lives, how to discover what is relevant, the workflow, and the invariants that
-hold on every turn. Everything else loads when its `use-when` fires.
+**Read `.aep/protocol.md`.** It holds the six rules, who decides what, the loop, and where things live. Everything else loads when its `use-when` fires.
 
 Nothing about the protocol is restated here. A summary in an entrypoint is a
 second home for the rules, and it is the copy that drifts.
@@ -34,10 +31,10 @@ install overwrites it.
 node src/scripts/verify.mjs
 ```
 
-It asserts the shipped surfaces against `specs.md` and installs into a temporary
-repository to prove the result validates. **A change that adds a checkable claim
-without an assertion is untested by construction** — move the suite in the same
-pass.
+It asserts what ships against `specs.md`: the payload, budgets, install,
+open and close, the guard, usage, and the upgrade from 4.x. A change that adds a
+checkable claim without an assertion is untested by construction, so move the
+suite in the same pass.
 
 Regenerate the runtime adapters whenever a skill or agent changes:
 

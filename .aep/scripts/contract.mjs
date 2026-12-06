@@ -3,9 +3,9 @@
 //
 // A deliberately small YAML subset rather than a dependency: AEP artifacts use
 // scalars, inline arrays, and block arrays, and nothing else. A parser that
-// accepts more than the contract allows would silently pass frontmatter that
-// `[[policies/artifacts]]` forbids, which is the opposite of what these scripts are
-// for. Anything outside the subset is reported as a parse error, not guessed at.
+// accepts more than the contract allows would silently pass frontmatter the
+// protocol forbids, which is the opposite of what these scripts are for.
+// Anything outside the subset is reported as a parse error, not guessed at.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,110 +22,80 @@ export const RETIRED_FIELDS = ['aep', 'date', 'kind', 'mode', 'report', 'owner',
 /**
  * Ownership, as a fact about location.
  *
- * A file under `policies/` is AEP's law and a file under `rules/` is the
+ * A file under `skills/` is AEP's and a file under `rules/` is the
  * repository's, and the same holds for every other row: an upgrade replaces what
- * the protocol ships and preserves everything else. Stating it once, here and in
- * the bootstrap, is what lets sixty-nine artifacts stop declaring it.
- *
- * The two root files are named because no directory rule reaches them:
- * `protocol.md` is the protocol's, and `index.md` is derived and regenerated in
- * place.
+ * the protocol ships and preserves everything else. `policies/` left this list
+ * at 5.0.0; what it held is in the bootstrap and the skills.
  */
-export const PROTOCOL_DIRS = ['policies', 'skills', 'agents', 'templates', 'scripts'];
+export const PROTOCOL_DIRS = ['skills', 'agents', 'templates', 'scripts'];
 
 /**
  * The repository's own entrypoint, and the only file AEP writes outside `.aep/`
- * that a harness loads by name.
- *
- * Named here because two things need it and neither may guess: the seed that
- * writes it, and every runtime target whose own entrypoint has to point at it.
- * A runtime that reads this file needs no pointer of its own, and one that reads
- * something else gets a pointer whose entire content is a redirect here. Which
- * of the two a runtime is belongs in the target table, stated once.
+ * that a harness loads by name. Named here because the seed that writes it and
+ * every runtime target that points at it need the same answer.
  */
 export const CANONICAL_ENTRYPOINT = 'AGENTS.md';
-export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts'];
+
+/** What the repository owns under `.aep/`. An upgrade never edits these. */
+export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'visions'];
 
 /**
  * Directories that stay local to a working tree and are gitignored. Nothing in
  * them is an artifact, so a walk of the tree skips them, and `.aep/.gitignore`
- * must exclude every one.
+ * must exclude every one. `position/` left at 5.0.0 with the drift marker.
  */
-export const PER_CLONE_DIRS = ['position', 'scratch', 'worktrees'];
+export const PER_CLONE_DIRS = ['scratch', 'worktrees'];
 export const PROTOCOL_ROOT_FILES = ['protocol.md'];
 export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md'];
 
 // generated:protocol-files. Run `node src/scripts/manifest.mjs`
 export const PROTOCOL_FILES = [
   '.gitignore',
-  'agents/implementer.md',
-  'agents/researcher.md',
-  'agents/reviewer-correctness.md',
-  'agents/reviewer-standards.md',
-  'policies/artifacts.md',
-  'policies/execution.md',
-  'policies/execution/parallel.md',
-  'policies/reporting.md',
-  'policies/tracker.md',
+  'agents/builder.md',
+  'agents/reviewer.md',
+  'agents/scout.md',
   'protocol.md',
   'scripts/aep.mjs',
   'scripts/check.mjs',
   'scripts/contract.mjs',
-  'scripts/frontier.mjs',
   'scripts/index.mjs',
-  'scripts/position.mjs',
   'scripts/reconcile.mjs',
-  'scripts/scope.mjs',
+  'scripts/usage.mjs',
   'scripts/validate.mjs',
-  'skills/domain.md',
+  'skills/ci.md',
+  'skills/effort.md',
+  'skills/effort/conflicts.md',
+  'skills/effort/debugging.md',
+  'skills/effort/domain.md',
+  'skills/effort/helpers.md',
+  'skills/effort/landing.md',
+  'skills/effort/prototype.md',
+  'skills/effort/tdd.md',
+  'skills/effort/tracker.md',
+  'skills/effort/ui.md',
   'skills/handoff.md',
-  'skills/help.md',
-  'skills/implement.md',
-  'skills/implement/conflicts.md',
-  'skills/implement/diagnosing.md',
-  'skills/implement/dispatch.md',
   'skills/install.md',
-  'skills/plain.md',
-  'skills/plan.md',
-  'skills/plan/depth.md',
-  'skills/plan/design-it-twice.md',
-  'skills/prose.md',
-  'skills/prototype.md',
-  'skills/prototype/logic.md',
-  'skills/prototype/ui.md',
-  'skills/prune.md',
-  'skills/refine.md',
-  'skills/research.md',
+  'skills/labels.md',
+  'skills/learn.md',
+  'skills/learn/product-docs.md',
+  'skills/manage.md',
+  'skills/manage/upgrade-4.md',
+  'skills/repo.md',
   'skills/review.md',
-  'skills/review/findings.md',
-  'skills/review/smells.md',
-  'skills/specify.md',
-  'skills/specify/out-of-scope.md',
-  'skills/survey.md',
-  'skills/survey/report.md',
-  'skills/tasks.md',
-  'skills/tdd.md',
-  'skills/tdd/mocking.md',
-  'skills/tdd/tests.md',
-  'skills/update.md',
-  'skills/update/conversion.md',
-  'skills/update/from-2.md',
-  'skills/update/migration.md',
-  'templates/agent.template.md',
+  'skills/review/survey.md',
+  'skills/vision.md',
+  'skills/vision/claude-code.md',
+  'skills/vision/orchestrating.md',
+  'skills/vision/t3code.md',
+  'skills/write.md',
   'templates/agents.template.md',
   'templates/context.template.md',
   'templates/issue.template.md',
-  'templates/plan.template.md',
-  'templates/protocol.template.md',
-  'templates/prototype.template.md',
   'templates/pull-request.template.md',
   'templates/reference.template.md',
-  'templates/research.template.md',
-  'templates/review.template.md',
   'templates/rule.template.md',
-  'templates/skill.template.md',
   'templates/spec.template.md',
-  'templates/ticket.template.md',
+  'templates/vision.template.md',
 ];
 // end generated:protocol-files
 
@@ -144,24 +114,17 @@ export function isProtocolPath(relative) {
 /**
  * A note the repository wrote beside a skill the release ships.
  *
- * The one file a repository may add inside a protocol directory. A skill's own
- * file is paid for on every invocation, so knowledge that applies only to one
- * branch of a run lives beside it and is reached by a link; that is the shape
- * that keeps *this is how we prototype here* out of a file an upgrade
- * replaces. Ownership is a lookup on the path, so a note the release does not
- * ship is not on the manifest and an upgrade preserves it exactly as it
- * preserves any other file the repository owns.
- *
- * Exactly one level deep, and beside a **shipped** skill. A note is a branch of
- * a skill, so a directory answering to no skill is not one, and nesting deeper
- * would be depth reached from nothing. The skill set itself is fixed: a
- * top-level file here that the manifest does not name is still refused.
+ * The one file a repository may add inside a protocol directory: knowledge that
+ * applies to one branch of a skill lives beside it, reached by a link, and an
+ * upgrade preserves it because the manifest does not name it. Exactly one level
+ * deep, and beside a shipped skill.
  */
 export function isRepositoryNote(relative) {
   const parts = relative.split('/');
   return parts.length === 3
     && parts[0] === 'skills'
     && relative.endsWith('.md')
+    && !isProtocolPath(relative)
     && isProtocolPath(`skills/${parts[1]}.md`);
 }
 
@@ -169,6 +132,111 @@ export function isRepositoryNote(relative) {
 export function topDirOf(relative) {
   const parts = relative.split('/');
   return parts.length > 1 ? parts[0] : null;
+}
+
+/** The eleven skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo'];
+export const SKILL_PAGES = {
+  vision: ['t3code', 'claude-code', 'orchestrating'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing'],
+  review: ['survey'],
+  learn: ['product-docs'],
+  handoff: [],
+  write: [],
+  install: [],
+  manage: ['upgrade-4'],
+  labels: [],
+  ci: [],
+  repo: [],
+};
+
+/** The three agents. A helper is the exception, so there are few kinds of one. */
+export const AGENTS = ['reviewer', 'scout', 'builder'];
+
+/** The eight templates, by stem; each ships as `templates/<stem>.template.md`. */
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents'];
+
+/**
+ * 4.x protocol paths and what replaced each, as `.aep/`-relative file paths.
+ *
+ * Three readers: the installer removes every one of these on an upgrade, the
+ * validator turns a link into one into a warning naming the successor rather
+ * than an error, and the upgrade report lists such links in files the
+ * repository owns. A null successor is a concept 5.0 dropped outright.
+ *
+ * Older retirements are here too (`policies/authority`, `skills/commit`), so a
+ * tree that skipped releases still loses them.
+ */
+export const RETIRED = {
+  'policies/artifacts.md': 'protocol.md',
+  'policies/authority.md': 'protocol.md',
+  'policies/engineering.md': 'protocol.md',
+  'policies/execution.md': 'protocol.md',
+  'policies/execution/parallel.md': 'skills/effort/helpers.md',
+  'policies/reporting.md': 'skills/write.md',
+  'policies/tracker.md': 'skills/effort/tracker.md',
+  'skills/commit.md': 'skills/effort.md',
+  'skills/commit/conflicts.md': 'skills/effort/conflicts.md',
+  'skills/domain.md': 'skills/effort/domain.md',
+  'skills/help.md': 'skills/manage.md',
+  'skills/implement.md': 'skills/effort.md',
+  'skills/implement/conflicts.md': 'skills/effort/conflicts.md',
+  'skills/implement/diagnosing.md': 'skills/effort/debugging.md',
+  'skills/implement/dispatch.md': 'skills/effort/helpers.md',
+  'skills/plain.md': 'skills/write.md',
+  'skills/plan.md': 'skills/effort.md',
+  'skills/plan/depth.md': 'skills/effort.md',
+  'skills/plan/design-it-twice.md': 'skills/effort.md',
+  'skills/prose.md': 'skills/write.md',
+  'skills/prototype.md': 'skills/effort/prototype.md',
+  'skills/prototype/logic.md': 'skills/effort/prototype.md',
+  'skills/prototype/ui.md': 'skills/effort/ui.md',
+  'skills/prune.md': 'skills/manage.md',
+  'skills/refine.md': 'skills/vision.md',
+  'skills/research.md': 'skills/learn.md',
+  'skills/review/findings.md': 'skills/review.md',
+  'skills/review/smells.md': 'skills/review.md',
+  'skills/specify.md': 'skills/effort.md',
+  'skills/specify/out-of-scope.md': 'skills/effort.md',
+  'skills/survey.md': 'skills/review/survey.md',
+  'skills/survey/report.md': 'skills/review/survey.md',
+  'skills/tasks.md': 'skills/effort.md',
+  'skills/tasks/labels.md': 'skills/effort/tracker.md',
+  'skills/tdd.md': 'skills/effort/tdd.md',
+  'skills/tdd/mocking.md': 'skills/effort/tdd.md',
+  'skills/tdd/tests.md': 'skills/effort/tdd.md',
+  'skills/update.md': 'skills/manage.md',
+  'skills/update/conversion.md': 'skills/manage.md',
+  'skills/update/from-2.md': 'skills/manage.md',
+  'skills/update/migration.md': 'skills/manage/upgrade-4.md',
+  'agents/implementer.md': 'agents/builder.md',
+  'agents/researcher.md': 'agents/scout.md',
+  'agents/reviewer-correctness.md': 'agents/reviewer.md',
+  'agents/reviewer-standards.md': 'agents/reviewer.md',
+  'templates/agent.template.md': null,
+  'templates/mode.template.md': null,
+  'templates/plan.template.md': 'templates/spec.template.md',
+  'templates/protocol.template.md': 'protocol.md',
+  'templates/prototype.template.md': 'skills/effort/prototype.md',
+  'templates/research.template.md': 'templates/reference.template.md',
+  'templates/review.template.md': 'skills/review.md',
+  'templates/skill.template.md': null,
+  'templates/ticket.template.md': 'templates/spec.template.md',
+  'scripts/frontier.mjs': 'scripts/aep.mjs',
+  'scripts/position.mjs': 'scripts/aep.mjs',
+  'scripts/scope.mjs': 'scripts/aep.mjs',
+};
+
+/**
+ * What a `[[link]]` target into a retired path should point at now, as a link
+ * target, or undefined where the target was never retired. Null is a retired
+ * concept with no successor.
+ */
+export function retiredSuccessor(target) {
+  const key = `${target}.md`;
+  if (!Object.hasOwn(RETIRED, key)) return undefined;
+  const next = RETIRED[key];
+  return next === null ? null : next.replace(/\.md$/, '');
 }
 
 /**
@@ -288,34 +356,22 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 
 /** Legal `status` values, by what declares them. */
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
-export const TICKET_STATUSES = ['open', 'resolved', 'obsolete'];
+/** Who merges an effort: the human, or the effort itself once its checks pass. */
+export const MERGE_MODES = ['human', 'auto'];
+export const VISION_STATUSES = ['active', 'done'];
 
 /**
- * The lanes an effort runs in, lowest first, and what each one runs. A spec
- * declares `lane:`; one without it is `full`, which is how every effort ran
- * before lanes. A lane only goes up.
+ * A reference's own frontmatter, beyond `use-when`.
  *
- *   tickets   whether the work is split into tickets, or the spec is the ticket
- *   children  whether a wave of two or more ready tickets is dispatched
- *   converge  the most converge rounds a run takes
- *   review    the most review rounds, and the reviewers per round
+ * `version` is the tool version the reference was verified against and `source`
+ * is where (a URL, a path, or `--help`); together they are what makes a
+ * reference checkable when the tool moves on. `tool` names the package to look
+ * for in a manifest where it differs from the file's stem.
  */
-export const LANES = ['quick', 'standard', 'full'];
-export const LANE_RULES = {
-  quick: { tickets: false, children: false, converge: 0, review: 0, reviewers: 0 },
-  standard: { tickets: true, children: false, converge: 1, review: 1, reviewers: 1 },
-  full: { tickets: true, children: true, converge: 2, review: 2, reviewers: 2 },
-};
+export const REFERENCE_FIELDS = { required: ['version', 'source'], optional: ['tool'] };
 
 /**
  * The status ladder, as rows a script can compute with.
- *
- * `[[policies/execution]]` states this table in prose, one row per state an
- * effort passes through, and a script wanting to answer *what `status:` label
- * should this effort's issue carry* had nothing to read but that prose. The rows
- * are here so it can read a value instead, and the suite asserts the two equal
- * row for row, because a projection written down twice is a projection that
- * drifts.
  *
  * Two inputs, and two outputs:
  *
@@ -326,26 +382,13 @@ export const LANE_RULES = {
  *   issue          the label the issue carries
  *   pullRequest    the label the change request carries
  *
- * The terminal rows are why the second input is here rather than left to
- * whoever reads this. `spec.md` stops at `implemented`, so `status: done` is
- * reachable from no file at all: it turns on whether a human merged the change
- * request or closed it without merging, and a consumer that has to know that on
- * its own is a consumer that can get it wrong.
+ * `spec.md` stops at `implemented`, so `status: done` is reachable from no file:
+ * it turns on whether a human merged the change request or closed it, and a
+ * consumer left to know that on its own can get it wrong.
  *
- * `accepted` reaches two rows, `ready` and `in progress`, because taking the
- * first ticket moves the label without moving the field. So a spec status
- * projects onto the set of labels it may legitimately show, and a consumer that
- * compares an observation against the first matching row rather than all of them
- * reports a run in flight as drift.
- *
- * `effort` is the policy's own wording of the row, verbatim, which is what lets
- * the equality check catch a reworded row rather than only a deleted one. The
- * policy's fourth column, what moves each label, is deliberately absent: it
- * names who acts, which is something to read rather than something to project,
- * and the policy is where it is checked.
- *
- * Nothing here reads these rows. This file is the contract, and a script's logic
- * living in it is how the contract stops being readable as one.
+ * `accepted` reaches two rows, `ready` and `in progress`, because starting the
+ * build moves the label without moving the field. So a spec status projects onto
+ * the set of labels it may legitimately show.
  */
 export const STATUS_LADDER = [
   {
@@ -356,21 +399,21 @@ export const STATUS_LADDER = [
     pullRequest: 'status: backlog',
   },
   {
-    effort: 'the spec is accepted and the tickets are cut',
+    effort: 'the spec is accepted',
     spec: 'accepted',
     changeRequest: null,
     issue: 'status: ready',
     pullRequest: 'status: ready',
   },
   {
-    effort: 'the runner is working',
+    effort: 'the owner is building',
     spec: 'accepted',
     changeRequest: null,
     issue: 'status: in progress',
     pullRequest: 'status: in progress',
   },
   {
-    effort: 'converge found no gap, and the spec is stamped `implemented`',
+    effort: 'every check is ticked, and the spec is stamped `implemented`',
     spec: 'implemented',
     changeRequest: null,
     issue: 'status: in review',
@@ -395,49 +438,31 @@ export const STATUS_LADDER = [
 /**
  * Directories that must never exist under `.aep/`.
  *
- * A retired directory is not the same as one this release happens not to ship.
- * The stray-file check names a file standing where the protocol ships and asks a
- * human to move it; this names a directory whose whole concept is gone, where
- * the answer is always the same and there is nothing to decide.
- *
- * `modes/` joins them at 3.0.0: each mode's posture now sits inside the skill
- * that entered it, so a tree keeping the directory is governed by two copies of
- * one text, which is the failure a retirement exists to prevent.
+ * A retired directory is not the same as one this release happens not to ship:
+ * its whole concept is gone, so there is nothing to decide. `policies/` joins at
+ * 5.0.0; the upgrade removes what 4.x shipped there.
  */
-export const FORBIDDEN_DIRS = ['decisions', 'tools', 'grill', 'modes'];
-
-/** The eighteen conforming skills. */
-export const SKILLS = [
-  'specify',
-  'refine',
-  'plan',
-  'tasks',
-  'implement',
-  'review',
-  'research',
-  'prototype',
-  'survey',
-  'install',
-  'update',
-  'prune',
-  'handoff',
-  'help',
-  'tdd',
-  'domain',
-  'prose',
-  'plain',
-];
+export const FORBIDDEN_DIRS = ['decisions', 'tools', 'grill', 'modes', 'policies'];
 
 /**
- * Files whose `kind` requires a `use-when`, by the directory they live in.
- *
- * `skills` is here for the note a repository may write beside a shipped skill.
- * A note is selected on exactly the terms every other conditionally-loaded
- * artifact is, and until that path was permitted at all the requirement was
- * enforced by refusing it outright. Every shipped skill carries one already, so
- * the directory costs the payload nothing.
+ * Directories retired as per-clone state. Nothing in them is anybody's work, so
+ * an upgrade deletes them whole, and a check only warns: another clone pulling a
+ * 5.0 `.gitignore` keeps its old copy until it upgrades or deletes it.
  */
-export const USE_WHEN_REQUIRED_DIRS = ['policies', 'rules', 'references', 'contexts', 'skills'];
+export const RETIRED_PER_CLONE_DIRS = ['position'];
+
+/**
+ * Where an artifact needs no `use-when`.
+ *
+ * Every Markdown artifact under `.aep/` carries one, because selection depends
+ * on it, except the derived index and what an effort or a vision holds: those are
+ * found by their directory, not by a trigger.
+ */
+export function useWhenRequired(relative) {
+  if (relative === 'index.md') return false;
+  const top = topDirOf(relative);
+  return top !== 'efforts' && top !== 'visions';
+}
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
@@ -455,6 +480,26 @@ function unquote(raw) {
     }
   }
   return value;
+}
+
+/**
+ * A value with its trailing YAML comment removed: an unquoted `#` that starts
+ * the value or follows whitespace. A `#` inside quotes, or inside a word as in
+ * `C#`, is part of the value.
+ */
+export function stripComment(raw) {
+  let quote = null;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
+      return raw.slice(0, i);
+    }
+  }
+  return raw;
 }
 
 /** Splits an inline `[a, b, c]` array, tolerating an empty one. */
@@ -486,7 +531,7 @@ export function parseFrontmatterBlock(block) {
         errors.push(`line ${i + 1}: list item with no key above it`);
         continue;
       }
-      fields[pendingKey].push(unquote(item[1]));
+      fields[pendingKey].push(unquote(stripComment(item[1])));
       continue;
     }
 
@@ -497,7 +542,7 @@ export function parseFrontmatterBlock(block) {
     }
 
     const key = pair[1];
-    const rest = pair[2].trim();
+    const rest = stripComment(pair[2]).trim();
     if (rest === '') {
       // A key with nothing after it opens a block array. If no items follow it
       // stays an empty array, which the contract checks reject where the field

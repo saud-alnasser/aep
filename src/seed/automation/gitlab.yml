@@ -24,8 +24,8 @@ effort-status:
     # The vocabulary is this project's rather than this job's. Change these two
     # values where the status labels here read differently: another separator,
     # another case, an emoji in front.
-    TERMINAL_LABEL: "status: done"
-    IN_REVIEW_LABEL: "status: in review"
+    TERMINAL_LABEL: "✔️ status: done"
+    IN_REVIEW_LABEL: "👀 status: in review"
   rules:
     # A merge request closed without merging, reached by hand because GitLab
     # offers no event for it.

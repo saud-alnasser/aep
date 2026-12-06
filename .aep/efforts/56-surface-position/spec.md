@@ -356,3 +356,7 @@ whole diff in view and nobody reading it.
   finds it changed and concludes the guarantee is gone. Criterion 13 is written
   against exactly that: it fails if the old sentence survives beside the new one,
   because two rules that disagree are worse than the weaker one alone.
+
+# Needs you
+
+- stopped: abandoned at the 5.0 upgrade. 5.0 removed `position/` and the surface model this effort corrected, so nothing is left for it to fix.

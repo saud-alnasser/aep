@@ -1,8 +1,11 @@
 ---
+version: 2.96.0
+tool: gh
+source: gh --help, verified 2026-12-06
 use-when: "reading or writing GitHub issues, pull requests, or checks for this repository"
 ---
 
-# Reference — GitHub
+# GitHub
 
 **This file is yours.** Installed because a GitHub remote was detected. Correct
 it where this repository differs.
@@ -60,49 +63,6 @@ It prints one line per finding and exits 1 where anything disagrees. Drift is a
 label to correct, never a spec to edit, including where a person moved the label
 by hand.
 
-## Tasks as issues
-
-Where this repository keeps AEP tasks in GitHub Issues rather than under the
-effort, **GitHub already models everything a task needs.** Nothing is invented on
-top of it and no label is created for a fact the tracker carries itself.
-
-| The fact | Carried by | Never |
-| --- | --- | --- |
-| which effort this task belongs to | **one issue for the effort, tasks as its sub-issues** | a label, where the hierarchy serves |
-| what gates this task | **issue dependencies** — `blocked by` | a `blocked-by-<n>` label |
-| open, resolved, obsolete | the issue's **state** and close reason | a status label |
-| bug, feature, chore | the issue's **type** | a type label, where types are enabled |
-
-**The effort is an issue, and its tasks are that issue's sub-issues.** The effort
-gets a real home in the tracker — a body, a thread, a progress count — and the
-shape matches how the set is created anyway: root first, then children.
-
-```sh
-gh issue create --title "<effort>" --body-file <file>          # the effort
-
-gh issue create --title "<type(scope): summary>" --body-file <file> \
-  --parent <effort-number> --blocked-by <number> --type <name>
-
-gh issue edit <number> --add-blocked-by <number>
-gh issue edit <number> --add-sub-issue <number>
-gh issue edit <number> --add-label <name>
-
-gh issue close <number> --reason completed     # resolved
-gh issue close <number> --reason "not planned" # obsolete
-```
-
-**A milestone is the alternative**, and it is worth taking where the repository
-already runs efforts as milestones. It filters server-side (`--milestone`), which
-the hierarchy does not — but it has no `gh` command to create one, milestones
-usually already mean releases here, and an effort is not a release. Sub-issues
-cap at **100 per parent and eight levels deep**; past that, the effort was too
-big before the tracker said so.
-
-**Creating an issue publishes.** It lands in other people's workspace, so it is
-gated exactly as opening a pull request is: write the whole set first — issues,
-and anything the resolution needs created alongside them — show it, get it
-approved, and only then create. Root first, then children, then the links.
-
 ## What the body does, and does not do
 
 Body text is mostly **not** a control surface. One keyword family genuinely
@@ -121,39 +81,6 @@ that puts *Blocked by #12* in an issue body has recorded the gate nowhere: the
 sentence reads correctly to every human who sees it, the tracker knows nothing,
 and the frontier query below returns that task as ready to start. Set the edge
 with `--blocked-by` or `--add-blocked-by`, where the query can see it.
-
-## Finding the effort, and the frontier
-
-This is the query the task graph is read from, rather than listing every open
-issue and judging from prose:
-
-```sh
-gh issue list --state open --limit 200 \
-  --json number,title,state,blockedBy,parent \
-  --jq '[.[] | select(.parent.number == <effort-number>)]'
-```
-
-`blockedBy` comes back as the issues gating each one, so **the frontier is
-computed, not guessed**: the open issues whose `blockedBy` is empty or entirely
-closed. `[[policies/execution]]` requires exactly that — independence read off
-declared edges rather than inferred from which files a task looks like it
-touches.
-
-**Raise `--limit` deliberately.** There is no server-side filter for a parent, so
-`--jq` narrows a page that `gh` has already truncated — the default is 30. A
-truncated page filters to a short list that looks like a complete answer, and the
-tasks it dropped read as *not in this effort* rather than as *not fetched*. Where
-the repository carries more open issues than one page, filter on a milestone
-instead, which the server applies before truncating.
-
-The parent's own view is the cheaper read when the edges are not needed:
-
-```sh
-gh issue view <effort-number> --json subIssues,subIssuesSummary
-```
-
-Other fields `--json` accepts here: `labels`, `milestone`, `issueType`,
-`stateReason`, `blocking`.
 
 ## Labels, where a label is actually the answer
 
@@ -189,22 +116,6 @@ want `aep:effort/x` beside them. Read the list before naming anything.
   This is the reason the hierarchy is the default and the milestone the
   alternative: creating a parent issue is `gh issue create`, and creating a
   milestone is a drop to the REST API.
-
-## AEP tasks in this tracker
-
-**Draft — this table is the part to correct.** It records what carries each fact
-*here*, so no later session has to work it out again. Confirm it once, then it is
-read rather than rederived.
-
-| Fact | Carried by | Kind |
-| --- | --- | --- |
-| effort membership | one issue per effort; tasks are its sub-issues | native |
-| the gating edge | issue dependencies | native |
-| status | open / closed, with close reason | native |
-| — | no AEP label is required on GitHub | — |
-
-Record the effort issue's number where the effort is defined, so the query above
-has its `<effort-number>` without a search.
 
 ## Referencing a task from a commit
 

@@ -1,0 +1,49 @@
+name: '✅ integration'
+
+# The kit's integration check, for a repository with no dependencies: AEP is
+# Markdown and Node scripts, so the check is the suite and this repository's own
+# `aep check`. `edited` is deliberately absent: pull-request-title.yml owns the
+# title.
+on:
+  pull_request:
+    types: ['opened', 'reopened', 'synchronize']
+  push:
+    branches: ['main']
+
+# Nothing by default. The job below asks for the one scope it needs.
+permissions: {}
+
+# One run per ref. A new push to a pull request cancels the run still checking
+# its older commit; on the default branch every commit runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A default-branch ruleset requires a status check by this exact name. Never
+  # rename this job: once that ruleset exists, a renamed job leaves every pull
+  # request waiting on a check that never reports.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      # Full history: the upgrade fixture installs the 4.15 distribution from
+      # its commit.
+      - name: '☁️ checkout repository'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: '🔧 setup node'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: '🧪 verify'
+        run: node src/scripts/verify.mjs
+
+      - name: '🔍 aep check'
+        run: node .aep/scripts/aep.mjs check

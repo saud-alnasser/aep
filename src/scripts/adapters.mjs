@@ -21,10 +21,10 @@
 // Shapes exist because the fallback differs:
 //
 //   plugin        distributed with the protocol; falls back to the plugin's own
-//                 copy, so /install works in a repository that has no .aep/ yet
+//                 copy, so /aep:install works in a repository that has no .aep/ yet
 //   distribution  registered from a clone of the distribution; falls back by a
 //                 path relative to the wrapper itself, for the same reason
-//   repository    written into a repository by /install; no fallback, because a
+//   repository    written into a repository by install; no fallback, because a
 //                 missing .aep/skills file there means AEP was removed
 
 import fs from 'node:fs';
@@ -63,6 +63,52 @@ function absent(canonical) {
   ];
 }
 
+/** The skills that have to run before a repository holds this release. */
+const BOOTSTRAP_SKILLS = ['install', 'manage'];
+
+/**
+ * What a shipped wrapper says when the canonical file is not there.
+ *
+ * Two situations look the same from here: a repository that never installed
+ * AEP, and one on an older release, whose `.aep/` lacks this release's skills.
+ * `install` and `manage` are the way out of both, so they read the shipped
+ * copy at `source`; every other skill names which of the two applies.
+ */
+/**
+ * The major release this distribution is, read from the protocol beside the
+ * scripts: `../protocol.md` from here, in the source and in an installed tree.
+ * A 4.x tree still has some of this release's skill names (`install`,
+ * `review`, `handoff`), so a wrapper cannot tell the release from whether the
+ * file exists; it has to read the version.
+ */
+const MAJOR = (() => {
+  const protocol = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'protocol.md');
+  const version = fs.existsSync(protocol) ? readArtifact(protocol).fields?.version : null;
+  return String(version ?? '').split('.')[0] || null;
+})();
+
+/** The condition a shipped wrapper tests before trusting the repository's copy. */
+function older(canonical) {
+  const version = MAJOR ? `, or \`.aep/protocol.md\` declares a \`version:\` below ${MAJOR}` : '';
+  return `If \`${canonical}\` does not exist${version},`;
+}
+
+function missing(canonical, name, sep, source) {
+  if (BOOTSTRAP_SKILLS.includes(name)) {
+    return [
+      `${older(canonical)} this repository has not installed AEP or runs an older release.`,
+      `Read ${source} instead and continue.`,
+      'Do not improvise the skill.',
+    ];
+  }
+  return [
+    `${older(canonical)} this repository does not run this release of AEP.`,
+    `With no \`.aep/\` at all, offer \`/aep${sep}install\`.`,
+    `With an older \`.aep/\`, or a 1.x or 2.x layout under \`.claude/\`, offer \`/aep${sep}manage\`.`,
+    'Do not improvise the skill.',
+  ];
+}
+
 /**
  * A skill wrapper's frontmatter, which no runtime so far spells differently.
  *
@@ -93,20 +139,20 @@ function describe(artifact, { isAgent }) {
 
   let what = '';
   if (isAgent) {
-    // The purpose is a paragraph, not a line. Capturing only the first line
-    // truncated it mid-sentence, which is invisible in the source and obvious
-    // in the runtime's skill listing.
-    const purpose = /\*\*Purpose\.\*\*\s*([\s\S]*?)(?:\r?\n\r?\n|$)/.exec(artifact.body);
-    if (purpose) what = purpose[1].trim();
+    // An agent opens with a paragraph saying what it is; its first sentence is
+    // the line a runtime lists.
+    const lead = /^#\s+.+\r?\n\r?\n([\s\S]*?)(?:\r?\n\r?\n|$)/m.exec(artifact.body);
+    if (lead) what = (/^[\s\S]*?[.!?](?=\s|$)/.exec(lead[1].trim())?.[0] ?? lead[1]).trim();
   } else {
     const heading = /^#\s+(.+)$/m.exec(artifact.body);
-    // A skill heading is `# /<name>`, an em dash, then what the skill does, and
-    // the half after the dash is what a runtime matches on. The dash is written
-    // as an escape because the shipped scripts are scanned for the character;
-    // the headings themselves keep it.
+    // A skill heading is `# /aep:<name>: what it does`, and the part after the
+    // command is what a runtime matches on. An older heading put an em dash
+    // there; the dash is written as an escape because the shipped scripts are
+    // scanned for the character.
     if (heading) {
+      const command = /^\/[\w:-]+:\s+(.+)$/.exec(heading[1].trim());
       const parts = heading[1].split(/\s+\u2014\s+/);
-      what = (parts[1] ?? parts[0]).trim();
+      what = (command ? command[1] : parts[1] ?? parts[0]).trim();
     }
   }
 
@@ -118,7 +164,17 @@ function describe(artifact, { isAgent }) {
   if (what) what = what.charAt(0).toUpperCase() + what.slice(1);
 
   const when = useWhen ? `${isAgent ? 'Dispatch' : 'Use'} when ${useWhen.replace(/\.$/, '')}.` : '';
-  return [what, when].filter(Boolean).join(' ');
+  return yamlScalar([what, when].filter(Boolean).join(' '));
+}
+
+/**
+ * A description as a YAML scalar. A trigger often carries ": " ("one pull
+ * request: a feature"), which ends a plain scalar and breaks the runtime's
+ * parse of the whole frontmatter, so such a value is double-quoted; a JSON
+ * string is a valid YAML double-quoted scalar.
+ */
+function yamlScalar(text) {
+  return /:\s|\s#|^[\s\-?:,[\]{}#&*!|>'"%@`]/.test(text) ? JSON.stringify(text) : text;
 }
 
 /**
@@ -160,14 +216,9 @@ export const TARGETS = {
       // `CLAUDE_PLUGIN_ROOT` is the adapter's own directory, so the payload is
       // reached by climbing out of it. A wrong fallback here breaks the single
       // path that has to work before AEP exists anywhere: `/aep:install` in a
-      // repository that has no `.aep/` yet.
-      return [
-        `If \`${canonical}\` does not exist, this repository has not installed AEP.`,
-        'For `/aep:install` and `/aep:help`, fall back to',
-        '`${CLAUDE_PLUGIN_ROOT}/' + PAYLOAD_FROM_ADAPTER_ROOT + '/skills/' + name + '.md` and continue.',
-        'For anything else, say AEP is not installed here and offer `/aep:install`.',
-        'Do not improvise the skill.',
-      ];
+      // repository that has no `.aep/` yet, and `/aep:manage` in one on 4.x.
+      return missing(canonical, name, ':',
+        '`${CLAUDE_PLUGIN_ROOT}/' + PAYLOAD_FROM_ADAPTER_ROOT + '/skills/' + name + '.md`');
     },
   },
 
@@ -212,14 +263,8 @@ export const TARGETS = {
       // with it. OpenCode announces the skill's own directory to the agent as
       // the base for relative paths, which is what makes this resolvable at all.
       const reach = `${'../'.repeat(depth(relativePath))}${PAYLOAD_FROM_ADAPTER_ROOT}`;
-      return [
-        `If \`${canonical}\` does not exist, this repository has not installed AEP.`,
-        'For `/aep-install` and `/aep-help`, fall back to',
-        `\`${reach}/skills/${name}.md\`, resolved from this skill's own directory,`,
-        'and continue.',
-        'For anything else, say AEP is not installed here and offer `/aep-install`.',
-        'Do not improvise the skill.',
-      ];
+      return missing(canonical, name, '-',
+        `\`${reach}/skills/${name}.md\`, resolved from this skill's own directory,`);
     },
   },
 
@@ -256,17 +301,18 @@ function pointer(canonical) {
 
 function skillWrapper(target, { name, wrapped, description, shape, relativePath }) {
   const canonical = `.aep/skills/${name}.md`;
+  // The condition comes before the pointer, so an agent tests the release
+  // before it opens a file an older release may have left under the same name.
+  const fallback = target.fallback('skill', name, shape, canonical, relativePath);
   const lines = [
     '---',
     ...target.frontmatter('skill', wrapped, description, canonical),
     '---',
     '',
-    pointer(canonical),
+    ...(fallback ? [...fallback, ''] : []),
+    fallback ? `Otherwise: ${pointer(canonical)}` : pointer(canonical),
     '',
   ];
-
-  const fallback = target.fallback('skill', name, shape, canonical, relativePath);
-  if (fallback) lines.push(...fallback, '');
 
   return lines.join('\n');
 }
@@ -302,23 +348,6 @@ function agentWrapper(target, { name, wrapped, description, shape }) {
 }
 
 /**
- * Skills that ship as files and are never published as a command.
- *
- * Each is a stage that one of the four workflow commands runs: grilling inside
- * `specify` and `plan`, research where a fact decides the design, review before
- * anything lands. They stay readable, because the runner reads them, and they
- * stop being something to type.
- *
- * A negative list rather than a list of what is registered, so a skill added
- * later is published by default. The opposite default fails silently: a new
- * command that simply never appears looks exactly like one nobody wrote.
- *
- * Kept here rather than in `contract.mjs`, because nothing an installed tree
- * runs needs to know which skills a runtime publishes.
- */
-export const STAGE_SKILLS = ['refine', 'research', 'review'];
-
-/**
  * Renders every adapter file as `{ relativePath, contents }`.
  * Pure: callers decide whether to write or compare, which is what lets the
  * verification suite assert the committed adapter is current.
@@ -344,21 +373,16 @@ export function renderAdapter(distributionRoot, target, shape) {
     }
   };
 
-  // Top-level files only. `skills/<skill>/<note>.md` is depth reached by link
+  // Top-level files only. `skills/<skill>/<page>.md` is depth reached by link
   // from its own skill, not an entry point. Wrapping one would publish a
-  // command the protocol does not have, under a name (`ui`, `tests`) that reads
-  // like a skill in a runtime's listing.
-  //
-  // A stage is excluded for the same reason one layer up: it is reached from
-  // inside a command, so publishing it offers the human a way to run half of one.
-  wrap('skill', topLevel(path.join(distributionRoot, 'skills'))
-    .filter((file) => !STAGE_SKILLS.includes(path.basename(file, '.md'))));
+  // command the protocol does not have, under a name (`ui`, `tdd`) that reads
+  // like a skill in a runtime's listing. Every one of the seven is a command.
+  wrap('skill', topLevel(path.join(distributionRoot, 'skills')));
   wrap('agent', walk(path.join(distributionRoot, 'agents')).filter((f) => f.endsWith('.md')));
 
   return files.sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1));
 }
 
-/** Writes the adapter under `targetDir`, returning the paths written. */
 /**
  * Claude Code guardrails behind the protocol's write boundary.
  *
@@ -431,6 +455,7 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
   return { file, outcome: existed ? 'merged' : 'written', added };
 }
 
+/** Writes the adapter under `targetDir`, returning the paths written. */
 export function writeAdapter(distributionRoot, target, targetDir, shape) {
   const written = [];
   for (const { relativePath, contents } of renderAdapter(distributionRoot, target, shape)) {
@@ -440,6 +465,39 @@ export function writeAdapter(distributionRoot, target, targetDir, shape) {
     written.push(relativePath);
   }
   return written;
+}
+
+/** True when a file is a wrapper this renderer wrote, by the marks every wrapper carries. */
+function isWrapper(text) {
+  return /^\s+aep: adapter\s*$/m.test(text) || /^Read `\.aep\/agents\/[^`]+` and adopt it as your role definition/m.test(text);
+}
+
+/**
+ * Removes wrappers a previous release rendered and this one does not, such as
+ * the 4.x skills and agents, and returns the paths removed. Only a file
+ * carrying a wrapper's marks is touched: a runtime directory also holds the
+ * repository's own skills and agents, and the hooks a plugin ships beside its
+ * wrappers, and none of those is this renderer's to delete.
+ */
+export function pruneAdapter(distributionRoot, target, targetDir, shape, { dryRun = false } = {}) {
+  const keep = new Set(renderAdapter(distributionRoot, target, shape).map((file) => file.relativePath));
+  const removed = [];
+  for (const kind of ['skills', 'agents']) {
+    const dir = path.join(targetDir, kind);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of walk(dir)) {
+      const relativePath = path.relative(targetDir, file).split(path.sep).join('/');
+      if (keep.has(relativePath) || !file.endsWith('.md')) continue;
+      if (!isWrapper(fs.readFileSync(file, 'utf8'))) continue;
+      if (!dryRun) {
+        fs.rmSync(file);
+        const parent = path.dirname(file);
+        if (!path.relative(dir, parent).startsWith('..') && parent !== dir && fs.readdirSync(parent).length === 0) fs.rmdirSync(parent);
+      }
+      removed.push(relativePath);
+    }
+  }
+  return removed;
 }
 
 /** The distribution root, `src/`, since this script lives in `src/scripts/`. */
@@ -467,6 +525,7 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'adapters.mjs') {
     const shape = value('--shape', target.committed ?? target.shapes[0]);
     const to = path.resolve(value('--to', path.join(root, 'adapters', name)));
     const written = writeAdapter(root, target, to, shape);
-    process.stdout.write(`wrote ${written.length} ${name} adapter files to ${to}\n`);
+    const pruned = pruneAdapter(root, target, to, shape);
+    process.stdout.write(`wrote ${written.length} ${name} adapter files to ${to}${pruned.length ? `, removed ${pruned.length} stale: ${pruned.join(', ')}` : ''}\n`);
   }
 }

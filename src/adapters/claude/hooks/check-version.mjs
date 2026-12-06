@@ -51,7 +51,9 @@ if (pluginRoot && projectDir) {
   // No explicit version means the harness derived one from a commit or a digest,
   // which is not a value that can be compared meaningfully.
   const running = typeof manifest?.version === 'string' ? manifest.version : null;
-  const installed = frontmatterField(path.join(projectDir, '.aep', 'protocol.md'), 'aep');
+  // `version:` since 4.x; `aep:` is read too, for trees stamped before it.
+  const protocol = path.join(projectDir, '.aep', 'protocol.md');
+  const installed = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
 
   if (running && installed && running !== installed) {
     process.stdout.write(
@@ -60,9 +62,9 @@ if (pluginRoot && projectDir) {
           hookEventName: 'SessionStart',
           additionalContext:
             `AEP ${running} is running; this repository's .aep/ was installed by ${installed}. ` +
-            'Its protocol-owned rules, modes, skills and templates may predate the current release. ' +
-            'Tell the user once, in one line, that `/aep:update` migrates them, ' +
-            'then carry on with whatever they asked for. Do not run it unprompted.',
+            'Its protocol, skills, agents, templates and scripts may predate the running release. ' +
+            'Tell the user once, in one line, that `/aep:manage` updates them, ' +
+            'then carry on with whatever they asked for. Leave running it to the user.',
         },
       }),
     );

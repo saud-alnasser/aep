@@ -1,0 +1,14 @@
+# Blank issues off: every issue starts from a form, so it arrives labelled.
+# GitHub still shows people with write access a blank option.
+blank_issues_enabled: false
+
+# Keep a link only when its target exists: Discussions enabled on the
+# repository, and private vulnerability reporting turned on.
+#
+# contact_links:
+#   - name: 💬 Question
+#     url: https://github.com/saud-alnasser/aep/discussions
+#     about: Ask a question or start a discussion.
+#   - name: 🔒 Security report
+#     url: https://github.com/saud-alnasser/aep/security/advisories/new
+#     about: Report a vulnerability privately. Please do not open a public issue.

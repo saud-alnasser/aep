@@ -1,0 +1,73 @@
+name: '✅ integration'
+
+# One light job: install once, then the root scripts in the order the repository
+# runs them. `edited` is deliberately absent: only the title or the body changes
+# on it, and pull-request-title.yml owns the title.
+#
+# The push to the default branch is there for two reasons. Every commit that
+# lands gets a verdict, and the dependency cache the setup step writes on the
+# default branch is the one every pull request can restore; a cache written by
+# a pull request can be restored by that pull request only.
+on:
+  pull_request:
+    types: ['opened', 'reopened', 'synchronize']
+  push:
+    branches: ['{{default_branch}}']
+
+# Nothing by default. The job below asks for the one scope it needs.
+permissions: {}
+
+# One run per ref. A new push to a pull request cancels the run still checking
+# its older commit; on the default branch every commit runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A default-branch ruleset requires a status check by this exact name. Never
+  # rename this job: once that ruleset exists, a renamed job leaves every pull
+  # request waiting on a check that never reports.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: '☁️ checkout repository'
+        uses: actions/checkout@v7
+
+      # pnpm only: reads the version from `packageManager` in package.json.
+      # npm needs no setup step. Yarn: `corepack enable` in a run step. Bun:
+      # oven-sh/setup-bun in place of this step and the next.
+      - name: '🛠️ setup {{pm}}'
+        uses: pnpm/action-setup@v6
+
+      - name: '🔧 setup node'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '{{node}}'
+          cache: '{{pm}}'
+
+      # pnpm and bun: `install --frozen-lockfile`. npm: `npm ci`. Yarn:
+      # `yarn install --immutable`. A lockfile out of step with package.json
+      # fails here rather than installing something nobody reviewed.
+      - name: '📦 install dependencies'
+        run: {{cmd.install}}
+
+      # One step per root script. A step whose script the repository does not
+      # have is left out when the file is written, never left to fail.
+      - name: '🎨 check formatting'
+        run: {{cmd.format_check}}
+
+      - name: '🔍 lint'
+        run: {{cmd.lint}}
+
+      - name: '🧩 typecheck'
+        run: {{cmd.typecheck}}
+
+      - name: '🧪 test'
+        run: {{cmd.test}}
+
+      - name: '🏗️ build'
+        run: {{cmd.build}}

@@ -2,72 +2,212 @@
 # the two scopes declared below, so there is no secret to create, store, or
 # rotate before it works.
 #
-# What it does: when a change request closes, it moves the status label to its
-# terminal value on the change request and on every issue that change request
-# closes. Both labels named under `env:` have to exist in this repository's label
-# list already. The `gh` CLI refuses a label it cannot find, which is the failure
-# to expect on a first run and the one thing to check before blaming the trigger.
+# What it does: keeps the labels that are facts about a pull request, so no agent
+# spends a turn on them and none can forget. `status:` follows the pull request
+# (draft: in progress; ready: in review; closed or merged: done) on the pull
+# request and on every issue it closes. `size:`, `flag: dependencies` and
+# `flag: release` are computed from the diff on every push. `type:` and
+# `flag: breaking changes` are read from the conventional title, already
+# linted, and a `BREAKING CHANGE:` footer in the body, whenever either changes.
+# Every label named under `env:` has to exist already; `/aep:labels` creates
+# the set. Labels that take judgment (`priority:`, the other flags, `type:` on
+# issues) stay with people and agents, and this never touches them.
 #
-# Merging stays a person's. This only records that it happened.
+# One writer per label family. Another job that also writes one of these
+# families (an actions/labeler rule for `type:`, a title labeler) races this
+# one, and whichever runs last wins. Remove it from one side.
+#
+# A pull request from a fork gets a read-only token, so its labels are not
+# written; the job says so and passes.
+#
+# Merging stays a person's. This only records what happened.
 
 name: effort status
 
 on:
   pull_request:
     types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+      - ready_for_review
+      - converted_to_draft
       - closed
+
+# Nothing by default; the job asks for the two scopes it uses.
+permissions: {}
 
 jobs:
   effort-status:
-    name: move status to its terminal value
-    # The guard travels with the job, and this is why it is here rather than
-    # left to `on:` above. `on:` is the file's rather than the job's, so this
-    # job added to a workflow that already triggers on something else would run
-    # on that trigger too, and label change requests that are still open. This
-    # keeps it to a change request that actually closed, wherever it lands.
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    name: keep the labels a pull request establishes
+    # The guard travels with the job: `on:` belongs to the file, so this job
+    # added to a workflow with other triggers would otherwise run on those too.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run per pull request at a time, so a quick ready-then-merge cannot
+    # finish out of order. Each run reads the state it labels, so a run that
+    # replaces a queued one still sets the right status.
+    concurrency:
+      group: effort-status-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       pull-requests: write
       issues: write
     env:
-      # The vocabulary is this repository's rather than this job's. Change these
-      # two values where the status labels here read differently: another
-      # separator, another case, an emoji in front.
-      TERMINAL_LABEL: "status: done"
-      IN_REVIEW_LABEL: "status: in review"
+      # The vocabulary is this repository's. Change a value where a label here
+      # reads differently. Labels are found again by their `status: ` and
+      # `size: ` text, so the emoji in front can change freely.
+      IN_PROGRESS_LABEL: "🚧 status: in progress"
+      IN_REVIEW_LABEL: "👀 status: in review"
+      TERMINAL_LABEL: "✔️ status: done"
+      DEPENDENCIES_LABEL: "📦 flag: dependencies"
+      RELEASE_LABEL: "🚀 flag: release"
+      # Changed lines, lockfiles excluded, up to each limit; `*` is the rest.
+      SIZES: |
+        10 🦔 size: tiny
+        100 🐇 size: small
+        500 🐂 size: medium
+        1000 🐘 size: large
+        5000 🐋 size: x-large
+        * 🦑 size: xx-large
+      LOCKFILES: '(^|/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|go\.sum|poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|composer\.lock|flake\.lock|packages\.lock\.json|gradle\.lockfile|pubspec\.lock|mix\.lock)$'
+      MANIFESTS: '(^|/)(package\.json|Cargo\.toml|go\.mod|pyproject\.toml|requirements[^/]*\.txt|Pipfile|Gemfile|composer\.json|flake\.nix|[^/]*\.csproj|build\.gradle(\.kts)?|pom\.xml|pubspec\.yaml|mix\.exs)$'
+      CHANGELOG: '(^|/)CHANGELOG(\.md)?$'
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}
+      FORK: ${{ github.event.pull_request.head.repo.fork }}
     steps:
-      # The guard, and the thing to read before deleting either branch of it.
-      # `closed` fires whether or not a merge happened, so whether one did is
-      # read rather than assumed. Both branches reach the same terminal label on
-      # purpose: an effort abandoned is over too, and leaving it sitting at the
-      # in-review value is the drift this file exists to remove.
-      - name: The change request merged
-        if: github.event.pull_request.merged == true
-        run: echo "merged. Moving to $TERMINAL_LABEL" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: The change request closed without merging
-        if: github.event.pull_request.merged != true
-        run: echo "closed without merging. Moving to $TERMINAL_LABEL as well" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Move the change request
+      # `edited` is a change to the title, the body or the base branch, never
+      # to the state: only the title step below acts on it.
+      - name: Move status
+        if: github.event.action != 'edited'
         run: |
-          gh pr edit "$NUMBER" --repo "$REPO" \
-            --add-label "$TERMINAL_LABEL" --remove-label "$IN_REVIEW_LABEL"
+          set -euo pipefail
+          if [ "$FORK" = true ]; then
+            echo "a pull request from a fork gets a read-only token; labels left as they are" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The pull request as it is now, not as the event saw it: a queued
+          # run may stand in for an earlier one.
+          state=$(gh pr view "$NUMBER" --repo "$REPO" --json state,isDraft --jq '"\(.state) \(.isDraft)"')
+          case "$state" in
+            "OPEN true") want="$IN_PROGRESS_LABEL" ;;
+            "OPEN false") want="$IN_REVIEW_LABEL" ;;
+            *) want="$TERMINAL_LABEL" ;;
+          esac
 
-      - name: Move every issue it closes
-        run: |
-          # `closingIssuesReferences` resolves the linked issue from the change
-          # request itself, so nothing here reads a body looking for a keyword.
-          # An empty result means this change request closed no issue, which is
-          # an ordinary outcome rather than a failure.
-          issues=$(gh pr view "$NUMBER" --repo "$REPO" \
-            --json closingIssuesReferences \
-            --jq '.closingIssuesReferences[].number')
+          # One status at a time: every other `status: ` label comes off.
+          move() {
+            local kind="$1" number="$2" args=() name
+            while IFS= read -r name; do
+              [ -n "$name" ] && [ "$name" != "$want" ] && args+=(--remove-label "$name")
+            done < <(gh "$kind" view "$number" --repo "$REPO" --json labels --jq '.labels[].name | select(contains("status: "))')
+            args+=(--add-label "$want")
+            gh "$kind" edit "$number" --repo "$REPO" "${args[@]}" > /dev/null
+          }
+
+          move pr "$NUMBER"
+          # `closingIssuesReferences` resolves linked issues from the pull
+          # request itself; none is an ordinary outcome.
+          issues=$(gh pr view "$NUMBER" --repo "$REPO" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')
           for issue in $issues; do
-            gh issue edit "$issue" --repo "$REPO" \
-              --add-label "$TERMINAL_LABEL" --remove-label "$IN_REVIEW_LABEL"
+            move issue "$issue"
           done
+          echo "status: $want on #$NUMBER and the issues it closes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set size and the diff's flags
+        if: github.event.action != 'closed' && github.event.action != 'edited' && github.event.pull_request.head.repo.fork != true
+        run: |
+          set -euo pipefail
+          lines=0; deps=false; release=false
+          # Read first, so a failed call stops the step instead of counting 0.
+          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | "\(.changes)\t\(.filename)"')
+          while IFS=$'\t' read -r changes name; do
+            [ -n "$name" ] || continue
+            if [[ "$name" =~ $LOCKFILES ]]; then deps=true; else lines=$((lines + changes)); fi
+            [[ "$name" =~ $MANIFESTS ]] && deps=true
+            [[ "$name" =~ $CHANGELOG ]] && release=true
+          done <<< "$files"
+
+          size=""
+          while read -r limit label; do
+            [ -n "$limit" ] || continue
+            if [ "$limit" = "*" ] || [ "$lines" -le "$limit" ]; then size="$label"; break; fi
+          done <<< "$SIZES"
+
+          current=$(gh pr view "$NUMBER" --repo "$REPO" --json labels --jq '.labels[].name')
+          has() { grep -Fxq -- "$1" <<< "$current"; }
+          args=()
+          while IFS= read -r name; do
+            [ -n "$name" ] && [[ "$name" == *"size: "* ]] && [ "$name" != "$size" ] && args+=(--remove-label "$name")
+          done <<< "$current"
+          has "$size" || args+=(--add-label "$size")
+          if [ "$deps" = true ]; then has "$DEPENDENCIES_LABEL" || args+=(--add-label "$DEPENDENCIES_LABEL")
+          elif has "$DEPENDENCIES_LABEL"; then args+=(--remove-label "$DEPENDENCIES_LABEL"); fi
+          if [ "$release" = true ]; then has "$RELEASE_LABEL" || args+=(--add-label "$RELEASE_LABEL")
+          elif has "$RELEASE_LABEL"; then args+=(--remove-label "$RELEASE_LABEL"); fi
+          if [ "${#args[@]}" -gt 0 ]; then gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}" > /dev/null; fi
+          echo "$size ($lines lines), dependencies: $deps, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set type from the title
+        if: github.event.action != 'closed' && github.event.pull_request.head.repo.fork != true
+        env:
+          # Untrusted text, so it reaches the script as data, never as code.
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BREAKING_LABEL: "💥 flag: breaking changes"
+          # The 11 conventional types the title lint accepts, each to one
+          # label. A type the lint accepts and this map lacks gets no label.
+          TYPES: |
+            build 🏗️ type: build
+            chore 🧹 type: chore
+            ci 🔧 type: tools
+            docs 📚 type: documentation
+            feat ✨ type: enhancement
+            fix 🐞 type: bug
+            perf ✨ type: enhancement
+            refactor 🧹 type: chore
+            revert 🧹 type: chore
+            style 🧹 type: chore
+            test 🧪 type: tests
+        run: |
+          set -euo pipefail
+          # type(scope)!: summary. A dependency bump titled fix(deps) or
+          # chore(deps) is a chore, not a bug fix.
+          pattern='^([a-z]+)(\(([^)]*)\))?(!)?: '
+          type=""; scope=""; bang=""; want=""
+          if [[ "$TITLE" =~ $pattern ]]; then
+            type="${BASH_REMATCH[1]}"; scope="${BASH_REMATCH[3]}"; bang="${BASH_REMATCH[4]}"
+          fi
+          if [ "$scope" = deps ] && { [ "$type" = fix ] || [ "$type" = chore ]; }; then type=chore; fi
+          if [ -n "$type" ]; then
+            while read -r key label; do
+              [ "$key" = "$type" ] && want="$label" && break
+            done <<< "$TYPES"
+          fi
+
+          # Breaking: `!` before the colon, or a footer line that starts
+          # `BREAKING CHANGE:` or `BREAKING-CHANGE:`, uppercase as the
+          # specification requires. A heading that mentions breaking changes
+          # is not a footer.
+          breaking=false
+          [ -n "$bang" ] && breaking=true
+          grep -Eq '^BREAKING[ -]CHANGE:' <<< "$BODY" && breaking=true
+
+          current=$(gh pr view "$NUMBER" --repo "$REPO" --json labels --jq '.labels[].name')
+          has() { grep -Fxq -- "$1" <<< "$current"; }
+          args=()
+          # A title with no known type leaves `type:` as a person or agent set it.
+          if [ -n "$want" ]; then
+            while IFS= read -r name; do
+              [ -n "$name" ] && [[ "$name" == *"type: "* ]] && [ "$name" != "$want" ] && args+=(--remove-label "$name")
+            done <<< "$current"
+            has "$want" || args+=(--add-label "$want")
+          fi
+          if [ "$breaking" = true ]; then has "$BREAKING_LABEL" || args+=(--add-label "$BREAKING_LABEL")
+          elif has "$BREAKING_LABEL"; then args+=(--remove-label "$BREAKING_LABEL"); fi
+          if [ "${#args[@]}" -gt 0 ]; then gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}" > /dev/null; fi
+          echo "type: ${want:-left as it was}, breaking: $breaking" >> "$GITHUB_STEP_SUMMARY"

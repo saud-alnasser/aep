@@ -1,8 +1,11 @@
 ---
+version: 5.0.0
+tool: aep
+source: src/scripts/, this repository
 use-when: "checking, regenerating, or installing this repository's own output"
 ---
 
-# Reference — building and checking AEP
+# building and checking AEP
 
 There is **no package manager, no manifest, and no dependency**. Every command is
 a bare Node invocation from the repository root.

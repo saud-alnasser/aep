@@ -1,10 +1,10 @@
 # What stays local. Installed as .aep/.gitignore.
 #
-# Position is this working tree's operational state and must never be shared: a
-# committed marker always describes somebody else's tree. Worktrees are isolated
-# checkouts, which are infrastructure rather than knowledge. Scratch is a run's
-# throwaway files (handoffs, notes, drafts), kept inside the project so nothing
-# is written outside it, and never committed.
-position/
+# Worktrees are checkouts, which are infrastructure rather than knowledge.
+# Scratch holds a run's throwaway files (drafts, handoffs, logs), kept inside
+# the project so nothing is written outside it, and never committed.
 scratch/
 worktrees/
+# Retired in 5.0. Kept ignored for one major release, so a clone that has not
+# upgraded yet does not show its old position marker as untracked.
+position/

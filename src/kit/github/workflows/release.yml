@@ -1,0 +1,77 @@
+name: '🚀 release'
+
+# Changesets. A push to the default branch opens or updates one pull request,
+# `chore: version package`, from the pending changesets. Merging it is what
+# versions the packages and writes the changelogs. By default nothing else
+# happens: no tag, no GitHub release, no publish.
+#
+# It needs one repository setting, "Allow GitHub Actions to create and approve
+# pull requests", or the job cannot open the version pull request at all (kit
+# settings/README.md). The token below is the workflow's own; nothing to store.
+#
+# The catch. A pull request opened with the workflow token triggers no
+# workflow, so integration.yml never reports on the version pull request. A
+# ruleset that requires `integration` then blocks it. Two ways through: pass a
+# GitHub App installation token as `github-token` (actions/create-github-app-token),
+# so its pull request runs CI like any other; or merge it as an admin through
+# the ruleset's bypass. Pushing an empty commit to the branch by hand also
+# triggers the run.
+on:
+  push:
+    branches: ['{{default_branch}}']
+
+permissions: {}
+
+# Never two version runs at once, and never one cancelled half way through.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changesets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      # Opt-in, npm trusted publishing: add `id-token: write` here, and only
+      # here. It replaces a long-lived NPM_TOKEN; configure the trusted
+      # publisher for each package on npmjs.com first.
+
+    steps:
+      - name: '☁️ checkout repository'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # pnpm only: drop this step for npm, yarn or bun.
+      - name: '🛠️ setup {{pm}}'
+        uses: pnpm/action-setup@v6
+
+      - name: '🔧 setup node'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '{{node}}'
+          cache: '{{pm}}'
+
+      - name: '📦 install dependencies'
+        run: {{cmd.install}}
+
+      # The title passes the title lint, and the label job reads `chore` from
+      # it. `changeset version` does not refresh the lockfile; a workspace
+      # whose packages depend on one another may need a `version-script` that
+      # runs `changeset version` and then `{{pm}} install --lockfile-only`.
+      #
+      # Opt-in, tag and GitHub release: set both of the last two to true.
+      # Opt-in, publish to npm: add `publish-script: {{pm}} exec changeset publish`
+      # with the `id-token: write` above. With no changesets pending and
+      # something unpublished, the action then publishes instead of opening a
+      # pull request.
+      - name: '🦋 create version pull request'
+        uses: changesets/action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pr-title: 'chore: version package'
+          commit-message: 'chore: version package'
+          create-github-releases: false
+          push-git-tags: false

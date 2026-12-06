@@ -1,5 +1,119 @@
 # Changelog
 
+## 5.0.0
+
+AEP stands beside the agent instead of scripting it. You give the vision once;
+one agent owns each change, including its design, and works to evidence-backed
+done. Measured on real 4.x runs, most tokens went to sub-agents re-orienting and
+to design split across tickets; 5.0 removes both.
+
+### Changed
+
+- **Six rules, each with its reason, replace the policies.** The repository
+  wins; the human owns merge, push, publish and scope; writes stay in the
+  project and `~/.aep/`; one effort is one branch, worktree, thread and pull
+  request; done is evidence; stop only for scope, a public contract or data at
+  rest, or an irreversible act. `policies/` is gone.
+- **Decision rights.** The human decides vision, users, scope, taste and
+  merging; the agent decides architecture, design and UI, structure, tests, and
+  whether to use helpers, and records significant choices.
+- **Eleven skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
+  `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`. TDD,
+  debugging, prototyping, UI, domain, helpers, conflicts and the tracker are
+  pages inside `effort`.
+- **`/aep:vision`** interviews the human once, writes `visions/<slug>.md`,
+  maps the work into efforts, and runs each in its own T3 Code thread or
+  headless Claude Code session, starting it with a `/goal` completion condition
+  where supported. It asks once before launching; `/aep:vision #<parent issue>`
+  starts or resumes it later, in any session.
+- **`/aep:effort #<n>`** works one sub-issue of a vision alone, so several
+  people can share one vision: running it assigns the sub-issue, and the
+  vision never launches a claimed one.
+- **Ready means mergeable.** Before review an effort merges its base in and runs
+  its checks again; `aep close` refuses a branch that is behind. Branches are
+  brought up to date by merging, never rebased once pushed.
+- **Auto-merge, when you grant it.** `merge: auto` in a spec, asked when an
+  effort starts or with the vision's launch question, lets the effort merge
+  itself once the repository's required checks pass. The guard stands aside for
+  that branch's merge only, and a vision then runs until every effort has
+  merged. Every entry point (`/aep:vision`, `/aep:vision #<parent>`,
+  `/aep:effort #<sub-issue>`) honours blocked-by links and says what waits.
+- **`/aep:install` runs once; `/aep:manage` does the rest**: upgrades, help,
+  pruning, measuring, and folding runtime memory into `~/.aep/`.
+- **A vision shows in the tracker as one parent issue with a sub-issue per
+  effort**, where the tracker is on and the human allows it. Each pull request
+  closes its own sub-issue; dependencies use the forge's native relations;
+  milestones and project boards are used only where the repository already
+  plans that way. The files stay the plan.
+- **`/aep:labels`** gives a tracker the known label set, now 37 labels in five
+  families with emoji: it renames near-matches so issues keep them, creates
+  what is missing, and deletes unused extras on one yes. `~/.aep/labels.json`,
+  where present, is the set instead.
+- **`/aep:install` sets a repository up, new or existing.** It can create the
+  GitHub repository, installs AEP, then offers every piece in one list, each
+  opt-in and each also its own command: `/aep:labels`; `/aep:repo` for the pull
+  request template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, a
+  README skeleton and a starting shape; `/aep:ci` for one light `integration`
+  check, the conventional-commit title lint, the label job and labeler,
+  changesets releases, Renovate or Dependabot, `@claude`, and the default-branch
+  ruleset and workflow permissions. The files are in the new `kit/`, built from
+  the developer's own repositories and brought to current practice: least
+  privilege, no `pull_request_target`, one writer per label family.
+- **The label job sets the labels that are facts.** On GitHub it moves
+  `status:` with the pull request (draft, ready, closed) on the pull request and
+  the issues it closes, and sets `size:`, `flag: dependencies` and
+  `flag: release` from the diff on every push, and `type:` and
+  `flag: breaking changes` from the conventional title and a `BREAKING CHANGE:`
+  footer. Agents set only the labels that take judgment: `type:` on issues,
+  `priority:` from the human, and the remaining flags. The labeler writes only
+  `area:`, and no longer receives the label job.
+  The tracker page states who sets each label, and brings back 4.x's priority
+  question at opening, the fact behind each flag, native blocked-by
+  dependencies, and ready only once every Important finding is fixed.
+- **`/aep:effort`** replaces specify, plan, tasks and implement. No lanes, no
+  ticket files, no plan file, no run log: one `spec.md` with Outcome, Checks,
+  Decisions and Needs you.
+- **Helpers are the exception**: a scout, one reviewer, or a builder for an
+  independent slice, at most three, never to double-check. Three agents
+  (`reviewer`, `scout`, `builder`) replace four.
+- **One review**: one fresh reviewer, correctness then standards, severity on
+  every finding, owner validates; a second round only after a non-trivial fix.
+- **UI is an outcome**: the agent designs, commits to a direction, proves it in
+  the running app, and never pins layout numbers in tests.
+- **Version-pinned references**, written when something was learned, with
+  `version:` and `source:`; `aep check` flags drift from the lockfile. No
+  references are seeded.
+- **User-scope home** `~/.aep/` (or `$AEP_HOME`): `profile.md` for the human's
+  standing preferences, and `references/` shared by every project.
+- **Command line**: `status`, `open`, `close`, `check`, and the new `usage`
+  (weighted tokens, active time and sub-agents from Claude Code transcripts).
+  `start`, `dispatch`, `land`, `release`, `yield`, `raise` and `record` are gone,
+  with leases, markers and `position/`. Worktrees sit at
+  `.aep/worktrees/<effort>`.
+- **`close` removes worktrees on Windows paths of any length.**
+- **Hooks**: a PreToolUse guard asks the human before merging, publishing,
+  releasing, force-pushing, pushing the base branch or tags, and before writes
+  outside the project; the session hook shows open efforts and the profile.
+- **`specs.md`** is rewritten at a tenth of its size, and the suite asserts
+  behaviour rather than wording.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade, or
+`node <aep>/scripts/install.mjs --into <repo> --update`. The installer removes
+4.x's payload and `position/`, deletes references byte-identical to a 4.x seed
+(they were never filled in), keeps every file the repository owns, and reports
+links into retired paths with their successors. Then:
+
+- rewrite the reported links in `rules/`, `contexts/` and `references/`;
+- drop rules that only restated 4.x process (lanes, ticket shapes, two review
+  rounds), or keep them deliberately as this repository's standard;
+- finish a 4.x effort that is mid-run by turning its open criteria into
+  `# Checks` and running `/aep:effort` on it;
+- add `version:` and `source:` to the references you keep;
+- optionally fold runtime memory files into `~/.aep/` with `/aep:manage`.
+
+
 ## 4.15.0
 
 A pull request no longer needs an issue.

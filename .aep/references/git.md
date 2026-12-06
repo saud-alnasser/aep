@@ -1,8 +1,10 @@
 ---
+version: 2.55.0
+source: git --help, verified 2026-12-06
 use-when: "running any git operation here — reading state, branching, staging, committing, or working with worktrees"
 ---
 
-# Reference — git
+# git
 
 Corrected from the seed against this repository. Plain git; no stacking tool, no
 package manager, no CI-driven release.
@@ -70,71 +72,16 @@ discovering it later costs the commit.
 
 ## Worktrees
 
-```sh
-# Anchored on the main checkout, because the path is what decides a run's role.
-# Relative, git resolves it against the cwd, which nests one surface in another.
-# <main> is the first entry of `git worktree list --porcelain`.
-git worktree add <main>/.aep/worktrees/<effort>/<ticket-id>-<slug> -b <effort>/<ticket-id>-<slug>
-git worktree list
-git worktree remove <main>/.aep/worktrees/<effort>/<ticket-id>-<slug>
-```
-
-The branch name carries the effort as a namespace. Ticket ids restart at `01` in
-every effort, so a bare `03-shared-id` is a name two efforts can both want
-(`[[rules/version-control]]`).
-
-`.aep/worktrees/` is gitignored by `.aep/.gitignore`. Worktrees are
-infrastructure, never knowledge.
-
-### The run's own surface
-
-The run holds its effort branch in a worktree too, not only its children
-(`[[policies/execution]]`). **Create the branch and the worktree in one act:**
+`aep open` and `aep close` create and remove an effort's worktree at
+`.aep/worktrees/<effort>`; run them rather than `git worktree` by hand.
 
 ```sh
-git worktree add -b <effort> .aep/worktrees/<effort>/_run <base>
+git worktree list --porcelain          # every worktree and the branch it holds
+git worktree prune                     # forget worktrees whose directory is gone
 ```
 
-Two commands would leave a window in which the branch exists and nothing holds
-it, and that window is where another run checks it out.
-
-### Releasing it
-
-**Detach first, then remove.** Separate acts, and the order is not
-interchangeable:
-
-```sh
-git -C .aep/worktrees/<effort>/_run switch --detach   # frees the branch, keeps the directory
-git worktree remove .aep/worktrees/<effort>/_run      # run from outside that directory
-```
-
-Detaching frees the branch at once, so whoever reviews the effort can check it
-out. It also succeeds where removal fails, and removal fails routinely: a process
-cannot remove the directory it is standing in, which on Windows is absolute.
-**Releasing the branch is the part that is not optional.**
-
-### What git refuses, and what it does not
-
-Against a branch a worktree holds, these fail, and the message names the holder:
-
-```
-git worktree add <path> <held>     fatal: '<held>' is already used by worktree at ...
-git switch <held>                  fatal: '<held>' is already used by worktree at ...
-git branch -f <held> <commit>      fatal: cannot force update the branch '<held>' ...
-```
-
-**That is the guarantee, and it is the whole of it.** Meeting one of these is the
-mechanism working rather than an error to route around: it means another run
-holds that claim, and `[[policies/execution]]` says a claim held elsewhere is
-never taken.
-
-Two things it does not cover, stated because a reader who believes otherwise is
-worse off than one who knows:
-
-- **`git update-ref refs/heads/<held> <commit>` moves a held branch** with no
-  complaint. The refusals sit on the porcelain, not on the ref.
-- **A second clone refuses nothing.** The guarantee stops at this clone
-  (`specs.md` section 18.2).
+A branch checked out in one worktree cannot be checked out in another; git
+refuses, which is what keeps two sessions off one effort.
 
 ## What is never run
 
