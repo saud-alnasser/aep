@@ -69,5 +69,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/72-granted-merge/spec]] (accepted)
-- 2 implemented, under efforts/
+- 3 implemented, under efforts/
