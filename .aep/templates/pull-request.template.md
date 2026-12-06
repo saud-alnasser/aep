@@ -50,3 +50,6 @@ checks: <ticked>/<total>
 - Keep the `effort:` line exact, with the trailing slash; it ties the pull
   request to its effort.
 - Never a file-by-file or commit-by-commit account.
+- A breaking change ends Risk with the footer line
+  `BREAKING CHANGE: <what breaks>`. The label job reads it, so those words
+  never start any other line.

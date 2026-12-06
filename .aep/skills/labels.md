@@ -40,7 +40,7 @@ create with `gh label create <name> --color <c> --description <d>`, delete with
 `gh label delete <name> --yes`. On GitLab, the same through `glab label`.
 Report a failed write and stop there; never continue past it.
 
-If the label job is installed (`.github/workflows/effort-status.yml`, or the
+If the label job is installed (an `effort-status` job in any workflow, or the
 `effort-status` job in `.gitlab-ci.yml`), check that every label its `env:`
 names now exists, and correct the values that do not.
 

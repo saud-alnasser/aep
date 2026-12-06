@@ -17,10 +17,14 @@ practice: least privilege, one writer per label, nothing on
 - The stack: the package manager from `packageManager`, else the lockfile; the
   Node version from `.nvmrc` or `engines`; the root scripts by name. Never guess
   a command; leave out a step whose script does not exist.
-- What is already there: every workflow in `.github/workflows/`, required
-  checks in rulesets (`gh api repos/{owner}/{repo}/rulesets`), `.github/labeler.yml`,
-  `.changeset/`, any Renovate or Dependabot config, and an old `effort-status`
-  job inside another workflow.
+- What is already there: every workflow in `.github/workflows/`, and whether
+  each declares `permissions:`; `.github/labeler.yml`, `.changeset/`, any
+  Renovate or Dependabot config, and an old `effort-status` job in any workflow.
+- The checks the default branch requires, from rulesets
+  (`gh api repos/{owner}/{repo}/rules/branches/<default>`, its
+  `required_status_checks` rules) and from classic protection
+  (`gh api repos/{owner}/{repo}/branches/<default>/protection`). The list of
+  rulesets alone carries no rules.
 - Workflows on `pull_request_target`: on a public repository GitHub blocks them
   by default, so they are already failing. Offer to move each to `pull_request`.
 
@@ -33,7 +37,7 @@ writes:
 | --- | --- | --- |
 | integration check | `github/workflows/integration.yml` | yes |
 | title lint | `github/workflows/pull-request-title.yml` | yes; squash merges make the title the commit |
-| label job | `node <aep>/scripts/install.mjs --into . --update --automation github` | yes where the tracker is on |
+| label job | `<aep>/seed/automation/github.yml`, as `.github/workflows/effort-status.yml` | yes where the tracker is on |
 | labeler | `github/workflows/labeler.yml`, `github/labeler.yml` | where areas of the code are worth a label |
 | release | `github/workflows/release.yml`, `changeset/` | for packages or apps with versions |
 | dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate where its app is installed, else Dependabot; never both |
@@ -48,8 +52,8 @@ difference, and merge in what the kit adds only where the human agrees.
 Copy each chosen file, fill its placeholders from what you read, and merge
 rather than add a second copy: one integration workflow, one title lint, one
 writer per label family. Never rename a job a ruleset requires; every pull
-request would become unmergeable. Replace an old `effort-status` job with the
-current one instead of adding another. The labeler writes only an `area:`
+request would become unmergeable. An old `effort-status` job, wherever it
+lives, is removed in favour of the current file, never kept beside it. The labeler writes only an `area:`
 family, from rules you fill from the repository's real layout; `type:` comes
 from the title, through the label job.
 
@@ -64,17 +68,20 @@ Repository settings are outward acts on a shared repository. Show the exact
 `gh api` call from `<aep>/kit/settings/README.md` for each and run only what the
 human agreed to:
 
-- the default-branch ruleset: a pull request, the `integration` check, code
+- the default-branch ruleset: a pull request, the repository's integration
+  check (`integration` from the kit, or the name of the check job it kept), code
   owner review (approvals 0 for a solo owner, else 1 or more), resolved
   threads, squash only, no force push or deletion;
-- the default workflow token read-only;
+- the default workflow token read-only, once every workflow declares its own
+  `permissions:`;
 - Actions allowed to create pull requests, only with the release piece;
 - squash merges titled from the pull request, and branches deleted on merge;
 - private vulnerability reporting, on public repositories;
 - the workflow lockfile (`gh actions-lock`), which pins every action.
 
 Apply the ruleset after the integration workflow has run once on the default
-branch, so the check it requires exists.
+branch, so the check it requires exists. Where the CI files land as a pull
+request, that is after it merges: say so in the report, and apply it then.
 
 ## 5. Report
 

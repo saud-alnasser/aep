@@ -19,7 +19,8 @@ roadmap item is picked up, or the effort belongs to a vision
 **Under a vision**: one parent issue for the vision, and one sub-issue per
 effort in its map, one level deep, created with the map so the parent counts the
 whole vision (`gh issue create --parent <n> --type <Feature|Bug|Task>`, the type
-only where the repository has issue types). A sub-issue starts at
+only where the repository has issue types). An open issue that already is
+an effort becomes its sub-issue, never a duplicate. A sub-issue starts at
 `status: backlog` and moves to `status: ready` when its dependencies close. A
 milestone only where the human gave a date or the repository plans by
 milestones; a project board only where one is in use. On GitLab, an epic where
@@ -51,7 +52,8 @@ number, the effort keeps its name; never rename one by hand.
 | --- | --- |
 | `status:` once a pull request exists | the label job: draft is in progress, ready is in review, closed is done, on the pull request and the issues it closes |
 | `size:`, `flag: dependencies`, `flag: release` | the label job, from the diff on every push |
-| `type:`, `flag: breaking changes` on a pull request | the label job, from the title you write from the spec (`feat:`, `fix!:`) and a `BREAKING CHANGE:` footer |
+| `type:`, `flag: breaking changes` on a pull request | the label job on GitHub, from the title (`feat:`, `fix!:`) and a `BREAKING CHANGE:` footer |
+| `area:` | the labeler, from paths, where installed |
 | `status:` before a pull request exists | you: `backlog` on a new issue, `ready` when nothing blocks it |
 | `type:` on an issue | you, or the issue form |
 | `priority:` | the human's answer, once; never changed by an agent |
@@ -59,9 +61,8 @@ number, the effort keeps its name; never rename one by hand.
 | `flag: confirmed`, `unconfirmed`, `cant reproduce` | you, from a diagnosis |
 | `flag: wontfix` | you, when an effort is abandoned |
 
-The label job is `.github/workflows/effort-status.yml` (the `effort-status`
-job in `.gitlab-ci.yml` on GitLab, which moves only the final status). Where it
-is not installed, set its rows yourself: `size:` from the diff, lockfiles
+The label job is `.github/workflows/effort-status.yml`; GitLab's
+`effort-status` job moves only the final status. Set yourself what it does not: `size:` from the diff, lockfiles
 excluded, against the thresholds the label descriptions state.
 
 Use labels that exist (`[[skills/labels]]` sets the known set); no label names
