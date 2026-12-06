@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.1.0
+
+An effort now starts in the right place, before any work.
+
+### Added
+
+- **`/aep:effort <request>` finds the issue first.** Where the tracker is on,
+  it searches open issues and, on a clear match, asks once to work the request
+  as that issue: numbered for it, and its pull request closes it. A related
+  issue is named with `Refs #<n>`.
+- **Too big for one effort is caught up front.** A request bigger than one pull
+  request is sent to `/aep:vision` before any work. `/aep:effort #<n>` on a
+  vision's parent issue, or on an issue too big for one pull request, points
+  to `/aep:vision #<n>`.
+- **`/aep:vision #<n>` starts from any issue.** An ordinary issue becomes the
+  interview's brief and then the vision's parent issue, with the efforts as its
+  sub-issues. No second issue is opened.
+- **The `start` page** of `/aep:effort` holds these rules, so every way in
+  settles the same questions.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. Nothing in a repository's own files
+changes.
+
 ## 5.0.0
 
 AEP stands beside the agent instead of scripting it. You give the vision once;

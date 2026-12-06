@@ -12,7 +12,8 @@ the human can answer, once, up front. Then run.
 
 Read the repository first: `index.md`, the product documents
 (`[[skills/learn/product-docs]]`), existing visions, open efforts
-(`aep status`), and the human's profile. Never ask what they already answer.
+(`aep status`), the human's profile, and the issue the vision started from, if
+any. Never ask what they already answer.
 
 Then ask about the human's column only, in at most two rounds:
 

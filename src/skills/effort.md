@@ -17,13 +17,10 @@ checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
 profile if the session did not already show it.
 
-Started as `/aep:effort #<n>`, the issue is your brief; a vision's sub-issue
-names its vision. One assigned to someone else, or with an open pull request,
-is theirs; one with an open blocked-by issue
-(`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`) waits. Either
-way, tell the human and stop. Otherwise claim it: assign it to the human
-running you (`gh issue edit <n> --add-assignee @me`), and open with
-`--number <n> --issue`.
+First settle where the effort starts, per `[[skills/effort/start]]`: from a
+vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
+which may match an open issue, or turn out to be a vision rather than one
+effort.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each

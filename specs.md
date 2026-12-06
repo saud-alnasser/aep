@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.0.0
+**Version:** 5.1.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -237,6 +237,14 @@ enough to work from alone: `/aep:effort #<n>` stops on a sub-issue someone
 else holds or one still blocked, and otherwise assigns it to the human running
 it, which claims it, and works that one effort.
 
+Every effort settles where it starts before its spec (the effort skill's
+`start` page). A description searches open issues first and, on a clear match,
+asks once to work it as that issue. A request bigger than one pull request,
+or `#<n>` on an issue with sub-issues or too big for one, is sent to
+`/aep:vision` or `/aep:vision #<n>` before any work. `/aep:vision #<n>` on an
+ordinary issue takes it as the interview's brief and makes it the vision's
+parent issue, never a second one.
+
 Every effort lands the same way (the effort skill's landing page): it merges
 its base in, never rebasing a pushed branch, closes, and is marked ready only
 when the forge finds it mergeable. Under `merge: auto`, the human's grant for
@@ -429,7 +437,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start` |
 | review | `survey` |
 | learn | `product-docs` |
 | manage | `upgrade-4` |

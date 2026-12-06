@@ -69,7 +69,9 @@ priority: <the priority label's value>
 - **A vision's parent issue** uses the same shape: the vision in plain words,
   `## Done when` from the vision's done-checks, and `vision: .aep/visions/<slug>.md`
   in the `AEP` block. Its sub-issues are the effort map; do not list them again
-  in the body.
+  in the body. An issue a vision started from becomes its parent: its body is
+  rewritten to this shape once the human agrees, keeping its number and its
+  discussion.
 - **A vision's sub-issue** is enough to work from alone, by anyone running
   `/aep:effort #<n>`: the effort's outcome on top, its checks as `## Done when`,
   its constraints, dependencies and out of scope under `## Notes`, and

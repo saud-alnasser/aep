@@ -29,6 +29,12 @@ the vision file), in any session: read the state, mark in the map what merged,
 closed or was claimed, ask the launch question if this session has not, and
 carry on from the vision's launch step.
 
+`/aep:vision #<n>` on an ordinary issue, one with no sub-issues and no
+`vision:`, starts a new vision: the issue is the interview's brief, and it
+becomes the vision's parent issue. Once the human agrees, rewrite its body to
+the parent shape (`[[templates/issue.template]]`) and create the map's efforts
+as its sub-issues. Never open a second issue for the same vision.
+
 ## Which efforts run
 
 An effort is ready to launch when all of these hold:

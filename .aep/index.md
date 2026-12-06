@@ -14,6 +14,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent, and briefing one well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it
+  - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
   - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
