@@ -1,53 +1,32 @@
 ---
-use-when: "recording how a tool is actually operated in this repository"
+use-when: "recording how a tool behaves, pinned to the version it was verified on"
 ---
 
-# Template — reference
+# Template: reference
 
-Copy to `.aep/references/<tool>.md`. Everything under `references/` is the
-repository's, and a reference describes *this* repository's usage rather than an
-ecosystem in the abstract.
+Copy to `.aep/references/<tool>.md` for this repository's usage, or to
+`~/.aep/references/<tool>.md` for knowledge that holds in every project. A
+cheat sheet, not a tutorial: what is not obvious from the tool's own help.
 
 ```markdown
 ---
-use-when: "<when an agent needs this tool>"
+use-when: "running, configuring, or debugging <tool> here"
+version: <exact version verified, e.g. 2.96.0>
+source: <URL and date, a path such as node_modules/<pkg>/README.md, or --help>
+tool: <package name, only when it differs from the file name>
 ---
 
-# Reference — <tool>
+# <tool>
 
-## Purpose
-What this tool does here, and when to reach for it.
+## How this repository runs it
+The commands actually used, with the flags that matter.
 
-## Prerequisites
-What must be installed, authenticated, or running first.
+## Traps
+What went wrong, why, and the fix. Version-specific behaviour.
 
-## Commands
-The real invocations — flags included — taken from this repository's scripts and
-CI, not from the tool's documentation.
-
-## Expected output
-What success looks like, so failure is recognisable.
-
-## Verification
-How to confirm the operation actually did what it claimed. A command that exits
-zero has not necessarily done anything.
-
-## Failure handling
-The failures that actually happen here, and what each one means.
-
-## Never run
-Anything that publishes, deletes, or is otherwise irreversible.
+## Where the docs are
+The on-disk or official docs for this version.
 ```
 
-## The two rules
-
-**A reference is not governance.** It says how to do a thing; it never requires
-that the thing be done, and it never grants permission. A requirement is a rule.
-
-**Do not create a reference for an abstract practice.** `tdd.md` does not exist
-because TDD exists. If TDD is required here, that is a rule — and the rule may
-link to procedural material through `[[references]]`.
-
-**Record what this repository runs, not what the ecosystem defaults to.** A
-reference stating a plausible command is worse than no reference, because it will
-be trusted.
+Write only what you verified. When `aep check` says the version no longer
+matches, re-verify and update, or delete what stopped being true.

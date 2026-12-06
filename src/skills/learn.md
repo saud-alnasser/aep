@@ -1,0 +1,71 @@
+---
+use-when: "you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again"
+---
+
+# /aep:learn: write it down once
+
+The most expensive knowledge is the kind every session rediscovers: how this
+version of a tool behaves, which environment variable this machine needs, how an
+area of the code fits together, what the human likes. Write it once, where the
+next agent will find it without searching.
+
+## Where it goes
+
+| What you learned | Where | Shared with |
+| --- | --- | --- |
+| how a tool behaves here, at this version | `.aep/references/<tool>.md` | everyone on this repository |
+| how a tool behaves anywhere, not specific to this repository | `~/.aep/references/<tool>.md` | every project on this machine |
+| a fact about this machine (paths, shells, long-path limits, env vars) | `~/.aep/references/machine.md` | every project on this machine |
+| how an area of the code fits together, and where to look | `.aep/contexts/<area>.md` | everyone on this repository |
+| something that must always be done here | `.aep/rules/<name>.md` | everyone on this repository |
+| a standing preference of the human | `~/.aep/profile.md` | every session the human runs |
+| what an effort found out, as evidence | the effort's `evidence/` | that effort's reviewers |
+
+`~/.aep/` means `$AEP_HOME` when it is set. Do not write runtime memory files;
+they are invisible to other agents and other runtimes.
+
+## A reference
+
+Copy `[[templates/reference.template]]`. A reference holds what is not obvious
+from the tool's own `--help` or docs: the commands this repository actually
+runs, the flags that matter, the traps you hit, the version-specific behaviour.
+Frontmatter carries:
+
+- `version:` the exact version you verified against (from the lockfile,
+  manifest, or `--version`);
+- `source:` where you verified it (a URL with its date, a path such as
+  `node_modules/<pkg>/README.md`, or `--help`);
+- `tool:` the package name, when it differs from the file name.
+
+Prefer docs the dependency ships on disk (`node_modules/<pkg>/docs`,
+`llms.txt`) and point to them instead of copying. Keep a reference short and
+factual; it is a cheat sheet, not a tutorial. When a reference's version no
+longer matches the repository, `aep check` flags it: re-verify what changed and
+update the version, or delete what is no longer true.
+
+Write only what you verified. A reference that guesses is worse than none.
+
+## A context
+
+Copy `[[templates/context.template]]`. A context says what an area is, its
+vocabulary, where to start reading, and what it depends on. Facts and pointers,
+never instructions; an instruction belongs in a rule.
+
+## The profile
+
+When the human states a preference that should hold across projects ("don't
+ask me mid-run", "fewer sub-agents", "make the call a good designer would"),
+add it to `~/.aep/profile.md` in their words, one line each, with the date.
+Remove a line they take back. Session hooks show the profile at start; in a
+runtime without hooks, read it yourself.
+
+## Product documents
+
+A `specs.md`, PDF or design document the human wrote is read with care:
+`[[skills/learn/product-docs]]`.
+
+## Keep it true
+
+When your work falsifies a reference, context or rule, correct it in the same
+effort. When two say different things, the repository wins and the file is
+fixed.

@@ -2,17 +2,13 @@
 use-when: "orienting in this repository for the first time in a session, before reaching for a narrower context"
 ---
 
-# Context — this repository
+# This repository
 
-**This file is yours, and it is a stub.** AEP seeded it so there is somewhere to
-put orientation; nothing here is true until you make it true. Replace every
-placeholder, and delete what does not apply.
+This file is yours and starts as a stub. Replace each placeholder with what is
+true, delete what does not apply, and keep it small: anything that belongs to
+one area goes in that area's own context.
 
-Keep it **small**. This is the cross-cutting context — vocabulary and shape that
-every area needs. Anything that belongs to one area belongs in its own context
-with its own `use-when`, so it loads only when that area is touched.
-
-## What this repository is
+## What it is
 
 _One paragraph: what it produces, and for whom._
 
@@ -24,9 +20,8 @@ _One paragraph: what it produces, and for whom._
 
 ## Vocabulary
 
-Terms that mean something specific here — especially any that mean something
-*different* here than elsewhere. A word the code and the humans use differently
-is where the next defect is.
+Terms that mean something specific here, especially any that mean something
+different here than elsewhere.
 
 | Term | Means |
 | --- | --- |
@@ -34,9 +29,8 @@ is where the next defect is.
 
 ## Where to look
 
-Point at the source; never restate it. A pointer says *start reading here* — it
-never claims what APIs or behaviour exist there, because that claim goes stale
-silently while the pointer stays useful.
+Point at the source; do not restate it. A pointer says where to start reading,
+so it stays useful when the details change.
 
 | To understand | Start at |
 | --- | --- |
@@ -44,14 +38,9 @@ silently while the pointer stays useful.
 
 ## Areas with their own context
 
-_Add a row when an area grows enough to deserve its own file._
-
 | Area | Context |
 | --- | --- |
 
----
-
-**This file describes; it never instructs.** A requirement belongs in
-`[[rules]]`; a procedure belongs in `[[references]]`. And the repository is
-authoritative over everything written here — where the source disagrees, the
-source is right and this file gets corrected (`[[protocol]]`).
+This file describes; it does not instruct. A requirement belongs in `rules/`.
+Where the source disagrees with it, the source is right and this file is
+corrected.

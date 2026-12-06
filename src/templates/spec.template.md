@@ -1,80 +1,42 @@
 ---
-use-when: "writing or extending an effort's spec.md"
+use-when: "writing an effort's spec.md"
 ---
 
-# Template — effort spec
+# Template: effort spec
 
-Copy to `.aep/scratch/<slug>/spec.md`, where `<slug>` is kebab-case and names the
-change. `aep open` moves it to `.aep/efforts/<number>-<slug>/spec.md`.
-
-**What is changing and why.** How it will be built belongs in
-`[[templates/plan.template]]`, written by `/plan` where the approach is not
-obvious. This file is what a reviewer agrees to; the plan is what an
-implementer follows.
-
-**Omit a heading rather than writing "N/A" under it.** An empty section reads as
-considered-and-empty; an absent one reads as not yet reached, which is the truth.
+Copy to `.aep/scratch/<slug>/spec.md`; `aep open` moves it into
+`.aep/efforts/<number>-<slug>/`. Size it to the change: a fix is a few lines, a
+feature a page. Leave out a section with nothing to say.
 
 ```markdown
 ---
-status: draft            # draft → accepted → implemented
-lane: standard           # quick | standard | full; only ever raised
-builds-on: [<effort>]    # efforts this needs, by directory or number; omit when none
+status: draft            # draft, accepted, implemented
+goal: <slug>             # when the effort comes from a goal
+builds-on: [<effort>]    # efforts this needs first
 ---
 
-# Problem
-What is wrong or missing today, and what it costs. Not the solution.
+# Outcome
+What is true when this lands, and for whom. The result, not the method.
 
-# Goal
-What is true once this lands.
-
-# Scope
-What this change covers.
-
-# Requirements
-Numbered. Each one gets an acceptance criterion below, or it is not a requirement.
-
-# Acceptance Criteria
-How anyone would know each requirement was met. Checkable, not aspirational.
+# Context
+Why now, what exists, what the human said. Links rather than copies.
 
 # Constraints
-What the solution must respect — and why each constraint exists, so a later
-reader can tell a requirement from a preference.
+Hard limits only: compatibility, performance budgets, things that must not change.
 
-# Out of Scope
-Mandatory. The nearest things this deliberately does not do. The obvious
-exclusion is the one that gets built.
+# Checks
+- [ ] Each one runnable or observable by someone else.
+- [ ] Ticked as `- [x] <check>: <evidence>`, the evidence in one line.
 
-# Assumptions
-Things believed but not verified. Naming one costs a line; leaving it implicit
-turns it into a requirement nobody agreed to.
+# Out of scope
+What this effort deliberately does not do.
 
-# Open Questions
-What is still unresolved. A spec that quietly drops a question it could not
-answer is worse than one that admits it.
+# Decisions
+The owner's significant choices, one line of why each. Filled while building.
 
-# Risks
-What could go wrong, and how it would show up.
+# Needs you
+What only the human can settle or run. Empty means nothing.
 ```
 
-**A quick-lane spec** has only these three sections, and fits on one screen:
-
-```markdown
----
-status: draft
-lane: quick
----
-
-# Problem
-What is wrong, in a sentence or two.
-
-# Change
-What will be different.
-
-# Check
-- [ ] One box per thing someone else could verify, and how.
-```
-
-**Write no `# Architecture` section here.** The moment a spec starts saying how,
-it stops being reviewable as a statement of what: a reader who disagrees with
-the approach cannot tell whether they also disagree with the problem.
+Write UI checks as outcomes the user sees ("the balance is readable at a glance
+on a 1280x720 screen"), never as pixel sizes or layouts.
