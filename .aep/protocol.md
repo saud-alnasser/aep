@@ -23,7 +23,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    branch and rebase locally, and push the effort branch and open its draft pull
    request where `rules/version-control.md` allows. Merging, releasing,
    publishing, force-pushing, and widening what the product does are the
-   human's. *Why: these are the acts that cannot be taken back, or that change
+   human's. The one exception is a merge the human granted for an effort or a
+   vision (`merge: auto`), once the repository's required checks pass. *Why: these are the acts that cannot be taken back, or that change
    what was asked for.*
 3. **Write only inside the project**: the checkout and its `.aep/worktrees/`,
    a worktree the runtime gave this effort and you stand in, the AEP home (`$AEP_HOME`, default `~/.aep/`), where the project's own tools

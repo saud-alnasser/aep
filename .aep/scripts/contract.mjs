@@ -68,6 +68,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/debugging.md',
   'skills/effort/domain.md',
   'skills/effort/helpers.md',
+  'skills/effort/landing.md',
   'skills/effort/prototype.md',
   'skills/effort/tdd.md',
   'skills/effort/tracker.md',
@@ -84,6 +85,7 @@ export const PROTOCOL_FILES = [
   'skills/review/survey.md',
   'skills/vision.md',
   'skills/vision/claude-code.md',
+  'skills/vision/orchestrating.md',
   'skills/vision/t3code.md',
   'skills/write.md',
   'templates/agents.template.md',
@@ -135,8 +137,8 @@ export function topDirOf(relative) {
 /** The eleven skills, and the pages each loads when they apply. */
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo'];
 export const SKILL_PAGES = {
-  vision: ['t3code', 'claude-code'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts'],
+  vision: ['t3code', 'claude-code', 'orchestrating'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing'],
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],
@@ -354,6 +356,8 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 
 /** Legal `status` values, by what declares them. */
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
+/** Who merges an effort: the human, or the effort itself once its checks pass. */
+export const MERGE_MODES = ['human', 'auto'];
 export const VISION_STATUSES = ['active', 'done'];
 
 /**

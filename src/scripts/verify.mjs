@@ -699,6 +699,22 @@ section('close', () => {
   const board = aep(repo, 'status', '--json').out?.boards?.[0]?.efforts ?? [];
   ok(board.find((e) => e.effort === '2-big-thing')?.waiting?.some((w) => w.includes('needs a product call')), 'the board shows the stop as waiting on the human', board);
 
+  // Ready means mergeable: a branch behind the default branch is not closed.
+  draft(repo, 'behind', ['works']);
+  r = aep(repo, 'open', 'behind');
+  const s3 = r.out.surface;
+  tick(path.join(s3, '.aep', 'efforts', r.out.effort, 'spec.md'));
+  write(repo, 'moved-on.txt', 'main moved on\n');
+  git(repo, 'add', 'moved-on.txt');
+  git(repo, 'commit', '-q', '-m', 'chore: main moves on');
+  r = aep(repo, 'close', 'behind');
+  ok(r.code === 1 && r.out.behind === 'main' && fs.existsSync(s3), 'close refuses a branch behind the default branch, and names it', r.out);
+  git(s3, 'add', '-A');
+  git(s3, 'commit', '-q', '-m', 'chore: tick');
+  git(s3, 'merge', '-q', '--no-edit', 'main');
+  r = aep(repo, 'close', 'behind');
+  ok(r.code === 0 && r.out.closed === 'clean', 'close succeeds once the default branch is merged in', r.out);
+
   // An adopted runtime worktree is left where the runtime made it.
   const runtime = tempDir('runtime-close');
   fs.rmdirSync(runtime);
@@ -826,6 +842,28 @@ section('guard', async () => {
     isTag: (name) => name === 'v1.2.0', ...extra,
   });
   const shell = (command, branch, tool = 'Bash') => decide(tool, { command }, ctx(branch)).decision;
+
+  // A merge the human granted: by branch, of an effort whose spec says merge: auto.
+  {
+    const granted = { mergeGranted: (branch) => branch === '3-auto' };
+    ok(decide('Bash', { command: 'gh pr merge 3-auto --squash --delete-branch' }, ctx('feature-x', granted)).decision === null, 'a granted merge, named by branch, is not asked');
+    ok(decide('Bash', { command: 'gh pr merge 3-other --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge of a branch with no grant is asked');
+    ok(decide('Bash', { command: 'gh pr merge 12 --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge named by number is asked: the grant cannot be read');
+    const { resolveContext } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    const repo = installedRepo('guard-grant');
+    const specAt = (branch, mode) => {
+      git(repo, 'checkout', '-q', '-b', branch, 'main');
+      write(repo, `.aep/efforts/${branch}/spec.md`, `---\nstatus: accepted\nmerge: ${mode}\n---\n\n# Outcome\n\nx\n`);
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-q', '-m', `docs: ${branch}`);
+      git(repo, 'checkout', '-q', 'main');
+    };
+    specAt('4-auto', 'auto');
+    specAt('5-human', 'human');
+    const real = resolveContext({ cwd: repo, base: 'main' });
+    ok(real.mergeGranted('4-auto') === true, 'the grant is read from the effort spec committed on the branch');
+    ok(real.mergeGranted('5-human') === false && real.mergeGranted('main') === false, 'merge: human, or a branch with no effort, grants nothing');
+  }
   const cases = [
     ['git push', 'feature-x', null, 'a plain push of a feature branch'],
     ['git push -u origin feature-x', 'feature-x', null, 'pushing the feature branch by name'],

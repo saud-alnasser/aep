@@ -13,6 +13,7 @@ feature a page. Leave out a section with nothing to say.
 status: draft            # draft; aep open stamps accepted, aep close implemented
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
+merge: human             # human; auto: the human let it merge itself once its checks pass
 ---
 
 # Outcome

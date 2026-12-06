@@ -28,6 +28,7 @@ import {
   RETIRED_FIELDS,
   RETIRED_PER_CLONE_DIRS,
   SPEC_STATUSES,
+  MERGE_MODES,
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
@@ -152,6 +153,9 @@ function checkArtifact(root, file, out) {
     if (!VISION_STATUSES.includes(fields.status)) out.fail(rel, `a vision declares status, one of: ${VISION_STATUSES.join(', ')}`);
   } else if (fields.status !== undefined && !history) {
     out.fail(rel, 'status is legal only on an effort spec.md or a vision');
+  }
+  if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
+    out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
   }
 
   // A closed effort is settled history: its links describe the release it was

@@ -13,15 +13,25 @@ it something you would be proud to hand over.
 Read `index.md`, the rules, contexts and references that apply, and the code you
 will change. If the effort comes from a vision, read its vision file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
-checkout (`repo` in `aep status`). Its vision, taste and non-negotiables bind
-you. Read the human's profile if the
-session did not already show it.
+checkout (`repo` in `aep status`), or the parent issue's body where the file is
+not there. Its vision, taste and non-negotiables bind you. Read the human's
+profile if the session did not already show it.
+
+Started as `/aep:effort #<n>`, the issue is your brief; a vision's sub-issue
+names its vision. One assigned to someone else, or with an open pull request,
+is theirs; one with an open blocked-by issue
+(`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`) waits. Either
+way, tell the human and stop. Otherwise claim it: assign it to the human
+running you (`gh issue edit <n> --add-assignee @me`), and open with
+`--number <n> --issue`.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
 with your recommended answer, and only where the answer would change what you
-build. If the human said not to ask, or the vision answers it, write your
-assumption in the spec and go. Never ask about steps this skill defines.
+build. Ask too whether this effort may merge itself once the required checks
+pass (`merge: auto` in the spec), unless its vision answered that. If the human
+said not to ask, write your assumptions in the spec, keep `merge: human`, and
+go. Never ask about steps this skill defines.
 
 ## 2. Spec and open
 
@@ -33,9 +43,9 @@ Write `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`:
   you and the reviewer will know it works; make them sharp.
 - **Out of scope**.
 
-Size the spec to the change. A fix is five lines. A feature is a page. Never
-write a plan for the plan's sake; when the approach is genuinely open, think it
-through in `notes/` or decide it in `# Decisions`.
+Size the spec to the change: a fix is five lines, a feature a page. When the
+approach is genuinely open, think it through in `notes/` or decide it in
+`# Decisions`.
 
 Then open it:
 
@@ -43,8 +53,8 @@ Then open it:
 node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--number <n>]
 ```
 
-It creates the branch and worktree, or re-enters them. Work only in the
-`surface` it prints. Where `tracker:` is on, follow `[[skills/effort/tracker]]`.
+Work only in the `surface` it prints. Where `tracker:` is on, follow
+`[[skills/effort/tracker]]`.
 When the runtime has a completion condition (Claude Code's `/goal`), set it to
 your checks.
 
@@ -90,16 +100,16 @@ a fix was not trivial.
 ## 6. Close
 
 Write `# Decisions`: the significant choices you made, one line of why each.
-Then:
+Then land it per `[[skills/effort/landing]]`: up to date with its base, closed,
+ready for review with nothing in the way of a merge, and merged only where the
+spec says `merge: auto`.
 
 ```
 node .aep/scripts/aep.mjs close <effort> [--friction "<what got in the way>"]
 ```
 
-It refuses unticked checks; with something genuinely blocked, close with
-`--stop "<what is open>"`. It stamps the spec, removes the worktree and keeps
-the branch. Where the tracker is on, finish the pull request per
-`[[skills/effort/tracker]]`. Never merge.
+It refuses unticked checks and a branch behind its base; with something
+genuinely blocked, close with `--stop "<what is open>"`. It keeps the branch.
 
 ## Report
 
@@ -109,9 +119,8 @@ short.
 
 ## Resuming
 
-Run `aep open <effort>` again; it re-enters the same worktree from any runtime.
-The spec's ticked checks and the branch's commits are the state. Trust ticked
-checks, re-verify nothing ticked, and carry on from the first unticked one.
+Run `aep open <effort>` again, from any runtime. The ticked checks and the
+branch's commits are the state: carry on from the first unticked check.
 
 ## When the work grows
 

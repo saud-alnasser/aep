@@ -23,7 +23,7 @@ const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_request)$/;
 
 const REASONS = {
-  merge: 'This merges a pull request, and merging is the human\'s call.',
+  merge: 'This merges a pull request, and merging is the human\'s call unless they granted merge: auto for its effort.',
   publish: 'This publishes a package, which cannot be taken back.',
   release: 'This creates a release, which the human owns.',
   force: 'This force-pushes, which can overwrite work on the remote.',
@@ -52,6 +52,11 @@ function frontmatterField(file, field) {
   } catch {
     return null;
   }
+  return fieldIn(text, field);
+}
+
+function fieldIn(text, field) {
+  if (!text) return null;
   const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!block) return null;
   const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\s#]+)["']?`, 'm').exec(block[1]);
@@ -106,6 +111,17 @@ export function resolveContext(context = {}) {
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
+  }
+  if (out.mergeGranted === undefined) {
+    // Whether the human let this branch's effort merge itself: every effort
+    // spec the branch adds or changes says `merge: auto`. Read from the branch,
+    // so a grant is what was committed, never what a session claims.
+    out.mergeGranted = (branch) => {
+      if (!branch || !/^\w[\w./-]*$/.test(branch) || !out.base) return false;
+      const changed = git(cwd, ['diff', '--name-only', `${out.base}...${branch}`]);
+      const specs = (changed ?? '').split(/\r?\n/).filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
+      return specs.length > 0 && specs.every((file) => fieldIn(git(cwd, ['show', `${branch}:${file}`]), 'merge') === 'auto');
+    };
   }
   if (out.isTag === undefined) {
     // A name that is a tag and not also a branch. Outside a repository, where
@@ -369,10 +385,12 @@ function checkPublish(name, args) {
   return null;
 }
 
-function checkForge(name, args) {
+function checkForge(name, args, context) {
   const words = positionals(args);
   if (name === 'gh') {
-    if (words[0] === 'pr' && words[1] === 'merge') return 'merge';
+    // A merge named by branch, of an effort the human granted `merge: auto`, is
+    // theirs already. By number the branch is unknown here, so it is asked.
+    if (words[0] === 'pr' && words[1] === 'merge') return context?.mergeGranted?.(words[2]) ? null : 'merge';
     if (words[0] === 'release' && words[1] === 'create') return 'release';
     if (words[0] === 'api') return checkApi(args);
   }
@@ -486,7 +504,7 @@ function checkWords(words, context, depth) {
     }
   }
   if (name === 'git') return checkGit(args, context);
-  return checkForge(name, args) ?? checkPublish(name, args);
+  return checkForge(name, args, context) ?? checkPublish(name, args);
 }
 
 function checkShell(text, context, depth = 0) {

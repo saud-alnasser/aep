@@ -31,8 +31,8 @@ the plan offers one, otherwise linked child issues.
 Pushing, opening a pull request and creating issues are outward acts. Ask once,
 up front, with your other questions (the vision interview covers a vision's
 efforts): the branch name, the pull request title, any issue's title and body,
-and the effort's `priority:`, each with your recommended answer. Where a rule
-or the vision already allows it, do not ask. A refusal means a local branch.
+and the effort's `priority:`, each with your recommended answer, unless a rule
+or the vision allows it. A refusal means a local branch.
 
 ## Opening
 
@@ -75,6 +75,6 @@ request's top part from its template (what changed for the user, why, the checks
 and their evidence, risk and how to revert), push, and mark it ready. After a
 stop, update it and leave it a draft. Abandoning closes every object with
 `flag: wontfix`. A vision's parent issue closes when its done-checks pass.
-Merging stays with the human.
+Merging is the human's, except under `merge: auto` (`[[skills/effort/landing]]`).
 
 `node .aep/scripts/reconcile.mjs` reports labels that drifted from the files.

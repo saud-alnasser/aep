@@ -55,6 +55,8 @@ own repositories brought to best practice.
 - [x] The repository kit ships the integration check, title lint, labeler, release, dependency updates, `@claude`, issue forms, CODEOWNERS, community files, settings and starting shape, with least privilege and one writer per label, and `install` offers every piece opt-in: src/kit/ with kit/README.md; verify kit 96/96; install.md section 3; second review fixed in 8d61921
 - [x] `specs.md` describes 5.0 in at most 8,000 words, and `node src/scripts/verify.mjs` passes: specs.md 4,145 words; verify 824 passed, 0 failed
 - [x] Release 5.0.0 is stamped: `protocol.md`, `stamps.json`, the plugin manifest and a CHANGELOG entry with upgrade notes: protocol.md version 5.0.0, stamps.json, plugin.json 5.0.0, CHANGELOG 5.0.0 with its Upgrading section
+- [x] A vision asks one launch question (launch now; `merge: auto`), starts later or resumes with `/aep:vision #<parent issue>`, and launches only unclaimed, unblocked efforts; `/aep:effort #<sub-issue>` claims one sub-issue or stops on a holder or a blocker: skills/vision/orchestrating.md, skills/effort.md section 1, issue template; verify payload and links pass
+- [x] An effort lands mergeable: it merges its base in, `aep close` refuses a branch behind its base, and under `merge: auto` it merges itself after the required checks, the guard standing aside only for that branch: skills/effort/landing.md; verify close (behind, then merged in) and guard (granted, ungranted, by number, read from the branch) pass, 855 in all
 - [x] This repository runs 5.0: `node .aep/scripts/aep.mjs check` reports no failures: aep check: 260 artifacts, 0 failures, 0 warnings; .github runs the kit, integration runs verify
 
 # Out of scope
@@ -85,6 +87,13 @@ own repositories brought to best practice.
 - **The kit is the human's setup brought to best practice.** The human asked
   for best practice where the two differ: least privilege, no
   `pull_request_target`, the labeler kept for an `area:` family only.
+- **Merge the base in, never rebase a pushed branch.** No force push, so the
+  guard never stops an effort to ask, and review threads keep their place;
+  squash merges keep the default branch linear anyway.
+- **Auto-merge is a recorded grant, gated by the repository.** `merge: auto`
+  sits in the spec the branch carries, so the guard reads it from git, not
+  from a session; the merge waits for required checks and never uses
+  `--admin`.
 - **No seeded references.** Generic tool notes were copied into six
   repositories; agents now write version-pinned ones when they learn something.
 

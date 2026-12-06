@@ -202,7 +202,15 @@ and limits, in at most two rounds, every question carrying a recommended answer,
 skipping what the repository, the request or the profile already answers. It
 writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
-states the map and proceeds. For each ready effort it drafts the spec, runs
+states the map and asks one launch question: launch now, and may each effort
+merge itself once the repository's required checks pass (`merge: auto` in the
+vision, copied into every spec)? On no to launching it stops, and
+`/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
+resumes one in any session. An effort is ready when every dependency, in the
+map and as a blocked-by issue, has merged (or, under `merge: human`, closed
+and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
+request open), and it shares no files with a running effort. For each ready
+effort it drafts the spec, runs
 `aep open` from the main checkout, and starts one thread or session in the
 printed surface running the effort skill, using the runtime's native mechanism:
 
@@ -215,14 +223,26 @@ printed surface running the effort skill, using the runtime's native mechanism:
 Where the provider supports a completion condition (Claude Code's `/goal`), the
 launch prompt starts with one built from the effort's checks. The vision session
 waits without polling, launches efforts as their dependencies close, answers
-what it can, batches what only the human can answer, and reports pull requests
+what it can, batches what only the human can answer, brings the efforts a
+merge touches up to date, and runs until every effort has merged
+(`merge: auto`) or is ready for the human to merge (`merge: human`). It reports
 against the vision's done-checks.
 
 Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
 map. Each pull request closes its own sub-issue; dependencies use the forge's
 native relations; milestones and project boards are used only where the
-repository already plans by them. The files stay canonical.
+repository already plans by them. The files stay canonical. A sub-issue is
+enough to work from alone: `/aep:effort #<n>` stops on a sub-issue someone
+else holds or one still blocked, and otherwise assigns it to the human running
+it, which claims it, and works that one effort.
+
+Every effort lands the same way (the effort skill's landing page): it merges
+its base in, never rebasing a pushed branch, closes, and is marked ready only
+when the forge finds it mergeable. Under `merge: auto`, the human's grant for
+that effort or its vision, it waits for the required checks and merges itself
+by branch name (`gh pr merge <branch> --squash`), never with `--admin`; a rule
+that wants a person's review leaves it ready for the human.
 
 `/aep:labels` replaces a tracker's labels with the known set
 (`~/.aep/labels.json`, else `seed/labels.json`): it edits and renames matches so
@@ -349,7 +369,9 @@ when its branch is an ancestor of the base, the base carries its spec stamped
 (a rebase merge); merged efforts leave the board and are never re-entered. It refuses a dirty surface or another effort's
 branch.
 
-**close.** Refuses while a check is unticked, unless `--stop`. Stamps
+**close.** Refuses while a check is unticked, or while the branch lacks commits
+from its base (the unmerged branch it stacks on, else the default branch's
+remote copy, fetched first), unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
 regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, keeping the branch. Removal survives paths longer than the
@@ -406,8 +428,8 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 
 | Skill | Pages |
 | --- | --- |
-| vision | `t3code`, `claude-code` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts` |
+| vision | `t3code`, `claude-code`, `orchestrating` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing` |
 | review | `survey` |
 | learn | `product-docs` |
 | manage | `upgrade-4` |
@@ -430,7 +452,9 @@ The Claude Code adapter ships:
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
-  force-pushing, pushing the base branch, or pushing tags. On write tools it
+  force-pushing, pushing the base branch, or pushing tags. A
+  `gh pr merge <branch>` stands aside when every effort spec that branch adds
+  says `merge: auto`, read from the branch itself. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 
@@ -504,8 +528,8 @@ upgrade notes.
   em dash, or a curly quote;
 - install into a temporary repository validates;
 - `open` creates, re-enters and recreates an effort, and stacks with `--on`;
-- `close` refuses an unticked check, stops with `--stop`, and removes a worktree
-  holding a path longer than 260 characters;
+- `close` refuses an unticked check and a branch behind its base, stops with
+  `--stop`, and removes a worktree holding a path longer than 260 characters;
 - the guard decides correctly on push, force push, tag push, base-branch push,
   merge, publish, release, ordinary commands, and writes inside and outside the
   project;

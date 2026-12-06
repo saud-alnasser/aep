@@ -848,6 +848,7 @@ function open(root, args) {
   return {
     effort, number, branch, base: adopted && branch !== effort ? branch : base, surface, opened: 'created', adopted,
     vision: args.flags.vision ?? draftFields.vision ?? null,
+    merge: draftFields.merge === 'auto' ? 'auto' : 'human',
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
     setup,
     tracker: trackerSteps(where, settings, { branch, number, issue: Boolean(args.flags.issue), needs }),
@@ -864,6 +865,37 @@ function commitRecords(surface, where, message) {
   if (!staged) return null;
   git(surface, ['commit', '--quiet', '-m', message]);
   return git(surface, ['rev-parse', '--short', 'HEAD']);
+}
+
+/**
+ * The ref an effort's branch lacks commits from, or null when it is up to date.
+ *
+ * The ref is what the pull request merges into: the branch of an unmerged
+ * effort it builds on, else the default branch, at its remote copy where it has
+ * one, fetched first. Offline, the fetch fails quietly and the last fetched
+ * copy is the answer.
+ */
+function behindBase(where, index, fields, surface) {
+  let ref = null;
+  try {
+    ref = dependencies(where, index, fields['builds-on'] ?? []).find((need) => need.state === 'open')?.branch ?? null;
+  } catch {
+    ref = null;
+  }
+  if (!ref) {
+    const base = resolveBase(where.repo);
+    if (!base) return null;
+    const remote = base.startsWith('origin/') ? base
+      : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
+    if (remote) {
+      const slash = remote.indexOf('/');
+      git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true });
+    }
+    ref = remote || base;
+  }
+  if (git(where.repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { allowFail: true }) === null) return null;
+  const head = git(surface, ['rev-parse', 'HEAD']);
+  return git(where.repo, ['merge-base', '--is-ancestor', ref, head], { allowFail: true }) === null ? ref : null;
 }
 
 function close(root, args) {
@@ -924,6 +956,14 @@ function close(root, args) {
     && file !== `${where.aepRel}/friction.md` && file !== `${where.aepRel}/index.md`);
   if (dirty.length > 0) {
     throw new Stop(`uncommitted changes outside the effort's records: ${dirty.join(', ')}. Commit or discard them, then close again`, { dirty });
+  }
+  // Ready for review means mergeable as it stands: the branch already carries
+  // the newest commit of what its pull request merges into.
+  if (!stopReason) {
+    const behind = behindBase(where, index, spec.fields, surface);
+    if (behind) {
+      throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/conflicts, run the checks again, commit, then close`, { behind });
+    }
   }
 
   if (stopReason) appendToSection(spec.file, 'Needs you', `- stopped: ${stopReason}`);

@@ -24,7 +24,20 @@ to design split across tickets; 5.0 removes both.
 - **`/aep:vision`** interviews the human once, writes `visions/<slug>.md`,
   maps the work into efforts, and runs each in its own T3 Code thread or
   headless Claude Code session, starting it with a `/goal` completion condition
-  where supported.
+  where supported. It asks once before launching; `/aep:vision #<parent issue>`
+  starts or resumes it later, in any session.
+- **`/aep:effort #<n>`** works one sub-issue of a vision alone, so several
+  people can share one vision: running it assigns the sub-issue, and the
+  vision never launches a claimed one.
+- **Ready means mergeable.** Before review an effort merges its base in and runs
+  its checks again; `aep close` refuses a branch that is behind. Branches are
+  brought up to date by merging, never rebased once pushed.
+- **Auto-merge, when you grant it.** `merge: auto` in a spec, asked when an
+  effort starts or with the vision's launch question, lets the effort merge
+  itself once the repository's required checks pass. The guard stands aside for
+  that branch's merge only, and a vision then runs until every effort has
+  merged. Every entry point (`/aep:vision`, `/aep:vision #<parent>`,
+  `/aep:effort #<sub-issue>`) honours blocked-by links and says what waits.
 - **`/aep:install` runs once; `/aep:manage` does the rest**: upgrades, help,
   pruning, measuring, and folding runtime memory into `~/.aep/`.
 - **A vision shows in the tracker as one parent issue with a sub-issue per

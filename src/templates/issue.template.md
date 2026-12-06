@@ -70,3 +70,7 @@ priority: <the priority label's value>
   `## Done when` from the vision's done-checks, and `vision: .aep/visions/<slug>.md`
   in the `AEP` block. Its sub-issues are the effort map; do not list them again
   in the body.
+- **A vision's sub-issue** is enough to work from alone, by anyone running
+  `/aep:effort #<n>`: the effort's outcome on top, its checks as `## Done when`,
+  its constraints, dependencies and out of scope under `## Notes`, and
+  `vision: <slug>` in the `AEP` block.
