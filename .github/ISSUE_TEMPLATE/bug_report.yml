@@ -1,0 +1,58 @@
+name: 🐞 Bug Report
+description: create a bug report to help us improve
+title: 'bug: '
+labels: ['🐞 type: bug', '❔ flag: unconfirmed', '📝 flag: triage']
+body:
+  - type: dropdown
+    id: is-regression
+    attributes:
+      label: Is this a regression?
+      options:
+        - 'Yes'
+        - 'No'
+    validations:
+      required: true
+
+  - type: textarea
+    id: regression-description
+    attributes:
+      label: Description
+      description: If this is a regression, name the version(s) in which the bug did not occur.
+
+  - type: textarea
+    id: bug-description
+    attributes:
+      label: Describe the bug
+      description: A clear and concise description of the bug, and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: To reproduce
+      description: 'The skill or command you ran, what it did, and the repository state it ran in.'
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: 'The version of AEP (.aep/protocol.md), the runtime (Claude Code, T3 Code, OpenCode), your operating system, and the Node.js version.'
+    validations:
+      required: true
+
+  - type: textarea
+    id: other
+    attributes:
+      label: Additional information
+      description: Anything else related to the bug, with screenshots if they help.
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 👨‍👧‍👦 Contributing
+      description: Would you like to implement a fix for this bug?
+      options:
+        - label: 🙋‍♂️ Yes, I will open a pull request fixing this bug!

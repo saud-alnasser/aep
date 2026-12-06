@@ -1,0 +1,51 @@
+name: '📝 pull request title'
+
+# Squash merges use the pull request title as the commit subject, so the title
+# is what lands on the default branch, and it is what gets linted.
+#
+# Separate from integration.yml because the title is the only thing here that
+# changes on `edited`, and that event would otherwise re-run the whole gate each
+# time a pull request's body is set. A one-second check does not need the
+# trigger that costs minutes.
+on:
+  pull_request:
+    types: ['opened', 'reopened', 'edited', 'synchronize']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+
+    steps:
+      # `synchronize` cannot change a title. It is here because a required
+      # check has to report against the newest commit, or the pull request
+      # blocks; with it, adding this check to the ruleset needs no edit here.
+      #
+      # The types are the kit's one list (kit README). The label job maps the
+      # same eleven to `type:` labels, so a type added here and not there
+      # passes the lint and then gets no label.
+      - name: '📝 lint pull request title'
+        uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            build
+            chore
+            ci
+            docs
+            feat
+            fix
+            perf
+            refactor
+            revert
+            style
+            test
