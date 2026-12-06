@@ -60,9 +60,9 @@ table for a comparison. Where the runtime renders HTML or charts, use that for
 anything larger.
 
 ```
-draft ──open──▶ accepted ──close──▶ implemented
-                    │
-                    └──close --stop──▶ stopped
+request --> queue --> worker --> done
+                        |
+                        +--(fails 3x)--> dead letter
 ```
 
 ## Choices put to the human
@@ -74,10 +74,12 @@ tool where it has one.
 ## Where AEP shows
 
 Text people read outside `.aep/` (pull requests, issues, commit messages, the
-README, the changelog, UI copy) never names AEP, its skills, or its own words
-such as *effort*, *surface* or *spec*. Say what changed, in the reader's terms.
-What scripts need goes in the hidden block the templates carry. AEP is named
-only under `.aep/`, in `AGENTS.md`, and in code or configuration comments.
+README, the changelog, UI copy) never names AEP, its commands (`/aep:*`,
+`aep.mjs`) or its paths. Its words (*effort*, *vision*) appear only where they
+read as plain English. Say what changed, in the reader's terms. What scripts
+need goes in the hidden block the templates carry. AEP is named only under
+`.aep/`, in `AGENTS.md`, in code or configuration comments, and in a
+repository whose subject is AEP.
 
 ## By kind
 

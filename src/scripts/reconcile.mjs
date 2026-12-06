@@ -173,15 +173,17 @@ export function parseObservation(raw) {
  *
  * Only the block is read: an HTML comment, or the folded `AEP` block 5.0 wrote.
  * The same words in the human part are prose a person wrote, and a pull request
- * that quotes another effort's path there must not be tied to it.
+ * that quotes another effort's path there must not be tied to it. Code a person
+ * quotes is set aside first, and the last block wins: the template puts the
+ * real one at the bottom, below anything the human part quotes.
  */
 export function effortOfBody(body) {
-  const text = String(body ?? '');
-  const blocks = [
-    ...[...text.matchAll(/<!--([\s\S]*?)-->/g)].map((match) => match[1]),
-    ...[...text.matchAll(/<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/gi)].map((match) => match[1]),
-  ];
-  for (const block of blocks) {
+  const text = String(body ?? '')
+    .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '')
+    .replace(/`[^`\n]*`/g, '');
+  const blocks = [...text.matchAll(/<!--([\s\S]*?)-->|<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/gi)]
+    .map((match) => match[1] ?? match[2]);
+  for (const block of blocks.reverse()) {
     const line = /^\s*effort:\s*(?:\S*\/)?efforts\/([^/\s]+)\/?\s*$/m.exec(block);
     if (line) return line[1];
   }
@@ -232,7 +234,7 @@ export function reconcile(efforts, observation) {
 
   for (const { effort, status } of efforts) {
     const number = effortNumber(effort);
-    // The AEP block names its effort; a pull request with no block falls back
+    // The hidden block names its effort; a pull request with no block falls back
     // to the issue it closes, which is how every pull request before 4.15 links.
     const byBlock = changeRequests.find((object) => object.effort === effort);
     const changeRequest = byBlock

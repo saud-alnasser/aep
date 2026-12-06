@@ -1175,6 +1175,7 @@ section('reconcile', async () => {
   eq(effortOfBody('<!-- Title: feat: x -->\n\nfixes it\n\n<!--\neffort: .aep/efforts/9-x/\n-->'), '9-x', 'a title comment before the hidden block is skipped');
   eq(effortOfBody('<details><summary>AEP</summary>\n\neffort: .aep/efforts/7-old/\n</details>'), '7-old', 'a 5.0 folded AEP block is still read');
   eq(effortOfBody('see .aep/efforts/3-other/ for context\neffort: .aep/efforts/3-other/'), null, 'a path in the human part ties nothing');
+  eq(effortOfBody('The block looks like:\n\n```\n<!--\neffort: .aep/efforts/<effort>/\n-->\n```\n\nType `<!--` to start one.\n\n<!--\neffort: .aep/efforts/8-real/\n-->'), '8-real', 'a block quoted in code, or a stray opener in inline code, never wins over the real one');
 });
 
 section('kit', () => {

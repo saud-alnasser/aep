@@ -30,7 +30,7 @@ An effort now starts in the right place, before any work.
 
 - **AEP stays out of what people read.** Pull request and issue bodies carry
   their metadata in a hidden HTML comment instead of a visible `AEP` block, and
-  agents never name AEP or its vocabulary outside `.aep/`, `AGENTS.md`, and
+  agents never name AEP or its commands outside `.aep/`, `AGENTS.md`, and
   code comments. Bodies written by 5.0 are still read.
 
 ### Upgrading

@@ -96,7 +96,9 @@ gh api -X PUT repos/{{repo}}/actions/permissions/workflow \
 The pull request title becomes the commit subject on the default branch, which
 is why the title is linted. `squash_merge_commit_message` has to be sent with
 `squash_merge_commit_title`; `PR_BODY` keeps the description as the commit
-body, `BLANK` leaves it empty.
+body, `BLANK` leaves it empty. The description goes in as written, so its
+hidden metadata block lands in the commit body too; choose `BLANK` where the
+history should carry the title alone.
 
 ```bash
 # https://docs.github.com/en/rest/repos/repos#update-a-repository

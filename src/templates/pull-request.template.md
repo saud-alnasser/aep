@@ -5,8 +5,9 @@ use-when: "writing or finalising the body of an effort's pull request or merge r
 # Template: pull request body
 
 Two parts: the top for a person, in plain words; one hidden block at the
-bottom for agents and `reconcile.mjs`, an HTML comment a reader never sees. The top is written at opening and rewritten at
-the close; between them only the block changes.
+bottom for agents and `reconcile.mjs`, an HTML comment a reader never sees. The
+top is written at opening and rewritten at the close; between them only the
+block changes.
 
 ```markdown
 <Two or three lines: what changes for the person who uses this, and why.>

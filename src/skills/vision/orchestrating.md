@@ -30,8 +30,10 @@ closed or was claimed, ask the launch question if this session has not, and
 carry on from the vision's launch step.
 
 `/aep:vision #<n>` reads the issue as `[[skills/effort/start]]` does, then
-takes the first case that fits:
+takes the first case that fits. The hidden block is an HTML comment, or the
+visible folded `AEP` block that 5.0 wrote.
 
+- **Closed**: say so and stop.
 - **Its hidden block names a vision**: resume that vision.
 - **A `parent` whose hidden block names a vision**: resume the parent's vision.
 - **Assigned to someone else, or a linked pull request still open**: it is
@@ -54,8 +56,10 @@ An effort is ready to launch when all of these hold:
   its sub-issue (`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`).
   Under `merge: human`, a dependency that closed but is unmerged can be stacked
   on with `--on` instead.
-- Nobody has claimed it: its sub-issue assigned to someone, or a pull request
-  open that is not one of yours. A claimed effort is followed, never launched.
+- Nobody else has claimed it: its sub-issue assigned to someone other than the
+  human running the vision, or a pull request open that is not one of yours. A
+  claimed effort is followed, never launched; one of yours whose thread died is
+  relaunched.
 - It shares no files with a running effort.
 
 Launch every ready effort at once, and assign each one's sub-issue to the human
