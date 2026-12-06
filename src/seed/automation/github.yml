@@ -130,7 +130,7 @@ jobs:
             if [[ "$name" =~ $LOCKFILES ]]; then deps=true; else lines=$((lines + changes)); fi
             [[ "$name" =~ $MANIFESTS ]] && deps=true
             [[ "$name" =~ $CHANGELOG ]] && release=true
-          done <<< "$files\"
+          done <<< "$files"
 
           size=""
           while read -r limit label; do

@@ -2,269 +2,69 @@
 
 # AEP index
 
-Derived state. The filesystem is authoritative — this table only says what
-is there and when it applies, so you can decide what to read.
-
-Start at [[protocol]].
-
-## Policies
-
-_None._
-
-## Rules
-
-| Artifact | Load when | Paths | Owner |
-| --- | --- | --- | --- |
-| [[rules/authoring]] | changing anything under src/, the files AEP ships | src/** | — |
-| [[rules/review]] | reviewing a diff in this repository | — | — |
-| [[rules/version-control]] | committing, branching, opening an effort, or preparing work to land | — | — |
-
-## Contexts
-
-| Artifact | Load when | Paths | Owner |
-| --- | --- | --- | --- |
-| [[contexts/repository]] | orienting in this repository for the first time in a session, or deciding whether a change belongs in src/ or .aep/ | — | — |
-
-## References
-
-| Artifact | Load when | Owner |
-| --- | --- | --- |
-| [[references/build]] | checking, regenerating, or installing this repository's own output | — |
-| [[references/git]] | running any git operation here — reading state, branching, staging, committing, or working with worktrees | — |
-| [[references/github]] | reading or writing GitHub issues, pull requests, or checks for this repository | — |
+Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Skills
 
-| Artifact | Load when | Owner |
-| --- | --- | --- |
-| [[skills/ci]] | a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings | — |
-| [[skills/effort]] | a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map | — |
-| [[skills/handoff]] | this session is ending or has run long, and the next session or another runtime must pick the work up | — |
-| [[skills/install]] | a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up | — |
-| [[skills/labels]] | a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set | — |
-| [[skills/learn]] | you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again | — |
-| [[skills/manage]] | a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP | — |
-| [[skills/repo]] | a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository | — |
-| [[skills/review]] | a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review | — |
-| [[skills/vision]] | the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts | — |
-| [[skills/write]] | writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human | — |
+- [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
+- [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
+  - [[skills/effort/conflicts]]: a rebase, merge, or cherry-pick on an effort branch stops on conflicts
+  - [[skills/effort/debugging]]: a bug's cause is not obvious, a failure is intermittent, or something got slower and nobody knows why
+  - [[skills/effort/domain]]: the words the problem is described in are doing damage: one word meaning several things, several words for one thing, or a term nobody can define
+  - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent, and briefing one well
+  - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it
+  - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
+  - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
+  - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
+- [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
+- [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
+- [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
+- [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
+  - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
+- [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
+  - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
+- [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository
+- [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
+  - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
+- [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
+  - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
+  - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
+- [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
 
 ## Agents
 
-| Artifact | Load when | Owner |
-| --- | --- | --- |
-| [[agents/builder]] | a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel | — |
-| [[agents/reviewer]] | a finished change needs judging by someone who did not write it, against what was asked | — |
-| [[agents/scout]] | a wide read-only question would flood the owner's context: searching a large codebase, reading many documents, or comparing libraries | — |
+- [[agents/builder]]: a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel
+- [[agents/reviewer]]: a finished change needs judging by someone who did not write it, against what was asked
+- [[agents/scout]]: a wide read-only question would flood the owner's context: searching a large codebase, reading many documents, or comparing libraries
 
 ## Templates
 
-| Artifact | Load when | Owner |
-| --- | --- | --- |
-| [[templates/agents.template]] | writing or extending a runtime's entrypoint file, so it reaches AEP without restating it | — |
-| [[templates/context.template]] | adding orientation for an area of this repository | — |
-| [[templates/issue.template]] | writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for | — |
-| [[templates/pull-request.template]] | writing or finalising the body of an effort's pull request or merge request | — |
-| [[templates/reference.template]] | recording how a tool behaves, pinned to the version it was verified on | — |
-| [[templates/rule.template]] | adding something that must always be done in this repository | — |
-| [[templates/spec.template]] | writing an effort's spec.md | — |
-| [[templates/vision.template]] | writing a vision file for /aep:vision | — |
+- [[templates/agents.template]]: writing or extending a runtime's entrypoint file, so it reaches AEP without restating it
+- [[templates/context.template]]: adding orientation for an area of this repository
+- [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
+- [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
+- [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
+- [[templates/rule.template]]: adding something that must always be done in this repository
+- [[templates/spec.template]]: writing an effort's spec.md
+- [[templates/vision.template]]: writing a vision file for /aep:vision
+
+## Rules
+
+- [[rules/authoring]]: changing anything under src/, the files AEP ships
+- [[rules/review]]: reviewing a diff in this repository
+- [[rules/version-control]]: committing, branching, opening an effort, or preparing work to land
+
+## Contexts
+
+- [[contexts/repository]]: orienting in this repository for the first time in a session, or deciding whether a change belongs in src/ or .aep/
+
+## References
+
+- [[references/build]] (5.0.0): checking, regenerating, or installing this repository's own output
+- [[references/git]] (2.55.0): running any git operation here — reading state, branching, staging, committing, or working with worktrees
+- [[references/github]] (2.96.0): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-| Effort | Status | Spec | Research | Prototypes | Tickets |
-| --- | --- | --- | --- | --- | --- |
-| 45-aep-3 | implemented | [[efforts/45-aep-3/spec]] | 0 | 0 | 26 |
-| 47-post-merge-labels | implemented | [[efforts/47-post-merge-labels/spec]] | 1 | 0 | 12 |
-| 48-artifact-paths | implemented | [[efforts/48-artifact-paths/spec]] | 2 | 0 | 11 |
-| 51-branch-scope | implemented | [[efforts/51-branch-scope/spec]] | 1 | 0 | 10 |
-| 54-working-surface | implemented | [[efforts/54-working-surface/spec]] | 2 | 0 | 16 |
-| 56-surface-position | accepted | [[efforts/56-surface-position/spec]] | 0 | 0 | 17 |
-| 60-session-register | implemented | [[efforts/60-session-register/spec]] | 1 | 0 | 8 |
-| 64-runtime-surfaces | implemented | [[efforts/64-runtime-surfaces/spec]] | 5 | 0 | 7 |
-| 66-review-and-bodies | implemented | [[efforts/66-review-and-bodies/spec]] | 0 | 0 | 10 |
-| 67-aep-5 | implemented | [[efforts/67-aep-5/spec]] | 5 | 0 | 0 |
-| context-namespacing | implemented | [[efforts/context-namespacing/spec]] | 0 | 0 | 4 |
-| policy-rule-split | implemented | [[efforts/policy-rule-split/spec]] | 0 | 0 | 12 |
-| readable-output | implemented | [[efforts/readable-output/spec]] | 0 | 0 | 11 |
-| runtime-adapters | implemented | [[efforts/runtime-adapters/spec]] | 1 | 0 | 10 |
-| tracker-labels | implemented | [[efforts/tracker-labels/spec]] | 0 | 0 | 7 |
-| uniform-reporting | implemented | [[efforts/uniform-reporting/spec]] | 1 | 0 | 8 |
-| upgrade-notices | implemented | [[efforts/upgrade-notices/spec]] | 0 | 0 | 0 |
-| version-stamping | implemented | [[efforts/version-stamping/spec]] | 0 | 0 | 0 |
-
-## Tickets
-
-Every task of every effort. The tracker carries the effort, never its tasks.
-
-| Ticket | Effort | Status | Blocked by |
-| --- | --- | --- | --- |
-| [[efforts/45-aep-3/tickets/01-ownership-lookup]] feat(protocol): ownership is looked up rather than declared | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/02-frontmatter-checks]] feat(protocol): the frontmatter contract shrinks and use-when gains real checks | 45-aep-3 | resolved | 01 |
-| [[efforts/45-aep-3/tickets/03-frontmatter-stripped]] refactor(protocol): every artifact drops the six fields nothing reads | 45-aep-3 | resolved | 02 |
-| [[efforts/45-aep-3/tickets/04-modes-folded]] refactor(protocol): modes fold into the skills that entered them | 45-aep-3 | resolved | 03 |
-| [[efforts/45-aep-3/tickets/05-skills-cut]] refactor(skills): commit and the labels ladder are removed, four commands remain | 45-aep-3 | resolved | 03 |
-| [[efforts/45-aep-3/tickets/06-templates-split]] feat(templates): the spec splits from the plan | 45-aep-3 | resolved | 03 |
-| [[efforts/45-aep-3/tickets/07-bootstrap]] feat(protocol): the bootstrap names seven primitives and states ownership once | 45-aep-3 | resolved | 04, 05, 06 |
-| [[efforts/45-aep-3/tickets/08-specification]] docs(spec): the specification follows the implementation it defines | 45-aep-3 | resolved | 07 |
-| [[efforts/45-aep-3/tickets/09-frontier]] feat(scripts): the frontier is computed rather than judged | 45-aep-3 | resolved | 01 |
-| [[efforts/45-aep-3/tickets/10-runner-loop]] feat(implement): one invocation carries an effort to a finished stack | 45-aep-3 | resolved | 09 |
-| [[efforts/45-aep-3/tickets/11-run-log]] feat(implement): the pull request becomes the run’s memory | 45-aep-3 | resolved | 10 |
-| [[efforts/45-aep-3/tickets/12-converge]] feat(implement): converge decides when the effort is done | 45-aep-3 | resolved | 10 |
-| [[efforts/45-aep-3/tickets/13-report-shape]] feat(policies): the turn report is four slots and a ledger | 45-aep-3 | resolved | 03 |
-| [[efforts/45-aep-3/tickets/14-effort-opening]] feat(specify): an effort opens as one issue, one branch, one pull request | 45-aep-3 | resolved | 06, 07 |
-| [[efforts/45-aep-3/tickets/15-labels]] feat(protocol): labels project the effort’s state onto the tracker | 45-aep-3 | resolved | 14 |
-| [[efforts/45-aep-3/tickets/16-install]] feat(install): entrypoints and the label seed land on the way in | 45-aep-3 | resolved | 15, 01 |
-| [[efforts/45-aep-3/tickets/17-migration]] feat(update): a 2.x tree reaches 3 without losing what the repository owns | 45-aep-3 | resolved | 16 |
-| [[efforts/45-aep-3/tickets/18-tasks-traceability]] feat(tasks): a ticket that traces to no requirement fails | 45-aep-3 | resolved | 06 |
-| [[efforts/45-aep-3/tickets/19-version-control]] chore(rules): this repository states what the runner may push | 45-aep-3 | resolved | 10 |
-| [[efforts/45-aep-3/tickets/20-release]] chore(dist): release AEP 3.0.0 | 45-aep-3 | resolved | 08, 11, 12, 13, 17, 18, 19 |
-| [[efforts/45-aep-3/tickets/21-tickets-are-local]] fix(protocol): the payload stops offering a tracker as a home for tickets | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/22-spec-stamped-implemented]] feat(implement): the close stamps the spec it just satisfied | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/23-criteria-ticked-before-resolved]] feat(implement): a ticket cannot be resolved with a criterion left unticked | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/24-update-reconciles-rules]] feat(protocol): an upgrade reconciles rules against the law that changed under them | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/25-the-two-tracker-postures]] feat(protocol): a tracker makes the issue and the pull request required, and its absence makes the merge the human's | 45-aep-3 | resolved | — |
-| [[efforts/45-aep-3/tickets/26-no-unconditional-tracker-call]] fix(protocol): nothing shipped reaches for a tracker before establishing there is one | 45-aep-3 | resolved | — |
-| [[efforts/47-post-merge-labels/tickets/01-closing-keyword]] feat(skills): the runner writes the closing keyword, in the half its shape puts it | 47-post-merge-labels | resolved | — |
-| [[efforts/47-post-merge-labels/tickets/02-the-ladder-names-its-owners]] fix(protocol): the terminal row of the label ladder gets its owners | 47-post-merge-labels | resolved | — |
-| [[efforts/47-post-merge-labels/tickets/03-the-ladder-as-a-value]] feat(scripts): the ladder's rows become a value a script can compute with | 47-post-merge-labels | resolved | 02 |
-| [[efforts/47-post-merge-labels/tickets/04-reconcile]] feat(scripts): reconcile computes tracker drift from an observation it is handed | 47-post-merge-labels | resolved | 03 |
-| [[efforts/47-post-merge-labels/tickets/05-forge-seeds]] feat(seed): a tracker reference cannot ship without its merge-time job | 47-post-merge-labels | resolved | — |
-| [[efforts/47-post-merge-labels/tickets/06-the-offer]] feat(skills): install and update offer the merge-time job, once | 47-post-merge-labels | resolved | 05 |
-| [[efforts/47-post-merge-labels/tickets/07-no-tracker]] test(verify): the no-tracker posture survives everything this effort added | 47-post-merge-labels | resolved | 04, 06 |
-| [[efforts/47-post-merge-labels/tickets/08-release]] chore(dist): release the merge-time half and reinstall this repository's tree | 47-post-merge-labels | resolved | 01, 04, 06, 07 |
-| [[efforts/47-post-merge-labels/tickets/09-unmatched-change-requests]] fix(scripts): a change request the report is silent about | 47-post-merge-labels | obsolete | — |
-| [[efforts/47-post-merge-labels/tickets/10-labeler-trigger-side-effect]] fix(skills): the proposed addition gives a host workflow's own jobs a new trigger | 47-post-merge-labels | obsolete | — |
-| [[efforts/47-post-merge-labels/tickets/11-tracker-reference-detection]] fix(verify): a forge reference is recognised by what it is, not by one heading | 47-post-merge-labels | obsolete | — |
-| [[efforts/47-post-merge-labels/tickets/12-refusal-is-per-forge]] fix(scripts): a refusal recorded for one forge does not answer for another | 47-post-merge-labels | obsolete | — |
-| [[efforts/48-artifact-paths/tickets/01-shared-fence-stripper]] refactor(scripts): the fence stripper becomes shared | 48-artifact-paths | resolved | — |
-| [[efforts/48-artifact-paths/tickets/02-stray-artifacts]] feat(validate): an artifact outside the tree stops being invisible | 48-artifact-paths | resolved | — |
-| [[efforts/48-artifact-paths/tickets/03-the-convention]] docs(protocol): a path in shipped text says where it starts from | 48-artifact-paths | resolved | — |
-| [[efforts/48-artifact-paths/tickets/04-path-guard]] test(verify): a bare artifact path fails the suite | 48-artifact-paths | resolved | 01, 03 |
-| [[efforts/48-artifact-paths/tickets/05-the-sweep]] refactor(payload): every artifact path says where it starts from | 48-artifact-paths | resolved | 04 |
-| [[efforts/48-artifact-paths/tickets/06-skill-output]] feat(verify): a skill's declared output is checked against the specification | 48-artifact-paths | resolved | 05 |
-| [[efforts/48-artifact-paths/tickets/07-retired-fields]] feat(verify): a retired field cannot be described as live | 48-artifact-paths | resolved | 06 |
-| [[efforts/48-artifact-paths/tickets/08-entrypoint-claims]] feat(verify): the entrypoint's claims are asserted | 48-artifact-paths | resolved | 10 |
-| [[efforts/48-artifact-paths/tickets/09-release]] chore(dist): release 3.4.0 and reinstall this repository's tree | 48-artifact-paths | resolved | 02, 05, 06, 08, 10 |
-| [[efforts/48-artifact-paths/tickets/10-the-owner-sweep]] fix(payload): the retired owner field stops being described as live | 48-artifact-paths | resolved | 07 |
-| [[efforts/48-artifact-paths/tickets/11-the-extension-point]] fix(validate): a repository's own skill note stops being refused | 48-artifact-paths | resolved | 09 |
-| [[efforts/51-branch-scope/tickets/01-scope-script]] feat(scripts): the claim, the working set, and the isolation are computed | 51-branch-scope | resolved | — |
-| [[efforts/51-branch-scope/tickets/02-specification]] docs(specs): the specification says what a run is scoped by | 51-branch-scope | resolved | — |
-| [[efforts/51-branch-scope/tickets/03-execution-policy]] feat(policies): the claim is read before the work, and confinement has no exemptions | 51-branch-scope | resolved | 02 |
-| [[efforts/51-branch-scope/tickets/04-skills-entry]] feat(skills): a skill that names an effort resolves its scope on entry | 51-branch-scope | resolved | 01, 03 |
-| [[efforts/51-branch-scope/tickets/05-plan-skill-correction]] fix(skills): the plan skill stops contradicting the specification | 51-branch-scope | resolved | 04 |
-| [[efforts/51-branch-scope/tickets/06-seeds]] feat(seed): the seeded rules and references state their halves | 51-branch-scope | resolved | 03 |
-| [[efforts/51-branch-scope/tickets/07-verify]] test(verify): every claim this effort adds is asserted, and each was seen to fail | 51-branch-scope | resolved | 01, 02, 03, 04, 05, 06 |
-| [[efforts/51-branch-scope/tickets/08-regenerate]] chore(dist): release 3.1.0, and this repository reinstalls its own tree | 51-branch-scope | resolved | 07 |
-| [[efforts/51-branch-scope/tickets/09-explicit-root-is-refused]] fix(scripts): an explicit root that is not an AEP root is refused, not ignored | 51-branch-scope | resolved | — |
-| [[efforts/51-branch-scope/tickets/10-runner-branch-example]] fix(skills): the runner's ticket branch example carries the effort namespace | 51-branch-scope | resolved | — |
-| [[efforts/54-working-surface/tickets/01-specification]] docs(specs): the specification says a run claims the surface it writes through | 54-working-surface | resolved | — |
-| [[efforts/54-working-surface/tickets/02-position-sessions]] feat(scripts): the marker records the sessions that stamped it | 54-working-surface | resolved | 01 |
-| [[efforts/54-working-surface/tickets/03-execution-policy]] feat(policies): a run claims a working surface, not only a branch | 54-working-surface | resolved | 01 |
-| [[efforts/54-working-surface/tickets/04-specify-cuts-into-a-worktree]] feat(specify): the effort branch is created into a worktree | 54-working-surface | resolved | 03 |
-| [[efforts/54-working-surface/tickets/05-runner-holds-its-surface]] feat(implement): the run enters its surface, integrates there, and releases it at the close | 54-working-surface | resolved | 03 |
-| [[efforts/54-working-surface/tickets/06-supersede-51-boundaries]] fix(efforts): effort 51's two boundaries stop contradicting what 54 builds | 54-working-surface | resolved | — |
-| [[efforts/54-working-surface/tickets/07-stack-levels]] docs(rules): this repository says which branches are stack levels | 54-working-surface | resolved | — |
-| [[efforts/54-working-surface/tickets/08-verify-git-guarantees]] test(verify): git's refusals are asserted against real worktrees | 54-working-surface | resolved | 04, 05 |
-| [[efforts/54-working-surface/tickets/09-verify-shipped-surfaces]] test(verify): the shipped surfaces are asserted against the new requirements | 54-working-surface | resolved | 01, 02, 03, 04, 05, 06, 07 |
-| [[efforts/54-working-surface/tickets/10-release]] chore(dist): release 3.2.0 and reinstall this repository's tree | 54-working-surface | resolved | 08, 09 |
-| [[efforts/54-working-surface/tickets/11-git-reference]] docs(references): the git reference carries the working-surface invocations | 54-working-surface | resolved | 05, 10 |
-| [[efforts/54-working-surface/tickets/12-reaching-a-held-effort]] fix(protocol): reaching a named effort means entering its surface, not checking its branch out | 54-working-surface | resolved | 11 |
-| [[efforts/54-working-surface/tickets/13-ticket-branch-lifecycle]] fix(protocol): a ticket branch is released once its work is in the effort branch | 54-working-surface | resolved | 12 |
-| [[efforts/54-working-surface/tickets/14-seed-git-reference]] fix(seed): the shipped git reference carries what this release requires | 54-working-surface | resolved | 13 |
-| [[efforts/54-working-surface/tickets/15-session-caller]] feat(implement): the run passes its session identifier when it stamps | 54-working-surface | resolved | 13 |
-| [[efforts/54-working-surface/tickets/16-surfaces-are-removed]] fix(protocol): a surface is removed, not only released | 54-working-surface | resolved | 14, 15 |
-| [[efforts/56-surface-position/tickets/01-scope-surface]] feat(scripts): scope computes the surface a run stands in and the role it carries | 56-surface-position | resolved | — |
-| [[efforts/56-surface-position/tickets/02-specification]] docs(specs): the specification defines the surface, the role, and one marker per surface | 56-surface-position | resolved | — |
-| [[efforts/56-surface-position/tickets/03-the-role-refuses]] feat(protocol): the role refuses, in the policy and in the implementer's brief | 56-surface-position | resolved | 02 |
-| [[efforts/56-surface-position/tickets/04-check-where-you-stamp]] feat(implement): the position check happens in the surface the run will stamp | 56-surface-position | resolved | 02 |
-| [[efforts/56-surface-position/tickets/05-specify-reads-by-script]] feat(specify): specify reads position by script rather than by prose | 56-surface-position | resolved | 02 |
-| [[efforts/56-surface-position/tickets/06-prune-and-survey]] feat(skills): prune and survey check the marker on entry and stamp it at close | 56-surface-position | resolved | 02 |
-| [[efforts/56-surface-position/tickets/07-reporting-table]] feat(policies): the reporting table names every skill that reads position | 56-surface-position | resolved | 04, 05, 06 |
-| [[efforts/56-surface-position/tickets/08-marker-shape]] test(scripts): the marker's shape is pinned to three keys | 56-surface-position | obsolete | — |
-| [[efforts/56-surface-position/tickets/09-regenerate-and-reinstall]] chore(dist): regenerate the adapter and reinstall the dogfood tree | 56-surface-position | resolved | 01, 02, 03, 04, 05, 06, 07, 08, 10, 11, 12, 13, 14, 15, 16, 17 |
-| [[efforts/56-surface-position/tickets/10-review-unit]] docs(specs): review's unit is the effort, not the ticket | 56-surface-position | resolved | — |
-| [[efforts/56-surface-position/tickets/11-reviewers-once]] feat(implement): the reviewers are dispatched once, for the effort | 56-surface-position | resolved | 04, 10 |
-| [[efforts/56-surface-position/tickets/12-who-ticks]] feat(policies): the orchestrator ticks what it verified, and a child still never does | 56-surface-position | resolved | 03, 10 |
-| [[efforts/56-surface-position/tickets/13-ticking-reaches-every-file]] fix(protocol): the narrowed ticking rule reaches every file that states it | 56-surface-position | resolved | 12 |
-| [[efforts/56-surface-position/tickets/14-ticking-authorship]] fix(protocol): the ticking rule's authorship claim reaches every file that states it | 56-surface-position | resolved | — |
-| [[efforts/56-surface-position/tickets/15-falsified-rationales]] fix(protocol): the rationales this effort falsified are corrected where they stand | 56-surface-position | resolved | — |
-| [[efforts/56-surface-position/tickets/16-the-anchor]] fix(protocol): a ticket surface is anchored on the main checkout, and the discriminator is the underscore | 56-surface-position | resolved | 14, 15 |
-| [[efforts/56-surface-position/tickets/17-two-counters]] fix(protocol): the specification's marker rule fits a run that stamps nothing, and the two counters are told about each other | 56-surface-position | resolved | 16 |
-| [[efforts/60-session-register/tickets/01-reporting-policy]] feat(policies): the reporting policy states three registers and the controlled register's law | 60-session-register | resolved | — |
-| [[efforts/60-session-register/tickets/02-plain-skill]] feat(skills): plain ships as the eighteenth skill and carries the controlled register's craft | 60-session-register | resolved | 01 |
-| [[efforts/60-session-register/tickets/03-option-sets]] feat(skills): every place that puts options to the human sends them as an option set | 60-session-register | resolved | 01 |
-| [[efforts/60-session-register/tickets/04-briefs-and-returns]] feat(agents): a brief, a return, and a relayed question take the controlled register | 60-session-register | resolved | 01 |
-| [[efforts/60-session-register/tickets/05-prose-narrows]] feat(skills): prose is for public text only | 60-session-register | resolved | 01 |
-| [[efforts/60-session-register/tickets/06-specification]] docs(spec): the specification states three registers and supersedes the exempt brief | 60-session-register | resolved | 02, 03, 04, 05 |
-| [[efforts/60-session-register/tickets/07-release]] chore(dist): release 4.1.0 and reinstall this repository's tree | 60-session-register | resolved | 01, 02, 03, 04, 05, 06 |
-| [[efforts/60-session-register/tickets/08-more-option-sets]] feat(skills): prune's proposal and the UI prototype's pick are option sets | 60-session-register | resolved | 03 |
-| [[efforts/64-runtime-surfaces/tickets/01-command-line]] feat(cli): the command line works from a runtime's worktree on any branch name | 64-runtime-surfaces | resolved | — |
-| [[efforts/64-runtime-surfaces/tickets/02-governance]] docs(protocol): where a child runs, the runtime's worktree, and the T3 Code reference | 64-runtime-surfaces | resolved | 01 |
-| [[efforts/64-runtime-surfaces/tickets/03-release]] chore(dist): release 4.2.0 and reinstall this repository's tree | 64-runtime-surfaces | resolved | 02 |
-| [[efforts/64-runtime-surfaces/tickets/04-builds-on]] feat(cli): an effort declares the efforts it builds on, and stacks on or waits for them | 64-runtime-surfaces | resolved | 03 |
-| [[efforts/64-runtime-surfaces/tickets/05-handoff]] feat(cli): the agent moves an effort between runtimes by itself, guarded by a lease | 64-runtime-surfaces | resolved | 04 |
-| [[efforts/64-runtime-surfaces/tickets/06-playbooks]] feat(runtime): each runtime gets a playbook, chosen by detecting the runtime | 64-runtime-surfaces | resolved | 05 |
-| [[efforts/64-runtime-surfaces/tickets/07-one-thread]] fix(runtime): under T3 Code, tickets run inside the effort's thread | 64-runtime-surfaces | resolved | 06 |
-| [[efforts/66-review-and-bodies/tickets/01-finding-tags]] feat(review): tag findings Important, Nit, or Pre-existing | 66-review-and-bodies | resolved | — |
-| [[efforts/66-review-and-bodies/tickets/02-nit-cap]] feat(review): cap nits at 3, and a nit starts no round | 66-review-and-bodies | resolved | 01 |
-| [[efforts/66-review-and-bodies/tickets/03-opened-citation]] feat(review): every finding cites a line the reviewer opened | 66-review-and-bodies | resolved | 02 |
-| [[efforts/66-review-and-bodies/tickets/04-clean-review]] feat(review): a clean review says Nothing to fix | 66-review-and-bodies | resolved | 03 |
-| [[efforts/66-review-and-bodies/tickets/05-later-rounds]] feat(review): later rounds read only what changed | 66-review-and-bodies | resolved | 04 |
-| [[efforts/66-review-and-bodies/tickets/06-review-rule]] feat(review): load an optional rules/review.md | 66-review-and-bodies | resolved | 05 |
-| [[efforts/66-review-and-bodies/tickets/07-intent-from-bodies]] feat(review): read pull request and issue bodies as intent | 66-review-and-bodies | resolved | 06 |
-| [[efforts/66-review-and-bodies/tickets/08-body-templates]] feat(tracker): issue and pull request templates, human part on top | 66-review-and-bodies | resolved | 07 |
-| [[efforts/66-review-and-bodies/tickets/09-how-to-revert]] feat(tracker): the risk section says how to revert | 66-review-and-bodies | resolved | 08 |
-| [[efforts/66-review-and-bodies/tickets/10-optional-issue]] feat(tracker): issues are optional, and reconcile reads the AEP block | 66-review-and-bodies | resolved | 09 |
-| [[efforts/context-namespacing/tickets/01-shape]] docs(specs): a context may be namespaced by project, and the template says so | context-namespacing | resolved | — |
-| [[efforts/context-namespacing/tickets/02-validate]] feat(validate): a context sits one project directory deep, no more | context-namespacing | resolved | — |
-| [[efforts/context-namespacing/tickets/03-verify]] test(verify): the contexts contract is asserted, including that it stays walked | context-namespacing | resolved | 01, 02 |
-| [[efforts/context-namespacing/tickets/04-release]] chore(dist): release 2.5.0, with the notice the depth rule requires | context-namespacing | resolved | 03 |
-| [[efforts/policy-rule-split/tickets/01-policies]] feat(policies): nine rules consolidate into four protocol-owned policies | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/02-links]] refactor(links): every shipped link into rules/ points at its policy | policy-rule-split | resolved | 01 |
-| [[efforts/policy-rule-split/tickets/03-tree-scripts]] feat(scripts): the tree scripts know the policy primitive | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/04-installer]] feat(install): declared moves retire the old rule files and repair their links | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/05-bootstrap]] feat(protocol): the bootstrap and the templates name both governance layers | policy-rule-split | resolved | 02 |
-| [[efforts/policy-rule-split/tickets/06-update-skill]] docs(update): a 1.x policy converts to a repository rule, never to a policy | policy-rule-split | resolved | 02 |
-| [[efforts/policy-rule-split/tickets/07-specification]] docs(specs): the specification defines two governance primitives | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/08-verify]] test(verify): the install fixture upgrades a 2.1 tree end to end | policy-rule-split | resolved | 01, 03, 04 |
-| [[efforts/policy-rule-split/tickets/09-release]] chore(dist): release 2.2.0 and reinstall this repository's own tree | policy-rule-split | resolved | 02, 05, 06, 08 |
-| [[efforts/policy-rule-split/tickets/10-fenced-links]] fix(install): decide whether the link rewriter should see fenced blocks | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/11-artifacts-name]] refactor(policies): confirm or replace the name `artifacts` | policy-rule-split | resolved | — |
-| [[efforts/policy-rule-split/tickets/12-moves-home]] docs(scripts): payload.mjs says what it installs, and now also what it moves | policy-rule-split | resolved | — |
-| [[efforts/readable-output/tickets/01-policy]] feat(policies): what the human reads becomes governance | readable-output | resolved | — |
-| [[efforts/readable-output/tickets/02-execution]] feat(policies): the orchestrator owns the seams, the questions, and the account | readable-output | resolved | — |
-| [[efforts/readable-output/tickets/03-skill]] feat(skills): the catalogue ships as `prose`, the eighteenth skill | readable-output | resolved | — |
-| [[efforts/readable-output/tickets/04-bootstrap]] feat(protocol): the bootstrap says every text is written for its reader | readable-output | resolved | 01 |
-| [[efforts/readable-output/tickets/05-implement-link]] docs(implement): close-out routes to the reconciliation the orchestrator owes | readable-output | resolved | 02 |
-| [[efforts/readable-output/tickets/06-script-sweep]] refactor(scripts): the shipped scripts lose their em dashes | readable-output | resolved | 03 |
-| [[efforts/readable-output/tickets/07-docs-sweep]] refactor(docs): the README and the changelog read as governed text | readable-output | resolved | — |
-| [[efforts/readable-output/tickets/08-specification]] docs(specs): the specification admits an eighteenth skill and a widened contract | readable-output | resolved | 01, 02, 03, 06 |
-| [[efforts/readable-output/tickets/09-verify]] test(verify): every claim this effort adds has an assertion that has been seen to fail | readable-output | resolved | 01, 02, 04, 05, 06, 07, 08 |
-| [[efforts/readable-output/tickets/10-release]] chore(dist): release 2.7.0, with the notice a widened policy owes its readers | readable-output | resolved | 09, 11 |
-| [[efforts/readable-output/tickets/11-help-routing]] fix(skills): the discovery surface knows there is an eighteenth skill | readable-output | resolved | 03, 09 |
-| [[efforts/runtime-adapters/tickets/01-target-table]] refactor(adapters): route the Claude adapter through a target table | runtime-adapters | resolved | — |
-| [[efforts/runtime-adapters/tickets/02-opencode-target]] feat(adapters): the OpenCode target, in both shapes | runtime-adapters | resolved | 01 |
-| [[efforts/runtime-adapters/tickets/03-agents-target]] feat(adapters): the runtime-neutral `.agents` target | runtime-adapters | resolved | 02 |
-| [[efforts/runtime-adapters/tickets/04-install-adapters]] feat(install): `--adapters` takes a list, and says what it wrote | runtime-adapters | resolved | 02, 03 |
-| [[efforts/runtime-adapters/tickets/05-install-skill]] docs(install): step 7 offers the adapter a runtime actually reads | runtime-adapters | resolved | 04 |
-| [[efforts/runtime-adapters/tickets/06-seed-references]] feat(seed): references for OpenCode and T3 Code | runtime-adapters | resolved | — |
-| [[efforts/runtime-adapters/tickets/07-specification]] docs(specs): the specification describes more than one adapter | runtime-adapters | resolved | 03 |
-| [[efforts/runtime-adapters/tickets/08-verify]] test(verify): the suite judges every adapter, not the Claude one | runtime-adapters | resolved | 04, 06, 07 |
-| [[efforts/runtime-adapters/tickets/09-release]] chore(release): cut 2.6.0 | runtime-adapters | resolved | 05, 08, 10 |
-| [[efforts/runtime-adapters/tickets/10-agent-wrapper-binding]] fix(adapters): an agent wrapper sends sub-agents to a file that does not exist | runtime-adapters | resolved | 01 |
-| [[efforts/tracker-labels/tickets/01-policy]] feat(policies): an external task is findable in its own tracker | tracker-labels | resolved | — |
-| [[efforts/tracker-labels/tickets/02-skill-note]] feat(skills): the label ladder becomes a skill note | tracker-labels | resolved | 01 |
-| [[efforts/tracker-labels/tickets/03-skill-hooks]] feat(skills): tasks and implement route to the ladder | tracker-labels | resolved | 02 |
-| [[efforts/tracker-labels/tickets/04-specification]] docs(specs): the specification requires an external task to be findable | tracker-labels | resolved | — |
-| [[efforts/tracker-labels/tickets/05-references]] docs(references): the forge references carry verified operations | tracker-labels | resolved | — |
-| [[efforts/tracker-labels/tickets/06-verify]] test(verify): the shipped surfaces are asserted against the new requirement | tracker-labels | resolved | 01, 02, 03, 04 |
-| [[efforts/tracker-labels/tickets/07-release]] chore(dist): release 2.3.0 and reinstall this repository's tree | tracker-labels | resolved | 01, 02, 03, 04, 06 |
-| [[efforts/uniform-reporting/tickets/01-policy]] feat(policies): what a turn tells the human becomes governance | uniform-reporting | resolved | — |
-| [[efforts/uniform-reporting/tickets/02-bootstrap]] feat(protocol): the bootstrap says that every turn reports | uniform-reporting | resolved | 01 |
-| [[efforts/uniform-reporting/tickets/03-contract]] feat(contract): a skill declares the form it reports in | uniform-reporting | resolved | 01 |
-| [[efforts/uniform-reporting/tickets/04-skills]] refactor(skills): every skill declares its form and names its stages | uniform-reporting | resolved | 03 |
-| [[efforts/uniform-reporting/tickets/05-absorption]] refactor(skills): the reporting each skill invented is absorbed into the contract | uniform-reporting | resolved | 04 |
-| [[efforts/uniform-reporting/tickets/06-specification]] docs(specs): the specification defines what a turn tells the human | uniform-reporting | resolved | 01, 03 |
-| [[efforts/uniform-reporting/tickets/07-verify]] test(verify): the shipped surfaces are asserted against the report contract | uniform-reporting | resolved | 01, 02, 03, 04, 05, 06 |
-| [[efforts/uniform-reporting/tickets/08-release]] chore(dist): release 2.4.0, with the notice its frontmatter change requires | uniform-reporting | resolved | 07 |
+- [[efforts/56-surface-position/spec]] (accepted)
+- 17 implemented, under efforts/

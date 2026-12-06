@@ -1165,6 +1165,28 @@ section('kit', () => {
     ok(jobs.length > 0 && jobs.every((chunk) => /^    timeout-minutes: \d+/m.test(chunk)), `${rel}: every job has timeout-minutes`, jobs.map((c) => c.split('\n')[0]));
   }
 
+  // Every `run: |` script in the label job parses as bash. A YAML file that
+  // loads can still carry a shell script that does not, and only a run says so.
+  const scripts = [];
+  const lines = job.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const head = /^(\s*)run: \|\s*$/.exec(lines[i]);
+    if (!head) continue;
+    const body = [];
+    for (i++; i < lines.length && (lines[i].trim() === '' || lines[i].length - lines[i].trimStart().length > head[1].length); i++) body.push(lines[i]);
+    i--;
+    const indent = Math.min(...body.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length));
+    scripts.push(body.map((l) => l.slice(indent)).join('\n'));
+  }
+  const bash = spawnSync('bash', ['--version'], { encoding: 'utf8' });
+  if (bash.status === 0) {
+    ok(scripts.length >= 3, `the label job has its run scripts (${scripts.length})`);
+    for (const [n, script] of scripts.entries()) {
+      const parsed = spawnSync('bash', ['-n'], { input: script, encoding: 'utf8' });
+      ok(parsed.status === 0, `the label job's script ${n + 1} parses as bash`, parsed.stderr);
+    }
+  }
+
   // One list of 11 types: the README's map, the title lint, the label job's map.
   const readmeMap = Object.fromEntries([...readme.matchAll(/^\|\s*`([a-z]+)`\s*\|\s*`([^`]+)`\s*\|\s*$/gm)].map((m) => [m[1], m[2]]));
   const lintTypes = yamlBlock(text('github/workflows/pull-request-title.yml'), 'types');
