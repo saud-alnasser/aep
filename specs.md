@@ -228,7 +228,8 @@ the vision file; only a message sets a goal, never the effort itself. Every
 launch links back to the vision session and tells the effort to report there as
 its last action, whatever the outcome: under T3 Code, `delegatedFrom` with the
 vision thread's environment and thread ids, and a queued `t3_thread_send` to
-that thread; under the Claude Code CLI, the background session's exit. The
+that thread; under the Claude Code CLI, the background session's exit. A
+later answer sent to an effort carries the same report-back. The
 vision session waits without polling: it ends its turn and the report wakes it,
 and `/aep:vision <slug>` picks it up if a thread dies before reporting. It
 launches efforts as their dependencies close, answers

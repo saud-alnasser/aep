@@ -17,7 +17,7 @@ shell command (the Bash tool with `run_in_background: true`) in that surface:
 claude -p "/goal Effort <effort> is closed with aep close, every check in its
 spec.md ticked with evidence or closed with --stop naming what only the human
 can settle, and the last message is the report: the outcome, the pull request
-URL, and # Needs you.
+URL or branch, and # Needs you.
 
 Run /aep:effort on <effort> in this worktree. Read the vision first:
 <main checkout>/.aep/visions/<vision>.md. You own the design and the build. Do
@@ -47,7 +47,8 @@ its branch. Answer a `# Needs you` entry you can settle by running `aep open <ef
 the main checkout (the effort closed or stopped, so its worktree is gone; this
 recreates it at the same path), then resuming that session there with the
 answer (`claude --help` lists how to continue a session by id), or starting a
-new one.
+new one. Run either as a background command with its own log, as at launch, so
+its exit wakes you again.
 
 ## When headless sessions are not available
 

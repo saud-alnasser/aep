@@ -15,8 +15,9 @@ what the session offers and correct this page.
 
 First read this thread's ids: `environmentId` from `t3_environment_read` (no
 arguments), `threadId` from `T3CODE_THREAD_ID`. Every launch links back with
-them. Never invent one: if `T3CODE_THREAD_ID` is unset, launch without the link
-and tell the human each finished effort needs `/aep:vision <slug>` here.
+them. Never invent one: without both, drop `delegatedFrom` and the report-back
+(its clause and last paragraph), and tell the human each finished effort needs
+`/aep:vision <slug>` here.
 
 After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 
@@ -25,7 +26,7 @@ t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
   message:           <the launch prompt below>
-  delegatedFrom:     { environmentId, threadId, title: <this thread's title> }
+  delegatedFrom:     { environmentId, threadId, title: "Vision <vision>" }
 ```
 
 Pass `branch`, or T3 records none and its pull request features stay off for
@@ -49,7 +50,7 @@ put what only they can settle under # Needs you.
 Your last action, whatever the outcome: t3_thread_send (load it first if it is
 deferred) with threadId "<threadId>", environmentId "<environmentId>", mode
 "queue", and a message starting "Effort <effort> finished:" with the outcome,
-the pull request URL, and # Needs you.
+the pull request URL or branch, and # Needs you.
 ```
 
 Claude Code reads `/goal` only at the very start of a message, takes all that
@@ -60,20 +61,20 @@ a turn here whether or not `delegatedFrom` wakes you.
 
 ## Collect
 
-Right after launching, `t3_thread_wait` once on each new thread. One that is
-idle at once failed to start (a refused `/goal` looks like this): read it, fix
-the cause, relaunch. On a timeout, do what `next` says if it returns one; with
-or without it, end your turn and do not wait again. The tool says to call again
-without `next`, but that is polling. Tell the human each effort wakes this
-thread when it reports, and `/aep:vision <slug>` (or `#<parent issue>`) picks
-the vision up if a thread dies first.
+Right after launching, `t3_thread_wait` once on every new thread, in parallel.
+One idle at once may have failed to start (a refused `/goal` looks like this):
+read it, and relaunch only on an error. Do what any `next` says, then end your
+turn and do not wait again; the tool says to call again without `next`, but
+that is polling. Tell the human each effort wakes this thread when it reports,
+and `/aep:vision <slug>` (or `#<parent issue>`) picks the vision up if a thread
+dies first.
 
 A message starting "Effort <effort> finished:", or a wake from T3, starts your
-next turn. `t3_thread_read` that thread for the final report, and read the
-effort's `spec.md` on its branch for the ticked checks and `# Needs you`. Answer
-a thread's question with `t3_thread_send` to that thread. An effort that closed
-or stopped has no worktree any more: run `aep open <effort>` from the main
-checkout first, which recreates it at the same path, then send. Mention a thread
+next turn; a second wake for an effort already handled needs nothing. Read the
+thread's final report (`t3_thread_read`) and the effort's `spec.md` on its
+branch. Answer a thread with `t3_thread_send`, ending with the report-back
+paragraph again. An effort that closed or stopped has no worktree: run
+`aep open <effort>` from the main checkout first, then send. Mention a thread
 to the human by the `link` T3 returned, verbatim.
 
 ## Continuing an effort elsewhere

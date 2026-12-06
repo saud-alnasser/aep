@@ -486,12 +486,19 @@ section('launch', () => {
 
   // Under T3 the vision thread is woken by the effort's own report, not by a wait.
   const t3 = read(path.join(SRC, 'skills', 'vision', 't3code.md'));
-  ok(!/when known/.test(t3), 'vision/t3code.md links every launch back, never "when known"');
+  const launch = /^t3_thread_launch\n[\s\S]*?(?=\n```)/m.exec(t3)?.[0] ?? '';
+  ok(/^\s*delegatedFrom:.*\benvironmentId\b.*\bthreadId\b/m.test(launch) && !/when known/.test(t3),
+    'vision/t3code.md links every launch back to the vision thread, never "when known"', launch);
   ok(t3.includes('t3_environment_read') && t3.includes('T3CODE_THREAD_ID'), 'vision/t3code.md names where the vision thread\'s environment and thread ids come from');
   const prompt = goals(t3)[0] ?? '';
   ok(/t3_thread_send/.test(prompt) && /"queue"/.test(prompt) && /<threadId>/.test(prompt) && /<environmentId>/.test(prompt),
     'the T3 launch prompt makes reporting back to the vision thread, by both ids, the effort\'s last action', prompt);
   ok(/do not wait again/.test(t3) && /\/aep:vision <slug>/.test(t3), 'vision/t3code.md ends the turn on a timeout without `next`, and names the fallback');
+  ok(/the report-back\s+paragraph again/.test(t3), 'vision/t3code.md repeats the report-back when it answers a thread');
+  ok(/last message is the report/.test(goals(read(path.join(SRC, 'skills', 'vision', 'claude-code.md')))[0] ?? ''),
+    'the Claude Code launch prompt ends the session on its report, which its exit delivers');
+  ok(/names a thread or session to report to,\s+sending the report there is your last action/.test(read(path.join(SRC, 'skills', 'effort.md'))),
+    'effort.md makes a report-back the launch names its last action');
 });
 
 section('install', () => {
