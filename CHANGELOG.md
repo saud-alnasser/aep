@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.2
+
+### Fixed
+
+- **The settings notes no longer say a solo owner must merge through the
+  bypass.** A pull request with no approvals required merged by the normal
+  route in practice; the bypass is for a merge the rules would hold.
+
 ## 5.1.1
 
 ### Fixed
