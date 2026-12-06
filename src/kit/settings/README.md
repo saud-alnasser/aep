@@ -19,9 +19,8 @@ maintainers.
 
 The bypass entries are the maintain (`actor_id` 2) and admin (`actor_id` 5)
 repository roles, in `pull_request` mode: they can merge a pull request the
-rules would hold, and still cannot push to the branch directly. A solo owner,
-who can never approve their own pull request, merges through it. An agent never
-does: a merge granted to it stops at ready while a review is still wanted.
+rules would hold, and still cannot push to the branch directly. An agent never
+uses it: a merge granted to it stops at ready while a review is still wanted.
 
 Set the `required_status_checks` entry's `context` to the check job the
 repository runs: `integration` from the kit, or the name of the existing job

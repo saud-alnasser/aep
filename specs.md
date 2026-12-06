@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.1
+**Version:** 5.1.2
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -76,8 +76,8 @@ independent or read-only work and never to double-check; verification by
 runnable checks with evidence; one fresh reviewer; interview, then build; prune
 scaffolding as models improve.
 
-The research and measurements are kept in this repository under
-`.aep/efforts/67-aep-5/evidence/research/`.
+The measurements were taken from real sessions with `aep usage`, and the
+effort that recorded them is in this repository's history (#67).
 
 ---
 
