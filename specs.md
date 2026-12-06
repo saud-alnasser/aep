@@ -382,7 +382,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts` |
 | review | `survey` |
 | learn | `product-docs` |
-| setup | `upgrade-4` |
+| manage | `upgrade-4` |
 
 ## 17. Runtime adapters
 

@@ -1048,6 +1048,9 @@ function rootFromCwd() {
  */
 export async function run(argv, { cwdRoot = null } = {}) {
   const [command, ...rest] = argv;
+  if (command === undefined || HELP.includes(command) || rest.some((arg) => HELP.includes(arg))) {
+    return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
+  }
   if (command === 'usage') return usage(rest);
   const args = parseArgs(rest);
   if (!COMMANDS[command]) {
@@ -1067,12 +1070,29 @@ export async function run(argv, { cwdRoot = null } = {}) {
   }
 }
 
+const HELP = ['help', '--help', '-h'];
+
+/** What `aep --help` prints: every command and its flags. */
+const USAGE = [
+  'usage: node .aep/scripts/aep.mjs <command> [flags]',
+  '',
+  '  status [--json] [--repos <dir>]                       the board: visions and open efforts',
+  '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
+  '       [--on <effort>] [--issue]',
+  '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree',
+  '  check [--root <tree>] [--json]                        validate the .aep/ tree',
+  '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
+  '        [--session <id>] [--json]',
+  '',
+].join('\n');
+
 async function main() {
   const argv = process.argv.slice(2);
   const result = await run(argv);
   if (!result.printed) {
     const { text, ...rest } = result.output;
-    const human = (argv[0] === 'status' || argv[0] === 'check') && !argv.includes('--json') && text;
+    const human = result.help
+      || ((argv[0] === 'status' || argv[0] === 'check') && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

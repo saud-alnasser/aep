@@ -25,6 +25,7 @@ import {
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { writeIndex } from './index.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -804,7 +805,10 @@ function main() {
     }
   }
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
-  if (!dryRun) process.stdout.write('\nnext: node .aep/scripts/index.mjs && node .aep/scripts/aep.mjs check\n');
+  if (!dryRun) {
+    writeIndex(aep);
+    process.stdout.write('\nwrote .aep/index.md\nnext: node .aep/scripts/aep.mjs check\n');
+  }
 }
 
 main();
