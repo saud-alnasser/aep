@@ -440,6 +440,15 @@ section('links', () => {
     }
   }
   ok(paths >= 6, `the skills name AEP's own files as <aep>/… (${paths} paths)`);
+
+  // No remote is assumed by name: what ships, and this repository's own
+  // references, rules and contexts, discover it. The suite's own fixtures may.
+  const remoteScan = [
+    ...listFiles(SRC).filter((rel) => !/^(adapters\/(opencode|claude\/(skills|agents))\/|scripts\/verify\.mjs$|stamps\.json$)/.test(rel)).map((rel) => path.join(SRC, rel)),
+    ...['references', 'rules', 'contexts'].flatMap((dir) => listFiles(path.join(REPO, '.aep', dir)).map((rel) => path.join(REPO, '.aep', dir, rel))),
+  ];
+  const named = remoteScan.flatMap((file) => read(file).split(/\r?\n/).flatMap((line, i) => (/\borigin\b/.test(line) ? [`${path.relative(REPO, file)}:${i + 1}`] : [])));
+  ok(remoteScan.length > 60 && named.length === 0, `no shipped file or repository reference names the remote origin (${remoteScan.length} files)`, named);
   ok(/`<aep>`, here and in every skill, is the `src\/` folder of AEP's repository/.test(read(path.join(SRC, 'skills', 'install.md'))),
     'install.md defines <aep> as the src/ folder of AEP\'s repository, plugin or clone');
 });
@@ -907,6 +916,51 @@ section('merged', () => {
   ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? ''), 'a merged effort\'s number is refused', r.out);
 });
 
+section('remotes', async () => {
+  // The remote is discovered from the repository, never assumed by name.
+  const { primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const { defaultBranch } = await load(path.join(SCRIPTS, 'guard.mjs'));
+  const repo = makeRepo('remotes');
+  const bare = (name) => {
+    const dir = path.join(TMP, `remotes-${name}.git`);
+    git(TMP, 'init', '-q', '--bare', dir);
+    git(repo, 'remote', 'add', name, dir);
+    return dir;
+  };
+  bare('hub');
+  eq(primaryRemote(repo), 'hub', 'the only remote is the primary one, whatever it is called');
+  git(repo, 'remote', 'remove', 'hub');
+  bare('fork');
+  bare('canon');
+  git(repo, 'push', '-q', 'canon', 'main:trunk');
+  git(repo, 'push', '-q', 'fork', 'main:trunk');
+  git(repo, 'fetch', '-q', 'canon');
+  git(repo, 'fetch', '-q', 'fork');
+  git(repo, 'remote', 'set-head', 'canon', 'trunk');
+  eq(primaryRemote(repo), 'canon', 'of several remotes, untracked, the only one with a HEAD is the primary one');
+  git(repo, 'branch', '-q', '-u', 'fork/trunk', 'main');
+  eq(primaryRemote(repo), 'fork', 'the remote the default branch tracks wins');
+  git(repo, 'branch', '-q', '-u', 'canon/trunk', 'main');
+  eq([primaryRemote(repo), resolveBase(repo), defaultBranch(repo)], ['canon', 'canon/trunk', 'trunk'],
+    'the default branch is what the primary remote\'s HEAD names, for aep.mjs and the guard alike');
+  git(repo, 'remote', 'set-head', 'fork', 'trunk');
+  git(repo, 'branch', '-q', '--unset-upstream', 'main');
+  eq(primaryRemote(repo), null, 'several remotes with nothing to tell them apart name none');
+
+  // A claim held on a remote not named origin is still seen.
+  const claimed = installedRepo('remotes-claim');
+  const vc = path.join(claimed, '.aep', 'rules', 'version-control.md');
+  fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github'), 'utf8');
+  git(claimed, 'commit', '-q', '-am', 'tracker on');
+  const hub = path.join(TMP, 'remotes-claim-hub.git');
+  git(TMP, 'init', '-q', '--bare', hub);
+  git(claimed, 'remote', 'add', 'hub', hub);
+  git(claimed, 'push', '-q', 'hub', 'main', 'main:7-held');
+  draft(claimed, 'held');
+  const r = aepIn(claimed)(claimed, 'open', 'held', '--number', '7');
+  ok(r.code === 1 && /^hub already has a branch 7-held/.test(r.out.stop ?? ''), 'open refuses a branch a remote not named origin already holds', r.out);
+});
+
 section('guard', async () => {
   const { decide, hookOutput, splitCommands } = await load(path.join(SCRIPTS, 'guard.mjs'));
   const home = os.homedir();
@@ -1166,10 +1220,11 @@ section('guard', async () => {
   write(trunk, 'README.md', '# trunk\n');
   git(trunk, 'add', '-A');
   git(trunk, 'commit', '-q', '-m', 'init');
-  git(trunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
-  git(trunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+  git(trunk, 'remote', 'add', 'upstream', path.join(TMP, 'guard-trunk-upstream.git'));
+  git(trunk, 'update-ref', 'refs/remotes/upstream/trunk', 'HEAD');
+  git(trunk, 'symbolic-ref', 'refs/remotes/upstream/HEAD', 'refs/remotes/upstream/trunk');
   const onTrunk = (command) => decide('Bash', { command }, { cwd: trunk, aepHome, tmp: [tmp] }).decision;
-  eq(onTrunk('git push'), 'ask', 'live: with no base: field, a plain push on the default branch (origin/HEAD) asks');
+  eq(onTrunk('git push'), 'ask', 'live: with no base: field, a plain push on the default branch (the remote\'s HEAD) asks');
   git(trunk, 'switch', '-q', '-c', 'feature-z');
   eq(onTrunk('git push origin trunk'), 'ask', 'live: pushing the default branch by name asks');
   eq(onTrunk('git push -u origin feature-z'), null, 'live: a feature branch push still does not ask');

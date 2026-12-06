@@ -107,14 +107,22 @@ function fieldIn(text, field) {
 
 /**
  * The repository's default branch, found as `aep.mjs` finds the base: the
- * branch `origin/HEAD` names, then `init.defaultBranch`, `main` and `master`,
+ * branch the primary remote's `HEAD` names, then `init.defaultBranch`, `main` and `master`,
  * the first that exists. Null outside a repository.
  */
 export function defaultBranch(cwd) {
-  const originHead = git(cwd, ['rev-parse', '--abbrev-ref', 'origin/HEAD']);
-  // Some git versions echo the symref back rather than failing when it is unset.
-  if (originHead && originHead !== 'origin/HEAD') return originHead.replace(/^origin\//, '');
+  // The primary remote, discovered as aep.mjs discovers it, never by name: the
+  // only remote; else the one the default branch's likely names, then the
+  // current branch, track; else the only remote with a HEAD.
+  const remotes = (git(cwd, ['remote']) ?? '').split(/\r?\n/).filter(Boolean);
+  const current = git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   const configured = git(cwd, ['config', 'init.defaultBranch']);
+  const tracked = [configured, 'main', 'master', current].map((name) => name && git(cwd, ['config', `branch.${name}.remote`])).find((name) => name && remotes.includes(name));
+  const cloned = remotes.filter((name) => git(cwd, ['rev-parse', '--verify', '--quiet', `refs/remotes/${name}/HEAD`]) !== null);
+  const remote = remotes.length <= 1 ? remotes[0] ?? null : tracked ?? (cloned.length === 1 ? cloned[0] : null);
+  const head = remote && git(cwd, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`]);
+  // Some git versions echo the symref back rather than failing when it is unset.
+  if (head && head !== `${remote}/HEAD`) return head.slice(remote.length + 1);
   for (const candidate of [configured, 'main', 'master']) {
     if (candidate && git(cwd, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`]) !== null) return candidate;
   }

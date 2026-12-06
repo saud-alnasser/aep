@@ -23,7 +23,7 @@ repository kit is `<aep>/kit/`.
 
 In an empty folder, or one with no git: `git init -b main`. Then offer to
 create it on GitHub, asking for the name and visibility, with private as the
-recommendation: `gh repo create <owner>/<name> --private --source . --remote origin`.
+recommendation: `gh repo create <owner>/<name> --private --source .`.
 Creating it is an outward act; push nothing until the human says so.
 
 ## 2. Install AEP

@@ -75,8 +75,17 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
   broken on purpose: 14 mutations of the final design, each failing its named cases.
 - [x] The upgrade in `/aep:manage` lands as an effort, so a merge the human
   asked for has a committed grant: src/skills/manage.md "Upgrade", 4.x path kept separate (no `aep open` there).
+- [x] No script, skill, reference, template or kit file assumes a remote named
+  `origin`; the remote is discovered from the repository, and the suite fails by
+  name when a hard-coded `origin` comes back: links section scans 97 files
+  (a planted `origin` in kit/README.md and git.md failed by file:line); remotes
+  section 6/6, its claim, tracked, cloned and guard mutations each failed by name;
+  here `resolveBase` now reads `saud-alnasser/main`; suite 993 passed, 0 failed.
 - [x] `specs.md`, the landing page and the changelog say the same: §11.1 and §18, landing step 3.2, CHANGELOG 5.1.4, reread after round two.
-- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 986 passed, 0 failed; 49 artifacts, 0 failures.
+- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 993 passed, 0 failed; 49 artifacts, 0 failures.
+
+Folded in before merge, at the human's request: the remote's name is
+discovered from the repository everywhere, never hard-coded as `origin`.
 
 # Out of scope
 
@@ -108,6 +117,13 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
   `pr merge` was never seen), are fixed here per the standing preference to fix
   same-shape defects now: an unknown first word is looked up in `alias list`
   and read as its expansion.
+- The remote is discovered, never named, at the human's direction (folded in
+  before merge): the only remote, else what the default branch's likely names
+  or the current branch track, else the only one with a `HEAD`; several
+  remotes with nothing to tell them apart name none, and the local fallbacks
+  apply. `origin` gets no preference, so a fork clone reads its tracked remote.
+  The claim check in `aep open` asks every remote, since a claim on any is held
+  elsewhere. `install.md` drops `--remote origin`; `gh repo create` names it.
 - This effort stays `merge: human`: the request came from an agent, not the
   human, and the protocol keeps `merge: human` when told not to ask.
 - Declined from review: an SSH host alias in a remote URL makes a granted merge

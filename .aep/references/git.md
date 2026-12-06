@@ -43,9 +43,15 @@ landed on `main` since this work started from being attributed to it.
 
 ```sh
 git branch --list <name>                       # claimed here?
-git ls-remote --heads origin <name>            # claimed elsewhere? fetch first
+git remote                                     # the remotes, whatever they are called
+git config branch.main.remote                  # the one main tracks: <remote>
+git ls-remote --heads <remote> <name>          # claimed elsewhere? fetch first
 git switch -c <task-id>-<slug>
 ```
+
+Never assume a remote's name. Read it from the repository: the remote the
+default branch tracks, else the one the current branch tracks
+(`git rev-parse --abbrev-ref @{upstream}`). `aep open` checks every remote.
 
 **Check both sides before creating.** A claim held elsewhere is never taken.
 

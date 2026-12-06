@@ -386,8 +386,16 @@ seeds no reference files.
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
+No script, skill or reference assumes a remote's name. The **primary remote**
+is discovered: the only remote; else the one the default branch's likely names
+(`init.defaultBranch`, `main`, `master`), then the current branch, track; else
+the only remote with a `HEAD`. The **default branch** is the one the primary
+remote's `HEAD` names, else `init.defaultBranch`, `main` or `master`, the first
+that exists.
+
 **open.** For a new slug: numbers the effort (`--number`, else the next free
-number), creates branch `<number>-<slug>` from the base (the default branch, the
+number), refuses a slug whose branch any remote already holds where `tracker:`
+is on, creates branch `<number>-<slug>` from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
 in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the
@@ -415,7 +423,7 @@ platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
 runs from the main checkout or from inside the surface. On a merged effort,
 judged against the default branch's remote copy (its upstream, else the same
-branch on `origin`, else on the only remote), fetched first, it tidies:
+branch on the primary remote), fetched first, it tidies:
 removes every worktree left on the effort's local branches, deletes those
 branches, and fast-forwards the local default branch, keeping a worktree with
 uncommitted changes and naming it; it reports `closed: "merged"` with
