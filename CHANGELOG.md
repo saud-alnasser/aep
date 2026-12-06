@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.1.4
+
+### Fixed
+
+- **A merge the human granted goes through without an approval prompt.** The
+  guard used to read a `merge: auto` grant only for `gh pr merge <branch>`. A
+  merge by number, by URL, from the current branch, or through a runtime's
+  merge tool always asked, and T3 Code tells agents to use its
+  `pull_request_merge` tool, so every `merge: auto` effort under T3 stopped on
+  an approve button. The guard now finds the pull request's branch however the
+  merge names it and reads the grant from that branch's spec as pushed. It
+  still asks for a merge with no grant, `--admin`, a stack merge, a pull
+  request in another repository or from a fork, and a raw API merge.
+- **An AEP upgrade is an effort.** An upgrade from 5.x is opened, landed and,
+  where the human asked, merged like any other effort, so its merge has a grant
+  to read.
+- **`<aep>` names one folder everywhere.** It is the `src/` folder of AEP's
+  repository, for the plugin's checkout and for a clone alike. Outside Claude
+  Code, the skills pointed at a clone's root, where there is no
+  `scripts/install.mjs`. The suite now checks every `<aep>/…` path the skills
+  name.
+
 ## 5.1.3
 
 ### Fixed

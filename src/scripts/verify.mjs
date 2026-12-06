@@ -430,6 +430,18 @@ section('links', () => {
     }
   }
   ok(count > 20, `the shipped text links its parts (${count} links)`);
+
+  // `<aep>` is AEP's src/ folder everywhere, so every path under it is one src/ has.
+  let paths = 0;
+  for (const { rel } of shippedMarkdown()) {
+    for (const match of read(path.join(SRC, ...rel.split('/'))).matchAll(/<aep>\/([\w./-]*[\w/])/g)) {
+      paths += 1;
+      ok(fs.existsSync(path.join(SRC, ...match[1].split('/').filter(Boolean))), `${rel}: <aep>/${match[1]} exists under src/`);
+    }
+  }
+  ok(paths >= 6, `the skills name AEP's own files as <aep>/… (${paths} paths)`);
+  ok(/`<aep>`, here and in every skill, is the `src\/` folder of AEP's repository/.test(read(path.join(SRC, 'skills', 'install.md'))),
+    'install.md defines <aep> as the src/ folder of AEP\'s repository, plugin or clone');
 });
 
 section('budgets', () => {

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.3
+**Version:** 5.1.4
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -262,9 +262,11 @@ Launched efforts' sub-issues are assigned, so each reads as claimed.
 Every effort lands the same way (the effort skill's landing page): it merges
 its base in, never rebasing a pushed branch, closes, and is marked ready only
 when the forge finds it mergeable. Under `merge: auto`, the human's grant for
-that effort or its vision, it waits for the required checks and merges itself
-by branch name (`gh pr merge <branch> --squash`), never with `--admin`; a rule
-that wants a person's review leaves it ready for the human.
+that effort or its vision, it waits for the required checks and merges itself,
+with the runtime's merge tool or `gh pr merge <branch> --squash`, never with
+`--admin`; a rule that wants a person's review leaves it ready for the human.
+An AEP upgrade from 5.x is an effort like any other, so a merge the human asks
+for is granted the same way.
 
 `/aep:labels` replaces a tracker's labels with the known set
 (`~/.aep/labels.json`, else `seed/labels.json`): it edits and renames matches so
@@ -491,9 +493,15 @@ The Claude Code adapter ships:
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
-  force-pushing, pushing the base branch, or pushing tags. A
-  `gh pr merge <branch>` stands aside when every effort spec that branch adds
-  says `merge: auto`, read from the branch itself. On write tools it
+  force-pushing, pushing the base branch, or pushing tags. A merge stands
+  aside when every effort spec its pull request's head branch adds says
+  `merge: auto`, read from the branch as pushed (any remote, else the local
+  branch). The branch is found however the merge names it: `gh pr merge` or
+  `glab mr merge` by branch, number, URL or none (the current branch), and
+  the merge tools of T3 Code (`pull_request_merge`) and the GitHub and GitLab
+  MCP servers, a number resolved through the forge's CLI. It still asks for
+  `--admin`, a stack merge, a pull request in another repository or from a
+  fork, a branch it cannot resolve, and a raw API merge. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 

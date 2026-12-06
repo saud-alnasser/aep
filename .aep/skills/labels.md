@@ -4,8 +4,8 @@ use-when: "a repository's tracker should carry AEP's label set: a new repository
 
 # /aep:labels: give the tracker the known label set
 
-The set is `seed/labels.json` in AEP's source (`<aep>`, found as
-`[[skills/install]]` describes): `status:`, `type:`, `size:`, `priority:` and
+The set is `<aep>/seed/labels.json` (`<aep>` found as `[[skills/install]]`
+describes): `status:`, `type:`, `size:`, `priority:` and
 `flag:`, each label with its colour and a description of when it goes on. The
 human's own copy at `~/.aep/labels.json` wins where it exists. Scripts and the
 label job match a label by its `family: value` text, so the leading emoji is
