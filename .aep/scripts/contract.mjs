@@ -62,6 +62,7 @@ export const PROTOCOL_FILES = [
   'scripts/reconcile.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
+  'skills/ci.md',
   'skills/effort.md',
   'skills/effort/conflicts.md',
   'skills/effort/debugging.md',
@@ -78,6 +79,7 @@ export const PROTOCOL_FILES = [
   'skills/learn/product-docs.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
+  'skills/repo.md',
   'skills/review.md',
   'skills/review/survey.md',
   'skills/vision.md',
@@ -130,8 +132,8 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The nine skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels'];
+/** The eleven skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts'],
@@ -142,6 +144,8 @@ export const SKILL_PAGES = {
   install: [],
   manage: ['upgrade-4'],
   labels: [],
+  ci: [],
+  repo: [],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */

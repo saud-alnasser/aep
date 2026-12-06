@@ -1,0 +1,44 @@
+name: '🧭 area labels'
+
+# Opt-in. Labels a pull request with the parts of the repository it touches,
+# from the path rules in .github/labeler.yml.
+#
+# One writer per label family. This writes the `area:` family and nothing
+# else. AEP's label job (the effort-status job) owns `status:`, `size:`,
+# `type:` on pull requests, `flag: dependencies`, `flag: release` and
+# `flag: breaking changes`. `sync-labels: true` removes a label it manages once
+# the diff stops matching, so a label two jobs both write is added by one,
+# stripped by the other, and whichever runs last wins.
+#
+# `pull_request`, never `pull_request_target`. GitHub blocks
+# `pull_request_target` by default on public repositories since 2026-12-02,
+# and a labeling workflow is not exempt.
+on:
+  pull_request:
+    types: ['opened', 'reopened', 'synchronize']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  area:
+    # A pull request from a fork gets a read-only token, so its labels cannot
+    # be written. The job is skipped for it, as the label job skips it.
+    if: github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      # A label named in .github/labeler.yml that the repository does not
+      # have is created, with a random colour, rather than failing the run.
+      # Create the `area:` labels first and match the names byte for byte.
+      - name: '🧭 label areas'
+        uses: actions/labeler@v7
+        with:
+          sync-labels: true

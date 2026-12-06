@@ -297,7 +297,7 @@ export function validateTree(root) {
     checkStructure(root, out);
     checkStrays(root, out);
   }
-  const skip = [...PER_CLONE_DIRS, ...RETIRED_PER_CLONE_DIRS, ...(distribution ? ['adapters', 'seed'] : [])];
+  const skip = [...PER_CLONE_DIRS, ...RETIRED_PER_CLONE_DIRS, ...(distribution ? ['adapters', 'seed', 'kit'] : [])];
   for (const file of walk(root, { skip })) {
     const rel = toPosix(root, file);
     // Markdown is what an artifact is; a retired 4.x script is read only to say so.

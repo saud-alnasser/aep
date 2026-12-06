@@ -6,10 +6,16 @@
 # spends a turn on them and none can forget. `status:` follows the pull request
 # (draft: in progress; ready: in review; closed or merged: done) on the pull
 # request and on every issue it closes. `size:`, `flag: dependencies` and
-# `flag: release` are computed from the diff on every push. Every label named
-# under `env:` has to exist already; `/aep:labels` creates the set. Labels that
-# take judgment (`type:`, `priority:`, the other flags) stay with people and
-# agents, and this never touches them.
+# `flag: release` are computed from the diff on every push. `type:` and
+# `flag: breaking changes` are read from the conventional title, already
+# linted, and a `BREAKING CHANGE:` footer in the body, whenever either changes.
+# Every label named under `env:` has to exist already; `/aep:labels` creates
+# the set. Labels that take judgment (`priority:`, the other flags, `type:` on
+# issues) stay with people and agents, and this never touches them.
+#
+# One writer per label family. Another job that also writes one of these
+# families (an actions/labeler rule for `type:`, a title labeler) races this
+# one, and whichever runs last wins. Remove it from one side.
 #
 # A pull request from a fork gets a read-only token, so its labels are not
 # written; the job says so and passes.
@@ -24,9 +30,13 @@ on:
       - opened
       - reopened
       - synchronize
+      - edited
       - ready_for_review
       - converted_to_draft
       - closed
+
+# Nothing by default; the job asks for the two scopes it uses.
+permissions: {}
 
 jobs:
   effort-status:
@@ -35,6 +45,7 @@ jobs:
     # added to a workflow with other triggers would otherwise run on those too.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       pull-requests: write
       issues: write
@@ -65,7 +76,10 @@ jobs:
       DRAFT: ${{ github.event.pull_request.draft }}
       FORK: ${{ github.event.pull_request.head.repo.fork }}
     steps:
+      # `edited` is a change to the title, the body or the base branch, never
+      # to the state: only the title step below acts on it.
       - name: Move status
+        if: github.event.action != 'edited'
         run: |
           set -euo pipefail
           if [ "$FORK" = true ]; then
@@ -100,7 +114,7 @@ jobs:
           echo "status: $want on #$NUMBER and the issues it closes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set size and the diff's flags
-        if: github.event.action != 'closed' && github.event.pull_request.head.repo.fork != true
+        if: github.event.action != 'closed' && github.event.action != 'edited' && github.event.pull_request.head.repo.fork != true
         run: |
           set -euo pipefail
           lines=0; deps=false; release=false
@@ -130,3 +144,63 @@ jobs:
           elif has "$RELEASE_LABEL"; then args+=(--remove-label "$RELEASE_LABEL"); fi
           if [ "${#args[@]}" -gt 0 ]; then gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}" > /dev/null; fi
           echo "$size ($lines lines), dependencies: $deps, release: $release" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set type from the title
+        if: github.event.action != 'closed' && github.event.pull_request.head.repo.fork != true
+        env:
+          # Untrusted text, so it reaches the script as data, never as code.
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BREAKING_LABEL: "💥 flag: breaking changes"
+          # The 11 conventional types the title lint accepts, each to one
+          # label. A type the lint accepts and this map lacks gets no label.
+          TYPES: |
+            build 🏗️ type: build
+            chore 🧹 type: chore
+            ci 🔧 type: tools
+            docs 📚 type: documentation
+            feat ✨ type: enhancement
+            fix 🐞 type: bug
+            perf ✨ type: enhancement
+            refactor 🧹 type: chore
+            revert 🧹 type: chore
+            style 🧹 type: chore
+            test 🧪 type: tests
+        run: |
+          set -euo pipefail
+          # type(scope)!: summary. A dependency bump titled fix(deps) or
+          # chore(deps) is a chore, not a bug fix.
+          pattern='^([a-z]+)(\(([^)]*)\))?(!)?: '
+          type=""; scope=""; bang=""; want=""
+          if [[ "$TITLE" =~ $pattern ]]; then
+            type="${BASH_REMATCH[1]}"; scope="${BASH_REMATCH[3]}"; bang="${BASH_REMATCH[4]}"
+          fi
+          if [ "$scope" = deps ] && { [ "$type" = fix ] || [ "$type" = chore ]; }; then type=chore; fi
+          if [ -n "$type" ]; then
+            while read -r key label; do
+              [ "$key" = "$type" ] && want="$label" && break
+            done <<< "$TYPES"
+          fi
+
+          # Breaking: `!` before the colon, or a footer line that starts
+          # `BREAKING CHANGE:` or `BREAKING-CHANGE:`, uppercase as the
+          # specification requires. A heading that mentions breaking changes
+          # is not a footer.
+          breaking=false
+          [ -n "$bang" ] && breaking=true
+          grep -Eq '^BREAKING[ -]CHANGE:' <<< "$BODY" && breaking=true
+
+          current=$(gh pr view "$NUMBER" --repo "$REPO" --json labels --jq '.labels[].name')
+          has() { grep -Fxq -- "$1" <<< "$current"; }
+          args=()
+          # A title with no known type leaves `type:` as a person or agent set it.
+          if [ -n "$want" ]; then
+            while IFS= read -r name; do
+              [ -n "$name" ] && [[ "$name" == *"type: "* ]] && [ "$name" != "$want" ] && args+=(--remove-label "$name")
+            done <<< "$current"
+            has "$want" || args+=(--add-label "$want")
+          fi
+          if [ "$breaking" = true ]; then has "$BREAKING_LABEL" || args+=(--add-label "$BREAKING_LABEL")
+          elif has "$BREAKING_LABEL"; then args+=(--remove-label "$BREAKING_LABEL"); fi
+          if [ "${#args[@]}" -gt 0 ]; then gh pr edit "$NUMBER" --repo "$REPO" "${args[@]}" > /dev/null; fi
+          echo "type: ${want:-left as it was}, breaking: $breaking" >> "$GITHUB_STEP_SUMMARY"

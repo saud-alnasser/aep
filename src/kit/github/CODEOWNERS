@@ -1,0 +1,4 @@
+# The last matching pattern wins. An owner needs write access to the repository.
+# Requiring a code owner's review is a ruleset setting, not this file's.
+* @{{owner}}
+/.github/ @{{owner}}

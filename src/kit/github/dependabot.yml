@@ -1,0 +1,32 @@
+# The fallback for a repository without the Renovate GitHub App. Renovate or
+# Dependabot, never both: two bots open two pull requests for every bump.
+#
+# Every update is titled `chore(deps): ...`, which passes the title lint and
+# maps to the chore type label. Version updates wait three days after a release
+# by default (`cooldown`), so a release pulled in its first days is never taken.
+#
+# Add an entry per detected stack: `cargo` beside Cargo.toml, `bun` for a
+# bun.lock. `npm` covers npm, pnpm and yarn.
+version: 2
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    commit-message:
+      prefix: 'chore'
+      include: 'scope'
+    groups:
+      non-major:
+        update-types: ['minor', 'patch']
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    commit-message:
+      prefix: 'chore'
+      include: 'scope'
+    groups:
+      actions:
+        patterns: ['*']

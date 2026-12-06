@@ -397,8 +397,8 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; nine skills (`vision`, `effort`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`) with their pages; three agents (`reviewer`,
+The payload: `protocol.md`; eleven skills (`vision`, `effort`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`) with their pages; three agents (`reviewer`,
 `scout`, `builder`); eight templates (`spec`, `vision`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
@@ -451,6 +451,41 @@ into a retired path with its successor. The manage skill's `upgrade-4` page
 guides the agent through the rest.
 
 A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
+
+### 19.1 The repository kit
+
+`src/kit/` holds the files `/aep:install` offers when it sets a repository up,
+and that `/aep:labels`, `/aep:ci` and `/aep:repo` offer alone: workflows
+(the `integration` check, the pull request title lint, the labeler, releases
+with changesets, `@claude`), Renovate or Dependabot, issue forms, CODEOWNERS,
+SECURITY and CONTRIBUTING, the default-branch ruleset and the settings calls, and
+a starting shape for an empty repository. The kit ships in the distribution and
+is never installed into `.aep/`; `~/.aep/kit/<same path>` overrides any file.
+`kit/README.md` lists every file, its `{{placeholders}}` and what to detect
+before writing it.
+
+Every piece is opt-in. An agent reads the repository first (the default branch,
+visibility, package manager, root scripts, existing workflows, required checks,
+templates, label config) and merges into what exists rather than writing a
+second copy; it never renames a required job. The defaults are the developer's
+setup brought to current practice:
+
+- every workflow starts from `permissions: {}` and grants per job, carries a
+  timeout, and never runs on `pull_request_target`;
+- one writer per label family: the label job owns `status:`, `size:`,
+  `type:` and `flag: breaking changes` on pull requests (from the
+  conventional title and a `BREAKING CHANGE:` footer), `flag: dependencies`
+  and `flag: release`; the labeler owns only an `area:` family; people,
+  agents and issue forms own the rest;
+- one list of 11 conventional commit types drives the title lint, the pull
+  request template and the label map;
+- the ruleset on the default branch requires a pull request, the
+  `integration` check and code owner review, squash merges only, and blocks
+  force pushes and deletion; the default workflow token is read-only.
+
+The suite checks that the kit's files and its README agree, that no workflow
+lacks top-level permissions or uses `pull_request_target`, that the type
+lists match, and that every label named exists in `seed/labels.json`.
 
 ## 20. Release
 

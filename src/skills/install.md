@@ -1,53 +1,83 @@
 ---
-use-when: "a repository has no .aep/ directory and should start running AEP"
+use-when: "a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up"
 ---
 
-# /aep:install: join a repository to AEP, once
+# /aep:install: start a repository on AEP, new or existing
 
-Run once per repository. Everything after that, upgrades included, is
-`[[skills/manage]]`. If the repository already has `.aep/`, or a 1.x or 2.x
-layout under `.claude/`, stop and hand over to `/aep:manage`: those upgrade,
-never install.
+Run once per repository: it installs AEP, then offers to set the repository up
+the human's way. Every piece of that setup is opt-in and is also its own
+command, for later: `/aep:labels`, `/aep:ci`, `/aep:repo`. Upgrades and
+everything else after install are `[[skills/manage]]`. If the repository
+already has `.aep/`, or a 1.x or 2.x layout under `.claude/`, hand over to
+`/aep:manage`: those upgrade, never install.
 
 ## Finding the distribution
 
 The installer lives in AEP's source, in `src/scripts/install.mjs`. Under Claude
 Code, the source is the `src/` folder of the `aep-marketplace` entry's
 `installLocation` in `~/.claude/plugins/known_marketplaces.json`. Elsewhere, it
-is a clone of the AEP repository. Call that folder `<aep>` below.
+is a clone of the AEP repository. Call that folder `<aep>` below; the
+repository kit is `<aep>/kit/`.
 
-## Install
+## 1. A new repository
+
+In an empty folder, or one with no git: `git init -b main`. Then offer to
+create it on GitHub, asking for the name and visibility, with private as the
+recommendation: `gh repo create <owner>/<name> --private --source . --remote origin`.
+Creating it is an outward act; push nothing until the human says so.
+
+## 2. Install AEP
 
 ```
 node <aep>/scripts/install.mjs --into <repository>
 ```
 
 It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
-`contexts/repository.md` only where missing, and writes `.aep/.gitignore`. Then:
+`contexts/repository.md` only where missing, writes `.aep/.gitignore` and the
+index. Then:
 
 1. Correct `rules/version-control.md` against the repository's real history and
-   remote: base branch, commit convention, `tracker:`, `stack:`, `setup:` (the
-   command that prepares a fresh worktree, such as `pnpm install`).
+   remote: base branch, commit convention (Conventional Commits unless the
+   history says otherwise), `tracker:`, `stack:`, `setup:` (the command that
+   prepares a fresh worktree, such as `pnpm install --frozen-lockfile`).
 2. Fill `contexts/repository.md`: what this repository is, its areas, where to
    start reading. Facts only.
 3. Write `AGENTS.md`'s first line: what this repository is.
 4. Offer the runtime adapters the repository needs (`--update --adapters
-   claude`, `opencode`, or `agents`), saying what each writes; files outside `.aep/` are
-   the repository's, so ask. Offer none for a runtime whose plugin already
-   carries the skills.
-5. Where `tracker:` is on, offer `/aep:labels` and the label job, which keeps
-   `status:`, `size:` and the diff's flags in step with each pull request
-   (`--update --automation <forge> --dry-run` shows exactly what it writes). Create
-   nothing without a yes. Record a refusal of the label job in
-   `rules/version-control.md`, starting with this sentence exactly, so later
-   runs do not offer it again: `The merge-time status job is declined.`
-6. `node .aep/scripts/aep.mjs check`, and report.
+   claude`, `opencode`, or `agents`), saying what each writes; files outside
+   `.aep/` are the repository's, so ask. Offer none for a runtime whose plugin
+   already carries the skills.
+
+## 3. Set the repository up
+
+Read the repository the way each skill's first step says, then put every piece
+to the human in one list, each with your recommendation, what it writes, and
+what already exists that it would merge into:
+
+- **Labels**: the 37 labels (`[[skills/labels]]`).
+- **Repository files**: the pull request template, issue forms, CODEOWNERS, a
+  licence, SECURITY, CONTRIBUTING, a README skeleton, and for an empty
+  repository a starting shape (`[[skills/repo]]`).
+- **CI/CD**: the integration check, the title lint, the label job, the
+  labeler, releases, dependency updates, and `@claude` (`[[skills/ci]]`).
+- **Settings**: the default-branch ruleset, workflow permissions and merge
+  settings (`[[skills/ci]]`, step 4).
+
+Run what the human chose, in this order: the starting shape, labels,
+repository files, CI/CD, settings last (the ruleset requires a check that has
+run). A piece declined now can be run alone later. Where the label job is
+declined, record it in `rules/version-control.md`, starting with this sentence
+exactly, so later runs do not offer it again:
+`The merge-time status job is declined.`
+
+Then `node .aep/scripts/aep.mjs check`.
 
 No reference files are seeded: references are written when an agent learns
 something (`[[skills/learn]]`).
 
 ## Report
 
-What was written, what the human must still decide (adapters, tracker, the
-label job), and the next step: `/aep:vision` for anything bigger than one
-pull request, `/aep:effort` for one change.
+What was written and merged, which settings changed, what was declined, what
+the human must still do by hand (installing an app, creating a secret, pushing),
+and the next step: `/aep:vision` for anything bigger than one pull request,
+`/aep:effort` for one change.

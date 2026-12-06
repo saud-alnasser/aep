@@ -131,9 +131,11 @@ force-pushes, and before a write lands outside the project.
 | `/aep:learn` | write down what was learned, once |
 | `/aep:handoff` | carry work into a fresh session |
 | `/aep:write` | text people will read |
-| `/aep:install` | join a repository to AEP, once |
+| `/aep:install` | start a repository on AEP, new or existing, and set it up |
 | `/aep:manage` | upgrade, explain, prune, measure |
-| `/aep:labels` | set up the tracker's labels |
+| `/aep:labels` | give the tracker the known label set |
+| `/aep:ci` | the integration check, title lint, label job, labeler, releases, dependency updates, settings |
+| `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
 
 ### Measuring
 

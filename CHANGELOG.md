@@ -17,10 +17,10 @@ to design split across tickets; 5.0 removes both.
 - **Decision rights.** The human decides vision, users, scope, taste and
   merging; the agent decides architecture, design and UI, structure, tests, and
   whether to use helpers, and records significant choices.
-- **Nine skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
-  `handoff`, `write`, `install`, `manage`, `labels`. TDD, debugging,
-  prototyping, UI, domain, helpers, conflicts and the tracker are pages inside
-  `effort`.
+- **Eleven skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
+  `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`. TDD,
+  debugging, prototyping, UI, domain, helpers, conflicts and the tracker are
+  pages inside `effort`.
 - **`/aep:vision`** interviews the human once, writes `visions/<slug>.md`,
   maps the work into efforts, and runs each in its own T3 Code thread or
   headless Claude Code session, starting it with a `/goal` completion condition
@@ -36,6 +36,16 @@ to design split across tickets; 5.0 removes both.
   families with emoji: it renames near-matches so issues keep them, creates
   what is missing, and deletes unused extras on one yes. `~/.aep/labels.json`,
   where present, is the set instead.
+- **`/aep:install` sets a repository up, new or existing.** It can create the
+  GitHub repository, installs AEP, then offers every piece in one list, each
+  opt-in and each also its own command: `/aep:labels`; `/aep:repo` for the pull
+  request template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, a
+  README skeleton and a starting shape; `/aep:ci` for one light `integration`
+  check, the conventional-commit title lint, the label job and labeler,
+  changesets releases, Renovate or Dependabot, `@claude`, and the default-branch
+  ruleset and workflow permissions. The files are in the new `kit/`, built from
+  the developer's own repositories and brought to current practice: least
+  privilege, no `pull_request_target`, one writer per label family.
 - **The label job sets the labels that are facts.** On GitHub it moves
   `status:` with the pull request (draft, ready, closed) on the pull request and
   the issues it closes, and sets `size:`, `flag: dependencies` and

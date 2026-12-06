@@ -25,7 +25,7 @@ Then ask about the human's column only, in at most two rounds:
   or create in the tracker.
 
 Every question carries your recommended answer, so the human can accept in one
-word. Use the runtime's question tool when it has one. Skip any question the
+word, through the runtime's question tool when it has one. Skip what the
 request already answers. If the human said not to ask, write your assumptions
 into the vision and proceed.
 
@@ -45,16 +45,17 @@ dashboards") goes to the profile (`[[skills/learn]]`), not the vision.
 
 Cut the vision into efforts, each one pull request that a reviewer can hold in
 their head and that leaves the product working. Prefer fewer, coherent efforts
-to many thin ones; never split one design across efforts. Name each effort's
-dependencies. Write the map into the vision's `# Efforts` table.
+to many thin ones; never split one design across efforts. Efforts that would
+change the same files are not parallel: make one depend on the other, or make
+them one effort. Name each effort's dependencies. Write the map into the
+vision's `# Efforts` table.
 
 State the map to the human in a few lines and proceed. Do not wait for approval
 unless the human asked to see it first.
 
 Where `tracker:` is on and the human allowed it in the interview, project the
 vision as one parent issue with a sub-issue per effort, per
-`[[skills/effort/tracker]]`. The files stay the plan; the issues are the
-human's window on it.
+`[[skills/effort/tracker]]`.
 
 ## 4. Launch
 
@@ -69,11 +70,11 @@ For each effort whose dependencies are met:
    on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
 
-Launch every ready effort at once. Each thread is independent, owns its effort
-end to end, and reports back when it closes.
+Launch every ready effort at once. Each thread owns its effort and reports when
+it closes.
 
-A runtime with no way to start another thread: run the efforts yourself, one
-after another, each through `[[skills/effort]]`.
+Without a way to start threads, run the efforts yourself in dependency order,
+each through `[[skills/effort]]`.
 
 ## 5. Collect
 
@@ -91,9 +92,27 @@ Keep going until every effort in the map is closed or blocked on the human.
 ## 6. Report
 
 Lead with the result against `# Done when`. Then each effort: its pull request
-or branch, one line of what it delivered, and what needs the human. Then what to
-try first. Set the vision's `status: done` when its done-checks pass, and close
-its parent issue if it has one; otherwise say what remains.
+or branch, one line of what it delivered, and what needs the human. Then the
+order to merge in, dependencies first, and what to try first. Set the vision's
+`status: done` when its done-checks pass, and close its parent issue if it has
+one; otherwise say what remains.
+
+## Parallel work stays mergeable
+
+An effort is ready when every dependency has closed: a merged one is in the
+base already; one closed but unmerged is stacked on with `--on` and merged
+first.
+
+When the human merges a pull request (they say so, or it leaves `aep status`),
+rebase every unmerged effort that depends on it or shares its area: `aep open
+<effort>`, rebase onto the new base (onto the base itself after a squash
+merge), resolve per `[[skills/effort/conflicts]]`, run its checks again, push.
+Do it in the effort's own thread while that thread is alive.
+
+## Resuming
+
+The map, `aep status` and the tracker are the whole state. `/aep:vision <slug>`
+in any session marks what merged or closed and carries on from step 4.
 
 ## The vision is alive
 

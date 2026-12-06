@@ -80,7 +80,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const OLD_RELEASE = 'd008664'; // the 4.15 distribution, for the upgrade fixture
 
 // --- harness ------------------------------------------------------------------------
@@ -547,7 +547,7 @@ section('install', () => {
   ok(offered.code === 0 && listFiles(path.join(forge, '.github')).length > 0, '--automation github writes the forge job', offered.stdout + offered.stderr);
   const declinedRepo = makeRepo('install-declined');
   node(installer, ['--into', declinedRepo]);
-  const sentence = /`([^`]*declined[^`]*)`/i.exec(read(path.join(SRC, 'skills', 'install.md')))?.[1];
+  const sentence = /`([^`\n]*declined[^`\n]*)`/i.exec(read(path.join(SRC, 'skills', 'install.md')))?.[1];
   ok(Boolean(sentence), 'the install skill gives the sentence that records a declined forge job');
   fs.appendFileSync(path.join(declinedRepo, '.aep', 'rules', 'version-control.md'), `\n${sentence}\n`);
   const declined = node(installer, ['--into', declinedRepo, '--update', '--automation', 'github']);
@@ -1099,6 +1099,102 @@ section('upgrade', () => {
   const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
   node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo });
   ok(again.code === 0 && git(repo, 'status', '--porcelain') === '', 'a second update changes nothing', git(repo, 'status', '--porcelain'));
+});
+
+// The repository kit (section 19.1): plain text checks, since the suite carries
+// no YAML parser. A kit file is a template, so a value position may hold a
+// placeholder that only parses once it is filled.
+/** The lines of a YAML literal block `key: |`, trimmed: every line indented deeper than the key. */
+function yamlBlock(text, key) {
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((line) => new RegExp(`^\\s*${key}: \\|\\s*$`).test(line));
+  if (at === -1) return [];
+  const indent = lines[at].search(/\S/);
+  const out = [];
+  for (const line of lines.slice(at + 1)) {
+    if (line.trim() === '') continue;
+    if (line.search(/\S/) <= indent) break;
+    out.push(line.trim());
+  }
+  return out;
+}
+
+section('kit', () => {
+  const KIT = path.join(SRC, 'kit');
+  const files = listFiles(KIT);
+  const text = (rel) => read(path.join(KIT, ...rel.split('/')));
+  const readme = text('README.md');
+  const jobFile = 'seed/automation/github.yml';
+  const job = read(path.join(SRC, ...jobFile.split('/')));
+  const TYPES = ['build', 'chore', 'ci', 'docs', 'feat', 'fix', 'perf', 'refactor', 'revert', 'style', 'test'];
+
+  // The README lists every file, and only files that exist.
+  const listed = [...new Set([...readme.matchAll(/\*\*`([^`]+)`\*\*/g)].map((m) => m[1]))];
+  ok(files.length > 1 && listed.length > 1, `the kit ships files and its README lists them (${files.length} files)`);
+  for (const rel of listed) ok(files.includes(rel), `kit/README.md lists ${rel}, and it exists`);
+  for (const rel of files.filter((f) => f !== 'README.md')) ok(listed.includes(rel), `kit/${rel} is listed in kit/README.md`);
+
+  // Every placeholder a file uses is in the vocabulary; `${{ }}` is GitHub's.
+  const vocabulary = new Set([...readme.matchAll(/^\|\s*(`\{\{[^|]*)\|/gm)]
+    .flatMap((m) => [...m[1].matchAll(/\{\{([\w.]+)\}\}/g)].map((p) => p[1])));
+  for (const name of ['owner', 'repo', 'project', 'pm', 'node', 'default_branch', 'year', 'cmd.format_check', 'cmd.lint', 'cmd.typecheck', 'cmd.test', 'cmd.build']) {
+    ok(vocabulary.has(name), `kit/README.md's vocabulary has {{${name}}}`);
+  }
+  const unknown = files.flatMap((rel) => [...text(rel).matchAll(/(?<!\$)\{\{([\w.]+)\}\}/g)].filter((m) => !vocabulary.has(m[1])).map((m) => `${rel}: {{${m[1]}}}`));
+  ok(unknown.length === 0, 'every placeholder a kit file uses is in the README\'s vocabulary', unknown);
+
+  // Workflow hygiene, for the kit's workflows and the label job alike.
+  const uncommented = (t) => t.split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join('\n');
+  const workflows = [...files.filter((f) => f.startsWith('github/workflows/')).map((rel) => [`kit/${rel}`, text(rel)]), [jobFile, job]];
+  ok(workflows.length >= 6, `the kit ships its workflows (${workflows.length - 1}) beside the label job`);
+  for (const [rel, body] of workflows) {
+    const code = uncommented(body);
+    ok(/^permissions:/m.test(code), `${rel} declares top-level permissions`);
+    ok(!/pull_request_target/.test(code), `${rel} does not run on pull_request_target`);
+    const jobsBlock = /^jobs:\s*\n([\s\S]*)$/m.exec(code)?.[1] ?? '';
+    const jobs = jobsBlock.split(/^(?=  [\w-]+:\s*$)/m).filter((chunk) => /^  [\w-]+:\s*$/m.test(chunk));
+    ok(jobs.length > 0 && jobs.every((chunk) => /^    timeout-minutes: \d+/m.test(chunk)), `${rel}: every job has timeout-minutes`, jobs.map((c) => c.split('\n')[0]));
+  }
+
+  // One list of 11 types: the README's map, the title lint, the label job's map.
+  const readmeMap = Object.fromEntries([...readme.matchAll(/^\|\s*`([a-z]+)`\s*\|\s*`([^`]+)`\s*\|\s*$/gm)].map((m) => [m[1], m[2]]));
+  const lintTypes = yamlBlock(text('github/workflows/pull-request-title.yml'), 'types');
+  const jobMap = Object.fromEntries(yamlBlock(job, 'TYPES')
+    .map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
+  eq(Object.keys(readmeMap).sort(), TYPES, 'kit/README.md maps the 11 conventional types');
+  eq(lintTypes.slice().sort(), TYPES, 'the title lint accepts exactly the 11 types');
+  eq(Object.keys(jobMap).sort(), TYPES, 'the label job maps exactly the 11 types');
+  eq(jobMap, readmeMap, 'the label job maps each type to the label the README names');
+
+  // Every label named exists in the seed set, emoji included. `area:` is the
+  // labeler's own family, and it writes nothing else.
+  const known = new Set(Object.values(json(read(path.join(SRC, payload.LABEL_SEED))).families).flatMap((f) => f.labels.map((l) => l.name)));
+  const LABEL = /^\S+ (?:status|type|size|priority|flag): \S.*$/;
+  const quoted = (t) => [...t.matchAll(/['"`]([^'"`\n]+)['"`]/g)].map((m) => m[1]).filter((s) => LABEL.test(s));
+  const block = (t, key) => yamlBlock(t, key).map((s) => s.slice(s.indexOf(' ') + 1));
+  const named = [
+    ...files.filter((f) => f.startsWith('github/ISSUE_TEMPLATE/')).flatMap((rel) => quoted(text(rel)).map((l) => [`kit/${rel}`, l])),
+    ...quoted(readme).map((l) => ['kit/README.md', l]),
+    ...[...quoted(job), ...block(job, 'TYPES'), ...block(job, 'SIZES')].map((l) => [jobFile, l]),
+  ];
+  ok(named.length > 20, `the forms, the README and the label job name labels (${named.length})`);
+  const missing = named.filter(([, l]) => !known.has(l)).map(([rel, l]) => `${rel}: ${l}`);
+  ok(missing.length === 0, 'every label the kit and the label job name exists in seed/labels.json', missing);
+  const ruleKeys = [...uncommented(text('github/labeler.yml')).matchAll(/^'([^']+)':/gm)].map((m) => m[1]);
+  ok(ruleKeys.length > 0 && ruleKeys.every((k) => /^\S+ area: /.test(k)), 'the labeler writes only the area: family', ruleKeys);
+
+  // The ruleset requires the job integration.yml runs, by its name.
+  const ruleset = json(text('settings/default-branch-ruleset.json').replace(/\{\{approvals\}\}/g, '0'));
+  const checks = ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.required_status_checks ?? [];
+  ok(ruleset !== null, 'the ruleset parses once {{approvals}} is filled');
+  ok(checks.some((c) => c.context === 'integration'), 'the ruleset requires the integration check', checks);
+  ok(/^ {2}integration:\s*$/m.test(text('github/workflows/integration.yml')), 'integration.yml runs a job named integration');
+  ok(ruleset?.conditions?.ref_name?.include?.includes('~DEFAULT_BRANCH') && ruleset?.enforcement === 'active', 'the ruleset is active on the default branch');
+  eq(ruleset?.rules?.find((r) => r.type === 'pull_request')?.parameters?.allowed_merge_methods, ['squash'], 'the ruleset allows squash merges only');
+
+  // No file carries the developer's own handle.
+  const handle = files.filter((rel) => /saud-alnasser/i.test(text(rel)));
+  ok(handle.length === 0, 'no kit file names an owner handle', handle);
 });
 
 section('stamps', async () => {

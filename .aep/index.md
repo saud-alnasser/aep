@@ -6,6 +6,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Skills
 
+- [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
   - [[skills/effort/conflicts]]: a rebase, merge, or cherry-pick on an effort branch stops on conflicts
   - [[skills/effort/debugging]]: a bug's cause is not obvious, a failure is intermittent, or something got slower and nobody knows why
@@ -16,12 +17,13 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
 - [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
-- [[skills/install]]: a repository has no .aep/ directory and should start running AEP
+- [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
+- [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
@@ -65,5 +67,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 ## Efforts
 
 - [[efforts/56-surface-position/spec]] (accepted)
-- [[efforts/67-aep-5/spec]] (draft)
+- [[efforts/67-aep-5/spec]] (accepted)
 - 16 implemented, under efforts/

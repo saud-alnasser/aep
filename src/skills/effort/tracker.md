@@ -51,11 +51,11 @@ number, the effort keeps its name; never rename one by hand.
 | --- | --- |
 | `status:` once a pull request exists | the label job: draft is in progress, ready is in review, closed is done, on the pull request and the issues it closes |
 | `size:`, `flag: dependencies`, `flag: release` | the label job, from the diff on every push |
+| `type:`, `flag: breaking changes` on a pull request | the label job, from the title you write from the spec (`feat:`, `fix!:`) and a `BREAKING CHANGE:` footer |
 | `status:` before a pull request exists | you: `backlog` on a new issue, `ready` when nothing blocks it |
-| `type:` | you, once, from what the spec describes |
+| `type:` on an issue | you, or the issue form |
 | `priority:` | the human's answer, once; never changed by an agent |
-| `flag: breaking changes` | you, when the change touches a public contract or data at rest |
-| `flag: discussion`, `flag: triage` | you on a draft with open questions or not yet reviewed; the human removes them |
+| `flag: discussion`, `flag: triage` | you, on open questions or before review; the human removes them |
 | `flag: confirmed`, `unconfirmed`, `cant reproduce` | you, from a diagnosis |
 | `flag: wontfix` | you, when an effort is abandoned |
 

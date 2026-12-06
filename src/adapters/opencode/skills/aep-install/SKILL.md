@@ -1,6 +1,6 @@
 ---
 name: aep-install
-description: Join a repository to AEP, once. Use when a repository has no .aep/ directory and should start running AEP.
+description: Start a repository on AEP, new or existing. Use when a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up.
 metadata:
   aep: adapter
   canonical: .aep/skills/install.md
