@@ -17,6 +17,9 @@
   another repository named with `-R` or set through the environment, and a raw
   API merge, and whenever the forge cannot answer. Run the merge as a command
   of its own.
+- **A `gh` or `glab` alias for a merge or a release is asked about.** An
+  alias such as `gh alias set m 'pr merge'` used to pass the guard unseen. It
+  is now read as what it expands to.
 - **An AEP upgrade is an effort.** An upgrade from 5.x is opened, landed and,
   where the human asked, merged like any other effort, so its merge has a grant
   to read.

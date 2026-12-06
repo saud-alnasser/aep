@@ -508,7 +508,9 @@ The Claude Code adapter ships:
   `GITLAB_HOST`, `GL_HOST`, `GIT_DIR` or `GIT_WORK_TREE` in the command, a
   merge chained or piped with other commands, a second target, a merge tool
   input it does not know (T3 Code's `environmentId` included), a forge that
-  cannot answer, and a raw API merge. On write tools it
+  cannot answer, and a raw API merge. A `gh` or `glab` alias is read as what
+  it expands to; one with placeholders or a shell is asked when it mentions a
+  merge or a release. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 

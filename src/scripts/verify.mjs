@@ -942,6 +942,7 @@ section('guard', async () => {
       },
       grantedAt: (head) => GRANTED.has(head),
       ownRepo: (spec) => /^(https:\/\/github\.com\/)?me\/repo(\/pull\/\d+)?$/i.test(String(spec)),
+      forgeAlias: (cli, alias) => (cli === 'glab' ? { m: 'mr merge' } : { m: 'pr merge', mm: 'pr merge --squash', sm: '!gh pr merge "$1"', co: 'pr checkout', r: 'release create', loop: 'loop' })[alias] ?? null,
     });
     const merge = (tool, input, branch = 'feature-x') => decide(tool, input, ctx(branch, forgeOn(branch))).decision;
     const sh = (command, branch, tool = 'Bash') => merge(tool, { command }, branch);
@@ -987,6 +988,16 @@ section('guard', async () => {
       [sh('glab mr merge 12 --when-pipeline-succeeds'), 'ask', 'glab --when-pipeline-succeeds'],
       [sh('glab mr merge 12 -yRother/repo'), 'ask', 'glab -R inside a combined shorthand'],
       [sh('glab mr merge 12'), null, 'glab by number'],
+      [sh('gh m 12'), null, 'an alias for pr merge, granted'],
+      [sh('gh m 13'), 'ask', 'an alias for pr merge, no grant'],
+      [sh('gh mm 12 --auto'), 'ask', 'an alias with flags, then --auto'],
+      [sh('gh sm 12'), 'ask', 'a shell alias that merges'],
+      [sh('gh r v1.0.0'), 'ask', 'an alias for release create'],
+      [sh('gh co 12'), null, 'an alias for something else'],
+      [sh('gh dash'), null, 'an extension or unknown command'],
+      [sh('gh loop'), null, 'an alias that names itself ends'],
+      [sh('glab m 13'), 'ask', 'a glab alias for mr merge, no grant'],
+      [sh('glab m 12'), null, 'a glab alias for mr merge, granted'],
       [sh('glab mr merge -m "a message" 12'), null, 'glab with -m, its message'],
       [sh('glab mr merge 13'), 'ask', 'glab, no grant'],
       [sh('glab mr merge', '3-auto'), null, 'glab with no argument, on a granted branch'],

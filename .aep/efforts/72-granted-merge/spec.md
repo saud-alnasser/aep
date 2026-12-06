@@ -16,7 +16,7 @@ Two fixes, released as 5.1.4.
    `pull_request_merge`, the GitHub and GitLab MCP servers'). A merge with no
    grant is still asked, and so is a granted merge that would bypass the
    repository's rules (`--admin`) or reach a pull request the grant does not
-   cover (another repository, a fork, a whole stack).
+   cover (another repository, a fork, a whole stack, a later head).
 
 # Context
 
@@ -39,8 +39,9 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
 
 # Constraints
 
-- The grant is read only from what is committed: the effort spec on the branch
-  says `merge: auto`. Never from the session, the tool input, or a transcript.
+- The grant is read only from what is committed and pushed: the effort specs
+  the pull request's head adds say `merge: auto`. Never from the session, the
+  tool input, or a transcript.
 - The guard never denies and never allows; it asks or stands aside. When it
   cannot read a grant (no network, no `gh`, an unknown pull request), it asks.
 - The hook stays within its 15-second timeout.
@@ -52,22 +53,30 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
   paths; `<aep>/kits/` in repo.md failed as "skills/repo.md: <aep>/kits/ exists under src/".
 - [x] install.md defines `<aep>` as the `src/` folder for both the plugin
   checkout and a clone: src/skills/install.md "Finding the distribution", asserted in the links section.
-- [x] Against worldline's `22-context-budget` (spec `merge: auto`), the guard
-  stands aside for `gh pr merge` by branch and with no argument from its
-  worktree, and for `pull_request_merge` with no `number` and with its own
-  `repository`; by number and URL, `prBranch` resolves worldline #93 and #92 to
-  their branches (22 has no pull request yet): `node guard.mjs` on stdin events, under 1s.
-- [x] The guard still asks for: a branch whose spec is `merge: human` or has no
-  spec, `--admin`, a `stack` merge, a pull request in another repository, a
-  cross-repository pull request, and any merge whose branch cannot be resolved:
-  worldline #93 (no spec), #92 (branch deleted), `--admin`, `stack`, `-R a/b` all ask.
-- [x] The suite covers each case above with fakes, and a real repository for the
-  branch-or-remote read; every new guard fails by name when broken on purpose:
-  25 grant cases + 4 real-repo assertions; admin, stack, repo, local-first and no-argument mutations each failed by name.
+- [x] Against real repositories at 6e2843e, the forge lookup and the grant read
+  work: `pullRequest` returns #72's head and base commits by number, branch, no
+  argument and `-R`; `grantedAt` is true for worldline's `22-context-budget`
+  (spec `merge: auto`) against its base and false for #72 (`merge: human`); the
+  hook asks for #72, worldline #93 (no spec) and `22-context-budget` (no pull
+  request yet), about 2s each by `node guard.mjs` on stdin events. A granted
+  merge standing aside end to end through a live forge waits on the first
+  `merge: auto` pull request (# Needs you).
+- [x] The guard still asks for a merge with no grant, `--admin` in any form,
+  auto-merge in any form, a stack, a fork's pull request (named or checked
+  out), another repository (`-R` anywhere, glued or in a combined shorthand,
+  `GH_REPO`, `GIT_DIR`), a merge chained or piped, two targets, T3's
+  `environmentId` or an unknown key, an unknown merge-tool shape, an expected
+  head that differs, a forge that cannot answer, and a `gh`/`glab` alias for a
+  merge with no grant: suite, guard section 152/152; real `gh alias list`
+  parsed (`co` expands to `pr checkout`).
+- [x] The suite covers each case with fakes, and real repositories for the
+  grant read (head and base commits, a local base ahead of the forge's, a
+  non-ASCII spec path, any remote name); every new guard fails by name when
+  broken on purpose: 14 mutations of the final design, each failing its named cases.
 - [x] The upgrade in `/aep:manage` lands as an effort, so a merge the human
   asked for has a committed grant: src/skills/manage.md "Upgrade", 4.x path kept separate (no `aep open` there).
-- [x] `specs.md`, the landing page and the changelog say the same: §11.1 and §18, landing step 3.2, CHANGELOG 5.1.4.
-- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 938 passed, 0 failed; 49 artifacts, 0 failures.
+- [x] `specs.md`, the landing page and the changelog say the same: §11.1 and §18, landing step 3.2, CHANGELOG 5.1.4, reread after round two.
+- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 986 passed, 0 failed; 49 artifacts, 0 failures.
 
 # Out of scope
 
@@ -77,4 +86,41 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
 
 # Decisions
 
+- The grant is read at the commits the forge names (`headRefOid` and
+  `baseRefOid`, glab's `sha` and `diff_refs.base_sha`), not from branch names:
+  it is what merges, so a fork checked out, a local-only commit, a stale or
+  ahead base copy cannot stand in for it. Review round one found the
+  branch-name design failing open six ways.
+- Anything the reader cannot pin to one pull request in this clone's repository
+  asks: chained commands, environment overrides, combined shorthands carrying
+  `-R`, unknown tool keys, T3's `environmentId`. A granted merge only has to be
+  run as a command of its own, which the landing page now says.
+- Auto-merge is asked: it merges a head pushed after the guard read the grant.
+  The landing page already waits for checks and merges directly.
+- `--admin` is asked with its own reason, even under a grant: the grant covers
+  the repository's gate, never a way around it.
+- An AEP upgrade from 5.x is an effort, so the human's "merge it" is recorded
+  as `merge: auto` in a spec like any other grant. The worldline #93 shape (a
+  chore branch with no spec) still asks, by design.
+- `<aep>` is defined once in install.md as the `src/` folder and the suite
+  checks every `<aep>/…` path, rather than spelling `<clone>/src/` in each skill.
+- `gh` and `glab` aliases, found by review as a pre-existing gap (an alias for
+  `pr merge` was never seen), are fixed here per the standing preference to fix
+  same-shape defects now: an unknown first word is looked up in `alias list`
+  and read as its expansion.
+- This effort stays `merge: human`: the request came from an agent, not the
+  human, and the protocol keeps `merge: human` when told not to ask.
+- Declined from review: an SSH host alias in a remote URL makes a granted merge
+  by number ask (fails closed); no global time budget beyond the 6s forge call
+  (measured about 2s).
+
 # Needs you
+
+- Merge pull request #72 (5.1.4). Then, from the main checkout:
+  `claude plugin marketplace update aep-marketplace`,
+  `claude plugin update aep@aep-marketplace`, and restart Claude Code.
+- The first `merge: auto` effort after the upgrade is the live test that a
+  granted merge stands aside end to end; the suite covers it with fakes only.
+- A merge the human grants in chat for a branch with no effort spec (like
+  worldline #93) still asks. If that should go through too, it needs a
+  record the human controls; say which.

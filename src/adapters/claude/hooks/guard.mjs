@@ -182,6 +182,18 @@ export function resolveContext(context = {}) {
       return { head: pr.headRefOid, base: pr.baseRefOid, cross: pr.isCrossRepository === true, url: pr.url };
     };
   }
+  if (out.forgeAlias === undefined) {
+    // What a `gh` or `glab` alias expands to, from the CLI's own list
+    // (`name: expansion` or `name<TAB>expansion`), or null.
+    out.forgeAlias = (name, alias) => {
+      const list = run(name, ['alias', 'list'], cwd, 4000) ?? '';
+      for (const line of list.split(/\r?\n/)) {
+        const entry = /^\s*([^\s:]+):?\s+(.+?)\s*$/.exec(line);
+        if (entry && entry[1] === alias) return entry[2].replace(/^(['"])(.*)\1$/, '$2');
+      }
+      return null;
+    };
+  }
   if (out.grantedAt === undefined) {
     // Whether the human let this commit's effort merge itself: every effort
     // spec it adds or changes against its base says `merge: auto`. Both are the
@@ -558,6 +570,9 @@ function checkForge(name, args, context) {
     if (words[0] === 'release' && words[1] === 'create') return 'release';
     if (words[0] === 'api') return checkApi(args);
   }
+  if ((name === 'gh' || name === 'glab') && words[0] && !FORGE_COMMANDS[name].has(words[0]) && (context.aliasDepth ?? 0) < 3) {
+    return checkAlias(name, words[0], args.slice(args.indexOf(words[0]) + 1), context);
+  }
   if (name === 'tea' && words[0] === 'pr' && words[1] === 'merge') return 'merge';
   if (['curl', 'wget', 'http', 'https', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr'].includes(name)) return checkApi(args);
   if (['semantic-release', 'goreleaser', 'release-it'].includes(name)) {
@@ -566,6 +581,27 @@ function checkForge(name, args, context) {
     return 'release';
   }
   return null;
+}
+
+/** The forge CLIs' own top-level commands; any other first word may be an alias. */
+const FORGE_COMMANDS = {
+  gh: new Set(['accessibility', 'actions', 'agent-task', 'alias', 'api', 'attestation', 'auth', 'browse', 'cache', 'codespace', 'completion', 'config', 'copilot', 'discussion', 'environment', 'exit-codes', 'extension', 'formatting', 'gist', 'gpg-key', 'help', 'issue', 'label', 'licenses', 'mintty', 'org', 'pr', 'preview', 'project', 'reference', 'release', 'repo', 'ruleset', 'run', 'search', 'secret', 'skill', 'ssh-key', 'status', 'telemetry', 'variable', 'version', 'workflow']),
+  glab: new Set(['alias', 'api', 'attestation', 'auth', 'changelog', 'check-update', 'ci', 'cluster', 'completion', 'config', 'deploy-key', 'duo', 'gpg-key', 'help', 'incident', 'issue', 'iteration', 'job', 'label', 'milestone', 'mr', 'opentofu', 'release', 'repo', 'runner', 'schedule', 'securefile', 'snippet', 'ssh-key', 'stack', 'token', 'user', 'variable', 'version']),
+};
+
+/**
+ * A forge CLI alias, such as `gh alias set m 'pr merge'`, is read as what it
+ * expands to. An alias with placeholders or one that runs a shell is asked
+ * when it mentions a merge or a release, since its expansion cannot be read.
+ */
+function checkAlias(name, alias, rest, context) {
+  const expansion = context.forgeAlias?.(name, alias);
+  if (!expansion) return null;
+  if (expansion.startsWith('!') || expansion.includes('$')) {
+    return /\bmerge\b/i.test(expansion) ? 'merge' : /\brelease\b/i.test(expansion) ? 'release' : null;
+  }
+  const words = splitCommands(expansion)[0] ?? [];
+  return checkForge(name, [...words, ...rest], { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 });
 }
 
 /** A forge's REST or GraphQL call that merges a pull request or creates a release. */
