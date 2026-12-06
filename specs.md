@@ -494,14 +494,17 @@ The Claude Code adapter ships:
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
   force-pushing, pushing the base branch, or pushing tags. A merge stands
-  aside when every effort spec its pull request's head branch adds says
-  `merge: auto`, read from the branch as pushed (any remote, else the local
-  branch). The branch is found however the merge names it: `gh pr merge` or
-  `glab mr merge` by branch, number, URL or none (the current branch), and
-  the merge tools of T3 Code (`pull_request_merge`) and the GitHub and GitLab
-  MCP servers, a number resolved through the forge's CLI. It still asks for
-  `--admin`, a stack merge, a pull request in another repository or from a
-  fork, a branch it cannot resolve, and a raw API merge. On write tools it
+  aside when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
+  the merge names its pull request, returns one in a repository that is one of
+  the clone's remotes, not from a fork, whose head commit is present locally
+  and adds effort specs that all say `merge: auto`. That covers `gh pr merge`
+  and `glab mr merge` by branch, number, URL or none (the current branch), and
+  the merge tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha`
+  must be that head) and the GitHub and GitLab MCP servers. It still asks for
+  `--admin` in any form, a stack merge, another repository named anywhere
+  (`-R` before or after `merge`, `GH_REPO` or `GITLAB_REPO` in the command), a
+  second target, a merge tool of another shape, a forge that cannot answer,
+  and a raw API merge. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 

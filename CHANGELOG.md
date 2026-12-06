@@ -9,10 +9,12 @@
   merge by number, by URL, from the current branch, or through a runtime's
   merge tool always asked, and T3 Code tells agents to use its
   `pull_request_merge` tool, so every `merge: auto` effort under T3 stopped on
-  an approve button. The guard now finds the pull request's branch however the
-  merge names it and reads the grant from that branch's spec as pushed. It
-  still asks for a merge with no grant, `--admin`, a stack merge, a pull
-  request in another repository or from a fork, and a raw API merge.
+  an approve button. The guard now asks the forge's CLI which pull request the
+  merge acts on, however it is named, and reads the grant at the exact commit
+  that will merge. It still asks for a merge with no grant, `--admin`, a stack
+  merge, a pull request in another repository or from a fork, another
+  repository named with `-R` or any set through `GH_REPO`, and a raw API
+  merge, and whenever the forge cannot answer.
 - **An AEP upgrade is an effort.** An upgrade from 5.x is opened, landed and,
   where the human asked, merged like any other effort, so its merge has a grant
   to read.
