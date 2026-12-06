@@ -105,8 +105,9 @@ first.
 
 When the human merges a pull request (they say so, or it leaves `aep status`),
 rebase every unmerged effort that depends on it or shares its area: `aep open
-<effort>`, rebase onto the new base (onto the base itself after a squash
-merge), resolve per `[[skills/effort/conflicts]]`, run its checks again, push.
+<effort>`, rebase onto the new base (after a squash merge, `git rebase --onto
+<base> <old parent tip>`), resolve per `[[skills/effort/conflicts]]`, run its
+checks again, push with `--force-with-lease`.
 Do it in the effort's own thread while that thread is alive.
 
 ## Resuming

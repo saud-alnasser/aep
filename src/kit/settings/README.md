@@ -24,10 +24,23 @@ The bypass entry is the repository admin role (`actor_id` 5) in
 and still cannot push to the branch directly. Remove it when every merge should
 wait for the rules.
 
-Check for an existing ruleset first, and never rename a check a ruleset already
-requires:
+Set the `required_status_checks` entry's `context` to the check job the
+repository runs: `integration` from the kit, or the name of the existing job
+where it was kept. A required check that never reports holds every pull
+request. `integration_id` 15368 is GitHub Actions, so only a workflow can
+satisfy it.
+
+Read what the default branch already requires first, and never rename a check
+it requires. The list of rulesets carries no rules; these two calls do:
 
 ```bash
+# https://docs.github.com/en/rest/repos/rules#get-rules-for-a-branch
+gh api repos/{{repo}}/rules/branches/{{default_branch}}
+
+# https://docs.github.com/en/rest/branches/branch-protection#get-branch-protection
+gh api repos/{{repo}}/branches/{{default_branch}}/protection
+
+# Existing rulesets, to replace one by its id:
 # https://docs.github.com/en/rest/repos/rules#get-all-repository-rulesets
 gh api repos/{{repo}}/rulesets
 ```
@@ -49,9 +62,10 @@ gh api -X PUT repos/{{repo}}/rulesets/<id> --input default-branch-ruleset.json
 ## Read-only workflow token
 
 The token every workflow gets by default becomes read-only. Each kit workflow
-already asks for the scopes it needs, job by job. When the release workflow is
-chosen, make the next section's call instead: it sets both fields, and this
-one would turn its setting back off.
+already asks for the scopes it needs, job by job. A workflow with no
+`permissions:` key relies on the write default and starts failing with 403
+after this call: give each one its own `permissions:` first. The call sends
+only this field, so the setting below is left as it is.
 
 ```bash
 # https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository
@@ -59,8 +73,7 @@ gh api repos/{{repo}}/actions/permissions/workflow
 
 # https://docs.github.com/en/rest/actions/permissions#set-default-workflow-permissions-for-a-repository
 gh api -X PUT repos/{{repo}}/actions/permissions/workflow \
-  -f default_workflow_permissions=read \
-  -F can_approve_pull_request_reviews=false
+  -f default_workflow_permissions=read
 ```
 
 ## Let Actions open pull requests

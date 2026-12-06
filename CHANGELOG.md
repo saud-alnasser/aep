@@ -49,8 +49,11 @@ to design split across tickets; 5.0 removes both.
 - **The label job sets the labels that are facts.** On GitHub it moves
   `status:` with the pull request (draft, ready, closed) on the pull request and
   the issues it closes, and sets `size:`, `flag: dependencies` and
-  `flag: release` from the diff on every push. Agents set only the labels that
-  take judgment: `type:`, `priority:` from the human, and the remaining flags.
+  `flag: release` from the diff on every push, and `type:` and
+  `flag: breaking changes` from the conventional title and a `BREAKING CHANGE:`
+  footer. Agents set only the labels that take judgment: `type:` on issues,
+  `priority:` from the human, and the remaining flags. The labeler writes only
+  `area:`, and no longer receives the label job.
   The tracker page states who sets each label, and brings back 4.x's priority
   question at opening, the fact behind each flag, native blocked-by
   dependencies, and ready only once every Important finding is fixed.

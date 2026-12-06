@@ -9,8 +9,9 @@ requires.
 
 The kit ships in the distribution and is never installed into `.aep/`. A copy at
 `~/.aep/kit/<same path>` wins over the file here. A file is a text template: a
-placeholder in a YAML or JSON value position leaves the file invalid until it is
-filled, so a forgotten one fails loudly.
+placeholder in a bare YAML or JSON value position leaves the file invalid until
+it is filled; one inside quotes stays valid and silently wrong, so search every
+filled file for `{{` before writing it.
 
 The defaults are the developer's own setup, corrected wherever current practice
 differs: every workflow starts from `permissions: {}` and grants per job,
@@ -103,9 +104,10 @@ Placeholders: `{{default_branch}}`, `{{pm}}`, `{{node}}`, `{{cmd.install}}`,
 `{{cmd.format_check}}`, `{{cmd.lint}}`, `{{cmd.typecheck}}`, `{{cmd.test}}`,
 `{{cmd.build}}`.
 Detect: every workflow on `pull_request` (an existing `check.yml` or
-`integration.yml` is merged, not doubled); required checks in
-`gh api repos/{{repo}}/rulesets`; `.nvmrc` and `engines`; the root scripts.
-Drop the pnpm setup step for another package manager.
+`integration.yml` is merged, not doubled); the checks the default branch
+requires, from `gh api repos/{{repo}}/rules/branches/{{default_branch}}` and
+classic protection; `.nvmrc` and `engines`; the root scripts. Drop the pnpm
+setup step for another package manager.
 
 **`github/workflows/pull-request-title.yml`** → same path.
 Lints the title against the 11 types.
@@ -119,7 +121,7 @@ Opt-in `area:` labels from paths, with `actions/labeler` on `pull_request`.
 Placeholders: `{{area}}`, `{{area.glob}}`, one entry per area.
 Detect: an existing `.github/labeler.yml` and the families it writes; any
 labeler on `pull_request_target`, which GitHub blocks on public repositories;
-`gh label list --limit 200`. Create the `area:` labels before the first run.
+`gh label list --limit 500`. Create the `area:` labels before the first run.
 
 **`github/workflows/release.yml`**, **`changeset/config.json`** and
 **`changeset/README.md`** → `.github/workflows/release.yml`,
@@ -130,8 +132,10 @@ Placeholders: `{{default_branch}}`, `{{pm}}`, `{{node}}`, `{{cmd.install}}`,
 `{{repo}}`, `{{access}}`.
 Detect: `.changeset/` and the `@changesets/cli` version in `package.json`;
 `knope.toml` or `release-please-config.json`; an existing release workflow and
-its `changesets/action` major (v1 input names do not work on v2); the setting
-that lets Actions create pull requests.
+its `changesets/action` major (v1 input names do not work on v2);
+`@changesets/changelog-github` in the dev dependencies, which `config.json`
+names; the setting that lets Actions create pull requests. Drop the pnpm setup
+step for another package manager.
 
 **`github/renovate.json`** → `.github/renovate.json`, or
 **`github/dependabot.yml`** → `.github/dependabot.yml`. Never both.

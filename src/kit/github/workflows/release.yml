@@ -44,6 +44,7 @@ jobs:
         with:
           fetch-depth: 0
 
+      # pnpm only: drop this step for npm, yarn or bun.
       - name: '🛠️ setup {{pm}}'
         uses: pnpm/action-setup@v6
 

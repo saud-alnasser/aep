@@ -36,7 +36,7 @@ Run what CI runs before you push:
   `type(scope): summary`, where `type` is one of `build`, `chore`, `ci`, `docs`,
   `feat`, `fix`, `perf`, `refactor`, `revert`, `style` or `test`. A breaking
   change adds `!` before the colon, as in `feat!: drop Node 20`.
-- A check fails the pull request when the title does not follow this.
+- The title check flags a title that does not follow this; fix it before merging.
 - Link the issue the pull request closes with `Closes #<number>`.
 
 ## Working with an AI agent

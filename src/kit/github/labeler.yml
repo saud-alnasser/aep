@@ -1,9 +1,8 @@
 # Path rules for .github/workflows/labeler.yml: the `area:` family only.
 #
 # Every name here has to match a label that already exists, byte for byte,
-# emoji included. The call behind actions/labeler creates a label that does not
-# exist rather than failing, so a typo does not break the run; it makes a
-# duplicate with a random colour. Check against `gh label list --limit 200`.
+# emoji included. A name that does not exist fails the run, since the job
+# cannot create labels. Check against `gh label list --limit 500`.
 #
 # Never add a `type:`, `size:`, `status:` or `priority:` label here, nor
 # `flag: dependencies`, `flag: release` or `flag: breaking changes`. AEP's label

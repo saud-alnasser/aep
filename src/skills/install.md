@@ -64,8 +64,9 @@ what already exists that it would merge into:
   settings (`[[skills/ci]]`, step 4).
 
 Run what the human chose, in this order: the starting shape, labels,
-repository files, CI/CD, settings last (the ruleset requires a check that has
-run). A piece declined now can be run alone later. Where the label job is
+repository files, CI/CD, settings last. The ruleset waits until the
+integration check has run on the default branch; where the CI files land as a
+pull request, it is applied after that merges. A piece declined now can be run alone later. Where the label job is
 declined, record it in `rules/version-control.md`, starting with this sentence
 exactly, so later runs do not offer it again:
 `The merge-time status job is declined.`

@@ -1093,6 +1093,15 @@ section('upgrade', () => {
   const check = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
   ok(check.code === 0, 'check passes after the upgrade: the 4.x effort is history, retired links warn', check.stdout);
   ok(/warning/i.test(check.stdout) && /policies\/execution/.test(check.stdout), 'links into retired paths are warnings', check.stdout);
+  {
+    // A stopped effort is settled history, like an implemented one: its links stay quiet.
+    const oldSpec = path.join(aep, 'efforts', '12-old-thing', 'spec.md');
+    const before = read(oldSpec);
+    fs.writeFileSync(oldSpec, `${before}\n# Needs you\n\n- stopped: abandoned at the upgrade\n`);
+    const quiet = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+    ok(quiet.code === 0 && !/12-old-thing/.test(quiet.stdout), 'a stopped effort\'s retired links do not warn', quiet.stdout);
+    fs.writeFileSync(oldSpec, before);
+  }
 
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'upgrade');

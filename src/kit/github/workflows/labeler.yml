@@ -36,8 +36,8 @@ jobs:
 
     steps:
       # A label named in .github/labeler.yml that the repository does not
-      # have is created, with a random colour, rather than failing the run.
-      # Create the `area:` labels first and match the names byte for byte.
+      # have fails the run: creating one needs `issues: write`, which this job
+      # does not hold. Create the `area:` labels first, names byte for byte.
       - name: '🧭 label areas'
         uses: actions/labeler@v7
         with:

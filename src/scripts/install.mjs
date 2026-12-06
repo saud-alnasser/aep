@@ -318,7 +318,9 @@ function readAt(repo, relative) {
  * repository that assigns labels from a differently named workflow has the same
  * file to add this job to.
  */
-const ASSIGNS_LABELS = /actions\/labeler|assign-labels|add-labels|--add-label|add_labels|addLabels/;
+// `actions/labeler` is not among them: it writes only the families its own
+// config names, `area:` in the kit, so the job goes beside it in its own file.
+const ASSIGNS_LABELS = /assign-labels|add-labels|--add-label|add_labels|addLabels/;
 
 /**
  * The sentence a repository writes into its own rule when it declines the job,

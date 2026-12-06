@@ -46,6 +46,12 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # One run per pull request at a time, so a quick ready-then-merge cannot
+    # finish out of order. Each run reads the state it labels, so a run that
+    # replaces a queued one still sets the right status.
+    concurrency:
+      group: effort-status-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       pull-requests: write
       issues: write
@@ -72,8 +78,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}
-      ACTION: ${{ github.event.action }}
-      DRAFT: ${{ github.event.pull_request.draft }}
       FORK: ${{ github.event.pull_request.head.repo.fork }}
     steps:
       # `edited` is a change to the title, the body or the base branch, never
@@ -86,13 +90,13 @@ jobs:
             echo "a pull request from a fork gets a read-only token; labels left as they are" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          case "$ACTION" in
-            closed) want="$TERMINAL_LABEL" ;;
-            ready_for_review) want="$IN_REVIEW_LABEL" ;;
-            converted_to_draft) want="$IN_PROGRESS_LABEL" ;;
-            opened | reopened)
-              if [ "$DRAFT" = true ]; then want="$IN_PROGRESS_LABEL"; else want="$IN_REVIEW_LABEL"; fi ;;
-            *) exit 0 ;;
+          # The pull request as it is now, not as the event saw it: a queued
+          # run may stand in for an earlier one.
+          state=$(gh pr view "$NUMBER" --repo "$REPO" --json state,isDraft --jq '"\(.state) \(.isDraft)"')
+          case "$state" in
+            "OPEN true") want="$IN_PROGRESS_LABEL" ;;
+            "OPEN false") want="$IN_REVIEW_LABEL" ;;
+            *) want="$TERMINAL_LABEL" ;;
           esac
 
           # One status at a time: every other `status: ` label comes off.
@@ -108,7 +112,8 @@ jobs:
           move pr "$NUMBER"
           # `closingIssuesReferences` resolves linked issues from the pull
           # request itself; none is an ordinary outcome.
-          for issue in $(gh pr view "$NUMBER" --repo "$REPO" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+          issues=$(gh pr view "$NUMBER" --repo "$REPO" --json closingIssuesReferences --jq '.closingIssuesReferences[].number')
+          for issue in $issues; do
             move issue "$issue"
           done
           echo "status: $want on #$NUMBER and the issues it closes" >> "$GITHUB_STEP_SUMMARY"
@@ -118,12 +123,14 @@ jobs:
         run: |
           set -euo pipefail
           lines=0; deps=false; release=false
+          # Read first, so a failed call stops the step instead of counting 0.
+          files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | "\(.changes)\t\(.filename)"')
           while IFS=$'\t' read -r changes name; do
             [ -n "$name" ] || continue
             if [[ "$name" =~ $LOCKFILES ]]; then deps=true; else lines=$((lines + changes)); fi
             [[ "$name" =~ $MANIFESTS ]] && deps=true
             [[ "$name" =~ $CHANGELOG ]] && release=true
-          done < <(gh api --paginate "repos/$REPO/pulls/$NUMBER/files" --jq '.[] | "\(.changes)\t\(.filename)"')
+          done <<< "$files\"
 
           size=""
           while read -r limit label; do
