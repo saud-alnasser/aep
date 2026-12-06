@@ -1,0 +1,60 @@
+# Contributing to AEP
+
+Thank you for helping. This page covers what you need to check a change and open
+a pull request.
+
+## Prerequisites
+
+- Node.js 24 or later
+- `git`
+
+There is no package manager and no dependency. Every script is plain Node ESM.
+
+## Getting started
+
+```bash
+git clone https://github.com/saud-alnasser/aep.git
+cd aep
+```
+
+## Where a change goes
+
+`src/` is what ships. `.aep/` is this repository's own installation, produced
+from `src/`. Change `src/`, then reinstall: an edit made only under `.aep/` is
+overwritten by the next install.
+
+`specs.md` is the specification. A change that alters behaviour updates it in
+the same pull request.
+
+## Checking a change
+
+Regenerate what is derived from `src/`, then run what CI runs (the last two
+lines) before you push:
+
+```bash
+node src/scripts/manifest.mjs
+node src/scripts/install.mjs --into . --update
+node src/scripts/adapters.mjs
+node .aep/scripts/index.mjs
+node src/scripts/verify.mjs
+node .aep/scripts/aep.mjs check
+```
+
+The suite prints one line per section and exits non-zero on any failure.
+
+## Pull requests
+
+- Branch from `main` and open the pull request against it.
+- Pull requests are squash-merged, so the title becomes the commit on `main`. It
+  follows Conventional Commits: `type(scope): summary`, where `type` is one of
+  `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`,
+  `style` or `test`. A breaking change adds `!` before the colon, as in
+  `feat!: drop Node 20`.
+- The title check flags a title that does not follow this; fix it before
+  merging.
+- Link the issue the pull request closes with `Closes #<number>`.
+
+## Working with an AI agent
+
+Agents start from `AGENTS.md` at the repository root, which says how work is
+done here.

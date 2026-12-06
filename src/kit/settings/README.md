@@ -11,13 +11,15 @@ push, linear history, changes only through a squash-merged pull request whose
 review threads are resolved, and the `integration` check passing against the
 newest commit of the branch.
 
-Fill `{{approvals}}` in a copy outside the repository and pass that copy as
-`--input`; the file is not valid JSON until it is filled.
+Fill `{{approvals}}` and `{{code_owner_review}}` in a copy outside the
+repository and pass that copy as `--input`; the file is not valid JSON until
+both are filled.
 
-- `0` for a solo owner. GitHub never lets an author approve their own pull
-  request, and `require_code_owner_review` still asks for a code owner's
-  approval, so a solo owner merges through the bypass below.
-- `1` or more once there are other maintainers.
+- A solo owner: `0` and `false`. GitHub never lets an author approve their own
+  pull request, so a required code owner review would hold every pull request
+  until the bypass below. The integration check is the gate, and a merge granted
+  to an agent goes through by the normal route, never the bypass.
+- Other maintainers: `1` or more, and `true` where `CODEOWNERS` names them.
 
 The bypass entry is the repository admin role (`actor_id` 5) in
 `pull_request` mode: an admin can merge a pull request the rules would hold,

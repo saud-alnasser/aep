@@ -63,7 +63,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.0.0): checking, regenerating, or installing this repository's own output
+- [[references/build]] (5.1.0): checking, regenerating, releasing, or installing this repository's own output
 - [[references/git]] (2.55.0): running any git operation here — reading state, branching, staging, committing, or working with worktrees
 - [[references/github]] (2.96.0): reading or writing GitHub issues, pull requests, or checks for this repository
 

@@ -26,9 +26,12 @@ survive an upgrade like anyone else's.
 | `src/protocol.md` | the bootstrap, installed as `.aep/protocol.md` |
 | `src/skills/` `src/agents/` `src/templates/` | the protocol-owned payload. The list `src/scripts/contract.mjs` carries is the one that decides |
 | `src/seed/` | repository-owned starting points, installed only where missing |
+| `src/kit/` | files and settings `/aep:ci` and `/aep:repo` offer a repository: workflows, labeler, dependency updates, community files, the default-branch ruleset |
 | `src/scripts/` | the scripts `.aep/` gets, plus install, adapters, manifest, release, and verify |
 | `src/adapters/<runtime>/` | the committed runtime adapters, generated, never hand-edited. A tree is committed only where that directory is itself what a user registers |
 | `specs.md` | the normative specification. It is not shipped |
+| `.github/` | this repository's own checks, pull request template, issue forms and owners. Its workflows are adopted from `src/kit/`, not generated |
+| `.claude-plugin/` | the marketplace that publishes `src/adapters/claude/` as the plugin |
 
 ## Vocabulary
 

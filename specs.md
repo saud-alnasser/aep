@@ -70,11 +70,11 @@ times. Across five other projects, ceremony outweighed small changes, tickets
 were mostly pasted verification output, UI was specified as layouts and then
 redesigned, and tool notes were copied between repositories.
 
-Anthropic's guidance for current models, and practitioners' measured results,
-point the same way: short always-loaded instructions; no emphatic absolutes;
-hard rules in hooks; sub-agents only for large independent or read-only work and
-never to double-check; verification by runnable checks with evidence; one fresh
-reviewer; interview, then build; prune scaffolding as models improve.
+From those runs, AEP takes its principles: short always-loaded instructions;
+no emphatic absolutes; hard rules in hooks; sub-agents only for large
+independent or read-only work and never to double-check; verification by
+runnable checks with evidence; one fresh reviewer; interview, then build; prune
+scaffolding as models improve.
 
 The research and measurements are kept in this repository under
 `.aep/efforts/67-aep-5/evidence/research/`.

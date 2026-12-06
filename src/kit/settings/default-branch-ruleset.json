@@ -23,7 +23,7 @@
 			"type": "pull_request",
 			"parameters": {
 				"required_approving_review_count": {{approvals}},
-				"require_code_owner_review": true,
+				"require_code_owner_review": {{code_owner_review}},
 				"dismiss_stale_reviews_on_push": true,
 				"require_last_push_approval": false,
 				"required_review_thread_resolution": true,

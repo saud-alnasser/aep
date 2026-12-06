@@ -1,0 +1,16 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"description": [
+		"Renovate or Dependabot, never both: two bots open two pull requests for every bump.",
+		"This file does nothing until the Renovate GitHub App is installed on the repository.",
+		"This repository has no package manifest, so only its workflow actions update.",
+		"config:best-practices pins action digests.",
+		":semanticCommitTypeAll(chore) titles every update chore(deps), which passes the title lint and maps to the chore type label."
+	],
+	"extends": [
+		"config:best-practices",
+		"schedule:weekly",
+		"group:allNonMajor",
+		":semanticCommitTypeAll(chore)"
+	]
+}

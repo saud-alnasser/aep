@@ -69,9 +69,9 @@ Repository settings are outward acts on a shared repository. Show the exact
 human agreed to:
 
 - the default-branch ruleset: a pull request, the repository's integration
-  check (`integration` from the kit, or the name of the check job it kept), code
-  owner review (approvals 0 for a solo owner, else 1 or more), resolved
-  threads, squash only, no force push or deletion;
+  check (`integration` from the kit, or the name of the check job it kept),
+  reviews (a solo owner: 0 approvals and no code owner review; else 1 or more,
+  with code owners), resolved threads, squash only, no force push or deletion;
 - the default workflow token read-only, once every workflow declares its own
   `permissions:`;
 - Actions allowed to create pull requests, only with the release piece;
