@@ -1,5 +1,44 @@
 # Changelog
 
+## 5.1.4
+
+### Fixed
+
+- **A merge the human granted goes through without an approval prompt.** The
+  guard used to read a `merge: auto` grant only for `gh pr merge <branch>`. A
+  merge by number, by URL, from the current branch, or through a runtime's
+  merge tool always asked, and T3 Code tells agents to use its
+  `pull_request_merge` tool, so every `merge: auto` effort under T3 stopped on
+  an approve button. The guard now asks the forge's CLI which pull request the
+  merge acts on, however it is named, and reads the grant at that pull
+  request's head commit against its base commit. It still asks for a merge
+  with no grant, `--admin`, an auto-merge, a stack merge, a pull request in
+  another repository or from a fork, a merge chained after other commands,
+  another repository named with `-R` or set through the environment, and a raw
+  API merge, and whenever the forge cannot answer. Run the merge as a command
+  of its own.
+- **No remote is assumed to be called `origin`.** `aep open`, the cleanup
+  after a merge, and the guard discover the remote from the repository. They
+  take the only remote; otherwise the one the default branch or the current
+  branch tracks, `remote.pushDefault` or `checkout.defaultRemote`, `gh`'s
+  chosen base repository, or the only remote with a `HEAD`. In a clone whose
+  remote has another name, the default branch now comes from that remote. The
+  check in `aep open` for a branch someone else already claimed now runs
+  there; before, it was silently skipped. An effort's branch no longer takes
+  the default branch as its upstream, so a plain `git push` cannot land on it.
+  The suite fails if a hard-coded `origin` comes back.
+- **A `gh` or `glab` alias for a merge or a release is asked about.** An
+  alias such as `gh alias set m 'pr merge'` used to pass the guard unseen. It
+  is now read as what it expands to.
+- **An AEP upgrade is an effort.** An upgrade from 5.x is opened, landed and,
+  where the human asked, merged like any other effort, so its merge has a grant
+  to read.
+- **`<aep>` names one folder everywhere.** It is the `src/` folder of AEP's
+  repository, for the plugin's checkout and for a clone alike. Outside Claude
+  Code, the skills pointed at a clone's root, where there is no
+  `scripts/install.mjs`. The suite now checks every `<aep>/…` path the skills
+  name.
+
 ## 5.1.3
 
 ### Fixed

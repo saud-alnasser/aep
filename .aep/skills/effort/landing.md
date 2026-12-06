@@ -34,9 +34,11 @@ gate passes, never past it:
 1. Wait for the required checks:
    `gh pr checks <branch> --required --watch --fail-fast`. A failure is yours:
    fix it, push, and wait again.
-2. Merge by branch name, which is how the guard reads the grant:
-   `gh pr merge <branch> --squash --delete-branch`. Never `--admin`, and never
-   around a rule.
+2. Merge with the runtime's merge tool, or
+   `gh pr merge <branch> --squash --delete-branch` as a command of its own.
+   Either way the guard asks the forge which commits merge and reads the grant
+   there, so push and fetch first. An auto-merge, `--admin`, or a merge chained
+   after other commands is asked of the human; never go around a rule.
 3. If it merged, tidy (below) and report the commit. If it was refused
    because the base moved, go back to step 1. If a rule wants something only a
    person gives (an approval, a resolved thread from someone else), leave it

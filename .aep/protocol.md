@@ -1,5 +1,5 @@
 ---
-version: 5.1.3
+version: 5.1.4
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 

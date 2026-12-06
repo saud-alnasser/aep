@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.3
+**Version:** 5.1.4
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -262,9 +262,11 @@ Launched efforts' sub-issues are assigned, so each reads as claimed.
 Every effort lands the same way (the effort skill's landing page): it merges
 its base in, never rebasing a pushed branch, closes, and is marked ready only
 when the forge finds it mergeable. Under `merge: auto`, the human's grant for
-that effort or its vision, it waits for the required checks and merges itself
-by branch name (`gh pr merge <branch> --squash`), never with `--admin`; a rule
-that wants a person's review leaves it ready for the human.
+that effort or its vision, it waits for the required checks and merges itself,
+with the runtime's merge tool or `gh pr merge <branch> --squash`, never with
+`--admin`; a rule that wants a person's review leaves it ready for the human.
+An AEP upgrade from 5.x is an effort like any other, so a merge the human asks
+for is granted the same way.
 
 `/aep:labels` replaces a tracker's labels with the known set
 (`~/.aep/labels.json`, else `seed/labels.json`): it edits and renames matches so
@@ -384,8 +386,18 @@ seeds no reference files.
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
+No script, skill or reference assumes a remote's name. The **primary remote**
+is discovered, the first that answers: the only remote; the one the default
+branch's likely names (`init.defaultBranch`, `main`, `master`), then the
+current branch, track; `remote.pushDefault`, then `checkout.defaultRemote`; the
+one `gh repo set-default` resolved as the base repository; the only remote with
+a `HEAD`. The **default branch** is the one the primary remote's `HEAD` names,
+else `init.defaultBranch`, `main` or `master`, the first that exists.
+
 **open.** For a new slug: numbers the effort (`--number`, else the next free
-number), creates branch `<number>-<slug>` from the base (the default branch, the
+number), refuses a slug whose branch the primary remote (every remote, where
+none is found) already holds where `tracker:` is on, creates branch
+`<number>-<slug>` with no upstream from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
 in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the
@@ -413,7 +425,7 @@ platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
 runs from the main checkout or from inside the surface. On a merged effort,
 judged against the default branch's remote copy (its upstream, else the same
-branch on `origin`, else on the only remote), fetched first, it tidies:
+branch on the primary remote), fetched first, it tidies:
 removes every worktree left on the effort's local branches, deletes those
 branches, and fast-forwards the local default branch, keeping a worktree with
 uncommitted changes and naming it; it reports `closed: "merged"` with
@@ -491,9 +503,24 @@ The Claude Code adapter ships:
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
-  force-pushing, pushing the base branch, or pushing tags. A
-  `gh pr merge <branch>` stands aside when every effort spec that branch adds
-  says `merge: auto`, read from the branch itself. On write tools it
+  force-pushing, pushing the base branch, or pushing tags. A merge stands
+  aside when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
+  the merge names its pull request, returns one in a repository that is one of
+  the clone's remotes, not from a fork, whose head and base commits are both
+  present locally, and whose head adds or changes effort specs, against that
+  base commit, that all say `merge: auto`. That covers `gh pr merge` and
+  `glab mr merge` by branch, number, URL or none (the current branch), run as
+  a command of their own, and the merge tools of T3 Code (`pull_request_merge`,
+  whose `expectedHeadSha` must be that head) and the GitHub and GitLab MCP
+  servers. It still asks for `--admin` and auto-merge in any form, a stack
+  merge, another repository named anywhere (`-R` before or after `merge`,
+  alone or in a combined shorthand), `GH_REPO`, `GH_HOST`, `GITLAB_REPO`,
+  `GITLAB_HOST`, `GL_HOST`, `GIT_DIR` or `GIT_WORK_TREE` in the command, a
+  merge chained or piped with other commands, a second target, a merge tool
+  input it does not know (T3 Code's `environmentId` included), a forge that
+  cannot answer, and a raw API merge. A `gh` or `glab` alias is read as what
+  it expands to; one with placeholders or a shell is asked when it mentions a
+  merge or a release. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 

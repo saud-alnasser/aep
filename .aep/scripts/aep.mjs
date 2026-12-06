@@ -38,14 +38,16 @@ class Stop extends Error {
   }
 }
 
-function git(cwd, args, { allowFail = false } = {}) {
+function git(cwd, args, { allowFail = false, quiet = false } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      // quiet: a network call that must never stop on a credential prompt or hang.
+      ...(quiet ? { timeout: 20000 } : {}),
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...(quiet ? { GIT_TERMINAL_PROMPT: '0' } : {}) },
     }).replace(/\s+$/, '');
   } catch (error) {
     if (allowFail) return null;
@@ -105,14 +107,49 @@ function dirtyPaths(surface) {
   return paths.sort();
 }
 
+/** The clone's remotes, by name. */
+function remotesOf(repo) {
+  return (git(repo, ['remote'], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+}
+
 /**
- * The default branch efforts start from, or null where none resolves:
- * `origin/HEAD`, then `init.defaultBranch`, `main`, and `master`.
+ * The remote this clone shares work through, discovered and never assumed by
+ * name. The first that answers: the only remote; the one the default branch's
+ * likely names track, then the current branch; `remote.pushDefault`, then
+ * `checkout.defaultRemote`; the one `gh repo set-default` resolved as the base
+ * repository; the only remote with a `HEAD`. Null where none can be told.
+ */
+export function primaryRemote(repo) {
+  const remotes = remotesOf(repo);
+  if (remotes.length <= 1) return remotes[0] ?? null;
+  const config = (key) => {
+    const value = git(repo, ['config', key], { allowFail: true });
+    return value && remotes.includes(value) ? value : null;
+  };
+  const current = git(repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
+  const configured = git(repo, ['config', 'init.defaultBranch'], { allowFail: true });
+  for (const branch of [configured, 'main', 'master', current]) {
+    const tracked = branch && config(`branch.${branch}.remote`);
+    if (tracked) return tracked;
+  }
+  const chosen = config('remote.pushDefault') ?? config('checkout.defaultRemote');
+  if (chosen) return chosen;
+  const resolved = (git(repo, ['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).map((line) => /^remote\.(.+)\.gh-resolved\s+base$/.exec(line)?.[1]).filter((name) => name && remotes.includes(name));
+  if (resolved.length === 1) return resolved[0];
+  const withHead = remotes.filter((name) => git(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${name}/HEAD`], { allowFail: true }) !== null);
+  return withHead.length === 1 ? withHead[0] : null;
+}
+
+/**
+ * The default branch efforts start from, or null where none resolves: the
+ * primary remote's `HEAD`, then `init.defaultBranch`, `main`, and `master`.
  */
 export function resolveBase(repo) {
-  const originHead = git(repo, ['rev-parse', '--abbrev-ref', 'origin/HEAD'], { allowFail: true });
+  const remote = primaryRemote(repo);
+  const head = remote && git(repo, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`], { allowFail: true });
   // Some git versions echo the symref back rather than failing when it is unset.
-  if (originHead && originHead !== 'origin/HEAD') return originHead;
+  if (head && head !== `${remote}/HEAD`) return head;
   const configured = git(repo, ['config', 'init.defaultBranch'], { allowFail: true });
   for (const candidate of [configured, 'main', 'master']) {
     if (candidate && git(repo, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], { allowFail: true }) !== null) {
@@ -122,8 +159,11 @@ export function resolveBase(repo) {
   return null;
 }
 
-function baseName(base) {
-  return base ? base.replace(/^origin\//, '') : null;
+/** A base without its remote's prefix: `upstream/main` is `main`. */
+function baseName(base, repo) {
+  if (!base) return null;
+  const remote = remotesOf(repo).find((name) => base.startsWith(`${name}/`));
+  return remote ? base.slice(remote.length + 1) : base;
 }
 
 // --- where things are -----------------------------------------------------------
@@ -406,7 +446,7 @@ function effortIndex(where) {
   for (const name of named) index.set(name, [{ branch: name, claims: 1 }]);
 
   for (const name of refs) {
-    if (named.has(name) || merged.has(name) || name === base || name === baseName(base)) continue;
+    if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
     const claim = effortsAddedBy(where, base, name);
     for (const effort of claim) {
       if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || mergedInto(where, base, name, effort)) continue;
@@ -521,7 +561,7 @@ function holderOf(where, branch) {
  * effort's surface, so the branch is switched back there, not worked on.
  */
 function heldByMain(where, effort, branch) {
-  return new Stop(`the main checkout has ${branch}, the branch of ${effort}, checked out. The main checkout is never an effort's surface: switch it back to ${baseName(resolveBase(where.repo)) ?? 'the default branch'}, then run this again`, {
+  return new Stop(`the main checkout has ${branch}, the branch of ${effort}, checked out. The main checkout is never an effort's surface: switch it back to ${baseName(resolveBase(where.repo), where.repo) ?? 'the default branch'}, then run this again`, {
     held: where.main,
   });
 }
@@ -752,7 +792,7 @@ function open(root, args) {
   const defaultBase = resolveBase(where.repo);
   const current = git(where.repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
   const stackOn = !onto && settings.stack && current && current !== effort
-    && current !== defaultBase && current !== baseName(defaultBase) ? current : null;
+    && current !== defaultBase && current !== baseName(defaultBase, where.repo) ? current : null;
   if (stackOn) {
     const below = [...index.keys()].find((name) => {
       try {
@@ -766,9 +806,13 @@ function open(root, args) {
   const base = onto ? onto.branch : stackOn ?? defaultBase;
   if (!base) throw new Stop('no base to branch from: no default branch was found');
 
-  if (settings.tracker !== 'none' && !branchExists(where.repo, effort)
-    && git(where.repo, ['ls-remote', '--heads', 'origin', effort], { allowFail: true })) {
-    throw new Stop(`origin already has a branch ${effort}. A claim held elsewhere is not taken: fetch it and run aep open ${effort}`);
+  if (settings.tracker !== 'none' && !branchExists(where.repo, effort)) {
+    // A claim held elsewhere is a branch of that name on the shared remote,
+    // whatever it is called; where none can be told, on any remote.
+    const primary = primaryRemote(where.repo);
+    const holder = (primary ? [primary] : remotesOf(where.repo))
+      .find((name) => git(where.repo, ['ls-remote', '--heads', name, effort], { allowFail: true, quiet: true }));
+    if (holder) throw new Stop(`${holder} already has a branch ${effort}. A claim held elsewhere is not taken: fetch it and run aep open ${effort}`);
   }
 
   // A worktree the runtime supplied is the effort's already, and so is its
@@ -785,7 +829,7 @@ function open(root, args) {
     const leftovers = resuming ? [`${where.aepRel}/efforts/${effort}/`, `${where.aepRel}/index.md`] : [];
     const dirty = dirtyPaths(surface).filter((file) => !leftovers.some((own) => file === own || file.startsWith(own)));
     if (dirty.length > 0) throw new Stop(`this worktree has uncommitted changes: ${dirty.join(', ')}. Commit, move, or discard them, then open again`, { dirty });
-    if (runtime.branch && runtime.branch !== baseName(resolveBase(where.repo))) {
+    if (runtime.branch && runtime.branch !== baseName(resolveBase(where.repo), where.repo)) {
       const carried = onto ? [onto.effort, ...effortsAddedBy(where, resolveBase(where.repo), onto.branch)] : [];
       const foreign = effortsAddedBy(where, resolveBase(where.repo), runtime.branch).filter((name) => !carried.includes(name));
       if (foreign.length > 0) {
@@ -799,7 +843,9 @@ function open(root, args) {
       adopted = true;
     } else {
       if (branchExists(where.repo, effort)) throw new Stop(`a branch named ${effort} already exists and holds no effort. Inspect it, then delete it or pass another --number`);
-      git(surface, ['switch', '--quiet', '-c', effort, base]);
+      // --no-track: a branch started from `<remote>/main` must not take main as
+      // its upstream, or a plain push could land on the base branch.
+      git(surface, ['switch', '--quiet', '--no-track', '-c', effort, base]);
       adopted = true;
     }
   } else {
@@ -821,7 +867,7 @@ function open(root, args) {
       }
       fs.mkdirSync(path.dirname(surface), { recursive: true });
       if (fresh) git(where.main, ['worktree', 'add', '--quiet', surface, effort]);
-      else git(where.main, ['worktree', 'add', '--quiet', '-b', effort, surface, base]);
+      else git(where.main, ['worktree', 'add', '--quiet', '--no-track', '-b', effort, surface, base]);
     }
   }
 
@@ -894,20 +940,19 @@ function behindBase(where, index, fields, surface) {
 /**
  * The default branch at its remote copy where it has one, fetched first, else
  * the local branch; null where no base resolves. The remote copy is the
- * branch's upstream, else the same branch on `origin`, else on the only
- * remote, so a clone whose default branch tracks nothing still sees what
+ * branch's upstream, else the same branch on the primary remote, so a clone
+ * whose default branch tracks nothing, whatever its remote is called, still sees what
  * merged. Offline, the fetch fails quietly and the last fetched copy is the
  * answer.
  */
 function fetchedBase(where) {
   const base = resolveBase(where.repo);
   if (!base) return null;
-  let remote = base.startsWith('origin/') ? base
+  let remote = baseName(base, where.repo) !== base ? base
     : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
   if (!remote) {
-    const remotes = (git(where.repo, ['remote'], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
-    const name = remotes.includes('origin') ? 'origin' : remotes.length === 1 ? remotes[0] : null;
-    if (name) remote = `${name}/${baseName(base)}`;
+    const name = primaryRemote(where.repo);
+    if (name) remote = `${name}/${baseName(base, where.repo)}`;
   }
   if (remote) {
     const slash = remote.indexOf('/');
@@ -928,7 +973,7 @@ function tidyMerged(where, wanted) {
   const upstream = fetchedBase(where);
   if (!upstream) return null;
   const base = resolveBase(where.repo);
-  const local = baseName(base);
+  const local = baseName(base, where.repo);
   const branches = localBranches(where).filter((name) => name !== local && name !== base);
   const effortNames = [...new Set(branches.flatMap((name) => [
     ...(specOn(where, name, name) ? [name] : []),

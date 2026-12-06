@@ -13,17 +13,17 @@ already has `.aep/`, or a 1.x or 2.x layout under `.claude/`, hand over to
 
 ## Finding the distribution
 
-The installer lives in AEP's source, in `src/scripts/install.mjs`. Under Claude
-Code, the source is the `src/` folder of the `aep-marketplace` entry's
-`installLocation` in `~/.claude/plugins/known_marketplaces.json`. Elsewhere, it
-is a clone of the AEP repository. Call that folder `<aep>` below; the
+`<aep>`, here and in every skill, is the `src/` folder of AEP's repository:
+under Claude Code, of the `aep-marketplace` entry's `installLocation` in
+`~/.claude/plugins/known_marketplaces.json`; elsewhere, of a clone. Never the
+repository's root. The installer is `<aep>/scripts/install.mjs`, and the
 repository kit is `<aep>/kit/`.
 
 ## 1. A new repository
 
 In an empty folder, or one with no git: `git init -b main`. Then offer to
 create it on GitHub, asking for the name and visibility, with private as the
-recommendation: `gh repo create <owner>/<name> --private --source . --remote origin`.
+recommendation: `gh repo create <owner>/<name> --private --source .`.
 Creating it is an outward act; push nothing until the human says so.
 
 ## 2. Install AEP

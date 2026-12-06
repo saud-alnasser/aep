@@ -5,21 +5,24 @@ use-when: "a repository already on AEP needs upgrading to the running release, a
 # /aep:manage: everything after install
 
 For a repository with no `.aep/`, use `[[skills/install]]` instead. `<aep>`
-below is AEP's source folder, found as that skill describes.
+below is the `src/` folder of AEP's repository, found as that skill describes.
 
 ## Upgrade
 
 When the plugin or a session notice says the repository declares an older
-release:
+release, upgrade it as one effort (`[[skills/effort]]`), installing into its
+surface:
 
 ```
-node <aep>/scripts/install.mjs --into <repository> --update
+node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It replaces AEP's files and never touches the repository's. From 4.x, follow
-`[[skills/manage/upgrade-4]]`. Then read the changelog's upgrade notes for every
-release in between, apply what they ask of the repository's own files, run
-`aep check`, and commit the upgrade as one change.
+It replaces AEP's files and never touches the repository's. Then read the
+changelog's upgrade notes for every release in between, apply what they ask of
+the repository's own files, run `aep check`, and land it. Where the human asked
+for it merged, its spec says `merge: auto`, the grant the guard reads. From
+4.x, which has no `aep open`, install into the repository itself, follow
+`[[skills/manage/upgrade-4]]`, and commit the upgrade as one change.
 
 A 1.x, 2.x or 3.x layout (protocol files, `policies/` or `decisions/` under
 `.claude/`) upgrades to 4.x first: check out AEP 4.15.0 from its history (the

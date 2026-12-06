@@ -430,6 +430,31 @@ section('links', () => {
     }
   }
   ok(count > 20, `the shipped text links its parts (${count} links)`);
+
+  // `<aep>` is AEP's src/ folder everywhere, so every path under it is one src/ has.
+  let paths = 0;
+  for (const { rel } of shippedMarkdown()) {
+    for (const match of read(path.join(SRC, ...rel.split('/'))).matchAll(/<aep>\/([\w./-]*[\w/])/g)) {
+      paths += 1;
+      ok(fs.existsSync(path.join(SRC, ...match[1].split('/').filter(Boolean))), `${rel}: <aep>/${match[1]} exists under src/`);
+    }
+  }
+  ok(paths >= 6, `the skills name AEP's own files as <aep>/… (${paths} paths)`);
+
+  // No remote is assumed by name: what ships, and this repository's own
+  // references, rules and contexts, discover it. The suite's own fixtures may.
+  const remoteScan = [
+    ...listFiles(SRC).filter((rel) => !/^(adapters\/(opencode|claude\/(skills|agents))\/|scripts\/verify\.mjs$|stamps\.json$)/.test(rel)).map((rel) => path.join(SRC, rel)),
+    ...['references', 'rules', 'contexts'].flatMap((dir) => listFiles(path.join(REPO, '.aep', dir)).map((rel) => path.join(REPO, '.aep', dir, rel))),
+  ];
+  // Remote-shaped uses only, so prose such as cross-origin or location.origin is free.
+  const remoteNamed = /\borigin\/|\bremotes\/origin\b|['"`]origin['"`]|(^|[\s`'"])(push|fetch|pull|ls-remote|set-head|get-url|add|--remote)\s[^\n]*\borigin(\s|$|[`'":])/;
+  const named = remoteScan.flatMap((file) => read(file).split(/\r?\n/).flatMap((line, i) => (remoteNamed.test(line) ? [`${path.relative(REPO, file)}:${i + 1}`] : [])));
+  ok(['git ls-remote --heads origin x', 'origin/HEAD', "remotes.includes('origin')", 'gh repo create a/b --source . --remote origin', 'git push -u origin feature'].every((line) => remoteNamed.test(line))
+    && !['a cross-origin request', 'location.origin', 'the origin of the Work'].some((line) => remoteNamed.test(line)), 'the origin scan sees remote-shaped uses and not prose');
+  ok(remoteScan.length > 60 && named.length === 0, `no shipped file or repository reference names the remote origin (${remoteScan.length} files)`, named);
+  ok(/`<aep>`, here and in every skill, is the `src\/` folder of AEP's repository/.test(read(path.join(SRC, 'skills', 'install.md'))),
+    'install.md defines <aep> as the src/ folder of AEP\'s repository, plugin or clone');
 });
 
 section('budgets', () => {
@@ -895,6 +920,75 @@ section('merged', () => {
   ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? ''), 'a merged effort\'s number is refused', r.out);
 });
 
+section('remotes', async () => {
+  // The remote is discovered from the repository, never assumed by name.
+  const { primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const { defaultBranch } = await load(path.join(SCRIPTS, 'guard.mjs'));
+  const repo = makeRepo('remotes');
+  // Bare remotes whose HEAD names trunk, fetched as a real clone fetches them:
+  // every remote then has a HEAD, as git 2.48 and later make on fetch.
+  const bare = (name) => {
+    const dir = path.join(TMP, `remotes-${name}.git`);
+    git(TMP, 'init', '-q', '--bare', '-b', 'trunk', dir);
+    git(repo, 'remote', 'add', name, dir);
+    git(repo, 'push', '-q', name, 'main:trunk');
+    git(repo, 'fetch', '-q', name);
+    git(repo, 'remote', 'set-head', name, '--auto');
+    return dir;
+  };
+  const both = (label, expected) => eq([primaryRemote(repo), defaultBranch(repo) === 'trunk' || expected === null], [expected, true], `${label}, for aep.mjs and the guard alike`);
+  bare('hub');
+  eq(primaryRemote(repo), 'hub', 'the only remote is the primary one, whatever it is called');
+  git(repo, 'remote', 'remove', 'hub');
+  bare('fork');
+  bare('canon');
+  eq(primaryRemote(repo), null, 'several remotes, each with a HEAD and none tracked, name none');
+  git(repo, 'config', 'remote.pushDefault', 'canon');
+  both('remote.pushDefault names it', 'canon');
+  git(repo, 'config', '--unset', 'remote.pushDefault');
+  git(repo, 'config', 'checkout.defaultRemote', 'fork');
+  both('checkout.defaultRemote names it', 'fork');
+  git(repo, 'config', '--unset', 'checkout.defaultRemote');
+  git(repo, 'config', 'remote.canon.gh-resolved', 'base');
+  both('gh\'s resolved base repository names it', 'canon');
+  git(repo, 'config', '--unset', 'remote.canon.gh-resolved');
+  git(repo, 'remote', 'set-head', 'fork', '--delete');
+  both('the only remote with a HEAD names it', 'canon');
+  git(repo, 'remote', 'set-head', 'fork', '--auto');
+  git(repo, 'switch', '-q', '-c', 'feature', '--track', 'fork/trunk');
+  both('the remote the current branch tracks names it', 'fork');
+  git(repo, 'switch', '-q', 'main');
+  git(repo, 'branch', '-q', '-u', 'canon/trunk', 'main');
+  git(repo, 'switch', '-q', 'feature');
+  both('the remote the default branch tracks comes before the current branch\'s', 'canon');
+  git(repo, 'switch', '-q', 'main');
+  eq([resolveBase(repo), defaultBranch(repo)], ['canon/trunk', 'trunk'], 'the default branch is what the primary remote\'s HEAD names');
+
+  // A claim held on a remote not named origin is still seen.
+  const claimed = installedRepo('remotes-claim');
+  const vc = path.join(claimed, '.aep', 'rules', 'version-control.md');
+  fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github'), 'utf8');
+  git(claimed, 'commit', '-q', '-am', 'tracker on');
+  const hub = path.join(TMP, 'remotes-claim-hub.git');
+  git(TMP, 'init', '-q', '--bare', hub);
+  git(claimed, 'remote', 'add', 'hub', hub);
+  git(claimed, 'push', '-q', 'hub', 'main', 'main:7-held');
+  draft(claimed, 'held');
+  const r = aepIn(claimed)(claimed, 'open', 'held', '--number', '7');
+  ok(r.code === 1 && /^hub already has a branch 7-held/.test(r.out.stop ?? ''), 'open refuses a branch a remote not named origin already holds', r.out);
+
+  // End to end on that remote: the effort starts from its copy of the default
+  // branch, and its branch does not take main as its upstream.
+  git(claimed, 'fetch', '-q', 'hub');
+  git(claimed, 'remote', 'set-head', 'hub', '--auto');
+  git(claimed, 'commit', '-q', '--allow-empty', '-m', 'local only');
+  draft(claimed, 'free');
+  const free = aepIn(claimed)(claimed, 'open', 'free', '--number', '8');
+  ok(free.code === 0 && git(free.out.surface, 'rev-parse', 'HEAD~1') === git(claimed, 'rev-parse', 'hub/main'), 'an effort starts from the discovered remote\'s default branch', free.out);
+  const upstream = spawnSync('git', ['config', 'branch.8-free.merge'], { cwd: claimed, env: ENV, encoding: 'utf8' });
+  ok(free.code === 0 && upstream.status !== 0, 'and its branch has no upstream, so a plain push cannot land on main', upstream.stdout);
+});
+
 section('guard', async () => {
   const { decide, hookOutput, splitCommands } = await load(path.join(SCRIPTS, 'guard.mjs'));
   const home = os.homedir();
@@ -908,13 +1002,123 @@ section('guard', async () => {
   });
   const shell = (command, branch, tool = 'Bash') => decide(tool, { command }, ctx(branch)).decision;
 
-  // A merge the human granted: by branch, of an effort whose spec says merge: auto.
+  // A merge the human granted: the forge names the pull request, and every
+  // effort spec its head commit adds says merge: auto.
   {
-    const granted = { mergeGranted: (branch) => branch === '3-auto' };
-    ok(decide('Bash', { command: 'gh pr merge 3-auto --squash --delete-branch' }, ctx('feature-x', granted)).decision === null, 'a granted merge, named by branch, is not asked');
-    ok(decide('Bash', { command: 'gh pr merge 3-other --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge of a branch with no grant is asked');
-    ok(decide('Bash', { command: 'gh pr merge 12 --squash' }, ctx('feature-x', granted)).decision === 'ask', 'a merge named by number is asked: the grant cannot be read');
-    const { resolveContext } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    const GRANTED = new Set(['aaa1111', 'ccc3333', 'ddd4444']);
+    const PRS = [
+      { n: 12, repo: 'me/repo', branch: '3-auto', head: 'aaa1111' },
+      { n: 13, repo: 'me/repo', branch: '3-other', head: 'bbb2222' },
+      { n: 15, repo: 'me/repo', branch: '3-fork', head: 'ccc3333', cross: true },
+      { n: 12, repo: 'other/repo', branch: '3-auto', head: 'ddd4444' },
+    ];
+    const asked = [];
+    const forgeOn = (current) => ({
+      pullRequest: ({ forge: tool, target, repo }) => {
+        asked.push(tool);
+        const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(target ?? '');
+        const inRepo = url ? url[1] : repo ?? 'me/repo';
+        const pr = PRS.find((p) => p.repo === inRepo && (target === undefined ? p.branch === current
+          : url ? p.n === Number(url[2]) : /^\d+$/.test(target) ? p.n === Number(target) : p.branch === target));
+        return pr ? { head: pr.head, base: 'eee0000', cross: pr.cross === true, url: `https://github.com/${pr.repo}/pull/${pr.n}` } : null;
+      },
+      grantedAt: (head) => GRANTED.has(head),
+      ownRepo: (spec) => /^(https:\/\/github\.com\/)?me\/repo(\/pull\/\d+)?$/i.test(String(spec)),
+      forgeAlias: (cli, alias) => (cli === 'glab' ? { m: 'mr merge' } : { m: 'pr merge', mm: 'pr merge --squash', sm: '!gh pr merge "$1"', co: 'pr checkout', r: 'release create', loop: 'loop' })[alias] ?? null,
+    });
+    const merge = (tool, input, branch = 'feature-x') => decide(tool, input, ctx(branch, forgeOn(branch))).decision;
+    const sh = (command, branch, tool = 'Bash') => merge(tool, { command }, branch);
+    const T3 = 'mcp__t3-code__pull_request_merge';
+    const GH = 'mcp__github__merge_pull_request';
+    const grantCases = [
+      [sh('gh pr merge 12 --squash'), null, 'by number, a granted head'],
+      [sh('gh pr merge "#12" --squash'), null, 'by #number'],
+      [sh('gh pr merge https://github.com/me/repo/pull/12'), null, 'by URL'],
+      [sh('gh pr merge 3-auto --squash --delete-branch'), null, 'by branch'],
+      [sh('gh pr merge 13 --squash'), 'ask', 'by number, a head with no grant'],
+      [sh('gh pr merge 3-other'), 'ask', 'by branch, no grant'],
+      [sh('gh pr merge 14 --squash'), 'ask', 'a pull request the forge cannot name'],
+      [sh('gh pr merge --squash --delete-branch', '3-auto'), null, 'with no argument, on a granted branch'],
+      [sh('gh pr merge --squash', 'feature-x'), 'ask', 'with no argument, on a branch with no pull request'],
+      [sh('gh pr merge --squash', '3-fork'), 'ask', 'with no argument, on a fork\'s pull request checked out'],
+      [sh('gh pr merge 15'), 'ask', 'a fork\'s pull request by number'],
+      [sh('gh pr merge --squash --subject "feat: x y" 3-auto'), null, 'with valued options before the target'],
+      [sh('gh pr merge -m 13', '3-auto'), 'ask', 'gh\'s -m is --merge and takes no value'],
+      [sh('gh pr merge -m 3-auto'), null, 'gh\'s -m before a granted target'],
+      [sh('gh pr merge 12 13'), 'ask', 'two targets'],
+      [sh('gh pr merge 3-auto --admin'), 'ask', '--admin'],
+      [sh('gh pr merge --admin=true 3-auto'), 'ask', '--admin=true'],
+      [sh('gh pr merge --admin=false 3-auto'), null, '--admin=false'],
+      [sh('gh pr merge 12 -R me/repo'), null, '-R naming this repository'],
+      [sh('gh pr merge 12 -R other/repo'), 'ask', '-R naming another repository'],
+      [sh('gh pr -R other/repo merge 12'), 'ask', '-R before merge'],
+      [sh('gh pr merge -Rother/repo 3-auto'), 'ask', '-R glued to its value'],
+      [sh('gh pr merge -R=other/repo 12'), 'ask', '-R= glued to its value'],
+      [sh('gh pr merge 3-auto --repo=other/repo'), 'ask', '--repo='],
+      [sh('GH_REPO=other/repo gh pr merge 12'), 'ask', 'GH_REPO set inline'],
+      [sh('$env:GH_REPO=\'other/repo\'; gh pr merge 12', 'feature-x', 'PowerShell'), 'ask', 'GH_REPO set in PowerShell'],
+      [sh('gh pr merge 12 --squash --delete-branch'), null, 'alone, with the landing page\'s flags'],
+      [sh('cd ../other && gh pr merge 12'), 'ask', 'chained after cd'],
+      [sh('git checkout 3-other; gh pr merge', '3-auto'), 'ask', 'chained after a checkout'],
+      [sh('gh pr edit 12 --base release && gh pr merge 12'), 'ask', 'chained after an edit of the pull request'],
+      [sh('gh pr merge 12 2>&1 | tail -5'), 'ask', 'piped'],
+      [sh('bash -c "cd ../other && gh pr merge 12"'), 'ask', 'chained inside a nested shell'],
+      [sh('GIT_DIR=../other/.git gh pr merge 12'), 'ask', 'GIT_DIR set inline'],
+      [sh('gh pr merge 12 -dRother/repo'), 'ask', '-R inside a combined shorthand'],
+      [sh('gh pr merge 12 --auto'), 'ask', '--auto, merging a later head'],
+      [sh('gh pr merge 12 --auto=false'), null, '--auto=false'],
+      [sh('glab mr merge 12 --when-pipeline-succeeds'), 'ask', 'glab --when-pipeline-succeeds'],
+      [sh('glab mr merge 12 -yRother/repo'), 'ask', 'glab -R inside a combined shorthand'],
+      [sh('glab mr merge 12'), null, 'glab by number'],
+      [sh('gh m 12'), null, 'an alias for pr merge, granted'],
+      [sh('gh m 13'), 'ask', 'an alias for pr merge, no grant'],
+      [sh('gh mm 12 --auto'), 'ask', 'an alias with flags, then --auto'],
+      [sh('gh sm 12'), 'ask', 'a shell alias that merges'],
+      [sh('gh r v1.0.0'), 'ask', 'an alias for release create'],
+      [sh('gh co 12'), null, 'an alias for something else'],
+      [sh('gh dash'), null, 'an extension or unknown command'],
+      [sh('gh loop'), null, 'an alias that names itself ends'],
+      [sh('glab m 13'), 'ask', 'a glab alias for mr merge, no grant'],
+      [sh('glab m 12'), null, 'a glab alias for mr merge, granted'],
+      [sh('glab mr merge -m "a message" 12'), null, 'glab with -m, its message'],
+      [sh('glab mr merge 13'), 'ask', 'glab, no grant'],
+      [sh('glab mr merge', '3-auto'), null, 'glab with no argument, on a granted branch'],
+      [merge(T3, { expectedHeadSha: 'aaa1111' }, '3-auto'), null, 'T3 Code\'s tool, defaulting to a granted branch'],
+      [merge(T3, { expectedHeadSha: 'bbb2222' }, '3-other'), 'ask', 'T3 Code\'s tool, defaulting to a branch with no grant'],
+      [merge(T3, { expectedHeadSha: 'ccc3333' }, '3-fork'), 'ask', 'T3 Code\'s tool on a fork\'s pull request'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12 }), null, 'T3 Code\'s tool by number'],
+      [merge(T3, { expectedHeadSha: 'fff9999', number: 12 }), 'ask', 'T3 Code\'s tool expecting another head'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: true }), 'ask', 'T3 Code\'s tool merging a stack'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, method: 'squash' }), null, 'T3 Code\'s tool with a method'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, auto: true }), 'ask', 'T3 Code\'s tool arming an auto-merge'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, environmentId: 'elsewhere' }), 'ask', 'T3 Code\'s tool in another environment'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, newKey: 1 }), 'ask', 'T3 Code\'s tool with a key the guard does not know'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: 'true' }), 'ask', 'T3 Code\'s tool, stack as a string'],
+      [merge(T3, { expectedHeadSha: 'ddd4444', number: 12, repository: 'other/repo' }), 'ask', 'T3 Code\'s tool on another repository'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', repository: 'me/repo' }, '3-auto'), null, 'T3 Code\'s tool naming this repository'],
+      [merge(GH, { owner: 'me', repo: 'repo', pullNumber: 12 }), null, 'the GitHub MCP tool by number'],
+      [merge(GH, { owner: 'other', repo: 'repo', pullNumber: 12 }), 'ask', 'the GitHub MCP tool on another repository'],
+      [merge(GH, { owner: 'me', repo: 'repo' }, '3-auto'), 'ask', 'the GitHub MCP tool with no number'],
+      [merge('mcp__gitea__merge_pull_request', { owner: 'me', repo: 'repo', index: 12 }, '3-auto'), 'ask', 'a merge tool of a shape the guard does not know'],
+      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 12 }), null, 'the GitLab MCP tool by iid'],
+      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 13 }), 'ask', 'the GitLab MCP tool, no grant'],
+    ];
+    for (const [actual, expected, label] of grantCases) eq(actual, expected, `guard grant: ${label}`);
+    asked.length = 0;
+    merge('Bash', { command: 'glab mr merge 12' });
+    merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 12 });
+    merge('Bash', { command: 'gh pr merge 12' });
+    eq(asked, ['glab', 'glab', 'gh'], 'a GitLab merge is resolved through glab, a GitHub one through gh');
+    ok(/past the repository's rules/.test(decide('Bash', { command: 'gh pr merge 3-auto --admin' }, ctx('feature-x', forgeOn('feature-x'))).reason ?? ''), 'an --admin merge says it bypasses the rules');
+    eq(decide('Bash', { command: 'gh pr merge 12' }, ctx('feature-x', { pullRequest: undefined, grantedAt: () => true, ownRepo: () => true, cwd: path.join(TMP, 'no-such-dir') })).decision, 'ask', 'where the forge cannot be asked, a merge is asked');
+
+    const { resolveContext, repoKey } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    eq([repoKey('git@github.com:Me/Repo.git'), repoKey('https://github.com/me/repo.git/'), repoKey('https://github.com/me/repo/pull/7'),
+      repoKey('https://gitlab.com/g/sub/p/-/merge_requests/3'), repoKey('me/repo'), repoKey('g/sub/p'), repoKey('ghe.example.com/me/repo'), repoKey('repo')],
+    ['github.com/me/repo', 'github.com/me/repo', 'github.com/me/repo', 'gitlab.com/g/sub/p', '/me/repo', '/g/sub/p', 'ghe.example.com/me/repo', null],
+    'repoKey reads scp, https, pull and merge request URLs, owner/name, group paths and host/owner/name');
+
+    // Against a real repository: the grant is read at the head commit.
     const repo = installedRepo('guard-grant');
     const specAt = (branch, mode) => {
       git(repo, 'checkout', '-q', '-b', branch, 'main');
@@ -922,12 +1126,41 @@ section('guard', async () => {
       git(repo, 'add', '-A');
       git(repo, 'commit', '-q', '-m', `docs: ${branch}`);
       git(repo, 'checkout', '-q', 'main');
+      return git(repo, 'rev-parse', branch);
     };
-    specAt('4-auto', 'auto');
-    specAt('5-human', 'human');
-    const real = resolveContext({ cwd: repo, base: 'main' });
-    ok(real.mergeGranted('4-auto') === true, 'the grant is read from the effort spec committed on the branch');
-    ok(real.mergeGranted('5-human') === false && real.mergeGranted('main') === false, 'merge: human, or a branch with no effort, grants nothing');
+    const auto = specAt('4-auto', 'auto');
+    const human = specAt('5-human', 'human');
+    const base = git(repo, 'rev-parse', 'main');
+    const real = resolveContext({ cwd: repo });
+    ok(real.grantedAt(auto, base) === true, 'the grant is read from the effort spec at the head commit, against the base commit');
+    ok(real.grantedAt(human, base) === false && real.grantedAt(base, base) === false, 'merge: human, or a head with no effort, grants nothing');
+    ok(real.grantedAt('0123456789abcdef0123456789abcdef01234567', base) === false && real.grantedAt(auto, '0123456789abcdef0123456789abcdef01234567') === false,
+      'a head or base commit this clone does not have grants nothing');
+    ok(real.grantedAt(auto, 'main') === false, 'a base named by branch, not by commit, grants nothing');
+
+    // A copy of the base that is ahead of the forge's cannot hide a spec.
+    specAt('6-human', 'human');
+    git(repo, 'merge', '-q', '--no-ff', '-m', 'merge 6-human, unpushed', '6-human');
+    const mixed = specAt('7-auto', 'auto');
+    ok(real.grantedAt(mixed, base) === false, 'a head carrying an unmerged merge: human effort grants nothing, whatever a local base holds');
+    ok(real.grantedAt(mixed, git(repo, 'rev-parse', 'main')) === true, 'and the same head against the local copy would have hidden it');
+
+    // A spec under a path git would quote is still read.
+    git(repo, 'checkout', '-q', '-b', '8-quoted', base);
+    write(repo, '.aep/efforts/8-café/spec.md', '---\nstatus: accepted\nmerge: human\n---\n\n# Outcome\n\nx\n');
+    write(repo, '.aep/efforts/8-plain/spec.md', '---\nstatus: accepted\nmerge: auto\n---\n\n# Outcome\n\nx\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'docs: 8');
+    git(repo, 'checkout', '-q', 'main');
+    ok(real.grantedAt(git(repo, 'rev-parse', '8-quoted'), base) === false, 'a merge: human spec under a non-ASCII path is read, and withholds the grant');
+
+    const hub = path.join(TMP, 'guard-grant-hub.git');
+    git(TMP, 'init', '-q', '--bare', hub);
+    git(repo, 'remote', 'add', 'hub', hub);
+    git(repo, 'remote', 'set-url', 'hub', 'git@github.com:Me/Repo.git');
+    const owned = resolveContext({ cwd: repo });
+    ok(owned.ownRepo('me/repo') && owned.ownRepo('https://github.com/me/repo/pull/4') && !owned.ownRepo('me/other') && !owned.ownRepo('gitlab.com/me/repo'),
+      'ownRepo matches any remote of the clone, by owner/name, URL or pull request URL');
   }
   const cases = [
     ['git push', 'feature-x', null, 'a plain push of a feature branch'],
@@ -1015,10 +1248,11 @@ section('guard', async () => {
   write(trunk, 'README.md', '# trunk\n');
   git(trunk, 'add', '-A');
   git(trunk, 'commit', '-q', '-m', 'init');
-  git(trunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
-  git(trunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+  git(trunk, 'remote', 'add', 'upstream', path.join(TMP, 'guard-trunk-upstream.git'));
+  git(trunk, 'update-ref', 'refs/remotes/upstream/trunk', 'HEAD');
+  git(trunk, 'symbolic-ref', 'refs/remotes/upstream/HEAD', 'refs/remotes/upstream/trunk');
   const onTrunk = (command) => decide('Bash', { command }, { cwd: trunk, aepHome, tmp: [tmp] }).decision;
-  eq(onTrunk('git push'), 'ask', 'live: with no base: field, a plain push on the default branch (origin/HEAD) asks');
+  eq(onTrunk('git push'), 'ask', 'live: with no base: field, a plain push on the default branch (the remote\'s HEAD) asks');
   git(trunk, 'switch', '-q', '-c', 'feature-z');
   eq(onTrunk('git push origin trunk'), 'ask', 'live: pushing the default branch by name asks');
   eq(onTrunk('git push -u origin feature-z'), null, 'live: a feature branch push still does not ask');
