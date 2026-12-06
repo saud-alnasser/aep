@@ -2,7 +2,7 @@
 use-when: "reviewing a diff in this repository"
 ---
 
-# Rule — review
+# Review
 
 ## What failure looks like here
 
@@ -22,5 +22,5 @@ use-when: "reviewing a diff in this repository"
 
 ## Also
 
-A word budget or hot-path failure in `aep check` is Important: it means every
+A word budget failure in `aep check` is Important: it means every
 run in every repository pays for the change.

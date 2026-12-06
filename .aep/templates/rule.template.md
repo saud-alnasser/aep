@@ -1,58 +1,28 @@
 ---
-use-when: "adding a rule this repository discovered about how work must be done here"
+use-when: "adding something that must always be done in this repository"
 ---
 
-# Template — rule, this repository's own governance
+# Template: rule
 
-Copy to `.aep/rules/<name>.md`. **Every rule is the repository's** — `rules/`
-holds what this repository decides for itself, and nothing else.
-
-AEP's own governance ships as `[[policies]]`, which are protocol-owned and never
-written or edited in a repository. So this template is the only governance
-template there is: a constraint you need that AEP does not impose is a rule.
-
-**Before writing one, check it is a rule at all:**
-
-| If it is | It belongs in |
-| --- | --- |
-| a requirement on behaviour, decided here | a rule — here |
-| a requirement AEP places on every repository | already a `[[policies]]`; do not restate it |
-| how a tool is operated here | `[[references]]` |
-| what is true about an area | `[[contexts]]` |
-| something about one change | that effort's spec |
+Copy to `.aep/rules/<name>.md`. A rule is this repository's standard. It may
+tighten the protocol, never loosen it. Keep it short and give the reason: an
+agent that knows why applies a rule well at its edges.
 
 ```markdown
 ---
-paths:                                   # omit if it is not path-scoped
+use-when: "<the moment it applies: writing migrations, touching the public API>"
+paths:                                   # optional
   - src/<area>/**
-use-when: "<the trigger that makes this applicable>"
 ---
 
-# Rule — <name>
+# <name>
 
-## <The obligation>
+<The rule, plainly.> <Why it exists: what goes wrong without it.>
 
-State it as a checkable imperative, then give its reason in one line.
-
-Reason: <the failure this prevents>.
+## How to tell it is followed
+<What a reviewer checks, or the command that checks it.>
 ```
 
-## The two things that make a rule work
-
-**`use-when` states a trigger, never a topic.** "Working with database
-migrations" is a trigger. "Database standards" is a topic — it satisfies every
-mechanical check and cannot be selected on, so the rule ends up loaded always or
-never.
-
-**Every norm carries its one-line why.** The reason is a floor, not an opening
-argument: a *defended* rule invites re-evaluation instead of application, and an
-unreasoned one is misapplied at exactly the edges the reason would have caught.
-A rule whose why cannot be stated in one line is not understood well enough to
-write down yet.
-
-## Where it must not go
-
-**A rule may tighten a policy; it may never soften one.** Requiring more than a
-policy does is yours to decide. Requiring less — or contradicting it outright —
-is a **declared deviation**: record what differs, why, and the release it was
-declared under (`[[policies/artifacts]]`). Do not edit the policy.
+A rule a script or hook can enforce should be enforced there too; the text is
+for the judgement the script cannot make. A one-off preference from a review is
+not a rule until the human says it is a standing one.

@@ -1,21 +1,14 @@
 ---
-use-when: "writing or extending a runtime's entrypoint, so it reaches AEP without restating it"
+use-when: "writing or extending a runtime's entrypoint file, so it reaches AEP without restating it"
 ---
 
-# Template — the runtime entrypoint
+# Template: the runtime entrypoint
 
-Every runtime loads one file by name before anything else: `AGENTS.md` for the
-agent-agnostic convention, `CLAUDE.md` for Claude Code, and whatever equivalent
-another runtime defines. **That file's only job is to point at `[[protocol]]`.**
-
-`/install` writes `AGENTS.md` from this shape when the repository has none, and
-leaves an existing one alone — an entrypoint that already exists is the
-repository's, and may be carrying instructions AEP knows nothing about.
-
-## The shape
-
-The entrypoint sits at the repository root, **outside `.aep/`**, so it carries no
-AEP frontmatter — it is the repository's file, not an AEP artifact.
+Every runtime loads one file by name first: `AGENTS.md` by convention,
+`CLAUDE.md` for Claude Code. Its job is to say what the repository is and point
+at `.aep/protocol.md`. The installer writes `AGENTS.md` from this shape when
+there is none, and leaves an existing one alone. It sits at the repository root
+and carries no AEP frontmatter.
 
 ```markdown
 # <repository name>
@@ -24,37 +17,17 @@ AEP frontmatter — it is the repository's file, not an AEP artifact.
 
 ## Start here
 
-Read `.aep/protocol.md`. It is the bootstrap — the primitives, where state
-lives, how to discover what is relevant, the workflow, and the invariants that
-hold on every turn. Everything else loads when its `use-when` fires.
+Read `.aep/protocol.md`: the rules, who decides what, the loop, and where
+things live. Everything else loads when it applies.
 
-## <Anything this repository needs said on every turn>
+## <Anything that must be true on every turn here>
 
-<Optional. Keep it to what genuinely cannot wait for a rule to load.>
+<Optional, and short. Most things belong in a rule that loads when it applies.>
 ```
 
-For a second runtime, the file is one line:
+For a runtime that reads another file, that file is one line pointing at
+`AGENTS.md`.
 
-```markdown
-# <repository name>
-
-Read `AGENTS.md` in this directory. It is the entrypoint, and it is not
-specific to any runtime.
-```
-
-## The one rule
-
-**Point; never restate.** Do not summarise the primitives, the workflow, the
-invariants, or any rule into the entrypoint.
-
-If something must be true on every turn and is not in `[[protocol]]`, that is a
-finding about the protocol, or it is a repository rule with a `use-when`. It is
-not a paragraph in the entrypoint.
-
-## Extending one that already exists
-
-Add the **Start here** section and change nothing else. A repository's existing
-entrypoint predates AEP and its instructions still hold — where one genuinely
-contradicts a protocol rule, that is a declared deviation
-(`[[policies/artifacts]]`), raised with the human rather than resolved by editing
-either file.
+Point; do not restate the protocol here. A summary in an entrypoint is a second
+copy of the rules, and it is the copy that drifts. Extending an existing
+entrypoint means adding the **Start here** section and nothing else.
