@@ -73,6 +73,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/ui.md',
   'skills/handoff.md',
   'skills/install.md',
+  'skills/labels.md',
   'skills/learn.md',
   'skills/learn/product-docs.md',
   'skills/manage.md',
@@ -129,8 +130,8 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The eight skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage'];
+/** The nine skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts'],
@@ -140,6 +141,7 @@ export const SKILL_PAGES = {
   write: [],
   install: [],
   manage: ['upgrade-4'],
+  labels: [],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */

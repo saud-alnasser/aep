@@ -1,5 +1,5 @@
 ---
-use-when: "writing the body of an issue: a roadmap item, or the issue an effort opens for"
+use-when: "writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for"
 ---
 
 # Template: issue body
@@ -15,6 +15,7 @@ An effort always has a pull request. **It has an issue only where:**
 | --- | --- |
 | **the human names one** | the effort is numbered for it, and the pull request closes it |
 | **it is a roadmap item**: an idea, or a Pre-existing review finding, with no branch yet | the issue is all there is. `[[skills/effort]]` reads its body as input when it picks it up, and numbers the effort for it |
+| **it belongs to a vision** | a sub-issue of the vision's parent issue, created with the map; the effort is numbered for it and its pull request closes it |
 
 **Otherwise there is no issue, and the effort is numbered for its pull
 request.** Read the highest issue or pull request number, and pass the next
@@ -64,3 +65,7 @@ priority: <the priority label's value>
   the block out until then.
 - **Never the whole spec.** The spec lives in the repository; the issue says
   what a person needs to decide whether it matters.
+- **A vision's parent issue** uses the same shape: the vision in plain words,
+  `## Done when` from the vision's done-checks, and `vision: .aep/visions/<slug>.md`
+  in the `AEP` block. Its sub-issues are the effort map; do not list them again
+  in the body.

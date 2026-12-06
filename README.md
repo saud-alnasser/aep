@@ -133,6 +133,7 @@ force-pushes, and before a write lands outside the project.
 | `/aep:write` | text people will read |
 | `/aep:install` | join a repository to AEP, once |
 | `/aep:manage` | upgrade, explain, prune, measure |
+| `/aep:labels` | set up the tracker's labels |
 
 ### Measuring
 

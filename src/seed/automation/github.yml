@@ -34,8 +34,8 @@ jobs:
       # The vocabulary is this repository's rather than this job's. Change these
       # two values where the status labels here read differently: another
       # separator, another case, an emoji in front.
-      TERMINAL_LABEL: "status: done"
-      IN_REVIEW_LABEL: "status: in review"
+      TERMINAL_LABEL: "✔️ status: done"
+      IN_REVIEW_LABEL: "👀 status: in review"
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       NUMBER: ${{ github.event.pull_request.number }}

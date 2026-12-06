@@ -1,12 +1,12 @@
 {
   "$comment": [
-    "A starting point, not a description of what this repository already has.",
-    "install offers this set only where the tracker carries nothing but its own",
-    "defaults. A repository with labels of its own keeps them, and AEP maps onto",
-    "what is there rather than adding a second vocabulary beside it.",
-    "Every description states the trigger that puts the label on, because a",
-    "description that restates the name tells a reader nothing they did not have,",
-    "and size: in particular is unusable without its thresholds written down.",
+    "The label set AEP ships, and the one `/aep:manage labels` syncs a tracker to.",
+    "install offers it where the tracker carries nothing but its own defaults; a",
+    "repository with labels of its own keeps them until the human asks to sync.",
+    "Scripts match a label by its `family: value` text, so the leading emoji is",
+    "decoration a repository may change without breaking anything.",
+    "Every description states the trigger that puts the label on, and size: in",
+    "particular is unusable without its thresholds written down.",
     "No label here names AEP. A tracker is read by people who never installed it."
   ],
   "families": {
@@ -14,29 +14,29 @@
       "why": "where the effort stands, projected from spec.md's status: field. Derived: re-synced on every write, and the file wins when they disagree.",
       "labels": [
         {
-          "name": "status: backlog",
-          "color": "e4e669",
-          "description": "Specified but not yet accepted. Set while the spec is still a draft."
-        },
-        {
-          "name": "status: ready",
-          "color": "0e8a16",
-          "description": "Accepted and cut into tickets. Nothing is blocking a start."
-        },
-        {
-          "name": "status: in progress",
+          "name": "🗃️ status: backlog",
           "color": "1d76db",
-          "description": "Work has started. Set when the first ticket is taken."
+          "description": "not ready to be worked on yet; still being defined"
         },
         {
-          "name": "status: in review",
-          "color": "5319e7",
-          "description": "Converge found no gap and the pull request is ready for a human."
-        },
-        {
-          "name": "status: done",
+          "name": "🎯 status: ready",
           "color": "0e8a16",
-          "description": "Merged, or closed without merging. Set on both objects when the pull request closes."
+          "description": "defined, unblocked, and ready to be worked on"
+        },
+        {
+          "name": "🚧 status: in progress",
+          "color": "fbca04",
+          "description": "actively being worked on"
+        },
+        {
+          "name": "👀 status: in review",
+          "color": "d93f0b",
+          "description": "work is complete and waiting on review before merge"
+        },
+        {
+          "name": "✔️ status: done",
+          "color": "006b75",
+          "description": "merged, or completed without a merge"
         }
       ]
     },
@@ -44,29 +44,44 @@
       "why": "what kind of change this is, read from what the spec describes. Derived.",
       "labels": [
         {
-          "name": "type: feature",
-          "color": "a2eeef",
-          "description": "Adds behaviour that did not exist. Use when the spec states a new capability."
+          "name": "✨ type: enhancement",
+          "color": "5319e7",
+          "description": "new behaviour, or a change to existing behaviour that is not a fix"
         },
         {
-          "name": "type: bug",
-          "color": "d73a4a",
-          "description": "Restores behaviour that was specified and is not happening."
+          "name": "🐞 type: bug",
+          "color": "b60205",
+          "description": "existing behaviour is wrong or broken"
         },
         {
-          "name": "type: refactor",
-          "color": "fbca04",
-          "description": "Changes structure with no change in behaviour. Use when no acceptance criterion is about output."
+          "name": "📚 type: documentation",
+          "color": "1d76db",
+          "description": "documentation only, with no change to behaviour"
         },
         {
-          "name": "type: docs",
-          "color": "0075ca",
-          "description": "Changes what is written rather than what runs."
+          "name": "🧪 type: tests",
+          "color": "c2e0c6",
+          "description": "test code or test infrastructure, with no change to production behaviour"
         },
         {
-          "name": "type: chore",
-          "color": "cfd3d7",
-          "description": "Maintenance with no product effect: tooling, configuration, housekeeping."
+          "name": "🏗️ type: build",
+          "color": "afa5bc",
+          "description": "the build, packaging, or release pipeline"
+        },
+        {
+          "name": "🔧 type: tools",
+          "color": "fef2c0",
+          "description": "development tooling and continuous integration"
+        },
+        {
+          "name": "🧹 type: chore",
+          "color": "c5def5",
+          "description": "maintenance with no change to behaviour: dependency bumps, formatting, file moves"
+        },
+        {
+          "name": "❓ type: question",
+          "color": "bfdadc",
+          "description": "a question about the project rather than work to be done"
         }
       ]
     },
@@ -74,29 +89,34 @@
       "why": "how much diff a reviewer is being asked to read, computed from the diff when the pull request goes ready. Derived. The thresholds live in the descriptions, so the label can be recomputed by anyone without a second document.",
       "labels": [
         {
-          "name": "size: xs",
-          "color": "c2e0c6",
-          "description": "Under 10 changed lines."
+          "name": "🦔 size: tiny",
+          "color": "1d76db",
+          "description": "up to 10 changed lines"
         },
         {
-          "name": "size: s",
-          "color": "c2e0c6",
-          "description": "10 to 99 changed lines."
+          "name": "🐇 size: small",
+          "color": "0e8a16",
+          "description": "11 to 100 changed lines"
         },
         {
-          "name": "size: m",
-          "color": "fef2c0",
-          "description": "100 to 499 changed lines."
+          "name": "🐂 size: medium",
+          "color": "fbca04",
+          "description": "101 to 500 changed lines"
         },
         {
-          "name": "size: l",
-          "color": "f9d0c4",
-          "description": "500 to 999 changed lines."
+          "name": "🐘 size: large",
+          "color": "d93f0b",
+          "description": "501 to 1000 changed lines"
         },
         {
-          "name": "size: xl",
-          "color": "e99695",
-          "description": "1000 changed lines or more. Consider whether this is one effort."
+          "name": "🐋 size: x-large",
+          "color": "b60560",
+          "description": "1001 to 5000 changed lines"
+        },
+        {
+          "name": "🦑 size: xx-large",
+          "color": "b60205",
+          "description": "more than 5000 changed lines"
         }
       ]
     },
@@ -104,24 +124,24 @@
       "why": "how soon this matters. Initial: set once when the effort is opened, from the human's answer, and never revised by an agent. A human's change to one is never overwritten.",
       "labels": [
         {
-          "name": "priority: critical",
+          "name": "🌋 priority: critical",
           "color": "b60205",
-          "description": "Work stops elsewhere until this lands."
+          "description": "must be worked on as soon as possible; it blocks other work or users"
         },
         {
-          "name": "priority: high",
-          "color": "d93f0b",
-          "description": "Wanted in the current cycle."
+          "name": "🏔️ priority: high",
+          "color": "ff9f1c",
+          "description": "take this before anything not marked critical"
         },
         {
-          "name": "priority: medium",
-          "color": "fbca04",
-          "description": "Wanted, with no date attached."
+          "name": "🏕 priority: medium",
+          "color": "cfda2c",
+          "description": "wanted, with no deadline; the sooner the better"
         },
         {
-          "name": "priority: low",
-          "color": "0e8a16",
-          "description": "Worth doing when nothing above it is waiting."
+          "name": "🏝 priority: low",
+          "color": "008672",
+          "description": "wanted eventually; nothing depends on it"
         }
       ]
     },
@@ -129,49 +149,74 @@
       "why": "a fact that changes how someone reads the effort. Each is set only where a fact establishes it, and a flag with no fact behind it is not set. The two that invite another person to act, discussion and wontfix, are initial rather than derived.",
       "labels": [
         {
-          "name": "flag: breaking changes",
-          "color": "b60205",
-          "description": "Changes a public contract or data at rest. Set when the trip-wire fires."
+          "name": "💥 flag: breaking changes",
+          "color": "bfd4f2",
+          "description": "changes a public contract or data at rest"
         },
         {
-          "name": "flag: dependencies",
-          "color": "0366d6",
-          "description": "Changes a dependency manifest or a lockfile."
+          "name": "📦 flag: dependencies",
+          "color": "d4c5f9",
+          "description": "changes a dependency manifest or lockfile"
         },
         {
-          "name": "flag: release",
-          "color": "1d76db",
-          "description": "Changes what a release publishes: version, changelog, or packaging."
+          "name": "🚀 flag: release",
+          "color": "5319e7",
+          "description": "updates the changelog and cuts a release"
         },
         {
-          "name": "flag: discussion",
-          "color": "d876e3",
-          "description": "The spec still carries open questions. Set to invite an answer."
+          "name": "💬 flag: discussion",
+          "color": "fbca04",
+          "description": "needs a decision before work can start"
         },
         {
-          "name": "flag: triage",
-          "color": "e4e669",
-          "description": "A fresh draft nobody has judged yet."
-        },
-        {
-          "name": "flag: confirmed",
-          "color": "0e8a16",
-          "description": "Reproduced, or otherwise established as real."
-        },
-        {
-          "name": "flag: unconfirmed",
+          "name": "📝 flag: triage",
           "color": "fef2c0",
-          "description": "Reported and not yet reproduced."
+          "description": "not yet reviewed by a maintainer"
         },
         {
-          "name": "flag: cant reproduce",
-          "color": "cfd3d7",
-          "description": "Attempted and not reproduced. Says what was tried."
+          "name": "🔴 flag: confirmed",
+          "color": "d93f0b",
+          "description": "reproduced, or otherwise verified against the source"
         },
         {
-          "name": "flag: wontfix",
-          "color": "ffffff",
-          "description": "Abandoned deliberately. Set on both objects when an effort is dropped."
+          "name": "❔ flag: unconfirmed",
+          "color": "c2e0c6",
+          "description": "not yet reproduced or verified"
+        },
+        {
+          "name": "🚫 flag: cant reproduce",
+          "color": "e99695",
+          "description": "the described behaviour could not be reproduced"
+        },
+        {
+          "name": "📋 flag: duplicate",
+          "color": "c5def5",
+          "description": "an issue, pull request, or discussion already covers this"
+        },
+        {
+          "name": "🛑 flag: wontfix",
+          "color": "c5def5",
+          "description": "will not be worked on, and the reason is recorded"
+        },
+        {
+          "name": "🌎 flag: translation",
+          "color": "b99976",
+          "description": "translation of documentation"
+        },
+        {
+          "name": "🙋‍♂️ flag: help wanted",
+          "color": "01f3a5",
+          "description": "extra help is welcome on this"
+        },
+        {
+          "name": "🔰 flag: good first issue",
+          "color": "b1e444",
+          "description": "a good place for a newcomer to start"
+        },
+        {
+          "name": "👨‍👦‍👦 flag: free for all",
+          "color": "4a98ed",
+          "description": "take this and open a pull request without asking"
         }
       ]
     }

@@ -17,6 +17,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
 - [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP
+- [[skills/labels]]: a repository's tracker should carry AEP's label set: setting up labels on GitHub or GitLab, or bringing existing labels in line with the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
@@ -38,7 +39,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[templates/agents.template]]: writing or extending a runtime's entrypoint file, so it reaches AEP without restating it
 - [[templates/context.template]]: adding orientation for an area of this repository
-- [[templates/issue.template]]: writing the body of an issue: a roadmap item, or the issue an effort opens for
+- [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
 - [[templates/rule.template]]: adding something that must always be done in this repository

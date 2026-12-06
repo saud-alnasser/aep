@@ -17,15 +17,24 @@ to design split across tickets; 5.0 removes both.
 - **Decision rights.** The human decides vision, users, scope, taste and
   merging; the agent decides architecture, design and UI, structure, tests, and
   whether to use helpers, and records significant choices.
-- **Eight skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
-  `handoff`, `write`, `install`, `manage`. TDD, debugging, prototyping, UI,
-  domain, helpers, conflicts and the tracker are pages inside `effort`.
+- **Nine skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
+  `handoff`, `write`, `install`, `manage`, `labels`. TDD, debugging,
+  prototyping, UI, domain, helpers, conflicts and the tracker are pages inside
+  `effort`.
 - **`/aep:vision`** interviews the human once, writes `visions/<slug>.md`,
   maps the work into efforts, and runs each in its own T3 Code thread or
   headless Claude Code session, starting it with a `/goal` completion condition
   where supported.
 - **`/aep:install` runs once; `/aep:manage` does the rest**: upgrades, help,
   pruning, measuring, and folding runtime memory into `~/.aep/`.
+- **A vision shows in the tracker as one parent issue with a sub-issue per
+  effort**, where the tracker is on and the human allows it. Each pull request
+  closes its own sub-issue; dependencies use the forge's native relations;
+  milestones and project boards are used only where the repository already
+  plans that way. The files stay the plan.
+- **`/aep:labels`** sets a tracker up with the shipped label set, now 37 labels
+  in five families with emoji, renaming near-matches so issues keep them and
+  deleting nothing the human did not name.
 - **`/aep:effort`** replaces specify, plan, tasks and implement. No lanes, no
   ticket files, no plan file, no run log: one `spec.md` with Outcome, Checks,
   Decisions and Needs you.

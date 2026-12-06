@@ -35,7 +35,7 @@ It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
    `opencode`, or `agents`), saying what each writes; files outside `.aep/` are
    the repository's, so ask. Offer none for a runtime whose plugin already
    carries the skills.
-5. Where `tracker:` is on, offer the label set and the merge-time job
+5. Where `tracker:` is on, offer `/aep:labels` and the merge-time job
    (`--automation <forge> --dry-run` shows exactly what it writes). Create
    nothing without a yes. Record a refusal of the merge-time job in
    `rules/version-control.md`, starting with this sentence exactly, so later

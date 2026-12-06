@@ -69,8 +69,8 @@ export const NOTICES = [
   {
     since: '5.0.0',
     check:
-      'AEP 5 replaces the 4.x procedure. Eight skills (vision, effort, review, learn, handoff, ' +
-      'write, install, manage) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
+      'AEP 5 replaces the 4.x procedure. Nine skills (vision, effort, review, learn, handoff, ' +
+      'write, install, manage, labels) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
       'is gone, its rules now in protocol.md. An effort is one spec.md with # Checks and no ' +
       'tickets, plan, log, or lane; efforts already in .aep/efforts/ are kept as they are, as ' +
       'history. aep.mjs keeps status, open, close, and check, and adds usage; start, dispatch, ' +

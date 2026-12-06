@@ -217,6 +217,14 @@ waits without polling, launches efforts as their dependencies close, answers
 what it can, batches what only the human can answer, and reports pull requests
 against the vision's done-checks.
 
+Where `tracker:` is on and the human allowed it, the vision is one parent issue
+and each effort in the map a sub-issue of it, one level deep, created with the
+map. Each pull request closes its own sub-issue; dependencies use the forge's
+native relations; milestones and project boards are used only where the
+repository already plans by them. The files stay canonical. `/aep:labels` sets
+a tracker up with `seed/labels.json`, renaming near-matches and deleting nothing
+the human did not name.
+
 ### 11.2 Effort
 
 One agent carries one effort from request to finished branch. It reads what
@@ -369,8 +377,8 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; eight skills (`vision`, `effort`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`) with their pages; three agents (`reviewer`,
+The payload: `protocol.md`; nine skills (`vision`, `effort`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`, `labels`) with their pages; three agents (`reviewer`,
 `scout`, `builder`); eight templates (`spec`, `vision`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,

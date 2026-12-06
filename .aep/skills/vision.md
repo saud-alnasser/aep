@@ -21,7 +21,8 @@ Then ask about the human's column only, in at most two rounds:
 - **Done**: what must be true, observably, when the vision is met.
 - **Taste**: references, products it should feel like, things to avoid.
 - **Non-negotiables**: stack, constraints, deadlines, what must not change.
-- **Limits**: what is out of scope; what you may push or open as pull requests.
+- **Limits**: what is out of scope; what you may push, open as pull requests,
+  or create in the tracker.
 
 Every question carries your recommended answer, so the human can accept in one
 word. Use the runtime's question tool when it has one. Skip any question the
@@ -48,6 +49,11 @@ dependencies. Write the map into the vision's `# Efforts` table.
 State the map to the human in a few lines and proceed. Do not wait for approval
 unless the human asked to see it first.
 
+Where `tracker:` is on and the human allowed it in the interview, project the
+vision as one parent issue with a sub-issue per effort, per
+`[[skills/effort/tracker]]`. The files stay the plan; the issues are the
+human's window on it.
+
 ## 4. Launch
 
 For each effort whose dependencies are met:
@@ -55,8 +61,8 @@ For each effort whose dependencies are met:
 1. Write its draft spec at `.aep/scratch/<slug>/spec.md`: outcome, constraints,
    checks, out of scope, and `vision: <vision>`. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
-   (add `--on <effort>` to stack on an unmerged dependency). Note `surface` and
-   `branch`.
+   (add `--on <effort>` to stack on an unmerged dependency, and
+   `--number <n> --issue` for its sub-issue). Note `surface` and `branch`.
 3. Start one thread or session for it, in that surface, running `/aep:effort`
    on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
@@ -84,8 +90,8 @@ Keep going until every effort in the map is closed or blocked on the human.
 
 Lead with the result against `# Done when`. Then each effort: its pull request
 or branch, one line of what it delivered, and what needs the human. Then what to
-try first. Set the vision's `status: done` when its done-checks pass, otherwise
-say what remains.
+try first. Set the vision's `status: done` when its done-checks pass, and close
+its parent issue if it has one; otherwise say what remains.
 
 ## The vision is alive
 

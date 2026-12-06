@@ -11,9 +11,31 @@ nothing here runs.
 ## What exists
 
 One pull request per effort, and an issue only where one is wanted: the human
-named one, or it is a roadmap item picked up (`[[templates/issue.template]]`).
-Never one per checklist item or review round. The files win: the tracker shows
-the effort's state and never becomes its record.
+named one, it is a roadmap item picked up, or the effort belongs to a vision
+(`[[templates/issue.template]]`). Never one per checklist item or review round.
+The files win: the tracker shows the effort's state and never becomes its
+record.
+
+## Under a vision
+
+The tracker is the human's window on a vision; the vision file stays the plan.
+
+- **The vision is one parent issue**: its title, the top of the vision file in
+  plain words, and a link to the file. Issue type `Feature` where the repository
+  has issue types.
+- **Each effort in the map is a sub-issue of it**, one level deep, created when
+  the map is written so the parent's progress counts the whole vision
+  (`gh issue create --parent <n> --type <Feature|Bug|Task>`). It starts at
+  `status: backlog`, moves to `status: ready` when its dependencies close, and
+  the effort is numbered for it (`--number <n> --issue`).
+- **Dependencies are native relations** where the forge has them (GitHub's
+  `blocked by`), and `Builds on #<n>` in the body otherwise.
+- **Each pull request closes its own sub-issue**, never the parent. The parent
+  closes when the vision's done-checks pass.
+- **Fit what the repository already uses.** A milestone only where the human
+  gave a date or the repository plans by milestones; a project board only where
+  one is in use. On GitLab, an epic where the plan offers one, otherwise a
+  parent issue with linked child issues.
 
 ## Permission
 
