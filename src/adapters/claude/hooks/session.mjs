@@ -1,24 +1,26 @@
-// Keeps a session and an effort's surface in step, so moving between runtimes
-// needs no command from the developer.
+// Orients a session at its start: which AEP release this repository runs, the
+// board of open efforts and active goals, the human's standing profile, and the
+// user-scope references there are to read.
 //
-//   node session.mjs start   SessionStart: says, as facts, which effort this
-//                            session stands in and its next step, or which
-//                            efforts are open and where
-//   node session.mjs stop    Stop: renews this session's lease on the surface
-//   node session.mjs end     SessionEnd: gives the lease up, so the next
-//                            session takes the effort at once
+//   node session.mjs      SessionStart: reads the event on stdin, prints
+//                         { hookSpecificOutput: { additionalContext } }
 //
-// The hook reads its input on stdin and imports the repository's own installed
-// `aep.mjs`, so the lease and the board have one implementation, the one the
-// repository runs. A repository without AEP, or on a release without these
-// exports, gets silence: a hook that cannot help must not get in the way.
+// The board comes from the repository's own installed `.aep/scripts/aep.mjs`
+// (`boardFor`), so the board has one implementation, the one the repository
+// runs. Outside an AEP repository the hook says nothing, and a repository whose
+// `aep.mjs` lacks `boardFor` still gets the version, profile and references.
+// A hook that cannot help stays out of the way: every failure is silence.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const CONTEXT_LIMIT = 9000;
+// Claude Code caps a hook's additional context at 10,000 characters.
+const CONTEXT_LIMIT = 9500;
+const PROFILE_LIMIT = 3000;
+const BOARD_LIMIT = 4000;
 
 function readInput() {
   try {
@@ -29,8 +31,27 @@ function readInput() {
 }
 
 function topOf(cwd) {
-  const result = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
-  return result.status === 0 ? path.resolve(result.stdout.trim()) : null;
+  try {
+    const result = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
+    return result.status === 0 ? path.resolve(result.stdout.trim()) : null;
+  } catch {
+    return null;
+  }
+}
+
+function read(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function frontmatterField(text, field) {
+  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  if (!block) return null;
+  const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\r\\n#]*?)["']?[ \\t]*(#.*)?$`, 'm').exec(block[1]);
+  return line && line[1] ? line[1] : null;
 }
 
 function same(a, b) {
@@ -38,72 +59,105 @@ function same(a, b) {
   return norm(a) === norm(b);
 }
 
-function describe(effort, repo) {
-  const surface = effort.surface && !path.isAbsolute(effort.surface) ? path.join(repo, effort.surface) : effort.surface;
-  const parts = [`${effort.effort} (${effort.lane}, ${effort.status})`];
-  parts.push(surface ? `surface ${surface}` : 'no surface');
-  if (effort.branch && effort.branch !== effort.effort) parts.push(`branch ${effort.branch}`);
-  if (effort.next) parts.push(`next step: ${effort.next}`);
-  if (effort.tickets?.total) parts.push(`${effort.tickets.resolved}/${effort.tickets.total} tickets resolved`);
-  if (effort.builds_on?.length) parts.push(`builds on ${effort.builds_on.map((need) => `${need.effort} (${need.state})`).join(', ')}`);
-  if (effort.lease) {
-    parts.push(`lease: session ${effort.lease.session}${effort.lease.runtime ? ` in ${effort.lease.runtime}` : ''}, ${effort.lease.state}, active ${effort.lease.active_minutes_ago} minutes ago`);
+/** One line per open effort and active goal, from whatever `boardFor` returns. */
+function boardLines(board, top) {
+  const lines = [];
+  const efforts = Array.isArray(board?.efforts) ? board.efforts : [];
+  const goals = Array.isArray(board?.goals) ? board.goals : [];
+  for (const goal of goals) {
+    if (typeof goal === 'string') {
+      lines.push(`- goal ${goal}`);
+      continue;
+    }
+    const name = goal.goal ?? goal.slug ?? goal.name;
+    if (!name) continue;
+    const parts = [`goal ${name}`];
+    if (goal.title) parts.push(goal.title);
+    if (goal.efforts !== undefined) {
+      const e = goal.efforts;
+      parts.push(typeof e === 'object' && e !== null && 'total' in e ? `${e.done ?? e.closed ?? 0}/${e.total} efforts done` : `efforts: ${Array.isArray(e) ? e.join(', ') : e}`);
+    }
+    lines.push(`- ${parts.join('; ')}`);
   }
-  if (effort.waiting?.length) parts.push(`waiting on the human: ${effort.waiting.join('; ')}`);
-  return { surface, text: parts.join('; ') };
+  for (const effort of efforts) {
+    const name = effort.effort ?? effort.name;
+    if (!name) continue;
+    const parts = [`effort ${name}${effort.status ? ` (${effort.status})` : ''}`];
+    if (effort.branch && effort.branch !== name) parts.push(`branch ${effort.branch}`);
+    const surface = effort.surface && !path.isAbsolute(effort.surface) && board.repo ? path.join(board.repo, effort.surface) : effort.surface;
+    if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
+    const checks = effort.checks;
+    if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
+    if (effort.goal) parts.push(`goal ${effort.goal}`);
+    if (effort.next) parts.push(`next: ${effort.next}`);
+    lines.push(`- ${parts.join('; ')}`);
+  }
+  return lines;
+}
+
+async function board(top) {
+  const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
+  if (!fs.existsSync(script)) return [];
+  try {
+    const aep = await import(pathToFileURL(script).href);
+    if (typeof aep.boardFor !== 'function') return [];
+    return boardLines(await aep.boardFor(top), top);
+  } catch {
+    return [];
+  }
+}
+
+function aepHome() {
+  return process.env.AEP_HOME || path.join(os.homedir(), '.aep');
+}
+
+function profile(home) {
+  const file = path.join(home, 'profile.md');
+  const text = read(file);
+  if (!text?.trim()) return null;
+  const body = text.trim();
+  return body.length > PROFILE_LIMIT ? `${body.slice(0, PROFILE_LIMIT)}\n(cut at ${PROFILE_LIMIT} characters; the rest is in ${file})` : body;
+}
+
+function references(home) {
+  const dir = path.join(home, 'references');
+  let names;
+  try {
+    names = fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort();
+  } catch {
+    return [];
+  }
+  return names.map((name) => {
+    const version = frontmatterField(read(path.join(dir, name)), 'version');
+    return version ? `${name} (version ${version})` : name;
+  });
 }
 
 async function main() {
-  const event = process.argv[2];
   const input = readInput();
-  const cwd = input.cwd || process.cwd();
-  const top = topOf(cwd);
-  if (!top) return;
-  const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
-  if (!fs.existsSync(script)) return;
-  let aep;
-  try {
-    aep = await import(pathToFileURL(script).href);
-  } catch {
-    return;
-  }
-  // The session id the command line uses, so the lease the agent took with
-  // `aep start` is the one renewed and given up here. The input's `session_id`
-  // is the session this event is about, which on `/clear` is the one ending, so
-  // it stands in for Claude Code's own variable; a runtime that started Claude
-  // Code still wins by the order of the runtime table.
-  const env = input.session_id ? { ...process.env, CLAUDE_CODE_SESSION_ID: input.session_id } : process.env;
-  const session = aep.detectRuntime?.(env)?.session ?? input.session_id ?? null;
-  const aepDir = path.join(top, '.aep');
+  const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const top = topOf(cwd) ?? path.resolve(cwd);
+  const protocol = read(path.join(top, '.aep', 'protocol.md'));
+  if (protocol === null) return;
 
-  if (event === 'stop') {
-    aep.renewLease?.(aepDir, session);
-    return;
-  }
-  if (event === 'end') {
-    aep.yieldLease?.(aepDir, session);
-    return;
-  }
-  if (event !== 'start' || typeof aep.boardFor !== 'function') return;
+  const version = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
+  const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
 
-  let board;
-  try {
-    board = aep.boardFor(top);
-  } catch {
-    return;
+  const rows = await board(top);
+  if (rows.length) {
+    let text = rows.join('\n');
+    if (text.length > BOARD_LIMIT) text = `${text.slice(0, BOARD_LIMIT)}\n(cut; node .aep/scripts/aep.mjs status shows the rest)`;
+    sections.push(`Open work:\n${text}`);
   }
-  if (!board?.efforts?.length) return;
-  const rows = board.efforts.map((effort) => describe(effort, board.repo));
-  const here = rows.find((row) => row.surface && same(row.surface, top));
-  const lines = here
-    ? [`AEP: this session stands in the surface of effort ${here.text}.`]
-    : [
-      'AEP: open efforts in this repository:',
-      ...rows.map((row) => `- ${row.text}`),
-      '`aep start <effort>` returns the surface an effort is worked in. Where it reports `move: true`, the work continues in that surface, by the move the runtime\'s reference in .aep/references/ describes.',
-    ];
-  let context = lines.join('\n');
-  if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut; run aep status for the rest)`;
+
+  const home = aepHome();
+  const standing = profile(home);
+  if (standing) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${standing}`);
+  const refs = references(home);
+  if (refs.length) sections.push(`User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`);
+
+  let context = sections.join('\n\n');
+  if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut)`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }));
 }
 

@@ -1,5 +1,72 @@
 # Changelog
 
+## 5.0.0
+
+AEP stands beside the agent instead of scripting it. You give the vision once;
+one agent owns each change, including its design, and works to evidence-backed
+done. Measured on real 4.x runs, most tokens went to sub-agents re-orienting and
+to design split across tickets; 5.0 removes both.
+
+### Changed
+
+- **Six rules, each with its reason, replace the policies.** The repository
+  wins; the human owns merge, push, publish and scope; writes stay in the
+  project and `~/.aep/`; one effort is one branch, worktree, thread and pull
+  request; done is evidence; stop only for scope, a public contract or data at
+  rest, or an irreversible act. `policies/` is gone.
+- **Decision rights.** The human decides vision, users, scope, taste and
+  merging; the agent decides architecture, design and UI, structure, tests, and
+  whether to use helpers, and records significant choices.
+- **Seven skills replace sixteen**: `goal`, `effort`, `review`, `learn`,
+  `handoff`, `write`, `setup`. TDD, debugging, prototyping, UI, domain,
+  helpers, conflicts and the tracker are pages inside `effort`.
+- **`/aep:goal`** interviews the human once, writes `goals/<slug>.md`, maps the
+  work into efforts, and runs each in its own T3 Code thread or headless Claude
+  Code session, starting it with a `/goal` completion condition where supported.
+- **`/aep:effort`** replaces specify, plan, tasks and implement. No lanes, no
+  ticket files, no plan file, no run log: one `spec.md` with Outcome, Checks,
+  Decisions and Needs you.
+- **Helpers are the exception**: a scout, one reviewer, or a builder for an
+  independent slice, at most three, never to double-check. Three agents
+  (`reviewer`, `scout`, `builder`) replace four.
+- **One review**: one fresh reviewer, correctness then standards, severity on
+  every finding, owner validates; a second round only after a non-trivial fix.
+- **UI is an outcome**: the agent designs, commits to a direction, proves it in
+  the running app, and never pins layout numbers in tests.
+- **Version-pinned references**, written when something was learned, with
+  `version:` and `source:`; `aep check` flags drift from the lockfile. No
+  references are seeded.
+- **User-scope home** `~/.aep/` (or `$AEP_HOME`): `profile.md` for the human's
+  standing preferences, and `references/` shared by every project.
+- **Command line**: `status`, `open`, `close`, `check`, and the new `usage`
+  (weighted tokens, active time and sub-agents from Claude Code transcripts).
+  `start`, `dispatch`, `land`, `release`, `yield`, `raise` and `record` are gone,
+  with leases, markers and `position/`. Worktrees sit at
+  `.aep/worktrees/<effort>`.
+- **`close` removes worktrees on Windows paths of any length.**
+- **Hooks**: a PreToolUse guard asks the human before merging, publishing,
+  releasing, force-pushing, pushing the base branch or tags, and before writes
+  outside the project; the session hook shows open efforts and the profile.
+- **`specs.md`** is rewritten at a tenth of its size, and the suite asserts
+  behaviour rather than wording.
+
+### Upgrading
+
+Run `/aep:setup` and ask it to upgrade, or
+`node <aep>/scripts/install.mjs --into <repo> --update`. The installer removes
+4.x's payload and `position/`, deletes references byte-identical to a 4.x seed
+(they were never filled in), keeps every file the repository owns, and reports
+links into retired paths with their successors. Then:
+
+- rewrite the reported links in `rules/`, `contexts/` and `references/`;
+- drop rules that only restated 4.x process (lanes, ticket shapes, two review
+  rounds), or keep them deliberately as this repository's standard;
+- finish a 4.x effort that is mid-run by turning its open criteria into
+  `# Checks` and running `/aep:effort` on it;
+- add `version:` and `source:` to the references you keep;
+- optionally fold runtime memory files into `~/.aep/` with `/aep:setup`.
+
+
 ## 4.15.0
 
 A pull request no longer needs an issue.

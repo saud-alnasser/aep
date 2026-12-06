@@ -1,4 +1,5 @@
 {
+  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project.",
   "hooks": {
     "SessionStart": [
       {
@@ -6,34 +7,38 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check-version.mjs"]
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check-version.mjs"],
+            "timeout": 15
           },
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs", "start"]
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs"],
+            "timeout": 30
           }
         ]
       }
     ],
-    "Stop": [
+    "PreToolUse": [
       {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs", "stop"]
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"],
+            "timeout": 15
           }
         ]
-      }
-    ],
-    "SessionEnd": [
+      },
       {
+        "matcher": "^mcp__.*(merge_pull_request|pull_request_merge|merge_merge_request)$",
         "hooks": [
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs", "end"]
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"],
+            "timeout": 15
           }
         ]
       }
