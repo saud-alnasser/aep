@@ -59,9 +59,26 @@ function frontmatterField(file, field) {
 }
 
 /**
+ * The repository's default branch, found as `aep.mjs` finds the base: the
+ * branch `origin/HEAD` names, then `init.defaultBranch`, `main` and `master`,
+ * the first that exists. Null outside a repository.
+ */
+export function defaultBranch(cwd) {
+  const originHead = git(cwd, ['rev-parse', '--abbrev-ref', 'origin/HEAD']);
+  // Some git versions echo the symref back rather than failing when it is unset.
+  if (originHead && originHead !== 'origin/HEAD') return originHead.replace(/^origin\//, '');
+  const configured = git(cwd, ['config', 'init.defaultBranch']);
+  for (const candidate of [configured, 'main', 'master']) {
+    if (candidate && git(cwd, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`]) !== null) return candidate;
+  }
+  return null;
+}
+
+/**
  * Fills in what `decide` needs from the session's working directory: the
  * project's roots (the toplevel, the main checkout, every worktree), the base
- * branch, the current branch, and a tag lookup. Anything passed in wins, which
+ * branch (`base:` in rules/version-control, else the default branch), the
+ * current branch, and a tag lookup. Anything passed in wins, which
  * is how the suite drives `decide` without a repository.
  */
 export function resolveContext(context = {}) {
@@ -82,7 +99,8 @@ export function resolveContext(context = {}) {
   if (!out.mainRoot) out.mainRoot = out.roots[1] ?? out.roots[0];
   if (out.base === undefined) {
     out.base = frontmatterField(path.join(out.mainRoot, '.aep', 'rules', 'version-control.md'), 'base')
-      ?? frontmatterField(path.join(out.roots[0], '.aep', 'rules', 'version-control.md'), 'base');
+      ?? frontmatterField(path.join(out.roots[0], '.aep', 'rules', 'version-control.md'), 'base')
+      ?? defaultBranch(cwd);
   }
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);

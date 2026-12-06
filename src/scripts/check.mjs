@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isRepositoryNote, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -60,14 +60,21 @@ export function countWords(text) {
   return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
-/** Every agent-facing Markdown file in the tree, as tree-relative POSIX paths. */
+/**
+ * Every agent-facing Markdown file AEP ships in the tree, as tree-relative
+ * POSIX paths. A note the repository wrote beside a skill is the repository's
+ * own text, so AEP's budgets and wording scans do not judge it.
+ */
 export function agentFacing(root) {
   const files = [];
   if (fs.existsSync(path.join(root, 'protocol.md'))) files.push('protocol.md');
   for (const dir of AGENT_FACING) {
     const full = path.join(root, dir);
     if (!fs.existsSync(full)) continue;
-    for (const file of walk(full)) if (file.endsWith('.md')) files.push(toPosix(root, file));
+    for (const file of walk(full)) {
+      const rel = toPosix(root, file);
+      if (rel.endsWith('.md') && !isRepositoryNote(rel)) files.push(rel);
+    }
   }
   return files.sort();
 }

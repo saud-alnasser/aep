@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "The label set AEP ships, and the one `/aep:manage labels` syncs a tracker to.",
+    "The label set AEP ships, and the one `/aep:labels` gives a tracker.",
     "install offers it where the tracker carries nothing but its own defaults; a",
     "repository with labels of its own keeps them until the human asks to sync.",
     "Scripts match a label by its `family: value` text, so the leading emoji is",

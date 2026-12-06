@@ -474,6 +474,26 @@ function unquote(raw) {
   return value;
 }
 
+/**
+ * A value with its trailing YAML comment removed: an unquoted `#` that starts
+ * the value or follows whitespace. A `#` inside quotes, or inside a word as in
+ * `C#`, is part of the value.
+ */
+export function stripComment(raw) {
+  let quote = null;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
+      return raw.slice(0, i);
+    }
+  }
+  return raw;
+}
+
 /** Splits an inline `[a, b, c]` array, tolerating an empty one. */
 function parseInlineArray(raw) {
   const inner = raw.slice(1, -1).trim();
@@ -503,7 +523,7 @@ export function parseFrontmatterBlock(block) {
         errors.push(`line ${i + 1}: list item with no key above it`);
         continue;
       }
-      fields[pendingKey].push(unquote(item[1]));
+      fields[pendingKey].push(unquote(stripComment(item[1])));
       continue;
     }
 
@@ -514,7 +534,7 @@ export function parseFrontmatterBlock(block) {
     }
 
     const key = pair[1];
-    const rest = pair[2].trim();
+    const rest = stripComment(pair[2]).trim();
     if (rest === '') {
       // A key with nothing after it opens a block array. If no items follow it
       // stays an empty array, which the contract checks reject where the field

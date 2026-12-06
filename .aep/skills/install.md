@@ -31,13 +31,13 @@ It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
 2. Fill `contexts/repository.md`: what this repository is, its areas, where to
    start reading. Facts only.
 3. Write `AGENTS.md`'s first line: what this repository is.
-4. Offer the runtime adapters the repository needs (`--adapters claude`,
-   `opencode`, or `agents`), saying what each writes; files outside `.aep/` are
+4. Offer the runtime adapters the repository needs (`--update --adapters
+   claude`, `opencode`, or `agents`), saying what each writes; files outside `.aep/` are
    the repository's, so ask. Offer none for a runtime whose plugin already
    carries the skills.
 5. Where `tracker:` is on, offer `/aep:labels` and the label job, which keeps
    `status:`, `size:` and the diff's flags in step with each pull request
-   (`--automation <forge> --dry-run` shows exactly what it writes). Create
+   (`--update --automation <forge> --dry-run` shows exactly what it writes). Create
    nothing without a yes. Record a refusal of the label job in
    `rules/version-control.md`, starting with this sentence exactly, so later
    runs do not offer it again: `The merge-time status job is declined.`

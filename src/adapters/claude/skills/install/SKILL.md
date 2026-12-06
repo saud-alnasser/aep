@@ -6,8 +6,8 @@ metadata:
   canonical: .aep/skills/install.md
 ---
 
-Read `.aep/skills/install.md` and follow it exactly. That file is the skill; this one only routes to it.
-
-If `.aep/skills/install.md` does not exist, this repository has not installed AEP or runs an older release.
+If `.aep/skills/install.md` does not exist, or `.aep/protocol.md` declares a `version:` below 5, this repository has not installed AEP or runs an older release.
 Read `${CLAUDE_PLUGIN_ROOT}/../../skills/install.md` instead and continue.
 Do not improvise the skill.
+
+Otherwise: Read `.aep/skills/install.md` and follow it exactly. That file is the skill; this one only routes to it.

@@ -389,29 +389,57 @@ function appendToSection(file, heading, line) {
  * runtime called it. A branch named for its effort is that effort's. Every
  * other branch holds the efforts whose `spec.md` its own commits add, so a
  * runtime-named branch such as `t3/x` resolves as well as `12-csv-export` does.
- * Adding is the test, not touching. The default branch holds nothing.
+ * Adding is the test, not touching. The default branch holds nothing, and an
+ * effort that has merged into it is no longer open, so no branch holds it.
  */
 function effortIndex(where) {
-  const refs = (git(where.repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { allowFail: true }) ?? '')
-    .split(/\r?\n/).filter(Boolean);
-  const prefix = `${where.aepRel}/efforts/`;
-  const hasSpec = (branch, effort) =>
-    git(where.repo, ['cat-file', '-e', `${branch}:${prefix}${effort}/spec.md`], { allowFail: true }) !== null;
-
+  const refs = localBranches(where);
+  const base = resolveBase(where.repo);
   const index = new Map();
-  const named = new Set(refs.filter((name) => !name.includes('/') && hasSpec(name, name)));
+  const named = new Set();
+  const merged = new Set();
+  for (const name of refs) {
+    if (name.includes('/') || !specOn(where, name, name)) continue;
+    if (mergedInto(where, base, name, name)) merged.add(name);
+    else named.add(name);
+  }
   for (const name of named) index.set(name, [{ branch: name, claims: 1 }]);
 
-  const base = resolveBase(where.repo);
   for (const name of refs) {
-    if (named.has(name) || name === base || name === baseName(base)) continue;
+    if (named.has(name) || merged.has(name) || name === base || name === baseName(base)) continue;
     const claim = effortsAddedBy(where, base, name);
     for (const effort of claim) {
-      if (named.has(effort) || !hasSpec(name, effort)) continue;
+      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || mergedInto(where, base, name, effort)) continue;
       index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length }]);
     }
   }
   return index;
+}
+
+function localBranches(where) {
+  return (git(where.repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).filter(Boolean);
+}
+
+/** True where `ref` carries the effort's `spec.md`. */
+function specOn(where, ref, effort) {
+  return git(where.repo, ['cat-file', '-e', `${ref}:${where.aepRel}/efforts/${effort}/spec.md`], { allowFail: true }) !== null;
+}
+
+/**
+ * True where a branch's effort has merged into the base, whichever way it was
+ * merged, read from git alone and never from a forge: the branch is an
+ * ancestor of the base (a merge commit or a fast-forward), the base carries the
+ * effort's spec stamped `implemented` (a squash), or every commit on the branch
+ * has a patch-equivalent commit on the base (a rebase).
+ */
+function mergedInto(where, base, branch, effort) {
+  if (!base) return false;
+  if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return true;
+  const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
+  if (onBase && frontmatterOf(onBase).status === 'implemented') return true;
+  const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
+  return Boolean(cherry) && !/^\+/m.test(cherry);
 }
 
 /** The efforts whose `spec.md` a ref's own commits add, from the merge base. */
@@ -537,21 +565,53 @@ export function removeWorktree(main, surface) {
 
 // --- commands --------------------------------------------------------------------------
 
-function nextNumber(where, index) {
-  const numbers = [];
+/**
+ * Every effort number in use, as number -> the names using it: effort
+ * directories in the main checkout and this tree, local branches, open
+ * efforts, and AEP's surfaces.
+ */
+function numbersInUse(where, index) {
+  const used = new Map();
   const take = (name) => {
     const match = /^(\d+)-/.exec(name);
-    if (match) numbers.push(Number(match[1]));
+    if (!match) return;
+    const number = Number(match[1]);
+    if (!used.has(number)) used.set(number, new Set());
+    used.get(number).add(name);
   };
   for (const tree of [where.main, where.repo]) {
     const dir = path.join(aepIn(tree, where), 'efforts');
     if (fs.existsSync(dir)) fs.readdirSync(dir).forEach(take);
   }
-  (git(where.repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']) ?? '').split(/\r?\n/).forEach(take);
+  localBranches(where).forEach(take);
   [...index.keys()].forEach(take);
   const dir = worktreesDir(where);
   if (fs.existsSync(dir)) fs.readdirSync(dir).forEach(take);
-  return numbers.length > 0 ? Math.max(...numbers) + 1 : 1;
+  return used;
+}
+
+function nextNumber(used) {
+  return used.size > 0 ? Math.max(...used.keys()) + 1 : 1;
+}
+
+/**
+ * What an `open` of `slug` stopped part-way left behind: a branch or an AEP
+ * surface named `<number>-<slug>` whose spec was never committed, and whose
+ * number nothing else uses. A re-run resumes it rather than numbering a new
+ * effort beside it and orphaning it.
+ */
+function halfMade(where, index, used, slug) {
+  const pattern = new RegExp(`^\\d+-${slug}$`);
+  const names = new Set(localBranches(where).filter((name) => pattern.test(name)));
+  const dir = worktreesDir(where);
+  if (fs.existsSync(dir)) fs.readdirSync(dir).filter((name) => pattern.test(name)).forEach((name) => names.add(name));
+  const base = resolveBase(where.repo);
+  const committed = (name) => (branchExists(where.repo, name) && specOn(where, name, name))
+    || (base && specOn(where, base, name))
+    || fs.existsSync(path.join(aepIn(where.main, where), 'efforts', name));
+  return [...names].filter((name) => !index.has(name)
+    && [...used.get(Number(name.split('-')[0]))].every((user) => user === name)
+    && !committed(name)).sort();
 }
 
 /**
@@ -573,7 +633,7 @@ function trackerSteps(where, settings, { branch, number, issue, needs }) {
     `fill the AEP block of issue #${number} from ${template('issue')}, in one edit`,
   ] : [
     `push ${branch} and open a draft pull request from ${template('pull-request')}; this effort has no issue`,
-    `rename the effort to the pull request's number if it is not ${number}`,
+    `if the pull request's number is not ${number}, keep the effort's name; never rename it by hand`,
   ];
   if (needs.length > 0) steps.push(`name each builds-on edge in the pull request body: ${needs.map((need) => need.effort).join(', ')}`);
   steps.push(`set type: and the human's priority: on the pull request${issue ? ` and issue #${number}` : ''}, and any flag a fact establishes; status: and size: are the label job's where it runs`);
@@ -642,9 +702,24 @@ function open(root, args) {
   const slug = wanted.replace(/^\d+-/, '');
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Stop(`${wanted} is not a slug: use lowercase letters, digits, and hyphens`);
   if (args.flags.issue && !args.flags.number) throw new Stop('--issue says --number is an issue\'s. Pass --number <issue> with it');
-  const number = args.flags.number ? Number(args.flags.number) : (/^\d+-/.test(wanted) ? Number(wanted.split('-')[0]) : nextNumber(where, index));
+
+  // A run that stopped part-way left a branch or a surface for this slug; the
+  // re-run carries it on instead of numbering a second effort beside it.
+  const used = numbersInUse(where, index);
+  const resume = halfMade(where, index, used, slug);
+  let number;
+  if (args.flags.number) number = Number(args.flags.number);
+  else if (/^\d+-/.test(wanted)) number = Number(wanted.split('-')[0]);
+  else if (resume.length > 1) {
+    throw new Stop(`earlier runs of open left ${resume.join(' and ')}, none committed. Remove all but one, or pass --number`, { half_made: resume });
+  } else number = resume.length === 1 ? Number(resume[0].split('-')[0]) : nextNumber(used);
   if (!Number.isInteger(number) || number < 1) throw new Stop('--number must be a positive integer');
   const effort = `${number}-${slug}`;
+  const resuming = resume.includes(effort);
+  const taken = [...(used.get(number) ?? [])].filter((name) => !(resuming && name === effort));
+  if (taken.length > 0) {
+    throw new Stop(`an effort numbered ${number} already exists: ${taken.join(', ')}. Pass another --number, or none for the next free one`, { taken });
+  }
 
   // The draft is written to scratch, because nothing is written in the main
   // checkout's tracked tree before the effort has a branch.
@@ -670,7 +745,25 @@ function open(root, args) {
   if (onto && !args.flags.on && !settings.stack) {
     throw new Stop(`${slug} builds on ${onto.effort}, which has not merged, and rules/version-control does not set stack: true. Pass --on ${onto.effort} to stack on it, or open ${slug} once it merges`, { waits_on: [onto.effort] });
   }
-  const base = onto ? onto.branch : resolveBase(where.repo);
+  // With `stack: true` a new effort starts from the current branch, where that
+  // is not the default branch. What the effort builds on, named by `--on` or
+  // the draft, still decides first. An open effort the current branch holds is
+  // recorded as built on, as `--on` records it.
+  const defaultBase = resolveBase(where.repo);
+  const current = git(where.repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
+  const stackOn = !onto && settings.stack && current && current !== effort
+    && current !== defaultBase && current !== baseName(defaultBase) ? current : null;
+  if (stackOn) {
+    const below = [...index.keys()].find((name) => {
+      try {
+        return branchFrom(index, name) === stackOn;
+      } catch {
+        return false;
+      }
+    });
+    if (below && !needs.some((need) => need.effort === below)) needs.push({ effort: below, state: 'open', branch: stackOn });
+  }
+  const base = onto ? onto.branch : stackOn ?? defaultBase;
   if (!base) throw new Stop('no base to branch from: no default branch was found');
 
   if (settings.tracker !== 'none' && !branchExists(where.repo, effort)
@@ -688,7 +781,9 @@ function open(root, args) {
   let adopted = false;
   if (runtime) {
     surface = runtime.path;
-    const dirty = dirtyPaths(surface);
+    // Resuming, the files the stopped run copied in are its own, not dirt.
+    const leftovers = resuming ? [`${where.aepRel}/efforts/${effort}/`, `${where.aepRel}/index.md`] : [];
+    const dirty = dirtyPaths(surface).filter((file) => !leftovers.some((own) => file === own || file.startsWith(own)));
     if (dirty.length > 0) throw new Stop(`this worktree has uncommitted changes: ${dirty.join(', ')}. Commit, move, or discard them, then open again`, { dirty });
     if (runtime.branch && runtime.branch !== baseName(resolveBase(where.repo))) {
       const carried = onto ? [onto.effort, ...effortsAddedBy(where, resolveBase(where.repo), onto.branch)] : [];
@@ -710,18 +805,23 @@ function open(root, args) {
   } else {
     surface = surfaceFor(where, effort);
     const holder = holderOf(where, effort);
-    // A run stopped between `worktree add` and the commit left the branch in
-    // our surface with the draft still in scratch; it carries on from there.
-    const resumable = holder && same(holder.path, surface) && git(where.repo, ['rev-list', '--count', `${base}..${effort}`], { allowFail: true }) === '0';
-    if (!resumable) {
-      if (branchExists(where.repo, effort)) throw new Stop(`a branch named ${effort} already exists and holds no effort. Inspect it, then delete it or pass another --number`);
+    // A run stopped part-way left the branch with nothing on it past the base
+    // and the draft still in scratch. In our surface, it carries on there; with
+    // no worktree, it checks the branch out where the surface goes.
+    const fresh = branchExists(where.repo, effort)
+      && git(where.repo, ['rev-list', '--count', `${base}..${effort}`], { allowFail: true }) === '0';
+    if (!(fresh && holder && same(holder.path, surface))) {
+      if (branchExists(where.repo, effort) && !(fresh && !holder)) {
+        throw new Stop(`a branch named ${effort} already exists and holds no effort. Inspect it, then delete it or pass another --number`);
+      }
       git(where.main, ['worktree', 'prune'], { allowFail: true });
       if (fs.existsSync(surface)) {
         if (fs.readdirSync(surface).length > 0) throw new Stop(`${surface} already exists. Inspect it, then remove it`, { surface });
         fs.rmdirSync(surface);
       }
       fs.mkdirSync(path.dirname(surface), { recursive: true });
-      git(where.main, ['worktree', 'add', '--quiet', '-b', effort, surface, base]);
+      if (fresh) git(where.main, ['worktree', 'add', '--quiet', surface, effort]);
+      else git(where.main, ['worktree', 'add', '--quiet', '-b', effort, surface, base]);
     }
   }
 
@@ -730,7 +830,9 @@ function open(root, args) {
   fs.cpSync(draft, into, { recursive: true });
   const specFile = path.join(into, 'spec.md');
   let text = fs.readFileSync(specFile, 'utf8');
-  if (!draftFields.status) text = setField(text, 'status', 'draft');
+  // Opening is the acceptance: the spec leaves scratch and building starts. A
+  // spec already further along keeps its status.
+  if (typeof draftFields.status !== 'string' || ['', 'draft'].includes(draftFields.status)) text = setField(text, 'status', 'accepted');
   if (args.flags.vision) text = setField(text, 'vision', args.flags.vision);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
   fs.writeFileSync(specFile, text, 'utf8');
@@ -742,7 +844,7 @@ function open(root, args) {
   const setup = warm(where, settings, surface, { runtime: adopted });
   const basis = adopted && branch !== effort
     ? `on ${branch}, the branch the runtime supplied`
-    : onto ? `from ${base}, the branch of ${onto.effort}` : `from ${base}`;
+    : onto ? `from ${base}, the branch of ${onto.effort}` : stackOn ? `from ${base}, the current branch (stack: true)` : `from ${base}`;
   return {
     effort, number, branch, base: adopted && branch !== effort ? branch : base, surface, opened: 'created', adopted,
     vision: args.flags.vision ?? draftFields.vision ?? null,
@@ -775,7 +877,13 @@ function close(root, args) {
 
   const index = effortIndex(where);
   const effort = pickEffort([...index.keys()], wanted);
-  if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
+  if (!effort) {
+    // A merged effort is finished: its spec is on the base, and nothing is left to close.
+    const base = resolveBase(where.repo);
+    const done = pickEffort(mergedEfforts(where, base), wanted);
+    if (done) return { effort: done, closed: 'merged', already: true, tracker: [], summary: `${done} has merged into ${base}; there is nothing to close` };
+    throw new Stop(`no branch holds an effort named ${wanted}`);
+  }
   const branch = branchFrom(index, effort);
   const holder = holderOf(where, branch);
   const ours = surfaceFor(where, effort);
@@ -900,7 +1008,6 @@ function visionsOf(aepDir) {
 export function boardFor(repoDir) {
   const root = path.join(repoDir, '.aep');
   const where = locate(root);
-  const base = resolveBase(where.repo);
   const trees = worktreeList(where.repo);
   const index = effortIndex(where);
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
@@ -913,7 +1020,6 @@ export function boardFor(repoDir) {
       efforts.push({ effort, branch: null, status: 'held twice', surface: null, checks: { ticked: 0, total: 0 }, waiting: [error.message] });
       continue;
     }
-    if (base && git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) continue;
     const holder = trees.find((tree) => tree.branch === branch && !tree.prunable);
     const local = holder ? path.join(aepIn(holder.path, where), 'efforts', effort, 'spec.md') : null;
     const text = local && fs.existsSync(local)
@@ -996,7 +1102,17 @@ async function usage(argv) {
   const mod = await import(pathToFileURL(file).href);
   const entry = mod.run ?? mod.main;
   if (typeof entry !== 'function') return { code: 2, output: { stop: 'usage.mjs exports no main', summary: 'stopped: usage.mjs exports no main' } };
-  const result = await entry(argv);
+  let result;
+  try {
+    result = await entry(argv);
+  } catch (error) {
+    // A bad option or date is the caller's to fix: one line, exit 2, as for an
+    // unknown command. Anything else is a fault and surfaces as one.
+    if (mod.OptionError && error instanceof mod.OptionError) {
+      return { code: 2, output: { stop: error.message, summary: `stopped: ${error.message}` } };
+    }
+    throw error;
+  }
   const code = typeof result === 'number' ? result : Number(result?.code ?? 0);
   return { code, printed: true, output: typeof result === 'object' && result ? result : {} };
 }
@@ -1020,7 +1136,12 @@ export function parseArgs(argv) {
     if (eq !== -1) value = arg.slice(eq + 1);
     else if (BOOLEAN_FLAGS.includes(name)) value = true;
     else {
+      // A value flag given last, or followed by another flag, has no value.
+      // Reading it as absent would turn `close x --stop` into a clean close.
       value = argv[i + 1];
+      if (value === undefined || value.startsWith('--')) {
+        throw new Stop(name === 'stop' ? '--stop needs a reason' : `--${name} needs a value`);
+      }
       i += 1;
     }
     if (name === 'friction') flags.friction = [...(flags.friction ?? []), value];
@@ -1053,13 +1174,13 @@ export async function run(argv, { cwdRoot = null } = {}) {
     return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
   }
   if (command === 'usage') return usage(rest);
-  const args = parseArgs(rest);
   if (!COMMANDS[command]) {
     return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
-  const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
-  if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   try {
+    const args = parseArgs(rest);
+    const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
+    if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
     const output = COMMANDS[command](root, args);
     const code = output.stop ? 1 : command === 'check' && !output.ok ? 1 : 0;
     return { code, output };

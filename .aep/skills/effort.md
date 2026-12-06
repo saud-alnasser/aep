@@ -11,8 +11,10 @@ it something you would be proud to hand over.
 ## 1. Understand
 
 Read `index.md`, the rules, contexts and references that apply, and the code you
-will change. If the effort comes from a vision, read `visions/<slug>.md`; its
-vision, taste and non-negotiables bind you. Read the human's profile if the
+will change. If the effort comes from a vision, read its vision file: the launch
+gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
+checkout (`repo` in `aep status`). Its vision, taste and non-negotiables bind
+you. Read the human's profile if the
 session did not already show it.
 
 Questions belong up front, and only about the human's column (vision, users,

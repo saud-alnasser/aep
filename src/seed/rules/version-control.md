@@ -9,6 +9,9 @@ setup: ""
 runtime-setup: auto
 # true where changes are stacked: a new effort branches from the current branch.
 stack: false
+# The branch merges land on. Empty: the remote's default branch, then main or
+# master. The guard asks before any push to it.
+base: ""
 ---
 
 # Version control

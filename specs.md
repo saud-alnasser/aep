@@ -323,10 +323,10 @@ seeds no reference files.
 
 | Command | Behaviour |
 | --- | --- |
-| `status [--json]` | the active visions and open efforts, each with branch, surface and checks ticked |
+| `status [--json] [--repos <dir>]` | the active visions and open efforts, each with branch, surface and checks ticked; `--repos` boards every repository under a folder |
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
-| `check [--root <tree>]` | validates the tree |
+| `check [--root <tree>] [--json]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -334,13 +334,19 @@ seeds no reference files.
 number), creates branch `<number>-<slug>` from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
-in, commits once, runs `setup:` from `rules/version-control.md`, and lists the
+in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the
 tracker steps where `tracker:` is on. Run inside a runtime-supplied worktree
 whose branch holds no effort, it adopts that worktree and branch instead. For an
 existing effort: re-enters its worktree, wherever it is checked out, or
 recreates the worktree from the branch. It prints `effort`, `branch`, `base`,
-`surface` (absolute), `opened` (`created`, `reentered`, `recreated`, or
-`adopted`) and `tracker`. It refuses a dirty surface or another effort's
+`surface` (absolute), `opened` (`created`, `reentered` or `recreated`),
+`adopted` (whether the runtime owns the worktree) and `tracker`. A re-run after
+an interrupted open resumes that effort rather than numbering a new one; a
+number already in use, merged efforts included, is refused. Stacking on the
+current branch records that effort in `builds-on:`. An effort counts as merged
+when its branch is an ancestor of the base, the base carries its spec stamped
+`implemented` (a squash merge), or `git cherry` finds every commit on the base
+(a rebase merge); merged efforts leave the board and are never re-entered. It refuses a dirty surface or another effort's
 branch.
 
 **close.** Refuses while a check is unticked, unless `--stop`. Stamps
@@ -349,7 +355,8 @@ regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, keeping the branch. Removal survives paths longer than the
 platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
-runs from the main checkout or from inside the surface.
+runs from the main checkout or from inside the surface. On a merged effort it
+reports `closed: "merged"` and changes nothing.
 
 **check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
 version drift, links into retired paths (warnings), and word budgets for
@@ -362,9 +369,9 @@ deduplicated by message id), active time (gaps under 10 minutes), sub-agents and
 their types, the orchestrator's share, and the branch. Files are streamed.
 
 Other scripts: `index.mjs` regenerates `index.md`; `install.mjs` installs and
-upgrades; `validate.mjs` is the check's validator; `reconcile.mjs` brings
-tracker labels in line with effort files; `usage.mjs` and `guard.mjs` back
-`usage` and the hooks.
+upgrades; `validate.mjs` is the check's validator; `reconcile.mjs` reports
+tracker labels that drifted from the effort files, given the tracker's JSON with
+`--observed`; `usage.mjs` and `guard.mjs` back `usage` and the hooks.
 
 ## 14. Index
 

@@ -17,7 +17,8 @@ shell command (the Bash tool with `run_in_background: true`) in that surface:
 claude -p "/goal Effort <effort> is closed with aep close, every check ticked
 with evidence, or closed with --stop naming what only the human can settle.
 
-Run /aep:effort on <effort>. The vision is .aep/visions/<vision>.md; read it first.
+Run /aep:effort on <effort>. The vision is <main checkout>/.aep/visions/<vision>.md;
+read it first.
 You own the design and the build. Do not ask anything mid-run: decide, record it
 under # Decisions, and put what only the human can settle under # Needs you."
 ```
@@ -26,7 +27,8 @@ under # Decisions, and put what only the human can settle under # Needs you."
 session working until a separate model judges the condition met. Check
 `claude --help` on this machine for the flags that set the permission mode and
 output format, and pass the human's current mode, never a broader one. Write
-the session's output to `.aep/scratch/<effort>.log` so you can read the report.
+the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
+surface, because `aep close` removes the surface before you read the report.
 
 Launch every ready effort at once. The harness re-invokes you when each
 background command exits; do not poll or sleep.
@@ -34,9 +36,11 @@ background command exits; do not poll or sleep.
 ## Collect
 
 When a session exits, read its log's final report and the effort's `spec.md` on
-its branch. Answer a `# Needs you` entry you can settle by resuming that session
-(`claude --help` lists how to continue a session by id) with the answer, or by a
-new session in the same surface.
+its branch. Answer a `# Needs you` entry you can settle by running `aep open <effort>` from
+the main checkout (the effort closed or stopped, so its worktree is gone; this
+recreates it at the same path), then resuming that session there with the
+answer (`claude --help` lists how to continue a session by id), or starting a
+new one.
 
 ## When headless sessions are not available
 

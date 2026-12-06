@@ -39,7 +39,7 @@ which Claude Code recognises only at the very start of a message:
 what only the human can settle.
 
 Run /aep:effort on <effort>. You are in its worktree. The vision is
-.aep/visions/<vision>.md; read it first. You own the design and the build. Do not
+<main checkout>/.aep/visions/<vision>.md (an absolute path); read it first. You own the design and the build. Do not
 ask the human anything mid-run: decide, record it under # Decisions, and put
 what only they can settle under # Needs you. Report when you close.
 ```
@@ -56,8 +56,10 @@ Never loop on waits or sleeps.
 
 When a thread finishes, `t3_thread_read` it for the final report, and read the
 effort's `spec.md` on its branch for the ticked checks and `# Needs you`. Answer
-a thread's question with `t3_thread_send` to that thread. Mention a thread to the
-human by the `link` T3 returned, verbatim.
+a thread's question with `t3_thread_send` to that thread. An effort that closed
+or stopped has no worktree any more: run `aep open <effort>` from the main
+checkout first, which recreates it at the same path, then send. Mention a thread
+to the human by the `link` T3 returned, verbatim.
 
 ## Continuing an effort elsewhere
 

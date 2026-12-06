@@ -10,7 +10,7 @@ below is AEP's source folder, found as that skill describes.
 ## Upgrade
 
 When the plugin or a session notice says the repository declares an older
-release, or it still carries a 1.x or 2.x layout:
+release:
 
 ```
 node <aep>/scripts/install.mjs --into <repository> --update
@@ -20,6 +20,12 @@ It replaces AEP's files and never touches the repository's. From 4.x, follow
 `[[skills/manage/upgrade-4]]`. Then read the changelog's upgrade notes for every
 release in between, apply what they ask of the repository's own files, run
 `aep check`, and commit the upgrade as one change.
+
+A 1.x, 2.x or 3.x layout (protocol files, `policies/` or `decisions/` under
+`.claude/`) upgrades to 4.x first: check out AEP 4.15.0 from its history (the
+last commit before 5.0.0) and run that release's `/aep:update`, which converts
+what 4.x has a home for. Then upgrade from 4.x as above. Never `--update` a 1.x
+layout straight to 5; it would orphan its decisions.
 
 ## What AEP is (help)
 

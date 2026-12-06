@@ -191,9 +191,8 @@ export function effortNumber(effort) {
 /**
  * Reads every effort's `spec.md` status, in directory order.
  *
- * An unreadable spec is an error rather than a skip, for the reason
- * `frontier.mjs` gives about a partial graph: a reconciliation computed over
- * most of the tree is worse than none, because it looks complete.
+ * An unreadable spec is an error rather than a skip: a reconciliation computed
+ * over most of the tree is worse than none, because it looks complete.
  */
 export function readEfforts(root) {
   const dir = path.join(root, 'efforts');

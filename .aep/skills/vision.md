@@ -34,7 +34,9 @@ into the vision and proceed.
 Write `.aep/visions/<slug>.md` from `[[templates/vision.template]]`: vision, done
 when, taste, non-negotiables, and the effort map. One page. It is the brief
 every effort reads, so write it to inspire good work, not to prescribe it:
-outcomes and the feel, never layouts or implementations.
+outcomes and the feel, never layouts or implementations. It stays in the main
+checkout, so give each effort its absolute path; offer the human to commit it to
+the base branch.
 
 A standing preference the human states ("never ask me mid-run", "I like dense
 dashboards") goes to the profile (`[[skills/learn]]`), not the vision.
@@ -78,7 +80,7 @@ after another, each through `[[skills/effort]]`.
 Wait for the threads to finish; never poll in a loop. When one finishes, read
 its report and its spec:
 
-- **Closed**: mark it done in the map, then launch every effort it unblocked.
+- **Closed**: mark it `closed` in the map, then launch every effort it unblocked.
 - **Needs you**: answer it from the vision if you can. If only the human can,
   gather such questions and put them to the human together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the

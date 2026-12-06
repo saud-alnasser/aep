@@ -35,7 +35,7 @@ A helper knows only its brief. Give it, in plain words:
 - **the goal of its slice**, and why it matters to the effort;
 - **where to work**: the surface's absolute path, and the files it owns;
 - **what it must not touch**: other helpers' files, the spec, git history;
-- **what to read**: the spec, the plan or notes, the code it extends, by path;
+- **what to read**: the spec, its notes, the code it extends, by path;
 - **how it knows it is done**: its checks;
 - **what to return**: what it built or found, what it verified and how,
   decisions it made, and anything left open, in a few hundred words.

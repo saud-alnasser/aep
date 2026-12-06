@@ -14,7 +14,7 @@ them. Where they disagree, the files win and the tracker is corrected.
 
 One pull request per effort. An issue only where the human named one, a
 roadmap item is picked up, or the effort belongs to a vision
-(`[[templates/issue.template]]`). Never one per check or review round.
+(`[[templates/issue.template]]`).
 
 **Under a vision**: one parent issue for the vision, and one sub-issue per
 effort in its map, one level deep, created with the map so the parent counts the
@@ -43,7 +43,7 @@ request body says `Closes #<n>`; when stacked, every commit says `Refs #<n>`
 and the change that merges last says `Closes #<n>`. A `builds-on:` edge is
 `Builds on #<n>` in the body and, between issues, a native dependency
 (`gh issue edit <n> --add-blocked-by <m>`). If the pull request gets another
-number, rename the effort to match.
+number, the effort keeps its name; never rename one by hand.
 
 ## Labels: who sets what
 

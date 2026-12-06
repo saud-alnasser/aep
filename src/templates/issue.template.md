@@ -20,7 +20,7 @@ An effort always has a pull request. **It has an issue only where:**
 **Otherwise there is no issue, and the effort is numbered for its pull
 request.** Read the highest issue or pull request number, and pass the next
 one to `aep open --number`. Where the pull request then gets another number,
-rename the effort to match. On GitHub, issues and pull requests share one
+the effort keeps its name and the body names it. On GitHub, issues and pull requests share one
 sequence, so the number is unique there. On GitLab they do not: an effort
 numbered for its merge request may share a number with an issue, so name it
 in `builds-on:` by its directory.
@@ -59,8 +59,9 @@ priority: <the priority label's value>
 
 ## The rules of the body
 
-- **Bullets, never checkboxes.** The criteria are ticked in the pull request
-  only, so the two can never disagree.
+- **Bullets, never checkboxes.** Checks are ticked in the effort's `spec.md`
+  and shown in the pull request, never in the issue, so the two can never
+  disagree.
 - **A roadmap item's `AEP` block is empty** until an effort opens for it: leave
   the block out until then.
 - **Never the whole spec.** The spec lives in the repository; the issue says

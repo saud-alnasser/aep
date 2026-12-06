@@ -385,6 +385,34 @@ section('frontmatter', () => {
   ok(/^\d+\.\d+\.\d+$/.test(String(protocol.fields.version ?? '')), 'protocol.md declares a semver version', protocol.fields.version);
   const check = node(path.join(SCRIPTS, 'check.mjs'), ['--root', SRC]);
   ok(check.code === 0, 'check.mjs --root src passes', check.stdout + check.stderr);
+
+  // An unquoted ` #` starts a comment; a `#` inside quotes or a word is the value's.
+  const parsed = contract.parseFrontmatterBlock([
+    'status: draft   # draft, accepted, implemented',
+    'builds-on: [3-x]   # efforts this needs first',
+    'use-when: "fixing issue #12, or a # in quotes"',
+    'lang: C#',
+    'list:',
+    '  - one  # the first',
+  ].join('\n'));
+  eq(parsed.fields.status, 'draft', 'frontmatter: an inline comment after a scalar is not part of it');
+  eq(parsed.fields['builds-on'], ['3-x'], 'frontmatter: an inline comment after an array is not part of it');
+  eq(parsed.fields['use-when'], 'fixing issue #12, or a # in quotes', 'frontmatter: a # inside quotes is kept');
+  eq(parsed.fields.lang, 'C#', 'frontmatter: a # inside a word is kept');
+  eq(parsed.fields.list, ['one'], 'frontmatter: an inline comment after a list item is not part of it');
+});
+
+section('check', async () => {
+  // A note the repository wrote beside a shipped skill is its own text: AEP's
+  // word budgets and wording scans do not judge it.
+  const repo = installedRepo('check-note');
+  write(repo, '.aep/skills/effort/our-deploys.md', `---\nuse-when: "deploying this repository's services to staging"\n---\n\n# Deploys\n\nYou MUST deploy from C:\\deploy only. NEVER skip it.\n\n${'word '.repeat(1200)}\n`);
+  const check = await load(path.join(repo, '.aep', 'scripts', 'check.mjs'));
+  const result = check.runChecks(path.join(repo, '.aep'));
+  ok(!result.failures.some((line) => line.includes('our-deploys.md')), 'check holds a repository note to none of AEP\'s budgets or wording scans', result.failures);
+  ok(!result.budgets.some((entry) => entry.file.includes('our-deploys.md')), 'a repository note gets no word budget', result.budgets.filter((entry) => entry.file.includes('our-deploys')));
+  write(repo, '.aep/skills/effort.md', `${read(path.join(repo, '.aep', 'skills', 'effort.md'))}\nYou MUST do it.\n`);
+  ok(check.runChecks(path.join(repo, '.aep')).failures.some((line) => line.includes('skills/effort.md')), 'a shipped skill is still scanned');
 });
 
 section('links', () => {
@@ -654,7 +682,13 @@ section('close', () => {
   r = aep(repo, 'open', 'big-thing');
   const s2 = r.out.surface;
   r = aep(repo, 'close', 'big-thing', '--stop');
-  ok(r.code === 1, '--stop needs a reason', r.out);
+  ok(r.code === 1 && r.out.stop === '--stop needs a reason', '--stop needs a reason', r.out);
+  tick(path.join(s2, '.aep', 'efforts', '2-big-thing', 'spec.md'));
+  r = aep(repo, 'close', 'big-thing', '--stop');
+  ok(r.code === 1 && r.out.stop === '--stop needs a reason' && fs.existsSync(s2), '--stop given last with no reason stops, even with every check ticked', r.out);
+  r = aep(repo, 'close', 'big-thing', '--stop', '--friction', 'x');
+  ok(r.code === 1 && r.out.stop === '--stop needs a reason' && fs.existsSync(s2), '--stop followed by another flag has no reason', r.out);
+  git(s2, 'checkout', '--', '.aep/efforts/2-big-thing/spec.md');
   r = aep(repo, 'close', 'big-thing', '--stop', 'needs a product call');
   ok(r.code === 0 && r.out.closed === 'stopped' && !fs.existsSync(s2), 'close --stop finishes with unticked checks and removes the worktree', r.out);
   const stopped = git(repo, 'show', '2-big-thing:.aep/efforts/2-big-thing/spec.md');
@@ -678,6 +712,106 @@ section('close', () => {
 
   const check = aep(repo, 'check');
   ok(check.code === 0, 'check passes after the run', check.out);
+});
+
+section('resume', () => {
+  const repo = installedRepo('resume');
+  const aep = aepIn(repo);
+  const branches = () => git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean).sort();
+
+  // Opening is the acceptance: a draft spec is stamped accepted.
+  draft(repo, 'first');
+  let r = aep(repo, 'open', 'first');
+  ok(r.code === 0 && /^status: accepted$/m.test(git(repo, 'show', '1-first:.aep/efforts/1-first/spec.md')), 'open stamps status: accepted on the committed spec', r.out);
+  write(repo, '.aep/scratch/further/spec.md', read(path.join(r.out.surface, '.aep', 'efforts', '1-first', 'spec.md')).replace(/^status: .*$/m, 'status: implemented   # already built'));
+  r = aep(repo, 'open', 'further');
+  ok(r.code === 0 && /^status: implemented/m.test(git(repo, 'show', '2-further:.aep/efforts/2-further/spec.md')), 'open leaves a spec already at implemented alone', r.out);
+
+  // A run interrupted at the commit: a hook refuses it, leaving the branch and
+  // its worktree. The re-run resumes that effort instead of numbering another.
+  const hooks = path.join(TMP, 'refusing-hooks');
+  const hook = write(hooks, 'pre-commit', '#!/bin/sh\nexit 1\n');
+  fs.chmodSync(hook, 0o755);
+  git(repo, 'config', 'core.hooksPath', hooks.replace(/\\/g, '/'));
+  draft(repo, 'interrupted');
+  r = aep(repo, 'open', 'interrupted');
+  ok(r.code === 1 && branches().includes('3-interrupted') && fs.existsSync(path.join(repo, '.aep', 'scratch', 'interrupted', 'spec.md')), 'a refused commit stops open, leaving the branch and the draft', r.out);
+  git(repo, 'config', '--unset', 'core.hooksPath');
+  r = aep(repo, 'open', 'interrupted');
+  ok(r.code === 0 && r.out.effort === '3-interrupted' && r.out.opened === 'created', 'the re-run resumes the half-made effort under its number', r.out);
+  ok(!branches().some((name) => /^4-/.test(name)), 'the re-run numbers no second effort', branches());
+  eq(git(repo, 'rev-list', '--count', 'main..3-interrupted'), '1', 'the resumed effort is committed once');
+
+  // A run that made the branch and no worktree resumes too.
+  git(repo, 'branch', '4-branch-only', 'main');
+  draft(repo, 'branch-only');
+  r = aep(repo, 'open', 'branch-only');
+  ok(r.code === 0 && r.out.effort === '4-branch-only' && fs.existsSync(path.join(r.out.surface, '.aep', 'efforts', '4-branch-only', 'spec.md')), 'a branch left with no worktree is resumed', r.out);
+
+  // A number already in use is refused.
+  draft(repo, 'clash');
+  r = aep(repo, 'open', 'clash', '--number', '1');
+  ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? '') && !branches().includes('1-clash'), 'open --number refuses a number an effort already has', r.out);
+  r = aep(repo, 'open', 'clash', '--number');
+  ok(r.code === 1 && /--number needs a value/.test(r.out.stop ?? ''), 'a value flag with no value stops', r.out);
+
+  // stack: true starts a new effort from the current branch.
+  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  fs.writeFileSync(vc, read(vc).replace(/^stack: .*$/m, 'stack: true'), 'utf8');
+  git(repo, 'commit', '-q', '-am', 'stack');
+  const below = path.join(repo, '.aep', 'worktrees', '1-first');
+  git(below, 'merge', '-q', '--no-edit', 'main');
+  write(below, 'below.txt', 'work in 1\n');
+  git(below, 'add', '-A');
+  git(below, 'commit', '-q', '-m', 'work in 1');
+  draft(below, 'stacked');
+  r = aep(below, 'open', 'stacked');
+  ok(r.code === 0 && r.out.base === '1-first' && fs.existsSync(path.join(r.out.surface, 'below.txt')), 'with stack: true, open branches from the current branch', r.out);
+  ok(/builds-on:\s*\[1-first\]/.test(read(path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md'))), 'the stacked spec records the effort it stacks on');
+  draft(repo, 'from-main');
+  r = aep(repo, 'open', 'from-main');
+  ok(r.code === 0 && r.out.base === 'main', 'with stack: true, open from the default branch still starts from it', r.out);
+  draft(below, 'named-on');
+  r = aep(below, 'open', 'named-on', '--on', '2-further');
+  ok(r.code === 0 && r.out.base === '2-further', '--on still decides over stack: true', r.out);
+});
+
+section('merged', () => {
+  const repo = installedRepo('merged');
+  const aep = aepIn(repo);
+  const efforts = () => (aep(repo, 'status', '--json').out?.boards?.[0]?.efforts ?? []).map((e) => e.effort);
+
+  // A squash merge: the base carries the spec stamped implemented, and no ancestry.
+  draft(repo, 'squashed');
+  let r = aep(repo, 'open', 'squashed');
+  write(r.out.surface, 'squashed.txt', 'one\n');
+  git(r.out.surface, 'add', '-A');
+  git(r.out.surface, 'commit', '-q', '-m', 'work');
+  tick(path.join(r.out.surface, '.aep', 'efforts', '1-squashed', 'spec.md'));
+  aep(repo, 'close', 'squashed');
+  git(repo, 'merge', '-q', '--squash', '1-squashed');
+  git(repo, 'commit', '-q', '-m', 'squash 1-squashed');
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', '1-squashed', 'main'], { cwd: repo, env: ENV }).status === 1, 'the squash fixture leaves no ancestry');
+  ok(!efforts().includes('1-squashed'), 'status hides an effort squash-merged into the base', efforts());
+
+  // A rebase merge: every commit has a patch-equivalent on the base.
+  draft(repo, 'rebased');
+  r = aep(repo, 'open', 'rebased');
+  write(r.out.surface, 'rebased.txt', 'two\n');
+  git(r.out.surface, 'add', '-A');
+  git(r.out.surface, 'commit', '-q', '-m', 'work');
+  git(repo, 'cherry-pick', 'main..2-rebased');
+  ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
+
+  // A merged effort is not re-entered: open starts a new one.
+  draft(repo, 'squashed');
+  r = aep(repo, 'open', 'squashed');
+  ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '3-squashed', 'open of a merged effort\'s slug starts a new effort', r.out);
+  r = aep(repo, 'close', '1-squashed');
+  ok(r.code === 0 && r.out.closed === 'merged', 'close of a merged effort says it merged', r.out);
+  draft(repo, 'again');
+  r = aep(repo, 'open', 'again', '--number', '1');
+  ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? ''), 'a merged effort\'s number is refused', r.out);
 });
 
 section('guard', async () => {
@@ -734,6 +868,8 @@ section('guard', async () => {
   ];
   for (const [command, branch, expected, label] of cases) eq(shell(command, branch), expected, `guard: ${label}`);
   eq(shell('git push --force', 'feature-x', 'PowerShell'), 'ask', 'guard: the PowerShell tool is read too');
+  eq(shell('git push --force', 'feature-x', 'Monitor'), 'ask', 'guard: the Monitor tool\'s command is read too');
+  eq(decide('Monitor', { ws: { url: 'wss://example.invalid' }, description: 'x' }, ctx()).decision, null, 'guard: a Monitor with no command has nothing to ask about');
   eq(decide('mcp__github__merge_pull_request', { pull_number: 1 }, ctx()).decision, 'ask', 'guard: an MCP merge tool');
   eq(decide('Read', { file_path: path.join(home, 'elsewhere.txt') }, ctx()).decision, null, 'guard: a read is never asked about');
 
@@ -770,6 +906,20 @@ section('guard', async () => {
   eq(live('git push -u origin feature-y'), null, 'live: a feature branch push does not ask');
   eq(decide('Write', { file_path: path.join(repo, 'x.txt') }, { cwd: repo, aepHome, tmp: [] }).decision, null, 'live: a write inside the repository');
 
+  // With no base: field, the base is the repository's default branch, as aep.mjs finds it.
+  const trunk = tempDir('guard-trunk');
+  git(trunk, 'init', '-q', '-b', 'trunk');
+  write(trunk, 'README.md', '# trunk\n');
+  git(trunk, 'add', '-A');
+  git(trunk, 'commit', '-q', '-m', 'init');
+  git(trunk, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
+  git(trunk, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+  const onTrunk = (command) => decide('Bash', { command }, { cwd: trunk, aepHome, tmp: [tmp] }).decision;
+  eq(onTrunk('git push'), 'ask', 'live: with no base: field, a plain push on the default branch (origin/HEAD) asks');
+  git(trunk, 'switch', '-q', '-c', 'feature-z');
+  eq(onTrunk('git push origin trunk'), 'ask', 'live: pushing the default branch by name asks');
+  eq(onTrunk('git push -u origin feature-z'), null, 'live: a feature branch push still does not ask');
+
   // The hook itself, as Claude Code runs it.
   const hook = (event) => node(path.join(HOOKS, 'guard.mjs'), [], { cwd: repo, input: JSON.stringify(event) });
   const forced = hook({ tool_name: 'Bash', tool_input: { command: 'git push --force' }, cwd: repo });
@@ -789,7 +939,7 @@ section('hooks', () => {
   const pre = hooks.PreToolUse ?? [];
   ok(pre.length > 0 && pre.every((entry) => (entry.hooks ?? []).every((h) => (h.args ?? []).join(' ').endsWith('/hooks/guard.mjs'))), 'PreToolUse runs the guard', pre);
   const matched = pre.map((entry) => entry.matcher).join('|');
-  for (const tool of ['Bash', 'PowerShell', 'Write', 'Edit']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
+  for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
   for (const file of ['check-version.mjs', 'session.mjs', 'guard.mjs']) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
     ok(imports.every((spec) => spec.startsWith('node:')), `${file} imports nothing but Node, so it runs from the plugin alone`, imports);
@@ -879,6 +1029,10 @@ section('usage', async () => {
   eq(json(none.stdout)?.totals?.sessions, 0, '--since after the session excludes it');
   const one = node(path.join(SCRIPTS, 'usage.mjs'), ['--project', project, '--json', '--session', '1111'], { cwd: project, env: { ...ENV, CLAUDE_CONFIG_DIR: config } });
   eq(json(one.stdout)?.totals?.sessions, 1, '--session selects by prefix');
+  for (const bad of [['--bogus'], ['--since', 'not-a-date'], ['--since']]) {
+    const stopped = node(path.join(SCRIPTS, 'aep.mjs'), ['usage', '--project', project, ...bad], { cwd: project, env: { ...ENV, CLAUDE_CONFIG_DIR: config } });
+    ok(stopped.code === 2 && typeof json(stopped.stdout)?.stop === 'string' && !/at parseArgs|Unhandled|^\s+at /m.test(stopped.stderr), `aep usage ${bad.join(' ')} stops in one line with exit 2`, stopped);
+  }
 });
 
 section('upgrade', () => {

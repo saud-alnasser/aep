@@ -245,6 +245,9 @@ export async function summarize(files) {
   };
 }
 
+/** A bad option or value: the caller's mistake, reported in one line with exit 2. */
+export class OptionError extends Error {}
+
 function parseArgs(argv) {
   const options = { project: null, since: null, session: null, json: false };
   for (let i = 0; i < argv.length; i++) {
@@ -252,18 +255,18 @@ function parseArgs(argv) {
     const value = () => {
       if (arg.includes('=')) return arg.slice(arg.indexOf('=') + 1);
       i += 1;
-      if (argv[i] === undefined) throw new Error(`${arg} needs a value`);
+      if (argv[i] === undefined) throw new OptionError(`${arg} needs a value`);
       return argv[i];
     };
     if (arg === '--json') options.json = true;
     else if (arg.startsWith('--project')) options.project = value();
     else if (arg.startsWith('--since')) options.since = value();
     else if (arg.startsWith('--session')) options.session = value();
-    else throw new Error(`unknown option ${arg}`);
+    else throw new OptionError(`unknown option ${arg}`);
   }
   if (options.since !== null) {
     const at = Date.parse(options.since);
-    if (Number.isNaN(at)) throw new Error(`--since needs a date, as in 2026-12-01; got ${options.since}`);
+    if (Number.isNaN(at)) throw new OptionError(`--since needs a date, as in 2026-12-01; got ${options.since}`);
     options.sinceMs = at;
   }
   return options;
@@ -347,6 +350,6 @@ export async function run(argv = process.argv.slice(2)) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   run().catch((error) => {
     process.stderr.write(`usage: ${error.message}\n`);
-    process.exitCode = 1;
+    process.exitCode = error instanceof OptionError ? 2 : 1;
   });
 }

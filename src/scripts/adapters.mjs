@@ -74,16 +74,35 @@ const BOOTSTRAP_SKILLS = ['install', 'manage'];
  * `install` and `manage` are the way out of both, so they read the shipped
  * copy at `source`; every other skill names which of the two applies.
  */
+/**
+ * The major release this distribution is, read from the protocol beside the
+ * scripts: `../protocol.md` from here, in the source and in an installed tree.
+ * A 4.x tree still has some of this release's skill names (`install`,
+ * `review`, `handoff`), so a wrapper cannot tell the release from whether the
+ * file exists; it has to read the version.
+ */
+const MAJOR = (() => {
+  const protocol = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'protocol.md');
+  const version = fs.existsSync(protocol) ? readArtifact(protocol).fields?.version : null;
+  return String(version ?? '').split('.')[0] || null;
+})();
+
+/** The condition a shipped wrapper tests before trusting the repository's copy. */
+function older(canonical) {
+  const version = MAJOR ? `, or \`.aep/protocol.md\` declares a \`version:\` below ${MAJOR}` : '';
+  return `If \`${canonical}\` does not exist${version},`;
+}
+
 function missing(canonical, name, sep, source) {
   if (BOOTSTRAP_SKILLS.includes(name)) {
     return [
-      `If \`${canonical}\` does not exist, this repository has not installed AEP or runs an older release.`,
+      `${older(canonical)} this repository has not installed AEP or runs an older release.`,
       `Read ${source} instead and continue.`,
       'Do not improvise the skill.',
     ];
   }
   return [
-    `If \`${canonical}\` does not exist, this repository does not run this release of AEP.`,
+    `${older(canonical)} this repository does not run this release of AEP.`,
     `With no \`.aep/\` at all, offer \`/aep${sep}install\`.`,
     `With an older \`.aep/\`, or a 1.x or 2.x layout under \`.claude/\`, offer \`/aep${sep}manage\`.`,
     'Do not improvise the skill.',
@@ -282,17 +301,18 @@ function pointer(canonical) {
 
 function skillWrapper(target, { name, wrapped, description, shape, relativePath }) {
   const canonical = `.aep/skills/${name}.md`;
+  // The condition comes before the pointer, so an agent tests the release
+  // before it opens a file an older release may have left under the same name.
+  const fallback = target.fallback('skill', name, shape, canonical, relativePath);
   const lines = [
     '---',
     ...target.frontmatter('skill', wrapped, description, canonical),
     '---',
     '',
-    pointer(canonical),
+    ...(fallback ? [...fallback, ''] : []),
+    fallback ? `Otherwise: ${pointer(canonical)}` : pointer(canonical),
     '',
   ];
-
-  const fallback = target.fallback('skill', name, shape, canonical, relativePath);
-  if (fallback) lines.push(...fallback, '');
 
   return lines.join('\n');
 }
