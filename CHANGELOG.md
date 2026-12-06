@@ -18,12 +18,15 @@
   API merge, and whenever the forge cannot answer. Run the merge as a command
   of its own.
 - **No remote is assumed to be called `origin`.** `aep open`, the cleanup
-  after a merge, and the guard discover the remote from the repository: the
-  only remote, else the one the default branch or the current branch tracks,
-  else the one it was cloned from. In a clone whose remote has another name,
-  the default branch is now read from that remote, and `aep open` checks every
-  remote for a branch someone else already claimed. Before, that check was
-  silently skipped. The suite fails if `origin` comes back.
+  after a merge, and the guard discover the remote from the repository. They
+  take the only remote; otherwise the one the default branch or the current
+  branch tracks, `remote.pushDefault` or `checkout.defaultRemote`, `gh`'s
+  chosen base repository, or the only remote with a `HEAD`. In a clone whose
+  remote has another name, the default branch now comes from that remote. The
+  check in `aep open` for a branch someone else already claimed now runs
+  there; before, it was silently skipped. An effort's branch no longer takes
+  the default branch as its upstream, so a plain `git push` cannot land on it.
+  The suite fails if a hard-coded `origin` comes back.
 - **A `gh` or `glab` alias for a merge or a release is asked about.** An
   alias such as `gh alias set m 'pr merge'` used to pass the guard unseen. It
   is now read as what it expands to.

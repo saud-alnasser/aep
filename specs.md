@@ -387,15 +387,17 @@ seeds no reference files.
 | `--help` | lists the commands and flags |
 
 No script, skill or reference assumes a remote's name. The **primary remote**
-is discovered: the only remote; else the one the default branch's likely names
-(`init.defaultBranch`, `main`, `master`), then the current branch, track; else
-the only remote with a `HEAD`. The **default branch** is the one the primary
-remote's `HEAD` names, else `init.defaultBranch`, `main` or `master`, the first
-that exists.
+is discovered, the first that answers: the only remote; the one the default
+branch's likely names (`init.defaultBranch`, `main`, `master`), then the
+current branch, track; `remote.pushDefault`, then `checkout.defaultRemote`; the
+one `gh repo set-default` resolved as the base repository; the only remote with
+a `HEAD`. The **default branch** is the one the primary remote's `HEAD` names,
+else `init.defaultBranch`, `main` or `master`, the first that exists.
 
 **open.** For a new slug: numbers the effort (`--number`, else the next free
-number), refuses a slug whose branch any remote already holds where `tracker:`
-is on, creates branch `<number>-<slug>` from the base (the default branch, the
+number), refuses a slug whose branch the primary remote (every remote, where
+none is found) already holds where `tracker:` is on, creates branch
+`<number>-<slug>` with no upstream from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
 in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the

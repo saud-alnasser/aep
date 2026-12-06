@@ -38,14 +38,16 @@ class Stop extends Error {
   }
 }
 
-function git(cwd, args, { allowFail = false } = {}) {
+function git(cwd, args, { allowFail = false, quiet = false } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      // quiet: a network call that must never stop on a credential prompt or hang.
+      ...(quiet ? { timeout: 20000 } : {}),
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...(quiet ? { GIT_TERMINAL_PROMPT: '0' } : {}) },
     }).replace(/\s+$/, '');
   } catch (error) {
     if (allowFail) return null;
@@ -112,21 +114,31 @@ function remotesOf(repo) {
 
 /**
  * The remote this clone shares work through, discovered and never assumed by
- * name: the only remote; else the one the default branch's likely names track,
- * then the one the current branch tracks; else the only remote with a `HEAD`
- * (the one it was cloned from). Null where none can be told.
+ * name. The first that answers: the only remote; the one the default branch's
+ * likely names track, then the current branch; `remote.pushDefault`, then
+ * `checkout.defaultRemote`; the one `gh repo set-default` resolved as the base
+ * repository; the only remote with a `HEAD`. Null where none can be told.
  */
 export function primaryRemote(repo) {
   const remotes = remotesOf(repo);
   if (remotes.length <= 1) return remotes[0] ?? null;
+  const config = (key) => {
+    const value = git(repo, ['config', key], { allowFail: true });
+    return value && remotes.includes(value) ? value : null;
+  };
   const current = git(repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
   const configured = git(repo, ['config', 'init.defaultBranch'], { allowFail: true });
   for (const branch of [configured, 'main', 'master', current]) {
-    const tracked = branch && git(repo, ['config', `branch.${branch}.remote`], { allowFail: true });
-    if (tracked && remotes.includes(tracked)) return tracked;
+    const tracked = branch && config(`branch.${branch}.remote`);
+    if (tracked) return tracked;
   }
-  const cloned = remotes.filter((name) => git(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${name}/HEAD`], { allowFail: true }) !== null);
-  return cloned.length === 1 ? cloned[0] : null;
+  const chosen = config('remote.pushDefault') ?? config('checkout.defaultRemote');
+  if (chosen) return chosen;
+  const resolved = (git(repo, ['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).map((line) => /^remote\.(.+)\.gh-resolved\s+base$/.exec(line)?.[1]).filter((name) => name && remotes.includes(name));
+  if (resolved.length === 1) return resolved[0];
+  const withHead = remotes.filter((name) => git(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${name}/HEAD`], { allowFail: true }) !== null);
+  return withHead.length === 1 ? withHead[0] : null;
 }
 
 /**
@@ -795,8 +807,11 @@ function open(root, args) {
   if (!base) throw new Stop('no base to branch from: no default branch was found');
 
   if (settings.tracker !== 'none' && !branchExists(where.repo, effort)) {
-    // A claim held elsewhere is a branch of that name on any remote, whatever it is called.
-    const holder = remotesOf(where.repo).find((name) => git(where.repo, ['ls-remote', '--heads', name, effort], { allowFail: true }));
+    // A claim held elsewhere is a branch of that name on the shared remote,
+    // whatever it is called; where none can be told, on any remote.
+    const primary = primaryRemote(where.repo);
+    const holder = (primary ? [primary] : remotesOf(where.repo))
+      .find((name) => git(where.repo, ['ls-remote', '--heads', name, effort], { allowFail: true, quiet: true }));
     if (holder) throw new Stop(`${holder} already has a branch ${effort}. A claim held elsewhere is not taken: fetch it and run aep open ${effort}`);
   }
 
@@ -828,7 +843,9 @@ function open(root, args) {
       adopted = true;
     } else {
       if (branchExists(where.repo, effort)) throw new Stop(`a branch named ${effort} already exists and holds no effort. Inspect it, then delete it or pass another --number`);
-      git(surface, ['switch', '--quiet', '-c', effort, base]);
+      // --no-track: a branch started from `<remote>/main` must not take main as
+      // its upstream, or a plain push could land on the base branch.
+      git(surface, ['switch', '--quiet', '--no-track', '-c', effort, base]);
       adopted = true;
     }
   } else {
@@ -850,7 +867,7 @@ function open(root, args) {
       }
       fs.mkdirSync(path.dirname(surface), { recursive: true });
       if (fresh) git(where.main, ['worktree', 'add', '--quiet', surface, effort]);
-      else git(where.main, ['worktree', 'add', '--quiet', '-b', effort, surface, base]);
+      else git(where.main, ['worktree', 'add', '--quiet', '--no-track', '-b', effort, surface, base]);
     }
   }
 

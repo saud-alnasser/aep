@@ -447,7 +447,11 @@ section('links', () => {
     ...listFiles(SRC).filter((rel) => !/^(adapters\/(opencode|claude\/(skills|agents))\/|scripts\/verify\.mjs$|stamps\.json$)/.test(rel)).map((rel) => path.join(SRC, rel)),
     ...['references', 'rules', 'contexts'].flatMap((dir) => listFiles(path.join(REPO, '.aep', dir)).map((rel) => path.join(REPO, '.aep', dir, rel))),
   ];
-  const named = remoteScan.flatMap((file) => read(file).split(/\r?\n/).flatMap((line, i) => (/\borigin\b/.test(line) ? [`${path.relative(REPO, file)}:${i + 1}`] : [])));
+  // Remote-shaped uses only, so prose such as cross-origin or location.origin is free.
+  const remoteNamed = /\borigin\/|\bremotes\/origin\b|['"`]origin['"`]|(^|[\s`'"])(push|fetch|pull|ls-remote|set-head|get-url|add|--remote)\s[^\n]*\borigin(\s|$|[`'":])/;
+  const named = remoteScan.flatMap((file) => read(file).split(/\r?\n/).flatMap((line, i) => (remoteNamed.test(line) ? [`${path.relative(REPO, file)}:${i + 1}`] : [])));
+  ok(['git ls-remote --heads origin x', 'origin/HEAD', "remotes.includes('origin')", 'gh repo create a/b --source . --remote origin', 'git push -u origin feature'].every((line) => remoteNamed.test(line))
+    && !['a cross-origin request', 'location.origin', 'the origin of the Work'].some((line) => remoteNamed.test(line)), 'the origin scan sees remote-shaped uses and not prose');
   ok(remoteScan.length > 60 && named.length === 0, `no shipped file or repository reference names the remote origin (${remoteScan.length} files)`, named);
   ok(/`<aep>`, here and in every skill, is the `src\/` folder of AEP's repository/.test(read(path.join(SRC, 'skills', 'install.md'))),
     'install.md defines <aep> as the src/ folder of AEP\'s repository, plugin or clone');
@@ -921,31 +925,44 @@ section('remotes', async () => {
   const { primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
   const { defaultBranch } = await load(path.join(SCRIPTS, 'guard.mjs'));
   const repo = makeRepo('remotes');
+  // Bare remotes whose HEAD names trunk, fetched as a real clone fetches them:
+  // every remote then has a HEAD, as git 2.48 and later make on fetch.
   const bare = (name) => {
     const dir = path.join(TMP, `remotes-${name}.git`);
-    git(TMP, 'init', '-q', '--bare', dir);
+    git(TMP, 'init', '-q', '--bare', '-b', 'trunk', dir);
     git(repo, 'remote', 'add', name, dir);
+    git(repo, 'push', '-q', name, 'main:trunk');
+    git(repo, 'fetch', '-q', name);
+    git(repo, 'remote', 'set-head', name, '--auto');
     return dir;
   };
+  const both = (label, expected) => eq([primaryRemote(repo), defaultBranch(repo) === 'trunk' || expected === null], [expected, true], `${label}, for aep.mjs and the guard alike`);
   bare('hub');
   eq(primaryRemote(repo), 'hub', 'the only remote is the primary one, whatever it is called');
   git(repo, 'remote', 'remove', 'hub');
   bare('fork');
   bare('canon');
-  git(repo, 'push', '-q', 'canon', 'main:trunk');
-  git(repo, 'push', '-q', 'fork', 'main:trunk');
-  git(repo, 'fetch', '-q', 'canon');
-  git(repo, 'fetch', '-q', 'fork');
-  git(repo, 'remote', 'set-head', 'canon', 'trunk');
-  eq(primaryRemote(repo), 'canon', 'of several remotes, untracked, the only one with a HEAD is the primary one');
-  git(repo, 'branch', '-q', '-u', 'fork/trunk', 'main');
-  eq(primaryRemote(repo), 'fork', 'the remote the default branch tracks wins');
+  eq(primaryRemote(repo), null, 'several remotes, each with a HEAD and none tracked, name none');
+  git(repo, 'config', 'remote.pushDefault', 'canon');
+  both('remote.pushDefault names it', 'canon');
+  git(repo, 'config', '--unset', 'remote.pushDefault');
+  git(repo, 'config', 'checkout.defaultRemote', 'fork');
+  both('checkout.defaultRemote names it', 'fork');
+  git(repo, 'config', '--unset', 'checkout.defaultRemote');
+  git(repo, 'config', 'remote.canon.gh-resolved', 'base');
+  both('gh\'s resolved base repository names it', 'canon');
+  git(repo, 'config', '--unset', 'remote.canon.gh-resolved');
+  git(repo, 'remote', 'set-head', 'fork', '--delete');
+  both('the only remote with a HEAD names it', 'canon');
+  git(repo, 'remote', 'set-head', 'fork', '--auto');
+  git(repo, 'switch', '-q', '-c', 'feature', '--track', 'fork/trunk');
+  both('the remote the current branch tracks names it', 'fork');
+  git(repo, 'switch', '-q', 'main');
   git(repo, 'branch', '-q', '-u', 'canon/trunk', 'main');
-  eq([primaryRemote(repo), resolveBase(repo), defaultBranch(repo)], ['canon', 'canon/trunk', 'trunk'],
-    'the default branch is what the primary remote\'s HEAD names, for aep.mjs and the guard alike');
-  git(repo, 'remote', 'set-head', 'fork', 'trunk');
-  git(repo, 'branch', '-q', '--unset-upstream', 'main');
-  eq(primaryRemote(repo), null, 'several remotes with nothing to tell them apart name none');
+  git(repo, 'switch', '-q', 'feature');
+  both('the remote the default branch tracks comes before the current branch\'s', 'canon');
+  git(repo, 'switch', '-q', 'main');
+  eq([resolveBase(repo), defaultBranch(repo)], ['canon/trunk', 'trunk'], 'the default branch is what the primary remote\'s HEAD names');
 
   // A claim held on a remote not named origin is still seen.
   const claimed = installedRepo('remotes-claim');
@@ -959,6 +976,17 @@ section('remotes', async () => {
   draft(claimed, 'held');
   const r = aepIn(claimed)(claimed, 'open', 'held', '--number', '7');
   ok(r.code === 1 && /^hub already has a branch 7-held/.test(r.out.stop ?? ''), 'open refuses a branch a remote not named origin already holds', r.out);
+
+  // End to end on that remote: the effort starts from its copy of the default
+  // branch, and its branch does not take main as its upstream.
+  git(claimed, 'fetch', '-q', 'hub');
+  git(claimed, 'remote', 'set-head', 'hub', '--auto');
+  git(claimed, 'commit', '-q', '--allow-empty', '-m', 'local only');
+  draft(claimed, 'free');
+  const free = aepIn(claimed)(claimed, 'open', 'free', '--number', '8');
+  ok(free.code === 0 && git(free.out.surface, 'rev-parse', 'HEAD~1') === git(claimed, 'rev-parse', 'hub/main'), 'an effort starts from the discovered remote\'s default branch', free.out);
+  const upstream = spawnSync('git', ['config', 'branch.8-free.merge'], { cwd: claimed, env: ENV, encoding: 'utf8' });
+  ok(free.code === 0 && upstream.status !== 0, 'and its branch has no upstream, so a plain push cannot land on main', upstream.stdout);
 });
 
 section('guard', async () => {

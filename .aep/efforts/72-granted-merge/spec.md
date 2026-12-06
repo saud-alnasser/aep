@@ -77,12 +77,14 @@ assumptions are recorded under `# Decisions` and the spec stays `merge: human`.
   asked for has a committed grant: src/skills/manage.md "Upgrade", 4.x path kept separate (no `aep open` there).
 - [x] No script, skill, reference, template or kit file assumes a remote named
   `origin`; the remote is discovered from the repository, and the suite fails by
-  name when a hard-coded `origin` comes back: links section scans 97 files
-  (a planted `origin` in kit/README.md and git.md failed by file:line); remotes
-  section 6/6, its claim, tracked, cloned and guard mutations each failed by name;
-  here `resolveBase` now reads `saud-alnasser/main`; suite 993 passed, 0 failed.
+  name when a hard-coded `origin` comes back: links section scans 97 files for
+  remote-shaped uses (planted ones in kit/README.md, git.md and write.md failed
+  by file:line; prose like cross-origin passes); remotes section 12/12 on
+  realistic fetched remotes, with claim, tracked, order, pushDefault,
+  gh-resolved, no-track and guard mutations each failing by name; an effort here
+  starts from `saud-alnasser/main` with no upstream; guard lookup ~100ms.
 - [x] `specs.md`, the landing page and the changelog say the same: §11.1 and §18, landing step 3.2, CHANGELOG 5.1.4, reread after round two.
-- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 993 passed, 0 failed; 49 artifacts, 0 failures.
+- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean: 1000 passed, 0 failed; 49 artifacts, 0 failures.
 
 Folded in before merge, at the human's request: the remote's name is
 discovered from the repository everywhere, never hard-coded as `origin`.
@@ -118,12 +120,22 @@ discovered from the repository everywhere, never hard-coded as `origin`.
   same-shape defects now: an unknown first word is looked up in `alias list`
   and read as its expansion.
 - The remote is discovered, never named, at the human's direction (folded in
-  before merge): the only remote, else what the default branch's likely names
-  or the current branch track, else the only one with a `HEAD`; several
+  before merge): the only remote; what the default branch's likely names, then
+  the current branch, track; `remote.pushDefault`, `checkout.defaultRemote`;
+  `gh`'s resolved base repository; the only one with a `HEAD`. Since git 2.48
+  every fetched remote has a `HEAD`, so that last step rarely decides; several
   remotes with nothing to tell them apart name none, and the local fallbacks
-  apply. `origin` gets no preference, so a fork clone reads its tracked remote.
-  The claim check in `aep open` asks every remote, since a claim on any is held
-  elsewhere. `install.md` drops `--remote origin`; `gh repo create` names it.
+  apply. `origin` gets no preference.
+- The claim check asks only the primary remote (every remote where none is
+  found), with a 20s timeout and no credential prompt, so a stranger's branch
+  on a fork's upstream does not block an open.
+- Effort branches are created with `--no-track`: started from
+  `<remote>/main`, they took main as their upstream, so a plain push could land
+  on main past the guard. Pre-existing for origin clones, newly reachable here.
+- `install.md` drops `--remote origin`; `gh repo create` names the remote.
+- Declined: the base can differ by working directory when the default branch
+  tracks nothing and branches track different remotes; tracking config is the
+  only signal there, and it is the repository's to set.
 - This effort stays `merge: human`: the request came from an agent, not the
   human, and the protocol keeps `merge: human` when told not to ask.
 - Declined from review: an SSH host alias in a remote URL makes a granted merge

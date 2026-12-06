@@ -44,14 +44,14 @@ landed on `main` since this work started from being attributed to it.
 ```sh
 git branch --list <name>                       # claimed here?
 git remote                                     # the remotes, whatever they are called
-git config branch.main.remote                  # the one main tracks: <remote>
+git config branch.<branch>.remote              # the remote <branch> tracks
 git ls-remote --heads <remote> <name>          # claimed elsewhere? fetch first
 git switch -c <task-id>-<slug>
 ```
 
-Never assume a remote's name. Read it from the repository: the remote the
-default branch tracks, else the one the current branch tracks
-(`git rev-parse --abbrev-ref @{upstream}`). `aep open` checks every remote.
+Never assume a remote's name. Read it from the repository: the only remote,
+else the one the default branch tracks, else the current branch's. Here it is
+`saud-alnasser`. `aep open` runs this check itself, on the remote it discovers.
 
 **Check both sides before creating.** A claim held elsewhere is never taken.
 
