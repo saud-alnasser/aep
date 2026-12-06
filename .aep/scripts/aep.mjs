@@ -893,17 +893,26 @@ function behindBase(where, index, fields, surface) {
 
 /**
  * The default branch at its remote copy where it has one, fetched first, else
- * the local branch; null where no base resolves. Offline, the fetch fails
- * quietly and the last fetched copy is the answer.
+ * the local branch; null where no base resolves. The remote copy is the
+ * branch's upstream, else the same branch on `origin`, else on the only
+ * remote, so a clone whose default branch tracks nothing still sees what
+ * merged. Offline, the fetch fails quietly and the last fetched copy is the
+ * answer.
  */
 function fetchedBase(where) {
   const base = resolveBase(where.repo);
   if (!base) return null;
-  const remote = base.startsWith('origin/') ? base
+  let remote = base.startsWith('origin/') ? base
     : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
+  if (!remote) {
+    const remotes = (git(where.repo, ['remote'], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+    const name = remotes.includes('origin') ? 'origin' : remotes.length === 1 ? remotes[0] : null;
+    if (name) remote = `${name}/${baseName(base)}`;
+  }
   if (remote) {
     const slash = remote.indexOf('/');
     git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true });
+    if (git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) === null) remote = null;
   }
   return remote || base;
 }

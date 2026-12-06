@@ -835,6 +835,31 @@ section('merged', () => {
   ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '3-squashed', 'open of a merged effort\'s slug starts a new effort', r.out);
   r = aep(repo, 'close', '1-squashed');
   ok(r.code === 0 && r.out.closed === 'merged', 'close of a merged effort says it merged', r.out);
+
+  // A remote not named origin, and a default branch that tracks nothing: the
+  // merge lands on the remote, and the local default branch has not seen it.
+  {
+    const far = installedRepo('merged-remote');
+    const hub = path.join(TMP, 'merged-remote-hub.git');
+    git(TMP, 'init', '-q', '--bare', hub);
+    git(far, 'remote', 'add', 'hub', hub);
+    git(far, 'push', '-q', 'hub', 'main');
+    const farAep = aepIn(far);
+    draft(far, 'faraway');
+    const opened = farAep(far, 'open', 'faraway');
+    write(opened.out.surface, 'far.txt', 'far\n');
+    git(opened.out.surface, 'add', '-A');
+    git(opened.out.surface, 'commit', '-q', '-m', 'work');
+    tick(path.join(opened.out.surface, '.aep', 'efforts', '1-faraway', 'spec.md'));
+    farAep(far, 'close', 'faraway');
+    git(far, 'merge', '-q', '--squash', '1-faraway');
+    git(far, 'commit', '-q', '-m', 'squash 1-faraway');
+    git(far, 'push', '-q', 'hub', 'main');
+    git(far, 'reset', '-q', '--hard', 'HEAD~1');
+    const tidied = farAep(far, 'close', 'faraway');
+    ok(tidied.code === 0 && tidied.out.deleted?.includes('1-faraway'), 'with no upstream, close reads the only remote and deletes a branch merged there', tidied.out);
+    ok(git(far, 'rev-parse', 'main') === git(far, 'rev-parse', 'hub/main'), 'and fast-forwards the local default branch to it');
+  }
   draft(repo, 'again');
   r = aep(repo, 'open', 'again', '--number', '1');
   ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? ''), 'a merged effort\'s number is refused', r.out);
