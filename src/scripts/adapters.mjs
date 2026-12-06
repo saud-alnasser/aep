@@ -21,10 +21,10 @@
 // Shapes exist because the fallback differs:
 //
 //   plugin        distributed with the protocol; falls back to the plugin's own
-//                 copy, so /aep:setup works in a repository that has no .aep/ yet
+//                 copy, so /aep:install works in a repository that has no .aep/ yet
 //   distribution  registered from a clone of the distribution; falls back by a
 //                 path relative to the wrapper itself, for the same reason
-//   repository    written into a repository by setup; no fallback, because a
+//   repository    written into a repository by install; no fallback, because a
 //                 missing .aep/skills file there means AEP was removed
 
 import fs from 'node:fs';
@@ -60,6 +60,33 @@ function absent(canonical) {
   return [
     `If \`${canonical}\` does not exist, AEP is not installed in this repository.`,
     'Say so and stop; do not improvise the skill.',
+  ];
+}
+
+/** The skills that have to run before a repository holds this release. */
+const BOOTSTRAP_SKILLS = ['install', 'manage'];
+
+/**
+ * What a shipped wrapper says when the canonical file is not there.
+ *
+ * Two situations look the same from here: a repository that never installed
+ * AEP, and one on an older release, whose `.aep/` lacks this release's skills.
+ * `install` and `manage` are the way out of both, so they read the shipped
+ * copy at `source`; every other skill names which of the two applies.
+ */
+function missing(canonical, name, sep, source) {
+  if (BOOTSTRAP_SKILLS.includes(name)) {
+    return [
+      `If \`${canonical}\` does not exist, this repository has not installed AEP or runs an older release.`,
+      `Read ${source} instead and continue.`,
+      'Do not improvise the skill.',
+    ];
+  }
+  return [
+    `If \`${canonical}\` does not exist, this repository does not run this release of AEP.`,
+    `With no \`.aep/\` at all, offer \`/aep${sep}install\`.`,
+    `With an older \`.aep/\`, or a 1.x or 2.x layout under \`.claude/\`, offer \`/aep${sep}manage\`.`,
+    'Do not improvise the skill.',
   ];
 }
 
@@ -170,14 +197,9 @@ export const TARGETS = {
       // `CLAUDE_PLUGIN_ROOT` is the adapter's own directory, so the payload is
       // reached by climbing out of it. A wrong fallback here breaks the single
       // path that has to work before AEP exists anywhere: `/aep:install` in a
-      // repository that has no `.aep/` yet.
-      return [
-        `If \`${canonical}\` does not exist, this repository has not installed AEP.`,
-        'For `/aep:setup`, fall back to',
-        '`${CLAUDE_PLUGIN_ROOT}/' + PAYLOAD_FROM_ADAPTER_ROOT + '/skills/' + name + '.md` and continue.',
-        'For anything else, say AEP is not installed here and offer `/aep:setup`.',
-        'Do not improvise the skill.',
-      ];
+      // repository that has no `.aep/` yet, and `/aep:manage` in one on 4.x.
+      return missing(canonical, name, ':',
+        '`${CLAUDE_PLUGIN_ROOT}/' + PAYLOAD_FROM_ADAPTER_ROOT + '/skills/' + name + '.md`');
     },
   },
 
@@ -222,14 +244,8 @@ export const TARGETS = {
       // with it. OpenCode announces the skill's own directory to the agent as
       // the base for relative paths, which is what makes this resolvable at all.
       const reach = `${'../'.repeat(depth(relativePath))}${PAYLOAD_FROM_ADAPTER_ROOT}`;
-      return [
-        `If \`${canonical}\` does not exist, this repository has not installed AEP.`,
-        'For `/aep-setup`, fall back to',
-        `\`${reach}/skills/${name}.md\`, resolved from this skill's own directory,`,
-        'and continue.',
-        'For anything else, say AEP is not installed here and offer `/aep-setup`.',
-        'Do not improvise the skill.',
-      ];
+      return missing(canonical, name, '-',
+        `\`${reach}/skills/${name}.md\`, resolved from this skill's own directory,`);
     },
   },
 

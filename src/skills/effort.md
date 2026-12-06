@@ -1,5 +1,5 @@
 ---
-use-when: "a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a goal's map"
+use-when: "a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map"
 ---
 
 # /aep:effort: one change, owned end to end
@@ -11,14 +11,14 @@ it something you would be proud to hand over.
 ## 1. Understand
 
 Read `index.md`, the rules, contexts and references that apply, and the code you
-will change. If the effort comes from a goal, read `goals/<slug>.md`; its
+will change. If the effort comes from a vision, read `visions/<slug>.md`; its
 vision, taste and non-negotiables bind you. Read the human's profile if the
 session did not already show it.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
 with your recommended answer, and only where the answer would change what you
-build. If the human said not to ask, or the goal answers it, write your
+build. If the human said not to ask, or the vision answers it, write your
 assumption in the spec and go. Never ask about steps this skill defines.
 
 ## 2. Spec and open
@@ -38,7 +38,7 @@ through in `notes/` or decide it in `# Decisions`.
 Then open it:
 
 ```
-node .aep/scripts/aep.mjs open <slug> [--goal <goal>] [--on <effort>] [--number <n>]
+node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--number <n>]
 ```
 
 It creates the branch and worktree, or re-enters them. Work only in the
@@ -49,7 +49,7 @@ your checks.
 ## 3. Build
 
 Build it. You decide the architecture, structure, naming, design and UI, inside
-the goal's vision and the repository's rules. Match the code around you unless
+the vision's direction and the repository's rules. Match the code around you unless
 you are deliberately improving it, and then improve it properly. Fix root
 causes. Keep the diff about this effort; record an unrelated problem you notice
 in `# Needs you` instead of fixing it.
@@ -115,4 +115,4 @@ checks, re-verify nothing ticked, and carry on from the first unticked one.
 
 If the effort turns out to be several pull requests, finish the coherent part,
 close it, and propose the rest as new efforts, or hand the whole to
-`[[skills/goal]]`. Scope grows only by the human's word.
+`[[skills/vision]]`. Scope grows only by the human's word.

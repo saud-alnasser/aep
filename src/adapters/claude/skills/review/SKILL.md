@@ -8,8 +8,7 @@ metadata:
 
 Read `.aep/skills/review.md` and follow it exactly. That file is the skill; this one only routes to it.
 
-If `.aep/skills/review.md` does not exist, this repository has not installed AEP.
-For `/aep:setup`, fall back to
-`${CLAUDE_PLUGIN_ROOT}/../../skills/review.md` and continue.
-For anything else, say AEP is not installed here and offer `/aep:setup`.
+If `.aep/skills/review.md` does not exist, this repository does not run this release of AEP.
+With no `.aep/` at all, offer `/aep:install`.
+With an older `.aep/`, or a 1.x or 2.x layout under `.claude/`, offer `/aep:manage`.
 Do not improvise the skill.

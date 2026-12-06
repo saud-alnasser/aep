@@ -73,9 +73,9 @@ function title(body) {
   return /^#\s+(.+)$/m.exec(body)?.[1]?.trim() ?? '';
 }
 
-/** Goals that are not done, and how many are. */
-function goalLines(root) {
-  const dir = path.join(root, 'goals');
+/** Visions that are not done, and how many are. */
+function visionLines(root) {
+  const dir = path.join(root, 'visions');
   if (!fs.existsSync(dir)) return { lines: [], done: 0 };
   const lines = [];
   let done = 0;
@@ -108,8 +108,8 @@ function effortLines(root) {
       done += 1;
       continue;
     }
-    const goal = fields.goal ? `, goal ${flat(fields.goal)}` : '';
-    lines.push(`- [[efforts/${entry}/spec]] (${flat(fields.status) || 'no status'}${goal})`);
+    const vision = fields.vision ? `, vision ${flat(fields.vision)}` : '';
+    lines.push(`- [[efforts/${entry}/spec]] (${flat(fields.status) || 'no status'}${vision})`);
   }
   return { lines, done };
 }
@@ -121,11 +121,11 @@ export function render(root) {
     if (lines.length === 0) continue;
     out.push('', `## ${section.title}`, '', ...lines);
   }
-  const goals = goalLines(root);
-  if (goals.lines.length > 0 || goals.done > 0) {
-    out.push('', '## Goals', '');
-    out.push(...goals.lines);
-    if (goals.done > 0) out.push(`- ${goals.done} done, under goals/`);
+  const visions = visionLines(root);
+  if (visions.lines.length > 0 || visions.done > 0) {
+    out.push('', '## Visions', '');
+    out.push(...visions.lines);
+    if (visions.done > 0) out.push(`- ${visions.done} done, under visions/`);
   }
   const efforts = effortLines(root);
   if (efforts.lines.length > 0 || efforts.done > 0) {

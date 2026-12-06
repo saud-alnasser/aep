@@ -69,8 +69,8 @@ export const NOTICES = [
   {
     since: '5.0.0',
     check:
-      'AEP 5 replaces the 4.x procedure. Seven skills (goal, effort, review, learn, handoff, ' +
-      'write, setup) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
+      'AEP 5 replaces the 4.x procedure. Eight skills (vision, effort, review, learn, handoff, ' +
+      'write, install, manage) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
       'is gone, its rules now in protocol.md. An effort is one spec.md with # Checks and no ' +
       'tickets, plan, log, or lane; efforts already in .aep/efforts/ are kept as they are, as ' +
       'history. aep.mjs keeps status, open, close, and check, and adds usage; start, dispatch, ' +
@@ -78,7 +78,7 @@ export const NOTICES = [
       'were removed; the ones you edited are yours and stay, and the learn skill pins new ones ' +
       'to the tool version they were verified against. Links in your own files that point into ' +
       'a retired path are listed above with their successor: repairing them is yours. The ' +
-      'setup skill page setup/upgrade-4 walks the rest.',
+      'manage skill page manage/upgrade-4 walks the rest.',
   },
 ];
 

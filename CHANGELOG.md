@@ -17,12 +17,15 @@ to design split across tickets; 5.0 removes both.
 - **Decision rights.** The human decides vision, users, scope, taste and
   merging; the agent decides architecture, design and UI, structure, tests, and
   whether to use helpers, and records significant choices.
-- **Seven skills replace sixteen**: `goal`, `effort`, `review`, `learn`,
-  `handoff`, `write`, `setup`. TDD, debugging, prototyping, UI, domain,
-  helpers, conflicts and the tracker are pages inside `effort`.
-- **`/aep:goal`** interviews the human once, writes `goals/<slug>.md`, maps the
-  work into efforts, and runs each in its own T3 Code thread or headless Claude
-  Code session, starting it with a `/goal` completion condition where supported.
+- **Eight skills replace sixteen**: `vision`, `effort`, `review`, `learn`,
+  `handoff`, `write`, `install`, `manage`. TDD, debugging, prototyping, UI,
+  domain, helpers, conflicts and the tracker are pages inside `effort`.
+- **`/aep:vision`** interviews the human once, writes `visions/<slug>.md`,
+  maps the work into efforts, and runs each in its own T3 Code thread or
+  headless Claude Code session, starting it with a `/goal` completion condition
+  where supported.
+- **`/aep:install` runs once; `/aep:manage` does the rest**: upgrades, help,
+  pruning, measuring, and folding runtime memory into `~/.aep/`.
 - **`/aep:effort`** replaces specify, plan, tasks and implement. No lanes, no
   ticket files, no plan file, no run log: one `spec.md` with Outcome, Checks,
   Decisions and Needs you.
@@ -52,7 +55,7 @@ to design split across tickets; 5.0 removes both.
 
 ### Upgrading
 
-Run `/aep:setup` and ask it to upgrade, or
+Run `/aep:manage` and ask it to upgrade, or
 `node <aep>/scripts/install.mjs --into <repo> --update`. The installer removes
 4.x's payload and `position/`, deletes references byte-identical to a 4.x seed
 (they were never filled in), keeps every file the repository owns, and reports
@@ -64,7 +67,7 @@ links into retired paths with their successors. Then:
 - finish a 4.x effort that is mid-run by turning its open criteria into
   `# Checks` and running `/aep:effort` on it;
 - add `version:` and `source:` to the references you keep;
-- optionally fold runtime memory files into `~/.aep/` with `/aep:setup`.
+- optionally fold runtime memory files into `~/.aep/` with `/aep:manage`.
 
 
 ## 4.15.0

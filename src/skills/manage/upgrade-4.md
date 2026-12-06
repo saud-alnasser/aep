@@ -37,5 +37,5 @@ you reconcile the repository's own files.
    repository, or move them to `~/.aep/references/` where they help every
    project.
 5. **Runtime memory**: offer the human the memory import in
-   `[[skills/setup]]`.
+   `[[skills/manage]]`.
 6. `aep check`, then commit the upgrade as one change.

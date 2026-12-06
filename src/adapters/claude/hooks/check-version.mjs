@@ -63,7 +63,7 @@ if (pluginRoot && projectDir) {
           additionalContext:
             `AEP ${running} is running; this repository's .aep/ was installed by ${installed}. ` +
             'Its protocol, skills, agents, templates and scripts may predate the running release. ' +
-            'Tell the user once, in one line, that `/aep:setup` updates them, ' +
+            'Tell the user once, in one line, that `/aep:manage` updates them, ' +
             'then carry on with whatever they asked for. Leave running it to the user.',
         },
       }),

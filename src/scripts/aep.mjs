@@ -5,7 +5,7 @@
 // main checkout's `.aep/worktrees/`.
 //
 //   node .aep/scripts/aep.mjs status [--json] [--repos <dir>]
-//   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--goal <g>] [--on <effort>] [--issue]
+//   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
@@ -207,8 +207,8 @@ export const RUNTIMES = [
 ];
 
 /**
- * The runtime this process runs under, or null. `page` names the goal skill's
- * playbook for it, `skills/goal/<page>.md`.
+ * The runtime this process runs under, or null. `page` names the vision skill's
+ * playbook for it, `skills/vision/<page>.md`.
  */
 export function detectRuntime(env = process.env) {
   const hit = (rule) => {
@@ -631,7 +631,7 @@ function open(root, args) {
   const where = locate(root);
   const settings = readSettings(root);
   const wanted = args.positional[0];
-  if (!wanted) throw new Stop('usage: aep open <slug|effort> [--number <n>] [--goal <g>] [--on <effort>] [--issue]');
+  if (!wanted) throw new Stop('usage: aep open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]');
 
   const index = effortIndex(where);
   const existing = pickEffort([...index.keys()], wanted);
@@ -730,7 +730,7 @@ function open(root, args) {
   const specFile = path.join(into, 'spec.md');
   let text = fs.readFileSync(specFile, 'utf8');
   if (!draftFields.status) text = setField(text, 'status', 'draft');
-  if (args.flags.goal) text = setField(text, 'goal', args.flags.goal);
+  if (args.flags.vision) text = setField(text, 'vision', args.flags.vision);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
   fs.writeFileSync(specFile, text, 'utf8');
   writeIndex(aepIn(surface, where));
@@ -744,7 +744,7 @@ function open(root, args) {
     : onto ? `from ${base}, the branch of ${onto.effort}` : `from ${base}`;
   return {
     effort, number, branch, base: adopted && branch !== effort ? branch : base, surface, opened: 'created', adopted,
-    goal: args.flags.goal ?? draftFields.goal ?? null,
+    vision: args.flags.vision ?? draftFields.vision ?? null,
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
     setup,
     tracker: trackerSteps(where, settings, { branch, number, issue: Boolean(args.flags.issue), needs }),
@@ -874,9 +874,9 @@ function bodyOf(text) {
   return String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
-/** Active goals, from the main checkout's `goals/`. */
-function goalsOf(aepDir) {
-  const dir = path.join(aepDir, 'goals');
+/** Active visions, from the main checkout's `visions/`. */
+function visionsOf(aepDir) {
+  const dir = path.join(aepDir, 'visions');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().map((name) => {
     const artifact = readArtifact(path.join(dir, name));
@@ -886,11 +886,11 @@ function goalsOf(aepDir) {
       title: /^#\s+(.+)$/m.exec(artifact.body)?.[1]?.trim() ?? null,
       file: path.join(dir, name),
     };
-  }).filter((goal) => goal.status !== 'done');
+  }).filter((vision) => vision.status !== 'done');
 }
 
 /**
- * The board: active goals and open efforts, with where each effort is worked
+ * The board: active visions and open efforts, with where each effort is worked
  * and how far its checks are. Read by `status` and by the session hook.
  *
  * A spec is read from the surface where one holds the branch, so a tick not yet
@@ -926,7 +926,7 @@ export function boardFor(repoDir) {
       effort,
       branch,
       status: fields.status ?? 'unknown',
-      goal: fields.goal ?? null,
+      vision: fields.vision ?? null,
       surface: holder ? holder.path : null,
       adopted: holder ? !inside(holder.path, worktreesDir(where)) : false,
       checks: { ticked: checks.ticked, total: checks.total },
@@ -935,7 +935,7 @@ export function boardFor(repoDir) {
       waiting,
     });
   }
-  return { repo: where.main, version, goals: goalsOf(aepIn(where.main, where)), efforts };
+  return { repo: where.main, version, visions: visionsOf(aepIn(where.main, where)), efforts };
 }
 
 function renderBoard(boards) {
@@ -944,11 +944,11 @@ function renderBoard(boards) {
   for (const board of boards) {
     out.push(`${board.repo}${board.version ? `  (AEP ${board.version})` : ''}`);
     if (board.error) out.push(`  could not read: ${board.error}`);
-    for (const goal of board.goals ?? []) out.push(`  goal ${goal.slug}${goal.title ? `: ${goal.title}` : ''} (${goal.status ?? 'no status'})`);
+    for (const vision of board.visions ?? []) out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'})`);
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
-      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${effort.goal ? `, goal ${effort.goal}` : ''}`);
+      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${effort.vision ? `, vision ${effort.vision}` : ''}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
       for (const item of effort.waiting ?? []) waiting.push(`${path.basename(board.repo)}/${effort.effort}: ${item}`);
@@ -970,7 +970,7 @@ function status(root, args) {
       try {
         boards.push(boardFor(repo));
       } catch (error) {
-        boards.push({ repo, error: error.message, goals: [], efforts: [] });
+        boards.push({ repo, error: error.message, visions: [], efforts: [] });
       }
     }
   } else {

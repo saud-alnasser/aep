@@ -1,23 +1,23 @@
 ---
-use-when: "running /aep:goal in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session"
+use-when: "running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session"
 ---
 
-# Goal in Claude Code
+# Vision in Claude Code
 
 Without T3 Code there is no sidebar of threads, so each effort runs as its own
-headless Claude Code session in its own worktree. The goal session launches
+headless Claude Code session in its own worktree. The vision session launches
 them, keeps working, and is notified when each one exits.
 
 ## Launch one effort
 
-After `aep open <slug> --goal <goal>` printed `surface`, start a background
+After `aep open <slug> --vision <vision>` printed `surface`, start a background
 shell command (the Bash tool with `run_in_background: true`) in that surface:
 
 ```
 claude -p "/goal Effort <effort> is closed with aep close, every check ticked
 with evidence, or closed with --stop naming what only the human can settle.
 
-Run /aep:effort on <effort>. The goal is .aep/goals/<goal>.md; read it first.
+Run /aep:effort on <effort>. The vision is .aep/visions/<vision>.md; read it first.
 You own the design and the build. Do not ask anything mid-run: decide, record it
 under # Decisions, and put what only the human can settle under # Needs you."
 ```

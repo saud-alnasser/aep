@@ -1,8 +1,8 @@
 ---
-use-when: "running /aep:goal under T3 Code, to launch each effort as its own thread and collect the results"
+use-when: "running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results"
 ---
 
-# Goal under T3 Code
+# Vision under T3 Code
 
 T3 Code drives provider CLIs (Claude Code, Codex, and others) and shows each
 thread in its sidebar. **One thread is one effort**: one sidebar row, one
@@ -13,18 +13,18 @@ what the session offers and correct this page.
 
 ## Launch one effort
 
-After `aep open <slug> --goal <goal>` printed `surface` and `branch`:
+After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 
 ```
 t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
   message:           <the launch prompt below>
-  delegatedFrom:     { environmentId, threadId, title }   // this goal thread, when known
+  delegatedFrom:     { environmentId, threadId, title }   // this vision thread, when known
 ```
 
 Pass `branch`, or T3 records none and its pull request features stay off for
-that thread. Leave the model and modes to inherit yours unless the goal says
+that thread. Leave the model and modes to inherit yours unless the vision says
 otherwise; a mode above yours is refused. Launch every ready effort in the same
 turn.
 
@@ -38,8 +38,8 @@ which Claude Code recognises only at the very start of a message:
 .aep/efforts/<effort>/spec.md ticked with evidence, or closed with --stop naming
 what only the human can settle.
 
-Run /aep:effort on <effort>. You are in its worktree. The goal is
-.aep/goals/<goal>.md; read it first. You own the design and the build. Do not
+Run /aep:effort on <effort>. You are in its worktree. The vision is
+.aep/visions/<vision>.md; read it first. You own the design and the build. Do not
 ask the human anything mid-run: decide, record it under # Decisions, and put
 what only they can settle under # Needs you. Report when you close.
 ```
@@ -75,6 +75,6 @@ same worktree.
 - A thread's worktree path is what T3 shows diffs for. Because the effort
   thread runs in the effort's surface, its diff view is the effort's diff.
 - Under Claude Code's sandbox, writes outside the thread's worktree are refused;
-  the effort's own surface is inside it, so this only matters for the goal
-  thread, which writes the goal file and drafts in the main checkout.
+  the effort's own surface is inside it, so this only matters for the vision
+  thread, which writes the vision file and drafts in the main checkout.
 - `T3CODE_THREAD_ID` is set in shells under T3. Never invent a thread id.

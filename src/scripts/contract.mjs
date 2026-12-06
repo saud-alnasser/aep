@@ -37,7 +37,7 @@ export const PROTOCOL_DIRS = ['skills', 'agents', 'templates', 'scripts'];
 export const CANONICAL_ENTRYPOINT = 'AGENTS.md';
 
 /** What the repository owns under `.aep/`. An upgrade never edits these. */
-export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'goals'];
+export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'visions'];
 
 /**
  * Directories that stay local to a working tree and are gitignored. Nothing in
@@ -71,25 +71,26 @@ export const PROTOCOL_FILES = [
   'skills/effort/tdd.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
-  'skills/goal.md',
-  'skills/goal/claude-code.md',
-  'skills/goal/t3code.md',
   'skills/handoff.md',
+  'skills/install.md',
   'skills/learn.md',
   'skills/learn/product-docs.md',
+  'skills/manage.md',
+  'skills/manage/upgrade-4.md',
   'skills/review.md',
   'skills/review/survey.md',
-  'skills/setup.md',
-  'skills/setup/upgrade-4.md',
+  'skills/vision.md',
+  'skills/vision/claude-code.md',
+  'skills/vision/t3code.md',
   'skills/write.md',
   'templates/agents.template.md',
   'templates/context.template.md',
-  'templates/goal.template.md',
   'templates/issue.template.md',
   'templates/pull-request.template.md',
   'templates/reference.template.md',
   'templates/rule.template.md',
   'templates/spec.template.md',
+  'templates/vision.template.md',
 ];
 // end generated:protocol-files
 
@@ -128,23 +129,24 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The seven skills, and the pages each loads when they apply. */
-export const SKILLS = ['goal', 'effort', 'review', 'learn', 'handoff', 'write', 'setup'];
+/** The eight skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage'];
 export const SKILL_PAGES = {
-  goal: ['t3code', 'claude-code'],
+  vision: ['t3code', 'claude-code'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts'],
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],
   write: [],
-  setup: ['upgrade-4'],
+  install: [],
+  manage: ['upgrade-4'],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'scout', 'builder'];
 
 /** The eight templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'goal', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents'];
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents'];
 
 /**
  * 4.x protocol paths and what replaced each, as `.aep/`-relative file paths.
@@ -168,12 +170,11 @@ export const RETIRED = {
   'skills/commit.md': 'skills/effort.md',
   'skills/commit/conflicts.md': 'skills/effort/conflicts.md',
   'skills/domain.md': 'skills/effort/domain.md',
-  'skills/help.md': 'protocol.md',
+  'skills/help.md': 'skills/manage.md',
   'skills/implement.md': 'skills/effort.md',
   'skills/implement/conflicts.md': 'skills/effort/conflicts.md',
   'skills/implement/diagnosing.md': 'skills/effort/debugging.md',
   'skills/implement/dispatch.md': 'skills/effort/helpers.md',
-  'skills/install.md': 'skills/setup.md',
   'skills/plain.md': 'skills/write.md',
   'skills/plan.md': 'skills/effort.md',
   'skills/plan/depth.md': 'skills/effort.md',
@@ -182,8 +183,8 @@ export const RETIRED = {
   'skills/prototype.md': 'skills/effort/prototype.md',
   'skills/prototype/logic.md': 'skills/effort/prototype.md',
   'skills/prototype/ui.md': 'skills/effort/ui.md',
-  'skills/prune.md': 'skills/learn.md',
-  'skills/refine.md': 'skills/goal.md',
+  'skills/prune.md': 'skills/manage.md',
+  'skills/refine.md': 'skills/vision.md',
   'skills/research.md': 'skills/learn.md',
   'skills/review/findings.md': 'skills/review.md',
   'skills/review/smells.md': 'skills/review.md',
@@ -196,10 +197,10 @@ export const RETIRED = {
   'skills/tdd.md': 'skills/effort/tdd.md',
   'skills/tdd/mocking.md': 'skills/effort/tdd.md',
   'skills/tdd/tests.md': 'skills/effort/tdd.md',
-  'skills/update.md': 'skills/setup.md',
-  'skills/update/conversion.md': 'skills/setup.md',
-  'skills/update/from-2.md': 'skills/setup.md',
-  'skills/update/migration.md': 'skills/setup/upgrade-4.md',
+  'skills/update.md': 'skills/manage.md',
+  'skills/update/conversion.md': 'skills/manage.md',
+  'skills/update/from-2.md': 'skills/manage.md',
+  'skills/update/migration.md': 'skills/manage/upgrade-4.md',
   'agents/implementer.md': 'agents/builder.md',
   'agents/researcher.md': 'agents/scout.md',
   'agents/reviewer-correctness.md': 'agents/reviewer.md',
@@ -347,7 +348,7 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 
 /** Legal `status` values, by what declares them. */
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
-export const GOAL_STATUSES = ['active', 'done'];
+export const VISION_STATUSES = ['active', 'done'];
 
 /**
  * A reference's own frontmatter, beyond `use-when`.
@@ -444,13 +445,13 @@ export const RETIRED_PER_CLONE_DIRS = ['position'];
  * Where an artifact needs no `use-when`.
  *
  * Every Markdown artifact under `.aep/` carries one, because selection depends
- * on it, except the derived index and what an effort or a goal holds: those are
+ * on it, except the derived index and what an effort or a vision holds: those are
  * found by their directory, not by a trigger.
  */
 export function useWhenRequired(relative) {
   if (relative === 'index.md') return false;
   const top = topDirOf(relative);
-  return top !== 'efforts' && top !== 'goals';
+  return top !== 'efforts' && top !== 'visions';
 }
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;

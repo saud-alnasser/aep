@@ -18,10 +18,10 @@ the effort's state and never becomes its record.
 ## Permission
 
 Pushing the effort branch and opening its draft pull request are outward acts.
-Ask once, up front, with the questions you already have (the goal interview
-covers it for a goal's efforts): the branch name, the pull request title, and,
+Ask once, up front, with the questions you already have (the vision interview
+covers it for a vision's efforts): the branch name, the pull request title, and,
 where an issue is created, its title and body. Where the human already allowed
-it (a rule, or the goal), do not ask again. A refusal means the effort runs as a
+it (a rule, or the vision), do not ask again. A refusal means the effort runs as a
 local branch.
 
 ## Opening

@@ -1,6 +1,6 @@
 ---
 name: aep-effort
-description: "One change, owned end to end. Use when a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a goal's map."
+description: "One change, owned end to end. Use when a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map."
 metadata:
   aep: adapter
   canonical: .aep/skills/effort.md
@@ -8,9 +8,7 @@ metadata:
 
 Read `.aep/skills/effort.md` and follow it exactly. That file is the skill; this one only routes to it.
 
-If `.aep/skills/effort.md` does not exist, this repository has not installed AEP.
-For `/aep-setup`, fall back to
-`../../../../skills/effort.md`, resolved from this skill's own directory,
-and continue.
-For anything else, say AEP is not installed here and offer `/aep-setup`.
+If `.aep/skills/effort.md` does not exist, this repository does not run this release of AEP.
+With no `.aep/` at all, offer `/aep-install`.
+With an older `.aep/`, or a 1.x or 2.x layout under `.claude/`, offer `/aep-manage`.
 Do not improvise the skill.

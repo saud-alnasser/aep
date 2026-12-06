@@ -1,5 +1,5 @@
 // Orients a session at its start: which AEP release this repository runs, the
-// board of open efforts and active goals, the human's standing profile, and the
+// board of open efforts and active visions, the human's standing profile, and the
 // user-scope references there are to read.
 //
 //   node session.mjs      SessionStart: reads the event on stdin, prints
@@ -59,22 +59,22 @@ function same(a, b) {
   return norm(a) === norm(b);
 }
 
-/** One line per open effort and active goal, from whatever `boardFor` returns. */
+/** One line per open effort and active vision, from whatever `boardFor` returns. */
 function boardLines(board, top) {
   const lines = [];
   const efforts = Array.isArray(board?.efforts) ? board.efforts : [];
-  const goals = Array.isArray(board?.goals) ? board.goals : [];
-  for (const goal of goals) {
-    if (typeof goal === 'string') {
-      lines.push(`- goal ${goal}`);
+  const visions = Array.isArray(board?.visions) ? board.visions : [];
+  for (const vision of visions) {
+    if (typeof vision === 'string') {
+      lines.push(`- vision ${vision}`);
       continue;
     }
-    const name = goal.goal ?? goal.slug ?? goal.name;
+    const name = vision.vision ?? vision.slug ?? vision.name;
     if (!name) continue;
-    const parts = [`goal ${name}`];
-    if (goal.title) parts.push(goal.title);
-    if (goal.efforts !== undefined) {
-      const e = goal.efforts;
+    const parts = [`vision ${name}`];
+    if (vision.title) parts.push(vision.title);
+    if (vision.efforts !== undefined) {
+      const e = vision.efforts;
       parts.push(typeof e === 'object' && e !== null && 'total' in e ? `${e.done ?? e.closed ?? 0}/${e.total} efforts done` : `efforts: ${Array.isArray(e) ? e.join(', ') : e}`);
     }
     lines.push(`- ${parts.join('; ')}`);
@@ -88,7 +88,7 @@ function boardLines(board, top) {
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
-    if (effort.goal) parts.push(`goal ${effort.goal}`);
+    if (effort.vision) parts.push(`vision ${effort.vision}`);
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
   }

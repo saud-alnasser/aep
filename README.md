@@ -59,22 +59,22 @@ AEP ships as a Claude Code plugin, published from this repository.
 **2. Set up a repository** (once)
 
 ```
-/aep:setup
+/aep:install
 ```
 
 **3. Give it something to do**
 
 ```
-/aep:goal a booking page where tenants pay their rent online
+/aep:vision a booking page where tenants pay their rent online
 /aep:effort fix the date shown on invoices
 ```
 
-`/aep:goal` is for anything bigger than one pull request: it interviews you,
+`/aep:vision` is for anything bigger than one pull request: it interviews you,
 maps the work into efforts, and runs each one in its own thread. `/aep:effort`
 is one pull request.
 
 > [!IMPORTANT]
-> **Already on AEP 4 or earlier?** Run `/aep:setup` and ask it to upgrade. It
+> **Already on AEP 4 or earlier?** Run `/aep:manage` and ask it to upgrade. It
 > removes 4.x's files, keeps everything your repository owns, and tells you what
 > to tidy.
 
@@ -96,7 +96,7 @@ node <checkout>/src/scripts/install.mjs --into <repository> --adapters claude
 ## 🧩 How it works
 
 ```
-/aep:goal    interview -> goal -> effort map -> one thread per effort -> collect
+/aep:vision  interview -> vision -> effort map -> one thread per effort -> collect
 /aep:effort  spec -> build -> verify -> one review -> close
 ```
 
@@ -125,13 +125,14 @@ force-pushes, and before a write lands outside the project.
 
 | Skill | For |
 | --- | --- |
-| `/aep:goal` | a vision bigger than one pull request |
+| `/aep:vision` | a vision bigger than one pull request |
 | `/aep:effort` | one change, from request to finished branch |
 | `/aep:review` | one fresh reviewer over a change |
 | `/aep:learn` | write down what was learned, once |
 | `/aep:handoff` | carry work into a fresh session |
 | `/aep:write` | text people will read |
-| `/aep:setup` | install, upgrade, measure |
+| `/aep:install` | join a repository to AEP, once |
+| `/aep:manage` | upgrade, explain, prune, measure |
 
 ### Measuring
 
@@ -148,7 +149,7 @@ What AEP installs:
 .aep/
   protocol.md skills/ agents/ templates/ scripts/   AEP's, replaced by upgrades
   rules/ contexts/ references/                      yours
-  goals/<slug>.md                                    a vision and its effort map
+  visions/<slug>.md                                    a vision and its effort map
   efforts/<n>-<slug>/spec.md                         one change
   friction.md  index.md
   scratch/  worktrees/                               local, gitignored

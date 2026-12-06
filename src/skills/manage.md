@@ -1,0 +1,56 @@
+---
+use-when: "a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP"
+---
+
+# /aep:manage: everything after install
+
+For a repository with no `.aep/`, use `[[skills/install]]` instead. `<aep>`
+below is AEP's source folder, found as that skill describes.
+
+## Upgrade
+
+When the plugin or a session notice says the repository declares an older
+release, or it still carries a 1.x or 2.x layout:
+
+```
+node <aep>/scripts/install.mjs --into <repository> --update
+```
+
+It replaces AEP's files and never touches the repository's. From 4.x, follow
+`[[skills/manage/upgrade-4]]`. Then read the changelog's upgrade notes for every
+release in between, apply what they ask of the repository's own files, run
+`aep check`, and commit the upgrade as one change.
+
+## What AEP is (help)
+
+Answer from `protocol.md`: the rules, who decides what, and the loop. Point the
+human at `/aep:vision` for anything bigger than one pull request and
+`/aep:effort` for one change. Keep it to a screen.
+
+## Prune
+
+When `.aep/` has drifted: run `aep check`, then fix what it reports. Look for
+contexts and references the source contradicts, references whose version no
+longer matches, rules nobody follows or that restate the protocol, visions marked
+active with every effort closed, and effort scratch left behind. Correct or
+delete each, in one commit, and list what went.
+
+## Measure
+
+```
+node .aep/scripts/aep.mjs usage [--since <date>] [--session <id>]
+```
+
+Reports weighted tokens, active time and sub-agents per session from Claude
+Code's transcripts. Use it to compare releases, to find which efforts cost the
+most, and to decide what AEP should stop doing. Weights: input 1, cache write
+1.25, cache read 0.1, output 5.
+
+## Import memory
+
+When the human asks, fold runtime memory files (for Claude Code,
+`~/.claude/projects/*/memory/*.md`) into AEP's homes: standing preferences into
+`~/.aep/profile.md`, tool and machine facts into `~/.aep/references/`, project
+decisions into the repository's rules, contexts or visions. Show the plan first;
+move nothing the human did not agree to; leave the originals for the human to
+delete.

@@ -11,7 +11,7 @@ feature a page. Leave out a section with nothing to say.
 ```markdown
 ---
 status: draft            # draft, accepted, implemented
-goal: <slug>             # when the effort comes from a goal
+vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
 ---
 

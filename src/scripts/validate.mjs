@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   FORBIDDEN_DIRS,
-  GOAL_STATUSES,
+  VISION_STATUSES,
   PER_CLONE_DIRS,
   PROTOCOL_DIRS,
   REFERENCE_FIELDS,
@@ -64,6 +64,15 @@ function noteBesideRetired(rel) {
   return Object.hasOwn(RETIRED, skill) && !isProtocolPath(skill) ? (RETIRED[skill] ?? 'rules/') : null;
 }
 
+/** Whether the effort holding `rel` is closed: its spec says `implemented`. */
+function closedEffort(root, rel) {
+  const parts = rel.split('/');
+  if (parts[0] !== 'efforts' || parts.length < 3) return false;
+  const spec = path.join(root, 'efforts', parts[1], 'spec.md');
+  if (!fs.existsSync(spec)) return false;
+  return readArtifact(spec).fields?.status === 'implemented';
+}
+
 function checkArtifact(root, file, out) {
   const rel = toPosix(root, file);
   const top = rel.includes('/') ? rel.split('/')[0] : '';
@@ -88,13 +97,13 @@ function checkArtifact(root, file, out) {
   const artifact = readArtifact(file);
   const { fields } = artifact;
   const isSpec = /^efforts\/[^/]+\/spec\.md$/.test(rel);
-  const isGoal = /^goals\/[^/]+\.md$/.test(rel);
+  const isVision = /^visions\/[^/]+\.md$/.test(rel);
 
   if (history && !isSpec) return;
 
   if (!artifact.hasFrontmatter) {
-    if (useWhenRequired(rel) || isSpec || isGoal) {
-      out.fail(rel, isSpec || isGoal ? 'no frontmatter. It declares at least status' : 'no frontmatter. Every Markdown artifact under .aep/ declares a use-when');
+    if (useWhenRequired(rel) || isSpec || isVision) {
+      out.fail(rel, isSpec || isVision ? 'no frontmatter. It declares at least status' : 'no frontmatter. Every Markdown artifact under .aep/ declares a use-when');
     }
     return;
   }
@@ -128,21 +137,24 @@ function checkArtifact(root, file, out) {
     }
   }
 
-  // `status` means something on a spec and a goal, and nowhere else.
+  // `status` means something on a spec and a vision, and nowhere else.
   if (isSpec) {
     if (fields.status === undefined) out.fail(rel, 'an effort spec.md declares status');
     else if (!SPEC_STATUSES.includes(fields.status)) out.fail(rel, `status is "${fields.status}", one of: ${SPEC_STATUSES.join(', ')}`);
     if (fields['builds-on'] !== undefined && !Array.isArray(fields['builds-on'])) {
       out.fail(rel, 'builds-on is a YAML array of efforts, by directory or number');
     }
-  } else if (isGoal) {
-    if (!GOAL_STATUSES.includes(fields.status)) out.fail(rel, `a goal declares status, one of: ${GOAL_STATUSES.join(', ')}`);
+  } else if (isVision) {
+    if (!VISION_STATUSES.includes(fields.status)) out.fail(rel, `a vision declares status, one of: ${VISION_STATUSES.join(', ')}`);
   } else if (fields.status !== undefined && !history) {
-    out.fail(rel, 'status is legal only on an effort spec.md or a goal');
+    out.fail(rel, 'status is legal only on an effort spec.md or a vision');
   }
 
+  // A closed effort is settled history: its links describe the release it was
+  // built under, and warning about them on every check would bury real ones.
+  const settled = history && closedEffort(root, rel);
   for (const target of wikiLinks(artifact.body)) {
-    if (linkResolves(root, target)) continue;
+    if (settled || linkResolves(root, target)) continue;
     if (retiredSuccessor(target) !== undefined) out.warn(rel, retiredLink(target));
     else if (history) out.warn(rel, `[[${target}]] resolves to nothing. An effort is history, so this is not a failure`);
     else out.fail(rel, `[[${target}]] resolves to nothing. Repair it or report it, never invent the target`);

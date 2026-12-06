@@ -93,7 +93,7 @@ The research and measurements are kept in this repository under
   templates/<name>.template.md
   scripts/*.mjs
   rules/  contexts/  references/       the repository's
-  goals/<slug>.md
+  visions/<slug>.md
   efforts/<number>-<slug>/spec.md      plus optional notes/ and evidence/
   friction.md
   index.md                             derived
@@ -109,7 +109,7 @@ project on the machine.
 | Owner | Paths | Upgrades |
 | --- | --- | --- |
 | AEP | `protocol.md`, `skills/`, `agents/`, `templates/`, `scripts/`, `.gitignore` | replaced verbatim |
-| the repository | `rules/`, `contexts/`, `references/`, `goals/`, `efforts/`, `friction.md` | never touched |
+| the repository | `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md` | never touched |
 | derived | `index.md` | regenerated |
 | the clone | `scratch/`, `worktrees/` | script-managed |
 | the human | `~/.aep/` | never touched by the installer |
@@ -119,7 +119,7 @@ ships; `aep check` reports one. A local variation of AEP's behaviour is a rule.
 
 ## 6. Frontmatter
 
-Every Markdown file under `.aep/` except `index.md`, goal files and effort files
+Every Markdown file under `.aep/` except `index.md`, vision files and effort files
 carries `use-when:`, a trigger of 4 to 40 words naming the moment the file
 applies. A reference also carries `version:` (the tool version it was verified
 against) and `source:` (where), and may carry `tool:` (the package name, when it
@@ -143,7 +143,7 @@ which is a warning naming its successor.
 | rule | what must be done in this repository; may tighten the protocol, never loosen it | the repository |
 | context | what to know about an area and where to look; facts, never instructions | the repository |
 | reference | how a tool behaves here, pinned to a version | agents, via learn |
-| goal | a vision, done-checks, taste, non-negotiables, and an effort map | the goal skill |
+| vision | a vision, done-checks, taste, non-negotiables, and an effort map | the vision skill |
 | effort | one change: a spec, and its branch | the effort skill |
 | profile | the human's standing preferences | agents, on the human's word |
 
@@ -181,7 +181,7 @@ emphatic rules; the reason does the work emphasis used to.
 | The human decides | The agent decides |
 | --- | --- |
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
-| what done means for the goal | how to build and test it, in what order |
+| what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
 
 The agent asks about the left column up front and only then, and records its
@@ -190,16 +190,16 @@ significant right-column choices in the effort's `# Decisions`.
 ## 11. The loop
 
 ```
-/aep:goal    interview -> goal -> effort map -> launch each effort in its own thread -> collect
+/aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
 /aep:effort  spec -> build -> verify -> one review -> close
 ```
 
-### 11.1 Goal
+### 11.1 Vision
 
-The goal skill interviews the human about vision, done, taste, non-negotiables
+The vision skill interviews the human about direction, done, taste, non-negotiables
 and limits, in at most two rounds, every question carrying a recommended answer,
 skipping what the repository, the request or the profile already answers. It
-writes `.aep/goals/<slug>.md` (one page) and an effort map: PR-sized,
+writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
 states the map and proceeds. For each ready effort it drafts the spec, runs
 `aep open` from the main checkout, and starts one thread or session in the
@@ -209,13 +209,13 @@ printed surface running the effort skill, using the runtime's native mechanism:
 | --- | --- |
 | T3 Code | a top-level thread bound to the effort's worktree and branch (`t3_thread_launch`, `existing_worktree`) |
 | Claude Code CLI | a background headless session in the surface (`claude -p`) |
-| any other | the goal session itself, one effort after another |
+| any other | the vision session itself, one effort after another |
 
 Where the provider supports a completion condition (Claude Code's `/goal`), the
-launch prompt starts with one built from the effort's checks. The goal session
+launch prompt starts with one built from the effort's checks. The vision session
 waits without polling, launches efforts as their dependencies close, answers
 what it can, batches what only the human can answer, and reports pull requests
-against the goal's done-checks.
+against the vision's done-checks.
 
 ### 11.2 Effort
 
@@ -231,7 +231,7 @@ when they apply.
 
 Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `# Out of scope`, `# Decisions`, `# Needs you`. Frontmatter: `status:` (`draft`,
-`accepted`, `implemented`), optional `goal:` and `builds-on:`. A check is a
+`accepted`, `implemented`), optional `vision:` and `builds-on:`. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
@@ -302,8 +302,8 @@ seeds no reference files.
 
 | Command | Behaviour |
 | --- | --- |
-| `status [--json]` | the active goals and open efforts, each with branch, surface and checks ticked |
-| `open <slug or effort> [--number <n>] [--goal <g>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
+| `status [--json]` | the active visions and open efforts, each with branch, surface and checks ticked |
+| `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `check [--root <tree>]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
@@ -349,7 +349,7 @@ tracker labels in line with effort files; `usage.mjs` and `guard.mjs` back
 
 `index.md` lists every AEP and repository artifact under `.aep/` in one compact
 line each (path and `use-when`; for a reference, its version), grouped by
-directory, followed by the active goals and open efforts. It is derived: `open`,
+directory, followed by the active visions and open efforts. It is derived: `open`,
 `close` and the installer regenerate it, and `check` fails when it is stale.
 
 ## 15. Budgets
@@ -369,16 +369,16 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; seven skills (`goal`, `effort`, `review`, `learn`,
-`handoff`, `write`, `setup`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); eight templates (`spec`, `goal`, `reference`, `context`,
+The payload: `protocol.md`; eight skills (`vision`, `effort`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`) with their pages; three agents (`reviewer`,
+`scout`, `builder`); eight templates (`spec`, `vision`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 `contexts/repository.md`, the label set, and the forge automation when offered.
 
 | Skill | Pages |
 | --- | --- |
-| goal | `t3code`, `claude-code` |
+| vision | `t3code`, `claude-code` |
 | effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts` |
 | review | `survey` |
 | learn | `product-docs` |
@@ -398,7 +398,7 @@ The Claude Code adapter ships:
 
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
   older release) and `session.mjs`, which adds context: the AEP version, the
-  open efforts and active goals, the human's profile (capped), and the names and
+  open efforts and active visions, the human's profile (capped), and the names and
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
@@ -419,7 +419,7 @@ From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and `position/`; removes
 `references/*.md` files byte-identical to a 4.x seed, listing them; keeps every
 other repository file, with old efforts as valid history; and reports each link
-into a retired path with its successor. The setup skill's `upgrade-4` page
+into a retired path with its successor. The manage skill's `upgrade-4` page
 guides the agent through the rest.
 
 A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
@@ -457,7 +457,7 @@ upgrade notes.
 **Why six rules and not more.** Each guards something irreversible or
 foundational: truth, human authority, the blast radius of writes, reviewability,
 evidence, and the human's time. Everything else a model of this generation does
-well when it knows the goal. Forty rules read as preferences and get applied
+well when it knows the vision. Forty rules read as preferences and get applied
 unevenly; six with reasons are applied at their edges.
 
 **Why one owner.** Coding parallelises less than research. Measured runs showed

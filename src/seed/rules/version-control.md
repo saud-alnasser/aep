@@ -24,7 +24,7 @@ anything this repository does differently. `aep.mjs` reads the settings above.
 | read remotes: fetch, the forge's read commands | merge, release, publish, push tags, force-push |
 
 Where the human allows pushing the effort branch and opening its draft pull
-request (for a goal, or in this rule), say so here, for example: "For an effort
+request (for a vision, or in this rule), say so here, for example: "For an effort
 the human opened, the agent pushes the effort branch and opens a draft pull
 request, and marks it ready at the close." Merging stays with the human.
 

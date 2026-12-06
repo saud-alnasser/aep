@@ -200,7 +200,9 @@ function retirePayload(aep, dryRun) {
     for (const file of walk(skills)) {
       const rel = toPosix(aep, file);
       const parts = rel.split('/');
-      if (parts.length !== 3 || isProtocolPath(rel) || isRepositoryNote(rel)) continue;
+      // A retired page is AEP's and removed above; a dry run leaves it on disk,
+      // so it is skipped here rather than misreported as the repository's note.
+      if (parts.length !== 3 || isProtocolPath(rel) || isRepositoryNote(rel) || Object.hasOwn(RETIRED, rel)) continue;
       const successor = RETIRED[`skills/${parts[1]}.md`];
       report.orphanNotes.push(`${rel} (beside a retired skill; move it beside ${successor ?? 'a 5.0 skill'}, or into rules/)`);
     }
@@ -680,7 +682,7 @@ function main() {
   if (legacy.length > 0 && !update && !args.includes('--migrate')) {
     process.stderr.write(
       `this repository is running AEP 1.x (${legacy.join(', ')}).\n` +
-      'Installing over it would orphan its contexts, specs, and decisions. Run the setup skill,\n' +
+      'Installing over it would orphan its contexts, specs, and decisions. Run the manage skill,\n' +
       'which converts what 5.0 has a home for; or pass --migrate if you are doing that now.\n',
     );
     process.exit(2);

@@ -39,7 +39,7 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
 6. **Stop only for** a change to product scope, a change to an existing public
    contract or to data at rest, or an irreversible outward act. Record anything
    else in the effort's `# Decisions` or `# Needs you` and keep going. *Why: the
-   human gave you the goal so they would not be asked about the steps.*
+   human gave you the vision so they would not be asked about the steps.*
 
 Hooks and scripts enforce what they can. Where a rule and your judgement seem to
 conflict, the rule holds and you say why it chafed in `friction.md`.
@@ -49,7 +49,7 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | The human decides | You decide |
 | --- | --- |
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
-| what done means for the goal | how to build and test it, in what order |
+| what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
 
 Ask about the left column up front and only then. Decide the right column
@@ -58,12 +58,12 @@ yourself, and record significant choices with one line of why.
 ## The loop
 
 ```
-/aep:goal    interview -> goal -> effort map -> launch each effort in its own thread -> collect
+/aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
 /aep:effort  spec -> build -> verify -> one review -> close
 ```
 
-`goal` is for anything bigger than one pull request; `effort` is one pull
-request, from a request or from a goal's map. Small work is small: a one-screen
+`vision` is for anything bigger than one pull request; `effort` is one pull
+request, from a request or from a vision's map. Small work is small: a one-screen
 spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
@@ -71,7 +71,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 ```
 .aep/
   protocol.md  skills/  agents/  templates/  scripts/   AEP's, replaced by upgrades
-  rules/  contexts/  references/  goals/  efforts/        the repository's
+  rules/  contexts/  references/  visions/  efforts/        the repository's
   friction.md                                             the repository's
   index.md                                                derived; regenerate, never edit
   scratch/  worktrees/                                    per clone, gitignored
@@ -83,7 +83,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 | rules | what must be done here; a rule may tighten this protocol, never loosen it |
 | contexts | what to know about an area of the code, and where to look |
 | references | how a tool is used here, pinned to the version it was verified on |
-| goals | a vision, its done-checks, and its map of efforts |
+| visions | a vision, its done-checks, and its map of efforts |
 | efforts | one change: `spec.md`, and `notes/` or `evidence/` when they earn it |
 | profile | the human's standing preferences; read it at session start |
 
@@ -122,5 +122,5 @@ not an edit to AEP's files.
 ## Memory
 
 Durable knowledge lives in files: the source, rules, contexts, references,
-goals and effort specs, and the profile. Do not write runtime memory files; put
+visions and effort specs, and the profile. Do not write runtime memory files; put
 the fact where the next agent will find it.
