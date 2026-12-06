@@ -471,6 +471,36 @@ section('register', () => {
     && typographic.test(`a ${String.fromCharCode(0x2014)} b`) && !typographic.test('a - b "c"'), 'the scanners catch what they look for, and only that');
 });
 
+section('launch', () => {
+  // Claude Code takes the whole message after `/goal` as the condition and
+  // refuses more than 4,000 characters, so each launch prompt leaves room for
+  // the paths and ids filled into it.
+  const LIMIT = 2000;
+  const goals = (text) => [...text.matchAll(/^(?:claude -p ")?\/goal [\s\S]*?(?=\n```)/gm)].map((m) => m[0]);
+  for (const page of ['t3code', 'claude-code']) {
+    const prompts = goals(read(path.join(SRC, 'skills', 'vision', `${page}.md`)));
+    ok(prompts.length > 0, `vision/${page}.md has a /goal launch prompt`);
+    for (const prompt of prompts) ok(prompt.length <= LIMIT, `vision/${page}.md: the launch prompt is at most ${LIMIT} characters before it is filled in (${prompt.length})`);
+  }
+  ok(goals(`\`\`\`\n/goal ${'x'.repeat(LIMIT)}\n\`\`\``).every((p) => p.length > LIMIT), 'the length guard sees a long launch prompt');
+
+  // Under T3 the vision thread is woken by the effort's own report, not by a wait.
+  const t3 = read(path.join(SRC, 'skills', 'vision', 't3code.md'));
+  const launch = /^t3_thread_launch\n[\s\S]*?(?=\n```)/m.exec(t3)?.[0] ?? '';
+  ok(/^\s*delegatedFrom:.*\benvironmentId\b.*\bthreadId\b/m.test(launch) && !/when known/.test(t3),
+    'vision/t3code.md links every launch back to the vision thread, never "when known"', launch);
+  ok(t3.includes('t3_environment_read') && t3.includes('T3CODE_THREAD_ID'), 'vision/t3code.md names where the vision thread\'s environment and thread ids come from');
+  const prompt = goals(t3)[0] ?? '';
+  ok(/t3_thread_send/.test(prompt) && /"queue"/.test(prompt) && /<threadId>/.test(prompt) && /<environmentId>/.test(prompt),
+    'the T3 launch prompt makes reporting back to the vision thread, by both ids, the effort\'s last action', prompt);
+  ok(/do not wait again/.test(t3) && /\/aep:vision <slug>/.test(t3), 'vision/t3code.md ends the turn on a timeout without `next`, and names the fallback');
+  ok(/the report-back\s+paragraph again/.test(t3), 'vision/t3code.md repeats the report-back when it answers a thread');
+  ok(/last message is the report/.test(goals(read(path.join(SRC, 'skills', 'vision', 'claude-code.md')))[0] ?? ''),
+    'the Claude Code launch prompt ends the session on its report, which its exit delivers');
+  ok(/names a thread or session to report to,\s+sending the report there is your last action/.test(read(path.join(SRC, 'skills', 'effort.md'))),
+    'effort.md makes a report-back the launch names its last action');
+});
+
 section('install', () => {
   const repo = makeRepo('install', { 'README.md': '# fixture\n', 'package.json': JSON.stringify({ name: 'x', devDependencies: { vitest: '^3.1.0' } }) });
   const installer = path.join(SCRIPTS, 'install.mjs');

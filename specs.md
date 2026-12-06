@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.2
+**Version:** 5.1.3
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -221,8 +221,18 @@ printed surface running the effort skill, using the runtime's native mechanism:
 | any other | the vision session itself, one effort after another |
 
 Where the provider supports a completion condition (Claude Code's `/goal`), the
-launch prompt starts with one built from the effort's checks. The vision session
-waits without polling, launches efforts as their dependencies close, answers
+launch prompt starts with one built from the effort's checks. Claude Code takes
+the whole message after `/goal` as the condition and refuses more than 4,000
+characters, so the prompt stays short and the brief lives in the draft spec and
+the vision file; only a message sets a goal, never the effort itself. Every
+launch links back to the vision session and tells the effort to report there as
+its last action, whatever the outcome: under T3 Code, `delegatedFrom` with the
+vision thread's environment and thread ids, and a queued `t3_thread_send` to
+that thread; under the Claude Code CLI, the background session's exit. A
+later answer sent to an effort carries the same report-back. The
+vision session waits without polling: it ends its turn and the report wakes it,
+and `/aep:vision <slug>` picks it up if a thread dies before reporting. It
+launches efforts as their dependencies close, answers
 what it can, batches what only the human can answer, brings the efforts a
 merge touches up to date, and runs until every effort has merged
 (`merge: auto`) or is ready for the human to merge (`merge: human`). It reports

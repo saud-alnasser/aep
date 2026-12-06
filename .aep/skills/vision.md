@@ -71,14 +71,16 @@ For each effort that page finds ready:
    on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
 
-Launch them at once; each thread reports when it closes, or merges. Without a
+Launch them at once. Each launch links back to this session and tells the
+effort to report back here as its last action, whatever the outcome. Without a
 way to start threads, run them yourself in dependency order, each through
 `[[skills/effort]]`.
 
 ## 5. Collect
 
-Wait for the threads to finish; never poll. When one finishes, read
-its report and its spec:
+End your turn and let each report wake you; never poll. If a thread dies
+before it reports, `/aep:vision <slug>` picks the vision up from its state.
+When one reports, read its report and its spec:
 
 - **Closed or merged**: mark it so in the map, bring the efforts it touches up
   to date, and launch every effort it unblocked.
