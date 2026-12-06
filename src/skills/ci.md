@@ -71,7 +71,8 @@ human agreed to:
 - the default-branch ruleset `default`: a pull request with code owner review
   (approvals 0, else 1 or more with other maintainers), stale approvals
   dismissed, the repository's integration check (`integration` from the kit,
-  or the job it kept), squash only, linear history, no force push or deletion,
+  or the job it kept) on an up-to-date branch, squash only, linear history, no
+  force push or deletion,
   maintainers and admins bypassing in pull requests only;
 - Actions: all actions allowed, first-time contributors approved, the workflow
   token read and write, and Actions allowed to create and approve pull requests;

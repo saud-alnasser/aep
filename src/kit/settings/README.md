@@ -9,7 +9,8 @@ repository. `{{repo}}` is `owner/name`.
 `default-branch-ruleset.json`, named `default`, protects the default branch:
 no deletion, no force push, linear history, and changes only through a
 squash-merged pull request that a code owner reviews, with stale approvals
-dismissed on a new push, and the `integration` check passing.
+dismissed on a new push, and the `integration` check passing on a branch that
+is up to date with the default branch.
 
 Fill `{{approvals}}` in a copy outside the repository and pass that copy as
 `--input`; the file is not valid JSON until it is filled. `0` is the default:

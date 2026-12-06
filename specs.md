@@ -528,7 +528,7 @@ setup brought to current practice:
 - one list of 11 conventional commit types drives the title lint, the pull
   request template and the label map;
 - the ruleset on the default branch requires a pull request, the
-  `integration` check and code owner review, squash merges only, and blocks
+  `integration` check on an up-to-date branch and code owner review, squash merges only, and blocks
   force pushes and deletion; maintainers and admins bypass it only through a
   pull request, and an agent never does. Each workflow declares its own
   permissions, whatever the default token allows.

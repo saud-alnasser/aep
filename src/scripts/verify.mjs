@@ -1269,6 +1269,7 @@ section('kit', () => {
   const checks = ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.required_status_checks ?? [];
   ok(ruleset !== null, 'the ruleset parses once {{approvals}} is filled');
   ok(checks.some((c) => c.context === 'integration'), 'the ruleset requires the integration check', checks);
+  ok(ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.strict_required_status_checks_policy === true, 'the ruleset requires a branch up to date before it merges');
   ok(/^ {2}integration:\s*$/m.test(text('github/workflows/integration.yml')), 'integration.yml runs a job named integration');
   ok(ruleset?.conditions?.ref_name?.include?.includes('~DEFAULT_BRANCH') && ruleset?.enforcement === 'active', 'the ruleset is active on the default branch');
   eq(ruleset?.rules?.find((r) => r.type === 'pull_request')?.parameters?.allowed_merge_methods, ['squash'], 'the ruleset allows squash merges only');

@@ -33,11 +33,12 @@ An effort now starts in the right place, before any work.
   agents never name AEP or its commands outside `.aep/`, `AGENTS.md`, and
   code comments. Bodies written by 5.0 are still read.
 - **New repository defaults.** The ruleset dismisses stale approvals, lets
-  maintainers as well as admins bypass in pull requests, and no longer requires
-  resolved threads or an up-to-date branch (an effort brings its own branch up
-  to date). Actions may use any action, wait for first-time contributors, and
-  get a read and write token that can open pull requests. Pull requests come
-  from collaborators only, and merge as a squash titled by the pull request.
+  maintainers as well as admins bypass in pull requests, requires a branch up
+  to date with the default branch before it merges, and no longer requires
+  resolved threads. Actions may use any action, wait for first-time
+  contributors, and get a read and write token that can open pull requests.
+  Pull requests come from collaborators only, and merge as a squash titled by
+  the pull request.
 - **Renovate is the default for dependency updates.** Dependabot is set up
   only where you ask for it or already run it.
 - **The README is rewritten** for how work starts, runs and lands, with sketches
