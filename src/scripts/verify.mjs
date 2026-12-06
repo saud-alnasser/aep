@@ -1265,9 +1265,9 @@ section('kit', () => {
   ok(ruleKeys.length > 0 && ruleKeys.every((k) => /^\S+ area: /.test(k)), 'the labeler writes only the area: family', ruleKeys);
 
   // The ruleset requires the job integration.yml runs, by its name.
-  const ruleset = json(text('settings/default-branch-ruleset.json').replace(/\{\{approvals\}\}/g, '0').replace(/\{\{code_owner_review\}\}/g, 'false'));
+  const ruleset = json(text('settings/default-branch-ruleset.json').replace(/\{\{approvals\}\}/g, '0'));
   const checks = ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.required_status_checks ?? [];
-  ok(ruleset !== null, 'the ruleset parses once {{approvals}} and {{code_owner_review}} are filled');
+  ok(ruleset !== null, 'the ruleset parses once {{approvals}} is filled');
   ok(checks.some((c) => c.context === 'integration'), 'the ruleset requires the integration check', checks);
   ok(/^ {2}integration:\s*$/m.test(text('github/workflows/integration.yml')), 'integration.yml runs a job named integration');
   ok(ruleset?.conditions?.ref_name?.include?.includes('~DEFAULT_BRANCH') && ruleset?.enforcement === 'active', 'the ruleset is active on the default branch');

@@ -32,10 +32,12 @@ An effort now starts in the right place, before any work.
   their metadata in a hidden HTML comment instead of a visible `AEP` block, and
   agents never name AEP or its commands outside `.aep/`, `AGENTS.md`, and
   code comments. Bodies written by 5.0 are still read.
-- **A solo owner's ruleset no longer requires a code owner review.** The kit's
-  ruleset takes `{{code_owner_review}}`: `false` for a solo owner, whose own
-  pull requests GitHub never lets them approve, so a granted merge goes through
-  the normal route instead of the admin bypass.
+- **New repository defaults.** The ruleset dismisses stale approvals, lets
+  maintainers as well as admins bypass in pull requests, and no longer requires
+  resolved threads or an up-to-date branch (an effort brings its own branch up
+  to date). Actions may use any action, wait for first-time contributors, and
+  get a read and write token that can open pull requests. Pull requests come
+  from collaborators only, and merge as a squash titled by the pull request.
 - **Renovate is the default for dependency updates.** Dependabot is set up
   only where you ask for it or already run it.
 - **The README is rewritten** for how work starts, runs and lands, with sketches

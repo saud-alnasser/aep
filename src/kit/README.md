@@ -40,7 +40,6 @@ label family.
 | `{{cmd.build}}` | the build | the root script `build` |
 | `{{access}}` | `public` or `restricted` | whether the packages are published to the public registry |
 | `{{approvals}}` | required approvals, a number | `0` for a solo owner, `1` or more with other maintainers |
-| `{{code_owner_review}}` | whether a code owner must approve, `true` or `false` | `false` for a solo owner, `true` where `CODEOWNERS` names other maintainers |
 | `{{area}}`, `{{area.glob}}` | one `area:` label name and its path glob | the repository's real layout: workspace packages, apps, crates, top-level directories |
 | `{{bug.reproduce_hint}}` | the bug form's "to reproduce" hint | default: `Steps, code snippets, a reproduction repository.` |
 | `{{bug.environment_hint}}` | the bug form's environment hint | default: `The version of {{project}}, your operating system, and the versions of the runtime and tools involved.` |
@@ -159,7 +158,7 @@ pre-v1 inputs (`direct_prompt`, `mode`), and the Claude GitHub App. Prefer
 **`settings/default-branch-ruleset.json`** and **`settings/README.md`**: not
 written into the repository. The ruleset body and the `gh api` calls for each
 repository setting, each its own opt-in.
-Placeholders: `{{approvals}}`, `{{code_owner_review}}`, `{{repo}}`.
+Placeholders: `{{approvals}}`, `{{repo}}`.
 Detect: existing rulesets and the checks they require; the current merge,
 workflow-token and vulnerability-reporting settings. Apply the ruleset after
 `integration` has run once.

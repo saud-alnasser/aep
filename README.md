@@ -150,7 +150,8 @@ spec ──▶ build ──▶ verify ──▶ review ──▶ land
 You are asked once whether a merge is granted: at the start of
 `/aep:effort`, at a vision's launch, or at `/aep:vision #<n>`. With the grant,
 the agent merges only after the repository's required checks pass, by its
-normal route, never by bypassing protection.
+normal route, never by bypassing protection. Where a review is still required,
+it stops at ready and tells you.
 
 ### The six rules
 

@@ -4,6 +4,11 @@
 	"enforcement": "active",
 	"bypass_actors": [
 		{
+			"actor_id": 2,
+			"actor_type": "RepositoryRole",
+			"bypass_mode": "pull_request"
+		},
+		{
 			"actor_id": 5,
 			"actor_type": "RepositoryRole",
 			"bypass_mode": "pull_request"
@@ -23,17 +28,17 @@
 			"type": "pull_request",
 			"parameters": {
 				"required_approving_review_count": {{approvals}},
-				"require_code_owner_review": {{code_owner_review}},
+				"require_code_owner_review": true,
 				"dismiss_stale_reviews_on_push": true,
 				"require_last_push_approval": false,
-				"required_review_thread_resolution": true,
+				"required_review_thread_resolution": false,
 				"allowed_merge_methods": ["squash"]
 			}
 		},
 		{
 			"type": "required_status_checks",
 			"parameters": {
-				"strict_required_status_checks_policy": true,
+				"strict_required_status_checks_policy": false,
 				"required_status_checks": [{ "context": "integration", "integration_id": 15368 }]
 			}
 		}

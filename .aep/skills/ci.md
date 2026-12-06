@@ -68,14 +68,15 @@ Repository settings are outward acts on a shared repository. Show the exact
 `gh api` call from `<aep>/kit/settings/README.md` for each and run only what the
 human agreed to:
 
-- the default-branch ruleset: a pull request, the repository's integration
-  check (`integration` from the kit, or the name of the check job it kept),
-  reviews (a solo owner: 0 approvals and no code owner review; else 1 or more,
-  with code owners), resolved threads, squash only, no force push or deletion;
-- the default workflow token read-only, once every workflow declares its own
-  `permissions:`;
-- Actions allowed to create pull requests, only with the release piece;
-- squash merges titled from the pull request, and branches deleted on merge;
+- the default-branch ruleset `default`: a pull request with code owner review
+  (approvals 0, else 1 or more with other maintainers), stale approvals
+  dismissed, the repository's integration check (`integration` from the kit,
+  or the job it kept), squash only, linear history, no force push or deletion,
+  maintainers and admins bypassing in pull requests only;
+- Actions: all actions allowed, first-time contributors approved, the workflow
+  token read and write, and Actions allowed to create and approve pull requests;
+- pull requests from collaborators only, squash merges titled by the pull
+  request, branches deleted on merge, and linked issues closed on merge;
 - private vulnerability reporting, on public repositories;
 - the workflow lockfile (`gh actions-lock`), which pins every action.
 
