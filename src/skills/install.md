@@ -35,9 +35,10 @@ It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
    `opencode`, or `agents`), saying what each writes; files outside `.aep/` are
    the repository's, so ask. Offer none for a runtime whose plugin already
    carries the skills.
-5. Where `tracker:` is on, offer `/aep:labels` and the merge-time job
+5. Where `tracker:` is on, offer `/aep:labels` and the label job, which keeps
+   `status:`, `size:` and the diff's flags in step with each pull request
    (`--automation <forge> --dry-run` shows exactly what it writes). Create
-   nothing without a yes. Record a refusal of the merge-time job in
+   nothing without a yes. Record a refusal of the label job in
    `rules/version-control.md`, starting with this sentence exactly, so later
    runs do not offer it again: `The merge-time status job is declined.`
 6. `node .aep/scripts/aep.mjs check`, and report.
@@ -48,5 +49,5 @@ something (`[[skills/learn]]`).
 ## Report
 
 What was written, what the human must still decide (adapters, tracker, the
-merge-time job), and the next step: `/aep:vision` for anything bigger than one
+label job), and the next step: `/aep:vision` for anything bigger than one
 pull request, `/aep:effort` for one change.

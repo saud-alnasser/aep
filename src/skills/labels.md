@@ -1,50 +1,51 @@
 ---
-use-when: "a repository's tracker should carry AEP's label set: setting up labels on GitHub or GitLab, or bringing existing labels in line with the set"
+use-when: "a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set"
 ---
 
-# /aep:labels: set up the tracker's labels
+# /aep:labels: give the tracker the known label set
 
 The set is `seed/labels.json` in AEP's source (`<aep>`, found as
-`[[skills/install]]` describes): five families, `status:`, `type:`, `size:`,
-`priority:` and `flag:`, each label with a colour and a description that says
-when it goes on. Scripts match a label by its `family: value` text, so the
-leading emoji is decoration.
+`[[skills/install]]` describes): `status:`, `type:`, `size:`, `priority:` and
+`flag:`, each label with its colour and a description of when it goes on. The
+human's own copy at `~/.aep/labels.json` wins where it exists. Scripts and the
+label job match a label by its `family: value` text, so the leading emoji is
+decoration.
 
-Every write here is an outward act on a shared tracker: show the plan, then
-apply only what the human agreed to.
+The default is **replace**: afterwards the tracker carries exactly the set.
+Every write is an outward act on a shared tracker, so show the plan and apply
+it on one yes.
 
 ## 1. Read what is there
 
 `gh label list --limit 500 --json name,color,description` (GitLab:
-`glab label list`). Note which labels are on open issues or pull requests; a
-label in use is never deleted without the human naming it.
+`glab label list`), and which labels sit on open issues or pull requests.
 
 ## 2. Plan
-
-Match each existing label to the set:
 
 | Existing label | Plan |
 | --- | --- |
 | the same `family: value`, any decoration | edit name, colour and description to the set's |
-| the same meaning (`bug`, `enhancement`, `documentation`, `duplicate`, `wontfix`, `question`, `good first issue`, `help wanted`) | rename to the set's label, so issues keep it |
-| no match | keep, and list it for the human |
+| the same meaning (`bug`, `enhancement`, `documentation`, `duplicate`, `wontfix`, `question`, `good first issue`, `help wanted`, `dependencies`) | rename to the set's label, so issues keep it |
+| no match, unused | delete |
+| no match, on an open issue or pull request | keep, and name it; delete only if the human names it |
 
-Labels of the set with no match are created. Show the plan as four short
-lists: rename, edit, create, keep. Offer deletion of the kept ones only when
-the human asked for the set to replace everything, and then name each one.
+Every label of the set with no match is created. Show four short lists:
+rename, edit, create, delete, plus anything kept. If the human asked to add
+the set without replacing, skip the deletions.
 
 ## 3. Apply
 
 Rename and edit with `gh label edit <old> --name <new> --color <c> --description <d>`,
-create with `gh label create <name> --color <c> --description <d>`, delete only
-what the human named with `gh label delete <name> --yes`. On GitLab, the same
-through `glab label`.
+create with `gh label create <name> --color <c> --description <d>`, delete with
+`gh label delete <name> --yes`. On GitLab, the same through `glab label`.
+Report a failed write and stop there; never continue past it.
 
-If the merge-time job is installed, set its `TERMINAL_LABEL` and
-`IN_REVIEW_LABEL` to the exact names now in the tracker.
+If the label job is installed (`.github/workflows/effort-status.yml`, or the
+`effort-status` job in `.gitlab-ci.yml`), check that every label its `env:`
+names now exists, and correct the values that do not.
 
 ## 4. Report
 
-Counts for each list, anything that failed and why, and labels kept that the
-human may want to fold in later. A repository that keeps its own vocabulary
-instead is fine: `[[skills/effort/tracker]]` maps onto whatever labels exist.
+Counts for each list, anything that failed and why, and labels kept. A
+repository that keeps its own vocabulary is fine: `[[skills/effort/tracker]]`
+maps onto whatever labels exist.

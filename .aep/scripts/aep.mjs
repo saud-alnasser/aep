@@ -576,6 +576,7 @@ function trackerSteps(where, settings, { branch, number, issue, needs }) {
     `rename the effort to the pull request's number if it is not ${number}`,
   ];
   if (needs.length > 0) steps.push(`name each builds-on edge in the pull request body: ${needs.map((need) => need.effort).join(', ')}`);
+  steps.push(`set type: and the human's priority: on the pull request${issue ? ` and issue #${number}` : ''}, and any flag a fact establishes; status: and size: are the label job's where it runs`);
   return steps;
 }
 

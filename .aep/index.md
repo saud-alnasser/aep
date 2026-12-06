@@ -13,11 +13,11 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent, and briefing one well
   - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it
   - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
-  - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort opens, closes, or stops
+  - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
 - [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP
-- [[skills/labels]]: a repository's tracker should carry AEP's label set: setting up labels on GitHub or GitLab, or bringing existing labels in line with the set
+- [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP

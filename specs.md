@@ -101,7 +101,8 @@ The research and measurements are kept in this repository under
 ```
 
 The user-scope home is `$AEP_HOME`, defaulting to `~/.aep/`. It holds
-`profile.md` and `references/`. It belongs to the human and is shared by every
+`profile.md`, `references/`, and optionally `labels.json`, the human's own label
+set, which wins over the shipped one. It belongs to the human and is shared by every
 project on the machine.
 
 ## 5. Ownership
@@ -221,9 +222,21 @@ Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
 map. Each pull request closes its own sub-issue; dependencies use the forge's
 native relations; milestones and project boards are used only where the
-repository already plans by them. The files stay canonical. `/aep:labels` sets
-a tracker up with `seed/labels.json`, renaming near-matches and deleting nothing
-the human did not name.
+repository already plans by them. The files stay canonical.
+
+`/aep:labels` replaces a tracker's labels with the known set
+(`~/.aep/labels.json`, else `seed/labels.json`): it edits and renames matches so
+issues keep them, creates what is missing, deletes unused labels outside the set,
+and keeps any in use until the human names it. One plan, one yes.
+
+Labels are set by whoever holds the fact. The forge label job
+(`seed/automation/github.yml`) owns `status:` once a pull request exists (draft:
+in progress; ready: in review; closed: done, on the pull request and the issues
+it closes) and `size:`, `flag: dependencies` and `flag: release` from the diff on
+every push, lockfiles excluded from size; it skips fork pull requests, whose
+token is read-only. The agent sets `type:`, the human's `priority:`, `status:`
+before a pull request exists, and the flags that take judgment. GitLab's job
+moves only the final status.
 
 ### 11.2 Effort
 

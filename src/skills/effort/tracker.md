@@ -1,88 +1,79 @@
 ---
-use-when: "tracker is github or gitlab in rules/version-control.md, and an effort opens, closes, or stops"
+use-when: "tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops"
 ---
 
 # The tracker
 
 Only where `tracker:` in `rules/version-control.md` is `github` or `gitlab`.
-With `tracker: none`, the default, the effort is a branch the human merges and
-nothing here runs.
+With `tracker: none`, the default, an effort is a branch the human merges.
+
+The files are the plan and the record; the tracker is the human's window on
+them. Where they disagree, the files win and the tracker is corrected.
 
 ## What exists
 
-One pull request per effort, and an issue only where one is wanted: the human
-named one, it is a roadmap item picked up, or the effort belongs to a vision
-(`[[templates/issue.template]]`). Never one per checklist item or review round.
-The files win: the tracker shows the effort's state and never becomes its
-record.
+One pull request per effort. An issue only where the human named one, a
+roadmap item is picked up, or the effort belongs to a vision
+(`[[templates/issue.template]]`). Never one per check or review round.
 
-## Under a vision
+**Under a vision**: one parent issue for the vision, and one sub-issue per
+effort in its map, one level deep, created with the map so the parent counts the
+whole vision (`gh issue create --parent <n> --type <Feature|Bug|Task>`, the type
+only where the repository has issue types). A sub-issue starts at
+`status: backlog` and moves to `status: ready` when its dependencies close. A
+milestone only where the human gave a date or the repository plans by
+milestones; a project board only where one is in use. On GitLab, an epic where
+the plan offers one, otherwise linked child issues.
 
-The tracker is the human's window on a vision; the vision file stays the plan.
+## Asking
 
-- **The vision is one parent issue**: its title, the top of the vision file in
-  plain words, and a link to the file. Issue type `Feature` where the repository
-  has issue types.
-- **Each effort in the map is a sub-issue of it**, one level deep, created when
-  the map is written so the parent's progress counts the whole vision
-  (`gh issue create --parent <n> --type <Feature|Bug|Task>`). It starts at
-  `status: backlog`, moves to `status: ready` when its dependencies close, and
-  the effort is numbered for it (`--number <n> --issue`).
-- **Dependencies are native relations** where the forge has them (GitHub's
-  `blocked by`), and `Builds on #<n>` in the body otherwise.
-- **Each pull request closes its own sub-issue**, never the parent. The parent
-  closes when the vision's done-checks pass.
-- **Fit what the repository already uses.** A milestone only where the human
-  gave a date or the repository plans by milestones; a project board only where
-  one is in use. On GitLab, an epic where the plan offers one, otherwise a
-  parent issue with linked child issues.
-
-## Permission
-
-Pushing the effort branch and opening its draft pull request are outward acts.
-Ask once, up front, with the questions you already have (the vision interview
-covers it for a vision's efforts): the branch name, the pull request title, and,
-where an issue is created, its title and body. Where the human already allowed
-it (a rule, or the vision), do not ask again. A refusal means the effort runs as a
-local branch.
+Pushing, opening a pull request and creating issues are outward acts. Ask once,
+up front, with your other questions (the vision interview covers a vision's
+efforts): the branch name, the pull request title, any issue's title and body,
+and the effort's `priority:`, each with your recommended answer. Where a rule
+or the vision already allows it, do not ask. A refusal means a local branch.
 
 ## Opening
 
-Number the effort for its issue (`--number <n> --issue`), or for the pull request
-it will become: the next number after the highest issue or pull request. After
-`aep open`, push the branch and open a draft pull request from
-`[[templates/pull-request.template]]`. A `builds-on:` edge is named in the body
-(`Builds on #<n>`). Where there is an issue, its closing keyword goes where the
-repository's rule says: in the pull request body when merged by pull request,
-or on the commit that merges last when stacked. If the pull request gets a
-different number, rename the effort to match.
+Number the effort for its issue (`--number <n> --issue`), or for the pull
+request it will become: the next number after the highest issue or pull
+request. After `aep open`, push and open a draft pull request from
+`[[templates/pull-request.template]]`. Where there is an issue, the pull
+request body says `Closes #<n>`; when stacked, every commit says `Refs #<n>`
+and the change that merges last says `Closes #<n>`. A `builds-on:` edge is
+`Builds on #<n>` in the body and, between issues, a native dependency
+(`gh issue edit <n> --add-blocked-by <m>`). If the pull request gets another
+number, rename the effort to match.
 
-## Labels
+## Labels: who sets what
 
-Labels project the files. Where a label and the spec disagree, correct the
-label.
-
-| The effort | `status:` label |
+| Label | Set by |
 | --- | --- |
-| spec drafted | `backlog` |
-| opened and being built | `in progress` |
-| closed with every check ticked | `in review` |
-| merged, or closed unmerged | `done` (set by the forge job, or `reconcile.mjs`) |
+| `status:` once a pull request exists | the label job: draft is in progress, ready is in review, closed is done, on the pull request and the issues it closes |
+| `size:`, `flag: dependencies`, `flag: release` | the label job, from the diff on every push |
+| `status:` before a pull request exists | you: `backlog` on a new issue, `ready` when nothing blocks it |
+| `type:` | you, once, from what the spec describes |
+| `priority:` | the human's answer, once; never changed by an agent |
+| `flag: breaking changes` | you, when the change touches a public contract or data at rest |
+| `flag: discussion`, `flag: triage` | you on a draft with open questions or not yet reviewed; the human removes them |
+| `flag: confirmed`, `unconfirmed`, `cant reproduce` | you, from a diagnosis |
+| `flag: wontfix` | you, when an effort is abandoned |
 
-Derived labels (`status:`, `type:`, `size:`, fact-backed flags like
-`breaking changes` or `dependencies`) are re-synced on every write. Initial
-labels (`priority:`, flags inviting a person to act) are set once and left to
-people. Use labels that exist; a new one matches the repository's naming and is
-reported. `size:` is computed from the diff against the thresholds the
-repository's label descriptions state.
+The label job is `.github/workflows/effort-status.yml` (the `effort-status`
+job in `.gitlab-ci.yml` on GitLab, which moves only the final status). Where it
+is not installed, set its rows yourself: `size:` from the diff, lockfiles
+excluded, against the thresholds the label descriptions state.
+
+Use labels that exist (`[[skills/labels]]` sets the known set); no label names
+AEP. A failed tracker write is reported, never continued past.
 
 ## Closing
 
-After `aep close`: rewrite the pull request's top part from its template (what
-changed for the user, why, the checks and their evidence, risk and how to
-revert), set `size:` and `status: in review`, push, and mark it ready. After a
+After `aep close`, with every Important review finding fixed: rewrite the pull
+request's top part from its template (what changed for the user, why, the checks
+and their evidence, risk and how to revert), push, and mark it ready. After a
 stop, update it and leave it a draft. Abandoning closes every object with
-`wontfix`. Merging stays with the human.
+`flag: wontfix`. A vision's parent issue closes when its done-checks pass.
+Merging stays with the human.
 
-`node .aep/scripts/reconcile.mjs` brings labels back in line with the files when
-a merge-time job is missing.
+`node .aep/scripts/reconcile.mjs` reports labels that drifted from the files.

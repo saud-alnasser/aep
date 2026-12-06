@@ -32,9 +32,18 @@ to design split across tickets; 5.0 removes both.
   closes its own sub-issue; dependencies use the forge's native relations;
   milestones and project boards are used only where the repository already
   plans that way. The files stay the plan.
-- **`/aep:labels`** sets a tracker up with the shipped label set, now 37 labels
-  in five families with emoji, renaming near-matches so issues keep them and
-  deleting nothing the human did not name.
+- **`/aep:labels`** gives a tracker the known label set, now 37 labels in five
+  families with emoji: it renames near-matches so issues keep them, creates
+  what is missing, and deletes unused extras on one yes. `~/.aep/labels.json`,
+  where present, is the set instead.
+- **The label job sets the labels that are facts.** On GitHub it moves
+  `status:` with the pull request (draft, ready, closed) on the pull request and
+  the issues it closes, and sets `size:`, `flag: dependencies` and
+  `flag: release` from the diff on every push. Agents set only the labels that
+  take judgment: `type:`, `priority:` from the human, and the remaining flags.
+  The tracker page states who sets each label, and brings back 4.x's priority
+  question at opening, the fact behind each flag, native blocked-by
+  dependencies, and ready only once every Important finding is fixed.
 - **`/aep:effort`** replaces specify, plan, tasks and implement. No lanes, no
   ticket files, no plan file, no run log: one `spec.md` with Outcome, Checks,
   Decisions and Needs you.

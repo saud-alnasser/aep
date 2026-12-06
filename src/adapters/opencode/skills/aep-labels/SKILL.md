@@ -1,6 +1,6 @@
 ---
 name: aep-labels
-description: "Set up the tracker's labels. Use when a repository's tracker should carry AEP's label set: setting up labels on GitHub or GitLab, or bringing existing labels in line with the set."
+description: "Give the tracker the known label set. Use when a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set."
 metadata:
   aep: adapter
   canonical: .aep/skills/labels.md
