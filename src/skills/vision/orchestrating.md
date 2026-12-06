@@ -68,10 +68,10 @@ claimed. Tell the human, one line each, what waits and on what.
 
 ## Parallel efforts stay mergeable
 
-When a pull request merges, bring every unmerged effort that depends on it or
-shares its area up to date: in its thread, or with `aep open <effort>`, merge
-the base in, resolve per `[[skills/effort/conflicts]]`, run its checks again,
-and push. Under `merge: auto`, dependents launch only after their dependency
+When a pull request merges, tidy it (`aep close <effort>`), then bring every
+unmerged effort that depends on it or shares its area up to date: in its
+thread, or with `aep open <effort>`, merge the base in, resolve per
+`[[skills/effort/conflicts]]`, run its checks again, and push. Under `merge: auto`, dependents launch only after their dependency
 has merged, so nothing is stacked and nothing merges out of order.
 
 ## Until done

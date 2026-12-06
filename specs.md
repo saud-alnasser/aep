@@ -401,8 +401,12 @@ regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, keeping the branch. Removal survives paths longer than the
 platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
-runs from the main checkout or from inside the surface. On a merged effort it
-reports `closed: "merged"` and changes nothing.
+runs from the main checkout or from inside the surface. On a merged effort,
+judged against the default branch's remote copy, fetched first, it tidies:
+removes every worktree left on the effort's local branches, deletes those
+branches, and fast-forwards the local default branch, keeping a worktree with
+uncommitted changes and naming it; it reports `closed: "merged"` with
+`deleted`, `removed` and `kept`. Landing runs it once more after every merge.
 
 **check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
 version drift, links into retired paths (warnings), and word budgets for

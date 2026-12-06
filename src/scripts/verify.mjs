@@ -809,6 +809,9 @@ section('merged', () => {
   git(repo, 'commit', '-q', '-m', 'squash 1-squashed');
   ok(spawnSync('git', ['merge-base', '--is-ancestor', '1-squashed', 'main'], { cwd: repo, env: ENV }).status === 1, 'the squash fixture leaves no ancestry');
   ok(!efforts().includes('1-squashed'), 'status hides an effort squash-merged into the base', efforts());
+  r = aep(repo, 'close', 'squashed');
+  ok(r.code === 0 && r.out.closed === 'merged' && r.out.deleted?.includes('1-squashed'), 'close of a squash-merged effort deletes its local branch', r.out);
+  ok(!git(repo, 'branch', '--list', '1-squashed').includes('1-squashed'), 'the merged branch is gone');
 
   // A rebase merge: every commit has a patch-equivalent on the base.
   draft(repo, 'rebased');
@@ -818,6 +821,13 @@ section('merged', () => {
   git(r.out.surface, 'commit', '-q', '-m', 'work');
   git(repo, 'cherry-pick', 'main..2-rebased');
   ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
+  const rebasedSurface = r.out.surface;
+  write(rebasedSurface, 'stray.txt', 'not committed\n');
+  r = aep(repo, 'close', 'rebased');
+  ok(r.code === 0 && r.out.kept?.[0]?.branch === '2-rebased' && fs.existsSync(rebasedSurface), 'a merged effort\'s worktree with uncommitted changes is kept, with its branch', r.out);
+  fs.rmSync(path.join(rebasedSurface, 'stray.txt'));
+  r = aep(repo, 'close', 'rebased');
+  ok(r.code === 0 && r.out.deleted?.includes('2-rebased') && r.out.removed?.length === 1 && !fs.existsSync(rebasedSurface), 'close of a merged effort removes its worktree and deletes its branch', r.out);
 
   // A merged effort is not re-entered: open starts a new one.
   draft(repo, 'squashed');

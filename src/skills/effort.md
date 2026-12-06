@@ -106,7 +106,8 @@ node .aep/scripts/aep.mjs close <effort> [--friction "<what got in the way>"]
 ```
 
 It refuses unticked checks and a branch behind its base; with something
-genuinely blocked, close with `--stop "<what is open>"`. It keeps the branch.
+genuinely blocked, close with `--stop "<what is open>"`. It keeps the branch
+until the effort merges; run it again then, and it deletes the branch.
 
 ## Report
 

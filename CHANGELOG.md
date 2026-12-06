@@ -26,6 +26,11 @@ An effort now starts in the right place, before any work.
   per sentence, the actor named, plain words. Structure is drawn as a sketch or
   a table, and every choice comes explained, illustrated and recommended.
 
+- **Merged work is tidied.** Once an effort merges, the agent runs
+  `aep close <effort>` again: it removes any worktree left on the branch,
+  deletes the local branch, and fast-forwards the local default branch. A
+  worktree with uncommitted changes is kept and named.
+
 ### Changed
 
 - **AEP stays out of what people read.** Pull request and issue bodies carry
