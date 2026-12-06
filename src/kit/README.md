@@ -138,9 +138,11 @@ its `changesets/action` major (v1 input names do not work on v2);
 names; the setting that lets Actions create pull requests. Drop the pnpm setup
 step for another package manager.
 
-**`github/renovate.json`** → `.github/renovate.json`, or
-**`github/dependabot.yml`** → `.github/dependabot.yml`. Never both.
-Weekly grouped dependency updates titled `chore(deps)`.
+**`github/renovate.json`** → `.github/renovate.json`, the default, or
+**`github/dependabot.yml`** → `.github/dependabot.yml` where the human asks for
+it or already runs it. Never both. Weekly grouped dependency updates titled
+`chore(deps)`. Renovate does nothing until its GitHub App is installed: say so
+in the report.
 Placeholders: none. Add Dependabot entries per stack (`cargo`, `bun`).
 Detect: a Renovate config anywhere Renovate looks (`renovate.json`,
 `.github/renovate.json`, `.renovaterc*`, `package.json#renovate`), an existing

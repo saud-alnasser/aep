@@ -40,7 +40,7 @@ writes:
 | label job | `<aep>/seed/automation/github.yml`, as `.github/workflows/effort-status.yml` | yes where the tracker is on |
 | labeler | `github/workflows/labeler.yml`, `github/labeler.yml` | where areas of the code are worth a label |
 | release | `github/workflows/release.yml`, `changeset/` | for packages or apps with versions |
-| dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate where its app is installed, else Dependabot; never both |
+| dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate, the default; Dependabot only where the human asks for it or already runs it; never both |
 | @claude | `github/workflows/claude.yml` | only when asked; review stays in-session |
 | settings | `settings/` | yes, each call confirmed |
 

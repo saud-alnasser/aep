@@ -28,6 +28,7 @@ duplicate. Released as 5.1.0.
 - [x] Text read outside `.aep/` never names AEP: pull request and issue bodies carry a hidden comment block, and reconcile.mjs reads it and the 5.0 folded block: write.md "Where AEP shows"; verify reconcile 6/6 (no AEP in the template body; comment and folded blocks read; human prose and quoted code ignored, the last block wins)
 - [ ] This repository is set up as a 5.1 install would leave it: the version-control rule on the seed's fields with no stacking tool, the build reference and repository context current, CONTRIBUTING and a Renovate config for the workflow actions, the labels matching the seed, and the repository settings the kit offers
 - [ ] The kit's ruleset leaves code owner review off for a solo owner, so a granted merge needs no bypass
+- [ ] Renovate is the kit's default for dependency updates; Dependabot only where asked for or already running
 - [ ] The README covers 5.1 (how work starts, a vision's launch and orchestration, landing and the merge grant) with sketches, and neither it nor `specs.md` attributes AEP's ideas to other projects
 - [x] Release 5.1.0 is stamped: `protocol.md`, `stamps.json`, the plugin manifest, and a CHANGELOG entry: protocol.md version 5.1.0, stamps.json, plugin.json 5.1.0, CHANGELOG 5.1.0
 - [x] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures: verify 873 passed, 0 failed; aep check 264 artifacts, 0 failures, 0 warnings

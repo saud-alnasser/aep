@@ -505,9 +505,9 @@ A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
 `src/kit/` holds the files `/aep:install` offers when it sets a repository up,
 and that `/aep:labels`, `/aep:ci` and `/aep:repo` offer alone: workflows
 (the `integration` check, the pull request title lint, the labeler, releases
-with changesets, `@claude`), Renovate or Dependabot, issue forms, CODEOWNERS,
-SECURITY and CONTRIBUTING, the default-branch ruleset and the settings calls, and
-a starting shape for an empty repository. The kit ships in the distribution and
+with changesets, `@claude`), Renovate (or Dependabot on request), issue forms,
+CODEOWNERS, SECURITY and CONTRIBUTING, the default-branch ruleset and the
+settings calls, and a starting shape for an empty repository. The kit ships in the distribution and
 is never installed into `.aep/`; `~/.aep/kit/<same path>` overrides any file.
 `kit/README.md` lists every file, its `{{placeholders}}` and what to detect
 before writing it.

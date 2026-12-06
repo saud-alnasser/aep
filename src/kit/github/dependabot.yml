@@ -1,5 +1,6 @@
-# The fallback for a repository without the Renovate GitHub App. Renovate or
-# Dependabot, never both: two bots open two pull requests for every bump.
+# The alternative to Renovate, the default, where Dependabot is asked for or
+# already runs. Renovate or Dependabot, never both: two bots open two pull
+# requests for every bump.
 #
 # Every update is titled `chore(deps): ...`, which passes the title lint and
 # maps to the chore type label. Version updates wait three days after a release
