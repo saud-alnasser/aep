@@ -496,15 +496,19 @@ The Claude Code adapter ships:
   force-pushing, pushing the base branch, or pushing tags. A merge stands
   aside when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
   the merge names its pull request, returns one in a repository that is one of
-  the clone's remotes, not from a fork, whose head commit is present locally
-  and adds effort specs that all say `merge: auto`. That covers `gh pr merge`
-  and `glab mr merge` by branch, number, URL or none (the current branch), and
-  the merge tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha`
-  must be that head) and the GitHub and GitLab MCP servers. It still asks for
-  `--admin` in any form, a stack merge, another repository named anywhere
-  (`-R` before or after `merge`, `GH_REPO` or `GITLAB_REPO` in the command), a
-  second target, a merge tool of another shape, a forge that cannot answer,
-  and a raw API merge. On write tools it
+  the clone's remotes, not from a fork, whose head and base commits are both
+  present locally, and whose head adds or changes effort specs, against that
+  base commit, that all say `merge: auto`. That covers `gh pr merge` and
+  `glab mr merge` by branch, number, URL or none (the current branch), run as
+  a command of their own, and the merge tools of T3 Code (`pull_request_merge`,
+  whose `expectedHeadSha` must be that head) and the GitHub and GitLab MCP
+  servers. It still asks for `--admin` and auto-merge in any form, a stack
+  merge, another repository named anywhere (`-R` before or after `merge`,
+  alone or in a combined shorthand), `GH_REPO`, `GH_HOST`, `GITLAB_REPO`,
+  `GITLAB_HOST`, `GL_HOST`, `GIT_DIR` or `GIT_WORK_TREE` in the command, a
+  merge chained or piped with other commands, a second target, a merge tool
+  input it does not know (T3 Code's `environmentId` included), a forge that
+  cannot answer, and a raw API merge. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
   the OS temp dir. It never denies; the human decides.
 

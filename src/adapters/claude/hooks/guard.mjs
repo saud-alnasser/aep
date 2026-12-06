@@ -166,7 +166,7 @@ export function resolveContext(context = {}) {
   if (out.pullRequest === undefined) {
     // The pull request a merge acts on, asked of the forge's own CLI exactly as
     // the merge names it (a number, URL, branch, or none for the current
-    // branch's, in the repository it names): its head commit, base branch,
+    // branch's, in the repository it names): its head commit, its base commit,
     // whether it comes from a fork, and its URL. Null where the CLI cannot say.
     out.pullRequest = ({ forge, target, repo, dir }) => {
       const where = dir ?? cwd;
@@ -175,30 +175,29 @@ export function resolveContext(context = {}) {
       if (forge === 'glab' || (!forge && /gitlab/i.test(urls))) {
         const mr = json(run('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
         if (!mr?.sha) return null;
-        return { head: mr.sha, base: mr.target_branch, cross: mr.source_project_id !== mr.target_project_id, url: mr.web_url };
+        return { head: mr.sha, base: mr.diff_refs?.base_sha, cross: mr.source_project_id !== mr.target_project_id, url: mr.web_url };
       }
-      const pr = json(run('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefName,isCrossRepository,url'], where, 6000));
+      const pr = json(run('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
       if (!pr?.headRefOid) return null;
-      return { head: pr.headRefOid, base: pr.baseRefName, cross: pr.isCrossRepository === true, url: pr.url };
+      return { head: pr.headRefOid, base: pr.baseRefOid, cross: pr.isCrossRepository === true, url: pr.url };
     };
   }
   if (out.grantedAt === undefined) {
     // Whether the human let this commit's effort merge itself: every effort
-    // spec it adds or changes against its base says `merge: auto`. Read at the
-    // exact commit the forge will merge, so a grant is what was committed and
-    // pushed, never what a session claims. The base is read as any copy of it,
-    // so a stale local one cannot hide the grant. A head not here is not read.
+    // spec it adds or changes against its base says `merge: auto`. Both are the
+    // commits the forge names, so a grant is what was committed and pushed,
+    // never what a session claims, and nothing on another copy of the base can
+    // hide a spec. A commit this clone does not have is not read: fetch first.
     out.grantedAt = (head, base, dir) => {
       const where = dir ?? cwd;
-      if (!/^[0-9a-f]{7,64}$/i.test(head ?? '') || !/^\w[\w./-]*$/.test(base ?? '')) return false;
+      const sha = /^[0-9a-f]{7,64}$/i;
+      if (!sha.test(head ?? '') || !sha.test(base ?? '')) return false;
       const exists = (ref) => git(where, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
-      if (!exists(head)) return false;
-      const bases = [...remotes(where).map((name) => `refs/remotes/${name}/${base}`), `refs/heads/${base}`].filter(exists);
-      return bases.some((ref) => {
-        const changed = git(where, ['diff', '--name-only', `${ref}...${head}`]);
-        const specs = (changed ?? '').split(/\r?\n/).filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
-        return specs.length > 0 && specs.every((file) => fieldIn(git(where, ['show', `${head}:${file}`]), 'merge') === 'auto');
-      });
+      if (!exists(head) || !exists(base)) return false;
+      const changed = git(where, ['diff', '--name-only', '-z', `${base}...${head}`]);
+      if (changed === null) return false;
+      const specs = changed.split('\0').filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
+      return specs.length > 0 && specs.every((file) => fieldIn(git(where, ['show', `${head}:${file}`]), 'merge') === 'auto');
     };
   }
   if (out.isTag === undefined) {
@@ -468,12 +467,15 @@ function checkPublish(name, args) {
  * CLI names the pull request the merge acts on, exactly as the merge names it;
  * it must be this clone's own repository's and not from a fork, and every
  * effort spec its head commit adds must say `merge: auto`. A merge past the
- * repository's rules, of a whole stack, with its target or repository unclear,
- * or that the forge cannot name is always asked.
+ * repository's rules, of a whole stack, set to merge later, chained after
+ * other commands, with its target or repository unclear, or that the forge
+ * cannot name is always asked.
  */
-function checkMerge({ forge = null, target, repo, admin = false, stack = false, unclear = false, expectedHead, dir }, context) {
+function checkMerge({ forge = null, target, repo, admin = false, stack = false, auto = false, unclear = false, expectedHead, dir }, context) {
   if (admin) return 'bypass';
-  if (stack || unclear || context.repoOverride) return 'merge';
+  // An auto-merge lands a later head nobody read; a merge chained after other
+  // commands may act on a pull request they changed. Neither is read.
+  if (stack || auto || unclear || context.repoOverride || context.chained) return 'merge';
   if (typeof context.pullRequest !== 'function' || typeof context.grantedAt !== 'function') return 'merge';
   const where = dir ?? context.cwd;
   const named = target === undefined || target === null || target === '' ? undefined : String(target).replace(/^#(?=\d+$)/, '');
@@ -494,10 +496,13 @@ const MERGE_VALUE_OPTIONS = {
   glab: new Set(['-R', '--repo', '-m', '--message', '--squash-message', '--sha']),
 };
 
+/** Options that arm a merge for later: gh's `--auto`, glab's `--auto-merge` and `--when-pipeline-succeeds`. */
+const AUTO_MERGE = new Set(['--auto', '--auto-merge', '--when-pipeline-succeeds']);
+
 /**
  * Reads `gh pr merge …` or `glab mr merge …` from the words after the program:
  * the one target, the repository wherever `-R` sits and however it is written,
- * and `--admin` in any form but `--admin=false`. More than one target makes it
+ * `--admin` and auto-merge in any form but `=false`. More than one target makes it
  * unclear, which is also where an unknown option's value lands.
  */
 function mergeArgs(forge, args) {
@@ -505,6 +510,7 @@ function mergeArgs(forge, args) {
   const words = [];
   let repo;
   let admin = false;
+  let auto = false;
   let unclear = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -516,23 +522,28 @@ function mergeArgs(forge, args) {
     if (long) {
       if (long[1] === '--repo') repo = long[2];
       else if (long[1] === '--admin') admin = !/^false$/i.test(long[2]);
+      else if (AUTO_MERGE.has(long[1])) auto = !/^false$/i.test(long[2]);
       continue;
     }
     if (/^-R./.test(arg)) {
       repo = arg.slice(2).replace(/^=/, '');
       continue;
     }
+    // A combined shorthand carrying -R (`-dRother/x`) names a repository the
+    // reader would have to unpick; it is asked.
+    if (/^-[A-Za-z]+R/.test(arg)) unclear = true;
     if (values.has(arg)) {
       if (arg === '-R' || arg === '--repo') repo = args[i + 1];
       i++;
       continue;
     }
     if (arg === '--admin') admin = true;
+    else if (AUTO_MERGE.has(arg)) auto = true;
     else if (!arg.startsWith('-')) words.push(arg);
   }
   // words: the subcommand pair, then at most one target.
   if (words.length > 3) unclear = true;
-  return { target: words[2], repo, admin, unclear };
+  return { target: words[2], repo, admin, auto, unclear };
 }
 
 function checkForge(name, args, context) {
@@ -656,8 +667,11 @@ function checkWords(words, context, depth) {
 }
 
 function checkShell(text, context, depth = 0) {
-  for (const words of splitCommands(text)) {
-    const found = checkWords(words, context, depth);
+  const commands = splitCommands(text);
+  // A merge is read only when it is the whole command, at every depth.
+  const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  for (const words of commands) {
+    const found = checkWords(words, ctx, depth);
     if (found) return found;
   }
   return null;
@@ -708,15 +722,18 @@ function checkWrite(target, context) {
 
 /**
  * What a runtime's merge tool names. T3 Code's `pull_request_merge` takes
- * `number`, which defaults to the current branch's, `repository`, `stack` and
- * `expectedHeadSha`. The GitHub MCP server's `merge_pull_request` takes `owner`,
+ * `number`, which defaults to the current branch's, `repository`, `stack`,
+ * `auto`, `method` and `expectedHeadSha`. The GitHub MCP server's `merge_pull_request` takes `owner`,
  * `repo` and `pullNumber`; the GitLab one's `merge_merge_request`
  * `project_id` and `merge_request_iid`. Any other shape is unclear, and asked.
  */
 function mergeToolRequest(toolName, input) {
   const truthy = (value) => value === true || /^true$/i.test(String(value ?? ''));
   if (/(^|_)pull_request_merge$/.test(toolName)) {
-    return { target: input.number, repo: input.repository, stack: truthy(input.stack), expectedHead: input.expectedHeadSha };
+    // Another environment's workspace, or a key this reader does not know, is asked.
+    const known = new Set(['number', 'repository', 'stack', 'expectedHeadSha', 'method', 'auto']);
+    const unclear = Object.keys(input).some((key) => !known.has(key));
+    return { target: input.number, repo: input.repository, stack: truthy(input.stack), auto: truthy(input.auto), expectedHead: input.expectedHeadSha, unclear };
   }
   if (/(^|_)merge_merge_request$/.test(toolName)) {
     const target = input.merge_request_iid ?? input.mergeRequestIid;
@@ -748,7 +765,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
     const command = String(input.command ?? '');
     // A forge CLI pointed elsewhere by its environment merges a pull request
     // the guard cannot see, so a merge in such a command is asked.
-    const ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST)\b/i.test(command) });
+    const ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
     found = checkShell(command, ctx);
   } else if (WRITE_TOOLS.has(toolName)) {
     const ctx = resolveContext(context);

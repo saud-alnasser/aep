@@ -938,7 +938,7 @@ section('guard', async () => {
         const inRepo = url ? url[1] : repo ?? 'me/repo';
         const pr = PRS.find((p) => p.repo === inRepo && (target === undefined ? p.branch === current
           : url ? p.n === Number(url[2]) : /^\d+$/.test(target) ? p.n === Number(target) : p.branch === target));
-        return pr ? { head: pr.head, base: 'main', cross: pr.cross === true, url: `https://github.com/${pr.repo}/pull/${pr.n}` } : null;
+        return pr ? { head: pr.head, base: 'eee0000', cross: pr.cross === true, url: `https://github.com/${pr.repo}/pull/${pr.n}` } : null;
       },
       grantedAt: (head) => GRANTED.has(head),
       ownRepo: (spec) => /^(https:\/\/github\.com\/)?me\/repo(\/pull\/\d+)?$/i.test(String(spec)),
@@ -974,6 +974,18 @@ section('guard', async () => {
       [sh('gh pr merge 3-auto --repo=other/repo'), 'ask', '--repo='],
       [sh('GH_REPO=other/repo gh pr merge 12'), 'ask', 'GH_REPO set inline'],
       [sh('$env:GH_REPO=\'other/repo\'; gh pr merge 12', 'feature-x', 'PowerShell'), 'ask', 'GH_REPO set in PowerShell'],
+      [sh('gh pr merge 12 --squash --delete-branch'), null, 'alone, with the landing page\'s flags'],
+      [sh('cd ../other && gh pr merge 12'), 'ask', 'chained after cd'],
+      [sh('git checkout 3-other; gh pr merge', '3-auto'), 'ask', 'chained after a checkout'],
+      [sh('gh pr edit 12 --base release && gh pr merge 12'), 'ask', 'chained after an edit of the pull request'],
+      [sh('gh pr merge 12 2>&1 | tail -5'), 'ask', 'piped'],
+      [sh('bash -c "cd ../other && gh pr merge 12"'), 'ask', 'chained inside a nested shell'],
+      [sh('GIT_DIR=../other/.git gh pr merge 12'), 'ask', 'GIT_DIR set inline'],
+      [sh('gh pr merge 12 -dRother/repo'), 'ask', '-R inside a combined shorthand'],
+      [sh('gh pr merge 12 --auto'), 'ask', '--auto, merging a later head'],
+      [sh('gh pr merge 12 --auto=false'), null, '--auto=false'],
+      [sh('glab mr merge 12 --when-pipeline-succeeds'), 'ask', 'glab --when-pipeline-succeeds'],
+      [sh('glab mr merge 12 -yRother/repo'), 'ask', 'glab -R inside a combined shorthand'],
       [sh('glab mr merge 12'), null, 'glab by number'],
       [sh('glab mr merge -m "a message" 12'), null, 'glab with -m, its message'],
       [sh('glab mr merge 13'), 'ask', 'glab, no grant'],
@@ -984,6 +996,10 @@ section('guard', async () => {
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12 }), null, 'T3 Code\'s tool by number'],
       [merge(T3, { expectedHeadSha: 'fff9999', number: 12 }), 'ask', 'T3 Code\'s tool expecting another head'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: true }), 'ask', 'T3 Code\'s tool merging a stack'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, method: 'squash' }), null, 'T3 Code\'s tool with a method'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, auto: true }), 'ask', 'T3 Code\'s tool arming an auto-merge'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, environmentId: 'elsewhere' }), 'ask', 'T3 Code\'s tool in another environment'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, newKey: 1 }), 'ask', 'T3 Code\'s tool with a key the guard does not know'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: 'true' }), 'ask', 'T3 Code\'s tool, stack as a string'],
       [merge(T3, { expectedHeadSha: 'ddd4444', number: 12, repository: 'other/repo' }), 'ask', 'T3 Code\'s tool on another repository'],
       [merge(T3, { expectedHeadSha: 'aaa1111', repository: 'me/repo' }, '3-auto'), null, 'T3 Code\'s tool naming this repository'],
@@ -1021,23 +1037,33 @@ section('guard', async () => {
     };
     const auto = specAt('4-auto', 'auto');
     const human = specAt('5-human', 'human');
+    const base = git(repo, 'rev-parse', 'main');
     const real = resolveContext({ cwd: repo });
-    ok(real.grantedAt(auto, 'main') === true, 'the grant is read from the effort spec at the head commit');
-    ok(real.grantedAt(human, 'main') === false && real.grantedAt(git(repo, 'rev-parse', 'main'), 'main') === false, 'merge: human, or a head with no effort, grants nothing');
-    ok(real.grantedAt('0123456789abcdef0123456789abcdef01234567', 'main') === false, 'a head commit this clone does not have grants nothing');
+    ok(real.grantedAt(auto, base) === true, 'the grant is read from the effort spec at the head commit, against the base commit');
+    ok(real.grantedAt(human, base) === false && real.grantedAt(base, base) === false, 'merge: human, or a head with no effort, grants nothing');
+    ok(real.grantedAt('0123456789abcdef0123456789abcdef01234567', base) === false && real.grantedAt(auto, '0123456789abcdef0123456789abcdef01234567') === false,
+      'a head or base commit this clone does not have grants nothing');
+    ok(real.grantedAt(auto, 'main') === false, 'a base named by branch, not by commit, grants nothing');
 
-    // A stale local base: the remote's copy, whatever the remote is called, is read too.
+    // A copy of the base that is ahead of the forge's cannot hide a spec.
+    specAt('6-human', 'human');
+    git(repo, 'merge', '-q', '--no-ff', '-m', 'merge 6-human, unpushed', '6-human');
+    const mixed = specAt('7-auto', 'auto');
+    ok(real.grantedAt(mixed, base) === false, 'a head carrying an unmerged merge: human effort grants nothing, whatever a local base holds');
+    ok(real.grantedAt(mixed, git(repo, 'rev-parse', 'main')) === true, 'and the same head against the local copy would have hidden it');
+
+    // A spec under a path git would quote is still read.
+    git(repo, 'checkout', '-q', '-b', '8-quoted', base);
+    write(repo, '.aep/efforts/8-café/spec.md', '---\nstatus: accepted\nmerge: human\n---\n\n# Outcome\n\nx\n');
+    write(repo, '.aep/efforts/8-plain/spec.md', '---\nstatus: accepted\nmerge: auto\n---\n\n# Outcome\n\nx\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'docs: 8');
+    git(repo, 'checkout', '-q', 'main');
+    ok(real.grantedAt(git(repo, 'rev-parse', '8-quoted'), base) === false, 'a merge: human spec under a non-ASCII path is read, and withholds the grant');
+
     const hub = path.join(TMP, 'guard-grant-hub.git');
     git(TMP, 'init', '-q', '--bare', hub);
     git(repo, 'remote', 'add', 'hub', hub);
-    specAt('6-human', 'human');
-    git(repo, 'merge', '-q', '--no-ff', '-m', 'merge 6-human', '6-human');
-    git(repo, 'push', '-q', 'hub', 'main');
-    git(repo, 'reset', '-q', '--hard', 'HEAD~1');
-    git(repo, 'checkout', '-q', '4-auto');
-    git(repo, 'merge', '-q', '--no-edit', 'hub/main');
-    git(repo, 'checkout', '-q', 'main');
-    ok(real.grantedAt(git(repo, 'rev-parse', '4-auto'), 'main') === true, 'a branch up to date with the remote\'s base is read against it, not a stale local one');
     git(repo, 'remote', 'set-url', 'hub', 'git@github.com:Me/Repo.git');
     const owned = resolveContext({ cwd: repo });
     ok(owned.ownRepo('me/repo') && owned.ownRepo('https://github.com/me/repo/pull/4') && !owned.ownRepo('me/other') && !owned.ownRepo('gitlab.com/me/repo'),
