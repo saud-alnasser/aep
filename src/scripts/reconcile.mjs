@@ -57,12 +57,12 @@ export function statusOf(labels) {
  *
  * An observed change request that merged or closed selects the terminal row, and
  * otherwise the row is projected from `spec.md`. That second input is why the
- * value in `contract.mjs` carries a column the policy's table does not:
+ * value in `contract.mjs` carries a change-request column:
  * `status: done` is reachable from no file, because a spec stops at
  * `implemented`, and a consumer left to know that on its own can get it wrong.
  *
- * A set rather than a value, because `accepted` reaches two rows. Taking the
- * first ticket moves the label without moving the field, so an effort mid-run
+ * A set rather than a value, because `accepted` reaches two rows. Starting the
+ * build moves the label without moving the field, so an effort mid-run
  * legitimately shows either, and a consumer taking the first matching row would
  * report every run in flight as drift.
  */

@@ -1,78 +1,63 @@
 #!/usr/bin/env node
-// Checks the agent-facing text of an AEP tree against what keeps it cheap and
-// safe to load: word budgets, no rationale paragraphs, and no wording that
-// sends a write outside the project.
+// Checks an AEP tree: the contract (validate.mjs), what keeps the agent-facing
+// text cheap and calm to load, and whether each reference still matches the
+// tool version the repository declares.
 //
-//   node .aep/scripts/check.mjs [--root <tree>] [--json] [--report]
+//   node .aep/scripts/check.mjs [--root <tree>] [--json]
 //
 // `--root` takes an installed `.aep/` or the distribution's `src/`, which share
-// a layout. `--report` prints the same findings and exits 0, for a tree that is
-// still being brought under budget.
+// a layout. Exit 1 on a failure; warnings never fail.
 //
 // Reads files and nothing else: no git, no network.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readArtifact, resolveAepRoot, toPosix, walk } from './contract.mjs';
+import { outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { validateTree } from './validate.mjs';
 
 /**
- * Word budgets, by the kind of file. A word is a token holding a letter or a digit.
+ * Word budgets, by the kind of file. A word is a token holding a letter or a
+ * digit, counted in the body, so frontmatter is free.
  *
- * The protocol's is 1,000 rather than the 600 first planned: it absorbed the
- * authority and engineering policies and the write boundary, which load every
- * session, and meeting 600 would have meant dropping rules. The standard-lane
- * total below is what bounds the cost of a run, and it holds.
+ * The bootstrap loads every session and a skill every time it runs, so these
+ * are the protocol's running cost; a page or an agent loads only when it
+ * applies, and is held tighter so it stays one thing.
  */
 export const BUDGETS = {
   protocol: 1000,
-  skill: 1200,
-  'skill note': 600,
-  policy: 800,
-};
-
-/**
- * What a standard-lane `/implement` loads before it touches code, and its
- * budget. A repository's own rules are not counted: their size is the
- * repository's choice.
- *
- * 4,200 rather than 4,000 since 4.1: the reporting policy gained the three
- * registers, the controlled register's core, and the sketch and option-set
- * rules, which every turn writes under. The craft went to a skill that loads
- * on demand, so only the core rides here.
- */
-export const HOT_PATH = {
-  budget: 4200,
-  files: [
-    'protocol.md',
-    'skills/implement.md',
-    'policies/execution.md',
-    'policies/reporting.md',
-    'skills/review.md',
-  ],
+  skill: 900,
+  page: 700,
+  agent: 700,
 };
 
 /** The directories whose text an agent follows. Seeds and efforts are the repository's. */
-const AGENT_FACING = ['policies', 'skills', 'agents', 'templates'];
+const AGENT_FACING = ['skills', 'agents', 'templates'];
 
-/** Rationale: a sentence that justifies a rule instead of stating one, opening a paragraph or inline. */
-const WHY = /(?:^|\s)\*{1,3}Why\b/;
+/**
+ * Emphatic absolutes. A current model over-applies a shouted rule, and a
+ * posture of "you do not decide" is the one AEP 5 replaces, so shipped text
+ * states rules plainly with a reason instead. Read outside fences, where text
+ * is shown rather than said.
+ */
+export const EMPHATIC = [
+  { name: 'all-caps absolute', pattern: /\b(?:MUST|NEVER|CRITICAL|IMPORTANT)\b/ },
+  { name: '"you do not decide"', pattern: /\byou do not decide\b/i },
+];
 
-/** Wording that sends a write somewhere other than the project. */
+/**
+ * Wording that sends a write somewhere other than the project. Home paths are
+ * not matched: the user-scope home, `~/.aep/`, is inside the write zone, and
+ * the skills name runtime files under the home that an agent reads.
+ */
 export const OUTSIDE_WRITES = [
   { name: 'outside the repository', pattern: /\boutside the (?:repository|repo)\b/i },
-  { name: 'home directory', pattern: /\bhome director(?:y|ies)\b/i },
   { name: 'drive path', pattern: /(?:^|[\s`'"(])[A-Za-z]:[\\/]/ },
   { name: '/tmp path', pattern: /(?:^|[\s`'"(])\/tmp\b/ },
-  { name: 'home path', pattern: /(?:^|[\s`'"(])~\// },
 ];
 
 export function countWords(text) {
   return text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
-}
-
-function bodyWords(file) {
-  return countWords(readArtifact(file).body);
 }
 
 /** Every agent-facing Markdown file in the tree, as tree-relative POSIX paths. */
@@ -82,9 +67,7 @@ export function agentFacing(root) {
   for (const dir of AGENT_FACING) {
     const full = path.join(root, dir);
     if (!fs.existsSync(full)) continue;
-    for (const file of walk(full)) {
-      if (file.endsWith('.md')) files.push(toPosix(root, file));
-    }
+    for (const file of walk(full)) if (file.endsWith('.md')) files.push(toPosix(root, file));
   }
   return files.sort();
 }
@@ -93,12 +76,8 @@ export function agentFacing(root) {
 export function budgetOf(rel) {
   if (rel === 'protocol.md') return { kind: 'protocol', limit: BUDGETS.protocol };
   const parts = rel.split('/');
-  if (parts[0] === 'skills') {
-    return parts.length === 2
-      ? { kind: 'skill', limit: BUDGETS.skill }
-      : { kind: 'skill note', limit: BUDGETS['skill note'] };
-  }
-  if (parts[0] === 'policies') return { kind: 'policy', limit: BUDGETS.policy };
+  if (parts[0] === 'skills') return parts.length === 2 ? { kind: 'skill', limit: BUDGETS.skill } : { kind: 'page', limit: BUDGETS.page };
+  if (parts[0] === 'agents') return { kind: 'agent', limit: BUDGETS.agent };
   return null;
 }
 
@@ -107,70 +86,204 @@ export function checkBudgets(root) {
   for (const rel of agentFacing(root)) {
     const budget = budgetOf(rel);
     if (!budget) continue;
-    const words = bodyWords(path.join(root, ...rel.split('/')));
+    const words = countWords(readArtifact(path.join(root, ...rel.split('/'))).body);
     files.push({ file: rel, kind: budget.kind, words, limit: budget.limit, over: words > budget.limit });
   }
-
-  const hot = HOT_PATH.files.map((rel) => {
-    const full = path.join(root, ...rel.split('/'));
-    return { file: rel, words: fs.existsSync(full) ? bodyWords(full) : 0 };
-  });
-  const hotWords = hot.reduce((sum, entry) => sum + entry.words, 0);
-
-  return {
-    files,
-    over: files.filter((entry) => entry.over),
-    hotPath: { files: hot, words: hotWords, limit: HOT_PATH.budget, over: hotWords > HOT_PATH.budget },
-  };
+  return { files, over: files.filter((entry) => entry.over) };
 }
 
-export function checkWhy(root) {
+/** Lines of agent-facing text matching any of `rules`, outside fences. */
+function scan(root, rules) {
   const hits = [];
   for (const rel of agentFacing(root)) {
-    const lines = fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8').split(/\r?\n/);
-    lines.forEach((line, index) => {
-      if (WHY.test(line)) hits.push({ file: rel, line: index + 1 });
+    const text = outsideFences(fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8'));
+    text.split(/\r?\n/).forEach((content, index) => {
+      for (const { name, pattern } of rules) if (pattern.test(content)) hits.push({ file: rel, line: content.trim().slice(0, 80), wording: name, at: index + 1 });
     });
   }
   return hits;
+}
+
+export function checkEmphatic(root) {
+  return scan(root, EMPHATIC);
 }
 
 export function checkOutsideWrites(root) {
-  const hits = [];
-  for (const rel of agentFacing(root)) {
-    const lines = fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8').split(/\r?\n/);
-    lines.forEach((line, index) => {
-      for (const { name, pattern } of OUTSIDE_WRITES) {
-        if (pattern.test(line)) hits.push({ file: rel, line: index + 1, wording: name });
-      }
-    });
-  }
-  return hits;
+  return scan(root, OUTSIDE_WRITES);
 }
+
+// --- reference drift -------------------------------------------------------------
+
+/** `major.minor` of the first version number in a string, or null. */
+export function majorMinor(value) {
+  const match = /(\d+)(?:\.(\d+))?/.exec(String(value ?? ''));
+  if (!match) return null;
+  return match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
+}
+
+function readText(file) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** The lines of one `[table]` of a TOML file, as text. Enough for the shapes manifests use. */
+function tomlTable(text, name) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((entry) => entry.trim() === `[${name}]`);
+  if (start === -1) return '';
+  const end = lines.findIndex((entry, index) => index > start && /^\s*\[/.test(entry));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n');
+}
+
+function tomlDependency(table, tool) {
+  const escaped = tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const line = new RegExp(`^\\s*["']?${escaped}["']?\\s*=\\s*(.+)$`, 'mi').exec(table);
+  if (!line) return null;
+  const inline = /version\s*=\s*["']([^"']+)["']/.exec(line[1]);
+  return inline ? inline[1] : /["']([^"']+)["']/.exec(line[1])?.[1] ?? null;
+}
+
+/**
+ * The version of `tool` the repository at `repo` declares, and where, or null.
+ * Lockfiles first, since they name what is installed; then manifests, whose
+ * ranges give at least the major and minor the repository asked for.
+ */
+export function declaredVersion(repo, tool) {
+  const lock = readText(path.join(repo, 'package-lock.json'));
+  if (lock) {
+    try {
+      const version = JSON.parse(lock).packages?.[`node_modules/${tool}`]?.version;
+      if (version) return { version, where: 'package-lock.json' };
+    } catch {
+      // A lockfile that is not JSON says nothing.
+    }
+  }
+  const pkgText = readText(path.join(repo, 'package.json'));
+  if (pkgText) {
+    try {
+      const pkg = JSON.parse(pkgText);
+      for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+        if (pkg[field]?.[tool]) return { version: pkg[field][tool], where: `package.json ${field}` };
+      }
+      const manager = /^([^@]+)@(.+)$/.exec(pkg.packageManager ?? '');
+      if (manager && manager[1] === tool) return { version: manager[2], where: 'package.json packageManager' };
+      if (tool === 'node' && pkg.engines?.node) return { version: pkg.engines.node, where: 'package.json engines' };
+    } catch {
+      // As above.
+    }
+  }
+  if (tool === 'node') {
+    for (const name of ['.nvmrc', '.node-version']) {
+      const text = readText(path.join(repo, name));
+      if (text && majorMinor(text)) return { version: text.trim(), where: name };
+    }
+  }
+  const cargoLock = readText(path.join(repo, 'Cargo.lock'));
+  if (cargoLock) {
+    const escaped = tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`\\[\\[package\\]\\]\\s*\\r?\\nname\\s*=\\s*"${escaped}"\\s*\\r?\\nversion\\s*=\\s*"([^"]+)"`).exec(cargoLock);
+    if (match) return { version: match[1], where: 'Cargo.lock' };
+  }
+  const cargo = readText(path.join(repo, 'Cargo.toml'));
+  if (cargo) {
+    for (const table of ['dependencies', 'dev-dependencies', 'build-dependencies', 'workspace.dependencies']) {
+      const version = tomlDependency(tomlTable(cargo, table), tool);
+      if (version) return { version, where: `Cargo.toml ${table}` };
+    }
+  }
+  const pyproject = readText(path.join(repo, 'pyproject.toml'));
+  if (pyproject) {
+    const escaped = tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const listed = new RegExp(`["']${escaped}\\s*(?:\\[[^\\]]*\\])?\\s*([<>=~!^][^"';]*)`, 'i').exec(pyproject);
+    if (listed && majorMinor(listed[1])) return { version: listed[1].trim(), where: 'pyproject.toml' };
+    for (const table of ['tool.poetry.dependencies', 'tool.poetry.group.dev.dependencies']) {
+      const version = tomlDependency(tomlTable(pyproject, table), tool);
+      if (version) return { version, where: `pyproject.toml ${table}` };
+    }
+  }
+  const gomod = readText(path.join(repo, 'go.mod'));
+  if (gomod) {
+    if (tool === 'go') {
+      const directive = /^go\s+(\S+)/m.exec(gomod);
+      if (directive) return { version: directive[1], where: 'go.mod' };
+    }
+    for (const match of gomod.matchAll(/^\s*(?:require\s+)?(\S+)\s+v(\d[^\s]*)/gm)) {
+      if (match[1] === tool || match[1].split('/').at(-1) === tool) return { version: match[2], where: 'go.mod' };
+    }
+  }
+  return null;
+}
+
+/**
+ * References whose pinned `version:` differs, at major.minor, from what the
+ * repository declares. A reference for a tool the repository declares nowhere
+ * (a CLI, a service) is not compared.
+ */
+export function checkReferences(root) {
+  const dir = path.join(root, 'references');
+  const repo = path.dirname(root);
+  const drift = [];
+  for (const file of topLevel(dir)) {
+    const { fields } = readArtifact(file);
+    if (!fields.version) continue;
+    const tool = String(fields.tool ?? path.basename(file, '.md'));
+    const declared = declaredVersion(repo, tool);
+    if (!declared) continue;
+    const pinned = majorMinor(fields.version);
+    const actual = majorMinor(declared.version);
+    if (!pinned || !actual) continue;
+    // A pin of a major alone compares at the major.
+    const comparable = pinned.includes('.') ? actual : actual.split('.')[0];
+    if (pinned !== comparable) {
+      drift.push({ file: toPosix(root, file), tool, pinned: String(fields.version), declared: declared.version, where: declared.where });
+    }
+  }
+  return drift;
+}
+
+// --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
+  const validation = validateTree(root);
   const budgets = checkBudgets(root);
-  const why = checkWhy(root);
+  const emphatic = checkEmphatic(root);
   const outside = checkOutsideWrites(root);
-  const failures = budgets.over.length + (budgets.hotPath.over ? 1 : 0) + why.length + outside.length;
-  return { budgets, why, outside, ok: failures === 0 };
+  const drift = checkReferences(root);
+  const failures = [
+    ...validation.failures,
+    ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
+    ...emphatic.map((hit) => `${hit.file}:${hit.at}: ${hit.wording}: ${hit.line}`),
+    ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
+  ];
+  const warnings = [
+    ...validation.warnings,
+    ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
+  ];
+  return {
+    ok: failures.length === 0,
+    checked: validation.checked,
+    failures,
+    warnings,
+    budgets: budgets.files,
+    drift,
+    summary: `${validation.checked} artifacts checked: ${failures.length} failure(s), ${warnings.length} warning(s)`,
+  };
 }
 
-function render(result) {
+export function renderReport(result) {
   const out = [];
-  const { budgets, why, outside } = result;
-  out.push(`budgets: ${budgets.over.length} of ${budgets.files.length} files over`);
-  for (const entry of budgets.over) {
-    out.push(`  over  ${entry.file}  ${entry.words}/${entry.limit} (${entry.kind})`);
+  if (result.failures.length > 0) {
+    out.push(`failures (${result.failures.length}):`);
+    for (const failure of result.failures) out.push(`  ${failure}`);
   }
-  const hot = budgets.hotPath;
-  out.push(`standard-lane /implement load: ${hot.words}/${hot.limit}${hot.over ? '  over' : ''}`);
-  for (const entry of hot.files) out.push(`        ${entry.file}  ${entry.words}`);
-  out.push(`rationale (*Why) sentences: ${why.length}`);
-  for (const hit of why) out.push(`  why   ${hit.file}:${hit.line}`);
-  out.push(`wording that writes outside the project: ${outside.length}`);
-  for (const hit of outside) out.push(`  out   ${hit.file}:${hit.line}  ${hit.wording}`);
-  out.push(result.ok ? 'check: clean' : 'check: failures above');
+  if (result.warnings.length > 0) {
+    out.push(`warnings (${result.warnings.length}):`);
+    for (const warning of result.warnings) out.push(`  ${warning}`);
+  }
+  out.push(result.summary);
   return `${out.join('\n')}\n`;
 }
 
@@ -183,8 +296,8 @@ function main() {
     process.exit(2);
   }
   const result = runChecks(root);
-  process.stdout.write(args.includes('--json') ? `${JSON.stringify(result, null, 2)}\n` : render(result));
-  if (!result.ok && !args.includes('--report')) process.exit(1);
+  process.stdout.write(args.includes('--json') ? `${JSON.stringify(result, null, 2)}\n` : renderReport(result));
+  if (!result.ok) process.exit(1);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

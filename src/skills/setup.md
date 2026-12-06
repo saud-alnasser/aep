@@ -35,7 +35,9 @@ It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
    carries the skills.
 5. Where `tracker:` is on, offer the label set and the merge-time job
    (`--automation <forge> --dry-run` shows exactly what it writes). Create
-   nothing without a yes; record a refusal in `rules/version-control.md`.
+   nothing without a yes. Record a refusal of the merge-time job in
+   `rules/version-control.md`, starting with this sentence exactly, so later
+   runs do not offer it again: `The merge-time status job is declined.`
 6. `node .aep/scripts/aep.mjs check`, and report.
 
 No reference files are seeded: references are written when an agent learns
