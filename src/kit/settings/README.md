@@ -6,23 +6,22 @@ repository. `{{repo}}` is `owner/name`.
 
 ## Default-branch ruleset
 
-`default-branch-ruleset.json` protects the default branch: no deletion, no force
-push, linear history, changes only through a squash-merged pull request whose
-review threads are resolved, and the `integration` check passing against the
-newest commit of the branch.
+`default-branch-ruleset.json`, named `default`, protects the default branch:
+no deletion, no force push, linear history, and changes only through a
+squash-merged pull request that a code owner reviews, with stale approvals
+dismissed on a new push, and the `integration` check passing on a branch that
+is up to date with the default branch.
 
 Fill `{{approvals}}` in a copy outside the repository and pass that copy as
-`--input`; the file is not valid JSON until it is filled.
+`--input`; the file is not valid JSON until it is filled. `0` is the default:
+the code owner review is the gate. `1` or more once there are other
+maintainers.
 
-- `0` for a solo owner. GitHub never lets an author approve their own pull
-  request, and `require_code_owner_review` still asks for a code owner's
-  approval, so a solo owner merges through the bypass below.
-- `1` or more once there are other maintainers.
-
-The bypass entry is the repository admin role (`actor_id` 5) in
-`pull_request` mode: an admin can merge a pull request the rules would hold,
-and still cannot push to the branch directly. Remove it when every merge should
-wait for the rules.
+The bypass entries are the maintain (`actor_id` 2) and admin (`actor_id` 5)
+repository roles, in `pull_request` mode: they can merge a pull request the
+rules would hold, and still cannot push to the branch directly. A solo owner,
+who can never approve their own pull request, merges through it. An agent never
+does: a merge granted to it stops at ready while a review is still wanted.
 
 Set the `required_status_checks` entry's `context` to the check job the
 repository runs: `integration` from the kit, or the name of the existing job
@@ -59,61 +58,56 @@ Or replace an existing one by its id (PUT, not PATCH):
 gh api -X PUT repos/{{repo}}/rulesets/<id> --input default-branch-ruleset.json
 ```
 
-## Read-only workflow token
+## Actions
 
-The token every workflow gets by default becomes read-only. Each kit workflow
-already asks for the scopes it needs, job by job. A workflow with no
-`permissions:` key relies on the write default and starts failing with 403
-after this call: give each one its own `permissions:` first. The call sends
-only this field, so the setting below is left as it is.
+All actions and reusable workflows allowed; workflows from first-time
+contributors wait for approval; the workflow token reads and writes, and
+Actions may create and approve pull requests, which a release workflow needs
+to open its version pull request. Each kit workflow still declares its own
+`permissions:`, job by job, so a job gets only what it asks for.
 
 ```bash
-# https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository
-gh api repos/{{repo}}/actions/permissions/workflow
+# https://docs.github.com/en/rest/actions/permissions#set-github-actions-permissions-for-a-repository
+gh api -X PUT repos/{{repo}}/actions/permissions \
+  -F enabled=true -f allowed_actions=all
+
+# https://docs.github.com/en/rest/actions/permissions#set-fork-pr-contributor-approval-permissions-for-a-repository
+gh api -X PUT repos/{{repo}}/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=first_time_contributors
 
 # https://docs.github.com/en/rest/actions/permissions#set-default-workflow-permissions-for-a-repository
 gh api -X PUT repos/{{repo}}/actions/permissions/workflow \
-  -f default_workflow_permissions=read
-```
-
-## Let Actions open pull requests
-
-Only when the release workflow is chosen: changesets opens the version pull
-request with the workflow token. `can_approve_pull_request_reviews` is the API
-side of the setting "Allow GitHub Actions to create and approve pull requests";
-the REST page describes it as "Whether GitHub Actions can approve pull
-requests".
-
-```bash
-# https://docs.github.com/en/rest/actions/permissions#set-default-workflow-permissions-for-a-repository
-gh api -X PUT repos/{{repo}}/actions/permissions/workflow \
-  -f default_workflow_permissions=read \
+  -f default_workflow_permissions=write \
   -F can_approve_pull_request_reviews=true
 ```
 
-## Squash merges, titled by the pull request
+## Pull requests and merging
 
-The pull request title becomes the commit subject on the default branch, which
-is why the title is linted. `squash_merge_commit_message` has to be sent with
-`squash_merge_commit_title`; `PR_BODY` keeps the description as the commit
-body, `BLANK` leaves it empty.
+Pull requests from collaborators only; squash merges only, the commit titled by
+the pull request with an empty body; head branches deleted on merge. The title
+becomes the commit subject on the default branch, which is why it is linted.
+`BLANK` keeps the description, and its hidden metadata block, out of the
+commit. `squash_merge_commit_message` has to be sent with
+`squash_merge_commit_title`.
 
 ```bash
 # https://docs.github.com/en/rest/repos/repos#update-a-repository
 gh api -X PATCH repos/{{repo}} \
+  -f pull_request_creation_policy=collaborators_only \
   -F allow_squash_merge=true \
   -F allow_merge_commit=false \
   -F allow_rebase_merge=false \
   -f squash_merge_commit_title=PR_TITLE \
-  -f squash_merge_commit_message=PR_BODY
+  -f squash_merge_commit_message=BLANK \
+  -F delete_branch_on_merge=true
 ```
 
-## Delete branches on merge
+## Auto-close issues
 
-```bash
-# https://docs.github.com/en/rest/repos/repos#update-a-repository
-gh api -X PATCH repos/{{repo}} -F delete_branch_on_merge=true
-```
+Merging a pull request that links an issue closes it. GitHub turns this on by
+default, under Settings, General, Issues, and the REST API does not expose it:
+ask the human to confirm it is on. The `Closes #<n>` an effort's pull request
+carries depends on it.
 
 ## Private vulnerability reporting
 

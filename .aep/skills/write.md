@@ -36,13 +36,58 @@ Fix these when you see them:
 Removing patterns is half the job. Give it a voice: vary the rhythm, say the
 awkward part plainly, use *I* or *we* where it fits.
 
+## Text the human reads mid-task
+
+Reports, questions, pull request and issue bodies, and commit messages are read
+in the middle of other work, often in a second language. They take the core of
+Simplified Technical English (ASD-STE100), without its word list:
+
+- one topic per sentence, about 20 words at most;
+- active voice, with the actor named: *the check failed*, *I merged it*;
+- the plain word first (*before*, not *prior to*; *start*, not *commence*), and
+  the same word for the same thing every time;
+- a technical name (a command, a file, a term the repository defines) kept
+  exactly.
+
+Read it once as the human would. A sentence they would read twice is rewritten.
+
+## Show what has shape
+
+Draw what is easier seen than read: a flow, a hierarchy, states over time, a
+before-and-after. Put a sketch in a fenced block, boxes and arrows in plain
+characters, under the sentence it explains, and keep it within a screen. Use a
+table for a comparison. Where the runtime renders HTML or charts, use that for
+anything larger.
+
+```
+request --> queue --> worker --> done
+                        |
+                        +--(fails 3x)--> dead letter
+```
+
+## Choices put to the human
+
+Explain each option in a line, illustrate the options where they differ in
+shape, and recommend one, first, with its reason. Use the runtime's question
+tool where it has one.
+
+## Where AEP shows
+
+Text people read outside `.aep/` (pull requests, issues, commit messages, the
+README, the changelog, UI copy) never names AEP, its commands (`/aep:*`,
+`aep.mjs`) or its paths. Its words (*effort*, *vision*) appear only where they
+read as plain English. Say what changed, in the reader's terms. What scripts
+need goes in the hidden block the templates carry. AEP is named only under
+`.aep/`, in `AGENTS.md`, in code or configuration comments, and in a
+repository whose subject is AEP.
+
 ## By kind
 
 | Text | Remember |
 | --- | --- |
-| report to the human | outcome first, then evidence, then what needs them; no process narration |
-| pull request | what changes for the user and why, how it was verified, risk and how to revert; never a file-by-file account |
-| commit message | the repository's convention; what capability changed and why |
+| report to the human | outcome first, then evidence, then what needs them; no process narration; mid-task rules |
+| pull request | what changes for the user and why, how it was verified, risk and how to revert; never a file-by-file account; mid-task rules |
+| commit message | the repository's convention; what capability changed and why; mid-task rules |
 | changelog | what a user of the release notices, and what they must do to upgrade |
 | code comment | why, not what; a comment that explains what the code does marks code to simplify |
 | UI copy | the user's words, the action's result, no blame in errors |

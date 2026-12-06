@@ -70,6 +70,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/prototype.md',
+  'skills/effort/start.md',
   'skills/effort/tdd.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
@@ -138,7 +139,7 @@ export function topDirOf(relative) {
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start'],
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],

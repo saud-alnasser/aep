@@ -630,7 +630,7 @@ function trackerSteps(where, settings, { branch, number, issue, needs }) {
   const template = (name) => `${where.aepRel}/templates/${name}.template.md`;
   const steps = issue ? [
     `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}`,
-    `fill the AEP block of issue #${number} from ${template('issue')}, in one edit`,
+    `fill the hidden block of issue #${number} from ${template('issue')}, in one edit`,
   ] : [
     `push ${branch} and open a draft pull request from ${template('pull-request')}; this effort has no issue`,
     `if the pull request's number is not ${number}, keep the effort's name; never rename it by hand`,
@@ -883,19 +883,105 @@ function behindBase(where, index, fields, surface) {
     ref = null;
   }
   if (!ref) {
-    const base = resolveBase(where.repo);
-    if (!base) return null;
-    const remote = base.startsWith('origin/') ? base
-      : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
-    if (remote) {
-      const slash = remote.indexOf('/');
-      git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true });
-    }
-    ref = remote || base;
+    ref = fetchedBase(where);
+    if (!ref) return null;
   }
   if (git(where.repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { allowFail: true }) === null) return null;
   const head = git(surface, ['rev-parse', 'HEAD']);
   return git(where.repo, ['merge-base', '--is-ancestor', ref, head], { allowFail: true }) === null ? ref : null;
+}
+
+/**
+ * The default branch at its remote copy where it has one, fetched first, else
+ * the local branch; null where no base resolves. Offline, the fetch fails
+ * quietly and the last fetched copy is the answer.
+ */
+function fetchedBase(where) {
+  const base = resolveBase(where.repo);
+  if (!base) return null;
+  const remote = base.startsWith('origin/') ? base
+    : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
+  if (remote) {
+    const slash = remote.indexOf('/');
+    git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true });
+  }
+  return remote || base;
+}
+
+/**
+ * Tidies an effort that has merged: removes every worktree left on its local
+ * branches and deletes them, then fast-forwards the local default branch. A
+ * branch is touched only once git shows its work on the base's remote copy, so
+ * nothing unmerged is lost. Null where no local branch of the effort has
+ * merged.
+ */
+function tidyMerged(where, wanted) {
+  const upstream = fetchedBase(where);
+  if (!upstream) return null;
+  const base = resolveBase(where.repo);
+  const local = baseName(base);
+  const branches = localBranches(where).filter((name) => name !== local && name !== base);
+  const effortNames = [...new Set(branches.flatMap((name) => [
+    ...(specOn(where, name, name) ? [name] : []),
+    ...effortsAddedBy(where, upstream, name),
+  ]))];
+  let effort;
+  try {
+    effort = pickEffort(effortNames, wanted);
+  } catch {
+    return null;
+  }
+  if (!effort) return null;
+  const leftovers = branches.filter((name) => (name === effort || effortsAddedBy(where, upstream, name).includes(effort))
+    && mergedInto(where, upstream, name, effort));
+  if (leftovers.length === 0) return null;
+
+  const trees = worktreeList(where.repo);
+  const removed = [];
+  const deleted = [];
+  const kept = [];
+  for (const branch of leftovers) {
+    const holder = trees.find((tree) => tree.branch === branch);
+    if (holder) {
+      const dirty = fs.existsSync(holder.path) ? dirtyPaths(holder.path) : [];
+      if (dirty.length > 0) {
+        kept.push({ branch, surface: holder.path, reason: `uncommitted changes: ${dirty.join(', ')}` });
+        continue;
+      }
+      if (same(holder.path, where.main)) {
+        if (!local || git(where.main, ['switch', '--quiet', local], { allowFail: true }) === null) {
+          kept.push({ branch, surface: holder.path, reason: `the main checkout has it checked out and could not switch to ${local ?? 'the default branch'}` });
+          continue;
+        }
+      } else {
+        if (inside(process.cwd(), holder.path)) process.chdir(where.main);
+        const result = removeWorktree(where.main, holder.path);
+        if (!result.removed) {
+          kept.push({ branch, surface: holder.path, reason: 'its worktree could not be fully removed (a shell may be standing in it)' });
+          continue;
+        }
+        removed.push(holder.path);
+      }
+    }
+    if (git(where.repo, ['branch', '-D', branch], { allowFail: true }) === null) kept.push({ branch, reason: 'git refused to delete it' });
+    else deleted.push(branch);
+  }
+  git(where.repo, ['worktree', 'prune'], { allowFail: true });
+  // Bring the local default branch to what merged, where that is a fast-forward.
+  if (local && upstream !== local) {
+    const onBase = trees.find((tree) => tree.branch === local);
+    if (onBase && dirtyPaths(onBase.path).length === 0) git(onBase.path, ['merge', '--quiet', '--ff-only', upstream], { allowFail: true });
+    else if (!onBase) git(where.repo, ['fetch', '--quiet', '.', `${upstream}:${local}`], { allowFail: true });
+  }
+  const parts = [
+    deleted.length ? `deleted ${deleted.join(', ')}` : null,
+    removed.length ? `removed ${removed.length} worktree${removed.length > 1 ? 's' : ''}` : null,
+    ...kept.map((item) => `kept ${item.branch}: ${item.reason}`),
+  ].filter(Boolean);
+  return {
+    effort, closed: 'merged', already: true, deleted, removed, kept, tracker: [],
+    summary: `${effort} has merged into ${upstream}; ${parts.join('; ')}`,
+  };
 }
 
 function close(root, args) {
@@ -907,10 +993,16 @@ function close(root, args) {
   if (args.flags.stop !== undefined && !stopReason) throw new Stop('--stop needs a reason');
   const friction = [].concat(args.flags.friction ?? []).map(String).map((line) => line.trim()).filter(Boolean);
 
+  // A merged effort is finished: what is left of it locally goes.
+  if (!stopReason) {
+    const tidied = tidyMerged(where, wanted);
+    if (tidied) return tidied;
+  }
+
   const index = effortIndex(where);
   const effort = pickEffort([...index.keys()], wanted);
   if (!effort) {
-    // A merged effort is finished: its spec is on the base, and nothing is left to close.
+    // A merged effort with nothing left locally: there is nothing to close.
     const base = resolveBase(where.repo);
     const done = pickEffort(mergedEfforts(where, base), wanted);
     if (done) return { effort: done, closed: 'merged', already: true, tracker: [], summary: `${done} has merged into ${base}; there is nothing to close` };
@@ -999,7 +1091,7 @@ function close(root, args) {
     }
   }
   outcome.tracker = settings.tracker === 'none' ? [] : stopReason
-    ? ['update the AEP block of the pull request with the stop reason; leave it a draft']
+    ? ['update the hidden block of the pull request with the stop reason; leave it a draft']
     : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md`, 'mark the pull request ready for review'];
   const verb = stopReason ? 'stopped' : 'closed';
   if (adopted) outcome.summary = `${verb} ${effort} on ${branch}; the runtime's worktree at ${surface} is left as the runtime made it`;
@@ -1241,7 +1333,8 @@ const USAGE = [
   '  status [--json] [--repos <dir>]                       the board: visions and open efforts',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
-  '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree',
+  '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
+  '                                                        once merged, delete its branch too',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

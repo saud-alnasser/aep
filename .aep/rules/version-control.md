@@ -1,46 +1,64 @@
 ---
 use-when: "committing, branching, opening an effort, or preparing work to land"
-# Read by .aep/scripts/aep.mjs. This repository uses GitHub issues and pull
-# requests, and stacks with Graphite.
+# none, github, or gitlab. none: no issue, pull request, label, or forge call.
 tracker: github
+# Run in every new worktree before work starts. Nothing to install here.
 setup: ""
-stack: true
+# In a worktree a runtime created: auto skips setup where the runtime declares
+# its own; aep always runs it; runtime leaves it to the runtime.
+runtime-setup: auto
+# true where changes are stacked: a new effort branches from the current branch.
+stack: false
+# The branch merges land on. Empty: the remote's default branch, then main or
+# master. The guard asks before any push to it.
+base: ""
 ---
 
 # Version control
 
-Corrected against this repository's history and remote.
+This file is ours. Corrected against this repository's history and remote:
+GitHub issues and pull requests, squash-merged into `main`, one effort per pull
+request. `aep.mjs` reads the settings above.
 
 ## What an agent may do
 
-| Without asking | Only when the human asks |
+| Without asking | Only when the human allows it |
 | --- | --- |
-| commit, amend, branch, local rebase, worktrees, local tags | merging a pull request, draft or ready |
-| fetch, `gh pr view`, `gh issue list` | publishing a release, pushing a tag |
-| **push the effort branch, open its pull request as a draft, and mark it ready at the close** | force-pushing a branch someone else may hold |
+| commit, branch, local rebase, worktrees, local tags | merge, release, publish, push tags, force-push |
+| read remotes: fetch, `gh pr view`, `gh issue list` | push to `main` |
+| **push the effort branch, open its draft pull request, mark it ready at the close** | force-pushing a branch someone else may hold |
 
 For an effort the human opened, the agent pushes the effort branch and opens a
 draft pull request without asking, and marks it ready when the effort closes
-with every check ticked. A draft is reversible; a merge is not. Merging stays
-with the human.
+with every check ticked and the branch up to date with `main`. A draft is
+reversible; a merge is not. Merging stays with the human, unless the effort's
+spec or its vision says `merge: auto`: then the agent merges once the required
+checks pass, by branch name, never with `--admin`.
+
+*Why the line sits there: a commit is reversible in this clone; what leaves it
+may not be.*
 
 ## Commits
 
 Conventional Commits, `type(scope): summary`, where the scope names the surface
-changed (`protocol`, `hooks`, `tracker`, `spec`). Say what capability changed
-and why. Never `--no-verify`.
+changed (`protocol`, `effort`, `vision`, `write`, `tracker`, `spec`). Say what
+capability changed and why, never a file-by-file account. One logical change
+per commit. Never `--no-verify`; a failing hook is a finding.
 
-## How work reaches main
+The pull request title becomes the squash commit on `main`, so it follows the
+same form, and `📝 pull request title` checks it.
 
-A stack, submitted with Graphite (`gt` 1.8.6, trunk `main`), merged bottom-first
-by the human. Every effort branch is tracked with `gt track` from the moment it
-exists; `gt log --stack` shows the stack. A new effort branches from the branch
-you stand on, which is what `stack: true` tells `aep open`. Work that depends on
-nothing unmerged starts from `main` as a new stack.
+## Branches
 
-Because a stacked commit reaches `main` only through its own pull request, the
-commit that completes the work carries `Closes #<n>`; earlier commits carry
-`Refs #<n>`. The pull request body names the issue in prose.
+An effort's branch is named for its directory, `<number>-<slug>`, and is created
+by `aep open` from `main`'s tip. An effort that needs another's unmerged work
+stacks on it with `--on`.
+
+## Where the closing keyword goes
+
+`Closes #<issue>` goes in the pull request body, never in a commit: this
+repository merges branches through pull requests. A part of an issue says
+`Refs #<issue>`.
 
 Check `git show --stat` after any amend; an amend can pick up files nothing
 staged.

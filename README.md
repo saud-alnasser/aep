@@ -6,6 +6,7 @@
 
 **Tell the agent what you want once. Get back finished, verified pull requests.**
 
+[![Integration](https://github.com/saud-alnasser/aep/actions/workflows/integration.yml/badge.svg)](https://github.com/saud-alnasser/aep/actions/workflows/integration.yml)
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%EF%B8%8F-working-on-aep-itself)
 [![Runtime: Node](https://img.shields.io/badge/runtime-Node-339933.svg?logo=node.js&logoColor=white)](#%EF%B8%8F-working-on-aep-itself)
@@ -24,23 +25,25 @@
 ## 👋 What is AEP?
 
 AEP is a small protocol for building software with AI agents. You install it
-into a repository; from then on, any agent working there knows how to take your
-vision, turn it into pull-request-sized pieces of work, build each one, prove it
-works, and hand it back for you to merge.
+into a repository. From then on, any agent working there knows how to take your
+vision, cut it into pull-request-sized pieces of work, build each piece, prove
+it works, and bring it up to date for you to merge.
 
-It stays out of the agent's way. There are six rules that always hold, and
-everything else is the agent's judgement: architecture, design, UI, tests. You
-answer the questions only you can answer, once, up front.
+It stays out of the agent's way. Six rules always hold. Everything else is the
+agent's judgement: architecture, design, UI, tests. You answer the questions
+only you can answer, once, at the start.
 
 | | |
 | --- | --- |
 | 📄 **Plain files** | Everything lives in `.aep/` as Markdown. No database, no service. Read it, diff it, commit it. |
-| 🤖 **Any agent** | Claude Code, Codex, OpenCode and others. T3 Code runs each piece of work as its own thread. |
-| 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like and your taste. Then the agent runs. |
-| 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. No ticket mills. |
+| 🤖 **Any agent** | Claude Code, Codex, OpenCode and others. Where the runtime runs threads, each piece of work gets its own. |
+| 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
+| 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
 | ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot. |
+| 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits. |
+| 🔀 **Lands clean** | A finished change is rebased on the latest default branch, free of conflicts, and green before it is ready. |
 | 🧠 **Learns once** | Tool knowledge is written down pinned to its version, and shared across your projects. |
-| 🧑‍⚖️ **You decide** | Agents never merge, release or publish. Those calls stay with you. |
+| 🧑‍⚖️ **You decide** | Agents never merge, release or publish, unless you grant a merge up front for one change or one vision. |
 
 ---
 
@@ -67,16 +70,21 @@ AEP ships as a Claude Code plugin, published from this repository.
 ```
 /aep:vision a booking page where tenants pay their rent online
 /aep:effort fix the date shown on invoices
+/aep:effort #42
+/aep:vision #40
 ```
 
-`/aep:vision` is for anything bigger than one pull request: it interviews you,
-maps the work into efforts, and runs each one in its own thread. `/aep:effort`
-is one pull request.
+| Command | Does |
+| --- | --- |
+| `/aep:effort <description>` | one pull request. It first looks for an open issue that already asks for it, and offers to work that one. |
+| `/aep:effort #<n>` | works one issue. A parent issue, or one too big for one pull request, is sent to `/aep:vision`. |
+| `/aep:vision <description>` | anything bigger: an interview, a vision, and a map of efforts, one sub-issue each. |
+| `/aep:vision #<n>` | resumes that issue's vision, adopts its sub-issues, or starts a new vision from it. |
 
 > [!IMPORTANT]
 > **Already on AEP 4 or earlier?** Run `/aep:manage` and ask it to upgrade. It
-> removes 4.x's files, keeps everything your repository owns, and tells you what
-> to tidy.
+> removes the old files, keeps everything your repository owns, and tells you
+> what to tidy.
 
 <details>
 <summary>🔧 <b>Installing without the plugin</b></summary>
@@ -95,15 +103,62 @@ node <checkout>/src/scripts/install.mjs --into <repository> --adapters claude
 
 ## 🧩 How it works
 
+### Where a request starts
+
 ```
-/aep:vision  interview -> vision -> effort map -> one thread per effort -> collect
-/aep:effort  spec -> build -> verify -> one review -> close
+/aep:effort <description> ──▶ open issue matches? ──yes──▶ work that issue
+          │                          │no
+          │                          ▼
+          │                  fits one pull request? ──no──▶ /aep:vision
+          │                          │yes
+          ▼                          ▼
+/aep:effort #<n> ──▶ closed, claimed, blocked or a parent? ──▶ say why, stop
+                             │no
+                             ▼
+                      claim it, and build
 ```
+
+### A vision
+
+```
+interview ──▶ vision ──▶ effort map ──▶ "Launch the efforts now?"
+                                          │yes              │no
+                                          ▼                 ▼
+                          orchestrate until all merged    stop; later
+                          (parallel where safe,           /aep:vision #<n>
+                           blocked-by honoured)           picks it up
+```
+
+The orchestrator launches every effort that is ready: its dependencies merged,
+nothing blocking it, nobody else holding it, and no files shared with work
+already running. It tells you what waits, and on what.
+
+### One effort
+
+```
+spec ──▶ build ──▶ verify ──▶ review ──▶ land
+                                          │
+          rebase on the latest default ◀──┘
+          branch, resolve conflicts, close, mark ready
+                                          │
+                       merge granted? ──yes──▶ wait for checks, merge
+                                          │no
+                                          ▼
+                                     you merge
+```
+
+You are asked once whether a merge is granted: at the start of
+`/aep:effort`, at a vision's launch, or at `/aep:vision #<n>`. With the grant,
+the agent merges only after the repository's required checks pass, by its
+normal route, never by bypassing protection. Where a review is still required,
+it stops at ready and tells you. Once the change merges, whoever merged it, the
+agent deletes its worktree and local branch.
 
 ### The six rules
 
 1. The repository wins: read before claiming.
-2. You own merge, push, publish and product scope.
+2. You own merge, push, publish and product scope. A merge you granted up front
+   is the one exception.
 3. Writes stay inside the project and `~/.aep/`.
 4. One effort is one branch, one worktree, one thread, one pull request.
 5. Done is evidence.
@@ -111,7 +166,8 @@ node <checkout>/src/scripts/install.mjs --into <repository> --adapters claude
    or an irreversible act. Everything else it decides and records.
 
 In Claude Code, a hook asks you before anything merges, publishes, releases or
-force-pushes, and before a write lands outside the project.
+force-pushes, and before a write lands outside the project. A granted merge
+passes without asking.
 
 ### Who decides what
 
@@ -119,17 +175,24 @@ force-pushes, and before a write lands outside the project.
 | --- | --- |
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
 | what done means | how to build and test it |
-| merging and releasing | whether to use a helper agent |
+| merging and releasing, or granting a merge up front | keeping its branch up to date and mergeable |
+
+### What people read
+
+Pull requests, issues, commits and the changelog are written for people: plain
+words, one topic per sentence, structure drawn as a sketch or a table, and every
+choice explained with a recommendation. What the scripts need rides in a hidden
+comment at the bottom of a pull request or issue body.
 
 ### Skills
 
 | Skill | For |
 | --- | --- |
-| `/aep:vision` | a vision bigger than one pull request |
-| `/aep:effort` | one change, from request to finished branch |
+| `/aep:vision` | a vision bigger than one pull request, and running its efforts |
+| `/aep:effort` | one change, from request to a branch ready to merge |
 | `/aep:review` | one fresh reviewer over a change |
 | `/aep:learn` | write down what was learned, once |
-| `/aep:handoff` | carry work into a fresh session |
+| `/aep:handoff` | carry work into a fresh session or another runtime |
 | `/aep:write` | text people will read |
 | `/aep:install` | start a repository on AEP, new or existing, and set it up |
 | `/aep:manage` | upgrade, explain, prune, measure |
@@ -152,11 +215,11 @@ What AEP installs:
 .aep/
   protocol.md skills/ agents/ templates/ scripts/   AEP's, replaced by upgrades
   rules/ contexts/ references/                      yours
-  visions/<slug>.md                                    a vision and its effort map
-  efforts/<n>-<slug>/spec.md                         one change
+  visions/<slug>.md                                 a vision and its effort map
+  efforts/<n>-<slug>/spec.md                        one change
   friction.md  index.md
-  scratch/  worktrees/                               local, gitignored
-~/.aep/  profile.md  references/                     yours, shared by every project
+  scratch/  worktrees/                              local, gitignored
+~/.aep/  profile.md  references/                    yours, shared by every project
 ```
 
 This repository is both AEP's source and one of its users:
@@ -165,8 +228,10 @@ This repository is both AEP's source and one of its users:
 specs.md                  the specification
 AGENTS.md                 the entrypoint
 src/                      everything that ships: protocol, skills, agents,
-                          templates, scripts, seeds, and the runtime adapters
+                          templates, scripts, seeds, the repository kit,
+                          and the runtime adapters
 .claude-plugin/           the marketplace that publishes the Claude Code plugin
+.github/                  this repository's checks, templates and owners
 .aep/                     this repository's own installation
 ```
 
@@ -178,7 +243,7 @@ src/                      everything that ships: protocol, skills, agents,
 
 ## 🛠️ Working on AEP itself
 
-No package manifest and no dependencies; every script is plain Node ESM.
+No package manifest and no dependencies. Every script is plain Node ESM.
 
 ```bash
 node src/scripts/verify.mjs        # the suite: payload, budgets, install, open/close, guard, usage, upgrade
@@ -186,18 +251,8 @@ node src/scripts/adapters.mjs      # regenerate the committed adapters
 node .aep/scripts/aep.mjs check    # validate an installed tree
 ```
 
-Agents working here start at [`AGENTS.md`](AGENTS.md).
-
----
-
-## 🙏 Prior work
-
-AEP 1 to 4 took the specify, plan, tasks, implement spine from
-[GitHub's Spec Kit](https://github.com/github/spec-kit) and the composable skill
-shape from [mattpocock/skills](https://github.com/mattpocock/skills). AEP 5 keeps
-the idea of a spec as the definition of done and drops the rest of the
-ceremony, following Anthropic's guidance for current Claude models and what we
-measured in real runs. No code or prose is vendored from either project.
+Agents working here start at [`AGENTS.md`](AGENTS.md). People start at
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 

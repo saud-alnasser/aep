@@ -134,8 +134,10 @@ issue nobody merged.
 ## Pull requests
 
 **The runner opens an effort's pull request as a draft, and marks it ready** at
-the close (`[[rules/version-control]]`). **Merging is the human's.** The body
-takes the shape `[[templates/pull-request.template]]` gives.
+the close (`[[rules/version-control]]`). **Merging is the human's**, unless
+the effort says `merge: auto`: then, once the required checks pass,
+`gh pr merge <branch> --squash`, never `--admin`. The body takes the shape
+`[[templates/pull-request.template]]` gives.
 
 ## Failure handling
 

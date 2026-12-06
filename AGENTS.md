@@ -17,9 +17,10 @@ It is both the protocol's source and one of its consumers.
 | Path | Is |
 | --- | --- |
 | `specs.md` | the **normative specification**. It defines the protocol; the implementation conforms to it or amends it in the same change |
-| `src/` | what ships: the payload, the seeds, the templates, the scripts, and the committed runtime adapters |
+| `src/` | what ships: the payload, the seeds, the templates, the scripts, the repository kit, and the committed runtime adapters |
 | `.aep/` | this repository's own installation, produced by running the installer on `src/` |
 | `.claude-plugin/` | the marketplace, publishing the adapter in `src/` as the plugin |
+| `.github/` | this repository's own checks, templates and owners |
 
 **`src/` is the source; `.aep/` is output.** Change the protocol in `src/`, then
 reinstall. Editing `.aep/` directly changes nothing that ships, and the next

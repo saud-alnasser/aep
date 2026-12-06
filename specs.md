@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.0.0
+**Version:** 5.1.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -70,11 +70,11 @@ times. Across five other projects, ceremony outweighed small changes, tickets
 were mostly pasted verification output, UI was specified as layouts and then
 redesigned, and tool notes were copied between repositories.
 
-Anthropic's guidance for current models, and practitioners' measured results,
-point the same way: short always-loaded instructions; no emphatic absolutes;
-hard rules in hooks; sub-agents only for large independent or read-only work and
-never to double-check; verification by runnable checks with evidence; one fresh
-reviewer; interview, then build; prune scaffolding as models improve.
+From those runs, AEP takes its principles: short always-loaded instructions;
+no emphatic absolutes; hard rules in hooks; sub-agents only for large
+independent or read-only work and never to double-check; verification by
+runnable checks with evidence; one fresh reviewer; interview, then build; prune
+scaffolding as models improve.
 
 The research and measurements are kept in this repository under
 `.aep/efforts/67-aep-5/evidence/research/`.
@@ -237,6 +237,18 @@ enough to work from alone: `/aep:effort #<n>` stops on a sub-issue someone
 else holds or one still blocked, and otherwise assigns it to the human running
 it, which claims it, and works that one effort.
 
+Every effort settles where it starts before its spec (the effort skill's
+`start` page). A description searches open issues first and, on a clear match,
+asks once to work it as that issue. A request bigger than one pull request,
+or `#<n>` on an issue with sub-issues or too big for one, is sent to
+`/aep:vision` or `/aep:vision #<n>` before any work. `/aep:vision #<n>` on an
+ordinary issue takes it as the interview's brief and makes it the vision's
+parent issue, never a second one; on an issue with sub-issues and no vision it
+adopts them as the map's first efforts; on a vision's sub-issue it resumes that
+vision. A too-big sub-issue goes back to its vision to re-cut the map, never
+under a second vision, and a part worked alone says `Refs #<n>`, not `Closes`.
+Launched efforts' sub-issues are assigned, so each reads as claimed.
+
 Every effort lands the same way (the effort skill's landing page): it merges
 its base in, never rebasing a pushed branch, closes, and is marked ready only
 when the forge finds it mergeable. Under `merge: auto`, the human's grant for
@@ -315,6 +327,18 @@ Every part of a product document is read as vision (binding), hard fact
 binding), defaulting to the lowest kind that fits. As-built detail is not
 written back into a document's vision.
 
+### 11.8 Writing for the human
+
+Text the human reads mid-task (reports, questions, pull request and issue
+bodies, commit messages) takes the core of ASD-STE100 without its word list:
+one topic per sentence, active voice with the actor named, the plain word
+first, one word per meaning. Structure is drawn: a fenced sketch, a table, or a
+rendered page for anything larger. A choice is explained, illustrated where
+the options differ in shape, and recommended. Text read outside `.aep/` never
+names AEP or its vocabulary; what scripts need rides in an HTML comment block
+in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
+`AEP` block 5.0 wrote).
+
 ## 12. Knowledge
 
 | What | Where |
@@ -377,8 +401,12 @@ regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, keeping the branch. Removal survives paths longer than the
 platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
-runs from the main checkout or from inside the surface. On a merged effort it
-reports `closed: "merged"` and changes nothing.
+runs from the main checkout or from inside the surface. On a merged effort,
+judged against the default branch's remote copy, fetched first, it tidies:
+removes every worktree left on the effort's local branches, deletes those
+branches, and fast-forwards the local default branch, keeping a worktree with
+uncommitted changes and naming it; it reports `closed: "merged"` with
+`deleted`, `removed` and `kept`. Landing runs it once more after every merge.
 
 **check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
 version drift, links into retired paths (warnings), and word budgets for
@@ -429,7 +457,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start` |
 | review | `survey` |
 | learn | `product-docs` |
 | manage | `upgrade-4` |
@@ -481,9 +509,9 @@ A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
 `src/kit/` holds the files `/aep:install` offers when it sets a repository up,
 and that `/aep:labels`, `/aep:ci` and `/aep:repo` offer alone: workflows
 (the `integration` check, the pull request title lint, the labeler, releases
-with changesets, `@claude`), Renovate or Dependabot, issue forms, CODEOWNERS,
-SECURITY and CONTRIBUTING, the default-branch ruleset and the settings calls, and
-a starting shape for an empty repository. The kit ships in the distribution and
+with changesets, `@claude`), Renovate (or Dependabot on request), issue forms,
+CODEOWNERS, SECURITY and CONTRIBUTING, the default-branch ruleset and the
+settings calls, and a starting shape for an empty repository. The kit ships in the distribution and
 is never installed into `.aep/`; `~/.aep/kit/<same path>` overrides any file.
 `kit/README.md` lists every file, its `{{placeholders}}` and what to detect
 before writing it.
@@ -504,8 +532,10 @@ setup brought to current practice:
 - one list of 11 conventional commit types drives the title lint, the pull
   request template and the label map;
 - the ruleset on the default branch requires a pull request, the
-  `integration` check and code owner review, squash merges only, and blocks
-  force pushes and deletion; the default workflow token is read-only.
+  `integration` check on an up-to-date branch and code owner review, squash merges only, and blocks
+  force pushes and deletion; maintainers and admins bypass it only through a
+  pull request, and an agent never does. Each workflow declares its own
+  permissions, whatever the default token allows.
 
 The suite checks that the kit's files and its README agree, that no workflow
 lacks top-level permissions or uses `pull_request_target`, that the type

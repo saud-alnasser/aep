@@ -26,11 +26,10 @@ Closes #<issue> · Builds on #<n>
 
 To revert: <how to undo it, or why it cannot be undone.>
 
-<details><summary>AEP</summary>
-
+<!--
 effort: .aep/efforts/<effort>/
 spec: .aep/efforts/<effort>/spec.md
 status: <the status label's value>
 issue: <#n, or none>
 checks: <ticked>/<total>
-</details>
+-->

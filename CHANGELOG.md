@@ -1,5 +1,59 @@
 # Changelog
 
+## 5.1.0
+
+An effort now starts in the right place, before any work.
+
+### Added
+
+- **`/aep:effort <request>` finds the issue first.** Where the tracker is on,
+  it searches open issues and, on a clear match, asks once to work the request
+  as that issue: numbered for it, and its pull request closes it. A related
+  issue is named with `Refs #<n>`.
+- **Too big for one effort is caught up front.** A request bigger than one pull
+  request is sent to `/aep:vision` before any work. `/aep:effort #<n>` on a
+  vision's parent issue, or on an issue too big for one pull request, points
+  to `/aep:vision #<n>`.
+- **`/aep:vision #<n>` starts from any issue.** An ordinary issue becomes the
+  interview's brief and then the vision's parent issue, with the efforts as its
+  sub-issues. No second issue is opened.
+- **The `start` page** of `/aep:effort` holds these rules, so every way in
+  settles the same questions. An issue with sub-issues and no vision is
+  adopted, its sub-issues becoming the first efforts; a vision's launched
+  efforts now assign their sub-issues, so nobody claims one twice.
+- **Clearer text for you.** Reports, questions, pull requests, issues and
+  commits take the core of Simplified Technical English (ASD-STE100): one topic
+  per sentence, the actor named, plain words. Structure is drawn as a sketch or
+  a table, and every choice comes explained, illustrated and recommended.
+
+- **Merged work is tidied.** Once an effort merges, the agent runs
+  `aep close <effort>` again: it removes any worktree left on the branch,
+  deletes the local branch, and fast-forwards the local default branch. A
+  worktree with uncommitted changes is kept and named.
+
+### Changed
+
+- **AEP stays out of what people read.** Pull request and issue bodies carry
+  their metadata in a hidden HTML comment instead of a visible `AEP` block, and
+  agents never name AEP or its commands outside `.aep/`, `AGENTS.md`, and
+  code comments. Bodies written by 5.0 are still read.
+- **New repository defaults.** The ruleset dismisses stale approvals, lets
+  maintainers as well as admins bypass in pull requests, requires a branch up
+  to date with the default branch before it merges, and no longer requires
+  resolved threads. Actions may use any action, wait for first-time
+  contributors, and get a read and write token that can open pull requests.
+  Pull requests come from collaborators only, and merge as a squash titled by
+  the pull request.
+- **Renovate is the default for dependency updates.** Dependabot is set up
+  only where you ask for it or already run it.
+- **The README is rewritten** for how work starts, runs and lands, with sketches
+  of each, and the project's principles are stated as its own.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. Nothing in a repository's own files
+changes.
+
 ## 5.0.0
 
 AEP stands beside the agent instead of scripting it. You give the vision once;

@@ -40,7 +40,7 @@ writes:
 | label job | `<aep>/seed/automation/github.yml`, as `.github/workflows/effort-status.yml` | yes where the tracker is on |
 | labeler | `github/workflows/labeler.yml`, `github/labeler.yml` | where areas of the code are worth a label |
 | release | `github/workflows/release.yml`, `changeset/` | for packages or apps with versions |
-| dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate where its app is installed, else Dependabot; never both |
+| dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate, the default; Dependabot only where the human asks for it or already runs it; never both |
 | @claude | `github/workflows/claude.yml` | only when asked; review stays in-session |
 | settings | `settings/` | yes, each call confirmed |
 
@@ -68,14 +68,16 @@ Repository settings are outward acts on a shared repository. Show the exact
 `gh api` call from `<aep>/kit/settings/README.md` for each and run only what the
 human agreed to:
 
-- the default-branch ruleset: a pull request, the repository's integration
-  check (`integration` from the kit, or the name of the check job it kept), code
-  owner review (approvals 0 for a solo owner, else 1 or more), resolved
-  threads, squash only, no force push or deletion;
-- the default workflow token read-only, once every workflow declares its own
-  `permissions:`;
-- Actions allowed to create pull requests, only with the release piece;
-- squash merges titled from the pull request, and branches deleted on merge;
+- the default-branch ruleset `default`: a pull request with code owner review
+  (approvals 0, else 1 or more with other maintainers), stale approvals
+  dismissed, the repository's integration check (`integration` from the kit,
+  or the job it kept) on an up-to-date branch, squash only, linear history, no
+  force push or deletion,
+  maintainers and admins bypassing in pull requests only;
+- Actions: all actions allowed, first-time contributors approved, the workflow
+  token read and write, and Actions allowed to create and approve pull requests;
+- pull requests from collaborators only, squash merges titled by the pull
+  request, branches deleted on merge, and linked issues closed on merge;
 - private vulnerability reporting, on public repositories;
 - the workflow lockfile (`gh actions-lock`), which pins every action.
 

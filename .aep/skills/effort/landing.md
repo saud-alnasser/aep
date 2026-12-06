@@ -37,12 +37,22 @@ gate passes, never past it:
 2. Merge by branch name, which is how the guard reads the grant:
    `gh pr merge <branch> --squash --delete-branch`. Never `--admin`, and never
    around a rule.
-3. If it merged, report the commit. If it was refused because the base moved,
-   go back to step 1. If a rule wants something only a person gives (an
-   approval, a resolved thread from someone else), leave it ready and say so.
+3. If it merged, tidy (below) and report the commit. If it was refused
+   because the base moved, go back to step 1. If a rule wants something only a
+   person gives (an approval, a resolved thread from someone else), leave it
+   ready and say so.
 
 An effort stacked on an unmerged one merges only after that one has merged and
 its own pull request targets the default branch.
+
+## 4. Tidy once merged
+
+Whoever merged it, as soon as you learn it merged (your own merge, a wake from
+the runtime, the human saying so), run `aep close <effort>` once more, from the
+main checkout. On a merged effort it removes any worktree left on its branch,
+deletes the local branch, and fast-forwards the local default branch. It keeps
+a worktree with uncommitted changes and says so: look before you discard
+anything.
 
 ## Report
 

@@ -81,7 +81,7 @@ const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
-const OLD_RELEASE = 'd008664'; // the 4.15 distribution, for the upgrade fixture
+const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 
 // --- harness ------------------------------------------------------------------------
 
@@ -809,6 +809,9 @@ section('merged', () => {
   git(repo, 'commit', '-q', '-m', 'squash 1-squashed');
   ok(spawnSync('git', ['merge-base', '--is-ancestor', '1-squashed', 'main'], { cwd: repo, env: ENV }).status === 1, 'the squash fixture leaves no ancestry');
   ok(!efforts().includes('1-squashed'), 'status hides an effort squash-merged into the base', efforts());
+  r = aep(repo, 'close', 'squashed');
+  ok(r.code === 0 && r.out.closed === 'merged' && r.out.deleted?.includes('1-squashed'), 'close of a squash-merged effort deletes its local branch', r.out);
+  ok(!git(repo, 'branch', '--list', '1-squashed').includes('1-squashed'), 'the merged branch is gone');
 
   // A rebase merge: every commit has a patch-equivalent on the base.
   draft(repo, 'rebased');
@@ -818,6 +821,13 @@ section('merged', () => {
   git(r.out.surface, 'commit', '-q', '-m', 'work');
   git(repo, 'cherry-pick', 'main..2-rebased');
   ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
+  const rebasedSurface = r.out.surface;
+  write(rebasedSurface, 'stray.txt', 'not committed\n');
+  r = aep(repo, 'close', 'rebased');
+  ok(r.code === 0 && r.out.kept?.[0]?.branch === '2-rebased' && fs.existsSync(rebasedSurface), 'a merged effort\'s worktree with uncommitted changes is kept, with its branch', r.out);
+  fs.rmSync(path.join(rebasedSurface, 'stray.txt'));
+  r = aep(repo, 'close', 'rebased');
+  ok(r.code === 0 && r.out.deleted?.includes('2-rebased') && r.out.removed?.length === 1 && !fs.existsSync(rebasedSurface), 'close of a merged effort removes its worktree and deletes its branch', r.out);
 
   // A merged effort is not re-entered: open starts a new one.
   draft(repo, 'squashed');
@@ -1166,6 +1176,18 @@ function yamlBlock(text, key) {
   return out;
 }
 
+section('reconcile', async () => {
+  const { effortOfBody } = await load(path.join(SCRIPTS, 'reconcile.mjs'));
+  const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
+  const body = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(template)?.[1] ?? '';
+  ok(!/\bAEP\b/.test(body), 'the pull request body a reader sees never names AEP', body);
+  eq(effortOfBody(body.replace(/<effort>/g, '12-thing')), '12-thing', 'the hidden block in the template names its effort');
+  eq(effortOfBody('<!-- Title: feat: x -->\n\nfixes it\n\n<!--\neffort: .aep/efforts/9-x/\n-->'), '9-x', 'a title comment before the hidden block is skipped');
+  eq(effortOfBody('<details><summary>AEP</summary>\n\neffort: .aep/efforts/7-old/\n</details>'), '7-old', 'a 5.0 folded AEP block is still read');
+  eq(effortOfBody('see .aep/efforts/3-other/ for context\neffort: .aep/efforts/3-other/'), null, 'a path in the human part ties nothing');
+  eq(effortOfBody('The block looks like:\n\n```\n<!--\neffort: .aep/efforts/<effort>/\n-->\n```\n\nType `<!--` to start one.\n\n<!--\neffort: .aep/efforts/8-real/\n-->'), '8-real', 'a block quoted in code, or a stray opener in inline code, never wins over the real one');
+});
+
 section('kit', () => {
   const KIT = path.join(SRC, 'kit');
   const files = listFiles(KIT);
@@ -1257,6 +1279,7 @@ section('kit', () => {
   const checks = ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.required_status_checks ?? [];
   ok(ruleset !== null, 'the ruleset parses once {{approvals}} is filled');
   ok(checks.some((c) => c.context === 'integration'), 'the ruleset requires the integration check', checks);
+  ok(ruleset?.rules?.find((r) => r.type === 'required_status_checks')?.parameters?.strict_required_status_checks_policy === true, 'the ruleset requires a branch up to date before it merges');
   ok(/^ {2}integration:\s*$/m.test(text('github/workflows/integration.yml')), 'integration.yml runs a job named integration');
   ok(ruleset?.conditions?.ref_name?.include?.includes('~DEFAULT_BRANCH') && ruleset?.enforcement === 'active', 'the ruleset is active on the default branch');
   eq(ruleset?.rules?.find((r) => r.type === 'pull_request')?.parameters?.allowed_merge_methods, ['squash'], 'the ruleset allows squash merges only');
