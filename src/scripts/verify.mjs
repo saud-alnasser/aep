@@ -1262,7 +1262,11 @@ section('disk', async () => {
     if (process.platform === 'win32') {
       holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
       await new Promise((resolve) => setTimeout(resolve, 400));
-    } else fs.chmodSync(path.dirname(held), 0o555);
+    } else {
+      // A folder no file in it can leave: held, as a process standing in it holds it on Windows.
+      write(held, 'stuck.txt', 'held\n');
+      fs.chmodSync(held, 0o555);
+    }
     let r = aep(repo, 'close', opened.effort);
     const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
     ok(r.code === 0 && r.out.closed === 'clean' && r.out.removed === false && /could not be deleted/.test(r.out.summary ?? ''), 'close says what it could not delete, and what finishes it', r.out);
@@ -1275,7 +1279,7 @@ section('disk', async () => {
     if (holder) {
       holder.kill();
       await new Promise((resolve) => holder.on('exit', resolve));
-    } else fs.chmodSync(path.dirname(held), 0o755);
+    } else fs.chmodSync(held, 0o755);
     board = aep(repo, 'status', '--json').out?.boards?.[0];
     ok(board?.swept?.removed?.includes(opened.surface) && !fs.existsSync(opened.surface) && !fs.existsSync(record), 'once released, status finishes the removal and drops the record', board?.swept);
     r = aep(repo, 'open', opened.effort);
