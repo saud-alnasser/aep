@@ -957,9 +957,10 @@ section('merged', () => {
   git(repo, 'commit', '-q', '-m', 'chore: the base moves on');
   git(repo, 'cherry-pick', 'main~1..2-rebased');
   ok(spawnSync('git', ['merge-base', '--is-ancestor', '2-rebased', 'main'], { cwd: repo, env: ENV }).status === 1, 'the rebase fixture leaves no ancestry');
-  ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
   const rebasedSurface = r.out.surface;
   write(rebasedSurface, 'stray.txt', 'not committed\n');
+  ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
+  ok(fs.existsSync(path.join(rebasedSurface, 'stray.txt')) && git(repo, 'branch', '--list', '2-rebased').includes('2-rebased'), 'and its sweep keeps a merged worktree with uncommitted changes, with its branch');
   r = aep(repo, 'close', 'rebased');
   ok(r.code === 0 && r.out.kept?.[0]?.branch === '2-rebased' && fs.existsSync(rebasedSurface), 'a merged effort\'s worktree with uncommitted changes is kept, with its branch', r.out);
   fs.rmSync(path.join(rebasedSurface, 'stray.txt'));
@@ -991,8 +992,9 @@ section('merged', () => {
   draft(repo, 'second-log');
   squashOf('second-log');
   ok(!efforts().includes(firstLog.effort), 'an effort squash-merged before another that touched the same file stays off the board', efforts());
+  ok(!fs.existsSync(firstLog.surface) && !git(repo, 'branch', '--list', firstLog.effort).includes(firstLog.effort), 'and the status sweep tidies it: worktree removed, branch deleted');
   r = aep(repo, 'close', firstLog.effort);
-  ok(r.code === 0 && r.out.deleted?.includes(firstLog.effort) && !fs.existsSync(firstLog.surface), 'and close tidies it: worktree removed, branch deleted', r.out);
+  ok(r.code === 0 && r.out.closed === 'merged', 'and close after it says it merged', r.out);
 
   // Squash-merged, then committed to again: judged merged by the spec stamp,
   // but the later commit is work the base does not carry, so the branch stays.

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.2.0
+**Version:** 5.3.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -399,10 +399,11 @@ seeds no reference files.
 
 | Command | Behaviour |
 | --- | --- |
-| `status [--json] [--repos <dir>]` | the active visions and open efforts, each with branch, surface and checks ticked; `--repos` boards every repository under a folder |
+| `status [--json] [--repos <dir>]` | sweeps, then the active visions and open efforts, each with branch, surface and checks ticked, and the disk; `--repos` boards every repository under a folder |
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
+| `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -438,24 +439,58 @@ current branch records that effort in `builds-on:`. An effort counts as merged
 when its branch is an ancestor of the base, the base carries its spec stamped
 `implemented` (a squash merge), or `git cherry` finds every commit on the base
 (a rebase merge); merged efforts leave the board and are never re-entered. It refuses a dirty surface or another effort's
-branch.
+branch. It sweeps first (below). Before it makes a worktree, new or recreated,
+it checks the machine: below `disk-floor` GB free on the drive holding
+`.aep/worktrees/` (default 50) it refuses and makes nothing, below `disk-warn`
+(default 100) it warns; on Windows it sets `core.longpaths` on the repository
+and, while `LongPathsEnabled` is off, warns with the one command that turns it
+on, or refuses where `long-paths: required`. Re-entering a worktree that
+exists only warns. `AEP_DISK_FLOOR` and `AEP_DISK_WARN` override the floor and
+mark on one machine; 0 turns either off.
+
+**Disk.** AEP never maps a drive letter. A worktree's removal releases every
+`subst` letter pointing into it or below it, then deletes everything it can,
+past any entry a process holds, on extended-length paths on Windows, clearing
+read-only flags, retrying a briefly held file, and removing a link or junction
+without following it, then prunes git's record. It records the removal in
+`.aep/worktrees/.removing.json` before it starts and drops the record when it
+ends, so what a process still holds, or a run cut short, is finished by the
+next **sweep**: `status`, `open` (before) and `close` (after) remove recorded
+removals (never a worktree made at that path since), tidy every merged effort
+whose worktree is under `.aep/worktrees/` (without fetching, and without
+moving the default branch), remove builder worktrees whose effort is no longer
+open, and release letters into the main checkout whose folder is gone. A sweep
+never touches an open effort's worktree or work no branch carries, and its
+failure never stops the command.
+
+**builder.** Builders share the effort's surface by default. `builder <effort>`
+makes `.aep/worktrees/<effort>.b<n>`, beside the surface, detached at the tip of
+the effort branch, after the same machine checks as `open`, and runs `setup:`
+in it; it refuses past `builder-worktrees` (default 1, 0 refuses all). A
+worktree inside the surface, whoever made it, counts as a builder.
+`--release <name>` removes one, refusing one with uncommitted changes or
+commits on its head that no branch holds and the effort branch does not carry
+patch for patch, unless `--discard`.
 
 **close.** Refuses while a check is unticked, or while the branch lacks commits
 from its base (the unmerged branch it stacks on, else the default branch's
 remote copy, fetched first), unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
 regenerates the index, commits in the surface, and removes the worktree unless
-the runtime owns it or the command runs inside it, keeping the branch; the tidy
-after the merge removes it then. Removal survives paths longer than the
-platform limit: `git worktree remove --force`, then a recursive delete with
-retries, then on Windows an extended-length path, then `git worktree prune`. It
-runs from the main checkout or from inside the surface. On a merged effort,
+the runtime owns it, the command runs inside it (read through a mapped drive
+letter too), or a builder inside it holds work, keeping the branch; the tidy
+after the merge removes it then. It refuses, unless `--stop`, while a builder
+worktree holds work, and removes every builder worktree that holds none and
+releases the letters into the surface, whether or not the surface stays.
+Removal is the disk's, below. It runs from the main checkout or from inside
+the surface, and sweeps after. On a merged effort,
 judged against the default branch's remote copy (its upstream, else the same
 branch on the primary remote), fetched first, it tidies:
-removes every worktree left on the effort's local branches, deletes those
-branches, and fast-forwards the local default branch, keeping a worktree with
-uncommitted changes and naming it; it reports `closed: "merged"` with
-`deleted`, `removed` and `kept`. Landing runs it once more after every merge.
+removes every worktree left on the effort's local branches with their builder
+worktrees and the letters into them, deletes those branches, and fast-forwards
+the local default branch, keeping a worktree with uncommitted changes and
+naming it; it reports `closed: "merged"` with `deleted`, `removed`, `pending`,
+`letters` and `kept`. Landing runs it once more after every merge.
 
 **land.** One step per call, safe on every wake, from the surface or the main
 checkout: a merged effort is tidied (`merged`); a branch behind its base gets
@@ -470,11 +505,20 @@ a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
 
 **status.** Each active vision also lists its merged efforts (specs on the
-default branch's remote copy naming it) and its open ones.
+default branch's remote copy naming it) and its open ones. It sweeps first and
+sets `core.longpaths` on Windows. The board's `disk` gives free space against
+the floor and mark, Windows long paths and `core.longpaths`, what is left under
+`.aep/worktrees/` that belongs to no open effort, and the letters into the
+project; each effort lists its builder worktrees, and each worktree the disk it
+uses, read within 20 seconds. What needs the human waits on them. The session
+hook reads the same board without sweeping or sizing.
 
 **check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
-version drift, links into retired paths (warnings), and word budgets for
-AEP-owned files (section 15). Exits non-zero on errors.
+version drift, links into retired paths (warnings), word budgets for AEP-owned
+files (section 15), and any paragraph of a Markdown file outside `efforts/`,
+`scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
+`New-PSDrive -Persist`, `net use` to a letter, `DefineDosDevice`, DOS Devices)
+with nothing in it saying not to or to remove one. Exits non-zero on errors.
 
 **usage.** Reads Claude Code transcripts for the project and its worktrees
 (`~/.claude/projects/<mangled path>/`, sub-agents under `<session>/`). Per
@@ -573,7 +617,14 @@ The Claude Code adapter ships:
   it expands to; one with placeholders or a shell is asked when it mentions a
   merge or a release. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
-  the OS temp dir. In an effort whose spec names a `vision:`, which runs
+  the OS temp dir. It refuses (`deny`), with no grant lifting it, mapping a
+  drive letter (`subst X: <path>`, `net use X:` to this machine,
+  `New-PSDrive -Persist`, a DOS Devices registry entry, `DefineDosDevice`),
+  saying to turn on Windows long paths and how, while it lets `subst X: /D`
+  and listing through; `git worktree add` into a `.aep/worktrees/` folder; and,
+  on the Agent and Task tools, `isolation: "worktree"` in an AEP repository.
+  A refusal anywhere in a command line wins over what it would ask. In an
+  effort whose spec names a `vision:`, which runs
   unattended, every `ask` is a `deny` instead, its reason saying to record it
   under `# Needs you`, tell the vision and carry on; a merge grant the human
   then gives lands in the vision file. Every other act the guard asks about is
@@ -588,7 +639,10 @@ Runtimes without hooks rely on the protocol's text and the scripts' refusals.
 `install.mjs --into <repo>` installs; `--update` upgrades; `--adapters` and
 `--automation` write runtime adapters and forge automation on request;
 `--dry-run` prints without writing. An upgrade replaces AEP's files and never
-touches the repository's.
+touches the repository's, then runs the installed `aep status`, whose sweep
+removes the worktrees finished efforts left and the letters into the project,
+and prints what it did. On Windows, install and upgrade set `core.longpaths`
+on the repository and warn, with the command, while `LongPathsEnabled` is off.
 
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and `position/`; removes
@@ -655,6 +709,14 @@ upgrade notes.
 - `open` creates, re-enters and recreates an effort, and stacks with `--on`;
 - `close` refuses an unticked check and a branch behind its base, stops with
   `--stop`, and removes a worktree holding a path longer than 260 characters;
+- `open` and `builder` refuse below the disk floor and warn below the mark;
+  `builder` caps isolated worktrees and refuses releasing unkept work; a held
+  removal is recorded and a later `status` finishes it without following a
+  link out; `status` removes merged efforts' worktrees and never an open one;
+  `close` and the sweep release drive letters into the project; long paths
+  warn or refuse as set; an upgrade sweeps; `check` fails on an instruction to
+  map a letter; the guard refuses mapping one and worktrees AEP did not make,
+  all through a stand-in for Windows' `subst` and `reg` on every platform;
 - the guard decides correctly on push, force push, tag push, base-branch push,
   merge, publish, release, ordinary commands, and writes inside and outside the
   project;
