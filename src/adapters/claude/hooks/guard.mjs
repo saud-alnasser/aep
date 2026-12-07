@@ -1,9 +1,10 @@
 // Asks the human before an outward act the human owns, and before a write
-// outside the places AEP writes. It never denies and never allows: it either
-// asks, with one plain sentence of reason, or says nothing and lets the normal
-// permission flow decide.
+// outside the places AEP writes. It allows only a merge whose grant it verified
+// in files the human can see. In an effort a vision runs unattended, where
+// nobody would answer, what it would ask it refuses instead, saying what to do.
+// Otherwise it says nothing and lets the normal permission flow decide.
 //
-//   decide(toolName, toolInput, context)  -> { decision: 'ask' | null, reason }
+//   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
 //
@@ -23,8 +24,10 @@ const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_request)$/;
 
 const REASONS = {
-  merge: 'This merges a pull request, and merging is the human\'s call unless they granted merge: auto for its effort.',
-  bypass: 'This merges past the repository\'s rules, which a merge: auto grant never covers.',
+  allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
+  merge: 'This merges a pull request, and merging is the human\'s call unless its effort grants merge: auto, in its spec or its vision file.',
+  bypass: 'This merges past the repository\'s rules, which needs bypass: allowed beside merge: auto, in the effort\'s spec or its vision file.',
+  shape: 'The guard cannot verify this merge as written: it is chained with other commands, armed to merge later, merges a stack, points the forge elsewhere, or names its pull request unclearly. Run the merge as a command of its own (after a cd <dir> && and piped to head or tail is fine), or use aep land.',
   publish: 'This publishes a package, which cannot be taken back.',
   release: 'This creates a release, which the human owns.',
   force: 'This force-pushes, which can overwrite work on the remote.',
@@ -32,6 +35,7 @@ const REASONS = {
   tags: 'This pushes tags, which publish versions the human owns.',
   all: 'This pushes every branch or mirrors the repository, base branch included.',
   write: (target) => `This writes outside the project, the AEP home and the temp directory: ${target}.`,
+  unattended: 'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 
 // --- context ------------------------------------------------------------------
@@ -150,11 +154,115 @@ export function defaultBranch(cwd) {
   return null;
 }
 
+const EFFORT_SPEC = /^((?:.*\/)?)\.aep\/efforts\/[^/]+\/spec\.md$/;
+
+/** A `vision:` value as a file name: a slug, or `.aep/visions/<slug>.md`; null for anything else. */
+function visionSlug(value) {
+  const slug = String(value ?? '').replace(/^\.aep\/visions\//, '').replace(/\.md$/, '');
+  return /^[A-Za-z0-9][\w.-]*$/.test(slug) ? slug : null;
+}
+
+/** The main checkout: the first worktree git lists. */
+function mainCheckout(where) {
+  const first = /^worktree (.+)$/m.exec(git(where, ['worktree', 'list', '--porcelain']) ?? '');
+  return first ? first[1].trim() : null;
+}
+
+/**
+ * What the human granted the effort a pull request carries, read between the
+ * two commits the forge names: `{ merge, bypass }`. Each effort spec the head
+ * adds against the base grants merge with `merge: auto` and bypass with
+ * `bypass: allowed`, or through the vision it names, whose file is read on disk
+ * in the main checkout, where the human's grant to every effort of a vision is
+ * written. A grant holds when every added spec gives it. Committed and pushed
+ * commits, never what a session claims; nothing on another copy of the base can
+ * hide a spec; a commit this clone does not have is not read (fetch first).
+ * A pull request that deletes or renames an effort spec is granted nothing.
+ */
+function grantAt(head, base, where) {
+  const none = { merge: false, bypass: false };
+  const sha = /^[0-9a-f]{7,64}$/i;
+  if (!sha.test(head ?? '') || !sha.test(base ?? '')) return none;
+  const exists = (ref) => git(where, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
+  if (!exists(head) || !exists(base)) return none;
+  const listed = git(where, ['diff', '--name-status', '-z', '--no-renames', `${base}...${head}`]);
+  if (listed === null) return none;
+  const parts = listed.split('\0');
+  const added = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    if (!EFFORT_SPEC.test(parts[i + 1])) continue;
+    if (parts[i] === 'D') return none;
+    if (parts[i] === 'A') added.push(parts[i + 1]);
+  }
+  if (!added.length) return none;
+  let main;
+  const visions = new Map();
+  const visionFields = (prefix, value) => {
+    const slug = visionSlug(value);
+    if (!slug) return {};
+    const file = `${prefix}.aep/visions/${slug}.md`;
+    if (!visions.has(file)) {
+      main ??= mainCheckout(where);
+      let text = null;
+      try {
+        text = main ? fs.readFileSync(path.join(main, ...file.split('/')), 'utf8') : null;
+      } catch {
+        // No vision file: it grants nothing.
+      }
+      visions.set(file, { merge: fieldIn(text, 'merge'), bypass: fieldIn(text, 'bypass') });
+    }
+    return visions.get(file);
+  };
+  const grants = added.map((file) => {
+    const text = git(where, ['show', `${head}:${file}`]);
+    const vision = visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
+    return {
+      merge: fieldIn(text, 'merge') === 'auto' || vision.merge === 'auto',
+      bypass: fieldIn(text, 'bypass') === 'allowed' || vision.bypass === 'allowed',
+    };
+  });
+  return { merge: grants.every((g) => g.merge), bypass: grants.every((g) => g.bypass) };
+}
+
+/**
+ * The vision named by the effort checked out in `where`, or null: the spec at
+ * `.aep/efforts/<branch>/spec.md` in its working tree, else the effort specs
+ * the branch adds against the primary remote's copy of the base.
+ */
+function visionAt(where, base) {
+  const [top, branch] = (git(where, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD']) ?? '').split(/\r?\n/);
+  if (!top || !branch || branch === 'HEAD') return null;
+  const read = (rel) => {
+    try {
+      return fs.readFileSync(path.join(top, ...rel.split('/')), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  if (/^[\w.-]+$/.test(branch) && !branch.includes('..')) {
+    const own = read(`.aep/efforts/${branch}/spec.md`);
+    if (own !== null) return fieldIn(own, 'vision');
+  }
+  if (!base) return null;
+  const remote = primaryRemote(where, base);
+  for (const ref of [...(remote ? [`${remote}/${base}`] : []), base]) {
+    const added = git(where, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', `${ref}...HEAD`]);
+    if (added === null) continue;
+    for (const file of added.split('\0').filter((f) => EFFORT_SPEC.test(f))) {
+      const vision = fieldIn(read(file), 'vision');
+      if (vision) return vision;
+    }
+    return null;
+  }
+  return null;
+}
+
 /**
  * Fills in what `decide` needs from the session's working directory: the
  * project's roots (the toplevel, the main checkout, every worktree), the base
  * branch (`base:` in rules/version-control, else the default branch), the
- * current branch, and a tag lookup. Anything passed in wins, which
+ * current branch, and lookups for pull requests, grants, the vision an effort
+ * runs under, and tags. Anything passed in wins, which
  * is how the suite drives `decide` without a repository.
  */
 export function resolveContext(context = {}) {
@@ -223,23 +331,13 @@ export function resolveContext(context = {}) {
       return null;
     };
   }
-  if (out.grantedAt === undefined) {
-    // Whether the human let this commit's effort merge itself: every effort
-    // spec it adds or changes against its base says `merge: auto`. Both are the
-    // commits the forge names, so a grant is what was committed and pushed,
-    // never what a session claims, and nothing on another copy of the base can
-    // hide a spec. A commit this clone does not have is not read: fetch first.
-    out.grantedAt = (head, base, dir) => {
-      const where = dir ?? cwd;
-      const sha = /^[0-9a-f]{7,64}$/i;
-      if (!sha.test(head ?? '') || !sha.test(base ?? '')) return false;
-      const exists = (ref) => git(where, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
-      if (!exists(head) || !exists(base)) return false;
-      const changed = git(where, ['diff', '--name-only', '-z', `${base}...${head}`]);
-      if (changed === null) return false;
-      const specs = changed.split('\0').filter((file) => /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/.test(file));
-      return specs.length > 0 && specs.every((file) => fieldIn(git(where, ['show', `${head}:${file}`]), 'merge') === 'auto');
-    };
+  // grantedAt(head, base, dir) -> { merge, bypass }: what the human granted
+  // the effort a pull request carries (`grantAt`).
+  if (out.grantedAt === undefined) out.grantedAt = (head, base, dir) => grantAt(head, base, dir ?? cwd);
+  if (out.visionOf === undefined) {
+    // The vision an effort checked out in a directory comes from, or null. Read
+    // only when the guard would already ask, so it costs nothing otherwise.
+    out.visionOf = (dir) => visionAt(dir ?? cwd, out.base);
   }
   if (out.isTag === undefined) {
     // A name that is a tag and not also a branch. Outside a repository, where
@@ -269,8 +367,8 @@ const SEPARATORS = ['&&', '||', ';', '|', '&', '\n', '(', ')', '{', '}'];
  * separators bash and PowerShell share end a command. Good enough to find a
  * `git push` in a chain; not a full shell grammar.
  */
-export function splitCommands(text) {
-  return splitPlain(stripData(String(text ?? '')));
+export function splitCommands(text, marks) {
+  return splitPlain(stripData(String(text ?? '')), marks);
 }
 
 /**
@@ -283,20 +381,38 @@ function stripData(src) {
     .replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "''");
 }
 
-function splitPlain(src) {
+/**
+ * `marks`, when given, records how the top-level commands are joined:
+ * `seps[i]` is the separator after command `i` (null after the last), `odd`
+ * is set by a separator with no command before it, and `lifted` by a
+ * substitution lifted out as a command of its own.
+ */
+function splitPlain(src, marks) {
   const commands = [];
   let words = [];
   let word = '';
   let inWord = false;
+  if (marks) {
+    marks.seps = [];
+    marks.odd = false;
+    marks.lifted = false;
+  }
   const endWord = () => {
     if (inWord) words.push(word);
     word = '';
     inWord = false;
   };
-  const endCommand = () => {
+  const endCommand = (sep = null) => {
     endWord();
-    if (words.length) commands.push(words);
+    if (words.length) {
+      commands.push(words);
+      marks?.seps.push(sep);
+    } else if (marks && sep && sep !== '\n') marks.odd = true;
     words = [];
+  };
+  const lift = (inner) => {
+    if (marks) marks.lifted = true;
+    commands.push(...splitPlain(inner));
   };
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
@@ -320,7 +436,7 @@ function splitPlain(src) {
         }
         if (src[j] === '$' && src[j + 1] === '(') {
           const inner = balanced(src, j + 1);
-          commands.push(...splitPlain(inner.body));
+          lift(inner.body);
           j = inner.end + 1;
           continue;
         }
@@ -332,7 +448,7 @@ function splitPlain(src) {
     }
     if (ch === '$' && src[i + 1] === '(') {
       const inner = balanced(src, i + 1);
-      commands.push(...splitPlain(inner.body));
+      lift(inner.body);
       inWord = true;
       i = inner.end;
       continue;
@@ -352,7 +468,7 @@ function splitPlain(src) {
       // followed by text in the same word, and lands here only when a later
       // backtick exists; both readings keep the words that matter.
       const close = src.indexOf('`', i + 1);
-      commands.push(...splitPlain(src.slice(i + 1, close)));
+      lift(src.slice(i + 1, close));
       i = close;
       continue;
     }
@@ -374,7 +490,7 @@ function splitPlain(src) {
         inWord = true;
         continue;
       }
-      endCommand();
+      endCommand(sep);
       i += sep.length - 1;
       continue;
     }
@@ -504,31 +620,63 @@ function checkPublish(name, args) {
 }
 
 /**
- * A merge the human already granted is theirs, so it is not asked. The forge's
- * CLI names the pull request the merge acts on, exactly as the merge names it;
- * it must be this clone's own repository's and not from a fork, and every
- * effort spec its head commit adds must say `merge: auto`. A merge past the
- * repository's rules, of a whole stack, set to merge later, chained after
- * other commands, with its target or repository unclear, or that the forge
- * cannot name is always asked.
+ * A merge the human already granted is theirs, so it is allowed outright and
+ * not left to the runtime's permission mode. The forge's CLI names the pull
+ * request the merge acts on, exactly as the merge names it; it must be this
+ * clone's own repository's and not from a fork, and its grant (`grantedAt`)
+ * must cover merging, and bypassing the rules too for `--admin`. A merge of a
+ * whole stack, set to merge later, chained after other commands, with its
+ * target or repository unclear is asked as a shape the guard cannot read; one
+ * the forge cannot name, or with no grant, is asked as a merge.
  */
 function checkMerge({ forge = null, target, repo, admin = false, stack = false, auto = false, unclear = false, expectedHead, dir }, context) {
-  if (admin) return 'bypass';
   // An auto-merge lands a later head nobody read; a merge chained after other
   // commands may act on a pull request they changed. Neither is read.
-  if (stack || auto || unclear || context.repoOverride || context.chained) return 'merge';
-  if (typeof context.pullRequest !== 'function' || typeof context.grantedAt !== 'function') return 'merge';
+  if (stack || auto || unclear || context.repoOverride || context.chained) return 'shape';
+  const refused = admin ? 'bypass' : 'merge';
+  if (typeof context.pullRequest !== 'function' || typeof context.grantedAt !== 'function') return refused;
   const where = dir ?? context.cwd;
   const named = target === undefined || target === null || target === '' ? undefined : String(target).replace(/^#(?=\d+$)/, '');
   const inRepo = repo === undefined || repo === null || repo === '' ? undefined : String(repo);
-  if (inRepo && !context.ownRepo?.(inRepo, where)) return 'merge';
+  if (inRepo && !context.ownRepo?.(inRepo, where)) return refused;
   // With no target, the current branch's pull request in this clone; the
   // repository named must then be the one it belongs to.
   const pr = context.pullRequest({ forge, target: named, repo: named ? inRepo : undefined, dir: where });
-  if (!pr?.head || pr.cross || !context.ownRepo?.(pr.url, where)) return 'merge';
-  if (inRepo && !sameKey(repoKey(inRepo), repoKey(pr.url))) return 'merge';
-  if (expectedHead && String(expectedHead).toLowerCase() !== String(pr.head).toLowerCase()) return 'merge';
-  return context.grantedAt(pr.head, pr.base, where) ? null : 'merge';
+  if (!pr?.head || pr.cross || !context.ownRepo?.(pr.url, where)) return refused;
+  if (inRepo && !sameKey(repoKey(inRepo), repoKey(pr.url))) return refused;
+  // An expected head may be the full commit or a prefix of at least seven.
+  if (expectedHead !== undefined && expectedHead !== null && expectedHead !== '') {
+    const expected = String(expectedHead).toLowerCase();
+    if (!/^[0-9a-f]{7,64}$/.test(expected) || !String(pr.head).toLowerCase().startsWith(expected)) return refused;
+  }
+  const granted = context.grantedAt(pr.head, pr.base, where);
+  const grant = typeof granted === 'object' && granted !== null ? granted : { merge: granted === true, bypass: false };
+  if (!grant.merge) return refused;
+  return admin && !grant.bypass ? 'bypass' : 'allow';
+}
+
+/**
+ * `node …aep.mjs land [<effort>] [--bypass <why>]` merges the current branch's
+ * pull request, past the rules under `--bypass`. It refuses to merge without
+ * a grant itself, so the guard allows it when the grant verifies and otherwise
+ * stands aside rather than raise a button for an effort that stops at ready.
+ */
+function checkLand(args, context) {
+  const rest = args.slice(args.findIndex((arg) => !arg.startsWith('-')));
+  if (!/(^|[\\/])aep\.mjs$/i.test(rest[0] ?? '') || rest[1] !== 'land') return null;
+  let admin = false;
+  const efforts = [];
+  for (let i = 2; i < rest.length; i++) {
+    if (rest[i] === '--bypass') {
+      if (rest[i + 1] === undefined) return null;
+      admin = true;
+      i++;
+    } else if (rest[i].startsWith('--bypass=')) admin = true;
+    else if (rest[i].startsWith('-')) return null;
+    else efforts.push(rest[i]);
+  }
+  if (efforts.length > 1) return null;
+  return checkMerge({ admin, dir: context.cwd }, context) === 'allow' ? 'allow' : null;
 }
 
 /** Options that take a value, for `gh pr merge` and `glab mr merge` apart: `-m` is gh's `--merge`, glab's `--message`. */
@@ -728,18 +876,73 @@ function checkWords(words, context, depth) {
     }
   }
   if (name === 'git') return checkGit(args, context);
+  if (name === 'node') return checkLand(args, context);
   return checkForge(name, args, context) ?? checkPublish(name, args);
 }
 
+/** `cd <dir>`: the directory, or null. */
+function cdTarget(words) {
+  if (!words || words.length !== 2 || !['cd', 'set-location', 'chdir'].includes(programName(words[0]))) return null;
+  return words[1] === '-' ? null : words[1];
+}
+
+/** `head` or `tail` reading the pipe, with options only. */
+function isPager(words) {
+  return Boolean(words?.length) && ['head', 'tail'].includes(programName(words[0]))
+    && words.slice(1).every((word) => /^(-[\w-]*(=\S+)?|[+-]?\d+)$/.test(word));
+}
+
+/**
+ * The shapes agents write around one command, read as that command alone:
+ * `cd <dir> && <command>`, `<command> | head` or `| tail` (with options), and
+ * `2>&1` on the command. Returns its words and the directory it runs in, or
+ * null for any other chaining.
+ */
+function loneCommand(text, cwd) {
+  const marks = {};
+  const commands = splitCommands(String(text ?? '').trim(), marks);
+  if (!commands.length || marks.odd || marks.lifted) return null;
+  let at = 0;
+  let dir = null;
+  const into = cdTarget(commands[0]);
+  if (commands.length > 1 && into && marks.seps[0] === '&&') {
+    dir = path.resolve(cwd, into);
+    at = 1;
+  }
+  let end = at + 1;
+  if (end < commands.length && marks.seps[at] === '|' && isPager(commands[end])) end++;
+  if (end !== commands.length || ![null, '\n'].includes(marks.seps[end - 1])) return null;
+  const words = [...commands[at]];
+  while (words.length > 1 && words[words.length - 1] === '2>&1') words.pop();
+  return { words, dir };
+}
+
+/** The directory a command runs in: after a leading `cd <dir> &&`, else `cwd`. */
+function commandDir(text, cwd) {
+  const marks = {};
+  const commands = splitCommands(String(text ?? '').trim(), marks);
+  const into = cdTarget(commands[0]);
+  return into && commands.length > 1 && marks.seps[0] === '&&' && !marks.odd ? path.resolve(cwd, into) : cwd;
+}
+
+/**
+ * The first thing to ask about in a shell command, or 'allow' when the only
+ * thing in it is a merge whose grant verified. A merge is read only when it
+ * is the whole command, give or take the shapes `loneCommand` reads, at every
+ * depth.
+ */
 function checkShell(text, context, depth = 0) {
+  const lone = loneCommand(text, context.cwd);
+  if (lone) return checkWords(lone.words, lone.dir ? { ...context, cwd: lone.dir } : context, depth);
   const commands = splitCommands(text);
-  // A merge is read only when it is the whole command, at every depth.
   const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  let allowed = null;
   for (const words of commands) {
     const found = checkWords(words, ctx, depth);
-    if (found) return found;
+    if (found === 'allow') allowed = found;
+    else if (found) return found;
   }
-  return null;
+  return allowed;
 }
 
 // --- paths ----------------------------------------------------------------------
@@ -818,25 +1021,36 @@ function reasonFor(found) {
 }
 
 /**
- * What the guard says about one tool call. `ask` carries a one-sentence reason
- * for the human; null means no opinion, and the normal permission flow runs.
- * The guard never denies and never allows.
+ * What the guard says about one tool call. `allow` is a merge whose grant the
+ * guard verified; `ask` carries a one-sentence reason for the human; `deny`
+ * is that ask in an effort a vision runs unattended, with what to do instead;
+ * null means no opinion, and the normal permission flow runs.
  */
 export function decide(toolName, toolInput = {}, context = {}) {
   const input = toolInput ?? {};
   let found = null;
-  if (MERGE_TOOL.test(toolName ?? '')) found = checkMerge(mergeToolRequest(toolName, input), resolveContext(context));
-  else if (SHELL_TOOLS.has(toolName)) {
+  let ctx = null;
+  let dir = null;
+  if (MERGE_TOOL.test(toolName ?? '')) {
+    ctx = resolveContext(context);
+    found = checkMerge(mergeToolRequest(toolName, input), ctx);
+  } else if (SHELL_TOOLS.has(toolName)) {
     const command = String(input.command ?? '');
     // A forge CLI pointed elsewhere by its environment merges a pull request
     // the guard cannot see, so a merge in such a command is asked.
-    const ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
+    ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
     found = checkShell(command, ctx);
+    if (found && found !== 'allow') dir = commandDir(command, ctx.cwd);
   } else if (WRITE_TOOLS.has(toolName)) {
-    const ctx = resolveContext(context);
+    ctx = resolveContext(context);
     found = checkWrite(input.file_path ?? input.notebook_path ?? input.path, ctx);
   }
-  return found ? { decision: 'ask', reason: reasonFor(found) } : { decision: null, reason: null };
+  if (!found) return { decision: null, reason: null };
+  if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
+  const reason = reasonFor(found);
+  // Nobody answers a button in a vision's unattended effort: refuse, and say what to do.
+  if (typeof ctx.visionOf === 'function' && ctx.visionOf(dir ?? ctx.cwd)) return { decision: 'deny', reason: `${reason} ${REASONS.unattended}` };
+  return { decision: 'ask', reason };
 }
 
 /** The PreToolUse hook output for a decision, or null when there is nothing to say. */
