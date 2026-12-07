@@ -1,5 +1,89 @@
 # Changelog
 
+## 5.3.0
+
+AEP owns the disk its efforts use. Seen on a Windows machine running a vision
+of five parallel efforts: free space fell from about 1 TB to under 30 GB.
+Merged efforts' worktrees stayed on disk because a held file or a long path
+stopped their removal, one effort nested seven builder worktrees inside its
+own, nothing checked free space, and thirteen `subst` drive letters piled up,
+each showing as another copy of C:.
+
+### Added
+
+- **A free-space floor.** `aep open`, a recreated worktree and `aep builder`
+  refuse below `disk-floor` GB free (default 50) on the drive holding
+  `.aep/worktrees/`, and warn below `disk-warn` (default 100). Both are
+  settings in `rules/version-control.md`; `AEP_DISK_FLOOR` and `AEP_DISK_WARN`
+  override them on one machine, and 0 turns either off.
+- **`aep builder <effort>`**, the only way a builder gets its own worktree:
+  detached at the effort branch's tip, beside the surface as
+  `<effort>.b<n>`, capped by `builder-worktrees` (default 1, 0 for none).
+  `--release <name>` removes one once its commits are carried, or with
+  `--discard`. Builders otherwise share the effort's worktree on separate
+  files.
+- **A sweep** at `aep status`, before `open` and after `close`: it finishes
+  removals left unfinished, removes the worktrees of merged efforts and the
+  builder worktrees of efforts no longer open, and releases drive letters into the
+  project whose folder is gone. It never touches an open effort's worktree.
+- **`aep status` reports the disk**: free space against the floor, Windows
+  long paths, each worktree's size, what is left on disk that belongs to no
+  open effort, and the drive letters into the project.
+- **Windows long paths.** Install, upgrade, `open` and `status` set
+  `core.longpaths` on the repository, and while `LongPathsEnabled` is off say
+  how to turn it on. `long-paths: required` makes `open` refuse instead of
+  warn, for projects whose builds exceed 260 characters.
+
+### Changed
+
+- **The guard refuses, with no grant lifting it**, mapping a drive letter
+  (`subst X: <path>`, `net use X:` to this machine, `New-PSDrive -Persist`,
+  `DefineDosDevice`, a DOS Devices registry entry), and says to turn on long
+  paths instead; `subst X: /D` always passes. It refuses `git worktree add`
+  into `.aep/worktrees/`, a sub-agent's `isolation: "worktree"` and a
+  session's new `EnterWorktree` in an AEP repository.
+- **`aep check` fails** on a file that tells agents to map a drive letter.
+- **`aep close` releases every drive letter** into the effort's worktree,
+  removes its builder worktrees, and refuses while one holds work not yet on
+  the effort branch.
+- **Upgrading sweeps**: `install.mjs --update` runs the installed
+  `aep status` and prints what it removed.
+
+### Fixed
+
+- **A worktree's removal finishes.** It deleted nothing past the first file a
+  process held, and gave up on long paths. It now deletes everything it can on
+  extended-length paths, past read-only flags and held files, without
+  following a link or junction out, and records what is left so the next
+  sweep finishes it.
+- **A shell standing in the worktree through a drive letter** is seen as
+  standing in it, so the worktree is kept rather than half-deleted.
+- **A builder worktree nested in an effort's worktree** no longer counts as
+  the effort's uncommitted work, and is removed with it.
+- **A second `close` no longer deletes a worktree that left its branch** (mid
+  rebase, or switched) while it holds uncommitted changes or commits no branch
+  carries.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. The upgrade sweeps worktrees left by
+merged efforts and stale drive letters, and sets `core.longpaths`.
+
+- The new settings take their defaults when absent; add them to
+  `rules/version-control.md` only to change them. A machine with less than
+  50 GB free refuses new worktrees until space is freed or `AEP_DISK_FLOOR`
+  is lowered.
+- A project whose build needs paths past 260 characters sets
+  `long-paths: required`, and the human turns on Windows long paths once:
+  `New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`.
+- A reference or rule that tells agents to use `subst` fails `aep check`;
+  replace it with long paths.
+- Running efforts: builders share the surface or use `aep builder`; a
+  sub-agent's worktree isolation and a hand-made `git worktree add` under
+  `.aep/worktrees/` are refused. Letters already mapped are released at the
+  effort's close or the next `aep status`, and builder worktrees nested by
+  hand are removed at its close once their work is on the effort branch.
+
 ## 5.2.0
 
 A vision left alone keeps merging. Seen on a night-long vision run under T3

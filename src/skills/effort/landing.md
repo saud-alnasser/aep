@@ -66,10 +66,11 @@ grants, the vision records in its file, and the same step goes through.
 ## Tidy once merged
 
 Whoever merged it, as soon as you learn it merged, run `aep close <effort>`
-from the main checkout. It removes the effort's worktree, deletes its local
-branch, and fast-forwards the default branch. It keeps a worktree with
-uncommitted changes, or one a shell still stands in, and says so; a later
-close finishes it.
+from the main checkout. It removes the effort's worktree and its builder
+worktrees, releases any drive letter into them, deletes its local branch, and
+fast-forwards the default branch. It keeps a worktree with uncommitted
+changes, or one a shell still stands in, and says so. What a process still
+holds is recorded, and the next `aep status`, `open` or `close` finishes it.
 
 ## Report
 

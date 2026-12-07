@@ -4,6 +4,13 @@
 // nobody would answer, what it would ask it refuses instead, saying what to do.
 // Otherwise it says nothing and lets the normal permission flow decide.
 //
+// Two things it refuses outright, everywhere, because what they cost the
+// machine is not the human's to approve one by one: mapping a drive letter
+// (each shows in Explorer as another copy of the drive, and none was ever
+// unmapped), and making a worktree AEP's scripts did not make under
+// `.aep/worktrees/`, or through the Agent tool's worktree isolation, in an
+// AEP repository (each carries a full build, and nothing capped them).
+//
 //   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
@@ -22,6 +29,14 @@ import { fileURLToPath } from 'node:url';
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_request)$/;
+const AGENT_TOOLS = new Set(['Agent', 'Task']);
+
+/** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter']);
+
+function refused(found) {
+  return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
+}
 
 const REASONS = {
   allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
@@ -37,6 +52,10 @@ const REASONS = {
   all: 'This pushes every branch or mirrors the repository, base branch included.',
   write: (target) => `This writes outside the project, the AEP home and the temp directory: ${target}.`,
   alias: 'This runs a git alias that expands to further aliases, which the guard does not follow, so it cannot tell what it does.',
+  drive: 'Mapping a drive letter is refused: each one shows as another copy of the drive in Explorer, and none is ever unmapped. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force. Removing a letter (subst X: /D) is always allowed.',
+  worktree: 'Worktrees under .aep/worktrees/ are made by aep open and aep builder only, which check free space and cap builders per effort. A builder works in the effort\'s own worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort>.',
+  isolation: 'In an AEP repository a sub-agent does not get its own worktree: each one carries a full build, and the runtime\'s branches from the default branch, not the effort branch. Let the builder work in the effort\'s worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
+  enter: 'In an AEP repository a session does not make its own worktree: AEP makes them, checking free space first. Work in the effort\'s worktree (node .aep/scripts/aep.mjs open <effort> makes or names it); a builder that truly needs its own gets one from node .aep/scripts/aep.mjs builder <effort>.',
   unattended:'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 
@@ -335,6 +354,8 @@ export function resolveContext(context = {}) {
       ?? frontmatterField(path.join(out.roots[0], '.aep', 'rules', 'version-control.md'), 'base')
       ?? defaultBranch(cwd);
   }
+  // Whether a directory belongs to a repository running AEP.
+  if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
   if (out.branch === undefined) {
@@ -774,6 +795,79 @@ function nestedScript(name, args) {
 
 // --- rules ----------------------------------------------------------------------
 
+/** Hosts that are this machine, for `net use` to a local share. */
+function thisMachine(host) {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, '');
+  return ['localhost', '::1', '.', '?', os.hostname().toLowerCase()].includes(name)
+    || /^127\./.test(name) || name.endsWith('.localhost') || name.startsWith(`${os.hostname().toLowerCase()}.`);
+}
+
+/** Programs that only read or record text: an API name in their arguments calls nothing. */
+const READS_TEXT = new Set(["grep", "egrep", "rg", "git", "findstr", "select-string", "sls", "cat", "type", "gc", "get-content", "less", "head", "tail", "echo", "write-output", "gh", "glab"]);
+
+/**
+ * A command that maps a drive letter: `subst X: <path>`, `net use X:` to a
+ * share on this machine, `New-PSDrive -Persist`, a DOS Devices registry
+ * entry, or a call to `DefineDosDevice`. Listing letters and removing one
+ * (`subst X: /D`, `net use X: /delete`) are not mappings.
+ */
+function checkDrive(name, args) {
+  // The API is refused where it is called (a script's `DefineDosDevice(`, or
+  // rundll32), never where its name is only read: a search, a log, a message.
+  if (!READS_TEXT.has(name)) {
+    // PowerShell names the call as its program: [K]::DefineDosDevice(...).
+    if (/DefineDosDevice/i.test(name) || args.some((arg) => /DefineDosDevice\w*\s*\(/i.test(arg))) return 'drive';
+    if (name === 'rundll32' && args.some((arg) => /DefineDosDevice/i.test(arg))) return 'drive';
+  }
+  if (name === 'subst') {
+    if (args.some((arg) => /^\/d$/i.test(arg))) return null;
+    return args.length >= 2 && /^[A-Za-z]:$/.test(args[0]) ? 'drive' : null;
+  }
+  if (name === 'net' && /^use$/i.test(args[0] ?? '')) {
+    if (args.some((arg) => /^\/d(elete)?$/i.test(arg))) return null;
+    // Only a letter (or `*`, the next free one) is a mapping; a bare share connection is not.
+    if (!args.slice(1).some((arg) => /^([A-Za-z]:|\*)$/.test(arg))) return null;
+    // A shell may have eaten one of the two leading backslashes; either form names a host.
+    const host = args.slice(1).map((arg) => /^[\\/]{1,2}([^\\/]+)[\\/]/.exec(arg)?.[1]).find(Boolean);
+    return host && thisMachine(host) ? 'drive' : null;
+  }
+  if (['new-psdrive', 'ndr', 'mount'].includes(name)) {
+    // PowerShell takes any unambiguous prefix of a parameter: -Pe, -Pers, -Persist.
+    return args.some((arg) => /^-pe(r(s(i(s(t)?)?)?)?)?(:\$?true)?$/i.test(arg)) ? 'drive' : null;
+  }
+  if (['reg', 'new-itemproperty', 'set-itemproperty', 'new-item', 'set-item', 'sp', 'ni', 'si'].includes(name)) {
+    // Reading or deleting a DOS Devices entry maps nothing; deleting one is the registry's `subst X: /D`.
+    return /dos\s*devices/i.test(args.join(' ')) && !/^(query|export|delete)$/i.test(args[0] ?? '') ? 'drive' : null;
+  }
+  return null;
+}
+
+/** `git worktree add` options that take a value. */
+const WORKTREE_VALUE_OPTIONS = new Set(['-b', '-B', '--reason']);
+
+/** `git worktree add <path>` into a `.aep/worktrees/` folder, which only AEP's scripts make. */
+function checkWorktreeAdd(rest, dir) {
+  if (rest[0] !== 'add') return null;
+  for (let k = 1; k < rest.length; k++) {
+    const arg = rest[k];
+    if (WORKTREE_VALUE_OPTIONS.has(arg)) {
+      k++;
+      continue;
+    }
+    if (arg === '--') {
+      const target = rest[k + 1];
+      return target && aepWorktreePath(path.resolve(dir, target)) ? 'worktree' : null;
+    }
+    if (arg.startsWith('-')) continue;
+    return aepWorktreePath(path.resolve(dir, arg)) ? 'worktree' : null;
+  }
+  return null;
+}
+
+function aepWorktreePath(target) {
+  return /(^|\/)\.aep\/worktrees(\/|$)/i.test(target.replace(/\\/g, '/'));
+}
+
 const PUBLISHERS = [
   { program: ['cargo'], sub: ['publish'] },
   { program: ['twine'], sub: ['upload'] },
@@ -1085,6 +1179,7 @@ function checkGit(args, context) {
     }
     return checkGit([...args.slice(0, i), ...(splitCommands(alias)[0] ?? []), ...args.slice(i + 1)], deeper);
   }
+  if (args[i] === 'worktree') return checkWorktreeAdd(args.slice(i + 1), dir);
   if (args[i] !== 'push') return null;
   const rest = args.slice(i + 1);
   if (rest.includes('--dry-run') || rest.includes('-n')) return null;
@@ -1186,6 +1281,8 @@ function checkWords(words, context, depth) {
       }
     }
   }
+  const drive = checkDrive(name, args);
+  if (drive) return drive;
   if (name === 'git') return checkGit(args, context);
   if (name === 'node') return checkLand(words, context);
   const found = checkForge(name, args, context) ?? checkPublish(name, args);
@@ -1248,13 +1345,16 @@ function checkShell(text, context, depth = 0) {
   if (lone) return checkWords(lone.words, lone.dir ? { ...context, cwd: lone.dir } : context, depth);
   const commands = splitCommands(text);
   const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  // What is refused wins over what is asked, wherever it sits in the line.
   let allowed = null;
+  let first = null;
   for (const words of commands) {
     const found = checkWords(words, ctx, depth);
+    if (refused(found)) return found;
     if (found === 'allow') allowed = found;
-    else if (found) return found;
+    else if (found && !first) first = found;
   }
-  return allowed;
+  return first ?? allowed;
 }
 
 // --- paths ----------------------------------------------------------------------
@@ -1356,9 +1456,17 @@ export function decide(toolName, toolInput = {}, context = {}) {
   } else if (WRITE_TOOLS.has(toolName)) {
     ctx = resolveContext(context);
     found = checkWrite(input.file_path ?? input.notebook_path ?? input.path, ctx);
+  } else if (toolName === 'EnterWorktree' && !input.path) {
+    // A new worktree for this session, outside what aep open and aep builder make.
+    ctx = resolveContext(context);
+    found = ctx.aepRepo(ctx.cwd) ? 'enter' : null;
+  } else if (AGENT_TOOLS.has(toolName) && String(input.isolation ?? '').toLowerCase() === 'worktree') {
+    ctx = resolveContext(context);
+    found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;
   }
   if (!found) return { decision: null, reason: null };
   if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
+  if (refused(found)) return { decision: 'deny', reason: reasonFor(found) };
   const where = dir ?? ctx.cwd;
   // A kind the effort's `allow:` grants goes through, read again with the
   // grants so that every other thing the command does is still asked.

@@ -17,7 +17,9 @@ surface:
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It replaces AEP's files and never touches the repository's. Then read the
+It replaces AEP's files and never touches the repository's, then sweeps the
+worktrees finished efforts left and any drive letter into the project, and on
+Windows sets `core.longpaths`, printing what it did. Then read the
 changelog's upgrade notes for every release in between, apply what they ask of
 the repository's own files, run `aep check`, and land it. Where the human asked
 for it merged, its spec says `merge: auto`, the grant the guard reads. From

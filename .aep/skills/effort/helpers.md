@@ -45,9 +45,17 @@ Point at files instead of pasting them. Say what you already ruled out.
 ## Where builders work
 
 A builder works in the effort's own surface, on files nobody else is touching,
-and does not commit; you review its return and commit. Do not use a runtime's
-own worktree isolation for builders unless it branches from the effort branch
-(Claude Code's branches from the default branch).
+and does not commit; you review its return and commit. Each worktree carries a
+full build, so builders share yours.
+
+Where one truly cannot share it, `aep builder <effort>` makes an isolated
+worktree beside the surface, after checking free space, capped by
+`builder-worktrees` in `rules/version-control.md` (default 1). That builder
+commits there; you cherry-pick its commits, then
+`aep builder <effort> --release <name>`. Close refuses while one holds work and
+removes the rest. A runtime's worktree isolation, or a `git worktree add` under
+`.aep/worktrees/`, is refused by the guard. Never map a drive letter to shorten
+a path: turn on Windows long paths.
 
 ## Running them
 

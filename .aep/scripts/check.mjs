@@ -251,6 +251,79 @@ export function checkReferences(root) {
   return drift;
 }
 
+// --- drive letters ------------------------------------------------------------------
+
+/**
+ * Ways to map a drive letter: the commands that map one, or prose that puts
+ * `subst` beside a drive letter. `subst` named alone (history, listing the
+ * letters) is not one.
+ */
+const DRIVE_MAPPING = /\bsubst(\.exe)?\s+[A-Za-z]:\s+(?!\/D\b)\S|\bsubst\b[^\n]{0,40}\b(drive|letter)|\bsubst\b[^\n]{0,40}\b[A-Za-z]:(?![\\/\w])|\b[A-Za-z]:(?![\\/\w])[^\n]{0,40}\bsubst\b|\b(drive|letter)s?\b[^\n]{0,40}\bsubst\b|\bNew-PSDrive\b[^\n]*-Pe|\bDefineDosDevice\w*\s*\(|\bnet\s+use\s+([A-Za-z]:|\*)\s|\bDOS\s+Devices\b/i;
+
+/** Wording that says not to map one, or to remove one. */
+const DRIVE_REFUSAL = /\b(never|not|no|don't|refuse[sd]?|instead|remove[sd]?|removing|release[sd]?|unmap(s|ped)?|forbid(s|den)?|without)\b|\/D\b/i;
+
+/** Folders whose text is history or a run's own, not guidance an agent follows. */
+const DRIVE_SKIP = new Set(['efforts', 'scratch', 'worktrees']);
+
+/**
+ * Paragraphs, in any Markdown file of the tree outside efforts, scratch and
+ * worktrees, that tell an agent to map a drive letter: they mention a way to
+ * map one and nothing in them says not to, or to remove it. A fenced block is
+ * a paragraph of its own, so a command shown in a fence is an instruction.
+ *
+ * A mapped letter outlives its worktree and shows in Explorer as another copy
+ * of the drive; Windows long paths are the fix for a path too long.
+ */
+export function checkDriveLetters(root) {
+  const hits = [];
+  const visit = (dir) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!(dir === root && DRIVE_SKIP.has(entry.name)) && !entry.name.startsWith('.')) visit(full);
+      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md') {
+        // The friction log records what went wrong; it tells nobody to do it.
+        const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+        let start = 0;
+        let fenced = false;
+        const flush = (end) => {
+          // A heading names a topic; the text under it is what instructs.
+          const text = lines.slice(start, end).map((line) => (fenced || !/^\s*#/.test(line) ? line : '')).join('\n');
+          if (DRIVE_MAPPING.test(text) && !DRIVE_REFUSAL.test(text)) {
+            const at = start + Math.max(0, lines.slice(start, end).findIndex((line) => DRIVE_MAPPING.test(line)));
+            hits.push({ file: toPosix(root, full), at: at + 1, line: lines[at].trim().slice(0, 80) });
+          }
+        };
+        lines.forEach((line, index) => {
+          const fence = /^\s*(```|~~~)/.test(line);
+          if (fence && !fenced) {
+            flush(index);
+            start = index;
+            fenced = true;
+          } else if (fence && fenced) {
+            flush(index + 1);
+            start = index + 1;
+            fenced = false;
+          } else if (!fenced && line.trim() === '') {
+            flush(index);
+            start = index + 1;
+          }
+        });
+        flush(lines.length);
+      }
+    }
+  };
+  visit(root);
+  return hits;
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -258,12 +331,14 @@ export function runChecks(root) {
   const budgets = checkBudgets(root);
   const emphatic = checkEmphatic(root);
   const outside = checkOutsideWrites(root);
+  const drive = checkDriveLetters(root);
   const drift = checkReferences(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
     ...emphatic.map((hit) => `${hit.file}:${hit.at}: ${hit.wording}: ${hit.line}`),
     ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
+    ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
   ];
   const warnings = [
     ...validation.warnings,
