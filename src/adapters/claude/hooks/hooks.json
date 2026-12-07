@@ -1,5 +1,5 @@
 {
-  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project.",
+  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask.",
   "hooks": {
     "SessionStart": [
       {

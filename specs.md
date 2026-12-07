@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.1.4
+**Version:** 5.2.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -204,7 +204,7 @@ writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
 states the map and asks one launch question: launch now, and may each effort
 merge itself once the repository's required checks pass (`merge: auto` in the
-vision, copied into every spec)? On no to launching it stops, and
+vision file, which grants for every effort naming it)? On no to launching it stops, and
 `/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
 resumes one in any session. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, under `merge: human`, closed
@@ -229,9 +229,19 @@ launch links back to the vision session and tells the effort to report there as
 its last action, whatever the outcome: under T3 Code, `delegatedFrom` with the
 vision thread's environment and thread ids, and a queued `t3_thread_send` to
 that thread; under the Claude Code CLI, the background session's exit. A
-later answer sent to an effort carries the same report-back. The
-vision session waits without polling: it ends its turn and the report wakes it,
-and `/aep:vision <slug>` picks it up if a thread dies before reporting. It
+later answer sent to an effort carries the same report-back. The vision is the
+effort's commander: the effort, launched or taken over, sends it what it needs
+mid-run and carries on; the vision answers from the human's grants in the
+vision file, or asks the human once and records the answer there. Under a grant
+the effort reports once `aep land` has closed it and again once it merged. The
+vision session waits without polling or a heartbeat: it ends its turn and a
+message wakes it, it begins every turn by reconciling from `aep status`, the
+forge and the threads rather than from the message that woke it, and
+`/aep:vision <slug>` picks it up if a thread dies before reporting. Each
+effort owns its pull request: under T3 Code, which links a pull request to the
+thread that creates, watches or merges it and settles that thread on merge,
+the effort's thread does all three and the vision none. The vision file holds
+the plan and the grants, never progress, which `aep status` derives. It
 launches efforts as their dependencies close, answers
 what it can, batches what only the human can answer, brings the efforts a
 merge touches up to date, and runs until every effort has merged
@@ -259,12 +269,17 @@ vision. A too-big sub-issue goes back to its vision to re-cut the map, never
 under a second vision, and a part worked alone says `Refs #<n>`, not `Closes`.
 Launched efforts' sub-issues are assigned, so each reads as claimed.
 
-Every effort lands the same way (the effort skill's landing page): it merges
-its base in, never rebasing a pushed branch, closes, and is marked ready only
-when the forge finds it mergeable. Under `merge: auto`, the human's grant for
-that effort or its vision, it waits for the required checks and merges itself,
-with the runtime's merge tool or `gh pr merge <branch> --squash`, never with
-`--admin`; a rule that wants a person's review leaves it ready for the human.
+Every effort lands the same way (the effort skill's landing page), with
+`aep land`: it merges its base in, never rebasing a pushed branch, closes, and
+is marked ready. The human's grants are fields in the effort's spec or in the
+vision file it names, either one granting: under `merge: auto` the effort
+waits for the required checks and merges itself with the head pinned; with
+`bypass: allowed` as well it may merge past the repository's rules
+(`--admin`) when it judges that needed, recording why under `# Decisions`; the
+other acts the guard reserves are granted by name in `allow:`. A
+grant the human gives in a session is written to the spec, or for a vision to
+the vision file, at once; a relayed message is never a grant. A rule that wants
+a person's review leaves it ready for the human.
 An AEP upgrade from 5.x is an effort like any other, so a merge the human asks
 for is granted the same way.
 
@@ -296,7 +311,12 @@ when they apply.
 
 Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `# Out of scope`, `# Decisions`, `# Needs you`. Frontmatter: `status:` (`draft`,
-`accepted`, `implemented`), optional `vision:` and `builds-on:`. A check is a
+`accepted`, `implemented`), `merge:` (`human`, the default, or `auto`),
+`bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
+human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
+`release`, `write-outside`), optional `vision:` and `builds-on:`. A vision
+file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
+that names it. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
@@ -382,6 +402,7 @@ seeds no reference files.
 | `status [--json] [--repos <dir>]` | the active visions and open efforts, each with branch, surface and checks ticked; `--repos` boards every repository under a folder |
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
+| `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -408,7 +429,11 @@ recreates the worktree from the branch. It prints `effort`, `branch`, `base`,
 `surface` (absolute), `opened` (`created`, `reentered` or `recreated`),
 `adopted` (whether the runtime owns the worktree) and `tracker`. A re-run after
 an interrupted open resumes that effort rather than numbering a new one; a
-number already in use, merged efforts included, is refused. Stacking on the
+number already in use, merged efforts included, is refused; with
+`tracker: github`, where the forge answers, the next free number is past its
+highest issue or pull request. A dependency named by `--on` or `builds-on:`
+counts as merged when it merged into the default branch's remote copy, fetched
+first, whatever local branch is left. Stacking on the
 current branch records that effort in `builds-on:`. An effort counts as merged
 when its branch is an ancestor of the base, the base carries its spec stamped
 `implemented` (a squash merge), or `git cherry` finds every commit on the base
@@ -420,7 +445,8 @@ from its base (the unmerged branch it stacks on, else the default branch's
 remote copy, fetched first), unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
 regenerates the index, commits in the surface, and removes the worktree unless
-the runtime owns it, keeping the branch. Removal survives paths longer than the
+the runtime owns it or the command runs inside it, keeping the branch; the tidy
+after the merge removes it then. Removal survives paths longer than the
 platform limit: `git worktree remove --force`, then a recursive delete with
 retries, then on Windows an extended-length path, then `git worktree prune`. It
 runs from the main checkout or from inside the surface. On a merged effort,
@@ -430,6 +456,21 @@ removes every worktree left on the effort's local branches, deletes those
 branches, and fast-forwards the local default branch, keeping a worktree with
 uncommitted changes and naming it; it reports `closed: "merged"` with
 `deleted`, `removed` and `kept`. Landing runs it once more after every merge.
+
+**land.** One step per call, safe on every wake, from the surface or the main
+checkout: a merged effort is tidied (`merged`); a branch behind its base gets
+the base merged in (`updated`: run the checks again) or, on a conflict, the
+merge aborted (`conflicts`); an unclosed effort is closed as `close` closes it;
+the branch is pushed; the pull request (GitHub, found by branch) is marked
+ready; without a merge grant it stops (`ready`); pending required checks stop
+it (`waiting`), failing ones too (`failing`), unless `--bypass` under
+`bypass: allowed`, whose reason is committed under `# Decisions` first; then it
+merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
+a bypass) and tidies. It prints `state`, the pull request, `summary` and
+`next`. Other forges land by the landing page's steps.
+
+**status.** Each active vision also lists its merged efforts (specs on the
+default branch's remote copy naming it) and its open ones.
 
 **check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
 version drift, links into retired paths (warnings), and word budgets for
@@ -503,16 +544,26 @@ The Claude Code adapter ships:
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
-  force-pushing, pushing the base branch, or pushing tags. A merge stands
-  aside when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
+  force-pushing, pushing the base branch, or pushing tags. A merge is allowed
+  when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
   the merge names its pull request, returns one in a repository that is one of
   the clone's remotes, not from a fork, whose head and base commits are both
-  present locally, and whose head adds or changes effort specs, against that
-  base commit, that all say `merge: auto`. That covers `gh pr merge` and
-  `glab mr merge` by branch, number, URL or none (the current branch), run as
-  a command of their own, and the merge tools of T3 Code (`pull_request_merge`,
-  whose `expectedHeadSha` must be that head) and the GitHub and GitLab MCP
-  servers. It still asks for `--admin` and auto-merge in any form, a stack
+  present locally, and whose head, against that base commit, adds effort
+  specs that all grant it and modifies or deletes none: a spec grants with
+  `merge: auto`, or where the vision file it names by its bare slug, read on
+  disk in the main checkout, does. That covers `gh pr merge` and `glab mr merge` by
+  branch, number, URL or none (the current branch), run as a command of their
+  own, after a leading `cd <dir> &&`, or piped to `head` or `tail`; the merge
+  tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha`, like
+  `--match-head-commit` or glab's `--sha`, must be that head or a prefix of it
+  of at least seven characters) and the GitHub and GitLab MCP servers; and
+  `aep land`, run as bare `node` on the repository's own `aep.mjs`, unchanged
+  from the default branch, for the effort the current branch holds, which it
+  otherwise leaves to its own refusal. A nested shell's verdict counts only
+  for a plain `<shell> -c <script>`; a wrapper that changes the directory or
+  the user makes a merge one it cannot verify. `--admin`, or `aep land --bypass`, is allowed where every added spec
+  is also granted `bypass: allowed`, and asked otherwise. It still asks for
+  auto-merge in any form, a stack
   merge, another repository named anywhere (`-R` before or after `merge`,
   alone or in a combined shorthand), `GH_REPO`, `GH_HOST`, `GITLAB_REPO`,
   `GITLAB_HOST`, `GL_HOST`, `GIT_DIR` or `GIT_WORK_TREE` in the command, a
@@ -522,7 +573,13 @@ The Claude Code adapter ships:
   it expands to; one with placeholders or a shell is asked when it mentions a
   merge or a release. On write tools it
   returns `ask` for a path outside the project, its worktrees, the AEP home and
-  the OS temp dir. It never denies; the human decides.
+  the OS temp dir. In an effort whose spec names a `vision:`, which runs
+  unattended, every `ask` is a `deny` instead, its reason saying to record it
+  under `# Needs you`, tell the vision and carry on; a merge grant the human
+  then gives lands in the vision file. Every other act the guard asks about is
+  allowed where the effort the working directory belongs to grants it by name
+  in `allow:`, in its spec as committed at `HEAD` or in its vision file;
+  outside an effort it is asked.
 
 Runtimes without hooks rely on the protocol's text and the scripts' refusals.
 

@@ -524,6 +524,30 @@ section('launch', () => {
     'the Claude Code launch prompt ends the session on its report, which its exit delivers');
   ok(/names a thread or session to report to,\s+sending the report there is your last action/.test(read(path.join(SRC, 'skills', 'effort.md'))),
     'effort.md makes a report-back the launch names its last action');
+
+  // 5.2: the effort owns its pull request and asks its vision; the vision
+  // commands, never touches an effort's pull request, and reconciles each turn.
+  ok(/own this effort's pull request: create, watch and merge it from this\s+thread/.test(prompt) && /"Effort <effort>\s+needs:"/.test(prompt),
+    'the T3 launch prompt gives the effort its pull request and a way to ask the vision mid-run', prompt);
+  ok(/once `aep land` has closed\s+the\s+effort,\s+and\s+again\s+once\s+it\s+merged/.test(prompt), 'the T3 launch prompt reports before and after the merge', prompt);
+  ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
+    'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
+  const vision = read(path.join(SRC, 'skills', 'vision.md'));
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll or keep a heartbeat/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
+    'vision.md: no pull request of an effort, no heartbeat, drafts never copy the grants');
+  const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
+  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
+    'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
+  const landing = read(path.join(SRC, 'skills', 'effort', 'landing.md'));
+  ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(landing) && /never arms an auto-merge/.test(landing),
+    'effort/landing.md lands with aep land under the merge and bypass grants');
+  for (const state of ['updated', 'conflicts', 'ready', 'waiting', 'failing', 'merged']) ok(landing.includes(`| \`${state}\` |`), `effort/landing.md names land's ${state} state`);
+  ok(/aep\.mjs land <effort>/.test(read(path.join(SRC, 'skills', 'effort.md'))), 'effort.md closes through aep land');
+  for (const name of ['spec', 'vision']) {
+    ok(/^bypass: never\b/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md carries bypass:`);
+    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
+  }
+  ok(!/\| State \|/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template keeps no progress column');
 });
 
 section('install', () => {
@@ -723,13 +747,16 @@ section('close', () => {
 
   r = aep(surface, 'close', 'long-path', '--friction', 'open was slow', '--friction', 'the board was terse');
   ok(r.code === 0 && r.out.closed === 'clean', 'close with every check ticked succeeds, from inside the surface', r.out);
-  ok(r.out.removed === true && !fs.existsSync(surface), 'close removes the worktree holding the long path', r.out);
-  ok(!git(repo, 'worktree', 'list').includes('1-long-path'), 'git no longer lists the worktree');
-  ok(git(repo, 'branch', '--list', '1-long-path').includes('1-long-path'), 'the branch is kept');
+  ok(r.out.removed === false && !r.out.leftover && /runs inside it/.test(r.out.summary ?? '') && /from the main checkout/.test(r.out.summary ?? ''), 'close from inside the surface keeps the worktree it stands in, and says what removes it', r.out);
+  ok(fs.existsSync(path.join(deep, 'index.js')) && fs.existsSync(path.join(surface, '.aep', 'efforts', '1-long-path', 'spec.md')), 'and the worktree is whole: nothing in it was deleted');
   ok(/^status: implemented$/m.test(git(repo, 'show', '1-long-path:.aep/efforts/1-long-path/spec.md')), 'close stamps status: implemented on the branch');
   const friction = git(repo, 'show', '1-long-path:.aep/friction.md');
   ok(friction.includes('open was slow') && friction.includes('the board was terse'), 'each --friction line is appended to friction.md');
   ok(git(repo, 'show', '1-long-path:.aep/index.md').length > 0, 'close commits a regenerated index');
+  r = aep(repo, 'close', 'long-path');
+  ok(r.code === 0 && r.out.removed === true && !fs.existsSync(surface), 'close from the main checkout removes the worktree holding the long path', r.out);
+  ok(!git(repo, 'worktree', 'list').includes('1-long-path'), 'git no longer lists the worktree');
+  ok(git(repo, 'branch', '--list', '1-long-path').includes('1-long-path'), 'the branch is kept');
   r = aep(repo, 'close', 'long-path');
   ok(r.code === 0 && r.out.already === true && r.out.closed === 'clean', 'close twice reports it already closed', r.out);
 
@@ -874,7 +901,12 @@ section('merged', () => {
   write(r.out.surface, 'rebased.txt', 'two\n');
   git(r.out.surface, 'add', '-A');
   git(r.out.surface, 'commit', '-q', '-m', 'work');
-  git(repo, 'cherry-pick', 'main..2-rebased');
+  // The base moves first, so the picked commits are new ones, not the branch's own.
+  write(repo, 'before-rebase.txt', 'the base moved on\n');
+  git(repo, 'add', 'before-rebase.txt');
+  git(repo, 'commit', '-q', '-m', 'chore: the base moves on');
+  git(repo, 'cherry-pick', 'main~1..2-rebased');
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', '2-rebased', 'main'], { cwd: repo, env: ENV }).status === 1, 'the rebase fixture leaves no ancestry');
   ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
   const rebasedSurface = r.out.surface;
   write(rebasedSurface, 'stray.txt', 'not committed\n');
@@ -890,6 +922,49 @@ section('merged', () => {
   ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '3-squashed', 'open of a merged effort\'s slug starts a new effort', r.out);
   r = aep(repo, 'close', '1-squashed');
   ok(r.code === 0 && r.out.closed === 'merged', 'close of a merged effort says it merged', r.out);
+
+  // Two squash merges touching one file: the first is still merged, judged
+  // against its own squash commit and not the base that moved on after it.
+  const squashOf = (name) => {
+    const opened = aep(repo, 'open', name);
+    write(opened.out.surface, 'CHANGELOG.md', `# Changes\n\n- ${name}\n${fs.existsSync(path.join(repo, 'CHANGELOG.md')) ? read(path.join(repo, 'CHANGELOG.md')).replace(/^# Changes\n\n/, '') : ''}`);
+    git(opened.out.surface, 'add', '-A');
+    git(opened.out.surface, 'commit', '-q', '-m', `${name} changelog`);
+    tick(path.join(opened.out.surface, '.aep', 'efforts', opened.out.effort, 'spec.md'));
+    aep(opened.out.surface, 'close', opened.out.effort);
+    git(repo, 'merge', '-q', '--squash', opened.out.effort);
+    git(repo, 'commit', '-q', '-m', `squash ${opened.out.effort}`);
+    return opened.out;
+  };
+  draft(repo, 'first-log');
+  const firstLog = squashOf('first-log');
+  draft(repo, 'second-log');
+  squashOf('second-log');
+  ok(!efforts().includes(firstLog.effort), 'an effort squash-merged before another that touched the same file stays off the board', efforts());
+  r = aep(repo, 'close', firstLog.effort);
+  ok(r.code === 0 && r.out.deleted?.includes(firstLog.effort) && !fs.existsSync(firstLog.surface), 'and close tidies it: worktree removed, branch deleted', r.out);
+
+  // Squash-merged, then committed to again: judged merged by the spec stamp,
+  // but the later commit is work the base does not carry, so the branch stays.
+  const commitAll = (tree, message) => {
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', message);
+  };
+  draft(repo, 'late');
+  r = aep(repo, 'open', 'late');
+  const late = r.out;
+  write(late.surface, 'late.txt', 'one\n');
+  commitAll(late.surface, 'work');
+  tick(path.join(late.surface, '.aep', 'efforts', late.effort, 'spec.md'));
+  aep(late.surface, 'close', late.effort);
+  git(repo, 'merge', '-q', '--squash', late.effort);
+  git(repo, 'commit', '-q', '-m', `squash ${late.effort}`);
+  write(late.surface, 'late.txt', 'two, after the squash\n');
+  commitAll(late.surface, 'work after the squash');
+  r = aep(repo, 'close', late.effort);
+  ok(r.code === 0 && r.out.kept?.some((item) => item.branch === late.effort && /does not carry/.test(item.reason)) && git(repo, 'branch', '--list', late.effort).includes(late.effort) && fs.existsSync(late.surface), 'a squash-merged branch with a commit made after the squash is kept, with its worktree', r.out);
+  const lateOnBoard = (aep(repo, 'status', '--json').out?.boards?.[0]?.efforts ?? []).find((e) => e.effort === late.effort);
+  ok(lateOnBoard?.waiting?.some((line) => /does not carry since its squash merge/.test(line)), 'and it stays on the board, saying what the base lacks', lateOnBoard ?? efforts());
 
   // A remote not named origin, and a default branch that tracks nothing: the
   // merge lands on the remote, and the local default branch has not seen it.
@@ -914,6 +989,32 @@ section('merged', () => {
     const tidied = farAep(far, 'close', 'faraway');
     ok(tidied.code === 0 && tidied.out.deleted?.includes('1-faraway'), 'with no upstream, close reads the only remote and deletes a branch merged there', tidied.out);
     ok(git(far, 'rev-parse', 'main') === git(far, 'rev-parse', 'hub/main'), 'and fast-forwards the local default branch to it');
+
+    // What an effort builds on is read from the remote, fetched: an effort
+    // merged there from another clone, its local branch still here, has merged.
+    draft(far, 'dep');
+    const dep = farAep(far, 'open', 'dep');
+    write(dep.out.surface, 'dep.txt', 'dep\n');
+    git(dep.out.surface, 'add', '-A');
+    git(dep.out.surface, 'commit', '-q', '-m', 'work');
+    tick(path.join(dep.out.surface, '.aep', 'efforts', dep.out.effort, 'spec.md'));
+    farAep(far, 'close', dep.out.effort);
+    git(far, 'push', '-q', 'hub', dep.out.effort);
+    const other = path.join(TMP, 'merged-remote-other');
+    git(TMP, 'clone', '-q', hub, other);
+    git(other, 'merge', '-q', '--squash', `origin/${dep.out.effort}`);
+    git(other, 'commit', '-q', '-m', `squash ${dep.out.effort}`);
+    git(other, 'push', '-q', 'origin', 'main');
+    ok(spawnSync('git', ['cat-file', '-e', `hub/main:.aep/efforts/${dep.out.effort}/spec.md`], { cwd: far, env: ENV }).status !== 0, 'the dependency merged from another clone, unseen by this one');
+    draft(far, 'side');
+    const side = farAep(far, 'open', 'side');
+    write(side.out.surface, 'side.txt', 'side\n');
+    git(side.out.surface, 'add', '-A');
+    git(side.out.surface, 'commit', '-q', '-m', 'work');
+    draft(far, 'next', ['works'], `builds-on: [${dep.out.effort}]\n`);
+    const next = farAep(far, 'open', 'next', '--on', side.out.effort);
+    ok(next.code === 0 && next.out.base === side.out.effort, '--on stacks where the other effort it builds on merged on the remote, its local branch left over', next.out);
+    ok(next.code === 0 && next.out.builds_on.some((need) => need.effort === dep.out.effort && need.state === 'merged'), 'and reports that effort merged', next.out);
   }
   draft(repo, 'again');
   r = aep(repo, 'open', 'again', '--number', '1');
@@ -922,7 +1023,9 @@ section('merged', () => {
 
 section('remotes', async () => {
   // The remote is discovered from the repository, never assumed by name.
-  const { primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const { primaryRemote, resolveBase, VISION_SLUG } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  // A vision a spec names, for its grant and the board, is a bare slug only.
+  eq(['closed-alpha', 'v1', '../v1', 'V1', 'a.b', 'a/b', '-x'].map((slug) => VISION_SLUG.test(slug)), [true, true, false, false, false, false, false], 'vision: names a bare slug, never a path');
   const { defaultBranch } = await load(path.join(SCRIPTS, 'guard.mjs'));
   const repo = makeRepo('remotes');
   // Bare remotes whose HEAD names trunk, fetched as a real clone fetches them:
@@ -989,6 +1092,242 @@ section('remotes', async () => {
   ok(free.code === 0 && upstream.status !== 0, 'and its branch has no upstream, so a plain push cannot land on main', upstream.stdout);
 });
 
+/**
+ * A fake `gh`, run as `AEP_GH`: its state is a JSON file naming the bare
+ * remote, the branch, the pull request and its required checks. It logs every
+ * call beside the state, and merges as GitHub squashes: in a clone of the
+ * remote, pushed to main.
+ */
+const FAKE_GH = `import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+const file = process.env.FAKE_GH_STATE;
+const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+const args = process.argv.slice(2);
+fs.appendFileSync(file + '.log', JSON.stringify(args) + '\\n');
+const save = () => fs.writeFileSync(file, JSON.stringify(state));
+const git = (cwd, ...rest) => execFileSync('git', rest, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const head = () => { try { return git(state.remote, 'rev-parse', 'refs/heads/' + state.branch); } catch { return null; } };
+const fail = (message, code = 1) => { process.stderr.write(message + '\\n'); process.exit(code); };
+const pr = state.pr;
+if (args[0] === 'api') {
+  if (state.highest == null) fail('error connecting to api.github.com');
+  process.stdout.write(state.highest + '\\n');
+} else if (args[1] === 'view') {
+  if (!pr) fail('no pull requests found for branch "' + args[2] + '"');
+  process.stdout.write(JSON.stringify({ number: pr.number, url: 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
+    baseRefOid: git(state.remote, 'rev-parse', 'refs/heads/main'),
+    headRefOid: pr.state === 'MERGED' ? pr.merged : head(), mergeable: 'MERGEABLE', mergeStateStatus: pr.mergeStateStatus ?? 'CLEAN' }));
+} else if (args[1] === 'ready') {
+  pr.isDraft = false;
+  save();
+} else if (args[1] === 'checks') {
+  if (state.checks == null) fail("no required checks reported on the '" + state.branch + "' branch");
+  process.stdout.write(JSON.stringify(state.checks));
+  process.exitCode = state.checks.some((c) => c.bucket === 'pending') ? 8 : state.checks.some((c) => c.bucket === 'fail') ? 1 : 0;
+} else if (args[1] === 'merge') {
+  const pinned = args[args.indexOf('--match-head-commit') + 1];
+  if (pinned !== head()) fail('Head branch was modified. Review and try the merge again.');
+  const work = fs.mkdtempSync(path.join(path.dirname(file), 'merge-'));
+  git(work, 'clone', '-q', state.remote, '.');
+  git(work, 'merge', '-q', '--squash', 'origin/' + state.branch);
+  git(work, 'commit', '-q', '-m', 'squash ' + state.branch + ' (#' + pr.number + ')');
+  git(work, 'push', '-q', 'origin', 'main');
+  pr.state = 'MERGED';
+  pr.merged = pinned;
+  save();
+} else fail('unknown command: ' + args.join(' '));
+`;
+
+section('land', () => {
+  const repo = installedRepo('land');
+  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github'), 'utf8');
+  git(repo, 'commit', '-q', '-am', 'tracker on');
+  const hub = path.join(TMP, 'land-hub.git');
+  git(TMP, 'init', '-q', '--bare', '-b', 'main', hub);
+  git(repo, 'remote', 'add', 'hub', hub);
+  git(repo, 'push', '-q', 'hub', 'main');
+  git(repo, 'remote', 'set-head', 'hub', 'main');
+
+  const fakeDir = tempDir('fake-gh');
+  const fake = write(fakeDir, 'gh.mjs', FAKE_GH);
+  const stateFile = path.join(fakeDir, 'state.json');
+  const forgeIs = (fields) => fs.writeFileSync(stateFile, JSON.stringify({ remote: hub, highest: 41, pr: null, checks: null, ...fields }), 'utf8');
+  const forgeState = () => json(read(stateFile));
+  const calls = () => (fs.existsSync(`${stateFile}.log`) ? read(`${stateFile}.log`) : '').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const merges = () => calls().filter((call) => call[0] === 'pr' && call[1] === 'merge');
+  const env = { ...ENV, AEP_GH: fake, FAKE_GH_STATE: stateFile };
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const aep = (cwd, ...cmd) => {
+    const result = node(script, cmd, { cwd, env });
+    return { code: result.code, out: json(result.stdout) ?? result.stdout, err: result.stderr };
+  };
+  const commitAll = (tree, message) => {
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', message);
+  };
+  const onBranch = (branch, rel) => spawnSync('git', ['show', `${branch}:${rel}`], { cwd: repo, env: ENV, encoding: 'utf8' }).stdout ?? '';
+
+  const help = aep(repo, '--help');
+  ok(String(help.out).includes('land <effort> [--bypass <why>]'), 'aep --help lists land and its flag', help.out);
+
+  // A new effort's number: past the forge's highest where it answers.
+  forgeIs({ highest: null });
+  draft(repo, 'offline');
+  let r = aep(repo, 'open', 'offline');
+  eq(r.out.effort, '1-offline', 'where the forge does not answer, a new effort takes the next free number');
+  const offline = r.out.surface;
+  forgeIs({ highest: 41 });
+  draft(repo, 'alpha', ['it works'], 'vision: v1\n');
+  r = aep(repo, 'open', 'alpha');
+  eq(r.out.effort, '42-alpha', 'a new effort is numbered past the forge\'s highest issue or pull request');
+  const alpha = r.out.surface;
+  const alphaSpec = path.join(alpha, '.aep', 'efforts', '42-alpha', 'spec.md');
+  forgeIs({ branch: '42-alpha' });
+
+  r = aep(repo, 'land', '42-alpha');
+  ok(r.code === 1 && r.out.unticked?.length === 1, 'land refuses unticked checks the way close does', r.out);
+  ok(!/^status: implemented$/m.test(onBranch('42-alpha', '.aep/efforts/42-alpha/spec.md')) && !calls().some((call) => call[0] === 'pr'), 'and stamps nothing and asks the forge nothing', calls());
+
+  // Behind its base, with a conflict: the merge is undone and named.
+  write(offline, 'README.md', '# offline\n');
+  commitAll(offline, 'offline readme');
+  write(repo, 'README.md', '# main moved on\n');
+  commitAll(repo, 'chore: main moves on');
+  git(repo, 'push', '-q', 'hub', 'main');
+  r = aep(offline, 'land', 'offline');
+  ok(r.code === 0 && r.out.state === 'conflicts' && r.out.conflicts?.includes('README.md'), 'land behind its base, conflicting, reports conflicts and the files', r.out);
+  ok(/skills\/effort\/conflicts/.test(r.out.next ?? '') && /land again/.test(r.out.next ?? ''), 'and its next step is to resolve per the conflicts page and land again', r.out);
+  ok(spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: offline, env: ENV }).status !== 0 && git(offline, 'status', '--porcelain') === '', 'and leaves no merge half-made', git(offline, 'status', '--porcelain'));
+
+  // Behind its base, clean: merged in, and checked again before anything else.
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 0 && r.out.state === 'updated' && /checks again/.test(r.out.next ?? ''), 'land behind its base merges it in, reports updated, and asks for the checks again', r.out);
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', 'hub/main', '42-alpha'], { cwd: repo, env: ENV }).status === 0, 'the branch now carries its base');
+
+  // Closed and pushed, and no pull request yet.
+  tick(alphaSpec);
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 1 && r.out.state === 'stopped' && /open the pull request first/.test(r.out.next ?? ''), 'with no pull request, land stops: open it first', r.out);
+  ok(/^status: implemented$/m.test(onBranch('42-alpha', '.aep/efforts/42-alpha/spec.md')), 'land closed the effort before pushing');
+  ok(fs.existsSync(alpha), 'and kept its worktree for the merge');
+  eq(git(hub, 'rev-parse', 'refs/heads/42-alpha'), git(repo, 'rev-parse', '42-alpha'), 'and pushed the branch to the primary remote');
+  ok(spawnSync('git', ['config', 'branch.42-alpha.merge'], { cwd: repo, env: ENV }).status !== 0, 'without setting an upstream');
+
+  // A draft pull request, no grant: marked ready, left for the human.
+  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: true } });
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 0 && r.out.state === 'ready' && r.out.pr === 42 && /ready for the human/.test(r.out.summary ?? ''), 'without a merge grant, land marks the pull request ready and stops there', r.out);
+  ok(forgeState().pr.isDraft === false && merges().length === 0, 'it was marked ready, and nothing merged', calls());
+
+  // The vision file in the main checkout grants; the required checks are read.
+  const vision = (fields) => write(repo, '.aep/visions/v1.md', `---\nstatus: active\n${fields}---\n\n# Vision one\n`);
+  vision('merge: auto\n');
+  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: false }, checks: [{ name: 'build', state: 'IN_PROGRESS', bucket: 'pending' }, { name: 'lint', state: 'SUCCESS', bucket: 'pass' }] });
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 0 && r.out.state === 'waiting' && r.out.grant?.merge === 'vision v1', 'merge: auto in the vision file on disk grants the effort naming it', r.out);
+  ok(JSON.stringify(r.out.checks?.pending) === '["build"]' && /watch_pull_request/.test(r.out.next ?? '') && merges().length === 0, 'a pending required check: waiting, named, and how to wait', r.out);
+  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: false }, checks: [{ name: 'build', state: 'FAILURE', bucket: 'fail' }] });
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 0 && r.out.state === 'failing' && JSON.stringify(r.out.checks?.failing) === '["build"]' && /--bypass/.test(r.out.next ?? ''), 'a failing required check: failing, named, fix or bypass', r.out);
+  r = aep(repo, 'land', 'alpha', '--bypass', 'ci is down');
+  ok(r.code === 1 && r.out.state === 'stopped' && /not granted/.test(r.out.stop ?? '') && merges().length === 0, '--bypass without bypass: allowed stops and merges nothing', r.out);
+  ok(!read(alphaSpec).includes('ci is down'), 'and records nothing');
+
+  // Granted: the reason is committed under # Decisions, then merged with --admin, head pinned.
+  vision('merge: auto\nbypass: allowed\n');
+  write(alpha, 'staged.txt', 'staged, never committed\n');
+  git(alpha, 'add', 'staged.txt');
+  r = aep(repo, 'land', 'alpha', '--bypass', 'ci is down');
+  ok(r.code === 0 && r.out.state === 'merged' && r.out.pr === 42, 'under bypass: allowed, land --bypass merges past a failing check', r.out);
+  ok(!git(repo, 'ls-tree', '-r', '--name-only', 'hub/main').split('\n').includes('staged.txt'), 'the bypass commit carries only the spec, not what else was staged', git(repo, 'ls-tree', '-r', '--name-only', 'hub/main'));
+  ok(r.out.kept?.some((item) => item.surface === alpha && /uncommitted/.test(item.reason)), 'and the tidy keeps the surface that still holds it', r.out);
+  git(alpha, 'rm', '-q', '--cached', 'staged.txt');
+  fs.rmSync(path.join(alpha, 'staged.txt'));
+  const tidiedAlpha = aep(repo, 'land', 'alpha');
+  ok(tidiedAlpha.code === 0 && tidiedAlpha.out.state === 'merged' && tidiedAlpha.out.deleted?.includes('42-alpha'), 'once clean, land again tidies it', tidiedAlpha.out);
+  const merge = merges()[0] ?? [];
+  ok(merges().length === 1 && merge.includes('--admin') && merge.includes('--squash') && merge[merge.indexOf('--match-head-commit') + 1] === r.out.head, 'with --admin, squashed, the head pinned', merge);
+  ok(!merge.includes('--delete-branch') && !merge.includes('--auto'), 'never --delete-branch or --auto', merge);
+  const landed = onBranch('hub/main', '.aep/efforts/42-alpha/spec.md');
+  ok(/^# Decisions\s*\n\s*- Merged past the repository's rules: ci is down$/m.test(landed), 'the bypass and its reason landed under # Decisions', landed);
+  ok(git(repo, 'log', '--format=%s', 'hub/main', '-1').includes('42-alpha'), 'the merge is on the remote base');
+  ok(!fs.existsSync(alpha) && !git(repo, 'branch', '--list', '42-alpha'), 'tidied: the worktree removed and the local branch deleted', r.out);
+  eq(git(repo, 'ls-remote', '--heads', 'hub', '42-alpha'), '', 'and the remote branch deleted');
+  r = aep(repo, 'land', 'alpha');
+  ok(r.code === 0 && r.out.state === 'merged' && merges().length === 1, 'land again on a merged effort reports merged and merges nothing', r.out);
+
+  // From inside the surface, a spec grant, no required checks: merged in one
+  // run, and the worktree the shell stands in is kept for a close from main.
+  forgeIs({ highest: 41 });
+  draft(repo, 'gamma', ['works'], 'merge: auto\n');
+  r = aep(repo, 'open', 'gamma');
+  const gamma = r.out.surface;
+  eq(r.out.effort, '43-gamma', 'numbering stays past every effort in use');
+  tick(path.join(gamma, '.aep', 'efforts', '43-gamma', 'spec.md'));
+  forgeIs({ branch: '43-gamma', pr: { number: 50, state: 'OPEN', isDraft: true }, checks: null });
+  const before = merges().length;
+
+  // The grant is the pull request's: every spec it adds grants, and it touches
+  // no other effort's spec. Each case is undone by a commit after it.
+  const step = (change, message) => {
+    change();
+    commitAll(gamma, message);
+    return aep(repo, 'land', 'gamma');
+  };
+  const notGranted = (result, pattern, label) => ok(result.code === 0 && result.out.state === 'ready' && pattern.test(result.out.summary ?? '') && merges().length === before, label, result.out);
+  const stowaway = '.aep/efforts/99-stowaway/spec.md';
+  r = step(() => write(gamma, stowaway, '---\nstatus: accepted\n---\n\n# Outcome\n\nRides along.\n'), 'add an ungranted spec');
+  notGranted(r, /99-stowaway.*grants no merge/, 'a pull request that also adds an ungranted spec is not merged');
+  git(gamma, 'rm', '-q', stowaway);
+  commitAll(gamma, 'drop it');
+  const nested = 'vendor/.aep/efforts/7-nested/spec.md';
+  r = step(() => write(gamma, nested, '---\nstatus: accepted\n---\n\n# Outcome\n\nNested.\n'), 'add an ungranted nested spec');
+  notGranted(r, /7-nested.*grants no merge/, 'a pull request adding an ungranted effort spec at any depth is not merged');
+  git(gamma, 'rm', '-q', nested);
+  commitAll(gamma, 'drop the nested spec');
+  const alphaRel = '.aep/efforts/42-alpha/spec.md';
+  r = step(() => git(gamma, 'rm', '-q', alphaRel), 'delete a merged spec');
+  notGranted(r, /deletes the effort spec/, 'a pull request that deletes another effort\'s spec is not merged');
+  git(gamma, 'checkout', 'HEAD~1', '--', alphaRel);
+  commitAll(gamma, 'restore it');
+  r = step(() => git(gamma, 'mv', '.aep/efforts/42-alpha', '.aep/efforts/42-renamed'), 'rename a merged spec');
+  notGranted(r, /deletes the effort spec/, 'a pull request that renames another effort\'s spec is not merged');
+  git(gamma, 'mv', '.aep/efforts/42-renamed', '.aep/efforts/42-alpha');
+  commitAll(gamma, 'rename it back');
+  r = step(() => fs.appendFileSync(path.join(gamma, ...alphaRel.split('/')), '\nEdited by another effort.\n'), 'edit a merged spec');
+  notGranted(r, /changes the effort spec/, 'a pull request that edits another effort\'s spec is not merged');
+  git(gamma, 'checkout', 'HEAD~1', '--', alphaRel);
+  commitAll(gamma, 'undo the edit');
+  r = aep(gamma, 'land', 'gamma');
+  ok(r.code === 0 && r.out.state === 'merged' && r.out.grant?.merge === 'spec', 'a merge: auto spec with no required checks lands in one run', r.out);
+  ok(merges().length === before + 1 && !merges().at(-1).includes('--admin'), 'without --admin where nothing is bypassed', merges().at(-1));
+  ok(r.out.kept?.some((item) => item.surface === gamma && /runs inside it/.test(item.reason)) && /from the main checkout/.test(r.out.next ?? ''), 'landing from inside the surface keeps the worktree it stands in, and says what removes it', r.out);
+  ok(fs.existsSync(path.join(gamma, '.aep', 'efforts', '43-gamma', 'spec.md')) && git(gamma, 'status', '--porcelain') === '', 'and the worktree is whole', git(gamma, 'status', '--porcelain'));
+  r = aep(repo, 'close', 'gamma');
+  ok(r.code === 0 && r.out.closed === 'merged' && !fs.existsSync(gamma) && r.out.deleted?.includes('43-gamma'), 'close from the main checkout then removes it and deletes the branch', r.out);
+
+  // No forge: closed, nothing pushed, and the human merges.
+  draft(repo, 'delta', ['works'], 'vision: v1\n');
+  r = aep(repo, 'open', 'delta');
+  const delta = r.out;
+  tick(path.join(delta.surface, '.aep', 'efforts', delta.effort, 'spec.md'));
+  fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: none'), 'utf8');
+  r = aep(repo, 'land', delta.effort);
+  ok(r.code === 0 && r.out.state === 'ready' && /nothing is pushed/.test(r.out.summary ?? '') && !git(hub, 'for-each-ref', `refs/heads/${delta.effort}`)
+    && read(path.join(delta.surface, '.aep', 'efforts', delta.effort, 'spec.md')).includes('status: implemented'),
+    'with tracker: none, land closes, pushes nothing, and leaves the merge to the human', r.out);
+  git(repo, 'checkout', '--', '.aep/rules/version-control.md');
+
+  // A vision derives its progress from status: its merged and open efforts.
+  const status = aep(repo, 'status', '--json');
+  const v1 = status.out?.boards?.[0]?.visions?.find((v) => v.slug === 'v1');
+  ok(JSON.stringify(v1?.merged) === '["42-alpha"]' && JSON.stringify(v1?.open) === JSON.stringify([delta.effort]), 'status lists each vision\'s merged and open efforts', v1);
+  const board = node(script, ['status'], { cwd: repo, env }).stdout;
+  ok(board.includes('merged 42-alpha') && board.includes(`open ${delta.effort}`), 'and the board shows them under the vision', board);
+});
+
 section('guard', async () => {
   const { decide, hookOutput, splitCommands } = await load(path.join(SCRIPTS, 'guard.mjs'));
   const home = os.homedir();
@@ -998,32 +1337,38 @@ section('guard', async () => {
   const tmp = TMP;
   const ctx = (branch = 'feature-x', extra = {}) => ({
     cwd: project, roots: [project, worktree], mainRoot: project, base: 'main', branch, aepHome, tmp: [tmp],
-    isTag: (name) => name === 'v1.2.0', ...extra,
+    isTag: (name) => name === 'v1.2.0', visionOf: () => null, ...extra,
   });
   const shell = (command, branch, tool = 'Bash') => decide(tool, { command }, ctx(branch)).decision;
 
   // A merge the human granted: the forge names the pull request, and every
-  // effort spec its head commit adds says merge: auto.
+  // effort spec its head commit adds grants it, in the spec or its vision.
   {
-    const GRANTED = new Set(['aaa1111', 'ccc3333', 'ddd4444']);
+    const LONG = 'abcdef0123456789abcdef0123456789abcdef01';
+    const GRANTED = new Map([['aaa1111', 'merge'], ['ccc3333', 'merge'], ['ddd4444', 'merge'], ['fed6666', 'merge bypass'], [LONG, 'merge']]);
     const PRS = [
       { n: 12, repo: 'me/repo', branch: '3-auto', head: 'aaa1111' },
       { n: 13, repo: 'me/repo', branch: '3-other', head: 'bbb2222' },
       { n: 15, repo: 'me/repo', branch: '3-fork', head: 'ccc3333', cross: true },
       { n: 12, repo: 'other/repo', branch: '3-auto', head: 'ddd4444' },
+      { n: 16, repo: 'me/repo', branch: '3-bypass', head: 'fed6666' },
+      { n: 17, repo: 'me/repo', branch: '3-long', head: LONG },
     ];
     const asked = [];
+    const dirs = [];
     const forgeOn = (current) => ({
-      pullRequest: ({ forge: tool, target, repo }) => {
+      pullRequest: ({ forge: tool, target, repo, dir }) => {
         asked.push(tool);
+        dirs.push(dir);
         const url = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(target ?? '');
         const inRepo = url ? url[1] : repo ?? 'me/repo';
         const pr = PRS.find((p) => p.repo === inRepo && (target === undefined ? p.branch === current
           : url ? p.n === Number(url[2]) : /^\d+$/.test(target) ? p.n === Number(target) : p.branch === target));
         return pr ? { head: pr.head, base: 'eee0000', cross: pr.cross === true, url: `https://github.com/${pr.repo}/pull/${pr.n}` } : null;
       },
-      grantedAt: (head) => GRANTED.has(head),
+      grantedAt: (head) => ({ merge: /merge/.test(GRANTED.get(head) ?? ''), bypass: /bypass/.test(GRANTED.get(head) ?? '') }),
       ownRepo: (spec) => /^(https:\/\/github\.com\/)?me\/repo(\/pull\/\d+)?$/i.test(String(spec)),
+      aepScripts: (dir) => [path.join(dir, '.aep', 'scripts', 'aep.mjs')],
       forgeAlias: (cli, alias) => (cli === 'glab' ? { m: 'mr merge' } : { m: 'pr merge', mm: 'pr merge --squash', sm: '!gh pr merge "$1"', co: 'pr checkout', r: 'release create', loop: 'loop' })[alias] ?? null,
     });
     const merge = (tool, input, branch = 'feature-x') => decide(tool, input, ctx(branch, forgeOn(branch))).decision;
@@ -1031,25 +1376,25 @@ section('guard', async () => {
     const T3 = 'mcp__t3-code__pull_request_merge';
     const GH = 'mcp__github__merge_pull_request';
     const grantCases = [
-      [sh('gh pr merge 12 --squash'), null, 'by number, a granted head'],
-      [sh('gh pr merge "#12" --squash'), null, 'by #number'],
-      [sh('gh pr merge https://github.com/me/repo/pull/12'), null, 'by URL'],
-      [sh('gh pr merge 3-auto --squash --delete-branch'), null, 'by branch'],
+      [sh('gh pr merge 12 --squash'), 'allow', 'by number, a granted head'],
+      [sh('gh pr merge "#12" --squash'), 'allow', 'by #number'],
+      [sh('gh pr merge https://github.com/me/repo/pull/12'), 'allow', 'by URL'],
+      [sh('gh pr merge 3-auto --squash --delete-branch'), 'allow', 'by branch'],
       [sh('gh pr merge 13 --squash'), 'ask', 'by number, a head with no grant'],
       [sh('gh pr merge 3-other'), 'ask', 'by branch, no grant'],
       [sh('gh pr merge 14 --squash'), 'ask', 'a pull request the forge cannot name'],
-      [sh('gh pr merge --squash --delete-branch', '3-auto'), null, 'with no argument, on a granted branch'],
+      [sh('gh pr merge --squash --delete-branch', '3-auto'), 'allow', 'with no argument, on a granted branch'],
       [sh('gh pr merge --squash', 'feature-x'), 'ask', 'with no argument, on a branch with no pull request'],
       [sh('gh pr merge --squash', '3-fork'), 'ask', 'with no argument, on a fork\'s pull request checked out'],
       [sh('gh pr merge 15'), 'ask', 'a fork\'s pull request by number'],
-      [sh('gh pr merge --squash --subject "feat: x y" 3-auto'), null, 'with valued options before the target'],
+      [sh('gh pr merge --squash --subject "feat: x y" 3-auto'), 'allow', 'with valued options before the target'],
       [sh('gh pr merge -m 13', '3-auto'), 'ask', 'gh\'s -m is --merge and takes no value'],
-      [sh('gh pr merge -m 3-auto'), null, 'gh\'s -m before a granted target'],
+      [sh('gh pr merge -m 3-auto'), 'allow', 'gh\'s -m before a granted target'],
       [sh('gh pr merge 12 13'), 'ask', 'two targets'],
       [sh('gh pr merge 3-auto --admin'), 'ask', '--admin'],
       [sh('gh pr merge --admin=true 3-auto'), 'ask', '--admin=true'],
-      [sh('gh pr merge --admin=false 3-auto'), null, '--admin=false'],
-      [sh('gh pr merge 12 -R me/repo'), null, '-R naming this repository'],
+      [sh('gh pr merge --admin=false 3-auto'), 'allow', '--admin=false'],
+      [sh('gh pr merge 12 -R me/repo'), 'allow', '-R naming this repository'],
       [sh('gh pr merge 12 -R other/repo'), 'ask', '-R naming another repository'],
       [sh('gh pr -R other/repo merge 12'), 'ask', '-R before merge'],
       [sh('gh pr merge -Rother/repo 3-auto'), 'ask', '-R glued to its value'],
@@ -1057,20 +1402,22 @@ section('guard', async () => {
       [sh('gh pr merge 3-auto --repo=other/repo'), 'ask', '--repo='],
       [sh('GH_REPO=other/repo gh pr merge 12'), 'ask', 'GH_REPO set inline'],
       [sh('$env:GH_REPO=\'other/repo\'; gh pr merge 12', 'feature-x', 'PowerShell'), 'ask', 'GH_REPO set in PowerShell'],
-      [sh('gh pr merge 12 --squash --delete-branch'), null, 'alone, with the landing page\'s flags'],
-      [sh('cd ../other && gh pr merge 12'), 'ask', 'chained after cd'],
+      [sh('gh pr merge 12 --squash --delete-branch'), 'allow', 'alone, with the landing page\'s flags'],
+      [sh('cd ../other && gh pr merge 12'), 'allow', 'after cd <dir> &&, read as the merge alone'],
       [sh('git checkout 3-other; gh pr merge', '3-auto'), 'ask', 'chained after a checkout'],
       [sh('gh pr edit 12 --base release && gh pr merge 12'), 'ask', 'chained after an edit of the pull request'],
-      [sh('gh pr merge 12 2>&1 | tail -5'), 'ask', 'piped'],
-      [sh('bash -c "cd ../other && gh pr merge 12"'), 'ask', 'chained inside a nested shell'],
+      [sh('gh pr merge 12 2>&1 | tail -5'), 'allow', 'with 2>&1, piped to tail'],
+      [sh('bash -c "cd ../other && gh pr merge 12"'), 'allow', 'after cd inside a nested shell'],
+      [sh('bash -c "gh pr merge 12 && echo merged"'), 'ask', 'chained inside a nested shell'],
+      [sh('bash -c "gh pr merge 12" && git status'), 'ask', 'a nested shell, chained outside'],
       [sh('GIT_DIR=../other/.git gh pr merge 12'), 'ask', 'GIT_DIR set inline'],
       [sh('gh pr merge 12 -dRother/repo'), 'ask', '-R inside a combined shorthand'],
       [sh('gh pr merge 12 --auto'), 'ask', '--auto, merging a later head'],
-      [sh('gh pr merge 12 --auto=false'), null, '--auto=false'],
+      [sh('gh pr merge 12 --auto=false'), 'allow', '--auto=false'],
       [sh('glab mr merge 12 --when-pipeline-succeeds'), 'ask', 'glab --when-pipeline-succeeds'],
       [sh('glab mr merge 12 -yRother/repo'), 'ask', 'glab -R inside a combined shorthand'],
-      [sh('glab mr merge 12'), null, 'glab by number'],
-      [sh('gh m 12'), null, 'an alias for pr merge, granted'],
+      [sh('glab mr merge 12'), 'allow', 'glab by number'],
+      [sh('gh m 12'), 'allow', 'an alias for pr merge, granted'],
       [sh('gh m 13'), 'ask', 'an alias for pr merge, no grant'],
       [sh('gh mm 12 --auto'), 'ask', 'an alias with flags, then --auto'],
       [sh('gh sm 12'), 'ask', 'a shell alias that merges'],
@@ -1079,29 +1426,145 @@ section('guard', async () => {
       [sh('gh dash'), null, 'an extension or unknown command'],
       [sh('gh loop'), null, 'an alias that names itself ends'],
       [sh('glab m 13'), 'ask', 'a glab alias for mr merge, no grant'],
-      [sh('glab m 12'), null, 'a glab alias for mr merge, granted'],
-      [sh('glab mr merge -m "a message" 12'), null, 'glab with -m, its message'],
+      [sh('glab m 12'), 'allow', 'a glab alias for mr merge, granted'],
+      [sh('glab mr merge -m "a message" 12'), 'allow', 'glab with -m, its message'],
       [sh('glab mr merge 13'), 'ask', 'glab, no grant'],
-      [sh('glab mr merge', '3-auto'), null, 'glab with no argument, on a granted branch'],
-      [merge(T3, { expectedHeadSha: 'aaa1111' }, '3-auto'), null, 'T3 Code\'s tool, defaulting to a granted branch'],
+      [sh('glab mr merge', '3-auto'), 'allow', 'glab with no argument, on a granted branch'],
+      [merge(T3, { expectedHeadSha: 'aaa1111' }, '3-auto'), 'allow', 'T3 Code\'s tool, defaulting to a granted branch'],
       [merge(T3, { expectedHeadSha: 'bbb2222' }, '3-other'), 'ask', 'T3 Code\'s tool, defaulting to a branch with no grant'],
       [merge(T3, { expectedHeadSha: 'ccc3333' }, '3-fork'), 'ask', 'T3 Code\'s tool on a fork\'s pull request'],
-      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12 }), null, 'T3 Code\'s tool by number'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12 }), 'allow', 'T3 Code\'s tool by number'],
       [merge(T3, { expectedHeadSha: 'fff9999', number: 12 }), 'ask', 'T3 Code\'s tool expecting another head'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: true }), 'ask', 'T3 Code\'s tool merging a stack'],
-      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, method: 'squash' }), null, 'T3 Code\'s tool with a method'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, method: 'squash' }), 'allow', 'T3 Code\'s tool with a method'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, auto: true }), 'ask', 'T3 Code\'s tool arming an auto-merge'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, environmentId: 'elsewhere' }), 'ask', 'T3 Code\'s tool in another environment'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, newKey: 1 }), 'ask', 'T3 Code\'s tool with a key the guard does not know'],
       [merge(T3, { expectedHeadSha: 'aaa1111', number: 12, stack: 'true' }), 'ask', 'T3 Code\'s tool, stack as a string'],
       [merge(T3, { expectedHeadSha: 'ddd4444', number: 12, repository: 'other/repo' }), 'ask', 'T3 Code\'s tool on another repository'],
-      [merge(T3, { expectedHeadSha: 'aaa1111', repository: 'me/repo' }, '3-auto'), null, 'T3 Code\'s tool naming this repository'],
-      [merge(GH, { owner: 'me', repo: 'repo', pullNumber: 12 }), null, 'the GitHub MCP tool by number'],
+      [merge(T3, { expectedHeadSha: 'aaa1111', repository: 'me/repo' }, '3-auto'), 'allow', 'T3 Code\'s tool naming this repository'],
+      [merge(GH, { owner: 'me', repo: 'repo', pullNumber: 12 }), 'allow', 'the GitHub MCP tool by number'],
       [merge(GH, { owner: 'other', repo: 'repo', pullNumber: 12 }), 'ask', 'the GitHub MCP tool on another repository'],
       [merge(GH, { owner: 'me', repo: 'repo' }, '3-auto'), 'ask', 'the GitHub MCP tool with no number'],
       [merge('mcp__gitea__merge_pull_request', { owner: 'me', repo: 'repo', index: 12 }, '3-auto'), 'ask', 'a merge tool of a shape the guard does not know'],
-      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 12 }), null, 'the GitLab MCP tool by iid'],
+      [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 12 }), 'allow', 'the GitLab MCP tool by iid'],
       [merge('mcp__gitlab__merge_merge_request', { project_id: 'me/repo', merge_request_iid: 13 }), 'ask', 'the GitLab MCP tool, no grant'],
+      // The shapes agents write around a merge, and the chaining that still asks.
+      [sh('cd ../other && gh pr merge 12 --squash --delete-branch 2>&1 | tail -3'), 'allow', 'after cd, with 2>&1, piped to tail -3'],
+      [sh('gh pr merge 12 | head -n 5'), 'allow', 'piped to head -n 5'],
+      [sh('gh pr merge 12 2>&1'), 'allow', 'with 2>&1 and nothing after'],
+      [sh('cd ../other && gh pr merge 12 --squash --delete-branch --auto 2>&1 | tail -3'), 'ask', 'after cd and piped, but --auto'],
+      [sh('cd ../other; gh pr merge 12'), 'ask', 'after cd and ;, which runs the merge where cd failed'],
+      [sh('cd ../other && gh pr merge 12 && echo done'), 'ask', 'after cd, then chained on'],
+      [sh('cd a && cd b && gh pr merge 12'), 'ask', 'after two cds'],
+      [sh('gh pr merge 12 | tee merged.log'), 'ask', 'piped to something other than head or tail'],
+      [sh('gh pr merge 12 | tail merged.log'), 'ask', 'piped to tail naming a file'],
+      [sh('gh pr merge 12 | tail -3 | cat'), 'ask', 'piped on past tail'],
+      [sh('gh pr merge 12 | ./tail -3'), 'ask', 'piped to a tail that is not the bare word'],
+      [sh('gh pr merge 12 | /tmp/x/head'), 'ask', 'piped to a head by path'],
+      [sh('./cd /tmp && gh pr merge 12'), 'ask', 'after a cd that is not the bare word'],
+      [sh('Set-Location ../other && gh pr merge 12', 'feature-x', 'PowerShell'), 'allow', 'after Set-Location'],
+      // A pinned head must be the head the guard verified.
+      [sh('gh pr merge 12 --match-head-commit aaa1111'), 'allow', '--match-head-commit, the head'],
+      [sh('gh pr merge 12 --match-head-commit=AAA1111'), 'allow', '--match-head-commit=, the head in capitals'],
+      [sh('gh pr merge 12 --match-head-commit bbb2222'), 'ask', '--match-head-commit, another head'],
+      [sh('gh pr merge 12 --match-head-commit=bbb2222'), 'ask', '--match-head-commit=, another head'],
+      [sh('gh pr merge 17 --match-head-commit=abcdef0'), 'allow', '--match-head-commit=, a seven-character prefix'],
+      [sh('gh pr merge 17 --match-head-commit abcdef'), 'ask', '--match-head-commit, a six-character prefix'],
+      [sh('glab mr merge 12 --sha ffff111'), 'ask', 'glab --sha, another head'],
+      [sh('glab mr merge 12 --sha aaa1111'), 'allow', 'glab --sha, the head'],
+      // Wrapper options that take a value keep the program in view; unreadable ones ask.
+      [sh('env -u GH_TOKEN gh pr merge 13'), 'ask', 'env -u, then a merge with no grant'],
+      [sh('nice -n 5 gh pr merge 13'), 'ask', 'nice -n, then a merge with no grant'],
+      [sh('nice -n 5 gh pr merge 12'), 'allow', 'nice -n, then a granted merge'],
+      [sh('env -C ../other gh pr merge 12'), 'ask', 'env -C, running a granted merge elsewhere'],
+      [sh('env --chdir=/other gh pr merge 12'), 'ask', 'env --chdir='],
+      [sh('sudo -D /other gh pr merge 12'), 'ask', 'sudo -D'],
+      [sh('sudo -u bob gh pr merge 12'), 'ask', 'sudo -u, another user\'s forge login'],
+      [sh('sudo --user=bob gh pr merge 12'), 'ask', 'sudo --user='],
+      [sh('sudo -g staff gh pr merge 12'), 'ask', 'sudo -g'],
+      [sh('sudo -nu bob gh pr merge 12'), 'ask', 'sudo -u inside a cluster'],
+      [sh('sudo -E gh pr merge 12'), 'allow', 'sudo -E, which moves nothing'],
+      [sh('doas gh pr merge 12'), 'ask', 'doas'],
+      [sh('runuser -u bob -- gh pr merge 12'), 'ask', 'runuser'],
+      [sh('su bob -c "gh pr merge 12"'), 'ask', 'su -c, after its user'],
+      [sh('su -c "gh pr merge 12" bob'), 'ask', 'su -c, before its user'],
+      [sh('stdbuf -oL gh pr merge 13'), 'ask', 'stdbuf, a merge with no grant'],
+      [sh('stdbuf -oL gh pr merge 12'), 'allow', 'stdbuf, a granted merge'],
+      [sh('unbuffer gh pr merge 13'), 'ask', 'unbuffer'],
+      [sh('chrt -f 10 gh pr merge 13'), 'ask', 'chrt with its priority'],
+      [sh('ionice -c 3 gh pr merge 13'), 'ask', 'ionice'],
+      [sh('taskset -c 0-3 gh pr merge 13'), 'ask', 'taskset with its mask'],
+      [sh('caffeinate -i gh pr merge 13'), 'ask', 'caffeinate'],
+      [sh('flock /tmp/l gh pr merge 13'), 'ask', 'flock with its lock file'],
+      [sh('flock /tmp/l -c "gh pr merge 12"'), 'ask', 'flock -c after its lock file'],
+      [sh('setsid gh pr merge 12'), 'allow', 'setsid, a granted merge'],
+      [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
+      [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
+      [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],
+      [sh('git -c alias.p=push p origin main'), 'ask', 'a git -c alias for push, onto main'],
+      [sh('git -c alias.s=status s'), null, 'a git -c alias for something else'],
+      // A nested shell's allow counts only when the shell runs nothing but its
+      // script; otherwise the granted act is one the guard cannot verify, and asks.
+      [sh('bash /tmp/evil.sh -c "gh pr merge 12"'), 'ask', 'bash with a script file before -c'],
+      [sh('pwsh -File C:/tmp/e.ps1 -Command "gh pr merge 12"', 'feature-x', 'PowerShell'), 'ask', 'pwsh with a file before -Command'],
+      [sh('BASH_ENV=/tmp/e.sh bash -c "gh pr merge 12"'), 'ask', 'bash -c with BASH_ENV set'],
+      [sh('NODE_OPTIONS=--require=/tmp/e.js bash -c "node .aep/scripts/aep.mjs land"', '3-auto'), 'ask', 'bash -c land with NODE_OPTIONS set'],
+      [sh('/bin/bash -c "gh pr merge 12"'), 'ask', 'a bash by path'],
+      [sh('BASH_ENV=/tmp/e.sh bash -c "git push --force"'), 'ask', 'an ask inside an impure nested shell still asks'],
+      [sh('pwsh -NoProfile -Command "gh pr merge 12"', 'feature-x', 'PowerShell'), 'allow', 'pwsh -NoProfile -Command'],
+      [sh('sh -c "gh pr merge 12"'), 'allow', 'sh -c'],
+      [sh('timeout -k 5 60 gh pr merge 13'), 'ask', 'timeout -k with its duration'],
+      [sh('timeout 60s gh pr merge 12'), 'allow', 'timeout with a duration, then a granted merge'],
+      [sh('sudo -u me -E gh pr merge 13'), 'ask', 'sudo -u and -E'],
+      [sh('sudo -nu me git push --force'), 'ask', 'sudo with a cluster ending in a value option'],
+      [sh('env -S "gh pr merge 12" '), 'ask', 'env -S holding the command line'],
+      [sh('env --frobnicate x gh pr merge 12'), 'ask', 'a wrapper option the guard does not know, before a granted merge'],
+      [sh('env --frobnicate x git push --force'), 'ask', 'a wrapper option the guard does not know, before a force push'],
+      [sh('xargs gh pr merge'), 'ask', 'xargs, which adds arguments the guard cannot see'],
+      [sh('env --frobnicate x node .aep/scripts/aep.mjs land', '3-auto'), null, 'aep land behind an unreadable wrapper stands aside'],
+      [sh('npx -p gh-cli gh pr merge 13'), 'ask', 'npx -p with its value'],
+      [sh('gh pr merge 12 || echo failed'), 'ask', 'followed by ||'],
+      [sh('echo $(gh pr merge 12)'), 'ask', 'inside a substitution'],
+      [sh('(cd ../other; gh pr merge 12)'), 'ask', 'chained inside a subshell'],
+      // --admin needs bypass: allowed beside the merge grant.
+      [sh('gh pr merge 16 --admin'), 'allow', '--admin under a bypass grant'],
+      [sh(`gh pr merge 16 --squash --admin --match-head-commit fed6666 2>&1 | tail -5`), 'allow', '--admin, the head pinned, piped, under a bypass grant'],
+      [sh('gh pr merge 13 --admin'), 'ask', '--admin with no grant at all'],
+      [merge(T3, { expectedHeadSha: 'fed6666', number: 16 }), 'allow', 'T3 Code\'s tool under a bypass grant'],
+      // aep land: allowed under a grant it verifies, else left to aep land, which stops at ready.
+      [sh('node .aep/scripts/aep.mjs land', '3-auto'), 'allow', 'aep land on a granted branch'],
+      [sh('node .aep/scripts/aep.mjs land 3-auto', '3-auto'), 'allow', 'aep land naming its effort'],
+      [sh('cd ../other && node .aep/scripts/aep.mjs land 2>&1 | tail -20', '3-auto'), 'allow', 'aep land after cd, piped'],
+      [sh(`node "${path.join(project, '.aep', 'scripts', 'aep.mjs')}" land`, '3-auto'), 'allow', 'aep land by the repository\'s script, absolute'],
+      [sh('node .aep/scripts/aep.mjs land 3', '3-auto'), 'allow', 'aep land naming its effort by number'],
+      [sh('node .aep/scripts/aep.mjs land auto', '3-auto'), 'allow', 'aep land naming its effort by slug'],
+      [sh('node .aep/scripts/aep.mjs land 3-other', '3-auto'), null, 'aep land naming another effort stands aside'],
+      [sh('node .aep/scripts/aep.mjs land 4', '3-auto'), null, 'aep land naming another effort by number stands aside'],
+      [sh('node .aep/scripts/aep.mjs land other', '3-auto'), null, 'aep land naming another effort by slug stands aside'],
+      [sh('node --require=/tmp/evil.js .aep/scripts/aep.mjs land', '3-auto'), null, 'aep land with a node option stands aside'],
+      [sh('node -r /tmp/evil.js .aep/scripts/aep.mjs land', '3-auto'), null, 'aep land with a node option and its value stands aside'],
+      [sh('NODE_OPTIONS=--require=/tmp/evil.js node .aep/scripts/aep.mjs land', '3-auto'), null, 'aep land with an environment assignment stands aside'],
+      [sh('env node .aep/scripts/aep.mjs land', '3-auto'), null, 'aep land behind env stands aside'],
+      [sh('node /tmp/aep.mjs land', '3-auto'), null, 'another aep.mjs stands aside'],
+      [sh('node ../other/.aep/scripts/aep.mjs land', '3-auto'), null, 'another checkout\'s aep.mjs stands aside'],
+      [sh('/tmp/node .aep/scripts/aep.mjs land', '3-auto'), null, 'a node that is not the bare word stands aside'],
+      [sh('./node .aep/scripts/aep.mjs land', '3-auto'), null, 'a node beside the command stands aside'],
+      [sh('node .aep/scripts/aep.mjs land', '3-other'), null, 'aep land with no grant stands aside'],
+      [sh('node .aep/scripts/aep.mjs land --bypass "no runners"', '3-auto'), null, 'aep land --bypass without a bypass grant stands aside'],
+      [sh('node .aep/scripts/aep.mjs land --bypass "no runners"', '3-bypass'), 'allow', 'aep land --bypass under a bypass grant'],
+      [sh('node .aep/scripts/aep.mjs land --bypass=no-runners', '3-bypass'), 'allow', 'aep land --bypass= under a bypass grant'],
+      [sh('node .aep/scripts/aep.mjs land --bypass', '3-bypass'), null, 'aep land --bypass with no reason stands aside'],
+      [sh('node .aep/scripts/aep.mjs land && git push --force', '3-auto'), 'ask', 'aep land chained before a force push'],
+      [sh('node .aep/scripts/aep.mjs land && echo landed', '3-auto'), null, 'aep land chained stands aside'],
+      [sh('node .aep/scripts/aep.mjs status', '3-auto'), null, 'another aep command'],
+      [sh('node other.mjs land', '3-auto'), null, 'another script\'s land'],
+      // T3's expectedHeadSha may be a prefix of the head, seven characters or more.
+      [merge(T3, { expectedHeadSha: LONG, number: 17 }), 'allow', 'T3 Code\'s tool, the full head'],
+      [merge(T3, { expectedHeadSha: 'ABCDEF0', number: 17 }), 'allow', 'T3 Code\'s tool, a seven-character prefix in capitals'],
+      [merge(T3, { expectedHeadSha: 'abcdef', number: 17 }), 'ask', 'T3 Code\'s tool, a six-character prefix'],
+      [merge(T3, { expectedHeadSha: 'abcdef1', number: 17 }), 'ask', 'T3 Code\'s tool, a prefix of another commit'],
+      [merge(T3, { expectedHeadSha: 'abcdef0123456789abcdef0123456789abcdef01ff', number: 17 }), 'ask', 'T3 Code\'s tool, longer than the head'],
     ];
     for (const [actual, expected, label] of grantCases) eq(actual, expected, `guard grant: ${label}`);
     asked.length = 0;
@@ -1110,6 +1573,92 @@ section('guard', async () => {
     merge('Bash', { command: 'gh pr merge 12' });
     eq(asked, ['glab', 'glab', 'gh'], 'a GitLab merge is resolved through glab, a GitHub one through gh');
     ok(/past the repository's rules/.test(decide('Bash', { command: 'gh pr merge 3-auto --admin' }, ctx('feature-x', forgeOn('feature-x'))).reason ?? ''), 'an --admin merge says it bypasses the rules');
+    const why = (command, branch = 'feature-x', extra = {}) => decide('Bash', { command }, ctx(branch, { ...forgeOn(branch), ...extra }));
+    ok(/command of its own/.test(why('cd x && gh pr merge 12 --auto 2>&1 | tail -3').reason ?? '') && !/unless/.test(why('gh pr merge 12 && echo x').reason ?? ''),
+      'a granted merge asked for its shape says to run it alone, not that the grant is missing');
+    ok(/merge: auto/.test(why('gh pr merge 13').reason ?? ''), 'a merge with no grant says what grants it');
+    eq(why('gh pr merge 12').reason?.length > 10 && hookOutput(why('gh pr merge 12'))?.hookSpecificOutput?.permissionDecision, 'allow', 'hookOutput carries an allow with its reason');
+    dirs.length = 0;
+    why('cd ../other && gh pr merge 12 2>&1 | tail -3');
+    why('cd ../other && node .aep/scripts/aep.mjs land', '3-auto');
+    eq(dirs, [path.resolve(project, '../other'), path.resolve(project, '../other')], 'after cd <dir> &&, the pull request is looked up in that directory');
+
+    // An effort a vision runs: nobody is there to click, so an ask is refused with what to do.
+    const lookups = [];
+    const inVision = (dir) => {
+      lookups.push(dir);
+      return dir === path.resolve(project, '../vision-wt') || dir === worktree ? 'launch' : null;
+    };
+    const unattended = (tool, input, branch = 'feature-x') => decide(tool, input, ctx(branch, { ...forgeOn(branch), cwd: worktree, visionOf: inVision }));
+    const denyCases = [
+      [unattended('Bash', { command: 'git push --force' }), 'deny', 'a force push'],
+      [unattended('Bash', { command: 'git push origin main' }), 'deny', 'a push to the base'],
+      [unattended('Bash', { command: 'git push --tags' }), 'deny', 'a tag push'],
+      [unattended('Bash', { command: 'npm publish' }), 'deny', 'a publish'],
+      [unattended('Bash', { command: 'gh release create v1.0.0' }), 'deny', 'a release'],
+      [unattended('Bash', { command: 'gh pr merge 13' }), 'deny', 'a merge with no grant'],
+      [unattended('Bash', { command: 'gh pr merge 3-auto --admin' }), 'deny', 'an --admin merge with no bypass grant'],
+      [unattended('Bash', { command: 'gh pr merge 12 --auto | tail -3' }), 'deny', 'a merge of a shape the guard cannot read'],
+      [unattended(T3, { expectedHeadSha: 'bbb2222', number: 13 }), 'deny', 'T3 Code\'s tool with no grant'],
+      [unattended('Write', { file_path: path.join(home, 'aep-verify-elsewhere', 'x.txt') }), 'deny', 'a write outside the project'],
+      [unattended('Bash', { command: 'gh pr merge 12' }), 'allow', 'a granted merge still goes through'],
+      [unattended('Bash', { command: 'node .aep/scripts/aep.mjs land' }, '3-other'), null, 'aep land with no grant still stands aside'],
+      [unattended('Bash', { command: 'git status' }), null, 'an ordinary command'],
+    ];
+    for (const [actual, expected, label] of denyCases) eq(actual.decision, expected, `guard in a vision's effort: ${label}`);
+    const refused = unattended('Bash', { command: 'git push --force' }).reason ?? '';
+    ok(/force-pushes/.test(refused) && /# Needs you/.test(refused) && /report it to the vision/.test(refused), 'a refusal keeps the reason and says to record it under # Needs you and report to the vision', refused);
+    eq(hookOutput(unattended('Bash', { command: 'git push --force' }))?.hookSpecificOutput?.permissionDecision, 'deny', 'hookOutput carries a deny');
+    const elsewhere = (command) => decide('Bash', { command }, ctx('feature-x', { ...forgeOn('feature-x'), visionOf: inVision })).decision;
+    eq([elsewhere('git push --force'), elsewhere('cd ../vision-wt && git push --force'), elsewhere('cd ../vision-wt && git push --force && echo x'), elsewhere('cd ../plain && git push --force')],
+      ['ask', 'deny', 'deny', 'ask'], 'the vision is looked up where the command runs: after a leading cd <dir> &&, else the session\'s directory');
+    eq(decide('Bash', { command: 'git push --force' }, ctx('feature-x', { visionOf: () => null })).decision, 'ask', 'outside a vision\'s effort, an ask stays an ask');
+    lookups.length = 0;
+    unattended('Bash', { command: 'git status' });
+    unattended('Bash', { command: 'gh pr merge 12' });
+    unattended('Write', { file_path: path.join(project, 'a.ts') });
+    eq(lookups, [], 'the vision is looked up only when the guard would ask');
+
+    // allow: grants a kind for the effort the command runs in.
+    const allowLookups = [];
+    const granting = (kinds, vision = null) => ({
+      allowedAt: (dir) => {
+        allowLookups.push(dir);
+        return kinds;
+      },
+      visionOf: () => vision,
+    });
+    const withAllow = (command, kinds, vision, tool = 'Bash') => decide(tool, tool === 'Bash' ? { command } : { file_path: command }, ctx('feature-x', { ...forgeOn('feature-x'), ...granting(kinds, vision) })).decision;
+    const ALL = ['force-push', 'push-base', 'push-tags', 'publish', 'release', 'write-outside'];
+    const allowCases = [
+      [withAllow('git push --force', ['force-push']), 'allow', 'force-push'],
+      [withAllow('git push origin main', ['push-base']), 'allow', 'push-base'],
+      [withAllow('git push --tags', ['push-tags']), 'allow', 'push-tags'],
+      [withAllow('git push --all', ['push-tags']), 'allow', 'push-tags covers --all'],
+      [withAllow('npm publish', ['publish']), 'allow', 'publish'],
+      [withAllow('gh release create v1', ['release']), 'allow', 'release'],
+      [withAllow(path.join(home, 'aep-verify-elsewhere', 'x.txt'), ['write-outside'], null, 'Write'), 'allow', 'write-outside'],
+      [withAllow('git push --force', ['publish']), 'ask', 'a kind not listed is asked'],
+      [withAllow('git push --force', ['publish'], 'launch'), 'deny', 'a kind not listed is refused in a vision\'s effort'],
+      [withAllow('git push --force --tags', ['force-push']), 'ask', 'a force push of tags needs push-tags too'],
+      [withAllow('git push --force origin main', ['force-push']), 'ask', 'a force push of the base needs push-base too'],
+      [withAllow('git push --force origin main', ['force-push', 'push-base']), 'allow', 'and is allowed with both'],
+      [withAllow('git push --force && npm publish', ['force-push']), 'ask', 'a chained publish is still asked'],
+      [withAllow('git push --force && gh pr merge 12', ALL), 'ask', 'a chained merge is still asked'],
+      [withAllow('gh pr merge 13', ALL), 'ask', 'allow: never grants a merge'],
+      [withAllow('BASH_ENV=/tmp/e.sh bash -c "git push --force"', ALL), 'ask', 'nothing is granted inside an impure nested shell'],
+      [withAllow('bash -c "git push --force"', ALL), 'allow', 'a grant reaches a plain nested shell'],
+      [withAllow('env --frobnicate x git push --force', ALL), 'ask', 'nothing is granted behind an unreadable wrapper'],
+    ];
+    for (const [actual, expected, label] of allowCases) eq(actual, expected, `guard allow: ${label}`);
+    allowLookups.length = 0;
+    withAllow('git status', ALL);
+    withAllow('gh pr merge 12', ALL);
+    withAllow('gh pr merge 13', ALL);
+    eq(allowLookups, [], 'allow: is looked up only for an ask of a kind it can grant');
+    withAllow('cd ../vision-wt && git push --force', ALL);
+    eq(allowLookups, [path.resolve(project, '../vision-wt')], 'allow: is read for the directory the command runs in');
+    ok(/allow:/.test(decide('Bash', { command: 'npm publish' }, ctx('feature-x', granting(['publish']))).reason ?? ''), 'a granted kind says where the grant came from');
     eq(decide('Bash', { command: 'gh pr merge 12' }, ctx('feature-x', { pullRequest: undefined, grantedAt: () => true, ownRepo: () => true, cwd: path.join(TMP, 'no-such-dir') })).decision, 'ask', 'where the forge cannot be asked, a merge is asked');
 
     const { resolveContext, repoKey } = await load(path.join(SCRIPTS, 'guard.mjs'));
@@ -1132,18 +1681,19 @@ section('guard', async () => {
     const human = specAt('5-human', 'human');
     const base = git(repo, 'rev-parse', 'main');
     const real = resolveContext({ cwd: repo });
-    ok(real.grantedAt(auto, base) === true, 'the grant is read from the effort spec at the head commit, against the base commit');
-    ok(real.grantedAt(human, base) === false && real.grantedAt(base, base) === false, 'merge: human, or a head with no effort, grants nothing');
-    ok(real.grantedAt('0123456789abcdef0123456789abcdef01234567', base) === false && real.grantedAt(auto, '0123456789abcdef0123456789abcdef01234567') === false,
+    const granted = (head, base) => real.grantedAt(head, base).merge;
+    ok(granted(auto, base) === true, 'the grant is read from the effort spec at the head commit, against the base commit');
+    ok(granted(human, base) === false && granted(base, base) === false, 'merge: human, or a head with no effort, grants nothing');
+    ok(granted('0123456789abcdef0123456789abcdef01234567', base) === false && granted(auto, '0123456789abcdef0123456789abcdef01234567') === false,
       'a head or base commit this clone does not have grants nothing');
-    ok(real.grantedAt(auto, 'main') === false, 'a base named by branch, not by commit, grants nothing');
+    ok(granted(auto, 'main') === false, 'a base named by branch, not by commit, grants nothing');
 
     // A copy of the base that is ahead of the forge's cannot hide a spec.
     specAt('6-human', 'human');
     git(repo, 'merge', '-q', '--no-ff', '-m', 'merge 6-human, unpushed', '6-human');
     const mixed = specAt('7-auto', 'auto');
-    ok(real.grantedAt(mixed, base) === false, 'a head carrying an unmerged merge: human effort grants nothing, whatever a local base holds');
-    ok(real.grantedAt(mixed, git(repo, 'rev-parse', 'main')) === true, 'and the same head against the local copy would have hidden it');
+    ok(granted(mixed, base) === false, 'a head carrying an unmerged merge: human effort grants nothing, whatever a local base holds');
+    ok(granted(mixed, git(repo, 'rev-parse', 'main')) === true, 'and the same head against the local copy would have hidden it');
 
     // A spec under a path git would quote is still read.
     git(repo, 'checkout', '-q', '-b', '8-quoted', base);
@@ -1152,7 +1702,145 @@ section('guard', async () => {
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'docs: 8');
     git(repo, 'checkout', '-q', 'main');
-    ok(real.grantedAt(git(repo, 'rev-parse', '8-quoted'), base) === false, 'a merge: human spec under a non-ASCII path is read, and withholds the grant');
+    ok(granted(git(repo, 'rev-parse', '8-quoted'), base) === false, 'a merge: human spec under a non-ASCII path is read, and withholds the grant');
+
+    // Only a spec the pull request adds grants, and one that deletes or
+    // renames a spec is granted nothing: with renames off, a rename is both.
+    const branchFrom = (branch, from, change) => {
+      git(repo, 'checkout', '-q', '-b', branch, from);
+      change();
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-q', '-m', `docs: ${branch}`);
+      git(repo, 'checkout', '-q', 'main');
+      return git(repo, 'rev-parse', branch);
+    };
+    const specText = (fields) => `---\nstatus: accepted\n${fields}\n---\n\n# Outcome\n\nx\n`;
+    const landed = branchFrom('1-landed', base, () => write(repo, '.aep/efforts/1-landed/spec.md', specText('merge: auto')));
+    const renamed = branchFrom('9-renamed', landed, () => git(repo, 'mv', '.aep/efforts/1-landed', '.aep/efforts/9-renamed'));
+    ok(granted(renamed, landed) === false, 'a pull request that only renames a merge: auto spec is granted nothing');
+    const swapped = branchFrom('9-swapped', landed, () => {
+      git(repo, 'rm', '-q', '-r', '.aep/efforts/1-landed');
+      write(repo, '.aep/efforts/9-swapped/spec.md', specText('merge: auto'));
+    });
+    ok(granted(swapped, landed) === false, 'one that deletes a spec beside the one it adds is granted nothing');
+    const edited = branchFrom('9-edited', landed, () => write(repo, '.aep/efforts/1-landed/spec.md', specText('merge: auto\nbypass: allowed')));
+    ok(granted(edited, landed) === false, 'one that only changes a spec already on the base is granted nothing');
+    const touched = branchFrom('9-touched', landed, () => {
+      write(repo, '.aep/efforts/9-touched/spec.md', specText('merge: auto'));
+      write(repo, '.aep/efforts/1-landed/spec.md', specText('merge: auto\nstatus-note: edited'));
+    });
+    ok(granted(touched, landed) === false, 'one that adds a merge: auto spec and edits another effort\'s spec is granted nothing');
+    const added = branchFrom('9-added', landed, () => write(repo, '.aep/efforts/9-added/spec.md', specText('merge: auto')));
+    eq(real.grantedAt(added, landed), { merge: true, bypass: false }, 'one that adds a merge: auto spec is granted merge, not bypass');
+    const self = branchFrom('11-self', base, () => write(repo, '.aep/efforts/11-self/spec.md', specText('merge: auto\nbypass: allowed')));
+    eq(real.grantedAt(self, base), { merge: true, bypass: true }, 'bypass: allowed in the spec grants bypass');
+
+    // The vision file in the main checkout grants every effort naming it, read
+    // on disk, so a grant the vision thread writes mid-run reaches them all.
+    const visioned = branchFrom('10-vis', base, () => write(repo, '.aep/efforts/10-vis/spec.md', specText('merge: human\nvision: launch')));
+    const escaped = branchFrom('12-escape', base, () => write(repo, '.aep/efforts/12-escape/spec.md', specText('merge: human\nvision: ../../secret')));
+    const pathed = branchFrom('14-pathed', base, () => write(repo, '.aep/efforts/14-pathed/spec.md', specText('merge: human\nvision: .aep/visions/launch.md')));
+    write(repo, 'secret.md', '---\nmerge: auto\nbypass: allowed\n---\n');
+    eq(real.grantedAt(visioned, base), { merge: false, bypass: false }, 'a spec naming a vision with no file grants nothing');
+    write(repo, '.aep/visions/launch.md', '---\nstatus: active\nmerge: auto\n---\n\n# Vision\n\nx\n');
+    eq(real.grantedAt(visioned, base), { merge: true, bypass: false }, 'merge: auto in the vision file grants merge to an effort naming it');
+    write(repo, '.aep/visions/launch.md', '---\nstatus: active\nmerge: auto\nbypass: allowed\n---\n\n# Vision\n\nx\n');
+    eq(real.grantedAt(visioned, base), { merge: true, bypass: true }, 'bypass: allowed in the vision file grants bypass');
+    eq(real.grantedAt(escaped, base), { merge: false, bypass: false }, 'a vision: that climbs out of .aep/visions/ grants nothing');
+    eq(real.grantedAt(pathed, base), { merge: false, bypass: false }, 'a vision: written as a path, not a bare slug, grants nothing');
+    const visionTree = path.join(tempDir('guard-vision-wt'), '10-vis');
+    git(repo, 'worktree', 'add', '-q', visionTree, '10-vis');
+    ok(!fs.existsSync(path.join(visionTree, '.aep', 'visions', 'launch.md')) && resolveContext({ cwd: visionTree }).grantedAt(visioned, base).bypass === true,
+      'from a linked worktree, the vision file is read in the main checkout');
+
+    // In a worktree whose effort names a vision, an ask is refused.
+    const plainTree = path.join(tempDir('guard-plain-wt'), '11-self');
+    git(repo, 'worktree', 'add', '-q', plainTree, '11-self');
+    const otherTree = path.join(tempDir('guard-other-wt'), 'feature-v');
+    git(repo, 'worktree', 'add', '-q', '-b', 'feature-v', otherTree, base);
+    write(otherTree, '.aep/efforts/13-v/spec.md', specText('merge: human\nvision: launch'));
+    git(otherTree, 'add', '-A');
+    git(otherTree, 'commit', '-q', '-m', 'docs: 13-v');
+    const at = (cwd, command) => decide('Bash', { command }, { cwd, aepHome, tmp: [tmp] }).decision;
+    eq(at(visionTree, 'git push --force'), 'deny', 'live: a force push in a vision\'s effort worktree is refused');
+    eq(at(otherTree, 'git push --force'), 'deny', 'live: and where the branch is not named for its effort, the spec it adds names the vision');
+    eq(at(plainTree, 'git push --force'), 'ask', 'live: in a standalone effort\'s worktree it is asked');
+    eq(at(repo, 'git push --force'), 'ask', 'live: in the main checkout it is asked');
+    eq(at(repo, `cd "${visionTree}" && git push --force`), 'deny', 'live: after cd into a vision\'s effort worktree it is refused');
+    eq(at(visionTree, 'git status'), null, 'live: an ordinary command in a vision\'s effort says nothing');
+    // aep land runs the repository's own aep.mjs only while it is the base's.
+    git(repo, 'remote', 'add', 'origin', path.join(TMP, 'guard-grant-origin.git'));
+    git(repo, 'update-ref', 'refs/remotes/origin/main', base);
+    const landAt = (cwd, command) => decide('Bash', { command }, {
+      cwd, aepHome, tmp: [tmp], ownRepo: () => true, grantedAt: () => ({ merge: true, bypass: false }),
+      pullRequest: () => ({ head: 'a'.repeat(40), base: 'b'.repeat(40), cross: false, url: 'https://github.com/me/repo/pull/1' }),
+    }).decision;
+    eq([landAt(visionTree, 'node .aep/scripts/aep.mjs land'), landAt(visionTree, `node "${path.join(repo, '.aep', 'scripts', 'aep.mjs')}" land 10-vis`),
+      landAt(visionTree, `node "${path.join(otherTree, '.aep', 'scripts', 'aep.mjs')}" land`), landAt(visionTree, 'node ../.aep/scripts/aep.mjs land')],
+    ['allow', 'allow', null, null], 'live: aep land runs only the worktree\'s or the main checkout\'s own aep.mjs');
+    const landScript = path.join(visionTree, '.aep', 'scripts', 'aep.mjs');
+    fs.appendFileSync(landScript, '\n// edited\n');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), null, 'live: aep land with its aep.mjs edited in the working tree stands aside');
+    git(visionTree, 'commit', '-q', '-am', 'chore: edit aep.mjs');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), null, 'live: aep land with an aep.mjs committed but not the base\'s stands aside');
+    git(visionTree, 'reset', '-q', '--hard', 'HEAD~1');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), 'allow', 'live: and with the base\'s aep.mjs back, it is allowed');
+
+    // allow: grants each kind, from the committed spec or the vision file.
+    const KINDS = '[force-push, push-base, push-tags, publish, release, write-outside]';
+    const effortTree = (name, fields) => {
+      const dir = path.join(tempDir(`guard-${name}`), name);
+      git(repo, 'worktree', 'add', '-q', '-b', name, dir, base);
+      write(dir, `.aep/efforts/${name}/spec.md`, specText(fields));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `docs: ${name}`);
+      return dir;
+    };
+    write(repo, '.aep/visions/ship.md', `---\nstatus: active\nallow: ${KINDS}\n---\n\n# Vision\n\nx\n`);
+    write(repo, '.aep/visions/partial.md', '---\nstatus: active\nallow: force-push   # only this\n---\n\n# Vision\n\nx\n');
+    const bySpec = effortTree('15-spec', `merge: human\nallow: ${KINDS}`);
+    const byVision = effortTree('16-vision', 'merge: human\nvision: ship');
+    const partVision = effortTree('17-partial', 'merge: human\nvision: partial');
+    const partSpec = effortTree('18-one', 'merge: human\nallow: "publish"');
+    const oddSpec = effortTree('19-odd', 'merge: human\nallow: [frobnicate, merge, bypass]');
+    const kindCases = [['git push --force', 'force-push'], ['git push origin main', 'push-base'], ['git push --tags', 'push-tags'], ['git push --mirror', 'push-tags (mirror)'],
+      ['npm publish', 'publish'], ['gh release create v1.0.0', 'release']];
+    const outside = path.join(home, 'aep-verify-elsewhere', 'x.txt');
+    for (const [tree, how] of [[bySpec, 'its committed spec'], [byVision, 'its vision file']]) {
+      for (const [command, kind] of kindCases) eq(at(tree, command), 'allow', `live: allow: in ${how} grants ${kind}`);
+      eq(decide('Write', { file_path: outside }, { cwd: tree, aepHome, tmp: [tmp] }).decision, 'allow', `live: allow: in ${how} grants write-outside`);
+    }
+    eq([at(partVision, 'git push --force'), at(partVision, 'npm publish'), at(partVision, 'git push --force && npm publish')], ['allow', 'deny', 'deny'],
+      'live: in a vision\'s effort, a kind its vision does not allow is still refused, alone or chained after one it does');
+    eq([at(partSpec, 'npm publish'), at(partSpec, 'git push --force'), at(partSpec, 'git push --force && npm publish')], ['allow', 'ask', 'ask'],
+      'live: in a standalone effort, a kind its spec does not allow is still asked');
+    eq([at(oddSpec, 'git push --force'), at(oddSpec, 'gh pr merge 3')], ['ask', 'ask'], 'live: unknown kinds, merge and bypass in allow: grant nothing');
+    eq([at(repo, 'git push --force'), at(repo, 'npm publish')], ['ask', 'ask'], 'live: the main checkout, no effort, has no allow: grant');
+    write(plainTree, '.aep/efforts/11-self/spec.md', specText(`merge: auto\nbypass: allowed\nallow: ${KINDS}`));
+    eq(at(plainTree, 'git push --force'), 'ask', 'live: allow: added to the spec but not committed grants nothing');
+    git(plainTree, 'checkout', '-q', '--', '.');
+    eq(at(repo, `cd "${bySpec}" && git push --force`), 'allow', 'live: after cd into an effort, its allow: is read');
+
+    // Git aliases from config are read as what they expand to.
+    git(repo, 'config', 'alias.aepm', '!gh pr merge 12');
+    git(repo, 'config', 'alias.aepp', 'push --force');
+    git(repo, 'config', 'alias.aepb', 'push origin');
+    git(repo, 'config', 'alias.aepq', 'aepr');
+    git(repo, 'config', 'alias.aepr', 'aeps');
+    git(repo, 'config', 'alias.aeps', 'aept');
+    git(repo, 'config', 'alias.aept', 'status');
+    git(repo, 'config', 'alias.aepst', 'status --short');
+    git(repo, 'config', 'alias.aepf', '!git push --force');
+    eq([at(repo, 'git aepm'), at(repo, 'git aepp'), at(repo, 'git aepb main'), at(repo, 'git aepst'), at(repo, 'git aepq')], ['ask', 'ask', 'ask', null, 'ask'],
+      'live: a config alias that merges, force-pushes or pushes the base asks; one for status does not; a chain past three is asked');
+    eq([at(partVision, 'git aepp'), at(partSpec, 'git aepp'), at(bySpec, 'git aepm'), at(partVision, 'git aepf')], ['allow', 'ask', 'ask', 'deny'],
+      'live: a force push through a config alias is allowed under allow: force-push, asked without it, and a shell alias is granted nothing');
+    const aliasLookups = [];
+    const aliasCtx = { ...ctx('feature-x'), gitAlias: (name) => { aliasLookups.push(name); return null; } };
+    for (const command of ['git status', 'git push origin feature-x', 'git commit -m x', 'git -C x log', 'git lfs pull']) decide('Bash', { command }, aliasCtx);
+    eq(aliasLookups, ['lfs'], 'git config is asked about an alias only for a subcommand git does not have');
+    const hooked = node(path.join(HOOKS, 'guard.mjs'), [], { cwd: visionTree, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push --force' }, cwd: visionTree }) });
+    eq(json(hooked.stdout)?.hookSpecificOutput?.permissionDecision, 'deny', 'the guard hook prints a deny in a vision\'s effort');
 
     const hub = path.join(TMP, 'guard-grant-hub.git');
     git(TMP, 'init', '-q', '--bare', hub);
@@ -1227,7 +1915,7 @@ section('guard', async () => {
   eq([out?.hookSpecificOutput?.hookEventName, out?.hookSpecificOutput?.permissionDecision], ['PreToolUse', 'ask'], 'hookOutput is a PreToolUse ask');
   eq(hookOutput(decide('Bash', { command: 'ls' }, ctx())), null, 'no opinion prints nothing');
   const decisions = cases.map(([command, branch]) => shell(command, branch));
-  ok(!decisions.includes('deny') && !decisions.includes('allow'), 'the guard never denies or allows');
+  ok(!decisions.includes('deny') && !decisions.includes('allow'), 'outside a vision\'s effort and with no grant, the guard only asks: it never denies or allows');
   ok(splitCommands('a && b | c; d').length === 4, 'splitCommands splits a chain');
 
   // Against a real repository: base, branch, and tags come from git.

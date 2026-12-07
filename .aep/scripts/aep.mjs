@@ -7,18 +7,20 @@
 //   node .aep/scripts/aep.mjs status [--json] [--repos <dir>]
 //   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
+//   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
 //
-// open and close print one JSON object carrying a `summary`; status prints a
-// board, or JSON with --json; check prints a report; usage is `usage.mjs`'s.
-// Every command is safe to run twice: a step already taken is reported, not
-// taken again.
+// open, close and land print one JSON object carrying a `summary`; status
+// prints a board, or JSON with --json; check prints a report; usage is
+// `usage.mjs`'s. Every command is safe to run twice: a step already taken is
+// reported, not taken again.
 //
-// git is the only program it starts, apart from the repository's own `setup:`
-// command, which it runs in a new surface because the repository asked for it.
-// It never calls a forge. Where the tracker is on, it lists the forge steps for
-// the run to take.
+// git is the program it starts, apart from the repository's own `setup:`
+// command, which it runs in a new surface because the repository asked for it,
+// and `gh`, through `forge()` alone: `land` drives a GitHub pull request, and
+// `open` asks it for the highest issue number. Elsewhere, where the tracker is
+// on, it lists the forge steps for the run to take.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -38,7 +40,7 @@ class Stop extends Error {
   }
 }
 
-function git(cwd, args, { allowFail = false, quiet = false } = {}) {
+function git(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
@@ -46,7 +48,7 @@ function git(cwd, args, { allowFail = false, quiet = false } = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
       // quiet: a network call that must never stop on a credential prompt or hang.
-      ...(quiet ? { timeout: 20000 } : {}),
+      ...(quiet ? { timeout } : {}),
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...(quiet ? { GIT_TERMINAL_PROMPT: '0' } : {}) },
     }).replace(/\s+$/, '');
   } catch (error) {
@@ -157,6 +159,30 @@ export function resolveBase(repo) {
     }
   }
   return null;
+}
+
+/**
+ * The one door to the forge: `gh`, or the Node script `AEP_GH` names, which is
+ * how the suite stands a fake forge in. It never prompts, and gives up after
+ * `timeout`. `missing` is true where no `gh` is installed.
+ */
+export function forge(cwd, args, { timeout = 60000 } = {}) {
+  const fake = process.env.AEP_GH;
+  const result = spawnSync(fake ? process.execPath : 'gh', fake ? [fake, ...args] : args, {
+    cwd,
+    encoding: 'utf8',
+    timeout,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
+  });
+  return {
+    ok: result.status === 0,
+    status: result.status,
+    stdout: String(result.stdout ?? '').trim(),
+    stderr: String(result.stderr ?? '').trim(),
+    missing: result.error?.code === 'ENOENT',
+    error: result.error ? (result.error.code ?? result.error.message) : null,
+  };
 }
 
 /** A base without its remote's prefix: `upstream/main` is `main`. */
@@ -435,22 +461,40 @@ function appendToSection(file, heading, line) {
 function effortIndex(where) {
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
+  // What merged on the remote counts, as far as the last fetch saw: the base's
+  // remote copy where git has one. No fetch here; `status` runs in a hook.
+  const copy = knownBase(where);
+  // A branch judged merged by its squash stamp alone has merged only where the
+  // base carries all it changed; commits made after the squash keep it open.
+  const late = new Set();
+  const landed = (branch, effort) => {
+    let squashed = false;
+    for (const ref of copy !== base ? [base, copy] : [base]) {
+      const how = mergedHow(where, ref, branch, effort);
+      if (how === 'squash') {
+        if (carriedBy(where, ref, branch, effort)) return true;
+        squashed = true;
+      } else if (how) return true;
+    }
+    if (squashed) late.add(branch);
+    return false;
+  };
   const index = new Map();
   const named = new Set();
   const merged = new Set();
   for (const name of refs) {
     if (name.includes('/') || !specOn(where, name, name)) continue;
-    if (mergedInto(where, base, name, name)) merged.add(name);
+    if (landed(name, name)) merged.add(name);
     else named.add(name);
   }
-  for (const name of named) index.set(name, [{ branch: name, claims: 1 }]);
+  for (const name of named) index.set(name, [{ branch: name, claims: 1, ...(late.has(name) ? { late: true } : {}) }]);
 
   for (const name of refs) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
     const claim = effortsAddedBy(where, base, name);
     for (const effort of claim) {
-      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || mergedInto(where, base, name, effort)) continue;
-      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length }]);
+      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || landed(name, effort)) continue;
+      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length, ...(late.has(name) ? { late: true } : {}) }]);
     }
   }
   return index;
@@ -474,12 +518,52 @@ function specOn(where, ref, effort) {
  * has a patch-equivalent commit on the base (a rebase).
  */
 function mergedInto(where, base, branch, effort) {
-  if (!base) return false;
-  if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return true;
-  const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
-  if (onBase && frontmatterOf(onBase).status === 'implemented') return true;
+  return mergedHow(where, base, branch, effort) !== null;
+}
+
+/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. */
+function mergedHow(where, base, branch, effort) {
+  if (!base) return null;
+  if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
-  return Boolean(cherry) && !/^\+/m.test(cherry);
+  if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
+  // Judged by the stamp alone; `carriedBy` is what shows nothing came after.
+  const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
+  return onBase && frontmatterOf(onBase).status === 'implemented' ? 'squash' : null;
+}
+
+/** The first commit on the base whose copy of the effort's spec is stamped `implemented`: its squash merge. */
+function squashCommit(where, base, effort) {
+  const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
+  const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  return commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
+}
+
+/**
+ * True where the effort's squash merge carried everything the branch changed:
+ * each file the branch changed since its merge base reads the same at its tip
+ * as at the squash commit. A squash merge is judged by its spec stamp alone, so
+ * this is what shows no commit was made on the branch after it. The squash
+ * commit, not the base's tip, so later merges touching the same files do not
+ * make a merged branch look unmerged.
+ */
+function carriedBy(where, base, branch, effort) {
+  const changed = (git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  if (changed.length === 0) return true;
+  const squash = squashCommit(where, base, effort);
+  if (!squash) return false;
+  const differs = git(where.repo, ['diff', '--name-only', '--no-renames', squash, branch], { allowFail: true });
+  if (differs === null) return false;
+  const apart = new Set(differs.split(/\r?\n/).filter(Boolean));
+  // Every open and close regenerates the index, and friction only grows, so
+  // the squash may hold either with more in it than this branch wrote.
+  const lines = (ref, file) => (showAt(where.repo, ref, file) ?? '').split(/\r?\n/).filter(Boolean);
+  return changed.every((file) => {
+    if (!apart.has(file) || file === `${where.aepRel}/index.md`) return true;
+    if (file !== `${where.aepRel}/friction.md`) return false;
+    const onBase = new Set(lines(squash, file));
+    return lines(branch, file).every((line) => onBase.has(line));
+  });
 }
 
 /** The efforts whose `spec.md` a ref's own commits add, from the merge base. */
@@ -536,17 +620,23 @@ function mergedEfforts(where, base) {
 
 /**
  * What each effort a spec builds on has become: `merged` where its `spec.md` is
- * on the base, `open` where a branch holds it, and a stop otherwise.
+ * on the base or on its remote copy, fetched, `open` where a branch holds it,
+ * and a stop otherwise. Merged is decided first, so a merged effort whose local
+ * branch is still here counts as merged. A slug naming both a merged effort and
+ * a different open one means the open one.
  */
 function dependencies(where, index, names) {
   const list = Array.isArray(names) ? names.map(String) : names ? [String(names)] : [];
   if (list.length === 0) return [];
-  const merged = mergedEfforts(where, resolveBase(where.repo));
+  const merged = [...new Set([
+    ...mergedEfforts(where, fetchedBase(where)),
+    ...mergedEfforts(where, resolveBase(where.repo)),
+  ])];
   return list.map((wanted) => {
-    const open = pickEffort([...index.keys()], wanted);
-    if (open) return { effort: open, state: 'open', branch: branchFrom(index, open) };
     const done = pickEffort(merged, wanted);
-    if (done) return { effort: done, state: 'merged', branch: null };
+    const open = pickEffort([...index.keys()], wanted);
+    if (done && (!open || open === done)) return { effort: done, state: 'merged', branch: null };
+    if (open) return { effort: open, state: 'open', branch: branchFrom(index, open) };
     throw new Stop(`${wanted} names no effort that is merged or held by a local branch. If it is open on another machine, fetch its branch first`, { unknown: wanted });
   });
 }
@@ -608,7 +698,7 @@ export function removeWorktree(main, surface) {
 /**
  * Every effort number in use, as number -> the names using it: effort
  * directories in the main checkout and this tree, local branches, open
- * efforts, and AEP's surfaces.
+ * efforts, those on the base's remote copy, and AEP's surfaces.
  */
 function numbersInUse(where, index) {
   const used = new Map();
@@ -625,6 +715,8 @@ function numbersInUse(where, index) {
   }
   localBranches(where).forEach(take);
   [...index.keys()].forEach(take);
+  // Merged where the local default branch has not caught up yet.
+  mergedEfforts(where, knownBase(where)).forEach(take);
   const dir = worktreesDir(where);
   if (fs.existsSync(dir)) fs.readdirSync(dir).forEach(take);
   return used;
@@ -632,6 +724,18 @@ function numbersInUse(where, index) {
 
 function nextNumber(used) {
   return used.size > 0 ? Math.max(...used.keys()) + 1 : 1;
+}
+
+/**
+ * The highest issue or pull request number the forge has, or null where it
+ * cannot be told within a few seconds: no tracker, no `gh`, offline. GitHub
+ * numbers issues and pull requests from one sequence, and an effort numbered
+ * inside it collides with whichever got the number first.
+ */
+function forgeHighest(where, settings) {
+  if (settings.tracker !== 'github') return null;
+  const answer = forge(where.repo, ['api', 'repos/{owner}/{repo}/issues?state=all&per_page=1&sort=created&direction=desc', '--jq', '.[0].number'], { timeout: 8000 });
+  return answer.ok && /^\d+$/.test(answer.stdout) ? Number(answer.stdout) : null;
 }
 
 /**
@@ -752,7 +856,13 @@ function open(root, args) {
   else if (/^\d+-/.test(wanted)) number = Number(wanted.split('-')[0]);
   else if (resume.length > 1) {
     throw new Stop(`earlier runs of open left ${resume.join(' and ')}, none committed. Remove all but one, or pass --number`, { half_made: resume });
-  } else number = resume.length === 1 ? Number(resume[0].split('-')[0]) : nextNumber(used);
+  } else if (resume.length === 1) number = Number(resume[0].split('-')[0]);
+  else {
+    // Past every number in use here, and past the forge's, where it answers.
+    const highest = forgeHighest(where, settings);
+    number = Math.max(nextNumber(used), highest === null ? 0 : highest + 1);
+    while (used.has(number)) number += 1;
+  }
   if (!Number.isInteger(number) || number < 1) throw new Stop('--number must be a positive integer');
   const effort = `${number}-${slug}`;
   const resuming = resume.includes(effort);
@@ -921,7 +1031,7 @@ function commitRecords(surface, where, message) {
  * one, fetched first. Offline, the fetch fails quietly and the last fetched
  * copy is the answer.
  */
-function behindBase(where, index, fields, surface) {
+function behindBase(where, index, fields, tip) {
   let ref = null;
   try {
     ref = dependencies(where, index, fields['builds-on'] ?? []).find((need) => need.state === 'open')?.branch ?? null;
@@ -933,32 +1043,54 @@ function behindBase(where, index, fields, surface) {
     if (!ref) return null;
   }
   if (git(where.repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { allowFail: true }) === null) return null;
-  const head = git(surface, ['rev-parse', 'HEAD']);
-  return git(where.repo, ['merge-base', '--is-ancestor', ref, head], { allowFail: true }) === null ? ref : null;
+  return git(where.repo, ['merge-base', '--is-ancestor', ref, tip], { allowFail: true }) === null ? ref : null;
 }
 
 /**
- * The default branch at its remote copy where it has one, fetched first, else
- * the local branch; null where no base resolves. The remote copy is the
+ * The default branch's remote copy, named and not fetched, or null: the
  * branch's upstream, else the same branch on the primary remote, so a clone
- * whose default branch tracks nothing, whatever its remote is called, still sees what
- * merged. Offline, the fetch fails quietly and the last fetched copy is the
- * answer.
+ * whose default branch tracks nothing, whatever its remote is called, still
+ * sees what merged.
  */
-function fetchedBase(where) {
+function remoteCopyOf(where) {
   const base = resolveBase(where.repo);
   if (!base) return null;
-  let remote = baseName(base, where.repo) !== base ? base
-    : git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
-  if (!remote) {
-    const name = primaryRemote(where.repo);
-    if (name) remote = `${name}/${baseName(base, where.repo)}`;
-  }
+  if (baseName(base, where.repo) !== base) return base;
+  const upstream = git(where.repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${base}@{upstream}`], { allowFail: true });
+  if (upstream) return upstream;
+  const name = primaryRemote(where.repo);
+  return name ? `${name}/${base}` : null;
+}
+
+function remoteRefExists(where, remote) {
+  return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
+}
+
+/** The base as the last fetch saw it: its remote copy where git has one, else the local base. */
+function knownBase(where) {
+  const remote = remoteCopyOf(where);
+  return remote && remoteRefExists(where, remote) ? remote : resolveBase(where.repo);
+}
+
+const fetched = new Map();
+
+/**
+ * The default branch at its remote copy where it has one, fetched first, else
+ * the local branch; null where no base resolves. Fetched once per run unless
+ * `again`, which a step that changed the remote asks for. Offline, the fetch
+ * fails quietly and the last fetched copy is the answer.
+ */
+function fetchedBase(where, { again = false } = {}) {
+  if (!again && fetched.has(where.repo)) return fetched.get(where.repo);
+  const base = resolveBase(where.repo);
+  if (!base) return null;
+  let remote = remoteCopyOf(where);
   if (remote) {
     const slash = remote.indexOf('/');
-    git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true });
-    if (git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) === null) remote = null;
+    git(where.repo, ['fetch', '--quiet', remote.slice(0, slash), remote.slice(slash + 1)], { allowFail: true, quiet: true, timeout: 60000 });
+    if (!remoteRefExists(where, remote)) remote = null;
   }
+  fetched.set(where.repo, remote || base);
   return remote || base;
 }
 
@@ -995,6 +1127,12 @@ function tidyMerged(where, wanted) {
   const deleted = [];
   const kept = [];
   for (const branch of leftovers) {
+    // Judged merged by its spec stamp alone, a branch with commits made after
+    // the squash would lose them to the delete.
+    if (mergedHow(where, upstream, branch, effort) === 'squash' && !carriedBy(where, upstream, branch, effort)) {
+      kept.push({ branch, reason: `it has changes the base does not carry: merge them in another effort, or delete ${branch} by hand` });
+      continue;
+    }
     const holder = trees.find((tree) => tree.branch === branch);
     if (holder) {
       const dirty = fs.existsSync(holder.path) ? dirtyPaths(holder.path) : [];
@@ -1008,7 +1146,12 @@ function tidyMerged(where, wanted) {
           continue;
         }
       } else {
-        if (inside(process.cwd(), holder.path)) process.chdir(where.main);
+        // The shell that ran this stands in that worktree. Removing it breaks the
+        // shell (EPERM on Windows), so it waits for a close from elsewhere.
+        if (inside(process.cwd(), holder.path)) {
+          kept.push({ branch, surface: holder.path, reason: `this command runs inside it: run aep close ${wanted} from the main checkout to remove it` });
+          continue;
+        }
         const result = removeWorktree(where.main, holder.path);
         if (!result.removed) {
           kept.push({ branch, surface: holder.path, reason: 'its worktree could not be fully removed (a shell may be standing in it)' });
@@ -1038,7 +1181,11 @@ function tidyMerged(where, wanted) {
   };
 }
 
-function close(root, args) {
+/**
+ * `keep` leaves the worktree in place, as `land` does until the merge. A close
+ * run from inside the surface keeps it too: the shell that ran it stands there.
+ */
+function close(root, args, { keep = false } = {}) {
   const where = locate(root);
   const settings = readSettings(root);
   const [wanted] = args.positional;
@@ -1106,7 +1253,7 @@ function close(root, args) {
   // Ready for review means mergeable as it stands: the branch already carries
   // the newest commit of what its pull request merges into.
   if (!stopReason) {
-    const behind = behindBase(where, index, spec.fields, surface);
+    const behind = behindBase(where, index, spec.fields, git(surface, ['rev-parse', 'HEAD']));
     if (behind) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/conflicts, run the checks again, commit, then close`, { behind });
     }
@@ -1129,14 +1276,13 @@ function close(root, args) {
 
   const outcome = { effort, branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
   if (stopReason) outcome.reason = stopReason;
-  if (adopted) {
+  // A shell standing in the surface holds it open on Windows, and removing the
+  // directory under it leaves that shell nowhere, so a close from inside keeps it.
+  const standing = inside(process.cwd(), surface);
+  if (adopted || keep || standing) {
     outcome.removed = false;
     outcome.surface = surface;
   } else {
-    // A shell standing in the surface holds it open on Windows, and git refuses
-    // to remove the worktree it runs in, so the removal runs from the main
-    // checkout whichever side the command came from.
-    if (inside(process.cwd(), surface)) process.chdir(where.main);
     const result = removeWorktree(where.main, surface);
     outcome.removed = result.removed;
     if (!result.removed) {
@@ -1149,9 +1295,325 @@ function close(root, args) {
     : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md`, 'mark the pull request ready for review'];
   const verb = stopReason ? 'stopped' : 'closed';
   if (adopted) outcome.summary = `${verb} ${effort} on ${branch}; the runtime's worktree at ${surface} is left as the runtime made it`;
+  else if (keep) outcome.summary = `${verb} ${effort} on ${branch}; its worktree is kept until it merges`;
+  else if (standing) outcome.summary = `${verb} ${effort} on ${branch}; the worktree at ${surface} is kept because this command runs inside it: aep close ${effort} from the main checkout removes it, now or as the tidy after the merge`;
   else if (outcome.removed) outcome.summary = `${verb} ${effort}; worktree removed, branch ${branch} kept`;
   else outcome.summary = `${verb} ${effort}, branch ${branch} kept; ${surface} could not be fully removed (a shell may be standing in it): run close again from the main checkout`;
   return outcome;
+}
+
+// --- land --------------------------------------------------------------------------------
+
+const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus';
+const WAIT_FOR_CHECKS = 'wait for the checks (T3: watch_pull_request and end the turn; elsewhere gh pr checks --watch), then land again';
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function lastLines(text) {
+  return String(text ?? '').trim().split(/\r?\n/).slice(-3).join(' ');
+}
+
+/** A vision's name as `vision:` may give it: a bare slug, nothing that walks a path. */
+export const VISION_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
+/** An effort spec anywhere in a tree, the set the guard counts for a grant. */
+const EFFORT_SPEC = /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/;
+
+/**
+ * What one effort spec grants: `merge: auto` and `bypass: allowed`, in the spec
+ * itself or in the vision file it names, read on disk in the main checkout.
+ * Each answer names where it came from, or is null.
+ */
+function grantsFor(where, fields) {
+  const grant = { merge: fields.merge === 'auto' ? 'spec' : null, bypass: fields.bypass === 'allowed' ? 'spec' : null };
+  const vision = typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
+  const file = vision ? path.join(aepIn(where.main, where), 'visions', `${vision}.md`) : null;
+  if (file && fs.existsSync(file)) {
+    let own = {};
+    try {
+      own = readArtifact(file).fields;
+    } catch {
+      own = {};
+    }
+    if (!grant.merge && own.merge === 'auto') grant.merge = `vision ${vision}`;
+    if (!grant.bypass && own.bypass === 'allowed') grant.bypass = `vision ${vision}`;
+  }
+  return grant;
+}
+
+/**
+ * The grants a pull request carries, read at its own commits as the guard reads
+ * them: the effort specs it changes between its base and its pinned head. A
+ * spec it modifies or deletes (a rename is both) grants nothing; it must add
+ * at least one; and every spec it adds must grant, each through its own fields
+ * or its vision's. `{ merge, bypass, reason }`: the sources, or null with why.
+ */
+function pullRequestGrants(where, remote, baseOid, headOid) {
+  const none = (reason) => ({ merge: null, bypass: null, reason });
+  const known = (oid) => typeof oid === 'string' && /^[0-9a-f]{7,64}$/i.test(oid)
+    && git(where.repo, ['cat-file', '-e', `${oid}^{commit}`], { allowFail: true }) !== null;
+  for (const oid of [baseOid, headOid]) {
+    if (!known(oid) && remote && typeof oid === 'string' && /^[0-9a-f]{7,64}$/i.test(oid)) {
+      git(where.repo, ['fetch', '--quiet', remote, oid], { allowFail: true, quiet: true, timeout: 60000 });
+    }
+    if (!known(oid)) return none(`the pull request's commit ${String(oid).slice(0, 7)} is not in this clone, so its grant cannot be read`);
+  }
+  // Every effort spec the pull request touches, at any depth, as the guard counts them.
+  const out = git(where.repo, ['diff', '--name-status', '-z', '--no-renames', `${baseOid}...${headOid}`], { allowFail: true });
+  if (out === null) return none('git could not compare the base and head of the pull request');
+  const parts = out.split('\0').filter(Boolean);
+  const added = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [status, file] = [parts[i], parts[i + 1]];
+    if (!EFFORT_SPEC.test(file)) continue;
+    if (status !== 'A') return none(`it ${status === 'D' ? 'deletes' : 'changes'} the effort spec ${file}, so no spec in it grants`);
+    added.push(file);
+  }
+  if (added.length === 0) return none('it adds no effort spec, so nothing in it grants');
+  const sources = { merge: new Set(), bypass: new Set() };
+  const missing = { merge: [], bypass: [] };
+  for (const file of added) {
+    const grant = grantsFor(where, frontmatterOf(showAt(where.repo, headOid, file)));
+    for (const kind of ['merge', 'bypass']) {
+      if (grant[kind]) sources[kind].add(grant[kind]);
+      else missing[kind].push(file);
+    }
+  }
+  const answer = (kind) => (missing[kind].length === 0 ? [...sources[kind]].sort().join(', ') : null);
+  const reason = missing.merge.length
+    ? `${missing.merge.join(', ')} grants no merge: auto, nor does a vision it names`
+    : missing.bypass.length ? `${missing.bypass.join(', ')} says no bypass: allowed, nor does a vision it names` : null;
+  return { merge: answer('merge'), bypass: answer('bypass'), reason };
+}
+
+/** The pull request a branch or number names: `{ pr }`, `{ none }`, or `{ error }`. */
+function pullRequest(where, which) {
+  const answer = forge(where.repo, ['pr', 'view', String(which), '--json', PR_FIELDS]);
+  const pr = answer.ok ? parseJson(answer.stdout) : null;
+  if (pr && typeof pr === 'object') return { pr };
+  if (answer.missing) return { error: 'gh is not installed. Install it and sign in (gh auth login), or land by hand' };
+  if (/no (open )?pull requests? found/i.test(`${answer.stderr} ${answer.stdout}`)) return { none: true };
+  return { error: `gh pr view ${which} failed: ${lastLines(answer.stderr || answer.stdout || answer.error)}` };
+}
+
+/** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
+function requiredChecks(where, number) {
+  // gh exits 8 while checks are pending and 1 when one failed, printing the JSON either way.
+  const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket']);
+  const list = parseJson(answer.stdout);
+  if (Array.isArray(list)) return { list };
+  if (/no (required )?checks reported/i.test(`${answer.stderr} ${answer.stdout}`)) return { list: [] };
+  return { error: `gh pr checks ${number} failed: ${lastLines(answer.stderr || answer.stdout || answer.error)}` };
+}
+
+/**
+ * Merges what the branch lacks into it, in its surface, where it is behind;
+ * null where it is not. A conflict is undone, never left half-merged.
+ */
+function bringUpToDate(where, index, effort, branch, fields, surfaceOf) {
+  const behind = behindBase(where, index, fields, branch);
+  if (!behind) return null;
+  const surface = surfaceOf();
+  try {
+    git(surface, ['merge', '--quiet', '--no-edit', behind]);
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    const merging = git(surface, ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'], { allowFail: true }) !== null;
+    if (!merging) throw new Stop(`merging ${behind} into ${branch} failed: ${error.message}. Clear what git names, then land again`, { behind });
+    const conflicts = (git(surface, ['diff', '--name-only', '--diff-filter=U'], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+    git(surface, ['merge', '--abort'], { allowFail: true });
+    return {
+      effort, state: 'conflicts', branch, behind, conflicts, surface,
+      summary: `${branch} is behind ${behind}, and merging it in conflicts${conflicts.length ? ` in ${conflicts.join(', ')}` : ''}; the merge was undone`,
+      next: `merge ${behind} in (git merge ${behind}), resolve per ${where.aepRel}/skills/effort/conflicts.md, commit, land again`,
+    };
+  }
+  return {
+    effort, state: 'updated', branch, behind, surface, head: git(surface, ['rev-parse', 'HEAD']),
+    summary: `merged ${behind} into ${branch}`,
+    next: 'run the effort\'s checks again, then land again',
+  };
+}
+
+/** Pushes a branch to the primary remote: no force, no upstream change. The remote, or null where there is none. */
+function pushBranch(where, branch) {
+  const remote = primaryRemote(where.repo);
+  if (!remote) return null;
+  git(where.repo, ['push', '--quiet', remote, `refs/heads/${branch}:refs/heads/${branch}`], { quiet: true, timeout: 120000 });
+  return remote;
+}
+
+/** A tidy's outcome as land reports it, saying how to finish a removal this run could not make. */
+function mergedOutcome(tidied, extra = {}) {
+  const here = tidied.kept.find((item) => item.surface && inside(process.cwd(), item.surface));
+  return {
+    ...tidied, state: 'merged', ...extra,
+    ...(here ? { next: `run aep close ${tidied.effort} from the main checkout: it removes ${here.surface}` } : {}),
+  };
+}
+
+/**
+ * Takes an effort from branch to merged, one step per run, stopping at the
+ * first step not done: merged already (tidy), behind its base (merge it in),
+ * not closed (close), push, the pull request (ready), the grant, mergeability,
+ * the required checks, a bypass's record, and the merge with the head pinned.
+ */
+function land(root, args) {
+  const where = locate(root);
+  const settings = readSettings(root);
+  const [wanted] = args.positional;
+  if (!wanted) throw new Stop('usage: aep land <effort> [--bypass <why>]');
+  const why = typeof args.flags.bypass === 'string' ? args.flags.bypass.trim() : null;
+  if (args.flags.bypass !== undefined && !why) throw new Stop('--bypass needs a reason');
+
+  // Merged already: what is left of it locally goes.
+  const upstream = fetchedBase(where);
+  const tidied = tidyMerged(where, wanted);
+  if (tidied) return mergedOutcome(tidied);
+  const index = effortIndex(where);
+  const effort = pickEffort([...index.keys()], wanted);
+  if (!effort) {
+    const done = pickEffort(mergedEfforts(where, upstream), wanted);
+    if (done) return { effort: done, state: 'merged', branch: null, summary: `${done} has merged into ${upstream}; nothing is left to tidy` };
+    throw new Stop(`no branch holds an effort named ${wanted}`);
+  }
+  const branch = branchFrom(index, effort);
+  let holder = holderOf(where, branch);
+  if (holder && same(holder.path, where.main)) throw heldByMain(where, effort, branch);
+  const surfaceOf = () => {
+    if (!holder) holder = { path: reenter(where, settings, effort, branch).surface };
+    return holder.path;
+  };
+  const specRel = `${where.aepRel}/efforts/${effort}/spec.md`;
+  const committed = () => frontmatterOf(showAt(where.repo, branch, specRel));
+  const out = (state, fields) => ({ effort, state, branch, ...fields });
+  const stopped = (reason, next, fields = {}) => out('stopped', { ...fields, stop: reason, summary: `stopped: ${reason}`, next });
+
+  // Up to date with its base: merged in here, and checked again before landing.
+  const updated = bringUpToDate(where, index, effort, branch, committed(), surfaceOf);
+  if (updated) return updated;
+
+  // Closed: close refuses unticked checks and dirt, and commits the stamp.
+  let closed = null;
+  if (committed().status !== 'implemented') {
+    surfaceOf();
+    const result = close(root, { positional: [effort], flags: {} }, { keep: true });
+    closed = { commit: result.commit ?? null, checks: result.checks ?? null };
+  }
+
+  // With no tracker nothing leaves the clone: pushing is the human's too.
+  if (settings.tracker === 'none') {
+    return out('ready', { ...(closed ? { closed } : {}), summary: `${effort} is closed on ${branch}; with tracker: none nothing is pushed, and the human merges the branch`, next: `report that ${branch} is ready for the human to merge` });
+  }
+
+  let remote;
+  try {
+    remote = pushBranch(where, branch);
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    return stopped(`pushing ${branch} was refused: ${error.message}`, 'fetch the remote branch, merge it in, run the checks again, then land again', { closed });
+  }
+
+  if (settings.tracker !== 'github') {
+    return stopped(`land drives GitHub pull requests only, and the tracker is ${settings.tracker}`, `land by hand: the steps without aep land in ${where.aepRel}/skills/effort/landing.md`, { closed, remote });
+  }
+  const view = pullRequest(where, branch);
+  if (view.error) return stopped(view.error, 'fix what gh names, then land again', { closed });
+  if (view.none) return stopped(`no pull request is open for ${branch}`, `open the pull request first, from ${where.aepRel}/templates/pull-request.template.md, then land again`, { closed });
+  const pr = view.pr;
+  const about = (fields = {}) => ({ pr: pr.number, url: pr.url, head: pr.headRefOid, ...(closed ? { closed } : {}), ...fields });
+  if (pr.state === 'MERGED') {
+    fetchedBase(where, { again: true });
+    const after = tidyMerged(where, effort);
+    return after ? mergedOutcome(after, about()) : out('merged', about({ summary: `pull request #${pr.number} has merged; the fetched base does not show it yet: land again to tidy` }));
+  }
+  if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
+  if (pr.isDraft) {
+    const ready = forge(where.repo, ['pr', 'ready', String(pr.number)]);
+    if (!ready.ok) return stopped(`gh pr ready ${pr.number} failed: ${lastLines(ready.stderr || ready.stdout || ready.error)}`, 'fix what gh names, then land again', about());
+    pr.isDraft = false;
+  }
+
+  // What was pushed is what the forge must be judging.
+  let tip = git(where.repo, ['rev-parse', branch]);
+  if (remote && pr.headRefOid !== tip) {
+    return out('waiting', about({ summary: `the forge still shows ${String(pr.headRefOid).slice(0, 7)} as the head of #${pr.number}, not the pushed ${tip.slice(0, 7)}`, next: 'land again in a moment' }));
+  }
+
+  // The grant is read as the guard reads it: from the specs this pull request adds.
+  let grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
+  if (!grant.merge) {
+    return out('ready', about({ grant, summary: `pull request #${pr.number} is ready for the human to merge: ${grant.reason}`, next: 'report it ready; the human merges' }));
+  }
+  if (why && !grant.bypass) {
+    return stopped(`--bypass is not granted: ${grant.reason}`, 'land without --bypass, or record the need under # Needs you and ask the human', about({ grant }));
+  }
+
+  // Not mergeable as it stands: the base moved on, or the forge sees a conflict.
+  if (['BEHIND', 'DIRTY'].includes(pr.mergeStateStatus) || pr.mergeable === 'CONFLICTING') {
+    fetchedBase(where, { again: true });
+    const again = bringUpToDate(where, index, effort, branch, committed(), surfaceOf);
+    if (again) return { ...again, pr: pr.number, url: pr.url };
+    return stopped(`the forge says #${pr.number} is ${pr.mergeStateStatus}${pr.mergeable === 'CONFLICTING' ? ' and conflicting' : ''}, and ${branch} already carries ${upstream} as git sees it`, 'check the pull request\'s base branch, then land again', about({ grant }));
+  }
+
+  const read = requiredChecks(where, pr.number);
+  if (read.error) return stopped(read.error, 'fix what gh names, then land again', about({ grant }));
+  const named = (buckets) => read.list.filter((check) => buckets.includes(check.bucket)).map((check) => check.name);
+  const checks = { required: read.list.length, pending: named(['pending']), failing: named(['fail', 'cancel']) };
+  if (!why && checks.pending.length > 0) {
+    return out('waiting', about({ grant, checks, summary: `#${pr.number} waits on ${checks.pending.length} required check${checks.pending.length > 1 ? 's' : ''}: ${checks.pending.join(', ')}`, next: WAIT_FOR_CHECKS }));
+  }
+  if (!why && checks.failing.length > 0) {
+    return out('failing', about({ grant, checks, summary: `#${pr.number} has failing required checks: ${checks.failing.join(', ')}`, next: 'fix, push, land again; or land --bypass "<why>" where bypass: allowed' }));
+  }
+
+  // A bypass is recorded in the spec before it is used, and the record lands with it.
+  if (why) {
+    const tree = surfaceOf();
+    appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', `- Merged past the repository's rules: ${why}`);
+    // Only the spec goes in, whatever else is staged in the surface.
+    if (git(tree, ['diff', '--name-only', 'HEAD', '--', specRel])) {
+      git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): bypass`, '--', specRel]);
+      try {
+        pushBranch(where, branch);
+      } catch (error) {
+        if (!(error instanceof Stop)) throw error;
+        return stopped(`pushing the bypass record was refused: ${error.message}`, 'fetch the remote branch, merge it in, then land again', about({ grant }));
+      }
+    }
+    tip = git(where.repo, ['rev-parse', branch]);
+    const seen = pullRequest(where, pr.number).pr?.headRefOid;
+    if (remote && seen !== tip) {
+      return out('waiting', about({ grant, checks, head: tip, summary: `recorded the bypass; the forge has not seen ${tip.slice(0, 7)} yet`, next: `land again with --bypass "${why}"` }));
+    }
+    grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
+    if (!grant.merge || !grant.bypass) return stopped(`after the bypass record, the grant no longer holds: ${grant.reason}`, 'report it ready; the human merges', about({ grant, head: tip }));
+  }
+
+  const merge = forge(where.repo, ['pr', 'merge', String(pr.number), '--squash', '--match-head-commit', tip, ...(why ? ['--admin'] : [])], { timeout: 120000 });
+  if (!merge.ok) {
+    return stopped(`gh pr merge ${pr.number} failed: ${lastLines(merge.stderr || merge.stdout || merge.error)}`, 'if a rule wants what only a person gives, report it ready; otherwise fix what it names and land again', about({ grant, checks, head: tip }));
+  }
+  const after = pullRequest(where, pr.number).pr;
+  if (after?.state !== 'MERGED') {
+    return out('waiting', about({ grant, checks, head: tip, summary: `asked the forge to merge #${pr.number}, and it has not merged yet (a merge queue, or a rule it waits on)`, next: 'land again once it merges' }));
+  }
+  // The forge may already have deleted the branch; where not, it goes, best effort.
+  if (remote && git(where.repo, ['ls-remote', '--heads', remote, branch], { allowFail: true, quiet: true })) {
+    git(where.repo, ['push', '--quiet', remote, '--delete', branch], { allowFail: true, quiet: true });
+  }
+  fetchedBase(where, { again: true });
+  const tidy = tidyMerged(where, effort);
+  const fields = about({ grant, checks, head: tip, bypass: why ?? undefined });
+  if (!tidy) return out('merged', { ...fields, summary: `merged #${pr.number}; the fetched base does not show it yet: land again to tidy` });
+  return mergedOutcome(tidy, { ...fields, already: false, summary: `merged #${pr.number}${why ? ' past the repository\'s rules' : ''}; ${tidy.summary}` });
 }
 
 // --- status ------------------------------------------------------------------------------
@@ -1214,7 +1676,9 @@ export function boardFor(repoDir) {
     const fields = frontmatterOf(text);
     const checks = checksOf(bodyOf(text));
     const waiting = needsYou(bodyOf(text));
-    if (fields.status === 'implemented') waiting.push('ready to merge');
+    if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
+      waiting.push('has changes the base does not carry since its squash merge');
+    } else if (fields.status === 'implemented') waiting.push('ready to merge');
     efforts.push({
       effort,
       branch,
@@ -1228,7 +1692,35 @@ export function boardFor(repoDir) {
       waiting,
     });
   }
-  return { repo: where.main, version, visions: visionsOf(aepIn(where.main, where)), efforts };
+  const visions = visionsOf(aepIn(where.main, where));
+  if (visions.length > 0) {
+    const merged = mergedByVision(where);
+    for (const vision of visions) {
+      vision.merged = merged.get(vision.slug) ?? [];
+      vision.open = efforts.filter((effort) => effort.vision === vision.slug).map((effort) => effort.effort);
+    }
+  }
+  return { repo: where.main, version, visions, efforts };
+}
+
+/**
+ * The merged efforts of each vision, as slug -> efforts: the specs on the base,
+ * at its remote copy as last fetched, whose `vision:` names it. One `git grep`
+ * over the base tree, so a vision derives its progress without a read per spec.
+ */
+function mergedByVision(where) {
+  const ref = knownBase(where);
+  const byVision = new Map();
+  if (!ref) return byVision;
+  const out = git(where.repo, ['grep', '-I', '-E', '^vision:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true }) ?? '';
+  for (const line of out.split(/\r?\n/)) {
+    const match = /\/efforts\/([^/:]+)\/spec\.md:vision:\s*["']?([^"'\s#]+)/.exec(line);
+    if (!match || !VISION_SLUG.test(match[2])) continue;
+    if (!byVision.has(match[2])) byVision.set(match[2], []);
+    byVision.get(match[2]).push(match[1]);
+  }
+  for (const list of byVision.values()) list.sort();
+  return byVision;
 }
 
 function renderBoard(boards) {
@@ -1237,7 +1729,12 @@ function renderBoard(boards) {
   for (const board of boards) {
     out.push(`${board.repo}${board.version ? `  (AEP ${board.version})` : ''}`);
     if (board.error) out.push(`  could not read: ${board.error}`);
-    for (const vision of board.visions ?? []) out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'})`);
+    for (const vision of board.visions ?? []) {
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'})`);
+      const merged = vision.merged ?? [];
+      const open = vision.open ?? [];
+      if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
+    }
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
@@ -1336,7 +1833,7 @@ export function parseArgs(argv) {
   return { positional, flags };
 }
 
-const COMMANDS = { status, open, close, check };
+const COMMANDS = { status, open, close: (root, args) => close(root, args), land, check };
 
 /**
  * The `.aep/` of the worktree the command runs in, from any directory inside
@@ -1389,6 +1886,8 @@ const USAGE = [
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
   '                                                        once merged, delete its branch too',
+  '  land <effort> [--bypass <why>]                        up to date, closed, pushed, ready, checks read,',
+  '                                                        merged under a grant, tidied: one step per run',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

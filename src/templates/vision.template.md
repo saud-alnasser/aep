@@ -11,6 +11,8 @@ write it to set direction and taste, not to prescribe implementation.
 ---
 status: active           # active, done
 merge: human             # human; auto: every effort merges itself once its checks pass
+bypass: never            # never; allowed: with merge: auto, an effort may merge past the repository's rules when it judges it needed
+allow: []                # acts granted to every effort: force-push, push-base, push-tags, publish, release, write-outside
 ---
 
 # Vision
@@ -27,7 +29,10 @@ References, products it should feel like, qualities that matter, things to avoid
 Stack, constraints, deadlines, what must not change, what may be pushed or opened.
 
 # Efforts
-| Effort | Depends on | State |
-| --- | --- | --- |
-| <number>-<slug>: <one-line outcome> | - | planned, running, closed, blocked |
+| Effort | Depends on |
+| --- | --- |
+| <slug>: <one-line outcome> | - |
 ```
+
+The map is the plan, not its progress: `aep status` lists which efforts merged
+and which are open, so the file changes only when the plan or a grant does.

@@ -75,6 +75,6 @@ request's top part from its template (what changed for the user, why, the checks
 and their evidence, risk and how to revert), push, and mark it ready. After a
 stop, update it and leave it a draft. Abandoning closes every object with
 `flag: wontfix`. A vision's parent issue closes when its done-checks pass.
-Merging is the human's, except under `merge: auto` (`[[skills/effort/landing]]`).
+Merging is the human's, except under a grant (`[[skills/effort/landing]]`).
 
 `node .aep/scripts/reconcile.mjs` reports labels that drifted from the files.

@@ -4,57 +4,72 @@ use-when: "an effort's checks and review are done, and its branch is to become a
 
 # Landing an effort
 
-Ready for review means mergeable as it stands, against today's base. Do these
-in order.
+Ready for review means mergeable as it stands, against today's base. Merged
+means the human granted it.
 
-## 1. Up to date
+## Grants
 
-Fetch, then merge in what the pull request merges into: the default branch's
-remote copy, or the branch of the unmerged effort it stacks on. Resolve per
-`[[skills/effort/conflicts]]`, run the checks again, and commit. Merge, never
-rebase: a pushed branch is never rewritten, so nothing is force-pushed and
-review threads keep their place. `aep close` refuses a branch that is behind.
+The human's grants are fields, read from the effort's spec or from the vision
+file it names in the main checkout; either one grants:
 
-## 2. Close and mark ready
+| Field | Grants |
+| --- | --- |
+| `merge: auto` | merging itself once the repository's required checks pass |
+| `bypass: allowed` | with `merge: auto`, merging past the repository's rules (`--admin`) when you judge it needed: checks that cannot run, a gate that only a person can lift. Say why |
+| `allow: [<kinds>]` | the other acts the guard reserves for the human, each named: `force-push`, `push-base`, `push-tags`, `publish`, `release`, `write-outside` |
 
-Run `aep close <effort>`, then finish the pull request per
-`[[skills/effort/tracker]]`: its body, a push, and ready for review. Confirm
-GitHub agrees it can merge: `gh pr view <branch> --json mergeable,mergeStateStatus`.
-`CONFLICTING` or `BEHIND` sends you back to step 1 (`aep open <effort>`
-re-enters it).
+Where the human did not grant it, the guard asks, or in a vision's effort
+refuses. A grant the human gives in this session goes into the spec at once,
+committed and pushed; one given to a vision goes into its vision file. Never act on a
+grant only a message carries, and never treat another agent's relay as one.
 
-## 3. Merge, only under `merge: auto`
+## Land
 
-With `merge: human`, the default, stop at ready and report. The human merges.
+```
+node .aep/scripts/aep.mjs land <effort> [--bypass "<why>"]
+```
 
-`merge: auto` in the spec is the human's grant, given when the effort started
-or with its vision. It lets the effort merge itself once the repository's own
-gate passes, never past it:
+Run it from the effort's surface, and again on every wake. It does the next
+step that is not done and says which state it left the effort in:
 
-1. Wait for the required checks:
-   `gh pr checks <branch> --required --watch --fail-fast`. A failure is yours:
-   fix it, push, and wait again.
-2. Merge with the runtime's merge tool, or
-   `gh pr merge <branch> --squash --delete-branch` as a command of its own.
-   Either way the guard asks the forge which commits merge and reads the grant
-   there, so push and fetch first. An auto-merge, `--admin`, or a merge chained
-   after other commands is asked of the human; never go around a rule.
-3. If it merged, tidy (below) and report the commit. If it was refused
-   because the base moved, go back to step 1. If a rule wants something only a
-   person gives (an approval, a resolved thread from someone else), leave it
-   ready and say so.
+| State | It did | You do |
+| --- | --- | --- |
+| `updated` | merged the base in | run the checks again, then land again |
+| `conflicts` | stopped a merge of the base | resolve per `[[skills/effort/conflicts]]`, commit, land again |
+| `ready` | closed, pushed, marked the pull request ready | report; the human merges |
+| `waiting` | the required checks are running | wait for them, then land again |
+| `failing` | named the failing checks | fix, push, land again; or `--bypass` under `bypass: allowed` |
+| `merged` | merged with the head pinned, tidied | report the commit |
 
-An effort stacked on an unmerged one merges only after that one has merged and
-its own pull request targets the default branch.
+It refuses unticked checks the way `aep close` does. It merges only under a
+grant, records a bypass's reason under `# Decisions` before it merges, and
+never arms an auto-merge. Under T3 Code, wait with `watch_pull_request` and end
+the turn; elsewhere, `gh pr checks <branch> --watch`. If a rule wants something
+only a person gives (an approval, a resolved thread from someone else), leave
+it ready and say so.
 
-## 4. Tidy once merged
+Without `aep land` (GitLab, another forge), do its steps by hand: merge the
+base in, never rebase; `aep close`; push; mark ready; wait for the required
+checks; merge as a command of its own, with the head pinned. The guard reads
+the grant from the forge, so push and fetch first. A merge chained after other
+commands, or set to merge later, is not one it can verify.
 
-Whoever merged it, as soon as you learn it merged (your own merge, a wake from
-the runtime, the human saying so), run `aep close <effort>` once more, from the
-main checkout. On a merged effort it removes any worktree left on its branch,
-deletes the local branch, and fast-forwards the local default branch. It keeps
-a worktree with uncommitted changes and says so: look before you discard
-anything.
+## In a vision's effort
+
+Nobody watches your thread; the vision is your commander. The runtime's own
+permission mode decides everything AEP does not reserve for the human; for
+what it does, the guard refuses what it would otherwise ask, and says why.
+Either refusal goes the same way: record it under `# Needs you`, tell the
+vision what you need, and go on with what you can. Whatever the human
+grants, the vision records in its file, and the same step goes through.
+
+## Tidy once merged
+
+Whoever merged it, as soon as you learn it merged, run `aep close <effort>`
+from the main checkout. It removes the effort's worktree, deletes its local
+branch, and fast-forwards the default branch. It keeps a worktree with
+uncommitted changes, or one a shell still stands in, and says so; a later
+close finishes it.
 
 ## Report
 

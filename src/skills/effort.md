@@ -98,16 +98,17 @@ a fix was not trivial.
 
 Write `# Decisions`: the significant choices you made, one line of why each.
 Then land it per `[[skills/effort/landing]]`: up to date with its base, closed,
-ready for review with nothing in the way of a merge, and merged only where the
-spec says `merge: auto`.
+ready for review, and merged only under the human's grant:
 
 ```
-node .aep/scripts/aep.mjs close <effort> [--friction "<what got in the way>"]
+node .aep/scripts/aep.mjs land <effort>
 ```
 
-It refuses unticked checks and a branch behind its base; with something
-genuinely blocked, close with `--stop "<what is open>"`. It keeps the branch
-until the effort merges; run it again then, and it deletes the branch.
+It closes the effort first, refusing unticked checks the way `close` does. With
+something genuinely blocked, close with
+`aep close <effort> --stop "<what is open>"` instead; add
+`--friction "<what got in the way>"` to either. The branch stays until the
+effort merges.
 
 ## Report
 
@@ -115,7 +116,8 @@ End with: what changed and why it matters, the evidence, your significant
 decisions, what needs the human, and the branch or pull request. Plain and
 short.
 Where the message that started you names a thread or session to report to,
-sending the report there is your last action, whatever the outcome.
+sending the report there is your last action, whatever the outcome. Under a
+grant, report once `land` has closed the effort, and again once it merged.
 
 ## Resuming
 
