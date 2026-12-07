@@ -545,6 +545,7 @@ section('launch', () => {
   ok(/aep\.mjs land <effort>/.test(read(path.join(SRC, 'skills', 'effort.md'))), 'effort.md closes through aep land');
   for (const name of ['spec', 'vision']) {
     ok(/^bypass: never\b/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md carries bypass:`);
+    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
   }
   ok(!/\| State \|/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template keeps no progress column');
 });
@@ -900,7 +901,12 @@ section('merged', () => {
   write(r.out.surface, 'rebased.txt', 'two\n');
   git(r.out.surface, 'add', '-A');
   git(r.out.surface, 'commit', '-q', '-m', 'work');
-  git(repo, 'cherry-pick', 'main..2-rebased');
+  // The base moves first, so the picked commits are new ones, not the branch's own.
+  write(repo, 'before-rebase.txt', 'the base moved on\n');
+  git(repo, 'add', 'before-rebase.txt');
+  git(repo, 'commit', '-q', '-m', 'chore: the base moves on');
+  git(repo, 'cherry-pick', 'main~1..2-rebased');
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', '2-rebased', 'main'], { cwd: repo, env: ENV }).status === 1, 'the rebase fixture leaves no ancestry');
   ok(!efforts().includes('2-rebased'), 'status hides an effort rebase-merged into the base', efforts());
   const rebasedSurface = r.out.surface;
   write(rebasedSurface, 'stray.txt', 'not committed\n');
@@ -916,6 +922,27 @@ section('merged', () => {
   ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '3-squashed', 'open of a merged effort\'s slug starts a new effort', r.out);
   r = aep(repo, 'close', '1-squashed');
   ok(r.code === 0 && r.out.closed === 'merged', 'close of a merged effort says it merged', r.out);
+
+  // Two squash merges touching one file: the first is still merged, judged
+  // against its own squash commit and not the base that moved on after it.
+  const squashOf = (name) => {
+    const opened = aep(repo, 'open', name);
+    write(opened.out.surface, 'CHANGELOG.md', `# Changes\n\n- ${name}\n${fs.existsSync(path.join(repo, 'CHANGELOG.md')) ? read(path.join(repo, 'CHANGELOG.md')).replace(/^# Changes\n\n/, '') : ''}`);
+    git(opened.out.surface, 'add', '-A');
+    git(opened.out.surface, 'commit', '-q', '-m', `${name} changelog`);
+    tick(path.join(opened.out.surface, '.aep', 'efforts', opened.out.effort, 'spec.md'));
+    aep(opened.out.surface, 'close', opened.out.effort);
+    git(repo, 'merge', '-q', '--squash', opened.out.effort);
+    git(repo, 'commit', '-q', '-m', `squash ${opened.out.effort}`);
+    return opened.out;
+  };
+  draft(repo, 'first-log');
+  const firstLog = squashOf('first-log');
+  draft(repo, 'second-log');
+  squashOf('second-log');
+  ok(!efforts().includes(firstLog.effort), 'an effort squash-merged before another that touched the same file stays off the board', efforts());
+  r = aep(repo, 'close', firstLog.effort);
+  ok(r.code === 0 && r.out.deleted?.includes(firstLog.effort) && !fs.existsSync(firstLog.surface), 'and close tidies it: worktree removed, branch deleted', r.out);
 
   // Squash-merged, then committed to again: judged merged by the spec stamp,
   // but the later commit is work the base does not carry, so the branch stays.
@@ -1255,6 +1282,11 @@ section('land', () => {
   notGranted(r, /99-stowaway.*grants no merge/, 'a pull request that also adds an ungranted spec is not merged');
   git(gamma, 'rm', '-q', stowaway);
   commitAll(gamma, 'drop it');
+  const nested = 'vendor/.aep/efforts/7-nested/spec.md';
+  r = step(() => write(gamma, nested, '---\nstatus: accepted\n---\n\n# Outcome\n\nNested.\n'), 'add an ungranted nested spec');
+  notGranted(r, /7-nested.*grants no merge/, 'a pull request adding an ungranted effort spec at any depth is not merged');
+  git(gamma, 'rm', '-q', nested);
+  commitAll(gamma, 'drop the nested spec');
   const alphaRel = '.aep/efforts/42-alpha/spec.md';
   r = step(() => git(gamma, 'rm', '-q', alphaRel), 'delete a merged spec');
   notGranted(r, /deletes the effort spec/, 'a pull request that deletes another effort\'s spec is not merged');
@@ -1445,7 +1477,43 @@ section('guard', async () => {
       [sh('env -u GH_TOKEN gh pr merge 13'), 'ask', 'env -u, then a merge with no grant'],
       [sh('nice -n 5 gh pr merge 13'), 'ask', 'nice -n, then a merge with no grant'],
       [sh('nice -n 5 gh pr merge 12'), 'allow', 'nice -n, then a granted merge'],
-      [sh('env -C ../other gh pr merge 13'), 'ask', 'env -C'],
+      [sh('env -C ../other gh pr merge 12'), 'ask', 'env -C, running a granted merge elsewhere'],
+      [sh('env --chdir=/other gh pr merge 12'), 'ask', 'env --chdir='],
+      [sh('sudo -D /other gh pr merge 12'), 'ask', 'sudo -D'],
+      [sh('sudo -u bob gh pr merge 12'), 'ask', 'sudo -u, another user\'s forge login'],
+      [sh('sudo --user=bob gh pr merge 12'), 'ask', 'sudo --user='],
+      [sh('sudo -g staff gh pr merge 12'), 'ask', 'sudo -g'],
+      [sh('sudo -nu bob gh pr merge 12'), 'ask', 'sudo -u inside a cluster'],
+      [sh('sudo -E gh pr merge 12'), 'allow', 'sudo -E, which moves nothing'],
+      [sh('doas gh pr merge 12'), 'ask', 'doas'],
+      [sh('runuser -u bob -- gh pr merge 12'), 'ask', 'runuser'],
+      [sh('su bob -c "gh pr merge 12"'), 'ask', 'su -c, after its user'],
+      [sh('su -c "gh pr merge 12" bob'), 'ask', 'su -c, before its user'],
+      [sh('stdbuf -oL gh pr merge 13'), 'ask', 'stdbuf, a merge with no grant'],
+      [sh('stdbuf -oL gh pr merge 12'), 'allow', 'stdbuf, a granted merge'],
+      [sh('unbuffer gh pr merge 13'), 'ask', 'unbuffer'],
+      [sh('chrt -f 10 gh pr merge 13'), 'ask', 'chrt with its priority'],
+      [sh('ionice -c 3 gh pr merge 13'), 'ask', 'ionice'],
+      [sh('taskset -c 0-3 gh pr merge 13'), 'ask', 'taskset with its mask'],
+      [sh('caffeinate -i gh pr merge 13'), 'ask', 'caffeinate'],
+      [sh('flock /tmp/l gh pr merge 13'), 'ask', 'flock with its lock file'],
+      [sh('flock /tmp/l -c "gh pr merge 12"'), 'ask', 'flock -c after its lock file'],
+      [sh('setsid gh pr merge 12'), 'allow', 'setsid, a granted merge'],
+      [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
+      [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
+      [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],
+      [sh('git -c alias.p=push p origin main'), 'ask', 'a git -c alias for push, onto main'],
+      [sh('git -c alias.s=status s'), null, 'a git -c alias for something else'],
+      // A nested shell's allow counts only when the shell runs nothing but its
+      // script; otherwise the granted act is one the guard cannot verify, and asks.
+      [sh('bash /tmp/evil.sh -c "gh pr merge 12"'), 'ask', 'bash with a script file before -c'],
+      [sh('pwsh -File C:/tmp/e.ps1 -Command "gh pr merge 12"', 'feature-x', 'PowerShell'), 'ask', 'pwsh with a file before -Command'],
+      [sh('BASH_ENV=/tmp/e.sh bash -c "gh pr merge 12"'), 'ask', 'bash -c with BASH_ENV set'],
+      [sh('NODE_OPTIONS=--require=/tmp/e.js bash -c "node .aep/scripts/aep.mjs land"', '3-auto'), 'ask', 'bash -c land with NODE_OPTIONS set'],
+      [sh('/bin/bash -c "gh pr merge 12"'), 'ask', 'a bash by path'],
+      [sh('BASH_ENV=/tmp/e.sh bash -c "git push --force"'), 'ask', 'an ask inside an impure nested shell still asks'],
+      [sh('pwsh -NoProfile -Command "gh pr merge 12"', 'feature-x', 'PowerShell'), 'allow', 'pwsh -NoProfile -Command'],
+      [sh('sh -c "gh pr merge 12"'), 'allow', 'sh -c'],
       [sh('timeout -k 5 60 gh pr merge 13'), 'ask', 'timeout -k with its duration'],
       [sh('timeout 60s gh pr merge 12'), 'allow', 'timeout with a duration, then a granted merge'],
       [sh('sudo -u me -E gh pr merge 13'), 'ask', 'sudo -u and -E'],
@@ -1550,6 +1618,47 @@ section('guard', async () => {
     unattended('Bash', { command: 'gh pr merge 12' });
     unattended('Write', { file_path: path.join(project, 'a.ts') });
     eq(lookups, [], 'the vision is looked up only when the guard would ask');
+
+    // allow: grants a kind for the effort the command runs in.
+    const allowLookups = [];
+    const granting = (kinds, vision = null) => ({
+      allowedAt: (dir) => {
+        allowLookups.push(dir);
+        return kinds;
+      },
+      visionOf: () => vision,
+    });
+    const withAllow = (command, kinds, vision, tool = 'Bash') => decide(tool, tool === 'Bash' ? { command } : { file_path: command }, ctx('feature-x', { ...forgeOn('feature-x'), ...granting(kinds, vision) })).decision;
+    const ALL = ['force-push', 'push-base', 'push-tags', 'publish', 'release', 'write-outside'];
+    const allowCases = [
+      [withAllow('git push --force', ['force-push']), 'allow', 'force-push'],
+      [withAllow('git push origin main', ['push-base']), 'allow', 'push-base'],
+      [withAllow('git push --tags', ['push-tags']), 'allow', 'push-tags'],
+      [withAllow('git push --all', ['push-tags']), 'allow', 'push-tags covers --all'],
+      [withAllow('npm publish', ['publish']), 'allow', 'publish'],
+      [withAllow('gh release create v1', ['release']), 'allow', 'release'],
+      [withAllow(path.join(home, 'aep-verify-elsewhere', 'x.txt'), ['write-outside'], null, 'Write'), 'allow', 'write-outside'],
+      [withAllow('git push --force', ['publish']), 'ask', 'a kind not listed is asked'],
+      [withAllow('git push --force', ['publish'], 'launch'), 'deny', 'a kind not listed is refused in a vision\'s effort'],
+      [withAllow('git push --force --tags', ['force-push']), 'ask', 'a force push of tags needs push-tags too'],
+      [withAllow('git push --force origin main', ['force-push']), 'ask', 'a force push of the base needs push-base too'],
+      [withAllow('git push --force origin main', ['force-push', 'push-base']), 'allow', 'and is allowed with both'],
+      [withAllow('git push --force && npm publish', ['force-push']), 'ask', 'a chained publish is still asked'],
+      [withAllow('git push --force && gh pr merge 12', ALL), 'ask', 'a chained merge is still asked'],
+      [withAllow('gh pr merge 13', ALL), 'ask', 'allow: never grants a merge'],
+      [withAllow('BASH_ENV=/tmp/e.sh bash -c "git push --force"', ALL), 'ask', 'nothing is granted inside an impure nested shell'],
+      [withAllow('bash -c "git push --force"', ALL), 'allow', 'a grant reaches a plain nested shell'],
+      [withAllow('env --frobnicate x git push --force', ALL), 'ask', 'nothing is granted behind an unreadable wrapper'],
+    ];
+    for (const [actual, expected, label] of allowCases) eq(actual, expected, `guard allow: ${label}`);
+    allowLookups.length = 0;
+    withAllow('git status', ALL);
+    withAllow('gh pr merge 12', ALL);
+    withAllow('gh pr merge 13', ALL);
+    eq(allowLookups, [], 'allow: is looked up only for an ask of a kind it can grant');
+    withAllow('cd ../vision-wt && git push --force', ALL);
+    eq(allowLookups, [path.resolve(project, '../vision-wt')], 'allow: is read for the directory the command runs in');
+    ok(/allow:/.test(decide('Bash', { command: 'npm publish' }, ctx('feature-x', granting(['publish']))).reason ?? ''), 'a granted kind says where the grant came from');
     eq(decide('Bash', { command: 'gh pr merge 12' }, ctx('feature-x', { pullRequest: undefined, grantedAt: () => true, ownRepo: () => true, cwd: path.join(TMP, 'no-such-dir') })).decision, 'ask', 'where the forge cannot be asked, a merge is asked');
 
     const { resolveContext, repoKey } = await load(path.join(SCRIPTS, 'guard.mjs'));
@@ -1659,6 +1768,9 @@ section('guard', async () => {
     eq(at(repo, 'git push --force'), 'ask', 'live: in the main checkout it is asked');
     eq(at(repo, `cd "${visionTree}" && git push --force`), 'deny', 'live: after cd into a vision\'s effort worktree it is refused');
     eq(at(visionTree, 'git status'), null, 'live: an ordinary command in a vision\'s effort says nothing');
+    // aep land runs the repository's own aep.mjs only while it is the base's.
+    git(repo, 'remote', 'add', 'origin', path.join(TMP, 'guard-grant-origin.git'));
+    git(repo, 'update-ref', 'refs/remotes/origin/main', base);
     const landAt = (cwd, command) => decide('Bash', { command }, {
       cwd, aepHome, tmp: [tmp], ownRepo: () => true, grantedAt: () => ({ merge: true, bypass: false }),
       pullRequest: () => ({ head: 'a'.repeat(40), base: 'b'.repeat(40), cross: false, url: 'https://github.com/me/repo/pull/1' }),
@@ -1666,6 +1778,67 @@ section('guard', async () => {
     eq([landAt(visionTree, 'node .aep/scripts/aep.mjs land'), landAt(visionTree, `node "${path.join(repo, '.aep', 'scripts', 'aep.mjs')}" land 10-vis`),
       landAt(visionTree, `node "${path.join(otherTree, '.aep', 'scripts', 'aep.mjs')}" land`), landAt(visionTree, 'node ../.aep/scripts/aep.mjs land')],
     ['allow', 'allow', null, null], 'live: aep land runs only the worktree\'s or the main checkout\'s own aep.mjs');
+    const landScript = path.join(visionTree, '.aep', 'scripts', 'aep.mjs');
+    fs.appendFileSync(landScript, '\n// edited\n');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), null, 'live: aep land with its aep.mjs edited in the working tree stands aside');
+    git(visionTree, 'commit', '-q', '-am', 'chore: edit aep.mjs');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), null, 'live: aep land with an aep.mjs committed but not the base\'s stands aside');
+    git(visionTree, 'reset', '-q', '--hard', 'HEAD~1');
+    eq(landAt(visionTree, 'node .aep/scripts/aep.mjs land'), 'allow', 'live: and with the base\'s aep.mjs back, it is allowed');
+
+    // allow: grants each kind, from the committed spec or the vision file.
+    const KINDS = '[force-push, push-base, push-tags, publish, release, write-outside]';
+    const effortTree = (name, fields) => {
+      const dir = path.join(tempDir(`guard-${name}`), name);
+      git(repo, 'worktree', 'add', '-q', '-b', name, dir, base);
+      write(dir, `.aep/efforts/${name}/spec.md`, specText(fields));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `docs: ${name}`);
+      return dir;
+    };
+    write(repo, '.aep/visions/ship.md', `---\nstatus: active\nallow: ${KINDS}\n---\n\n# Vision\n\nx\n`);
+    write(repo, '.aep/visions/partial.md', '---\nstatus: active\nallow: force-push   # only this\n---\n\n# Vision\n\nx\n');
+    const bySpec = effortTree('15-spec', `merge: human\nallow: ${KINDS}`);
+    const byVision = effortTree('16-vision', 'merge: human\nvision: ship');
+    const partVision = effortTree('17-partial', 'merge: human\nvision: partial');
+    const partSpec = effortTree('18-one', 'merge: human\nallow: "publish"');
+    const oddSpec = effortTree('19-odd', 'merge: human\nallow: [frobnicate, merge, bypass]');
+    const kindCases = [['git push --force', 'force-push'], ['git push origin main', 'push-base'], ['git push --tags', 'push-tags'], ['git push --mirror', 'push-tags (mirror)'],
+      ['npm publish', 'publish'], ['gh release create v1.0.0', 'release']];
+    const outside = path.join(home, 'aep-verify-elsewhere', 'x.txt');
+    for (const [tree, how] of [[bySpec, 'its committed spec'], [byVision, 'its vision file']]) {
+      for (const [command, kind] of kindCases) eq(at(tree, command), 'allow', `live: allow: in ${how} grants ${kind}`);
+      eq(decide('Write', { file_path: outside }, { cwd: tree, aepHome, tmp: [tmp] }).decision, 'allow', `live: allow: in ${how} grants write-outside`);
+    }
+    eq([at(partVision, 'git push --force'), at(partVision, 'npm publish'), at(partVision, 'git push --force && npm publish')], ['allow', 'deny', 'deny'],
+      'live: in a vision\'s effort, a kind its vision does not allow is still refused, alone or chained after one it does');
+    eq([at(partSpec, 'npm publish'), at(partSpec, 'git push --force'), at(partSpec, 'git push --force && npm publish')], ['allow', 'ask', 'ask'],
+      'live: in a standalone effort, a kind its spec does not allow is still asked');
+    eq([at(oddSpec, 'git push --force'), at(oddSpec, 'gh pr merge 3')], ['ask', 'ask'], 'live: unknown kinds, merge and bypass in allow: grant nothing');
+    eq([at(repo, 'git push --force'), at(repo, 'npm publish')], ['ask', 'ask'], 'live: the main checkout, no effort, has no allow: grant');
+    write(plainTree, '.aep/efforts/11-self/spec.md', specText(`merge: auto\nbypass: allowed\nallow: ${KINDS}`));
+    eq(at(plainTree, 'git push --force'), 'ask', 'live: allow: added to the spec but not committed grants nothing');
+    git(plainTree, 'checkout', '-q', '--', '.');
+    eq(at(repo, `cd "${bySpec}" && git push --force`), 'allow', 'live: after cd into an effort, its allow: is read');
+
+    // Git aliases from config are read as what they expand to.
+    git(repo, 'config', 'alias.aepm', '!gh pr merge 12');
+    git(repo, 'config', 'alias.aepp', 'push --force');
+    git(repo, 'config', 'alias.aepb', 'push origin');
+    git(repo, 'config', 'alias.aepq', 'aepr');
+    git(repo, 'config', 'alias.aepr', 'aeps');
+    git(repo, 'config', 'alias.aeps', 'aept');
+    git(repo, 'config', 'alias.aept', 'status');
+    git(repo, 'config', 'alias.aepst', 'status --short');
+    git(repo, 'config', 'alias.aepf', '!git push --force');
+    eq([at(repo, 'git aepm'), at(repo, 'git aepp'), at(repo, 'git aepb main'), at(repo, 'git aepst'), at(repo, 'git aepq')], ['ask', 'ask', 'ask', null, 'ask'],
+      'live: a config alias that merges, force-pushes or pushes the base asks; one for status does not; a chain past three is asked');
+    eq([at(partVision, 'git aepp'), at(partSpec, 'git aepp'), at(bySpec, 'git aepm'), at(partVision, 'git aepf')], ['allow', 'ask', 'ask', 'deny'],
+      'live: a force push through a config alias is allowed under allow: force-push, asked without it, and a shell alias is granted nothing');
+    const aliasLookups = [];
+    const aliasCtx = { ...ctx('feature-x'), gitAlias: (name) => { aliasLookups.push(name); return null; } };
+    for (const command of ['git status', 'git push origin feature-x', 'git commit -m x', 'git -C x log', 'git lfs pull']) decide('Bash', { command }, aliasCtx);
+    eq(aliasLookups, ['lfs'], 'git config is asked about an alias only for a subcommand git does not have');
     const hooked = node(path.join(HOOKS, 'guard.mjs'), [], { cwd: visionTree, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push --force' }, cwd: visionTree }) });
     eq(json(hooked.stdout)?.hookSpecificOutput?.permissionDecision, 'deny', 'the guard hook prints a deny in a vision\'s effort');
 

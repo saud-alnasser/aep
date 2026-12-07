@@ -25,6 +25,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 
 const REASONS = {
   allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
+  granted: 'The human granted this in the effort\'s allow:, in its committed spec or its vision file.',
   merge: 'This merges a pull request, and merging is the human\'s call unless its effort grants merge: auto, in its spec or its vision file.',
   bypass: 'This merges past the repository\'s rules, which needs bypass: allowed beside merge: auto, in the effort\'s spec or its vision file.',
   shape: 'The guard cannot verify this merge as written: it is chained with other commands, armed to merge later, merges a stack, points the forge elsewhere, or names its pull request unclearly. Run the merge as a command of its own (after a cd <dir> && and piped to head or tail is fine), or use aep land.',
@@ -35,7 +36,8 @@ const REASONS = {
   tags: 'This pushes tags, which publish versions the human owns.',
   all: 'This pushes every branch or mirrors the repository, base branch included.',
   write: (target) => `This writes outside the project, the AEP home and the temp directory: ${target}.`,
-  unattended: 'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
+  alias: 'This runs a git alias that expands to further aliases, which the guard does not follow, so it cannot tell what it does.',
+  unattended:'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 
 // --- context ------------------------------------------------------------------
@@ -225,37 +227,83 @@ function grantAt(head, base, where) {
   return { merge: grants.every((g) => g.merge), bypass: grants.every((g) => g.bypass) };
 }
 
+/** The kinds of ask an `allow:` list can grant, by the reason the guard would give. */
+const GRANTABLE = { force: 'force-push', base: 'push-base', tags: 'push-tags', all: 'push-tags', publish: 'publish', release: 'release', write: 'write-outside' };
+
+function kindOf(found) {
+  return typeof found === 'string' ? found : found?.kind ?? null;
+}
+
+/** The `allow:` grant a finding needs, or null for one no `allow:` covers (merges have their own). */
+function grantFor(found) {
+  return Object.hasOwn(GRANTABLE, kindOf(found)) ? GRANTABLE[kindOf(found)] : null;
+}
+
 /**
- * The vision named by the effort checked out in `where`, or null: the spec at
- * `.aep/efforts/<branch>/spec.md` in its working tree, else the effort specs
- * the branch adds against the primary remote's copy of the base.
+ * A frontmatter list: `field: [a, b]` inline, or `field: a`, one bare word.
+ * Quotes around an item are dropped; anything else is no list.
  */
-function visionAt(where, base) {
+function listIn(text, field) {
+  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const line = block && new RegExp(`^${field}:[ \\t]*(.*)$`, 'm').exec(block[1]);
+  if (!line) return [];
+  const value = line[1].replace(/(^|\s)#.*$/, '').trim();
+  const unquote = (item) => item.trim().replace(/^(["'])(.*)\1$/, '$2');
+  if (value.startsWith('[')) {
+    const close = value.indexOf(']');
+    return close < 0 ? [] : value.slice(1, close).split(',').map(unquote).filter(Boolean);
+  }
+  const single = unquote(value);
+  return /^[\w-]+$/.test(single) ? [single] : [];
+}
+
+/**
+ * The effort checked out in `where`: its spec as committed at HEAD, at
+ * `.aep/efforts/<branch>/spec.md`, else the effort specs the branch adds
+ * against the primary remote's copy of the base. Returns `{ vision, allow }`:
+ * the vision a spec names, and the kinds every spec grants through `allow:`,
+ * its own or its vision file's, read on disk in the main checkout. Null where
+ * no effort is checked out.
+ */
+function effortAt(where, base) {
   const [top, branch] = (git(where, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD']) ?? '').split(/\r?\n/);
   if (!top || !branch || branch === 'HEAD') return null;
-  const read = (rel) => {
+  const committed = (rel) => git(where, ['show', `HEAD:${rel}`]);
+  let specs = [];
+  if (/^[\w.-]+$/.test(branch) && !branch.includes('..')) {
+    const rel = `.aep/efforts/${branch}/spec.md`;
+    const text = committed(rel);
+    if (text !== null) specs = [{ rel, text }];
+  }
+  if (!specs.length && base) {
+    const remote = primaryRemote(where, base);
+    for (const ref of [...(remote ? [`${remote}/${base}`] : []), base]) {
+      const added = git(where, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', `${ref}...HEAD`]);
+      if (added === null) continue;
+      specs = added.split('\0').filter((f) => EFFORT_SPEC.test(f)).map((rel) => ({ rel, text: committed(rel) }));
+      break;
+    }
+  }
+  if (!specs.length) return null;
+  let main;
+  const visionAllow = (rel, slug) => {
+    if (!visionSlug(slug)) return [];
+    main ??= mainCheckout(where);
     try {
-      return fs.readFileSync(path.join(top, ...rel.split('/')), 'utf8');
+      return main ? listIn(fs.readFileSync(path.join(main, ...`${EFFORT_SPEC.exec(rel)[1]}.aep/visions/${slug}.md`.split('/')), 'utf8'), 'allow') : [];
     } catch {
-      return null;
+      return [];
     }
   };
-  if (/^[\w.-]+$/.test(branch) && !branch.includes('..')) {
-    const own = read(`.aep/efforts/${branch}/spec.md`);
-    if (own !== null) return fieldIn(own, 'vision');
+  let vision = null;
+  let allow = null;
+  for (const { rel, text } of specs) {
+    const named = fieldIn(text, 'vision');
+    vision ??= named;
+    const own = new Set([...listIn(text, 'allow'), ...visionAllow(rel, named)]);
+    allow = allow ? new Set([...allow].filter((kind) => own.has(kind))) : own;
   }
-  if (!base) return null;
-  const remote = primaryRemote(where, base);
-  for (const ref of [...(remote ? [`${remote}/${base}`] : []), base]) {
-    const added = git(where, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', `${ref}...HEAD`]);
-    if (added === null) continue;
-    for (const file of added.split('\0').filter((f) => EFFORT_SPEC.test(f))) {
-      const vision = fieldIn(read(file), 'vision');
-      if (vision) return vision;
-    }
-    return null;
-  }
-  return null;
+  return { vision, allow: [...allow] };
 }
 
 /**
@@ -335,10 +383,21 @@ export function resolveContext(context = {}) {
   // grantedAt(head, base, dir) -> { merge, bypass }: what the human granted
   // the effort a pull request carries (`grantAt`).
   if (out.grantedAt === undefined) out.grantedAt = (head, base, dir) => grantAt(head, base, dir ?? cwd);
-  if (out.visionOf === undefined) {
-    // The vision an effort checked out in a directory comes from, or null. Read
-    // only when the guard would already ask, so it costs nothing otherwise.
-    out.visionOf = (dir) => visionAt(dir ?? cwd, out.base);
+  // The effort checked out in a directory, looked up once and only when the
+  // guard would already ask, so it costs nothing otherwise: the vision it
+  // comes from (or null), and the kinds its `allow:` grants.
+  const efforts = new Map();
+  const effort = (dir) => {
+    const where = dir ?? cwd;
+    if (!efforts.has(where)) efforts.set(where, effortAt(where, out.base));
+    return efforts.get(where);
+  };
+  if (out.visionOf === undefined) out.visionOf = (dir) => effort(dir)?.vision ?? null;
+  if (out.allowedAt === undefined) out.allowedAt = (dir) => effort(dir)?.allow ?? [];
+  if (out.gitAlias === undefined) {
+    // What a git alias expands to in a directory's config, or null: one git
+    // call, made only for a subcommand git does not have.
+    out.gitAlias = (name, dir) => (/^[\w.-]+$/.test(name) ? git(dir ?? cwd, ['config', '--get', `alias.${name}`]) : null);
   }
   if (out.isTag === undefined) {
     // A name that is a tag and not also a branch. Outside a repository, where
@@ -524,32 +583,55 @@ function programName(word) {
 
 /**
  * The programs that run another, with their options: `values` take a value,
- * `flags` do not, `split` holds a command line of its own, `duration` is a
- * positional before the program, and `unreadable` adds arguments the guard
- * cannot see. An option outside these makes the command unclear.
+ * `flags` do not, `split` holds a command line of its own, `positional` is one
+ * word the program needs before the command (a duration, a priority, a mask, a
+ * lock file), and `unreadable` adds arguments the guard cannot see or runs the
+ * command as another user. `moves` are options that run the command in
+ * another directory or as another user, so the guard cannot read the pull
+ * request it acts on. An option outside these makes the command unclear.
  */
 const WRAPPERS = {
   sudo: {
     values: ['-u', '--user', '-g', '--group', '-C', '--close-from', '-D', '--chdir', '-h', '--host', '-p', '--prompt', '-R', '--chroot', '-T', '--command-timeout', '-U', '--other-user', '-r', '--role', '-t', '--type'],
     flags: ['-A', '--askpass', '-b', '--background', '-B', '--bell', '-E', '--preserve-env', '-H', '--set-home', '-i', '--login', '-K', '--remove-timestamp', '-k', '--reset-timestamp', '-n', '--non-interactive', '-N', '--no-update', '-P', '--preserve-groups', '-S', '--stdin', '-s', '--shell'],
+    moves: ['-u', '--user', '-g', '--group', '-D', '--chdir', '-R', '--chroot'],
   },
   env: {
     values: ['-u', '--unset', '-C', '--chdir', '-P'],
     flags: ['-i', '--ignore-environment', '-0', '--null', '-v', '--debug', '--ignore-signal', '--default-signal', '--block-signal', '--list-signal-handling'],
     split: ['-S', '--split-string'],
+    moves: ['-C', '--chdir'],
   },
   command: { flags: ['-p', '-v', '-V'] },
   exec: { values: ['-a'], flags: ['-c', '-l'] },
   time: { values: ['-f', '--format', '-o', '--output'], flags: ['-a', '--append', '-p', '--portability', '-q', '--quiet', '-v', '--verbose'] },
   nohup: {},
   nice: { values: ['-n', '--adjustment'] },
-  timeout: { values: ['-s', '--signal', '-k', '--kill-after'], flags: ['--preserve-status', '--foreground', '-v', '--verbose'], duration: true },
+  timeout: { values: ['-s', '--signal', '-k', '--kill-after'], flags: ['--preserve-status', '--foreground', '-v', '--verbose'], positional: /^\d+(\.\d+)?[smhd]?$/ },
   xargs: {
     values: ['-a', '--arg-file', '-d', '--delimiter', '-E', '-I', '-L', '-n', '--max-args', '-P', '--max-procs', '-s', '--max-chars', '--process-slot-var'],
     flags: ['-0', '--null', '-r', '--no-run-if-empty', '-t', '--verbose', '-p', '--interactive', '-x', '--exit', '--open-tty', '-o'],
     unreadable: true,
   },
   call: {},
+  stdbuf: { values: ['-i', '--input', '-o', '--output', '-e', '--error'] },
+  unbuffer: { flags: ['-p'] },
+  chrt: { flags: ['-a', '--all-tasks', '-b', '--batch', '-d', '--deadline', '-f', '--fifo', '-i', '--idle', '-o', '--other', '-r', '--rr', '-R', '--reset-on-fork', '-v', '--verbose'], values: ['-T', '--sched-runtime', '-P', '--sched-period', '-D', '--sched-deadline'], positional: /^\d+$/ },
+  ionice: { values: ['-c', '--class', '-n', '--classdata'], flags: ['-t', '--ignore'] },
+  taskset: { flags: ['-a', '--all-tasks', '-c', '--cpu-list'], positional: /^(0x)?[0-9a-f,-]+$/i },
+  caffeinate: { values: ['-t', '-w'], flags: ['-d', '-i', '-m', '-s', '-u'] },
+  flock: {
+    values: ['-w', '--timeout', '-E', '--conflict-exit-code'],
+    flags: ['-s', '--shared', '-x', '-e', '--exclusive', '-u', '--unlock', '-n', '--nb', '--nonblock', '-o', '--close', '-F', '--no-fork', '--verbose'],
+    split: ['-c', '--command'],
+    positional: /^.+$/,
+    // `-c <command>` may also follow the lock file, where the options end.
+    unreadable: true,
+  },
+  setsid: { flags: ['-c', '--ctty', '-f', '--fork', '-w', '--wait'] },
+  doas: { values: ['-u', '-C'], flags: ['-n', '-s', '-L'], unreadable: true },
+  runuser: { values: ['-u', '--user', '-g', '--group', '-G', '--supp-group', '-s', '--shell', '-w', '--whitelist-environment'], flags: ['-l', '--login', '-m', '-p', '--preserve-environment', '-P', '--pty'], split: ['-c', '--command'], unreadable: true },
+  su: { values: ['-g', '--group', '-G', '--supp-group', '-s', '--shell', '-w', '--whitelist-environment'], flags: ['-', '-l', '--login', '-m', '-p', '--preserve-environment', '-P', '--pty', '-f', '--fast'], split: ['-c', '--command', '--session-command'], unreadable: true },
   npx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '--no-install', '--ignore-existing', '-q', '--quiet'], split: ['-c', '--call'] },
   pnpx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '-q', '--quiet'], split: ['-c', '--call'] },
   bunx: { values: ['-p', '--package'], flags: ['--bun', '--no-install', '--silent', '--verbose'] },
@@ -565,6 +647,7 @@ function wrapperOptions(spec, rest) {
   const values = new Set(spec.values ?? []);
   const flags = new Set(spec.flags ?? []);
   const split = new Set(spec.split ?? []);
+  const moves = new Set(spec.moves ?? []);
   let unclear = Boolean(spec.unreadable);
   let i = 0;
   const lineFrom = (value) => {
@@ -572,7 +655,10 @@ function wrapperOptions(spec, rest) {
     unclear = true;
     return splitCommands(value)[0] ?? [];
   };
-  while (i < rest.length && rest[i].startsWith('-') && rest[i] !== '-') {
+  const seen = (option) => {
+    if (moves.has(option)) unclear = true;
+  };
+  while (i < rest.length && rest[i].startsWith('-') && (rest[i] !== '-' || flags.has('-'))) {
     const arg = rest[i];
     if (arg === '--') {
       i++;
@@ -581,12 +667,14 @@ function wrapperOptions(spec, rest) {
     const long = /^(--[\w-]+)=(.*)$/s.exec(arg);
     if (long) {
       if (split.has(long[1])) return { rest: [...lineFrom(long[2]), ...rest.slice(i + 1)], unclear };
+      seen(long[1]);
       if (!values.has(long[1]) && !flags.has(long[1])) unclear = true;
       i++;
       continue;
     }
-    if (arg.startsWith('--') || arg.length === 2) {
+    if (arg.startsWith('--') || arg.length <= 2) {
       if (split.has(arg)) return { rest: [...lineFrom(rest[i + 1] ?? ''), ...rest.slice(i + 2)], unclear };
+      seen(arg);
       if (values.has(arg)) i += 2;
       else {
         if (!flags.has(arg)) unclear = true;
@@ -607,6 +695,7 @@ function wrapperOptions(spec, rest) {
         const glued = arg.slice(k + 1);
         return { rest: [...lineFrom(glued || (rest[i + 1] ?? '')), ...rest.slice(i + (glued ? 1 : 2))], unclear };
       }
+      seen(option);
       if (values.has(option)) {
         if (k === arg.length - 1) consumed = 2;
         break;
@@ -618,8 +707,8 @@ function wrapperOptions(spec, rest) {
     }
     i += consumed;
   }
-  if (spec.duration) {
-    if (/^\d+(\.\d+)?[smhd]?$/.test(rest[i] ?? '')) i++;
+  if (spec.positional) {
+    if (spec.positional.test(rest[i] ?? '')) i++;
     else unclear = true;
   }
   return { rest: rest.slice(i), unclear };
@@ -651,6 +740,14 @@ function unwrap(words) {
     }
     return { words: rest, unclear };
   }
+}
+
+/** `bash|sh|zsh -c <script>` or `pwsh|powershell [-NoProfile] -Command <script>`, exactly as typed. */
+function plainShell(words) {
+  if (/^(bash|sh|zsh)$/.test(words[0] ?? '')) return words.length === 3 && words[1] === '-c';
+  if (!/^(pwsh|powershell)$/i.test(words[0] ?? '')) return false;
+  const options = words.slice(1, -1).map((word) => word.toLowerCase());
+  return words.length >= 3 && options[options.length - 1] === '-command' && (options.length === 1 || (options.length === 2 && options[0] === '-noprofile'));
 }
 
 /** The script a nested shell runs, as in `bash -c "…"` or `pwsh -Command …`. */
@@ -761,11 +858,20 @@ function checkMerge({ forge = null, target, repo, admin = false, stack = false, 
 
 /**
  * The `aep.mjs` scripts a directory may run as its own: the one in its
- * worktree's toplevel and the one in the main checkout.
+ * worktree's toplevel and the one in the main checkout, each only while it is
+ * the file the base has. An agent can edit its working copy or commit a
+ * change; neither matches the primary remote's copy of the base, so neither
+ * runs as the repository's own.
  */
-function ownAepScripts(dir) {
+function ownAepScripts(dir, base) {
+  const rel = '.aep/scripts/aep.mjs';
   const tops = [git(dir, ['rev-parse', '--show-toplevel']), mainCheckout(dir)].filter(Boolean);
-  return tops.map((top) => path.join(top, '.aep', 'scripts', 'aep.mjs'));
+  return tops.filter((top) => {
+    if (git(top, ['status', '--porcelain', '--', rel]) !== '') return false;
+    const remote = base && primaryRemote(top, base);
+    const head = git(top, ['rev-parse', `HEAD:${rel}`]);
+    return Boolean(remote && head && head === git(top, ['rev-parse', `${remote}/${base}:${rel}`]));
+  }).map((top) => path.join(top, ...rel.split('/')));
 }
 
 /** Whether `wanted` names the effort a branch holds, as `aep.mjs` resolves a name: whole, by number, or by slug. */
@@ -788,7 +894,7 @@ function checkLand(words, context) {
   if (!/^node(\.exe)?$/.test(words[0] ?? '') || words[2] !== 'land') return null;
   const script = words[1] ?? '';
   if (!/(^|[\\/])aep\.mjs$/i.test(script)) return null;
-  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd);
+  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd, context.base);
   const resolved = canonical(path.resolve(context.cwd, script));
   if (!(own ?? []).some((file) => canonical(file) === resolved)) return null;
   let admin = false;
@@ -935,17 +1041,49 @@ function checkApi(args) {
 
 const PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
+/** Git's own commands, which no alias can replace; any other subcommand may be an alias. */
+const GIT_COMMANDS = new Set(['add', 'am', 'annotate', 'apply', 'archive', 'backfill', 'bisect', 'blame', 'branch', 'bugreport', 'bundle', 'cat-file', 'check-attr', 'check-ignore',
+  'check-mailmap', 'check-ref-format', 'checkout', 'checkout-index', 'cherry', 'cherry-pick', 'citool', 'clean', 'clone', 'column', 'commit', 'commit-graph', 'commit-tree', 'config',
+  'count-objects', 'credential', 'daemon', 'describe', 'diagnose', 'diff', 'diff-files', 'diff-index', 'diff-tree', 'difftool', 'fast-export', 'fast-import', 'fetch', 'fetch-pack',
+  'filter-branch', 'fmt-merge-msg', 'for-each-ref', 'for-each-repo', 'format-patch', 'fsck', 'gc', 'get-tar-commit-id', 'grep', 'gui', 'hash-object', 'help', 'hook', 'index-pack',
+  'init', 'instaweb', 'interpret-trailers', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'maintenance', 'merge', 'merge-base', 'merge-file', 'merge-index', 'merge-tree', 'mergetool',
+  'mktag', 'mktree', 'multi-pack-index', 'mv', 'name-rev', 'notes', 'pack-objects', 'pack-redundant', 'pack-refs', 'patch-id', 'prune', 'prune-packed', 'pull', 'push', 'range-diff',
+  'read-tree', 'rebase', 'reflog', 'refs', 'remote', 'repack', 'replace', 'replay', 'request-pull', 'rerere', 'reset', 'restore', 'rev-list', 'rev-parse', 'revert', 'rm',
+  'send-email', 'send-pack', 'shortlog', 'show', 'show-branch', 'show-index', 'show-ref', 'sparse-checkout', 'stage', 'stash', 'status', 'stripspace', 'submodule', 'switch',
+  'symbolic-ref', 'tag', 'unpack-file', 'unpack-objects', 'update-index', 'update-ref', 'update-server-info', 'var', 'verify-commit', 'verify-pack', 'verify-tag', 'version',
+  'whatchanged', 'worktree', 'write-tree']);
+
 /** Reads `git <global options> push …` and returns the reason to ask, if any. */
 function checkGit(args, context) {
   let dir = context.cwd;
   let i = 0;
+  const aliases = new Map();
   while (i < args.length && args[i].startsWith('-')) {
     if (args[i] === '-C') {
       dir = path.resolve(context.cwd, args[i + 1] ?? '.');
       i += 2;
     } else if (args[i] === '-c' || args[i] === '--git-dir' || args[i] === '--work-tree' || args[i] === '--namespace') {
+      const alias = args[i] === '-c' && /^alias\.([^=]+)=(.*)$/is.exec(args[i + 1] ?? '');
+      if (alias) aliases.set(alias[1].toLowerCase(), alias[2]);
       i += 2;
     } else i += 1;
+  }
+  // A subcommand git does not have is an alias, given on the command line or
+  // in git's config, read as what it expands to: a shell alias as a command the
+  // guard cannot fully read, a git one as git words. Git never lets an alias
+  // replace a built-in, and config is asked only for a word that is not one.
+  const sub = args[i];
+  const aliased = sub !== undefined && !sub.startsWith('-') && !GIT_COMMANDS.has(sub);
+  const alias = !aliased ? undefined
+    : aliases.get(sub.toLowerCase()) ?? (typeof context.gitAlias === 'function' ? context.gitAlias(sub, dir) ?? undefined : undefined);
+  if (alias !== undefined) {
+    // An alias of an alias of an alias is not followed further: asked.
+    if ((context.aliasDepth ?? 0) >= 3) return 'alias';
+    const deeper = { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 };
+    if (alias.startsWith('!')) {
+      return checkShell(`${alias.slice(1)} ${args.slice(i + 1).join(' ')}`, { ...deeper, unclearWrap: true, granted: undefined });
+    }
+    return checkGit([...args.slice(0, i), ...(splitCommands(alias)[0] ?? []), ...args.slice(i + 1)], deeper);
   }
   if (args[i] !== 'push') return null;
   const rest = args.slice(i + 1);
@@ -974,29 +1112,45 @@ function checkGit(args, context) {
       if (arg.includes('d')) deleting = true;
     } else if (!arg.startsWith('-')) positional.push(arg);
   }
-  if (force) return 'force';
-  if (all) return 'all';
-  if (tags) return 'tags';
+  // Every reason the push gives, in the order they are asked; the first the
+  // effort has not granted through `allow:` is the answer.
+  const hits = [];
+  if (force) hits.push('force');
+  if (all) hits.push('all');
+  if (tags) hits.push('tags');
   const bases = new Set(['main', 'master', ...(context.base ? [context.base] : [])]);
   const refspecs = positional.slice(1);
   const current = () => (typeof context.branch === 'function' ? context.branch(dir) : context.branch) ?? null;
   if (!refspecs.length) {
     const branch = current();
-    return branch && bases.has(branch) ? { kind: 'base', base: branch } : null;
+    if (branch && bases.has(branch)) hits.push({ kind: 'base', base: branch });
   }
-  for (const spec of refspecs) {
-    if (spec.startsWith('+')) return 'force';
+  for (const refspec of refspecs) {
+    if (refspec.startsWith('+')) hits.push('force');
+    const spec = refspec.replace(/^\+/, '');
     const [src, dst] = spec.includes(':') ? spec.split(/:(.*)/s) : [spec, undefined];
     const target = dst === undefined ? src : dst || src;
-    if (/^refs\/tags\//.test(target) || /^refs\/tags\//.test(src)) return 'tags';
+    if (/^refs\/tags\//.test(target) || /^refs\/tags\//.test(src)) {
+      hits.push('tags');
+      continue;
+    }
     let name = target.replace(/^refs\/heads\//, '');
     if (name === 'HEAD' || name === '@') name = current() ?? name;
-    if (bases.has(name)) return { kind: 'base', base: name };
+    if (bases.has(name)) {
+      hits.push({ kind: 'base', base: name });
+      continue;
+    }
     if (deleting) continue;
-    if (dst === undefined && !src.startsWith('refs/') && typeof context.isTag === 'function' && context.isTag(src, dir)) return 'tags';
-    if (dst === undefined && Array.isArray(context.tags) && context.tags.includes(src)) return 'tags';
+    if (dst === undefined && !src.startsWith('refs/') && typeof context.isTag === 'function' && context.isTag(src, dir)) hits.push('tags');
+    else if (dst === undefined && Array.isArray(context.tags) && context.tags.includes(src)) hits.push('tags');
   }
-  return null;
+  return hits.find((hit) => !isGranted(hit, context)) ?? null;
+}
+
+/** Whether the effort granted this finding through `allow:`, in the pass that reads grants. */
+function isGranted(found, context) {
+  const kind = grantFor(found);
+  return Boolean(kind && context.granted?.has(kind));
 }
 
 function checkWords(words, context, depth) {
@@ -1004,10 +1158,11 @@ function checkWords(words, context, depth) {
   if (!command.length) return null;
   if (unclear && !context.unclearWrap) {
     // Where the program starts is a guess: read every place it could start,
-    // with any merge found asked as a shape the guard cannot read.
-    const ctx = { ...context, unclearWrap: true };
+    // and any word that is a command line of its own (`su bob -c "…"`), with
+    // any merge found asked as a shape the guard cannot read and nothing granted.
+    const ctx = { ...context, unclearWrap: true, granted: undefined };
     for (let at = 0; at < command.length; at++) {
-      const found = checkWords(command.slice(at), ctx, depth);
+      const found = (depth < 3 && /\s/.test(command[at]) ? checkShell(command[at], ctx, depth + 1) : null) ?? checkWords(command.slice(at), ctx, depth);
       if (found) return found;
     }
     return null;
@@ -1017,13 +1172,24 @@ function checkWords(words, context, depth) {
   if (depth < 3) {
     const script = nestedScript(name, args);
     if (script) {
-      const found = checkShell(script, context, depth + 1);
-      if (found) return found;
+      // Only a shell run exactly as `bash -c <script>` or `pwsh [-NoProfile]
+      // -Command <script>` runs nothing but the script: any other word (a
+      // script file, a profile, an environment variable) may run more, so
+      // nothing inside it is allowed or granted: what would have been allowed
+      // is a reserved act it cannot verify, and asks.
+      if (plainShell(words)) {
+        const found = checkShell(script, context, depth + 1);
+        if (found) return found;
+      } else {
+        const found = checkShell(script, { ...context, granted: undefined }, depth + 1);
+        if (found) return found === 'allow' ? 'shape' : found;
+      }
     }
   }
   if (name === 'git') return checkGit(args, context);
   if (name === 'node') return checkLand(words, context);
-  return checkForge(name, args, context) ?? checkPublish(name, args);
+  const found = checkForge(name, args, context) ?? checkPublish(name, args);
+  return found && !isGranted(found, context) ? found : null;
 }
 
 /** `cd <dir>`, the bare builtin: the directory, or null. */
@@ -1193,9 +1359,19 @@ export function decide(toolName, toolInput = {}, context = {}) {
   }
   if (!found) return { decision: null, reason: null };
   if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
+  const where = dir ?? ctx.cwd;
+  // A kind the effort's `allow:` grants goes through, read again with the
+  // grants so that every other thing the command does is still asked.
+  const kind = grantFor(found);
+  const granted = kind && typeof ctx.allowedAt === 'function' ? new Set(ctx.allowedAt(where) ?? []) : null;
+  if (granted?.has(kind)) {
+    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), { ...ctx, granted }) : null;
+    if (!rest || rest === 'allow') return { decision: 'allow', reason: REASONS.granted };
+    found = rest;
+  }
   const reason = reasonFor(found);
   // Nobody answers a button in a vision's unattended effort: refuse, and say what to do.
-  if (typeof ctx.visionOf === 'function' && ctx.visionOf(dir ?? ctx.cwd)) return { decision: 'deny', reason: `${reason} ${REASONS.unattended}` };
+  if (typeof ctx.visionOf === 'function' && ctx.visionOf(where)) return { decision: 'deny', reason: `${reason} ${REASONS.unattended}` };
   return { decision: 'ask', reason };
 }
 

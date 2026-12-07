@@ -17,11 +17,16 @@ because it merged for its efforts.
 - **`bypass: allowed`**, a grant beside `merge: auto` in a spec or a vision:
   the effort may merge past the repository's rules (`--admin`) when it judges
   it needed, and records why under `# Decisions`.
+- **`allow:`**, a list of the other acts the guard reserves for the human,
+  granted by name per effort or per vision: `force-push`, `push-base`,
+  `push-tags`, `publish`, `release`, `write-outside`. Granted, the guard lets
+  the act through; otherwise a standalone effort asks and a vision's effort
+  refuses and tells its vision.
 - **The vision file grants for its efforts.** `merge:` and `bypass:` in the
   vision file in the main checkout are read for every effort that names it, so
   a grant the human gives mid-run reaches running efforts without a relayed
-  message. A vision's draft specs no longer copy its `merge:`, so withdrawing
-  a grant in the vision reaches every effort too.
+  message. A vision's draft specs no longer copy its `merge:` or `bypass:`,
+  so withdrawing a grant in the vision reaches every effort too.
 - **`aep status` lists each vision's merged and open efforts**, so progress is
   read, not written into the vision file.
 

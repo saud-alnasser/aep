@@ -34,9 +34,9 @@ Grants live in the vision file's frontmatter, in the main checkout, written
 the moment the human gives or withdraws one: `merge: auto`, and
 `bypass: allowed` for merging past the repository's rules ("skip CI when
 needed"). The guard reads them there for every effort of the vision, so no
-effort trusts a relayed message. Then tell the threads to land again. Nothing
-else is granted this way: force pushes, releases, publishing and writes outside
-the project stay the human's.
+effort trusts a relayed message. The other reserved acts are granted by name in
+`allow:` (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
+`write-outside`). Then tell the threads to go on.
 
 ## Starting or resuming
 

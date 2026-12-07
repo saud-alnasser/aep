@@ -12,6 +12,7 @@ write it to set direction and taste, not to prescribe implementation.
 status: active           # active, done
 merge: human             # human; auto: every effort merges itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, an effort may merge past the repository's rules when it judges it needed
+allow: []                # acts granted to every effort: force-push, push-base, push-tags, publish, release, write-outside
 ---
 
 # Vision

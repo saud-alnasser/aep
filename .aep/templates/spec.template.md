@@ -15,6 +15,7 @@ vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
 merge: human             # human; auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
+allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside
 ---
 
 # Outcome

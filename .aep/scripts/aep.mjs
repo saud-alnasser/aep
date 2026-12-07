@@ -472,7 +472,7 @@ function effortIndex(where) {
     for (const ref of copy !== base ? [base, copy] : [base]) {
       const how = mergedHow(where, ref, branch, effort);
       if (how === 'squash') {
-        if (carriedBy(where, ref, branch)) return true;
+        if (carriedBy(where, ref, branch, effort)) return true;
         squashed = true;
       } else if (how) return true;
     }
@@ -525,32 +525,43 @@ function mergedInto(where, base, branch, effort) {
 function mergedHow(where, base, branch, effort) {
   if (!base) return null;
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
+  const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
+  if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
   // Judged by the stamp alone; `carriedBy` is what shows nothing came after.
   const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
-  if (onBase && frontmatterOf(onBase).status === 'implemented') return 'squash';
-  const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
-  return Boolean(cherry) && !/^\+/m.test(cherry) ? 'rebase' : null;
+  return onBase && frontmatterOf(onBase).status === 'implemented' ? 'squash' : null;
+}
+
+/** The first commit on the base whose copy of the effort's spec is stamped `implemented`: its squash merge. */
+function squashCommit(where, base, effort) {
+  const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
+  const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  return commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
 }
 
 /**
- * True where the base carries everything the branch changed: each file the
- * branch changed since its merge base reads the same at its tip as on the base.
- * A squash merge is judged by its spec stamp alone, so this is what shows that
- * no commit was made on the branch after the squash.
+ * True where the effort's squash merge carried everything the branch changed:
+ * each file the branch changed since its merge base reads the same at its tip
+ * as at the squash commit. A squash merge is judged by its spec stamp alone, so
+ * this is what shows no commit was made on the branch after it. The squash
+ * commit, not the base's tip, so later merges touching the same files do not
+ * make a merged branch look unmerged.
  */
-function carriedBy(where, base, branch) {
+function carriedBy(where, base, branch, effort) {
   const changed = (git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (changed.length === 0) return true;
-  const differs = git(where.repo, ['diff', '--name-only', '--no-renames', base, branch], { allowFail: true });
+  const squash = squashCommit(where, base, effort);
+  if (!squash) return false;
+  const differs = git(where.repo, ['diff', '--name-only', '--no-renames', squash, branch], { allowFail: true });
   if (differs === null) return false;
   const apart = new Set(differs.split(/\r?\n/).filter(Boolean));
   // Every open and close regenerates the index, and friction only grows, so
-  // a later merge moves both on without dropping what this branch wrote.
+  // the squash may hold either with more in it than this branch wrote.
   const lines = (ref, file) => (showAt(where.repo, ref, file) ?? '').split(/\r?\n/).filter(Boolean);
   return changed.every((file) => {
     if (!apart.has(file) || file === `${where.aepRel}/index.md`) return true;
     if (file !== `${where.aepRel}/friction.md`) return false;
-    const onBase = new Set(lines(base, file));
+    const onBase = new Set(lines(squash, file));
     return lines(branch, file).every((line) => onBase.has(line));
   });
 }
@@ -1118,7 +1129,7 @@ function tidyMerged(where, wanted) {
   for (const branch of leftovers) {
     // Judged merged by its spec stamp alone, a branch with commits made after
     // the squash would lose them to the delete.
-    if (mergedHow(where, upstream, branch, effort) === 'squash' && !carriedBy(where, upstream, branch)) {
+    if (mergedHow(where, upstream, branch, effort) === 'squash' && !carriedBy(where, upstream, branch, effort)) {
       kept.push({ branch, reason: `it has changes the base does not carry: merge them in another effort, or delete ${branch} by hand` });
       continue;
     }
@@ -1311,6 +1322,9 @@ function lastLines(text) {
 /** A vision's name as `vision:` may give it: a bare slug, nothing that walks a path. */
 export const VISION_SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
+/** An effort spec anywhere in a tree, the set the guard counts for a grant. */
+const EFFORT_SPEC = /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/;
+
 /**
  * What one effort spec grants: `merge: auto` and `bypass: allowed`, in the spec
  * itself or in the vision file it names, read on disk in the main checkout.
@@ -1350,15 +1364,14 @@ function pullRequestGrants(where, remote, baseOid, headOid) {
     }
     if (!known(oid)) return none(`the pull request's commit ${String(oid).slice(0, 7)} is not in this clone, so its grant cannot be read`);
   }
-  const prefix = `${where.aepRel}/efforts/`;
-  const out = git(where.repo, ['diff', '--name-status', '-z', '--no-renames', `${baseOid}...${headOid}`, '--', prefix], { allowFail: true });
+  // Every effort spec the pull request touches, at any depth, as the guard counts them.
+  const out = git(where.repo, ['diff', '--name-status', '-z', '--no-renames', `${baseOid}...${headOid}`], { allowFail: true });
   if (out === null) return none('git could not compare the base and head of the pull request');
   const parts = out.split('\0').filter(Boolean);
   const added = [];
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const [status, file] = [parts[i], parts[i + 1]];
-    const rest = file.startsWith(prefix) ? file.slice(prefix.length).split('/') : [];
-    if (rest.length !== 2 || rest[1] !== 'spec.md') continue;
+    if (!EFFORT_SPEC.test(file)) continue;
     if (status !== 'A') return none(`it ${status === 'D' ? 'deletes' : 'changes'} the effort spec ${file}, so no spec in it grants`);
     added.push(file);
   }

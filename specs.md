@@ -275,7 +275,8 @@ is marked ready. The human's grants are fields in the effort's spec or in the
 vision file it names, either one granting: under `merge: auto` the effort
 waits for the required checks and merges itself with the head pinned; with
 `bypass: allowed` as well it may merge past the repository's rules
-(`--admin`) when it judges that needed, recording why under `# Decisions`. A
+(`--admin`) when it judges that needed, recording why under `# Decisions`; the
+other acts the guard reserves are granted by name in `allow:`. A
 grant the human gives in a session is written to the spec, or for a vision to
 the vision file, at once; a relayed message is never a grant. A rule that wants
 a person's review leaves it ready for the human.
@@ -311,9 +312,11 @@ when they apply.
 Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `# Out of scope`, `# Decisions`, `# Needs you`. Frontmatter: `status:` (`draft`,
 `accepted`, `implemented`), `merge:` (`human`, the default, or `auto`),
-`bypass:` (`never`, the default, or `allowed`), optional `vision:` and
-`builds-on:`. A vision file carries `merge:` and `bypass:` too, granting for
-every effort that names it. A check is a
+`bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
+human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
+`release`, `write-outside`), optional `vision:` and `builds-on:`. A vision
+file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
+that names it. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
@@ -551,10 +554,14 @@ The Claude Code adapter ships:
   disk in the main checkout, does. That covers `gh pr merge` and `glab mr merge` by
   branch, number, URL or none (the current branch), run as a command of their
   own, after a leading `cd <dir> &&`, or piped to `head` or `tail`; the merge
-  tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha` must be that
-  head or a prefix of it of at least seven characters) and the GitHub and
-  GitLab MCP servers; and `aep land`, which it otherwise leaves to its own
-  refusal. `--admin`, or `aep land --bypass`, is allowed where every added spec
+  tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha`, like
+  `--match-head-commit` or glab's `--sha`, must be that head or a prefix of it
+  of at least seven characters) and the GitHub and GitLab MCP servers; and
+  `aep land`, run as bare `node` on the repository's own `aep.mjs`, unchanged
+  from the default branch, for the effort the current branch holds, which it
+  otherwise leaves to its own refusal. A nested shell's verdict counts only
+  for a plain `<shell> -c <script>`; a wrapper that changes the directory or
+  the user makes a merge one it cannot verify. `--admin`, or `aep land --bypass`, is allowed where every added spec
   is also granted `bypass: allowed`, and asked otherwise. It still asks for
   auto-merge in any form, a stack
   merge, another repository named anywhere (`-R` before or after `merge`,
@@ -569,8 +576,10 @@ The Claude Code adapter ships:
   the OS temp dir. In an effort whose spec names a `vision:`, which runs
   unattended, every `ask` is a `deny` instead, its reason saying to record it
   under `# Needs you`, tell the vision and carry on; a merge grant the human
-  then gives lands in the vision file, and every other act stays the human's.
-  Elsewhere the human decides.
+  then gives lands in the vision file. Every other act the guard asks about is
+  allowed where the effort the working directory belongs to grants it by name
+  in `allow:`, in its spec as committed at `HEAD` or in its vision file;
+  outside an effort it is asked.
 
 Runtimes without hooks rely on the protocol's text and the scripts' refusals.
 
