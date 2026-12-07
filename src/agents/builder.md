@@ -19,7 +19,13 @@ and references that apply.
 Work only in the surface you were given, and only on your files. Another
 helper may be editing other files in the same surface at the same time, so
 never revert, reformat or stage files you do not own. Do not commit; the owner
-reviews and commits your work.
+reviews and commits your work. The one exception is a surface the owner made
+for you alone with `aep builder`: commit your slice there, and return the
+commit.
+
+Never make a worktree or map a drive letter yourself: each worktree carries a
+full build, and a letter outlives it. A path too long for Windows is a finding
+to return, not one to work around.
 
 Inside your slice you decide the structure, naming and approach, matching the
 repository's conventions. Run your checks and the tests your files touch. If

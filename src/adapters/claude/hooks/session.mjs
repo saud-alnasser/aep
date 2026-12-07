@@ -92,6 +92,10 @@ function boardLines(board, top) {
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
   }
+  // The disk, where it needs attention: low space, long paths off, what
+  // finished efforts left, drive letters into the project.
+  const warnings = Array.isArray(board?.disk?.warnings) ? board.disk.warnings : [];
+  for (const warning of warnings) if (typeof warning === 'string') lines.push(`- disk: ${warning}`);
   return lines;
 }
 

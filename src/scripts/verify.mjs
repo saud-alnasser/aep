@@ -126,15 +126,65 @@ process.on('exit', cleanup);
 // hooks, `core.longpaths` and the default branch are what the suite says.
 const GITCONFIG = path.join(TMP, 'gitconfig');
 fs.writeFileSync(GITCONFIG, '[user]\n\tname = AEP Verify\n\temail = verify@example.invalid\n[init]\n\tdefaultBranch = main\n[core]\n\tlongpaths = false\n\tautocrlf = false\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n');
+/**
+ * Stands in for Windows' `subst` and `reg`, on any platform, so no run of the
+ * suite lists or removes the machine's own drive letters. Its state (letters
+ * as letter -> folder, and `longPaths` as 0 or 1) is the JSON file
+ * `AEP_WINDOWS_STATE` names; with none, no letters and long paths on.
+ */
+function windowsFake() {
+  const fs = require('node:fs');
+  const file = process.env.AEP_WINDOWS_STATE;
+  let state = { letters: {}, longPaths: 1 };
+  try {
+    state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch {
+    // No state: the defaults.
+  }
+  const save = () => file && fs.writeFileSync(file, JSON.stringify(state));
+  const [program, ...args] = process.argv.slice(2);
+  if (program === 'subst') {
+    if (args.length === 0) {
+      for (const [letter, target] of Object.entries(state.letters)) process.stdout.write(`${letter}\\: => ${target}\n`);
+    } else if (/^\/d$/i.test(args[1] ?? '')) {
+      const letter = args[0].toUpperCase();
+      if (!state.letters[letter]) {
+        process.stderr.write(`Invalid parameter - ${letter}\n`);
+        process.exit(1);
+      }
+      delete state.letters[letter];
+      save();
+    } else {
+      state.letters[args[0].toUpperCase()] = args[1];
+      save();
+    }
+    process.exit(0);
+  }
+  if (program === 'reg') {
+    process.stdout.write(`\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\n    LongPathsEnabled    REG_DWORD    0x${state.longPaths}\n`);
+    process.exit(0);
+  }
+  process.exit(2);
+}
+const WINDOWS_FAKE = path.join(TMP, 'windows-fake.cjs');
+fs.writeFileSync(WINDOWS_FAKE, `(${windowsFake.toString()})();\n`);
+
 const ENV = {
   ...process.env,
   GIT_CONFIG_GLOBAL: GITCONFIG,
   GIT_CONFIG_NOSYSTEM: '1',
   AEP_HOME: path.join(TMP, 'aep-home'),
   CLAUDE_CONFIG_DIR: path.join(TMP, 'claude-config'),
+  // Every run behaves as on Windows through the stand-in above, and the free
+  // space of the machine running the suite decides nothing: the floor and the
+  // warning mark are off unless a test sets them.
+  AEP_WINDOWS: WINDOWS_FAKE,
+  AEP_DISK_FLOOR: '0',
+  AEP_DISK_WARN: '0',
 };
 delete ENV.CLAUDE_PROJECT_DIR;
 delete ENV.CLAUDE_PLUGIN_ROOT;
+delete ENV.AEP_WINDOWS_STATE;
 
 function git(cwd, ...gitArgs) {
   return execFileSync('git', gitArgs, { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -1019,6 +1069,293 @@ section('merged', () => {
   draft(repo, 'again');
   r = aep(repo, 'open', 'again', '--number', '1');
   ok(r.code === 1 && /numbered 1 already exists/.test(r.out.stop ?? ''), 'a merged effort\'s number is refused', r.out);
+});
+
+section('disk', async () => {
+  const run = (repo, env = {}) => {
+    const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+    const full = { ...ENV, ...env };
+    for (const [name, value] of Object.entries(env)) if (value === undefined) delete full[name];
+    return (cwd, ...cmd) => {
+      const result = node(script, cmd, { cwd, env: full });
+      return { code: result.code, out: json(result.stdout) ?? result.stdout, err: result.stderr };
+    };
+  };
+  const setting = (repo, field, value) => {
+    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const text = read(vc);
+    fs.writeFileSync(vc, new RegExp(`^${field}:`, 'm').test(text) ? text.replace(new RegExp(`^${field}: .*$`, 'm'), `${field}: ${value}`) : text.replace(/\n---\n/, `\n${field}: ${value}\n---\n`), 'utf8');
+    git(repo, 'commit', '-q', '-am', `${field}: ${value}`);
+  };
+  const commitAll = (tree, message) => {
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', message);
+  };
+  const worktrees = (repo) => git(repo, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => path.resolve(l.slice(9)));
+  const branches = (repo) => git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').filter(Boolean);
+
+  // Free space: the repository's floor refuses before anything is made; the
+  // machine's environment overrides it; the mark below it warns.
+  {
+    const repo = installedRepo('disk-floor');
+    setting(repo, 'disk-floor', '999999');
+    const unset = { AEP_DISK_FLOOR: undefined, AEP_DISK_WARN: undefined };
+    draft(repo, 'roomy');
+    let r = run(repo, unset)(repo, 'open', 'roomy');
+    ok(r.code === 1 && /below disk-floor 999999 GB/.test(r.out.stop ?? '') && /aep status/.test(r.out.stop ?? ''), 'open refuses below disk-floor, and says what frees space', r.out);
+    ok(!branches(repo).some((name) => name.endsWith('-roomy')) && worktrees(repo).length === 1 && fs.existsSync(path.join(repo, '.aep', 'scratch', 'roomy', 'spec.md')), 'and makes no branch and no worktree, keeping the draft', branches(repo));
+    r = run(repo, { AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999' })(repo, 'open', 'roomy');
+    ok(r.code === 0 && r.out.opened === 'created', 'AEP_DISK_FLOOR overrides the repository\'s floor on one machine', r.out);
+    ok(r.out.warnings?.some((line) => /below disk-warn 999999 GB/.test(line)) && /Warning:/.test(r.out.summary ?? ''), 'below disk-warn, open warns in its output and summary', r.out);
+    const surface = r.out.surface;
+    git(repo, 'worktree', 'remove', '--force', surface);
+    r = run(repo, unset)(repo, 'open', 'roomy');
+    ok(r.code === 1 && /disk-floor/.test(r.out.stop ?? '') && !fs.existsSync(surface), 'recreating a worktree is refused below the floor too', r.out);
+    r = run(repo)(repo, 'open', 'roomy');
+    ok(r.code === 0 && r.out.opened === 'recreated', 'and goes ahead above it', r.out);
+    r = run(repo, unset)(repo, 'open', 'roomy');
+    ok(r.code === 0 && r.out.opened === 'reentered' && r.out.warnings?.some((line) => /disk-floor/.test(line)), 're-entering a worktree that exists only warns, since nothing is made', r.out);
+    const board = run(repo, unset)(repo, 'status', '--json').out?.boards?.[0];
+    ok(typeof board?.disk?.free_gb === 'number' && board.disk.floor_gb === 999999 && board.disk.level === 'refuse', 'status --json reports free space against the floor', board?.disk);
+    ok(typeof board?.efforts?.[0]?.size_bytes === 'number', 'and the disk each worktree uses', board?.efforts?.[0]);
+    const text = run(repo, unset)(repo, 'status').out;
+    ok(/disk: [\d.]+ GB free/.test(text) && /Waiting on you:[\s\S]*disk-floor/.test(text), 'the board prints the free space, and low space waits on the human', text);
+  }
+
+  // Builders: one isolated worktree beside the surface by default, never more,
+  // released only when its work is on the effort branch.
+  {
+    const repo = installedRepo('disk-builders');
+    const aep = run(repo);
+    draft(repo, 'parallel');
+    const opened = aep(repo, 'open', 'parallel').out;
+    let r = aep(repo, 'builder', opened.effort);
+    const b1 = path.join(repo, '.aep', 'worktrees', `${opened.effort}.b1`);
+    ok(r.code === 0 && r.out.surface === b1 && fs.existsSync(path.join(b1, '.aep', 'efforts', opened.effort, 'spec.md')), 'aep builder makes a worktree beside the surface, never inside it', r.out);
+    eq(git(b1, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', opened.effort), 'detached at the tip of the effort branch');
+    ok(spawnSync('git', ['symbolic-ref', '-q', 'HEAD'], { cwd: b1, env: ENV }).status !== 0, 'on no branch of its own');
+    r = aep(repo, 'builder', opened.effort);
+    ok(r.code === 1 && /1 builder worktree of the 1 builder-worktrees allows/.test(r.out.stop ?? ''), 'a second one is refused at the default cap of 1', r.out);
+    ok(r.out.stop?.includes(b1), 'naming the one there is');
+    write(b1, 'slice.txt', 'built in isolation\n');
+    commitAll(b1, 'feat: the slice');
+    const slice = git(b1, 'rev-parse', 'HEAD');
+    r = aep(repo, 'builder', opened.effort, '--release', 'b1');
+    ok(r.code === 1 && r.out.kept?.[0]?.reason?.includes('no branch holds') && fs.existsSync(b1), 'a release refuses a builder whose commits no branch carries', r.out);
+    git(opened.surface, 'cherry-pick', slice);
+    r = aep(repo, 'builder', opened.effort, '--release', 'b1');
+    ok(r.code === 0 && r.out.released?.includes(b1) && !fs.existsSync(b1) && !worktrees(repo).includes(b1), 'once cherry-picked into the effort branch, release removes it', r.out);
+    r = aep(repo, 'builder', opened.effort);
+    ok(r.code === 0 && r.out.builder === `${opened.effort}.b1`, 'the freed slot is used again', r.out);
+    write(r.out.surface, 'loose.txt', 'uncommitted\n');
+    const spec = path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md');
+    tick(spec);
+    r = aep(repo, 'close', opened.effort);
+    ok(r.code === 1 && /hold.*work not on/.test(r.out.stop ?? '') && fs.existsSync(opened.surface), 'close refuses while a builder worktree holds work, keeping everything', r.out);
+    r = aep(repo, 'builder', opened.effort, '--release', 'all', '--discard');
+    ok(r.code === 0 && r.out.released?.length === 1, '--discard releases it anyway', r.out);
+
+    // A worktree made inside the surface by hand counts toward the cap, and goes at the close.
+    const nested = path.join(opened.surface, '.aep', 'worktrees', `${opened.effort}-by-hand`);
+    git(opened.surface, 'worktree', 'add', '-q', '--detach', nested, 'HEAD');
+    r = aep(repo, 'builder', opened.effort);
+    ok(r.code === 1 && r.out.stop?.includes(nested), 'a worktree nested in the surface by hand fills the cap', r.out);
+    write(nested, 'nested.txt', 'uncommitted\n');
+    r = aep(repo, 'close', opened.effort);
+    ok(r.code === 1 && r.out.builders?.includes(nested), 'its uncommitted work stops the close', r.out);
+    fs.rmSync(path.join(nested, 'nested.txt'));
+    r = aep(repo, 'close', opened.effort);
+    ok(r.code === 0 && r.out.removed === true && !fs.existsSync(nested) && !fs.existsSync(opened.surface), 'with nothing in it, close removes it with the surface', r.out);
+    ok(worktrees(repo).length === 1, 'and git lists only the main checkout', worktrees(repo));
+
+    setting(repo, 'builder-worktrees', '0');
+    draft(repo, 'shared');
+    const shared = aep(repo, 'open', 'shared').out;
+    r = aep(repo, 'builder', shared.effort);
+    ok(r.code === 1 && /builder-worktrees: 0/.test(r.out.stop ?? ''), 'builder-worktrees: 0 refuses every isolated builder', r.out);
+    setting(repo, 'builder-worktrees', '1');
+    r = run(repo, { AEP_DISK_FLOOR: '999999' })(repo, 'builder', shared.effort);
+    ok(r.code === 1 && /disk-floor/.test(r.out.stop ?? '') && !fs.existsSync(path.join(repo, '.aep', 'worktrees', `${shared.effort}.b1`)), 'a builder worktree is refused below the floor', r.out);
+  }
+
+  // Drive letters and long paths, through the Windows stand-in.
+  {
+    const repo = installedRepo('disk-letters');
+    const state = path.join(TMP, 'disk-letters-state.json');
+    const elsewhere = tempDir('disk-letters-elsewhere');
+    const aep = run(repo, { AEP_WINDOWS_STATE: state });
+    const letters = () => json(read(state)).letters;
+    draft(repo, 'mapped');
+    fs.writeFileSync(state, JSON.stringify({ letters: {}, longPaths: 0 }));
+    let r = aep(repo, 'open', 'mapped');
+    ok(r.code === 0 && r.out.warnings?.some((line) => /LongPathsEnabled/.test(line) && /New-ItemProperty/.test(line)), 'with long paths off, open warns and names the command that turns them on', r.out);
+    eq(git(repo, 'config', '--local', '--get', 'core.longpaths'), 'true', 'and sets core.longpaths on the repository');
+    const surface = r.out.surface;
+    setting(repo, 'long-paths', 'required');
+    draft(repo, 'deep');
+    r = aep(repo, 'open', 'deep');
+    ok(r.code === 1 && /long-paths: required/.test(r.out.stop ?? '') && fs.existsSync(path.join(repo, '.aep', 'scratch', 'deep', 'spec.md')), 'long-paths: required refuses to make a worktree while they are off', r.out);
+    fs.writeFileSync(state, JSON.stringify({
+      longPaths: 1,
+      letters: {
+        'Q:': surface,
+        'R:': path.join(surface, '.aep'),
+        'S:': elsewhere,
+        'T:': path.join(repo, '.aep', 'worktrees', '9-long-gone'),
+      },
+    }));
+    r = aep(repo, 'open', 'deep');
+    ok(r.code === 0, 'with long paths on, it opens', r.out);
+    ok(r.out.swept?.letters?.includes('T:') && letters()['T:'] === undefined, 'the sweep before it releases a letter into the project whose folder is gone', r.out.swept);
+    fs.writeFileSync(state, JSON.stringify({ ...json(read(state)), letters: { ...letters(), 'T:': path.join(repo, '.aep', 'worktrees', '9-long-gone') } }));
+    const listed = aep(repo, 'status', '--json');
+    ok(listed.out?.boards?.[0]?.swept?.letters?.includes('T:') && letters()['T:'] === undefined, 'and so does status', listed.out?.boards?.[0]?.swept);
+    const board = listed.out?.boards?.[0]?.disk;
+    ok(board?.letters?.some((item) => item.letter === 'Q:') && !board.letters.some((item) => item.letter === 'S:'), 'and lists the letters into the project, not others', board?.letters);
+    tick(path.join(surface, '.aep', 'efforts', '1-mapped', 'spec.md'));
+    commitAll(surface, 'chore: tick');
+    git(surface, 'merge', '-q', '--no-edit', 'main');
+    r = aep(repo, 'close', 'mapped');
+    ok(r.code === 0 && ['Q:', 'R:'].every((letter) => r.out.letters?.includes(letter)), 'close releases every letter into the worktree or below it', r.out);
+    ok(letters()['Q:'] === undefined && letters()['R:'] === undefined && letters()['S:'] === elsewhere, 'and leaves a letter elsewhere alone', letters());
+  }
+
+  // A removal a process holds part of: the rest goes, the record stays, and a
+  // later status finishes it.
+  {
+    const repo = installedRepo('disk-held');
+    const aep = run(repo);
+    draft(repo, 'held');
+    const opened = aep(repo, 'open', 'held').out;
+    const held = path.join(opened.surface, 'build', 'held');
+    fs.mkdirSync(held, { recursive: true });
+    write(opened.surface, 'build/big.bin', 'x'.repeat(4096));
+    // A link out of the worktree: removed itself, never what it points to.
+    const outside = tempDir('disk-held-outside');
+    write(outside, 'keep.txt', 'not the worktree\'s\n');
+    fs.symlinkSync(outside, path.join(opened.surface, 'build', 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+    const vcIgnore = path.join(opened.surface, '.gitignore');
+    fs.appendFileSync(vcIgnore, 'build/\n');
+    commitAll(opened.surface, 'chore: ignore build');
+    tick(path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md'));
+    let holder = null;
+    if (process.platform === 'win32') {
+      holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    } else fs.chmodSync(path.dirname(held), 0o555);
+    let r = aep(repo, 'close', opened.effort);
+    const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    ok(r.code === 0 && r.out.closed === 'clean' && r.out.removed === false && /could not be deleted/.test(r.out.summary ?? ''), 'close says what it could not delete, and what finishes it', r.out);
+    ok(!fs.existsSync(path.join(opened.surface, 'build', 'big.bin')) && !fs.existsSync(path.join(opened.surface, '.aep')), 'everything not held is gone', listFiles(opened.surface));
+    ok(fs.existsSync(path.join(outside, 'keep.txt')), 'a link out of the worktree is removed without following it');
+    ok(json(read(record))?.some((item) => item.path === opened.surface), 'the unfinished removal is recorded', fs.existsSync(record) ? read(record) : 'no record');
+    ok(!worktrees(repo).includes(opened.surface) && branches(repo).includes(opened.effort), 'git no longer lists the worktree, and the branch is kept', worktrees(repo));
+    let board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.disk?.leftovers?.some((item) => item.path === opened.surface), 'while it is held, status lists it as left on disk', board?.disk);
+    if (holder) {
+      holder.kill();
+      await new Promise((resolve) => holder.on('exit', resolve));
+    } else fs.chmodSync(path.dirname(held), 0o755);
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.swept?.removed?.includes(opened.surface) && !fs.existsSync(opened.surface) && !fs.existsSync(record), 'once released, status finishes the removal and drops the record', board?.swept);
+    r = aep(repo, 'open', opened.effort);
+    ok(r.code === 0 && r.out.opened === 'recreated', 'and the effort can be re-entered at the same path', r.out);
+  }
+
+  // What merged efforts left: status removes their worktrees and branches,
+  // never an open effort's.
+  {
+    const repo = installedRepo('disk-merged');
+    const aep = run(repo);
+    draft(repo, 'finished');
+    const done = aep(repo, 'open', 'finished').out;
+    write(done.surface, 'finished.txt', 'done\n');
+    commitAll(done.surface, 'feat: finished');
+    tick(path.join(done.surface, '.aep', 'efforts', done.effort, 'spec.md'));
+    aep(done.surface, 'close', done.effort);
+    ok(fs.existsSync(done.surface), 'a close from inside keeps the worktree');
+    draft(repo, 'running');
+    const running = aep(repo, 'open', 'running').out;
+    write(running.surface, 'wip.txt', 'not committed\n');
+    ok(fs.existsSync(done.surface) && branches(repo).includes(done.effort), 'a sweep leaves a closed effort that has not merged', branches(repo));
+    git(repo, 'merge', '-q', '--squash', done.effort);
+    git(repo, 'commit', '-q', '-m', `squash ${done.effort}`);
+    const board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(!fs.existsSync(done.surface) && !branches(repo).includes(done.effort), 'status removes a merged effort\'s worktree and deletes its branch', board?.swept);
+    ok(fs.existsSync(path.join(running.surface, 'wip.txt')) && branches(repo).includes(running.effort), 'and never touches an open effort\'s worktree', branches(repo));
+  }
+
+  // An upgrade sweeps a repository that ran without any of this.
+  {
+    const repo = installedRepo('disk-upgrade');
+    const aep = run(repo);
+    draft(repo, 'stale');
+    const stale = aep(repo, 'open', 'stale').out;
+    tick(path.join(stale.surface, '.aep', 'efforts', stale.effort, 'spec.md'));
+    aep(stale.surface, 'close', stale.effort);
+    git(repo, 'merge', '-q', '--squash', stale.effort);
+    git(repo, 'commit', '-q', '-m', `squash ${stale.effort}`);
+    git(repo, 'config', '--local', 'core.longpaths', 'false');
+    const result = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update'], { cwd: repo });
+    ok(result.code === 0 && /swept: removed 1 worktree/.test(result.stdout) && !fs.existsSync(stale.surface), 'install --update sweeps the worktrees finished efforts left', result.stdout.slice(-600));
+    ok(/core\.longpaths/.test(result.stdout) && git(repo, 'config', '--local', '--get', 'core.longpaths') === 'true', 'and on Windows sets core.longpaths, saying so', result.stdout.slice(-600));
+  }
+
+  // aep check fails on an instruction to map a drive letter.
+  {
+    const repo = installedRepo('disk-check');
+    const reference = '---\nversion: 1.0.0\ntool: cef\nsource: https://example.invalid/cef\nuse-when: "the browser is built, or a CEF build fails"\n---\n\n# CEF\n\n';
+    write(repo, '.aep/references/cef.md', `${reference}Build from a subst drive letter, so the path stays short.\n`);
+    node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+    let r = run(repo)(repo, 'check');
+    ok(r.code === 1 && /references\/cef\.md:\d+: tells agents to map a drive letter/.test(r.out), 'a reference telling agents to use subst fails the check', r.out);
+    write(repo, '.aep/references/cef.md', `${reference}\`\`\`\nsubst B: C:\\src\n\`\`\`\n`);
+    r = run(repo)(repo, 'check');
+    ok(r.code === 1 && /map a drive letter/.test(r.out), 'so does a mapping command shown in a fence', r.out);
+    write(repo, '.aep/references/cef.md', `${reference}Never map a drive letter with subst; turn on Windows long paths. A stale one goes with subst X: /D.\n`);
+    r = run(repo)(repo, 'check');
+    ok(r.code === 0, 'wording that says not to, or removes one, passes', r.out);
+  }
+
+  // The guard refuses mapping a letter and worktrees AEP did not make.
+  {
+    const { decide } = await load(path.join(SCRIPTS, 'guard.mjs'));
+    const project = path.join(os.homedir(), 'aep-verify-project');
+    const ctx = { cwd: project, roots: [project], mainRoot: project, base: 'main', branch: 'feature-x', aepHome: path.join(TMP, 'h'), tmp: [TMP], visionOf: () => null, aepRepo: () => true };
+    const say = (command, tool = 'Bash', extra = {}) => decide(tool, { command }, { ...ctx, ...extra });
+    const cases = [
+      ['subst X: C:\\src\\worldline', 'deny', 'subst mapping a letter'],
+      ['subst.exe Q: .', 'deny', 'subst.exe'],
+      ['subst X: /D', null, 'subst removing a letter'],
+      ['subst', null, 'subst listing letters'],
+      ['net use Z: \\\\localhost\\c$\\src', 'deny', 'net use to this machine'],
+      ['net use Z: \\\\127.0.0.1\\c$', 'deny', 'net use to a loopback address'],
+      ['net use Z: \\\\fileserver\\share', null, 'net use to another machine'],
+      ['net use Z: /delete', null, 'net use removing a letter'],
+      ['New-PSDrive -Name W -PSProvider FileSystem -Root C:\\src -Persist', 'deny', 'New-PSDrive -Persist'],
+      ['New-PSDrive -Name W -PSProvider FileSystem -Root C:\\src', null, 'a session-only PSDrive'],
+      ['reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\DOS Devices" /v Q: /d \\??\\C:\\src', 'deny', 'a DOS Devices registry entry'],
+      ['pwsh -Command "Add-Type -MemberDefinition \'[DllImport(\\"kernel32\\")] static extern bool DefineDosDevice(int f, string d, string p);\'"', 'deny', 'DefineDosDevice'],
+      ['cmd /c subst Q: C:\\src', 'deny', 'subst in a nested shell'],
+      ['gh pr merge 12 && subst Q: C:\\src', 'deny', 'a mapping chained after something the guard asks about'],
+      ['git worktree add .aep/worktrees/43-onboarding/.aep/worktrees/43-a', 'deny', 'git worktree add under .aep/worktrees'],
+      ['git -C .aep/worktrees worktree add 43-b', 'deny', 'git -C into .aep/worktrees'],
+      ['git worktree add ../elsewhere', null, 'git worktree add elsewhere'],
+      ['git worktree list', null, 'git worktree list'],
+    ];
+    for (const [command, expected, label] of cases) {
+      for (const tool of ['Bash', 'PowerShell']) {
+        const result = say(command, tool);
+        eq(result.decision, expected, `${tool}: ${label}`);
+      }
+    }
+    ok(/long paths/i.test(say('subst X: C:\\src').reason ?? '') && /New-ItemProperty/.test(say('subst X: C:\\src').reason ?? ''), 'the refusal says to turn on long paths, and how');
+    ok(say('subst X: C:\\src', 'Bash', { visionOf: () => null, allowedAt: () => ['write-outside', 'force-push'] }).decision === 'deny', 'no grant lifts it');
+    eq(decide('Agent', { prompt: 'build it', isolation: 'worktree' }, ctx).decision, 'deny', 'the Agent tool\'s worktree isolation is refused in an AEP repository');
+    ok(/aep\.mjs builder/.test(decide('Agent', { prompt: 'x', isolation: 'worktree' }, ctx).reason ?? ''), 'naming aep builder for a builder that truly needs one');
+    eq(decide('Agent', { prompt: 'build it' }, ctx).decision, null, 'a sub-agent sharing the worktree is not');
+    eq(decide('Agent', { prompt: 'x', isolation: 'worktree' }, { ...ctx, aepRepo: () => false }).decision, null, 'outside an AEP repository it is not the guard\'s');
+  }
 });
 
 section('remotes', async () => {
@@ -1964,7 +2301,7 @@ section('hooks', () => {
   const pre = hooks.PreToolUse ?? [];
   ok(pre.length > 0 && pre.every((entry) => (entry.hooks ?? []).every((h) => (h.args ?? []).join(' ').endsWith('/hooks/guard.mjs'))), 'PreToolUse runs the guard', pre);
   const matched = pre.map((entry) => entry.matcher).join('|');
-  for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
+  for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
   for (const file of ['check-version.mjs', 'session.mjs', 'guard.mjs']) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
     ok(imports.every((spec) => spec.startsWith('node:')), `${file} imports nothing but Node, so it runs from the plugin alone`, imports);

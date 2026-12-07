@@ -61,5 +61,6 @@ move any effort to T3 Code or another session at any point with
 
 These are sub-agents of the effort's session (the Agent tool), never more
 sessions. See `[[skills/effort/helpers]]`. Claude Code's own `isolation:
-"worktree"` branches from the default branch, not the effort branch, so a builder
-works in the effort's surface on files nobody else is touching instead.
+"worktree"` branches from the default branch, not the effort branch, and the
+guard refuses it in an AEP repository, so a builder works in the effort's
+surface on files nobody else is touching instead.

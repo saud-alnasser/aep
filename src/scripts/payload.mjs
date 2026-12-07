@@ -17,7 +17,8 @@ export const PAYLOAD_DIRS = ['skills', 'agents', 'templates'];
 
 /**
  * Scripts the protocol ships into `.aep/scripts/`, in addition to its Markdown.
- * `usage.mjs` ships because `aep usage` delegates to it.
+ * `usage.mjs` ships because `aep usage` delegates to it, and `disk.mjs`
+ * because `aep.mjs` keeps a worktree's disk with it.
  */
 export const PAYLOAD_SCRIPTS = [
   'contract.mjs',
@@ -26,6 +27,7 @@ export const PAYLOAD_SCRIPTS = [
   'check.mjs',
   'reconcile.mjs',
   'aep.mjs',
+  'disk.mjs',
   'usage.mjs',
 ];
 

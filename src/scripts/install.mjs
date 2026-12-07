@@ -19,6 +19,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   CANONICAL_ENTRYPOINT, RETIRED, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
@@ -26,6 +27,7 @@ import {
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
+import { LONG_PATHS_COMMAND, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -741,6 +743,18 @@ function main() {
 
   for (const name of forges) offerAutomation(repo, aep, from, name, dryRun);
 
+  // On Windows, git reads past 260 characters in this repository, and the
+  // human learns how to lift the limit for every other tool. A drive letter is
+  // never the answer: the guard refuses mapping one.
+  if (!dryRun && windowsLike() && gitIn(repo, ['rev-parse', '--git-dir']) !== null) {
+    if (gitIn(repo, ['config', '--type=bool', 'core.longpaths']) !== 'true' && gitIn(repo, ['config', 'core.longpaths', 'true']) !== null) {
+      report.longPaths = 'set core.longpaths on this repository, so git reads paths past 260 characters';
+    }
+    if (longPathsEnabled() === false) {
+      report.warnings.push(`Windows long paths are off, so a build deeper than 260 characters can fail. An administrator turns them on once, in PowerShell: ${LONG_PATHS_COMMAND}`);
+    }
+  }
+
   const relative = (file) => path.relative(repo, file).split(path.sep).join('/');
   const list = (label, entries, format = relative) => {
     if (entries.length === 0) return;
@@ -806,11 +820,48 @@ function main() {
       wrapped(notice.check, '   ');
     }
   }
+  if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
   if (!dryRun) {
     writeIndex(aep);
-    process.stdout.write('\nwrote .aep/index.md\nnext: node .aep/scripts/aep.mjs check\n');
+    process.stdout.write('\nwrote .aep/index.md\n');
+    if (update) sweepAfterUpdate(repo, aep);
+    process.stdout.write('next: node .aep/scripts/aep.mjs check\n');
   }
+}
+
+function gitIn(repo, args) {
+  const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  return result.status === 0 ? String(result.stdout).trim() : null;
+}
+
+/**
+ * An upgrade carries the disk hygiene to a repository that ran without it: the
+ * freshly installed `aep status` sweeps the worktrees finished efforts left and
+ * the drive letters into the project, and this prints what it did.
+ */
+function sweepAfterUpdate(repo, aep) {
+  const script = path.join(aep, 'scripts', 'aep.mjs');
+  if (!fs.existsSync(script) || gitIn(repo, ['rev-parse', '--git-dir']) === null) return;
+  const result = spawnSync(process.execPath, [script, 'status', '--json'], { cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 600000 });
+  let board = null;
+  try {
+    board = JSON.parse(result.stdout).boards?.[0] ?? null;
+  } catch {
+    board = null;
+  }
+  if (!board) {
+    process.stdout.write('\nthe sweep did not run: run node .aep/scripts/aep.mjs status\n');
+    return;
+  }
+  const swept = board.swept ?? {};
+  const parts = [
+    swept.removed?.length ? `removed ${swept.removed.length} worktree${swept.removed.length === 1 ? '' : 's'} finished efforts left` : null,
+    swept.letters?.length ? `released drive letter${swept.letters.length === 1 ? '' : 's'} ${swept.letters.join(', ')}` : null,
+    ...(swept.pending ?? []).map((item) => item.reason),
+    ...(board.disk?.warnings ?? []),
+  ].filter(Boolean);
+  process.stdout.write(`\nswept: ${parts.length ? parts.join('; ') : 'nothing was left on disk'}\n`);
 }
 
 main();

@@ -57,6 +57,7 @@ export const PROTOCOL_FILES = [
   'protocol.md',
   'scripts/aep.mjs',
   'scripts/check.mjs',
+  'scripts/disk.mjs',
   'scripts/contract.mjs',
   'scripts/index.mjs',
   'scripts/reconcile.mjs',

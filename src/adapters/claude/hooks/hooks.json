@@ -1,5 +1,5 @@
 {
-  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask.",
+  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask.",
   "hooks": {
     "SessionStart": [
       {
@@ -21,7 +21,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Agent|Task",
         "hooks": [
           {
             "type": "command",

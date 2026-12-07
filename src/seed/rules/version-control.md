@@ -12,6 +12,17 @@ stack: false
 # The branch merges land on. Empty: the remote's default branch, then main or
 # master. The guard asks before any push to it.
 base: ""
+# Free space, in GB, on the drive holding .aep/worktrees/: below disk-floor no
+# worktree is made, below disk-warn each one warns. 0 turns either off;
+# AEP_DISK_FLOOR and AEP_DISK_WARN override them on one machine.
+disk-floor: 50
+disk-warn: 100
+# Isolated builder worktrees per effort (aep builder). Builders share the
+# effort's worktree by default; 0 means they always do.
+builder-worktrees: 1
+# On Windows: warn, or required, which refuses to make a worktree while
+# Windows long paths are off. AEP never maps a drive letter instead.
+long-paths: warn
 ---
 
 # Version control
