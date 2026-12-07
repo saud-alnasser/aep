@@ -1,5 +1,58 @@
 # Changelog
 
+## 5.2.0
+
+A vision left alone keeps merging. Seen on a night-long vision run under T3
+Code: granted merges waited hours on approval buttons in threads nobody
+watched, a granted CI skip had nowhere to live, and the vision thread settled
+because it merged for its efforts.
+
+### Added
+
+- **`aep land <effort>`** takes a closed effort from branch to merged, one call
+  per wake: it merges the base in, closes, pushes, marks the pull request
+  ready, reads the required checks, merges with the head pinned under a grant,
+  and tidies. It says which state it left the effort in (`updated`,
+  `conflicts`, `ready`, `waiting`, `failing`, `merged`) and what to do next.
+- **`bypass: allowed`**, a grant beside `merge: auto` in a spec or a vision:
+  the effort may merge past the repository's rules (`--admin`) when it judges
+  it needed, and records why under `# Decisions`.
+- **The vision file grants for its efforts.** `merge:` and `bypass:` in the
+  vision file in the main checkout are read for every effort that names it, so
+  a grant the human gives mid-run reaches running efforts without a relayed
+  message.
+- **`aep status` lists each vision's merged and open efforts**, so progress is
+  read, not written into the vision file.
+
+### Changed
+
+- **The guard allows a merge it verified**, rather than standing aside for the
+  runtime's permission mode to decide. It reads a merge after a leading
+  `cd <dir> &&` and one piped to `head` or `tail` as the merge alone.
+- **In an effort a vision launched, the guard refuses instead of asking**, and
+  says what to do: record it under `# Needs you`, report to the vision, and
+  carry on. A standalone effort still asks.
+- **Each effort owns its pull request.** Under T3 Code the effort thread
+  creates, watches and merges it, so the effort settles, not the vision. It
+  reports once `aep land` has closed it and again once it merged. The vision
+  never touches an effort's pull request, keeps no progress in its file, and
+  begins every turn by reconciling from `aep status`, the forge and the
+  threads, so a lost wake costs nothing.
+- **`aep close` run from inside its worktree keeps it**; the tidy after the
+  merge removes it. A shell standing in a removed folder pushed agents into
+  `cd … &&` chains on Windows.
+
+### Fixed
+
+- **`--on` and `builds-on:` see a dependency that merged on the remote**, even
+  with its local branch left behind.
+- **A new effort's number is past the forge's highest issue or pull request**,
+  so it cannot collide with a sub-issue created later.
+- **A pull request that renames or deletes an effort spec is not granted** by
+  the spec it adds.
+- **T3 Code's `expectedHeadSha` may be a short commit**, at least seven
+  characters, of the head.
+
 ## 5.1.4
 
 ### Fixed

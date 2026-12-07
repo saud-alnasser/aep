@@ -22,6 +22,29 @@ every draft spec copies it. On no to the first, stop, and say how to start
 later: `/aep:vision #<parent issue>` or `/aep:vision <slug>`. If the human said
 not to ask, launch with `merge: human` unless they granted more.
 
+## The vision commands its efforts
+
+An effort the vision launched, or took over (an effort started alone, or one
+whose thread died, now carrying `vision: <slug>` in its spec and the
+report-back), answers to the vision, and reaches the human only through it. Where its guard would ask, it refuses; the effort tells the vision what
+it needs and carries on. Check the human's grants in the vision file: granted,
+tell the effort to go on; not granted, ask the human once, here, gathering
+what several efforts need, and record the answer. A standalone effort asks the
+human itself.
+
+## Grants live in the vision file
+
+Whatever the human grants or takes back mid-run, write it into the vision
+file's frontmatter at once, in the main checkout: `merge: auto`, and
+`bypass: allowed` when they let efforts merge past the repository's rules
+("skip CI when needed"). The guard reads it there for every effort of the
+vision, so a running effort needs no relayed message, which it would rightly
+not trust. Then tell the affected threads to land again.
+
+Only merging (`merge:`) and merging past the rules (`bypass:`) can be granted
+this way. Anything else the guard asks about (a force push, a release, a
+publish, a write outside the project) stays the human's to do.
+
 ## Starting or resuming
 
 `/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its hidden block names
@@ -73,6 +96,13 @@ unmerged effort that depends on it or shares its area up to date: in its
 thread, or with `aep open <effort>`, merge the base in, resolve per
 `[[skills/effort/conflicts]]`, run its checks again, and push. Under `merge: auto`, dependents launch only after their dependency
 has merged, so nothing is stacked and nothing merges out of order.
+
+## Progress is derived
+
+`aep status` lists each vision's merged and open efforts, and the forge has
+their pull requests. Never write progress into the vision file: it holds the
+plan and the grants, and an edit left uncommitted in the main checkout gets in
+every effort's way. Change the map only when the plan changes.
 
 ## Until done
 

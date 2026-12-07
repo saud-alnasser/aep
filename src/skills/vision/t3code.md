@@ -38,7 +38,7 @@ otherwise. Launch every ready effort in the same turn.
 Fill in every `<...>`:
 
 ```
-/goal Effort <effort> is closed with `aep close`, every check in its spec.md
+/goal Effort <effort> is closed by `aep land` or `aep close`, every check in its spec.md
 ticked with evidence or closed with --stop naming what only the human can
 settle, and its report is sent to the vision thread.
 
@@ -47,10 +47,16 @@ Run /aep:effort on <effort> in this worktree. Read the vision first:
 not ask the human anything mid-run: decide, record it under # Decisions, and
 put what only they can settle under # Needs you.
 
-Your last action, whatever the outcome: t3_thread_send (load it first if it is
-deferred) with threadId "<threadId>", environmentId "<environmentId>", mode
-"queue", and a message starting "Effort <effort> finished:" with the outcome,
-the pull request URL or branch, and # Needs you.
+You own this effort's pull request: create, watch and merge it from this
+thread. The vision thread is your commander: when you need something only the
+human gives (the guard refused, a grant is missing), send it "Effort <effort>
+needs:" and what, carry on with what you can, and end the turn when nothing is
+left; its answer wakes you. Send with t3_thread_send (load it first if it
+is deferred), threadId "<threadId>", environmentId "<environmentId>", mode
+"queue", a message starting "Effort <effort> finished:" with the outcome, the
+pull request URL or branch, and # Needs you. Send it once `aep land` has closed
+the effort, and again once it merged; your last action, whatever the outcome,
+is this report.
 ```
 
 Claude Code reads `/goal` only at the very start of a message, takes all that
@@ -58,6 +64,14 @@ follows as the condition and the first instruction, and refuses more than 4,000
 characters. So the brief lives in the draft spec and the vision file, never in
 the prompt. For other providers, drop the word `/goal`. The queued report starts
 a turn here whether or not `delegatedFrom` wakes you.
+
+## Who owns a pull request
+
+T3 links a pull request to the thread that creates, watches or merges it, and
+settles that thread when it merges. So the effort's thread does all three, and
+the vision never does any of them for an effort: no `pull_request_create`,
+`watch_pull_request` or `pull_request_merge` on an effort's pull request, even
+to help one along. If an effort cannot merge, it says why in its report.
 
 ## Collect
 
@@ -69,12 +83,17 @@ that is polling. Tell the human each effort wakes this thread when it reports,
 and `/aep:vision <slug>` (or `#<parent issue>`) picks the vision up if a thread
 dies first.
 
-A message starting "Effort <effort> finished:", or a wake from T3, starts your
-next turn; a second wake for an effort already handled needs nothing. Read the
-thread's final report (`t3_thread_read`) and the effort's `spec.md` on its
-branch. Answer a thread with `t3_thread_send`, ending with the report-back
-paragraph again. An effort that closed or stopped has no worktree: run
-`aep open <effort>` from the main checkout first, then send. Mention a thread
+A message starting "Effort <effort> finished:", a wake from T3, or a resume
+after a usage limit starts your next turn. Begin every turn by reconciling, not
+from the message: `aep status`, the efforts' pull requests (`gh pr list`), and
+each effort thread's status (`t3_thread_list`). Wakes get lost; the state does
+not. A thread that failed or stopped mid-run (a usage limit, a crash) gets
+`t3_thread_send` asking it to carry on, with the report-back paragraph. Then
+read each new report (`t3_thread_read`) and the effort's `spec.md` on its
+branch. A "needs:" message is answered per `[[skills/vision/orchestrating]]`:
+from the grants, or by asking the human. Answer a thread with `t3_thread_send`, ending with the report-back
+paragraph again. An effort whose worktree is gone: run `aep open <effort>` from the main
+checkout first, then send. Mention a thread
 to the human by the `link` T3 returned, verbatim.
 
 ## Continuing an effort elsewhere

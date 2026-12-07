@@ -32,8 +32,9 @@ For an effort the human opened, the agent pushes the effort branch and opens a
 draft pull request without asking, and marks it ready when the effort closes
 with every check ticked and the branch up to date with `main`. A draft is
 reversible; a merge is not. Merging stays with the human, unless the effort's
-spec or its vision says `merge: auto`: then the agent merges once the required
-checks pass, by branch name, never with `--admin`.
+spec or its vision says `merge: auto`: then the agent lands it with `aep land`
+once the required checks pass. This repository grants no `bypass:`; `--admin`
+stays the human's.
 
 *Why the line sits there: a commit is reversible in this clone; what leaves it
 may not be.*
