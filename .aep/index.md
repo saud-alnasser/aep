@@ -69,5 +69,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/74-disk-hygiene/spec]] (accepted)
-- 4 implemented, under efforts/
+- 5 implemented, under efforts/
