@@ -258,7 +258,7 @@ export function checkReferences(root) {
  * `subst` beside a drive letter. `subst` named alone (history, listing the
  * letters) is not one.
  */
-const DRIVE_MAPPING = /\bsubst(\.exe)?\s+[A-Za-z]:\s+(?!\/D\b)\S|\bsubst\b[^\n]{0,40}\b(drive|letter)|\b(drive|letter)s?\b[^\n]{0,40}\bsubst\b|\bNew-PSDrive\b[^\n]*-Pe|\bDefineDosDevice\w*\s*\(|\bnet\s+use\s+([A-Za-z]:|\*)\s|\bDOS\s+Devices\b/i;
+const DRIVE_MAPPING = /\bsubst(\.exe)?\s+[A-Za-z]:\s+(?!\/D\b)\S|\bsubst\b[^\n]{0,40}\b(drive|letter)|\bsubst\b[^\n]{0,40}\b[A-Za-z]:(?![\\/\w])|\b[A-Za-z]:(?![\\/\w])[^\n]{0,40}\bsubst\b|\b(drive|letter)s?\b[^\n]{0,40}\bsubst\b|\bNew-PSDrive\b[^\n]*-Pe|\bDefineDosDevice\w*\s*\(|\bnet\s+use\s+([A-Za-z]:|\*)\s|\bDOS\s+Devices\b/i;
 
 /** Wording that says not to map one, or to remove one. */
 const DRIVE_REFUSAL = /\b(never|not|no|don't|refuse[sd]?|instead|remove[sd]?|removing|release[sd]?|unmap(s|ped)?|forbid(s|den)?|without)\b|\/D\b/i;

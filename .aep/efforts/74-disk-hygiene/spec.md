@@ -55,7 +55,7 @@ process stands on the letter; mapping a missing folder fails.
 - [x] `install --update` sweeps an existing repository's stale worktrees and letters. Evidence: verify `disk`: `install --update` removes a merged leftover and sets `core.longpaths`.
 - [x] The effort and builder skills, the builder agent, landing and the spec say the same; pre-existing bugs of the same shape are fixed. Evidence: helpers.md, builder.md, landing.md, vision/claude-code.md, manage.md and specs.md updated; review fixed the same-shape bugs (fail-open `workIn`, a second close deleting a detached surface).
 - [x] Released as 5.3.0: changelog with upgrade notes, versions, manifest, reinstall, adapters, index. Evidence: 5.3.0 in protocol, plugin and stamps; CHANGELOG with upgrade notes; manifest, install, adapters and index regenerated.
-- [x] `node src/scripts/verify.mjs` passes with a test for each fix, and `node .aep/scripts/aep.mjs check` reports no failures. Evidence: full `verify.mjs`: 1389 passed, 0 failed; `aep check`: 51 artifacts, 0 failures.
+- [x] `node src/scripts/verify.mjs` passes with a test for each fix, and `node .aep/scripts/aep.mjs check` reports no failures. Evidence: full `verify.mjs`: 1397 passed, 0 failed; `aep check`: 51 artifacts, 0 failures.
 
 # Out of scope
 
@@ -114,5 +114,14 @@ process stands on the letter; mapping a missing folder fails.
   `Start-Process subst` and mappings built from variables (the guard reads
   commands, not their values); a stacked parent's worktree swept once its
   child merged (nothing committed is lost, and the branch is merged).
+- **Second review round** fixed: PowerShell's own `[K]::DefineDosDevice(`
+  call slipped past the narrowed guard; the lock was held through a builder's
+  checkout (it now covers only registration, `--no-checkout`, and is released
+  only by its owner, retrying EPERM); a removal cut short after its
+  `.gitignore` went read as new work (a deletion now marks a removal under
+  way); `open` drops a record at the surface it makes; `close`'s kept path
+  reports builders and releases their letters; the record keeps its date;
+  `EnterWorktree` has its own reason; `aep check` catches a letter named
+  beside `subst`.
 
 # Needs you

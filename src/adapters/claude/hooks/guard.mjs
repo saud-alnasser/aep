@@ -32,7 +32,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -55,6 +55,7 @@ const REASONS = {
   drive: 'Mapping a drive letter is refused: each one shows as another copy of the drive in Explorer, and none is ever unmapped. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force. Removing a letter (subst X: /D) is always allowed.',
   worktree: 'Worktrees under .aep/worktrees/ are made by aep open and aep builder only, which check free space and cap builders per effort. A builder works in the effort\'s own worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort>.',
   isolation: 'In an AEP repository a sub-agent does not get its own worktree: each one carries a full build, and the runtime\'s branches from the default branch, not the effort branch. Let the builder work in the effort\'s worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
+  enter: 'In an AEP repository a session does not make its own worktree: AEP makes them, checking free space first. Work in the effort\'s worktree (node .aep/scripts/aep.mjs open <effort> makes or names it); a builder that truly needs its own gets one from node .aep/scripts/aep.mjs builder <effort>.',
   unattended:'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 
@@ -814,7 +815,8 @@ function checkDrive(name, args) {
   // The API is refused where it is called (a script's `DefineDosDevice(`, or
   // rundll32), never where its name is only read: a search, a log, a message.
   if (!READS_TEXT.has(name)) {
-    if (args.some((arg) => /DefineDosDevice\w*\s*\(/i.test(arg))) return 'drive';
+    // PowerShell names the call as its program: [K]::DefineDosDevice(...).
+    if (/DefineDosDevice/i.test(name) || args.some((arg) => /DefineDosDevice\w*\s*\(/i.test(arg))) return 'drive';
     if (name === 'rundll32' && args.some((arg) => /DefineDosDevice/i.test(arg))) return 'drive';
   }
   if (name === 'subst') {
@@ -1457,7 +1459,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
   } else if (toolName === 'EnterWorktree' && !input.path) {
     // A new worktree for this session, outside what aep open and aep builder make.
     ctx = resolveContext(context);
-    found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;
+    found = ctx.aepRepo(ctx.cwd) ? 'enter' : null;
   } else if (AGENT_TOOLS.has(toolName) && String(input.isolation ?? '').toLowerCase() === 'worktree') {
     ctx = resolveContext(context);
     found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;

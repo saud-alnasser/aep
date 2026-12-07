@@ -1186,6 +1186,16 @@ section('disk', async () => {
     setting(repo, 'builder-worktrees', '1');
     r = run(repo, { AEP_DISK_FLOOR: '999999' })(repo, 'builder', shared.effort);
     ok(r.code === 1 && /disk-floor/.test(r.out.stop ?? '') && !fs.existsSync(path.join(repo, '.aep', 'worktrees', `${shared.effort}.b1`)), 'a builder worktree is refused below the floor', r.out);
+
+    // A removal cut short: tracked files gone, what a deleted .gitignore hid now untracked.
+    r = aep(repo, 'builder', shared.effort);
+    const half = r.out.surface;
+    ok(r.code === 0 && fs.existsSync(path.join(half, '.aep', 'efforts', shared.effort, 'spec.md')), 'a builder worktree is checked out in full', r.out);
+    fs.rmSync(path.join(half, '.aep', 'efforts', shared.effort, 'spec.md'));
+    write(half, 'node_modules/left/index.js', 'left by the removal\n');
+    write(repo, '.aep/worktrees/.removing.json', `${JSON.stringify([{ path: half, branch: null, head: git(half, 'rev-parse', 'HEAD'), since: '2026-12-07' }])}\n`);
+    r = aep(repo, 'status', '--json');
+    ok(!fs.existsSync(half) && !worktrees(repo).includes(half), 'the sweep finishes a removal cut short, its leftovers taken for what they are', r.out?.boards?.[0]?.swept ?? r.out);
   }
 
   // Drive letters and long paths, through the Windows stand-in.
@@ -1325,6 +1335,9 @@ section('disk', async () => {
     write(repo, '.aep/references/cef.md', `${reference}Never map a drive letter with subst; turn on Windows long paths. A stale one goes with subst X: /D.\n`);
     r = run(repo)(repo, 'check');
     ok(r.code === 0, 'wording that says not to, or removes one, passes', r.out);
+    write(repo, '.aep/references/cef.md', `${reference}Always build from W:, which subst points at the checkout.\n`);
+    r = run(repo)(repo, 'check');
+    ok(r.code === 1 && /map a drive letter/.test(r.out), 'so does a letter named beside subst', r.out);
     write(repo, '.aep/references/cef.md', `${reference}## Drive letters (subst)\n\nWe chose Long Paths over subst after the incident.\n\n\`\`\`\nsubst\n\`\`\`\n`);
     write(repo, '.aep/friction.md', '# Friction\n\n- 2026-12-07: thirteen subst drive letters piled up in Explorer.\n');
     r = run(repo)(repo, 'check');
@@ -1359,6 +1372,8 @@ section('disk', async () => {
       ['grep -rn DefineDosDevice src', null, 'searching for the API by name'],
       ['git commit -m "guard: refuse DefineDosDevice( calls"', null, 'a commit message naming the API'],
       ['rundll32 kernel32,DefineDosDeviceW', 'deny', 'rundll32 calling the API'],
+      ['[K]::DefineDosDevice(0, "Q:", "C:\\src")', 'deny', 'PowerShell calling the API directly'],
+      ['$k::DefineDosDevice (0, "Q:", "C:\\src")', 'deny', 'PowerShell calling the API through a variable'],
       ['New-PSDrive -Name W -PSProvider FileSystem -Root C:\\src -Pe', 'deny', 'New-PSDrive with -Persist abbreviated'],
       ['net use \\\\localhost\\c$', null, 'net use connecting a share with no letter'],
       ['net use * \\\\localhost\\c$', 'deny', 'net use to the next free letter'],
@@ -1377,6 +1392,7 @@ section('disk', async () => {
     eq(decide('Agent', { prompt: 'build it' }, ctx).decision, null, 'a sub-agent sharing the worktree is not');
     eq(decide('Agent', { prompt: 'x', isolation: 'worktree' }, { ...ctx, aepRepo: () => false }).decision, null, 'outside an AEP repository it is not the guard\'s');
     eq(decide('EnterWorktree', { name: 'side' }, ctx).decision, 'deny', 'a session making its own worktree is refused in an AEP repository');
+    ok(/aep\.mjs open/.test(decide('EnterWorktree', { name: 'side' }, ctx).reason ?? ''), 'naming aep open');
     eq(decide('EnterWorktree', { path: path.join(project, '.aep', 'worktrees', '7-x') }, ctx).decision, null, 'entering an existing worktree is not');
   }
 });
