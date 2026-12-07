@@ -69,4 +69,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/73-vision-autonomy/spec]] (accepted)
 - 3 implemented, under efforts/
