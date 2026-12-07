@@ -50,15 +50,17 @@ Without `aep land` (GitLab, another forge), do its steps by hand: merge the
 base in, never rebase; `aep close`; push; mark ready; wait for the required
 checks; merge as a command of its own, with the head pinned. The guard reads
 the grant from the forge, so push and fetch first. A merge chained after other
-commands, or set to merge later, is asked of the human.
+commands, or set to merge later, is not one it can verify.
 
 ## In a vision's effort
 
-Nobody watches your thread; the vision is your commander. The guard refuses
-what it would otherwise ask, and says why: record it under `# Needs you`, tell
-the vision what you need, and go on with what you can. If the human grants it,
-the vision records the grant in its file, tells you, and the same step goes
-through.
+Nobody watches your thread; the vision is your commander. The runtime's own
+permission mode decides everything AEP does not reserve for the human; for
+what it does, the guard refuses what it would otherwise ask, and says why.
+Either refusal goes the same way: record it under `# Needs you`, tell the
+vision what you need, and go on with what you can. A merge or a bypass the
+human grants, the vision records in its file and the same step goes through;
+anything else the human does themselves.
 
 ## Tidy once merged
 

@@ -62,8 +62,9 @@ about which efforts run, is `[[skills/vision/orchestrating]]`; read it now.
 For each effort that page finds ready:
 
 1. Write its draft spec at `.aep/scratch/<slug>/spec.md`: outcome, constraints,
-   checks, out of scope, `vision: <vision>`, and the vision's `merge:` and `bypass:`. Leave
-   the design to the effort.
+   checks, out of scope, and `vision: <vision>`, whose file grants for it.
+   Never copy `merge:` or `bypass:` into it, or withdrawing one in the vision
+   would not reach it. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
    (add `--on <effort>` to stack on an unmerged dependency, and
    `--number <n> --issue` for its sub-issue). Note `surface` and `branch`.

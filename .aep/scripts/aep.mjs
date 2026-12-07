@@ -464,8 +464,21 @@ function effortIndex(where) {
   // What merged on the remote counts, as far as the last fetch saw: the base's
   // remote copy where git has one. No fetch here; `status` runs in a hook.
   const copy = knownBase(where);
-  const landed = (branch, effort) => mergedInto(where, base, branch, effort)
-    || (copy !== base && mergedInto(where, copy, branch, effort));
+  // A branch judged merged by its squash stamp alone has merged only where the
+  // base carries all it changed; commits made after the squash keep it open.
+  const late = new Set();
+  const landed = (branch, effort) => {
+    let squashed = false;
+    for (const ref of copy !== base ? [base, copy] : [base]) {
+      const how = mergedHow(where, ref, branch, effort);
+      if (how === 'squash') {
+        if (carriedBy(where, ref, branch)) return true;
+        squashed = true;
+      } else if (how) return true;
+    }
+    if (squashed) late.add(branch);
+    return false;
+  };
   const index = new Map();
   const named = new Set();
   const merged = new Set();
@@ -474,14 +487,14 @@ function effortIndex(where) {
     if (landed(name, name)) merged.add(name);
     else named.add(name);
   }
-  for (const name of named) index.set(name, [{ branch: name, claims: 1 }]);
+  for (const name of named) index.set(name, [{ branch: name, claims: 1, ...(late.has(name) ? { late: true } : {}) }]);
 
   for (const name of refs) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
     const claim = effortsAddedBy(where, base, name);
     for (const effort of claim) {
       if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || landed(name, effort)) continue;
-      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length }]);
+      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length, ...(late.has(name) ? { late: true } : {}) }]);
     }
   }
   return index;
@@ -505,12 +518,41 @@ function specOn(where, ref, effort) {
  * has a patch-equivalent commit on the base (a rebase).
  */
 function mergedInto(where, base, branch, effort) {
-  if (!base) return false;
-  if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return true;
+  return mergedHow(where, base, branch, effort) !== null;
+}
+
+/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. */
+function mergedHow(where, base, branch, effort) {
+  if (!base) return null;
+  if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
+  // Judged by the stamp alone; `carriedBy` is what shows nothing came after.
   const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
-  if (onBase && frontmatterOf(onBase).status === 'implemented') return true;
+  if (onBase && frontmatterOf(onBase).status === 'implemented') return 'squash';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
-  return Boolean(cherry) && !/^\+/m.test(cherry);
+  return Boolean(cherry) && !/^\+/m.test(cherry) ? 'rebase' : null;
+}
+
+/**
+ * True where the base carries everything the branch changed: each file the
+ * branch changed since its merge base reads the same at its tip as on the base.
+ * A squash merge is judged by its spec stamp alone, so this is what shows that
+ * no commit was made on the branch after the squash.
+ */
+function carriedBy(where, base, branch) {
+  const changed = (git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  if (changed.length === 0) return true;
+  const differs = git(where.repo, ['diff', '--name-only', '--no-renames', base, branch], { allowFail: true });
+  if (differs === null) return false;
+  const apart = new Set(differs.split(/\r?\n/).filter(Boolean));
+  // Every open and close regenerates the index, and friction only grows, so
+  // a later merge moves both on without dropping what this branch wrote.
+  const lines = (ref, file) => (showAt(where.repo, ref, file) ?? '').split(/\r?\n/).filter(Boolean);
+  return changed.every((file) => {
+    if (!apart.has(file) || file === `${where.aepRel}/index.md`) return true;
+    if (file !== `${where.aepRel}/friction.md`) return false;
+    const onBase = new Set(lines(base, file));
+    return lines(branch, file).every((line) => onBase.has(line));
+  });
 }
 
 /** The efforts whose `spec.md` a ref's own commits add, from the merge base. */
@@ -1074,6 +1116,12 @@ function tidyMerged(where, wanted) {
   const deleted = [];
   const kept = [];
   for (const branch of leftovers) {
+    // Judged merged by its spec stamp alone, a branch with commits made after
+    // the squash would lose them to the delete.
+    if (mergedHow(where, upstream, branch, effort) === 'squash' && !carriedBy(where, upstream, branch)) {
+      kept.push({ branch, reason: `it has changes the base does not carry: merge them in another effort, or delete ${branch} by hand` });
+      continue;
+    }
     const holder = trees.find((tree) => tree.branch === branch);
     if (holder) {
       const dirty = fs.existsSync(holder.path) ? dirtyPaths(holder.path) : [];
@@ -1245,7 +1293,7 @@ function close(root, args, { keep = false } = {}) {
 
 // --- land --------------------------------------------------------------------------------
 
-const PR_FIELDS = 'number,url,state,isDraft,headRefOid,mergeable,mergeStateStatus';
+const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus';
 const WAIT_FOR_CHECKS = 'wait for the checks (T3: watch_pull_request and end the turn; elsewhere gh pr checks --watch), then land again';
 
 function parseJson(text) {
@@ -1260,14 +1308,17 @@ function lastLines(text) {
   return String(text ?? '').trim().split(/\r?\n/).slice(-3).join(' ');
 }
 
+/** A vision's name as `vision:` may give it: a bare slug, nothing that walks a path. */
+export const VISION_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
 /**
- * The human's grants for an effort: `merge: auto` and `bypass: allowed`, from
- * the spec its branch carries or from the vision file it names, read on disk in
- * the main checkout. Either grants; each answer names where it came from.
+ * What one effort spec grants: `merge: auto` and `bypass: allowed`, in the spec
+ * itself or in the vision file it names, read on disk in the main checkout.
+ * Each answer names where it came from, or is null.
  */
 function grantsFor(where, fields) {
   const grant = { merge: fields.merge === 'auto' ? 'spec' : null, bypass: fields.bypass === 'allowed' ? 'spec' : null };
-  const vision = typeof fields.vision === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(fields.vision) ? fields.vision : null;
+  const vision = typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
   const file = vision ? path.join(aepIn(where.main, where), 'visions', `${vision}.md`) : null;
   if (file && fs.existsSync(file)) {
     let own = {};
@@ -1280,6 +1331,52 @@ function grantsFor(where, fields) {
     if (!grant.bypass && own.bypass === 'allowed') grant.bypass = `vision ${vision}`;
   }
   return grant;
+}
+
+/**
+ * The grants a pull request carries, read at its own commits as the guard reads
+ * them: the effort specs it changes between its base and its pinned head. A
+ * spec it modifies or deletes (a rename is both) grants nothing; it must add
+ * at least one; and every spec it adds must grant, each through its own fields
+ * or its vision's. `{ merge, bypass, reason }`: the sources, or null with why.
+ */
+function pullRequestGrants(where, remote, baseOid, headOid) {
+  const none = (reason) => ({ merge: null, bypass: null, reason });
+  const known = (oid) => typeof oid === 'string' && /^[0-9a-f]{7,64}$/i.test(oid)
+    && git(where.repo, ['cat-file', '-e', `${oid}^{commit}`], { allowFail: true }) !== null;
+  for (const oid of [baseOid, headOid]) {
+    if (!known(oid) && remote && typeof oid === 'string' && /^[0-9a-f]{7,64}$/i.test(oid)) {
+      git(where.repo, ['fetch', '--quiet', remote, oid], { allowFail: true, quiet: true, timeout: 60000 });
+    }
+    if (!known(oid)) return none(`the pull request's commit ${String(oid).slice(0, 7)} is not in this clone, so its grant cannot be read`);
+  }
+  const prefix = `${where.aepRel}/efforts/`;
+  const out = git(where.repo, ['diff', '--name-status', '-z', '--no-renames', `${baseOid}...${headOid}`, '--', prefix], { allowFail: true });
+  if (out === null) return none('git could not compare the base and head of the pull request');
+  const parts = out.split('\0').filter(Boolean);
+  const added = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const [status, file] = [parts[i], parts[i + 1]];
+    const rest = file.startsWith(prefix) ? file.slice(prefix.length).split('/') : [];
+    if (rest.length !== 2 || rest[1] !== 'spec.md') continue;
+    if (status !== 'A') return none(`it ${status === 'D' ? 'deletes' : 'changes'} the effort spec ${file}, so no spec in it grants`);
+    added.push(file);
+  }
+  if (added.length === 0) return none('it adds no effort spec, so nothing in it grants');
+  const sources = { merge: new Set(), bypass: new Set() };
+  const missing = { merge: [], bypass: [] };
+  for (const file of added) {
+    const grant = grantsFor(where, frontmatterOf(showAt(where.repo, headOid, file)));
+    for (const kind of ['merge', 'bypass']) {
+      if (grant[kind]) sources[kind].add(grant[kind]);
+      else missing[kind].push(file);
+    }
+  }
+  const answer = (kind) => (missing[kind].length === 0 ? [...sources[kind]].sort().join(', ') : null);
+  const reason = missing.merge.length
+    ? `${missing.merge.join(', ')} grants no merge: auto, nor does a vision it names`
+    : missing.bypass.length ? `${missing.bypass.join(', ')} says no bypass: allowed, nor does a vision it names` : null;
+  return { merge: answer('merge'), bypass: answer('bypass'), reason };
 }
 
 /** The pull request a branch or number names: `{ pr }`, `{ none }`, or `{ error }`. */
@@ -1436,12 +1533,13 @@ function land(root, args) {
     return out('waiting', about({ summary: `the forge still shows ${String(pr.headRefOid).slice(0, 7)} as the head of #${pr.number}, not the pushed ${tip.slice(0, 7)}`, next: 'land again in a moment' }));
   }
 
-  const grant = grantsFor(where, committed());
+  // The grant is read as the guard reads it: from the specs this pull request adds.
+  let grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
   if (!grant.merge) {
-    return out('ready', about({ grant, summary: `pull request #${pr.number} is ready for the human to merge: neither the spec nor its vision says merge: auto`, next: 'report it ready; the human merges' }));
+    return out('ready', about({ grant, summary: `pull request #${pr.number} is ready for the human to merge: ${grant.reason}`, next: 'report it ready; the human merges' }));
   }
   if (why && !grant.bypass) {
-    return stopped('--bypass is not granted: neither the spec nor its vision says bypass: allowed', 'land without --bypass, or record the need under # Needs you and ask the human', about({ grant }));
+    return stopped(`--bypass is not granted: ${grant.reason}`, 'land without --bypass, or record the need under # Needs you and ask the human', about({ grant }));
   }
 
   // Not mergeable as it stands: the base moved on, or the forge sees a conflict.
@@ -1467,9 +1565,9 @@ function land(root, args) {
   if (why) {
     const tree = surfaceOf();
     appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', `- Merged past the repository's rules: ${why}`);
-    git(tree, ['add', '--', specRel]);
-    if (git(tree, ['diff', '--cached', '--name-only'])) {
-      git(tree, ['commit', '--quiet', '-m', `docs(${effort}): bypass`]);
+    // Only the spec goes in, whatever else is staged in the surface.
+    if (git(tree, ['diff', '--name-only', 'HEAD', '--', specRel])) {
+      git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): bypass`, '--', specRel]);
       try {
         pushBranch(where, branch);
       } catch (error) {
@@ -1482,6 +1580,8 @@ function land(root, args) {
     if (remote && seen !== tip) {
       return out('waiting', about({ grant, checks, head: tip, summary: `recorded the bypass; the forge has not seen ${tip.slice(0, 7)} yet`, next: `land again with --bypass "${why}"` }));
     }
+    grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
+    if (!grant.merge || !grant.bypass) return stopped(`after the bypass record, the grant no longer holds: ${grant.reason}`, 'report it ready; the human merges', about({ grant, head: tip }));
   }
 
   const merge = forge(where.repo, ['pr', 'merge', String(pr.number), '--squash', '--match-head-commit', tip, ...(why ? ['--admin'] : [])], { timeout: 120000 });
@@ -1563,7 +1663,9 @@ export function boardFor(repoDir) {
     const fields = frontmatterOf(text);
     const checks = checksOf(bodyOf(text));
     const waiting = needsYou(bodyOf(text));
-    if (fields.status === 'implemented') waiting.push('ready to merge');
+    if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
+      waiting.push('has changes the base does not carry since its squash merge');
+    } else if (fields.status === 'implemented') waiting.push('ready to merge');
     efforts.push({
       effort,
       branch,
@@ -1600,7 +1702,7 @@ function mergedByVision(where) {
   const out = git(where.repo, ['grep', '-I', '-E', '^vision:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true }) ?? '';
   for (const line of out.split(/\r?\n/)) {
     const match = /\/efforts\/([^/:]+)\/spec\.md:vision:\s*["']?([^"'\s#]+)/.exec(line);
-    if (!match) continue;
+    if (!match || !VISION_SLUG.test(match[2])) continue;
     if (!byVision.has(match[2])) byVision.set(match[2], []);
     byVision.get(match[2]).push(match[1]);
   }

@@ -64,40 +64,18 @@ one effort, `merge: auto`.
 
 # Checks
 
-- [ ] The guard allows a merge whose grant it verified, by `gh pr merge`, T3's
-  `pull_request_merge` and `aep land`, including after a leading `cd <dir> &&`
-  and with output piped to `head` or `tail`; it still asks for every case
-  #72 asks for that the grant does not cover.
-- [ ] Under `bypass: allowed` (spec or vision), `--admin` is allowed; without
-  it, asked.
-- [ ] In an effort whose spec names a `vision:`, every guard ask (merge, bypass,
-  force push, base push, tags, publish, release, outside write) becomes a deny
-  whose reason says what to do; outside a vision it is still an ask.
-- [ ] The vision file in the main checkout grants for every effort naming it:
-  `merge: auto` and `bypass: allowed` there are read on disk.
-- [ ] A pull request that deletes or renames an effort spec is not granted by
-  the spec it adds; T3's `expectedHeadSha` as a short prefix of the head counts
-  as that head.
-- [ ] `aep land` brings the branch up to date, closes, pushes, marks ready,
-  reads the required checks, merges with the head pinned only under a grant
-  (`--bypass "<why>"` only under `bypass: allowed`, recorded in the spec), and
-  tidies; it returns `waiting` while checks run and stops on conflicts or a
-  failure, each with its next step. The suite covers it against a fake forge.
-- [ ] `aep close` run from inside the surface leaves the worktree in place; the
-  tidy after the merge removes it, and a later `close` finishes a removal that
-  failed.
-- [ ] `--on` and `builds-on:` read merged dependencies from the base's remote
-  copy, fetched; a merged effort with a leftover local branch counts as merged.
-- [ ] A new effort's number, with the tracker on, is past the highest issue or
-  pull request number the forge has, where the forge answers.
-- [ ] The T3 vision page, orchestration, vision, effort, landing and tracker
-  pages say: the effort owns its pull request, reports before and after the
-  merge, lands with `aep land`; the vision never creates, watches or merges an
-  effort's pull request, writes grants to the vision file, derives progress,
-  and reconciles every turn. The suite asserts the load-bearing lines.
-- [ ] specs.md, protocol.md, templates (spec, vision), the seed rule and the
-  changelog say the same; released as 5.2.0 and reinstalled here.
-- [ ] `node src/scripts/verify.mjs` passes and `aep check` is clean.
+- [x] The guard allows a merge whose grant it verified, by `gh pr merge`, T3's `pull_request_merge` and `aep land`, including after a leading `cd <dir> &&` and with output piped to `head` or `tail`; it still asks for every case #72 asks for that the grant does not cover.: guard section 227/227: gh pr merge, pull_request_merge and aep land allow under a grant, after `cd <dir> &&` and piped to head/tail; #72's ask cases still ask (other chains, --auto, stack, -R, env overrides); mutations 'granted merge returning null' and 'loneCommand off' fail by name
+- [x] Under `bypass: allowed` (spec or vision), `--admin` is allowed; without it, asked.: guard section: --admin allowed with merge+bypass in the spec and in a vision file on disk, asked otherwise; mutation 'ignore bypass grant' fails by name
+- [x] In an effort whose spec names a `vision:`, every guard ask (merge, bypass, force push, base push, tags, publish, release, outside write) becomes a deny whose reason says what to do; outside a vision it is still an ask.: guard section: deny with its reason for merge, bypass, shape, force, base, tags, publish, release, write in a vision worktree (branch spec and branch-diff fallback, after cd); ask in a standalone worktree and the main checkout; the hook prints deny; mutations 'no deny', 'eager lookup' fail by name
+- [x] The vision file in the main checkout grants for every effort naming it: `merge: auto` and `bypass: allowed` there are read on disk.: guard section real repos: vision file on disk grants merge, then bypass, read from a linked worktree; a slug escaping .aep/visions/ grants nothing; land section: vision-file grant merges
+- [x] A pull request that deletes or renames an effort spec is not granted by the spec it adds; T3's `expectedHeadSha` as a short prefix of the head counts as that head.: guard section real repos: renamed spec, delete beside add, edit-only all ungranted, add-only granted; 7+ char case-insensitive expectedHeadSha prefix counts, shorter asks
+- [x] `aep land` brings the branch up to date, closes, pushes, marks ready, reads the required checks, merges with the head pinned only under a grant (`--bypass "<why>"` only under `bypass: allowed`, recorded in the spec), and tidies; it returns `waiting` while checks run and stops on conflicts or a failure, each with its next step. The suite covers it against a fake forge.: land section 39/39 against a bare remote and a fake gh: merged, conflicts, updated, unticked refusal, no PR, ready without grant, vision grant, waiting, failing, bypass refused, bypass merged with --admin and the Decisions line committed, tracker: none closes and pushes nothing; 10 mutations fail by name
+- [x] `aep close` run from inside the surface leaves the worktree in place; the tidy after the merge removes it, and a later `close` finishes a removal that failed.: close section 26/26 and land section: close and the merged tidy from inside keep the worktree whole; close from the main checkout removes it and deletes the branch; both mutations fail by name
+- [x] `--on` and `builds-on:` read merged dependencies from the base's remote copy, fetched; a merged effort with a leftover local branch counts as merged.: open section 30/30: --on a dependency merged on the remote with its local branch left counts as merged; mutation 'merged checked after open' fails by name
+- [x] A new effort's number, with the tracker on, is past the highest issue or pull request number the forge has, where the forge answers.: open section: with a fake forge at #57 the next number is 58; offline unchanged; mutation 'forge number dropped' fails by name
+- [x] The T3 vision page, orchestration, vision, effort, landing and tracker pages say: the effort owns its pull request, reports before and after the merge, lands with `aep land`; the vision never creates, watches or merges an effort's pull request, writes grants to the vision file, derives progress, and reconciles every turn. The suite asserts the load-bearing lines.: launch section 28/28 asserts the prompt's pull request ownership, needs: and two reports, no vision touches, reconcile each turn, commander/grants/progress sections, land's six states, templates' bypass and no progress column; mutating the T3 page fails two by name
+- [x] specs.md, protocol.md, templates (spec, vision), the seed rule and the changelog say the same; released as 5.2.0 and reinstalled here.: specs 11.1, 11.3, 13, 18, protocol rule 2, both templates, CHANGELOG 5.2.0; release.mjs 5.2.0 stamped, manifest current, reinstalled, adapters regenerated; stamps and version sections pass. The seed rule needed no change: it names no merge mechanics
+- [x] `node src/scripts/verify.mjs` passes and `aep check` is clean.: verify 1133 passed, 0 failed; aep check 50 artifacts, 0 failures, 0 warnings
 
 # Out of scope
 
@@ -107,5 +85,17 @@ one effort, `merge: auto`.
   ticked checks are its evidence.
 
 # Decisions
+
+- The guard allows a verified merge instead of standing aside: under auto mode a silent guard hands the call to the runtime's classifier, which never sees the grant.
+- A vision's effort is recognised by its spec's `vision:`; there every guard ask is a deny with instructions, because an ask in a thread nobody watches is a stall. Standalone efforts keep the button (the human's answer).
+- The vision file, read on disk in the main checkout, grants for every effort naming it, so a mid-run grant reaches running efforts without a relayed message they would rightly distrust.
+- Only `merge:` and `bypass:` are grantable this way. A wider `allow:` list for force pushes, releases, publishing and outside writes was refused by Claude Code's auto-mode classifier as undermining oversight; those stay the human's.
+- `bypass:` needs `merge: auto` too, and `aep land --bypass` commits its reason under `# Decisions` before the merge.
+- `aep land` does one step per call and returns, so no command blocks on CI; it merges with `--match-head-commit`, never `--auto`, and never `--delete-branch` (it switches branches, which fails in a worktree).
+- `aep land` with `tracker: none` closes and stops: nothing is pushed, since pushing is the human's there.
+- `aep land` drives GitHub only; other forges follow the landing page's manual steps.
+- A pull request that deletes or renames any effort spec is not granted: worldline #95 only renamed one and was treated as granted.
+- The local `gate:` command proposed first was dropped: under the human's answer the effort judges a bypass, and its ticked checks are the evidence.
+- Two builders took the guard and aep.mjs slices in parallel; the docs, specs and suite assertions for them stayed with the owner.
 
 # Needs you

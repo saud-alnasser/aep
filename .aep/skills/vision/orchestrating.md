@@ -25,8 +25,8 @@ or `/aep:vision <slug>`. If the human said not to ask, launch with
 
 An effort the vision launched, or took over (started alone, or orphaned by a
 dead thread, then given `vision: <slug>` and the report-back), reaches the
-human only through the vision. Its guard refuses what it would ask; the effort
-tells the vision what it needs and carries on. Check the grants in the vision
+human only through the vision. A refused permission, its guard's or its runtime's,
+goes to the vision; the effort carries on meanwhile. Check the grants in the vision
 file: granted, tell it to go on; otherwise ask the human once, here, gathering
 what several efforts need, and record the answer.
 

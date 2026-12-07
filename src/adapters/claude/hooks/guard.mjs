@@ -156,10 +156,10 @@ export function defaultBranch(cwd) {
 
 const EFFORT_SPEC = /^((?:.*\/)?)\.aep\/efforts\/[^/]+\/spec\.md$/;
 
-/** A `vision:` value as a file name: a slug, or `.aep/visions/<slug>.md`; null for anything else. */
+/** A `vision:` value as a file name: a bare slug, read as `aep.mjs` reads it; null for anything else. */
 function visionSlug(value) {
-  const slug = String(value ?? '').replace(/^\.aep\/visions\//, '').replace(/\.md$/, '');
-  return /^[A-Za-z0-9][\w.-]*$/.test(slug) ? slug : null;
+  const slug = String(value ?? '');
+  return /^[a-z0-9][a-z0-9-]*$/.test(slug) ? slug : null;
 }
 
 /** The main checkout: the first worktree git lists. */
@@ -177,7 +177,8 @@ function mainCheckout(where) {
  * written. A grant holds when every added spec gives it. Committed and pushed
  * commits, never what a session claims; nothing on another copy of the base can
  * hide a spec; a commit this clone does not have is not read (fetch first).
- * A pull request that deletes or renames an effort spec is granted nothing.
+ * A pull request that changes, deletes or renames any other effort spec is
+ * granted nothing: with renames off, a rename is a deletion.
  */
 function grantAt(head, base, where) {
   const none = { merge: false, bypass: false };
@@ -191,8 +192,8 @@ function grantAt(head, base, where) {
   const added = [];
   for (let i = 0; i + 1 < parts.length; i += 2) {
     if (!EFFORT_SPEC.test(parts[i + 1])) continue;
-    if (parts[i] === 'D') return none;
-    if (parts[i] === 'A') added.push(parts[i + 1]);
+    if (parts[i] !== 'A') return none;
+    added.push(parts[i + 1]);
   }
   if (!added.length) return none;
   let main;
@@ -521,31 +522,134 @@ function programName(word) {
   return path.basename(word.replace(/\\/g, '/')).toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '');
 }
 
-const WRAPPERS = new Set(['sudo', 'env', 'command', 'exec', 'time', 'nohup', 'nice', 'xargs', 'call']);
-const RUNNERS = new Set(['npx', 'bunx', 'pnpx']);
+/**
+ * The programs that run another, with their options: `values` take a value,
+ * `flags` do not, `split` holds a command line of its own, `duration` is a
+ * positional before the program, and `unreadable` adds arguments the guard
+ * cannot see. An option outside these makes the command unclear.
+ */
+const WRAPPERS = {
+  sudo: {
+    values: ['-u', '--user', '-g', '--group', '-C', '--close-from', '-D', '--chdir', '-h', '--host', '-p', '--prompt', '-R', '--chroot', '-T', '--command-timeout', '-U', '--other-user', '-r', '--role', '-t', '--type'],
+    flags: ['-A', '--askpass', '-b', '--background', '-B', '--bell', '-E', '--preserve-env', '-H', '--set-home', '-i', '--login', '-K', '--remove-timestamp', '-k', '--reset-timestamp', '-n', '--non-interactive', '-N', '--no-update', '-P', '--preserve-groups', '-S', '--stdin', '-s', '--shell'],
+  },
+  env: {
+    values: ['-u', '--unset', '-C', '--chdir', '-P'],
+    flags: ['-i', '--ignore-environment', '-0', '--null', '-v', '--debug', '--ignore-signal', '--default-signal', '--block-signal', '--list-signal-handling'],
+    split: ['-S', '--split-string'],
+  },
+  command: { flags: ['-p', '-v', '-V'] },
+  exec: { values: ['-a'], flags: ['-c', '-l'] },
+  time: { values: ['-f', '--format', '-o', '--output'], flags: ['-a', '--append', '-p', '--portability', '-q', '--quiet', '-v', '--verbose'] },
+  nohup: {},
+  nice: { values: ['-n', '--adjustment'] },
+  timeout: { values: ['-s', '--signal', '-k', '--kill-after'], flags: ['--preserve-status', '--foreground', '-v', '--verbose'], duration: true },
+  xargs: {
+    values: ['-a', '--arg-file', '-d', '--delimiter', '-E', '-I', '-L', '-n', '--max-args', '-P', '--max-procs', '-s', '--max-chars', '--process-slot-var'],
+    flags: ['-0', '--null', '-r', '--no-run-if-empty', '-t', '--verbose', '-p', '--interactive', '-x', '--exit', '--open-tty', '-o'],
+    unreadable: true,
+  },
+  call: {},
+  npx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '--no-install', '--ignore-existing', '-q', '--quiet'], split: ['-c', '--call'] },
+  pnpx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '-q', '--quiet'], split: ['-c', '--call'] },
+  bunx: { values: ['-p', '--package'], flags: ['--bun', '--no-install', '--silent', '--verbose'] },
+  dlx: { values: ['--package'], flags: ['-s', '--silent', '--quiet'], split: ['-c', '--shell-mode'] },
+};
 
-/** Drops what precedes the real program: assignments, `sudo`, `&`, `npx` and kin. */
+/**
+ * Reads one wrapper's options off the front of `rest`: the words left, whether
+ * they could all be read, and any command line an option such as `env -S`
+ * holds, which is split into words in its place.
+ */
+function wrapperOptions(spec, rest) {
+  const values = new Set(spec.values ?? []);
+  const flags = new Set(spec.flags ?? []);
+  const split = new Set(spec.split ?? []);
+  let unclear = Boolean(spec.unreadable);
+  let i = 0;
+  const lineFrom = (value) => {
+    // A command line held by an option is read, but how it expands is not.
+    unclear = true;
+    return splitCommands(value)[0] ?? [];
+  };
+  while (i < rest.length && rest[i].startsWith('-') && rest[i] !== '-') {
+    const arg = rest[i];
+    if (arg === '--') {
+      i++;
+      break;
+    }
+    const long = /^(--[\w-]+)=(.*)$/s.exec(arg);
+    if (long) {
+      if (split.has(long[1])) return { rest: [...lineFrom(long[2]), ...rest.slice(i + 1)], unclear };
+      if (!values.has(long[1]) && !flags.has(long[1])) unclear = true;
+      i++;
+      continue;
+    }
+    if (arg.startsWith('--') || arg.length === 2) {
+      if (split.has(arg)) return { rest: [...lineFrom(rest[i + 1] ?? ''), ...rest.slice(i + 2)], unclear };
+      if (values.has(arg)) i += 2;
+      else {
+        if (!flags.has(arg)) unclear = true;
+        i++;
+      }
+      continue;
+    }
+    // `nice -10` is an adjustment; otherwise a cluster of short options, the
+    // last of which may take a value, glued or as the next word.
+    if (/^-\d+$/.test(arg) && spec === WRAPPERS.nice) {
+      i++;
+      continue;
+    }
+    let consumed = 1;
+    for (let k = 1; k < arg.length; k++) {
+      const option = `-${arg[k]}`;
+      if (split.has(option)) {
+        const glued = arg.slice(k + 1);
+        return { rest: [...lineFrom(glued || (rest[i + 1] ?? '')), ...rest.slice(i + (glued ? 1 : 2))], unclear };
+      }
+      if (values.has(option)) {
+        if (k === arg.length - 1) consumed = 2;
+        break;
+      }
+      if (!flags.has(option)) {
+        unclear = true;
+        break;
+      }
+    }
+    i += consumed;
+  }
+  if (spec.duration) {
+    if (/^\d+(\.\d+)?[smhd]?$/.test(rest[i] ?? '')) i++;
+    else unclear = true;
+  }
+  return { rest: rest.slice(i), unclear };
+}
+
+/**
+ * Drops what precedes the real program: assignments, `sudo`, `&`, `npx` and
+ * kin, with their options. `unclear` is set where a wrapper's arguments could
+ * not all be read, so where the program starts is a guess.
+ */
 function unwrap(words) {
   let rest = [...words];
+  let unclear = false;
   for (;;) {
-    if (!rest.length) return rest;
+    if (!rest.length) return { words: rest, unclear };
     const first = rest[0];
     if (first === '&' || first === '.' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(first) || /^\$env:/i.test(first)) {
       rest = rest.slice(1);
       continue;
     }
     const name = programName(first);
-    if (WRAPPERS.has(name)) {
-      rest = rest.slice(1);
-      while (rest.length && rest[0].startsWith('-')) rest = rest.slice(1);
+    const dlx = (name === 'pnpm' || name === 'yarn') && rest[1] === 'dlx';
+    const spec = dlx ? WRAPPERS.dlx : Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : null;
+    if (spec) {
+      const read = wrapperOptions(spec, rest.slice(dlx ? 2 : 1));
+      rest = read.rest;
+      unclear ||= read.unclear;
       continue;
     }
-    if (RUNNERS.has(name) || ((name === 'pnpm' || name === 'yarn') && rest[1] === 'dlx')) {
-      rest = rest.slice(name === 'pnpm' || name === 'yarn' ? 2 : 1);
-      while (rest.length && rest[0].startsWith('-')) rest = rest.slice(1);
-      continue;
-    }
-    return rest;
+    return { words: rest, unclear };
   }
 }
 
@@ -632,7 +736,7 @@ function checkPublish(name, args) {
 function checkMerge({ forge = null, target, repo, admin = false, stack = false, auto = false, unclear = false, expectedHead, dir }, context) {
   // An auto-merge lands a later head nobody read; a merge chained after other
   // commands may act on a pull request they changed. Neither is read.
-  if (stack || auto || unclear || context.repoOverride || context.chained) return 'shape';
+  if (stack || auto || unclear || context.repoOverride || context.chained || context.unclearWrap) return 'shape';
   const refused = admin ? 'bypass' : 'merge';
   if (typeof context.pullRequest !== 'function' || typeof context.grantedAt !== 'function') return refused;
   const where = dir ?? context.cwd;
@@ -656,26 +760,53 @@ function checkMerge({ forge = null, target, repo, admin = false, stack = false, 
 }
 
 /**
- * `node …aep.mjs land [<effort>] [--bypass <why>]` merges the current branch's
- * pull request, past the rules under `--bypass`. It refuses to merge without
- * a grant itself, so the guard allows it when the grant verifies and otherwise
- * stands aside rather than raise a button for an effort that stops at ready.
+ * The `aep.mjs` scripts a directory may run as its own: the one in its
+ * worktree's toplevel and the one in the main checkout.
  */
-function checkLand(args, context) {
-  const rest = args.slice(args.findIndex((arg) => !arg.startsWith('-')));
-  if (!/(^|[\\/])aep\.mjs$/i.test(rest[0] ?? '') || rest[1] !== 'land') return null;
+function ownAepScripts(dir) {
+  const tops = [git(dir, ['rev-parse', '--show-toplevel']), mainCheckout(dir)].filter(Boolean);
+  return tops.map((top) => path.join(top, '.aep', 'scripts', 'aep.mjs'));
+}
+
+/** Whether `wanted` names the effort a branch holds, as `aep.mjs` resolves a name: whole, by number, or by slug. */
+function namesEffort(wanted, branch) {
+  if (!branch) return false;
+  if (wanted === branch) return true;
+  return /^\d+$/.test(wanted) ? branch.startsWith(`${wanted}-`) : /^\d+-/.test(branch) && branch.replace(/^\d+-/, '') === wanted;
+}
+
+/**
+ * `node <repo>/.aep/scripts/aep.mjs land [<effort>] [--bypass <why>]` merges
+ * the current branch's pull request, past the rules under `--bypass`. It
+ * refuses to merge without a grant itself, so the guard allows it when the
+ * grant verifies and otherwise stands aside rather than raise a button for an
+ * effort that stops at ready. Allowed only as typed: the bare `node`, no
+ * options or environment before it, the repository's own script, and an
+ * effort, if named, that the current branch holds.
+ */
+function checkLand(words, context) {
+  if (!/^node(\.exe)?$/.test(words[0] ?? '') || words[2] !== 'land') return null;
+  const script = words[1] ?? '';
+  if (!/(^|[\\/])aep\.mjs$/i.test(script)) return null;
+  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd);
+  const resolved = canonical(path.resolve(context.cwd, script));
+  if (!(own ?? []).some((file) => canonical(file) === resolved)) return null;
   let admin = false;
   const efforts = [];
-  for (let i = 2; i < rest.length; i++) {
-    if (rest[i] === '--bypass') {
-      if (rest[i + 1] === undefined) return null;
+  for (let i = 3; i < words.length; i++) {
+    if (words[i] === '--bypass') {
+      if (words[i + 1] === undefined) return null;
       admin = true;
       i++;
-    } else if (rest[i].startsWith('--bypass=')) admin = true;
-    else if (rest[i].startsWith('-')) return null;
-    else efforts.push(rest[i]);
+    } else if (words[i].startsWith('--bypass=')) admin = true;
+    else if (words[i].startsWith('-')) return null;
+    else efforts.push(words[i]);
   }
   if (efforts.length > 1) return null;
+  if (efforts.length) {
+    const branch = typeof context.branch === 'function' ? context.branch(context.cwd) : context.branch;
+    if (!namesEffort(efforts[0], branch)) return null;
+  }
   return checkMerge({ admin, dir: context.cwd }, context) === 'allow' ? 'allow' : null;
 }
 
@@ -701,6 +832,9 @@ function mergeArgs(forge, args) {
   let admin = false;
   let auto = false;
   let unclear = false;
+  let expectedHead;
+  // The head a merge pins: gh's --match-head-commit, glab's --sha.
+  const pins = forge === 'glab' ? ['--sha'] : ['--match-head-commit'];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') {
@@ -712,6 +846,7 @@ function mergeArgs(forge, args) {
       if (long[1] === '--repo') repo = long[2];
       else if (long[1] === '--admin') admin = !/^false$/i.test(long[2]);
       else if (AUTO_MERGE.has(long[1])) auto = !/^false$/i.test(long[2]);
+      else if (pins.includes(long[1])) expectedHead = long[2];
       continue;
     }
     if (/^-R./.test(arg)) {
@@ -723,6 +858,7 @@ function mergeArgs(forge, args) {
     if (/^-[A-Za-z]+R/.test(arg)) unclear = true;
     if (values.has(arg)) {
       if (arg === '-R' || arg === '--repo') repo = args[i + 1];
+      else if (pins.includes(arg)) expectedHead = args[i + 1] ?? '';
       i++;
       continue;
     }
@@ -732,7 +868,7 @@ function mergeArgs(forge, args) {
   }
   // words: the subcommand pair, then at most one target.
   if (words.length > 3) unclear = true;
-  return { target: words[2], repo, admin, auto, unclear };
+  return { target: words[2], repo, admin, auto, unclear, expectedHead };
 }
 
 function checkForge(name, args, context) {
@@ -864,8 +1000,18 @@ function checkGit(args, context) {
 }
 
 function checkWords(words, context, depth) {
-  const command = unwrap(words);
+  const { words: command, unclear } = unwrap(words);
   if (!command.length) return null;
+  if (unclear && !context.unclearWrap) {
+    // Where the program starts is a guess: read every place it could start,
+    // with any merge found asked as a shape the guard cannot read.
+    const ctx = { ...context, unclearWrap: true };
+    for (let at = 0; at < command.length; at++) {
+      const found = checkWords(command.slice(at), ctx, depth);
+      if (found) return found;
+    }
+    return null;
+  }
   const name = programName(command[0]);
   const args = command.slice(1);
   if (depth < 3) {
@@ -876,19 +1022,19 @@ function checkWords(words, context, depth) {
     }
   }
   if (name === 'git') return checkGit(args, context);
-  if (name === 'node') return checkLand(args, context);
+  if (name === 'node') return checkLand(words, context);
   return checkForge(name, args, context) ?? checkPublish(name, args);
 }
 
-/** `cd <dir>`: the directory, or null. */
+/** `cd <dir>`, the bare builtin: the directory, or null. */
 function cdTarget(words) {
-  if (!words || words.length !== 2 || !['cd', 'set-location', 'chdir'].includes(programName(words[0]))) return null;
+  if (!words || words.length !== 2 || !/^(cd|set-location)$/i.test(words[0])) return null;
   return words[1] === '-' ? null : words[1];
 }
 
-/** `head` or `tail` reading the pipe, with options only. */
+/** `head` or `tail`, the bare words, reading the pipe with options only. */
 function isPager(words) {
-  return Boolean(words?.length) && ['head', 'tail'].includes(programName(words[0]))
+  return Boolean(words?.length) && /^(head|tail)$/.test(words[0])
     && words.slice(1).every((word) => /^(-[\w-]*(=\S+)?|[+-]?\d+)$/.test(word));
 }
 

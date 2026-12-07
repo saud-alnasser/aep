@@ -20,7 +20,8 @@ because it merged for its efforts.
 - **The vision file grants for its efforts.** `merge:` and `bypass:` in the
   vision file in the main checkout are read for every effort that names it, so
   a grant the human gives mid-run reaches running efforts without a relayed
-  message.
+  message. A vision's draft specs no longer copy its `merge:`, so withdrawing
+  a grant in the vision reaches every effort too.
 - **`aep status` lists each vision's merged and open efforts**, so progress is
   read, not written into the vision file.
 
@@ -48,8 +49,12 @@ because it merged for its efforts.
   with its local branch left behind.
 - **A new effort's number is past the forge's highest issue or pull request**,
   so it cannot collide with a sub-issue created later.
-- **A pull request that renames or deletes an effort spec is not granted** by
-  the spec it adds.
+- **A pull request that renames, deletes or edits an effort spec is not
+  granted** by the spec it adds.
+- **A wrapper option with a value no longer hides a merge from the guard**:
+  `env -u X gh pr merge 12` and `nice -n 5 gh pr merge 12` used to pass unseen.
+- **The cleanup after a squash merge keeps a branch with later commits**
+  instead of deleting work the base does not carry.
 - **T3 Code's `expectedHeadSha` may be a short commit**, at least seven
   characters, of the head.
 

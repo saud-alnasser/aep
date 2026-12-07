@@ -44,7 +44,7 @@ Never ask the human: decide, record it under # Decisions.
 
 You own this effort's pull request: create, watch and merge it from this
 thread. The vision thread is your commander: when you need something only the
-human gives (the guard refused, a grant is missing), send it "Effort <effort>
+human gives (a permission refused, a grant missing), send it "Effort <effort>
 needs:" and what, carry on with what you can, and end the turn when nothing is
 left; its answer wakes you. Send with t3_thread_send (load it first if it
 is deferred), threadId "<threadId>", environmentId "<environmentId>", mode

@@ -204,7 +204,7 @@ writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
 states the map and asks one launch question: launch now, and may each effort
 merge itself once the repository's required checks pass (`merge: auto` in the
-vision, copied into every spec)? On no to launching it stops, and
+vision file, which grants for every effort naming it)? On no to launching it stops, and
 `/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
 resumes one in any session. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, under `merge: human`, closed
@@ -545,10 +545,10 @@ The Claude Code adapter ships:
   when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
   the merge names its pull request, returns one in a repository that is one of
   the clone's remotes, not from a fork, whose head and base commits are both
-  present locally, and whose head adds or changes effort specs, against that
-  base commit, that all grant it, and deletes or renames none: a spec grants
-  with `merge: auto`, or where the vision file it names, read on disk in the
-  main checkout, does. That covers `gh pr merge` and `glab mr merge` by
+  present locally, and whose head, against that base commit, adds effort
+  specs that all grant it and modifies or deletes none: a spec grants with
+  `merge: auto`, or where the vision file it names by its bare slug, read on
+  disk in the main checkout, does. That covers `gh pr merge` and `glab mr merge` by
   branch, number, URL or none (the current branch), run as a command of their
   own, after a leading `cd <dir> &&`, or piped to `head` or `tail`; the merge
   tools of T3 Code (`pull_request_merge`, whose `expectedHeadSha` must be that
