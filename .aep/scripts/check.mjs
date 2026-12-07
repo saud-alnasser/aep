@@ -253,8 +253,12 @@ export function checkReferences(root) {
 
 // --- drive letters ------------------------------------------------------------------
 
-/** Ways to map a drive letter. `subst` alone counts: a letter is how it is used. */
-const DRIVE_MAPPING = /\bsubst\b|\bNew-PSDrive\b[^\n]*-Persist|\bDefineDosDevice\b|\bnet\s+use\s+[A-Za-z]:|\bDOS\s+Devices\b/i;
+/**
+ * Ways to map a drive letter: the commands that map one, or prose that puts
+ * `subst` beside a drive letter. `subst` named alone (history, listing the
+ * letters) is not one.
+ */
+const DRIVE_MAPPING = /\bsubst(\.exe)?\s+[A-Za-z]:\s+(?!\/D\b)\S|\bsubst\b[^\n]{0,40}\b(drive|letter)|\b(drive|letter)s?\b[^\n]{0,40}\bsubst\b|\bNew-PSDrive\b[^\n]*-Pe|\bDefineDosDevice\w*\s*\(|\bnet\s+use\s+([A-Za-z]:|\*)\s|\bDOS\s+Devices\b/i;
 
 /** Wording that says not to map one, or to remove one. */
 const DRIVE_REFUSAL = /\b(never|not|no|don't|refuse[sd]?|instead|remove[sd]?|removing|release[sd]?|unmap(s|ped)?|forbid(s|den)?|without)\b|\/D\b/i;
@@ -284,14 +288,16 @@ export function checkDriveLetters(root) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!(dir === root && DRIVE_SKIP.has(entry.name)) && !entry.name.startsWith('.')) visit(full);
-      } else if (entry.name.endsWith('.md')) {
+      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md') {
+        // The friction log records what went wrong; it tells nobody to do it.
         const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
         let start = 0;
         let fenced = false;
         const flush = (end) => {
-          const text = lines.slice(start, end).join('\n');
+          // A heading names a topic; the text under it is what instructs.
+          const text = lines.slice(start, end).map((line) => (fenced || !/^\s*#/.test(line) ? line : '')).join('\n');
           if (DRIVE_MAPPING.test(text) && !DRIVE_REFUSAL.test(text)) {
-            const at = start + lines.slice(start, end).findIndex((line) => DRIVE_MAPPING.test(line));
+            const at = start + Math.max(0, lines.slice(start, end).findIndex((line) => DRIVE_MAPPING.test(line)));
             hits.push({ file: toPosix(root, full), at: at + 1, line: lines[at].trim().slice(0, 80) });
           }
         };

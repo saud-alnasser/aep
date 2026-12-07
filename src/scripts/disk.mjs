@@ -173,7 +173,10 @@ export function clearTree(target) {
         } catch (error) {
           if (error.code !== 'ENOENT') left.push({ path: entry, code: error.code });
         }
+        const before = left.length;
         for (const name of names) visit(path.join(entry, name));
+        // A child stayed, so the folder cannot go: no retrying it, level by level.
+        if (left.length > before) return;
         patiently(() => fs.rmdirSync(entry));
         return;
       }
@@ -254,12 +257,33 @@ export function driveLetters({ fresh = false } = {}) {
   return lettersCache;
 }
 
+/**
+ * A path as the file system names it, so a short 8.3 form and its long form
+ * compare equal. A path that does not exist resolves through its nearest
+ * existing ancestor.
+ */
+export function actual(value) {
+  let at = path.resolve(value);
+  const rest = [];
+  for (;;) {
+    try {
+      return path.join(fs.realpathSync.native(at), ...rest);
+    } catch {
+      const up = path.dirname(at);
+      if (up === at) return path.resolve(value);
+      rest.unshift(path.basename(at));
+      at = up;
+    }
+  }
+}
+
 /** Removes the letters that point into any of `dirs`. Returns `{ released, failed }`. */
 export function releaseLettersInto(dirs) {
   const released = [];
   const failed = [];
   for (const item of driveLetters({ fresh: true })) {
-    if (!dirs.some((dir) => within(item.target, dir))) continue;
+    const target = actual(item.target);
+    if (!dirs.some((dir) => within(item.target, dir) || within(target, actual(dir)))) continue;
     const answer = windowsTool('subst', [item.letter, '/D']);
     (answer.ok ? released : failed).push(item);
   }

@@ -455,8 +455,9 @@ read-only flags, retrying a briefly held file, and removing a link or junction
 without following it, then prunes git's record. It records the removal in
 `.aep/worktrees/.removing.json` before it starts and drops the record when it
 ends, so what a process still holds, or a run cut short, is finished by the
-next **sweep**: `status`, `open` (before) and `close` (after) remove recorded
-removals (never a worktree made at that path since), tidy every merged effort
+next **sweep** (writing the record, and counting and making a builder,
+hold `.aep/worktrees/.lock`): `status`, `open` (before) and `close` (after) remove recorded
+removals (never one holding work added since), tidy every merged effort
 whose worktree is under `.aep/worktrees/` (without fetching, and without
 moving the default branch), remove builder worktrees whose effort is no longer
 open, and release letters into the main checkout whose folder is gone. A sweep
@@ -468,7 +469,8 @@ makes `.aep/worktrees/<effort>.b<n>`, beside the surface, detached at the tip of
 the effort branch, after the same machine checks as `open`, and runs `setup:`
 in it; it refuses past `builder-worktrees` (default 1, 0 refuses all). A
 worktree inside the surface, whoever made it, counts as a builder.
-`--release <name>` removes one, refusing one with uncommitted changes or
+`--release <name>` removes one, also once its effort closed or merged,
+refusing one with uncommitted changes, a `git status` that fails, or
 commits on its head that no branch holds and the effort branch does not carry
 patch for patch, unless `--discard`.
 
@@ -622,7 +624,8 @@ The Claude Code adapter ships:
   `New-PSDrive -Persist`, a DOS Devices registry entry, `DefineDosDevice`),
   saying to turn on Windows long paths and how, while it lets `subst X: /D`
   and listing through; `git worktree add` into a `.aep/worktrees/` folder; and,
-  on the Agent and Task tools, `isolation: "worktree"` in an AEP repository.
+  in an AEP repository, `isolation: "worktree"` on the Agent and Task tools
+  and `EnterWorktree` making a new worktree.
   A refusal anywhere in a command line wins over what it would ask. In an
   effort whose spec names a `vision:`, which runs
   unattended, every `ask` is a `deny` instead, its reason saying to record it

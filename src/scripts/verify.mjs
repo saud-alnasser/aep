@@ -1147,9 +1147,17 @@ section('disk', async () => {
     git(opened.surface, 'cherry-pick', slice);
     r = aep(repo, 'builder', opened.effort, '--release', 'b1');
     ok(r.code === 0 && r.out.released?.includes(b1) && !fs.existsSync(b1) && !worktrees(repo).includes(b1), 'once cherry-picked into the effort branch, release removes it', r.out);
+    // A removal recorded at b1 and never finished, then b1 made again on the same commit.
+    const removing = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    const recordB1 = () => write(repo, '.aep/worktrees/.removing.json', `${JSON.stringify([{ path: b1, branch: null, head: git(opened.surface, 'rev-parse', 'HEAD'), since: '2026-12-07' }])}\n`);
+    recordB1();
     r = aep(repo, 'builder', opened.effort);
     ok(r.code === 0 && r.out.builder === `${opened.effort}.b1`, 'the freed slot is used again', r.out);
+    ok(!fs.existsSync(removing) || !read(removing).includes(`${opened.effort}.b1`), 'and the removal recorded at its path is dropped', fs.existsSync(removing) ? read(removing) : null);
     write(r.out.surface, 'loose.txt', 'uncommitted\n');
+    recordB1();
+    r = aep(repo, 'status', '--json');
+    ok(fs.existsSync(path.join(b1, 'loose.txt')), 'a sweep never deletes new work in a worktree made at a recorded path on the same commit', r.out?.boards?.[0]?.swept ?? r.out);
     const spec = path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md');
     tick(spec);
     r = aep(repo, 'close', opened.effort);
@@ -1317,6 +1325,10 @@ section('disk', async () => {
     write(repo, '.aep/references/cef.md', `${reference}Never map a drive letter with subst; turn on Windows long paths. A stale one goes with subst X: /D.\n`);
     r = run(repo)(repo, 'check');
     ok(r.code === 0, 'wording that says not to, or removes one, passes', r.out);
+    write(repo, '.aep/references/cef.md', `${reference}## Drive letters (subst)\n\nWe chose Long Paths over subst after the incident.\n\n\`\`\`\nsubst\n\`\`\`\n`);
+    write(repo, '.aep/friction.md', '# Friction\n\n- 2026-12-07: thirteen subst drive letters piled up in Explorer.\n');
+    r = run(repo)(repo, 'check');
+    ok(!/map a drive letter/.test(r.out), 'a heading, history, a bare listing and the friction log are not instructions', r.out);
   }
 
   // The guard refuses mapping a letter and worktrees AEP did not make.
@@ -1344,6 +1356,13 @@ section('disk', async () => {
       ['git -C .aep/worktrees worktree add 43-b', 'deny', 'git -C into .aep/worktrees'],
       ['git worktree add ../elsewhere', null, 'git worktree add elsewhere'],
       ['git worktree list', null, 'git worktree list'],
+      ['grep -rn DefineDosDevice src', null, 'searching for the API by name'],
+      ['git commit -m "guard: refuse DefineDosDevice( calls"', null, 'a commit message naming the API'],
+      ['rundll32 kernel32,DefineDosDeviceW', 'deny', 'rundll32 calling the API'],
+      ['New-PSDrive -Name W -PSProvider FileSystem -Root C:\\src -Pe', 'deny', 'New-PSDrive with -Persist abbreviated'],
+      ['net use \\\\localhost\\c$', null, 'net use connecting a share with no letter'],
+      ['net use * \\\\localhost\\c$', 'deny', 'net use to the next free letter'],
+      ['reg delete "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\DOS Devices" /v Q: /f', null, 'deleting a DOS Devices entry'],
     ];
     for (const [command, expected, label] of cases) {
       for (const tool of ['Bash', 'PowerShell']) {
@@ -1357,6 +1376,8 @@ section('disk', async () => {
     ok(/aep\.mjs builder/.test(decide('Agent', { prompt: 'x', isolation: 'worktree' }, ctx).reason ?? ''), 'naming aep builder for a builder that truly needs one');
     eq(decide('Agent', { prompt: 'build it' }, ctx).decision, null, 'a sub-agent sharing the worktree is not');
     eq(decide('Agent', { prompt: 'x', isolation: 'worktree' }, { ...ctx, aepRepo: () => false }).decision, null, 'outside an AEP repository it is not the guard\'s');
+    eq(decide('EnterWorktree', { name: 'side' }, ctx).decision, 'deny', 'a session making its own worktree is refused in an AEP repository');
+    eq(decide('EnterWorktree', { path: path.join(project, '.aep', 'worktrees', '7-x') }, ctx).decision, null, 'entering an existing worktree is not');
   }
 });
 

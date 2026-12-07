@@ -38,7 +38,7 @@ import { parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
-  DEFAULTS, LONG_PATHS_COMMAND, clearTree, diskGate, diskLimits, driveLetters, longPathsEnabled,
+  DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, longPathsEnabled,
   releaseLettersInto, treeSize, unmapped, windowsLike,
 } from './disk.mjs';
 
@@ -728,14 +728,62 @@ function writeRemoving(where, list) {
   fs.renameSync(temp, file);
 }
 
+const lockPause = new Int32Array(new SharedArrayBuffer(4));
+let lockDepth = 0;
+
+/**
+ * Runs `act` holding `.aep/worktrees/.lock`, so two AEP commands never write
+ * the removal record over each other or make builders past the cap together.
+ * Reentrant within one process; a lock older than a minute is taken as left
+ * by a process that died.
+ */
+function withLock(where, act) {
+  if (lockDepth > 0) {
+    lockDepth += 1;
+    try {
+      return act();
+    } finally {
+      lockDepth -= 1;
+    }
+  }
+  const file = path.join(worktreesDir(where), '.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const deadline = Date.now() + 15000;
+  let fd = null;
+  while (fd === null) {
+    try {
+      fd = fs.openSync(file, 'wx');
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      try {
+        if (Date.now() - fs.statSync(file).mtimeMs > 60000) fs.rmSync(file, { force: true });
+      } catch {
+        // Released meanwhile.
+      }
+      if (Date.now() > deadline) throw new Stop(`another aep command holds ${file}. If none is running, delete it`);
+      Atomics.wait(lockPause, 0, 0, 50);
+    }
+  }
+  lockDepth = 1;
+  try {
+    return act();
+  } finally {
+    lockDepth = 0;
+    fs.closeSync(fd);
+    fs.rmSync(file, { force: true });
+  }
+}
+
 function noteRemoving(where, record) {
-  writeRemoving(where, [...readRemoving(where).filter((item) => !same(item.path, record.path)), record]);
+  withLock(where, () => writeRemoving(where, [...readRemoving(where).filter((item) => !same(item.path, record.path)), record]));
 }
 
 function dropRemoving(where, dir) {
-  const list = readRemoving(where);
-  const rest = list.filter((item) => !same(item.path, dir));
-  if (rest.length !== list.length) writeRemoving(where, rest);
+  withLock(where, () => {
+    const list = readRemoving(where);
+    const rest = list.filter((item) => !same(item.path, dir));
+    if (rest.length !== list.length) writeRemoving(where, rest);
+  });
 }
 
 /**
@@ -747,14 +795,15 @@ function dropRemoving(where, dir) {
  */
 function retireTree(where, tree) {
   const letters = releaseLettersInto([tree.path]).released.map((item) => item.letter);
-  noteRemoving(where, {
-    path: tree.path, branch: tree.branch ?? null, head: tree.head ?? null, since: new Date().toISOString().slice(0, 10),
-  });
+  const record = {
+    path: tree.path, branch: tree.branch ?? null, head: tree.head ?? null, since: tree.since ?? new Date().toISOString().slice(0, 10),
+  };
+  noteRemoving(where, record);
   git(where.main, ['worktree', 'unlock', tree.path], { allowFail: true });
   const result = clearTree(tree.path);
   git(where.main, ['worktree', 'prune'], { allowFail: true });
   if (result.removed) dropRemoving(where, tree.path);
-  else noteRemoving(where, { ...readRemoving(where).find((item) => same(item.path, tree.path)), left: result.left, first: result.first });
+  else noteRemoving(where, { ...record, left: result.left, first: result.first });
   return { ...result, letters };
 }
 
@@ -793,8 +842,11 @@ function surfaceDirt(where, effort, surface) {
  */
 function workIn(where, tree, onto) {
   if (!fs.existsSync(tree.path)) return null;
+  // Without its own .git, git would answer for the repository around it.
+  if (!fs.existsSync(path.join(tree.path, '.git'))) return tree.prunable ? null : 'git cannot read it (no .git): inspect it';
   const dirty = git(tree.path, ['status', '--porcelain', '--untracked-files=all'], { allowFail: true });
-  if (dirty === null) return null;
+  // Unknown is kept: a status that fails (ownership, a damaged index) proves nothing is lost.
+  if (dirty === null) return 'git status fails in it: inspect it';
   if (dirty) {
     const files = dirty.split(/\r?\n/).map((line) => line.slice(3));
     return `uncommitted changes: ${files.slice(0, 5).join(', ')}${files.length > 5 ? `, and ${files.length - 5} more` : ''}`;
@@ -850,6 +902,17 @@ export function sweep(where) {
         dropRemoving(where, record.path);
         continue;
       }
+      // A removal only deletes, so anything added or changed there is new work
+      // in a worktree made at the same path, on the same commit, since.
+      if (tree && !tree.prunable && fs.existsSync(path.join(record.path, '.git'))) {
+        const status = git(record.path, ['status', '--porcelain', '--untracked-files=all'], { allowFail: true });
+        const added = status === null ? ['unreadable'] : status.split(/\r?\n/).filter((line) => line && !/^( D|D |DD)/.test(line));
+        if (added.length > 0) {
+          dropRemoving(where, record.path);
+          out.kept.push({ surface: record.path, reason: status === null ? 'git status fails in it: inspect it' : 'a worktree made here since holds uncommitted changes' });
+          continue;
+        }
+      }
       if (standing(record.path)) {
         out.kept.push({ surface: record.path, reason: 'this command runs inside it' });
         continue;
@@ -891,7 +954,7 @@ export function sweep(where) {
     }
 
     // Letters into the project whose folder is gone.
-    const stale = driveLetters({ fresh: true }).filter((item) => inside(item.target, where.main) && !fs.existsSync(item.target));
+    const stale = driveLetters({ fresh: true }).filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))) && !fs.existsSync(item.target));
     if (stale.length > 0) {
       const gone = new Set(stale.map((item) => item.target));
       out.letters.push(...releaseLettersInto([...gone]).released.map((item) => item.letter));
@@ -1456,7 +1519,7 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
   removed.push(...beside.removed);
   pending.push(...beside.pending);
   kept.push(...beside.kept);
-  letters.push(...beside.letters, ...releaseLettersInto([surfaceFor(where, effort)]).released.map((item) => item.letter));
+  letters.push(...beside.letters, ...releaseLettersInto([surfaceFor(where, effort), ...beside.kept.map((item) => item.surface)]).released.map((item) => item.letter));
   git(where.repo, ['worktree', 'prune'], { allowFail: true });
   // Bring the local default branch to what merged, where that is a fast-forward.
   if (fastForward && local && upstream !== local) {
@@ -1518,7 +1581,17 @@ function close(root, args, { keep = false } = {}) {
     if (!closed) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
     const builders = retireBuilders(where, effort, null, branch);
     let removed = { removed: true, letters: [] };
-    if (fs.existsSync(ours) && !standing(ours)) removed = retireTree(where, { path: ours });
+    // Still a worktree, off its branch (mid-rebase, or switched): its work is judged before it goes.
+    const there = worktreeList(where.repo).find((tree) => same(tree.path, ours) && !tree.prunable);
+    const work = there ? workIn(where, there, branch) : null;
+    if (work) {
+      releaseLettersInto([ours]);
+      return {
+        effort, branch, closed, already: true, removed: false, kept: [{ surface: ours, reason: work }, ...builders.kept], tracker: [],
+        summary: `${effort} was already closed; its worktree ${ours} is off ${branch} and kept: ${work}`,
+      };
+    }
+    if (fs.existsSync(ours) && !standing(ours)) removed = retireTree(where, { ...(there ?? {}), path: ours });
     else releaseLettersInto([ours]);
     return {
       effort, branch, closed, already: true, removed: removed.removed,
@@ -1585,7 +1658,7 @@ function close(root, args, { keep = false } = {}) {
   if (builders.removed.length) outcome.builders_removed = builders.removed;
   if (builders.kept.length) outcome.builders_kept = builders.kept;
   if (builders.pending.length) outcome.pending = builders.pending;
-  outcome.letters = [...builders.letters, ...releaseLettersInto([surface]).released.map((item) => item.letter)];
+  outcome.letters = [...builders.letters, ...releaseLettersInto([surface, ...builders.kept.map((item) => item.surface)]).released.map((item) => item.letter)];
   // A shell standing in the surface holds it open on Windows, and removing the
   // directory under it leaves that shell nowhere, so a close from inside keeps it.
   const inHere = standing(surface);
@@ -1951,21 +2024,27 @@ function builder(root, args) {
   const [wanted] = args.positional;
   if (!wanted) throw new Stop('usage: aep builder <effort> [--release <name|all> [--discard]]');
   const index = effortIndex(where);
-  const effort = pickEffort([...index.keys()], wanted);
+  let effort = pickEffort([...index.keys()], wanted);
+  const releasing = args.flags.release !== undefined;
+  // A builder kept past its effort's close or merge is still released by name.
+  if (!effort && releasing) {
+    const owners = worktreeList(where.repo).map((tree) => (same(path.dirname(tree.path), worktreesDir(where)) ? BUILDER.exec(path.basename(tree.path))?.[1] : null)).filter(Boolean);
+    effort = pickEffort([...new Set(owners)], wanted);
+  }
   if (!effort) throw new Stop(`no branch holds an open effort named ${wanted}`);
-  const branch = branchFrom(index, effort);
-  const surface = holderOf(where, branch)?.path ?? null;
+  const branch = index.has(effort) ? branchFrom(index, effort) : null;
+  const surface = branch ? holderOf(where, branch)?.path ?? null : null;
   const builders = buildersOf(where, effort, surface);
   const nameOf = (tree) => path.basename(tree.path);
 
-  if (args.flags.release !== undefined) {
+  if (releasing) {
     const which = String(args.flags.release);
     const chosen = which === 'all' ? builders : builders.filter((tree) => [which, `${effort}.${which}`].includes(nameOf(tree)) || same(tree.path, path.resolve(which)));
     if (chosen.length === 0) {
       throw new Stop(`${effort} has no builder worktree named ${which}. It has: ${builders.map(nameOf).join(', ') || 'none'}`, { builders: builders.map((tree) => tree.path) });
     }
     const keys = new Set(chosen.map((tree) => norm(tree.path)));
-    const result = retireBuilders(where, effort, surface, branch, { discard: Boolean(args.flags.discard), only: (tree) => keys.has(norm(tree.path)) });
+    const result = retireBuilders(where, effort, surface, branch ?? knownBase(where), { discard: Boolean(args.flags.discard), only: (tree) => keys.has(norm(tree.path)) });
     const parts = [
       result.removed.length ? `removed ${result.removed.map((dir) => path.basename(dir)).join(', ')}` : null,
       ...result.pending.map((item) => item.reason),
@@ -1981,16 +2060,23 @@ function builder(root, args) {
   if (settings.builders < 1) {
     throw new Stop(`rules/version-control sets builder-worktrees: 0, so builders work in the effort's surface, each on files nobody else is touching`);
   }
-  if (builders.length >= settings.builders) {
-    throw new Stop(`${effort} has ${builders.length} builder worktree${builders.length > 1 ? 's' : ''} of the ${settings.builders} builder-worktrees allows: ${builders.map((tree) => tree.path).join(', ')}. Release one (aep builder ${effort} --release <name>), or let builders share the surface on separate files`, { builders: builders.map((tree) => tree.path) });
-  }
-  let n = 1;
-  while (fs.existsSync(path.join(worktreesDir(where), `${effort}.b${n}`)) || builders.some((tree) => nameOf(tree) === `${effort}.b${n}`)) n += 1;
-  const name = `${effort}.b${n}`;
-  const target = path.join(worktreesDir(where), name);
-  const { warnings } = preflight(where, settings, target);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  git(where.main, ['worktree', 'add', '--quiet', '--detach', target, branch]);
+  // Counted and made under the lock, so two builders asked for at once cannot both pass the cap.
+  const { name, target, warnings } = withLock(where, () => {
+    const now = buildersOf(where, effort, surface);
+    if (now.length >= settings.builders) {
+      throw new Stop(`${effort} has ${now.length} builder worktree${now.length > 1 ? 's' : ''} of the ${settings.builders} builder-worktrees allows: ${now.map((tree) => tree.path).join(', ')}. Release one (aep builder ${effort} --release <name>), or let builders share the surface on separate files`, { builders: now.map((tree) => tree.path) });
+    }
+    let n = 1;
+    while (fs.existsSync(path.join(worktreesDir(where), `${effort}.b${n}`)) || now.some((tree) => nameOf(tree) === `${effort}.b${n}`)) n += 1;
+    const made = { name: `${effort}.b${n}`, target: path.join(worktreesDir(where), `${effort}.b${n}`) };
+    made.warnings = preflight(where, settings, made.target).warnings;
+    fs.mkdirSync(path.dirname(made.target), { recursive: true });
+    // A removal recorded at this path is over: what is made here now is the builder's.
+    dropRemoving(where, made.target);
+    git(where.main, ['worktree', 'add', '--quiet', '--detach', made.target, branch]);
+    return made;
+  });
+  const n = name.slice(name.lastIndexOf('.b') + 2);
   const setup = warm(where, settings, target);
   return {
     effort, builder: name, surface: target, branch, head: git(target, ['rev-parse', 'HEAD']), count: builders.length + 1, cap: settings.builders, setup, warnings,
@@ -2130,7 +2216,7 @@ function diskOf(where, settings, trees, index, sized) {
       if (entries.length > 0) add(at, 'not a worktree of this repository: inspect it, then remove it');
     }
   }
-  const letters = driveLetters().filter((item) => inside(item.target, where.main))
+  const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));
   const long = windowsLike()
     ? { registry: longPathsEnabled(), git: git(where.main, ['config', '--type=bool', 'core.longpaths'], { allowFail: true }) === 'true' }

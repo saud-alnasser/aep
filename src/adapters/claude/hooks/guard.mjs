@@ -801,6 +801,9 @@ function thisMachine(host) {
     || /^127\./.test(name) || name.endsWith('.localhost') || name.startsWith(`${os.hostname().toLowerCase()}.`);
 }
 
+/** Programs that only read or record text: an API name in their arguments calls nothing. */
+const READS_TEXT = new Set(["grep", "egrep", "rg", "git", "findstr", "select-string", "sls", "cat", "type", "gc", "get-content", "less", "head", "tail", "echo", "write-output", "gh", "glab"]);
+
 /**
  * A command that maps a drive letter: `subst X: <path>`, `net use X:` to a
  * share on this machine, `New-PSDrive -Persist`, a DOS Devices registry
@@ -808,22 +811,31 @@ function thisMachine(host) {
  * (`subst X: /D`, `net use X: /delete`) are not mappings.
  */
 function checkDrive(name, args) {
-  if (args.some((arg) => /DefineDosDevice/i.test(arg)) || /DefineDosDevice/i.test(name)) return 'drive';
+  // The API is refused where it is called (a script's `DefineDosDevice(`, or
+  // rundll32), never where its name is only read: a search, a log, a message.
+  if (!READS_TEXT.has(name)) {
+    if (args.some((arg) => /DefineDosDevice\w*\s*\(/i.test(arg))) return 'drive';
+    if (name === 'rundll32' && args.some((arg) => /DefineDosDevice/i.test(arg))) return 'drive';
+  }
   if (name === 'subst') {
     if (args.some((arg) => /^\/d$/i.test(arg))) return null;
     return args.length >= 2 && /^[A-Za-z]:$/.test(args[0]) ? 'drive' : null;
   }
   if (name === 'net' && /^use$/i.test(args[0] ?? '')) {
     if (args.some((arg) => /^\/d(elete)?$/i.test(arg))) return null;
+    // Only a letter (or `*`, the next free one) is a mapping; a bare share connection is not.
+    if (!args.slice(1).some((arg) => /^([A-Za-z]:|\*)$/.test(arg))) return null;
     // A shell may have eaten one of the two leading backslashes; either form names a host.
     const host = args.slice(1).map((arg) => /^[\\/]{1,2}([^\\/]+)[\\/]/.exec(arg)?.[1]).find(Boolean);
     return host && thisMachine(host) ? 'drive' : null;
   }
   if (['new-psdrive', 'ndr', 'mount'].includes(name)) {
-    return args.some((arg) => /^-persist(:\$?true)?$/i.test(arg)) ? 'drive' : null;
+    // PowerShell takes any unambiguous prefix of a parameter: -Pe, -Pers, -Persist.
+    return args.some((arg) => /^-pe(r(s(i(s(t)?)?)?)?)?(:\$?true)?$/i.test(arg)) ? 'drive' : null;
   }
   if (['reg', 'new-itemproperty', 'set-itemproperty', 'new-item', 'set-item', 'sp', 'ni', 'si'].includes(name)) {
-    return /dos\s*devices/i.test(args.join(' ')) && !/^(query|export)$/i.test(args[0] ?? '') ? 'drive' : null;
+    // Reading or deleting a DOS Devices entry maps nothing; deleting one is the registry's `subst X: /D`.
+    return /dos\s*devices/i.test(args.join(' ')) && !/^(query|export|delete)$/i.test(args[0] ?? '') ? 'drive' : null;
   }
   return null;
 }
@@ -1442,6 +1454,10 @@ export function decide(toolName, toolInput = {}, context = {}) {
   } else if (WRITE_TOOLS.has(toolName)) {
     ctx = resolveContext(context);
     found = checkWrite(input.file_path ?? input.notebook_path ?? input.path, ctx);
+  } else if (toolName === 'EnterWorktree' && !input.path) {
+    // A new worktree for this session, outside what aep open and aep builder make.
+    ctx = resolveContext(context);
+    found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;
   } else if (AGENT_TOOLS.has(toolName) && String(input.isolation ?? '').toLowerCase() === 'worktree') {
     ctx = resolveContext(context);
     found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;

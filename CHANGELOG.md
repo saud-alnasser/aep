@@ -24,7 +24,7 @@ each showing as another copy of C:.
   files.
 - **A sweep** at `aep status`, before `open` and after `close`: it finishes
   removals left unfinished, removes the worktrees of merged efforts and the
-  builder worktrees of closed ones, and releases drive letters into the
+  builder worktrees of efforts no longer open, and releases drive letters into the
   project whose folder is gone. It never touches an open effort's worktree.
 - **`aep status` reports the disk**: free space against the floor, Windows
   long paths, each worktree's size, what is left on disk that belongs to no
@@ -40,8 +40,8 @@ each showing as another copy of C:.
   (`subst X: <path>`, `net use X:` to this machine, `New-PSDrive -Persist`,
   `DefineDosDevice`, a DOS Devices registry entry), and says to turn on long
   paths instead; `subst X: /D` always passes. It refuses `git worktree add`
-  into `.aep/worktrees/`, and a sub-agent's `isolation: "worktree"` in an AEP
-  repository.
+  into `.aep/worktrees/`, a sub-agent's `isolation: "worktree"` and a
+  session's new `EnterWorktree` in an AEP repository.
 - **`aep check` fails** on a file that tells agents to map a drive letter.
 - **`aep close` releases every drive letter** into the effort's worktree,
   removes its builder worktrees, and refuses while one holds work not yet on
@@ -60,6 +60,9 @@ each showing as another copy of C:.
   standing in it, so the worktree is kept rather than half-deleted.
 - **A builder worktree nested in an effort's worktree** no longer counts as
   the effort's uncommitted work, and is removed with it.
+- **A second `close` no longer deletes a worktree that left its branch** (mid
+  rebase, or switched) while it holds uncommitted changes or commits no branch
+  carries.
 
 ### Upgrading
 
