@@ -62,7 +62,7 @@ about which efforts run, is `[[skills/vision/orchestrating]]`; read it now.
 For each effort that page finds ready:
 
 1. Write its draft spec at `.aep/scratch/<slug>/spec.md`: outcome, constraints,
-   checks, out of scope, `vision: <vision>`, and the vision's `merge:`. Leave
+   checks, out of scope, `vision: <vision>`, and the vision's `merge:` and `bypass:`. Leave
    the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
    (add `--on <effort>` to stack on an unmerged dependency, and
@@ -78,12 +78,15 @@ way to start threads, run them yourself in dependency order, each through
 
 ## 5. Collect
 
-End your turn and let each report wake you; never poll. If a thread dies
+End your turn and let each report wake you; never poll or keep a heartbeat.
+Begin every turn by reconciling from the state (`aep status`, the forge, the
+threads), whatever woke you: a lost wake then costs nothing. If a thread dies
 before it reports, `/aep:vision <slug>` picks the vision up from its state.
+Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
-- **Closed or merged**: mark it so in the map, bring the efforts it touches up
-  to date, and launch every effort it unblocked.
+- **Closed or merged**: bring the efforts it touches up to date, and launch
+  every effort it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the

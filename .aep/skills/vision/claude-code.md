@@ -33,7 +33,7 @@ lives in the draft spec and the vision file. Check
 `claude --help` on this machine for the flags that set the permission mode and
 output format, and pass the human's current mode, never a broader one. Write
 the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
-surface, because `aep close` removes the surface before you read the report.
+surface, because the tidy after a merge removes the surface.
 
 Launch every ready effort at once. The harness re-invokes you when each
 background command exits, so the exit is the report-back; do not poll or sleep.
@@ -44,8 +44,8 @@ up from its state.
 
 When a session exits, read its log's final report and the effort's `spec.md` on
 its branch. Answer a `# Needs you` entry you can settle by running `aep open <effort>` from
-the main checkout (the effort closed or stopped, so its worktree is gone; this
-recreates it at the same path), then resuming that session there with the
+the main checkout (it re-enters the worktree, or recreates it at the same path
+if it is gone), then resuming that session there with the
 answer (`claude --help` lists how to continue a session by id), or starting a
 new one. Run either as a background command with its own log, as at launch, so
 its exit wakes you again.
