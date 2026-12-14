@@ -118,6 +118,14 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 
 - **The decision table gives the cap to the human**, and rule 6 gains no
   stop for it: work that needs more than the cap runs at the cap and asks.
+- **Pull request and issue bodies are written for people.** They open with
+  what changed and why, then how it was proven, then what needs a person, in
+  the full Markdown set. Everything agents need (the effort, the checks with
+  their evidence, grants and bypass reasons, decisions, review findings, the
+  markers) goes last, in one fold closed by default,
+  `<details><summary>AEP</summary>`. `aep check` fails a body template whose
+  fold is missing, open or not last; the bare comment of 5.1 to 5.3 is still
+  read.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
   round's fixes whenever there were any, not only after a non-trivial one, and
   tries to break them.
@@ -160,6 +168,8 @@ cap is.
   it for one vision, add `effort-cap:` to the vision file.
 - To let a vision make its own product calls, add `product: vision` to its
   frontmatter.
+- If the repository's `.github/pull_request_template.md` came from AEP's
+  template, rewrite it from the new one, its `AEP` fold last.
 - Draft `.aep/product.md` from the new `product` template, from the README,
   the visions and any design document (its stable core distilled, the rest
   linked). The upgrade prints a reminder while there is none; the agent shows the

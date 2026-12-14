@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { isRepositoryNote, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { aepFoldLast, isRepositoryNote, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -409,6 +409,24 @@ export function checkDrive(root) {
   return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
 }
 
+/** The templates whose body ends with the closed `AEP` fold. */
+export const FOLDED_TEMPLATES = ['templates/pull-request.template.md', 'templates/issue.template.md'];
+
+/**
+ * A template for a pull request or issue body whose example body, its first
+ * fenced `markdown` block, does not end with the closed `AEP` fold.
+ */
+export function checkFolds(root) {
+  const hits = [];
+  for (const rel of FOLDED_TEMPLATES) {
+    const file = path.join(root, ...rel.split('/'));
+    if (!fs.existsSync(file)) continue;
+    const body = /^```markdown\r?\n([\s\S]*?)^```/m.exec(fs.readFileSync(file, 'utf8'))?.[1];
+    if (!aepFoldLast(body)) hits.push(`${rel}: its body does not end with the closed <details><summary>AEP</summary> fold, so agent detail would sit where people read`);
+  }
+  return hits;
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -419,12 +437,14 @@ export function runChecks(root) {
   const drive = checkDriveLetters(root);
   const drift = checkReferences(root);
   const drivePage = checkDrive(root);
+  const folds = checkFolds(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
     ...emphatic.map((hit) => `${hit.file}:${hit.at}: ${hit.wording}: ${hit.line}`),
     ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
+    ...folds,
   ];
   const warnings = [
     ...validation.warnings,

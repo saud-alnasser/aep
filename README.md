@@ -181,8 +181,8 @@ passes without asking.
 
 Pull requests, issues, commits and the changelog are written for people: plain
 words, one topic per sentence, structure drawn as a sketch or a table, and every
-choice explained with a recommendation. What the scripts need rides in a hidden
-comment at the bottom of a pull request or issue body.
+choice explained with a recommendation. What agents and scripts need goes last,
+in one closed fold at the bottom of a pull request or issue body.
 
 ### Skills
 

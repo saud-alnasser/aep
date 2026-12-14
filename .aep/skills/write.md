@@ -100,10 +100,10 @@ tool where it has one.
 Text people read outside `.aep/` (pull requests, issues, commit messages, the
 README, the changelog, UI copy) never names AEP, its commands (`/aep:*`,
 `aep.mjs`) or its paths. Its words (*effort*, *vision*) appear only where they
-read as plain English. Say what changed, in the reader's terms. What scripts
-need goes in the hidden block the templates carry. AEP is named only under
-`.aep/`, in `AGENTS.md`, in code or configuration comments, and in a
-repository whose subject is AEP.
+read as plain English. Say what changed, in the reader's terms. What agents
+and scripts need goes last, in the closed `AEP` fold the templates carry. AEP
+is named only there, under `.aep/`, in `AGENTS.md`, in code or configuration
+comments, and in a repository whose subject is AEP.
 
 ## By kind
 

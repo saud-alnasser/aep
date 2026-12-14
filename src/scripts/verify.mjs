@@ -467,6 +467,13 @@ section('check', async () => {
   const scanFailures = check.runChecks(path.join(repo, '.aep')).failures;
   ok(scanFailures.some((line) => line.includes(`skills/effort.md:${mustAt}: all-caps`)), 'a shipped skill is still scanned, and a hit after a fence is reported on its own line', scanFailures);
   ok(!scanFailures.some((line) => line.includes('[!IMPORTANT]')), 'a capital word shown in inline code is not a shouted rule', scanFailures);
+  ok(!scanFailures.some((line) => /fold/.test(line)), 'the shipped body templates end with the closed AEP fold', scanFailures);
+  const prTemplate = path.join(repo, '.aep', 'templates', 'pull-request.template.md');
+  fs.writeFileSync(prTemplate, read(prTemplate).replace('</details>\n```', '</details>\n\nA line after the fold.\n```'), 'utf8');
+  const issueTemplate = path.join(repo, '.aep', 'templates', 'issue.template.md');
+  fs.writeFileSync(issueTemplate, read(issueTemplate).replace('\n<details><summary>AEP</summary>\n', '\n<details open><summary>AEP</summary>\n'), 'utf8');
+  const foldFailures = check.runChecks(path.join(repo, '.aep')).failures.filter((line) => /fold/.test(line));
+  ok(foldFailures.some((line) => line.startsWith('templates/pull-request.template.md:')) && foldFailures.some((line) => line.startsWith('templates/issue.template.md:')), 'aep check fails a body template whose fold is not last, or open by default', foldFailures);
 });
 
 section('links', () => {
@@ -2580,6 +2587,7 @@ section('woven', () => {
   ok(['### 🫀 Heartbeat · HH:MM', '## 👋 While you were away', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && (running.match(/\[\[skills\/write\/reports\]\]/g) ?? []).length === 2, 'the write skill points each report at its pattern, and the heartbeat and catch-up use theirs');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
+  ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold: the checks with their evidence, decisions, review findings, grants and bypasses, and the markers/.test(flat('skills/effort/tracker.md')) && /last the closed `AEP` fold with the checks and their evidence/.test(flat('skills/effort/landing.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/debugging.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/debugging.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/debugging.md')), 'debugging fixes the root cause, and a guard only for a legitimate state');
   ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
@@ -2813,8 +2821,14 @@ section('reconcile', async () => {
   const { effortOfBody } = await load(path.join(SCRIPTS, 'reconcile.mjs'));
   const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
   const body = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(template)?.[1] ?? '';
-  ok(!/\bAEP\b/.test(body), 'the pull request body a reader sees never names AEP', body);
-  eq(effortOfBody(body.replace(/<effort>/g, '12-thing')), '12-thing', 'the hidden block in the template names its effort');
+  const people = body.slice(0, body.indexOf('<details>'));
+  ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
+  ok(contract.aepFoldLast(body) && /## What changed[\s\S]*## How it was proven[\s\S]*## Needs you[\s\S]*## Risk[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body opens with what changed, then how it was proven, then what needs a person, and ends with the closed AEP fold', body);
+  ok(/\*\*Checks\*\*[\s\S]*\*\*Decisions\*\*[\s\S]*\*\*Review\*\*[\s\S]*\*\*Grants and bypasses\*\*/.test(body.slice(body.indexOf('<details>'))), 'the fold holds the checks with evidence, decisions, review findings, grants and bypasses');
+  const issueBody = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(read(path.join(SRC, 'templates', 'issue.template.md')))?.[1] ?? '';
+  ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details>'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
+  eq([contract.aepFoldLast('text\n\n<details><summary>AEP</summary>\n\nx\n\n</details>\n'), contract.aepFoldLast('text'), contract.aepFoldLast('<details><summary>AEP</summary>\nx\n</details>\n\nmore'), contract.aepFoldLast('<details open><summary>AEP</summary>\nx\n</details>')], [true, false, false, false], 'the fold must exist, be closed by default, and come last');
+  eq(effortOfBody(body.replace(/<effort>/g, '12-thing')), '12-thing', 'the fold in the template names its effort');
   eq(effortOfBody('<!-- Title: feat: x -->\n\nfixes it\n\n<!--\neffort: .aep/efforts/9-x/\n-->'), '9-x', 'a title comment before the hidden block is skipped');
   eq(effortOfBody('<details><summary>AEP</summary>\n\neffort: .aep/efforts/7-old/\n</details>'), '7-old', 'a 5.0 folded AEP block is still read');
   eq(effortOfBody('see .aep/efforts/3-other/ for context\neffort: .aep/efforts/3-other/'), null, 'a path in the human part ties nothing');

@@ -734,6 +734,15 @@ export function outsideFences(body) {
 }
 
 /**
+ * Whether a pull request or issue body ends with the closed `AEP` fold: one
+ * `<details><summary>AEP</summary>` block, closed by default, as the last thing
+ * in the body, so nothing written for agents sits above what people read.
+ */
+export function aepFoldLast(body) {
+  return /<details>\s*<summary>AEP<\/summary>(?:(?!<details)[\s\S])*<\/details>\s*$/.test(String(body ?? ''));
+}
+
+/**
  * A line with its inline code spans blanked, columns kept: text in backticks is
  * shown rather than said, as a fence's is.
  */

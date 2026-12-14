@@ -30,12 +30,14 @@ as any write to the tracker is, and created only once the human agrees.
 
 ## The body
 
-**Two parts.** The top is for a person, in plain words. The bottom is one
-hidden block for agents, an HTML comment of `key: value` lines a script can
-read.
+**Two parts.** The top is for a person, with the Markdown of
+`[[skills/write]]`. The bottom is one fold for agents, closed by default,
+`<details><summary>AEP</summary>`, holding the `key: value` lines a script
+reads in an HTML comment; nothing agent-only appears above it, and it is the
+last thing in the body.
 
 **Written once.** The issue is written when it is created. A run edits it once
-more, when an effort opens for it, to fill the hidden block, and never again,
+more, when an effort opens for it, to fill the fold, and never again,
 except once when a vision adopts it as its parent issue (below): it
 is not kept in step with `spec.md`, which is canonical and lives in the
 repository.
@@ -51,11 +53,15 @@ repository.
 
 <Anything that helps whoever picks this up. Omit the heading when empty.>
 
+<details><summary>AEP</summary>
+
 <!--
 effort: .aep/efforts/<effort>/
 pr: #<n>
 priority: <the priority label's value>
 -->
+
+</details>
 ```
 
 ## The rules of the body
@@ -63,17 +69,17 @@ priority: <the priority label's value>
 - **Bullets, never checkboxes.** Checks are ticked in the effort's `spec.md`
   and shown in the pull request, never in the issue, so the two can never
   disagree.
-- **A roadmap item's hidden block is empty** until an effort opens for it: leave
-  the block out until then.
+- **A roadmap item's fold is empty** until an effort opens for it: leave it
+  out until then.
 - **Never the whole spec.** The spec lives in the repository; the issue says
   what a person needs to decide whether it matters.
 - **A vision's parent issue** uses the same shape: the vision in plain words,
   `## Done when` from the vision's done-checks, and `vision: .aep/visions/<slug>.md`
-  in the hidden block. Its sub-issues are the effort map; do not list them again
+  in the fold. Its sub-issues are the effort map; do not list them again
   in the body. An issue a vision started from becomes its parent: its body is
   rewritten to this shape once the human agrees, keeping its number, its
   discussion, and the author's text under `## Notes`.
 - **A vision's sub-issue** is enough to work from alone, by anyone running
   `/aep:effort #<n>`: the effort's outcome on top, its checks as `## Done when`,
   its constraints, dependencies and out of scope under `## Notes`, and
-  `vision: <slug>` in the hidden block.
+  `vision: <slug>` in the fold.

@@ -430,9 +430,15 @@ signature heading and a fixed section order, filled freely, with empty
 sections dropped: the write skill's `reports` page. Which runtime shows
 what is in the write skill, not the protocol. A choice is explained,
 illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
-names AEP or its vocabulary; what scripts need rides in an HTML comment block
-in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
-`AEP` block 5.0 wrote).
+names AEP or its vocabulary, except in one place: a pull request or issue body
+is written for people with the full Markdown set, opening with what changed and
+why, then how it was proven, then what needs a person, and ends with one fold,
+closed by default, `<details><summary>AEP</summary>`, that holds everything
+agents need (the effort, the checks with their evidence, grants used and
+bypass reasons, decisions, review findings, and the `key: value` markers in an
+HTML comment that `reconcile.mjs` reads, as it still reads a bare comment from
+5.1 to 5.3). Nothing agent-only sits above the fold, and `aep check` fails a
+body template whose fold is missing, open or not last.
 
 ### 11.9 Reasoning effort
 
@@ -946,6 +952,9 @@ upgrade notes.
   `verified:` fingerprint, including across a squash merge, and is silent when
   it is fresh or absent; `close` and spec checks are as
   before;
+- `check` fails a pull request or issue body template whose closed `AEP` fold
+  is missing, open by default, or not last, and `reconcile` reads the effort
+  from the fold or from a bare comment;
 - the shipped skills carry the iteration kit, the drive page, the product
   page, new words, catch-up, the ladder, the premise, the number, the
   adversarial round, the arena and the lever, each pstack adaptation with its
