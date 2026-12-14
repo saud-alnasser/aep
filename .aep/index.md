@@ -84,5 +84,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/79-balanced-tier/spec]] (accepted)
-- 7 implemented, under efforts/
+- 8 implemented, under efforts/
