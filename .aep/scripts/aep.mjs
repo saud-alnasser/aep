@@ -556,8 +556,9 @@ function specOn(where, ref, effort) {
  * True where a branch's effort has merged into the base, whichever way it was
  * merged, read from git alone and never from a forge: the branch is an
  * ancestor of the base (a merge commit or a fast-forward), the base carries the
- * effort's spec stamped `implemented` (a squash), or every commit on the branch
- * has a patch-equivalent commit on the base (a rebase).
+ * effort's spec stamped `implemented` or a commit that matches the branch's tip
+ * in every file it changed (a squash), or every commit on the branch has a
+ * patch-equivalent commit on the base (a rebase).
  */
 function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
@@ -569,31 +570,54 @@ function mergedHow(where, base, branch, effort) {
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
   if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
-  // Judged by the stamp alone; `carriedBy` is what shows nothing came after.
-  const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
-  return onBase && frontmatterOf(onBase).status === 'implemented' ? 'squash' : null;
+  // Stamped, it is judged by the stamp alone; `carriedBy` is what shows nothing came after.
+  return squashCommit(where, base, effort, branch) ? 'squash' : null;
 }
 
-/** The first commit on the base whose copy of the effort's spec is stamped `implemented`: its squash merge. */
-function squashCommit(where, base, effort) {
+/**
+ * The effort's squash merge on the base: the first commit whose copy of its
+ * spec is stamped `implemented`, or, merged before anything stamped it, the
+ * first commit past the merge base touching the spec that carries the
+ * branch's tip whole. A branch that changed nothing the base lacks is
+ * carried by the spec's first commit. Null where none of these is there.
+ */
+function squashCommit(where, base, effort, branch) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
-  return commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
+  if (commits.length === 0) return null;
+  const stamped = commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented');
+  if (stamped) return stamped;
+  const changed = changedOn(where, base, branch);
+  if (changed === null) return null;
+  if (changed.length === 0) return commits[0];
+  const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
+  const since = fork ? new Set((git(where.repo, ['rev-list', `${fork}..${base}`, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean)) : null;
+  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? null;
+}
+
+/** The files a branch changed since its merge base with the base; null where git cannot say. */
+function changedOn(where, base, branch) {
+  const diff = git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true });
+  return diff === null ? null : diff.split(/\r?\n/).filter(Boolean);
 }
 
 /**
  * True where the effort's squash merge carried everything the branch changed:
  * each file the branch changed since its merge base reads the same at its tip
- * as at the squash commit. A squash merge is judged by its spec stamp alone, so
- * this is what shows no commit was made on the branch after it. The squash
+ * as at the squash commit. A stamped squash merge is judged by its stamp
+ * alone, so this is what shows no commit was made on the branch after it. The squash
  * commit, not the base's tip, so later merges touching the same files do not
  * make a merged branch look unmerged.
  */
 function carriedBy(where, base, branch, effort) {
-  const changed = (git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  const changed = changedOn(where, base, branch) ?? [];
   if (changed.length === 0) return true;
-  const squash = squashCommit(where, base, effort);
-  if (!squash) return false;
+  const squash = squashCommit(where, base, effort, branch);
+  return squash ? carriesAt(where, squash, branch, changed) : false;
+}
+
+/** True where `commit` reads as the branch's tip in each of `changed`, the index and friction aside. */
+function carriesAt(where, squash, branch, changed) {
   const differs = git(where.repo, ['diff', '--name-only', '--no-renames', squash, branch], { allowFail: true });
   if (differs === null) return false;
   const apart = new Set(differs.split(/\r?\n/).filter(Boolean));
@@ -1373,6 +1397,9 @@ function open(root, args) {
   if (args.flags.vision) text = setField(text, 'vision', args.flags.vision);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
   fs.writeFileSync(specFile, text, 'utf8');
+  // Opened from the default branch, the effort carries the stamp a squash
+  // merge made before close ran never put there.
+  const stamped = base === defaultBase ? stampMerged(where, surface, base, effort) : [];
   writeIndex(aepIn(surface, where));
   git(surface, ['add', '-A', '--', where.aepRel]);
   git(surface, ['commit', '--quiet', '-m', `docs(${effort}): open the effort`]);
@@ -1387,6 +1414,7 @@ function open(root, args) {
     vision: args.flags.vision ?? draftFields.vision ?? null,
     merge: draftFields.merge === 'auto' ? 'auto' : 'human',
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
+    ...(stamped.length ? { stamped } : {}),
     setup,
     warnings,
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
@@ -1394,6 +1422,27 @@ function open(root, args) {
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
       : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
   };
+}
+
+/**
+ * Stamps `implemented` on each effort's spec in the surface that the base
+ * carries unstamped: on the default branch, an effort's spec is there only
+ * because it merged, and one squash-merged before close ran keeps its
+ * `accepted`. A stopped effort keeps its status. Returns the efforts stamped.
+ */
+function stampMerged(where, surface, base, except) {
+  const stamped = [];
+  for (const name of mergedEfforts(where, base)) {
+    if (name === except) continue;
+    const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${name}/spec.md`);
+    if (!onBase || frontmatterOf(onBase).status === 'implemented') continue;
+    if (needsYou(bodyOf(onBase)).some((line) => line.startsWith('stopped:'))) continue;
+    const file = path.join(aepIn(surface, where), 'efforts', name, 'spec.md');
+    if (!fs.existsSync(file)) continue;
+    fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'status', 'implemented'), 'utf8');
+    stamped.push(name);
+  }
+  return stamped;
 }
 
 /** Commits everything staged under the tree's `.aep/`, or nothing where nothing changed. */

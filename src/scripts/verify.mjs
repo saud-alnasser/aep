@@ -1086,6 +1086,41 @@ section('merged', () => {
   const lateOnBoard = (aep(repo, 'status', '--json').out?.boards?.[0]?.efforts ?? []).find((e) => e.effort === late.effort);
   ok(lateOnBoard?.waiting?.some((line) => /does not carry since its squash merge/.test(line)), 'and it stays on the board, saying what the base lacks', lateOnBoard ?? efforts());
 
+  // Squash-merged before close ran: the base carries the spec still
+  // `accepted`, and the branch whole. It has merged; nothing is lost.
+  // An open effort beside it, opened first (an open sweeps), unmerged, still refuses as before.
+  draft(repo, 'unmerged');
+  r = aep(repo, 'open', 'unmerged');
+  const unmerged = r.out;
+  write(unmerged.surface, 'unmerged.txt', 'not on the base\n');
+  commitAll(unmerged.surface, 'work');
+  tick(path.join(unmerged.surface, '.aep', 'efforts', unmerged.effort, 'spec.md'));
+  commitAll(unmerged.surface, 'tick');
+  draft(repo, 'early');
+  r = aep(repo, 'open', 'early');
+  const early = r.out;
+  write(early.surface, 'early.txt', 'one\n');
+  commitAll(early.surface, 'work');
+  tick(path.join(early.surface, '.aep', 'efforts', early.effort, 'spec.md'));
+  commitAll(early.surface, 'tick');
+  git(repo, 'merge', '-q', '--squash', early.effort);
+  git(repo, 'commit', '-q', '-m', `squash ${early.effort}`);
+  ok(/^status: accepted$/m.test(read(path.join(repo, '.aep', 'efforts', early.effort, 'spec.md'))), 'the early-squash fixture leaves the spec accepted on the base');
+  write(repo, 'moved.txt', 'the base moves on\n');
+  commitAll(repo, 'chore: the base moves on');
+  r = aep(repo, 'close', early.effort);
+  ok(r.code === 0 && r.out.closed === 'merged' && r.out.deleted?.includes(early.effort) && !fs.existsSync(early.surface), 'close of an effort squash-merged before close ran removes its worktree and deletes its branch', r.out);
+  r = aep(repo, 'close', early.effort);
+  ok(r.code === 0 && r.out.closed === 'merged', 'and run again, it says it merged', r.out);
+  r = aep(repo, 'close', unmerged.effort);
+  ok(r.code === 1 && /is behind main/.test(r.out.stop ?? '') && fs.existsSync(unmerged.surface), 'an effort with work the base lacks still refuses to close', r.out);
+  ok(efforts().includes(unmerged.effort) && !efforts().includes(early.effort), 'and the board shows the unmerged one, not the early squash', efforts());
+  // The next effort opened from the base stamps the merged spec implemented.
+  draft(repo, 'after-early');
+  r = aep(repo, 'open', 'after-early');
+  ok(r.code === 0 && r.out.stamped?.includes(early.effort) && /^status: implemented$/m.test(read(path.join(r.out.surface, '.aep', 'efforts', early.effort, 'spec.md'))), 'the next effort opened from the base stamps it implemented', r.out);
+  ok(!r.out.stamped?.includes(unmerged.effort), 'and leaves an unmerged effort alone', r.out);
+
   // A remote not named origin, and a default branch that tracks nothing: the
   // merge lands on the remote, and the local default branch has not seen it.
   {

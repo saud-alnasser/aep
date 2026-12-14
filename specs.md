@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.4.0
+**Version:** 5.4.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -707,8 +707,12 @@ counts as merged when it merged into the default branch's remote copy, fetched
 first, whatever local branch is left. Stacking on the
 current branch records that effort in `builds-on:`. An effort counts as merged
 when its branch is an ancestor of the base, the base carries its spec stamped
-`implemented` (a squash merge), or `git cherry` finds every commit on the base
-(a rebase merge); merged efforts leave the board and are never re-entered. It refuses a dirty surface or another effort's
+`implemented` or a commit past the merge base that reads as the branch's tip in
+every file the branch changed (a squash merge, stamped or not), or `git cherry`
+finds every commit on the base (a rebase merge); merged efforts leave the board
+and are never re-entered. Opened from the default branch, it stamps
+`implemented` on each spec the base carries that still says otherwise, a
+stopped one aside, and lists them under `stamped`. It refuses a dirty surface or another effort's
 branch. It sweeps first (below). Before it makes a worktree, new or recreated,
 it checks the machine: below `disk-floor` GB free on the drive holding
 `.aep/worktrees/` (default 50) it refuses and makes nothing, below `disk-warn`

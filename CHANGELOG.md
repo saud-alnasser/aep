@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.4.1
+
+### Fixed
+
+- **`aep close` closes an effort squash-merged before close ran.** A squash
+  merge counted only once the base's copy of the spec said `implemented`, so
+  a pull request merged by hand before `aep close` or `aep land` stamped it
+  read as unmerged, and close refused with "is behind". A squash merge now
+  also counts when a commit on the base, past the branch's merge base, reads
+  the same as the branch's tip in every file the branch changed. Close then
+  removes the worktree and deletes the branch, as it does after any merge, and
+  so does the status sweep. A branch with work the base lacks still refuses.
+- **The base's record catches up.** Such a merge leaves the spec on the base
+  saying `accepted`. The next effort opened from the default branch stamps
+  each merged spec that still says so `implemented` in its open commit, and
+  `aep open` lists them under `stamped`. A stopped effort keeps its status.
+  This release stamps `75-effort-levels`, merged that way as 5.4.0.
+
 ## 5.4.0
 
 Each agent runs at the reasoning effort its work needs, under a ceiling the
