@@ -421,11 +421,12 @@ visual shown in the chat itself where the runtime can (T3 Code's
 `html_render`), with text beside it that says the key points in words (a
 visual never replaces the text), never a separate site or link; plain
 text elsewhere. A report is formatted as Markdown (short headings, bold key
-words, bullet lists, a table for a comparison, a callout for what most needs
-the human, long or sensitive detail folded, plain bold where neither renders);
-a commit message is not. A secret is named, never shown, folded or not. Which runtime shows what is in the write skill, not the
-protocol. A choice is explained, illustrated where
-the options differ in shape, and recommended. Text read outside `.aep/` never
+words, bullet lists, a table for a comparison, a fenced code block for a
+command, path or code, a callout for what most needs the human, long or
+sensitive detail folded, plain bold where neither renders); a commit message
+is not. A secret is named, never shown, folded or not. Which runtime shows
+what is in the write skill, not the protocol. A choice is explained,
+illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary; what scripts need rides in an HTML comment block
 in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
 `AEP` block 5.0 wrote).

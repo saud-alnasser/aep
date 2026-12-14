@@ -86,7 +86,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   itself where the runtime can (T3 Code's `html_render`), never a separate site
   or a link, and its key points are always said in words beside it; plain text
   elsewhere. The text is Markdown: short headings, bold key words, bullet
-  lists, a table for a comparison, a callout for what most needs the human,
+  lists, a table for a comparison, a fenced code block for a command, path or
+  code, a callout for what most needs the human,
   and long or sensitive detail folded. A secret is named, never shown.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
