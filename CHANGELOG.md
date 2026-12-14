@@ -4,7 +4,8 @@
 
 An effort waits for what it builds on to merge. Work started on an unmerged
 branch can be undone by what review changes there, so stacking is now
-something the human opts into, not AEP's default.
+something the human opts into, not AEP's default. Pull request and issue
+bodies follow one known, open-ended pattern.
 
 ### Changed
 
@@ -21,13 +22,27 @@ something the human opts into, not AEP's default.
 
 ### Added
 
+- **A known pattern for pull request and issue bodies.** Sections come in a
+  fixed order, each headed by its emoji: 🎯 Outcome, 🔧 What changed, ✅
+  Checks, 🧪 Evidence, ⚠️ Risks / follow-ups and 🔗 Links in a pull request;
+  🐞 What happens, 🎯 Expected, 📍 Seen in and 💡 Idea in an issue. Bodies
+  use `code` for names, bold for the key fact, tables and task lists, fenced
+  code blocks with a language tag for commands, excerpts, diffs and logs,
+  and `<details>`, `<kbd>` and `<sub>` where Markdown has none. The order is
+  a skeleton, not a form: drop a section that does not apply, add one in the
+  same style. `aep check` never fails a body for a missing section.
 - **`stack` is an act `allow:` names**, in the spec and vision templates and
   the landing page's grants. Like every grant it is read from a file, never
   from a relayed message.
 - **`aep check` rejects an `allow:` that is not a list of known acts**
   (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
   `write-outside`, `stack`), so a misspelt grant no longer grants nothing in
-  silence.
+  silence. One bare act (`allow: stack`) still reads as a list of one.
+
+### Fixed
+
+- **The guard reads a block list in `allow:`** (`allow:` then `- publish`
+  lines), as every other reader of a grant already did.
 
 ## 5.4.2
 

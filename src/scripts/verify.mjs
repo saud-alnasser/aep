@@ -696,7 +696,7 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
   ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
@@ -3720,9 +3720,31 @@ section('reconcile', async () => {
   const body = exampleOf(template);
   const people = body.slice(0, body.indexOf('<details>'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
-  ok(contract.aepFoldLast(body) && /## What changed[\s\S]*## How it was proven[\s\S]*## Needs you[\s\S]*## Risk[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body opens with what changed, then how it was proven, then what needs a person, and ends with the closed AEP fold', body);
+  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## 🙋 Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
   const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
+  // A body rendered from each template, its fold written by script, shows the
+  // pattern: the order, the emoji, code highlights, a fenced block with a
+  // language, and a details block besides the fold.
+  const issueTemplateText = read(path.join(SRC, 'templates', 'issue.template.md'));
+  const rendered = {
+    'pull request': contract.withFold(body.slice(0, body.indexOf('<details><summary>AEP')), contract.renderFold({ effort: '12-thing', decisions: 1 })),
+    issue: contract.withFold(issueBody.slice(0, issueBody.indexOf('<details><summary>AEP')), contract.renderFold({ effort: '12-thing', decisions: 1 })),
+  };
+  const ORDER = { 'pull request': /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links/, issue: /## 🐞 What happens[\s\S]*## 🎯 Expected[\s\S]*## 📍 Seen in[\s\S]*## 💡 Idea/ };
+  for (const [kind, text] of Object.entries(rendered)) {
+    const people = text.slice(0, text.indexOf('<details><summary>AEP'));
+    const pattern = {
+      order: ORDER[kind].test(people),
+      emoji: (people.match(/^## \p{Extended_Pictographic}/gmu) ?? []).length >= 4,
+      code: /`[^`\n]+`/.test(people.replace(/^```.*$/gm, '')),
+      fence: /^```(bash|yaml|diff|text)$/m.test(people),
+      details: /<details><summary>(?!AEP<)[^\n]*?<\/summary>/.test(text),
+      fold: contract.parseFold(text).problems.length === 0 && contract.aepFoldLast(text),
+    };
+    ok(Object.values(pattern).every(Boolean), `${kind === 'issue' ? 'an' : 'a'} ${kind} body rendered from its template shows the order, emoji headings, code highlights, a fenced block with a language, a details block, and the fold last`, pattern);
+  }
+  ok(/skeleton, not a form/.test(template) && /never a form/.test(issueTemplateText) && /same style/.test(template) && /same\s+style/.test(issueTemplateText), 'both body templates say the order is a skeleton: drop a section, add one in the same style');
   eq([contract.parseFold(body, { values: false }).problems, contract.parseFold(issueBody, { values: false }).problems], [[], []], 'both body templates end with the fold in the recorded layout');
   ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details>'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
   eq([contract.aepFoldLast('text\n\n<details><summary>AEP</summary>\n\nx\n\n</details>\n'), contract.aepFoldLast('text'), contract.aepFoldLast('<details><summary>AEP</summary>\nx\n</details>\n\nmore'), contract.aepFoldLast('<details open><summary>AEP</summary>\nx\n</details>')], [true, false, false, false], 'the fold must exist, be closed by default, and come last');

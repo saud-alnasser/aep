@@ -4,36 +4,67 @@ use-when: "writing or finalising the body of an effort's pull request or merge r
 
 # Template: pull request body
 
-Written for people, with the Markdown of `[[skills/write]]`: what changed and
-why, how it was proven, then anything that needs a person. Everything for
-agents goes last, in one fold closed by default, `<details><summary>AEP</summary>`:
+Written for people, with the Markdown of `[[skills/write]]`, in a known
+order: each section headed by its emoji, below. Everything for agents goes
+last, in one fold closed by default, `<details><summary>AEP</summary>`:
 nothing agent-only appears above it. The top is written at opening and
 rewritten at the close; between them only the fold changes.
 
+The order is a skeleton, not a form. Drop a section with nothing to say, and
+add one the change needs in the same style: an emoji, then a short heading,
+in its place in the reading order.
+
 ````markdown
-<Two or three lines: what changes for the person who uses this, and why.>
+## 🎯 Outcome
 
-Closes #<issue> · Builds on #<n>
+<Two or three lines: what changes for the person who uses this, and why.
+**Bold** the one fact that matters most.>
 
-## What changed
+## 🔧 What changed
 
 <The problem in plain words, then the smallest picture that explains the
-change: a before-and-after table, or a sketch.>
+change: a before-and-after table, a sketch, or a `diff` of a config or spec
+excerpt. Each name in `code`: an id, a path, a command, a setting.>
 
-## How it was proven
+| | Before | After |
+| --- | --- | --- |
+| <case> | <what happened> | <what happens now> |
+
+## ✅ Checks
+
+- [x] <each check, as the spec words it>
+
+## 🧪 Evidence
 
 <What was run or shown, in plain words: the tests, the app, the numbers.>
 
-## Needs you
+```bash
+<the command a reviewer can run again>
+```
+
+<details><summary>🧾 <What the full output shows></summary>
+
+```text
+<the long log or output>
+```
+
+</details>
+
+## 🙋 Needs you
 
 > [!IMPORTANT]
 > <What a person must decide or do, and what happens meanwhile.>
 
-## Risk
+## ⚠️ Risks / follow-ups
 
-<A one-way or two-way door, and what breaks for whom if this is wrong.>
+<A one-way or two-way door, and what breaks for whom if this is wrong. Each
+follow-up in one line.>
 
 To revert: <how to undo it, or why it cannot be undone.>
+
+## 🔗 Links
+
+Closes #<issue> · Builds on #<n>
 
 <details><summary>AEP</summary>
 
@@ -53,11 +84,18 @@ links: <links>
 </details>
 ````
 
+- **Decoration that helps the reader:** `code` for every exact name; **bold**
+  for the key fact; a table where things compare; a task list for checks;
+  fenced code blocks with a language tag (`bash`, `yaml`, `diff`, `text`) for
+  commands, config or spec excerpts, before-and-after diffs, and error output
+  or short logs; inline HTML where Markdown has none: `<details><summary>` for
+  a long log or evidence, its code block inside, `<kbd>` for a key, `<sub>`
+  for an aside.
 - Leave out what has nothing to say: no `Closes` without an issue, no
   `Builds on` without a `builds-on:` edge, no `Needs you` when nothing does.
   On GitLab a merge request is `!<n>`.
 - Never a file-by-file or commit-by-commit account.
-- A breaking change ends Risk with the footer line
+- A breaking change ends Risks with the footer line
   `BREAKING CHANGE: <what breaks>`. The label job reads it, so those words
   never start any other line.
 

@@ -1,28 +1,55 @@
 <!-- Title: type(scope)!: summary. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test. -->
 
-<Two or three lines: what changes for the person who uses this, and why.>
+## 🎯 Outcome
 
-Closes #<issue> · Builds on #<n>
+<Two or three lines: what changes for the person who uses this, and why.
+**Bold** the one fact that matters most.>
 
-## What changed
+## 🔧 What changed
 
 <The problem in plain words, then the smallest picture that explains the
-change: a before-and-after table, or a sketch.>
+change: a before-and-after table, a sketch, or a `diff` of a config or spec
+excerpt. Each name in `code`: an id, a path, a command, a setting.>
 
-## How it was proven
+| | Before | After |
+| --- | --- | --- |
+| <case> | <what happened> | <what happens now> |
+
+## ✅ Checks
+
+- [x] <each check, as the spec words it>
+
+## 🧪 Evidence
 
 <What was run or shown, in plain words: the tests, the app, the numbers.>
 
-## Needs you
+```bash
+<the command a reviewer can run again>
+```
+
+<details><summary>🧾 <What the full output shows></summary>
+
+```text
+<the long log or output>
+```
+
+</details>
+
+## 🙋 Needs you
 
 > [!IMPORTANT]
 > <What a person must decide or do, and what happens meanwhile.>
 
-## Risk
+## ⚠️ Risks / follow-ups
 
-<A one-way or two-way door, and what breaks for whom if this is wrong.>
+<A one-way or two-way door, and what breaks for whom if this is wrong. Each
+follow-up in one line.>
 
 To revert: <how to undo it, or why it cannot be undone.>
+
+## 🔗 Links
+
+Closes #<issue> · Builds on #<n>
 
 <details><summary>AEP</summary>
 

@@ -4,7 +4,8 @@ effort: medium
 merge: auto
 bypass: allowed
 allow: []
-stage: review 1
+stage: build
+build: 2
 ---
 
 # Outcome
@@ -14,6 +15,16 @@ unmerged work (`aep open --on <effort>`) is an opt-in the human grants with
 `allow: [stack]` in the vision's file or the effort's spec; without the grant,
 `aep open --on` refuses and says how to grant it, and the vision skill launches
 a dependent effort only once its dependency has merged.
+
+Pull request and issue bodies follow a known pattern: a fixed section order,
+each section headed by its emoji (a pull request: 🎯 Outcome, 🔧 What
+changed, ✅ Checks, 🧪 Evidence, ⚠️ Risks / follow-ups, 🔗 Links; an issue:
+🐞 What happens, 🎯 Expected, 📍 Seen in, 💡 Idea), with `code` for names,
+bold for key facts, tables and task lists where they help, fenced code blocks
+with a language tag for commands, excerpts, diffs and logs, and inline HTML
+(`<details><summary>`, `<kbd>`, `<sub>`) where Markdown has none. The order
+is a skeleton, not a form: a writer drops a section that does not apply and
+adds one in the same style.
 
 # Context
 
@@ -29,6 +40,8 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - `allow: [stack]` follows the same grant rules as the other acts (file only,
   never a relayed message).
 - Do not modify any other effort's spec in this pull request.
+- `aep check` stays lenient on bodies: no failure for a missing optional
+  section.
 
 # Checks
 
@@ -37,10 +50,16 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - [x] `stack` is a known act in the spec and vision templates and in `aep check`.: `ALLOW_KINDS` in contract.mjs, checked by validate.mjs; verify's template assertion now requires `stack`; `aep check` passed (70 artifacts, 0 failures)
 - [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` 2157 passed, 1 failed (board's timing test at 94s under load, passing alone 34/34, untouched here); `aep check` 0 failures
 
+- [ ] A pull request body and an issue body rendered from the templates show the order, the emoji headings, `code` highlights, a fenced code block with a language tag, and a `<details>` block.
+
 # Out of scope
 
 - How stacked efforts land once granted: `land` and `close` are unchanged.
 - The repository's own `rules/version-control.md`, which keeps `stack: false`.
+- The kit's YAML issue forms (`.github/ISSUE_TEMPLATE/*.yml`): GitHub renders
+  their bodies from field labels, so they are a separate change.
+- `aep bodies`: it moves only the fold, never the part for people, so the
+  pattern needs nothing from it.
 
 # Decisions
 
@@ -56,6 +75,25 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
   chooses it.
 - `aep check` now rejects an `allow:` that is not a list of known acts, so a
   misspelt `stak` fails loudly rather than granting nothing.
+
+- Build 2: the human added the body pattern to 5.4.3, relayed verbatim by the
+  vision thread, so the spec changed and the review budget restarts. Their
+  words: "in aep 5.4.3 in issues/pr bodies it should uitilze emjois, ``
+  highilts md decorations, html inline and a known order of things a pattern
+  but it's open ended for to be worked with", and then "also code blocks".
+- The issue's `🎯 Expected` also holds what `Done when` held for a vision's
+  parent issue and sub-issues, and `## Notes` became `## 📝 Notes`, added in
+  the same style, so the issue keeps one shape for every case.
+- The pull request keeps `🙋 Needs you`, added in the same style between
+  Evidence and Risks, because the human reads a decision there.
+- The write skill still rejects decorative emoji: a section marker in a body
+  guides the eye and is not decoration.
+- Round 1 (build 1): 2 Important, 5 Nit, 1 Pre-existing, all fixed: the
+  `allow:` check now has tests and takes one bare act as the readers do;
+  `stack: true` from a merged branch needs no grant; the first refusal names
+  `--on`; the vision never copies `allow:` into a draft; this repository's
+  rule sentence; a test that the guard's kinds are known to `aep check`; and
+  the guard now reads a block list in `allow:`.
 
 # Needs you
 

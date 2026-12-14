@@ -59,7 +59,7 @@ takes the first case that fits (the `AEP` fold, or a bare HTML comment from
 
 Adopted or new, the issue becomes the vision's parent issue: once the human
 agrees, rewrite its body to the parent shape (`[[templates/issue.template]]`),
-keeping the author's text under `## Notes`, and create the map's other efforts
+keeping the author's text under `## 📝 Notes`, and create the map's other efforts
 as its sub-issues. Never open a second issue for the same vision.
 
 ## Which efforts run

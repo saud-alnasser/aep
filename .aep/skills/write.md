@@ -30,7 +30,8 @@ Fix these when you see them:
 - *serves as* and *stands as* for *is*; *not just X but Y*;
 - ideas forced into threes; synonyms rotated for variety;
 - vague attribution (*experts say*) and lists of sources that establish nothing;
-- em dashes, curly quotes, and decorative emoji. A script checks these in
+- em dashes, curly quotes, and decorative emoji (a body's section markers are not
+  decoration). A script checks these in
   shipped text; use commas, colons, parentheses or a new sentence.
 
 Removing patterns is half the job. Give it a voice: vary the rhythm, say the
@@ -110,7 +111,8 @@ comments, and in a repository whose subject is AEP.
 | Text | Remember |
 | --- | --- |
 | report to the human | the shape of its kind (`[[skills/write/reports]]`); no process narration; mid-task rules |
-| pull request | what changes for the user and why, how it was verified, risk and how to revert; never a file-by-file account; mid-task rules |
+| pull request | `[[templates/pull-request.template]]`'s order, each section headed by its emoji; a skeleton: drop or add in the same style; never a file-by-file account; mid-task rules |
+| issue | the same, in `[[templates/issue.template]]`'s order |
 | commit message | the repository's convention; what capability changed and why; mid-task rules |
 | changelog | what a user of the release notices, and what they must do to upgrade |
 | code comment | why, not what; a comment that explains what the code does marks code to simplify |
