@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { aepFoldLast, isRepositoryNote, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isRepositoryNote, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -414,15 +414,17 @@ export const FOLDED_TEMPLATES = ['templates/pull-request.template.md', 'template
 
 /**
  * A template for a pull request or issue body whose example body, its first
- * fenced `markdown` block, does not end with the closed `AEP` fold.
+ * fenced `markdown` block, does not end with the closed `AEP` fold in the
+ * recorded layout. Its values are placeholders, so only the layout is read.
  */
 export function checkFolds(root) {
   const hits = [];
   for (const rel of FOLDED_TEMPLATES) {
     const file = path.join(root, ...rel.split('/'));
     if (!fs.existsSync(file)) continue;
-    const body = /^```markdown\r?\n([\s\S]*?)^```/m.exec(fs.readFileSync(file, 'utf8'))?.[1];
-    if (!aepFoldLast(body)) hits.push(`${rel}: its body does not end with the closed <details><summary>AEP</summary> fold, so agent detail would sit where people read`);
+    const body = /^(`{3,})markdown\r?\n([\s\S]*?)^\1[ \t]*$/m.exec(fs.readFileSync(file, 'utf8'))?.[2];
+    const { problems } = parseFold(body, { values: false });
+    if (problems.length) hits.push(`${rel}: its body's AEP fold is not the recorded layout: ${problems.join('; ')}`);
   }
   return hits;
 }

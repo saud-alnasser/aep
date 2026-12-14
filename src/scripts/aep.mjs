@@ -9,6 +9,7 @@
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
+//   node .aep/scripts/aep.mjs fold <effort> [--body <file>] | fold --vision <slug> | fold read [<file>|-]
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
 //
@@ -34,7 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
+import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -179,13 +180,13 @@ export function resolveBase(repo) {
  * how the suite stands a fake forge in. It never prompts, and gives up after
  * `timeout`. `missing` is true where no `gh` is installed.
  */
-export function forge(cwd, args, { timeout = 60000 } = {}) {
+export function forge(cwd, args, { timeout = 60000, input = null } = {}) {
   const fake = process.env.AEP_GH;
   const result = spawnSync(fake ? process.execPath : 'gh', fake ? [fake, ...args] : args, {
     cwd,
     encoding: 'utf8',
     timeout,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
   });
   return {
@@ -1122,14 +1123,14 @@ function runtimeSurface(where) {
   return tree ? { path: where.repo, branch: tree.branch } : null;
 }
 
-function trackerSteps(where, settings, { branch, number, issue, needs }) {
+function trackerSteps(where, settings, { effort, branch, number, issue, needs }) {
   if (settings.tracker === 'none') return [];
   const template = (name) => `${where.aepRel}/templates/${name}.template.md`;
   const steps = issue ? [
-    `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}`,
-    `fill the AEP fold of issue #${number} from ${template('issue')}, in one edit`,
+    `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}, its body ended by aep fold ${effort} --body <file>`,
+    `end issue #${number}'s body with aep fold ${effort} --body <file>, in one edit`,
   ] : [
-    `push ${branch} and open a draft pull request from ${template('pull-request')}; this effort has no issue`,
+    `push ${branch} and open a draft pull request from ${template('pull-request')}, its body ended by aep fold ${effort} --body <file>; this effort has no issue`,
     `if the pull request's number is not ${number}, keep the effort's name; never rename it by hand`,
   ];
   if (needs.length > 0) steps.push(`name each builds-on edge in the pull request body: ${needs.map((need) => need.effort).join(', ')}`);
@@ -1382,7 +1383,7 @@ function open(root, args) {
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
     setup,
     warnings,
-    tracker: trackerSteps(where, settings, { branch, number, issue: Boolean(args.flags.issue), needs }),
+    tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
       : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
@@ -1712,8 +1713,8 @@ function close(root, args, { keep = false } = {}) {
     }
   }
   outcome.tracker = settings.tracker === 'none' ? [] : stopReason
-    ? ['put the stop reason in the pull request\'s AEP fold; leave it a draft']
-    : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md`, 'mark the pull request ready for review'];
+    ? [`write the pull request's AEP fold again with aep fold ${effort} --body <file>; leave it a draft`]
+    : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md, ended by aep fold ${effort} --body <file>`, 'mark the pull request ready for review'];
   const verb = stopReason ? 'stopped' : 'closed';
   if (adopted) outcome.summary = `${verb} ${effort} on ${branch}; the runtime's worktree at ${surface} is left as the runtime made it`;
   else if (keep) outcome.summary = `${verb} ${effort} on ${branch}; its worktree is kept until it merges`;
@@ -1732,7 +1733,7 @@ function close(root, args, { keep = false } = {}) {
 
 // --- land --------------------------------------------------------------------------------
 
-const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus';
+const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus,body';
 const WAIT_FOR_CHECKS = 'wait for the checks (T3: watch_pull_request and end the turn; elsewhere gh pr checks --watch), then land again';
 
 function parseJson(text) {
@@ -1962,6 +1963,13 @@ function land(root, args) {
     return after ? mergedOutcome(after, about()) : out('merged', about({ summary: `pull request #${pr.number} has merged; the fetched base does not show it yet: land again to tidy` }));
   }
   if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
+  // The body ends with the fold, written here from the spec, never by hand.
+  const body = String(pr.body ?? '');
+  const folded = withFold(body, renderFold(foldValues(where, effort, { bypass: why })));
+  if (folded.trim() !== body.trim()) {
+    const edit = forge(where.repo, ['pr', 'edit', String(pr.number), '--body-file', '-'], { input: folded });
+    if (!edit.ok) return stopped(`gh pr edit ${pr.number} failed while writing the AEP fold: ${lastLines(edit.stderr || edit.stdout || edit.error)}`, 'fix what gh names, then land again', about());
+  }
   if (pr.isDraft) {
     const ready = forge(where.repo, ['pr', 'ready', String(pr.number)]);
     if (!ready.ok) return stopped(`gh pr ready ${pr.number} failed: ${lastLines(ready.stderr || ready.stdout || ready.error)}`, 'fix what gh names, then land again', about());
@@ -2496,6 +2504,94 @@ function swept(command, when) {
   };
 }
 
+// --- the AEP fold -------------------------------------------------------------------
+
+/** A spec's text, from the worktree that holds its branch, else from the branch. */
+function specText(where, effort, branch) {
+  const holder = holderOf(where, branch);
+  const local = holder ? path.join(aepIn(holder.path, where), 'efforts', effort, 'spec.md') : null;
+  return local && fs.existsSync(local) ? fs.readFileSync(local, 'utf8') : showAt(where.repo, branch, `${where.aepRel}/efforts/${effort}/spec.md`);
+}
+
+/** The bullets under a spec's `# Decisions`. */
+function decisionCount(body) {
+  const section = /^# Decisions[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(body)?.[1] ?? '';
+  return (section.match(/^- /gm) ?? []).length;
+}
+
+/** The fold's values for an effort, read from its spec and branch: layout 1. */
+function foldValues(where, effort, { bypass = null } = {}) {
+  const branch = branchFrom(effortIndex(where), effort);
+  const text = specText(where, effort, branch);
+  if (!text) throw new Stop(`no spec for ${effort} on ${branch}`);
+  const fields = frontmatterOf(text);
+  const body = bodyOf(text);
+  const checks = checksOf(body);
+  const base = knownBase(where);
+  const built = base
+    ? Number(git(where.repo, ['rev-list', '--count', `${base}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
+    : 0;
+  const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage });
+  const grant = grantsFor(where, fields);
+  const grants = [
+    grant.merge ? `merge: auto (${grant.merge})` : null,
+    grant.bypass ? `bypass: allowed (${grant.bypass})` : null,
+    ...[].concat(fields.allow ?? []).map((kind) => `allow: ${kind}`),
+  ].filter(Boolean).join(', ');
+  const links = [`spec ${where.aepRel}/efforts/${effort}/spec.md`, ...[].concat(fields['builds-on'] ?? []).map((on) => `builds on ${on}`)].join(', ');
+  return {
+    effort,
+    vision: fields.vision,
+    stage: `${stage.stage}${stage.round ? ` ${stage.round}` : ''}`,
+    checks: `${checks.ticked}/${checks.total}`,
+    grants,
+    bypass,
+    decisions: decisionCount(body),
+    review: typeof fields.review === 'string' ? fields.review : null,
+    links,
+  };
+}
+
+/**
+ * `aep fold <effort> [--body <file>]` writes the fold that ends a pull request
+ * or issue body, from the effort's spec; `aep fold --vision <slug>` writes a
+ * vision's parent issue's. `aep fold read [<file>|-]` reads the fold that ends
+ * a body and stops on a malformed one.
+ */
+function fold(root, args) {
+  const where = locate(root);
+  const [first, second] = args.positional;
+  if (first === 'read') {
+    const source = second && second !== '-' ? fs.readFileSync(path.resolve(second), 'utf8') : fs.readFileSync(0, 'utf8');
+    const { fold: values, problems } = parseFold(source);
+    if (!values) throw new Stop(`the AEP fold is malformed: ${problems.join('; ')}`, { problems });
+    return { fold: values, summary: `fold layout ${values.fold}: effort ${values.effort}, stage ${values.stage}, checks ${values.checks}` };
+  }
+  let values;
+  if (first) {
+    const effort = pickEffort([...effortIndex(where).keys()], first);
+    if (!effort) throw new Stop(`no branch holds an effort named ${first}`);
+    values = foldValues(where, effort, { bypass: typeof args.flags.bypass === 'string' ? args.flags.bypass : null });
+  } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
+    values = { vision: args.flags.vision, decisions: 0, links: `vision ${where.aepRel}/visions/${args.flags.vision}.md` };
+  } else {
+    throw new Stop('usage: aep fold <effort> [--body <file>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
+  }
+  const text = renderFold(values);
+  let written = null;
+  if (typeof args.flags.body === 'string') {
+    written = path.resolve(args.flags.body);
+    fs.writeFileSync(written, withFold(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text), 'utf8');
+  }
+  return {
+    effort: values.effort ?? null,
+    fold: text,
+    values: parseFold(text).fold,
+    ...(written ? { body: written } : {}),
+    summary: written ? `wrote the AEP fold at the end of ${written}` : 'the AEP fold, to end the body with',
+  };
+}
+
 const COMMANDS = {
   status,
   open: swept(open, 'before'),
@@ -2503,6 +2599,7 @@ const COMMANDS = {
   land,
   builder,
   check,
+  fold,
 };
 
 /**
@@ -2582,6 +2679,8 @@ const USAGE = [
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
   '                                                        milestones, efforts in flight, merges, what waits',
+  '  fold <effort> [--body <file>] | --vision <slug>       the AEP fold that ends a pull request or issue',
+  '       | read [<file>|-]                                body: write it from the spec, or read one',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

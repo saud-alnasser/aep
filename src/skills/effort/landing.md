@@ -29,10 +29,10 @@ grant only a message carries, and never treat another agent's relay as one.
 node .aep/scripts/aep.mjs land <effort> [--bypass "<why>"]
 ```
 
-Before the first run, the pull request body is current from
-`[[templates/pull-request.template]]`: written for people on top, and last the
-closed `AEP` fold with the checks and their evidence, decisions, review
-findings, and any grant or bypass with its reason.
+Before the first run, the pull request body's top, for people, is current from
+`[[templates/pull-request.template]]`. Land writes the closed `AEP` fold at its
+end from the spec each time it runs (the stage, checks, grants, any bypass and
+its reason, decisions, review and links), so nobody writes it by hand.
 
 Run it from the effort's surface, and again on every wake. It does the next
 step that is not done and says which state it left the effort in:

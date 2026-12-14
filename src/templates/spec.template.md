@@ -16,6 +16,7 @@ builds-on: [<effort>]    # efforts this needs first
 effort: medium           # low, medium or high: how hard the work is, from the effort skill's levels page
 # stage: build           # optional: plan, build, prove, review (review 2) or land, where its record cannot show it
 # measure: legality 72% -> 95%   # optional: a measured effort's key number against its target
+# review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries
 merge: human             # human; auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
 allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside

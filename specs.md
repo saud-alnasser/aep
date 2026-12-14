@@ -434,11 +434,11 @@ names AEP or its vocabulary, except in one place: a pull request or issue body
 is written for people with the full Markdown set, opening with what changed and
 why, then how it was proven, then what needs a person, and ends with one fold,
 closed by default, `<details><summary>AEP</summary>`, that holds everything
-agents need (the effort, the checks with their evidence, grants used and
-bypass reasons, decisions, review findings, and the `key: value` markers in an
-HTML comment that `reconcile.mjs` reads, as it still reads a bare comment from
-5.1 to 5.3). Nothing agent-only sits above the fold, and `aep check` fails a
-body template whose fold is missing, open or not last.
+agents need in one recorded layout (13, `fold`): the effort, its vision, stage,
+checks, grants, any bypass reason, decisions, review and links, which scripts
+write and read and nobody writes by hand. Nothing agent-only sits above the
+fold, and `aep check` fails a body template whose fold is not that layout,
+last and closed.
 
 ### 11.9 Reasoning effort
 
@@ -687,13 +687,26 @@ naming it; it reports `closed: "merged"` with `deleted`, `removed`, `pending`,
 checkout: a merged effort is tidied (`merged`); a branch behind its base gets
 the base merged in (`updated`: run the checks again) or, on a conflict, the
 merge aborted (`conflicts`); an unclosed effort is closed as `close` closes it;
-the branch is pushed; the pull request (GitHub, found by branch) is marked
-ready; without a merge grant it stops (`ready`); pending required checks stop
+the branch is pushed; the pull request (GitHub, found by branch) gets the
+`AEP` fold written at the end of its body from the spec (`gh pr edit
+--body-file -`, only when it changed) and is marked ready; without a merge grant it stops (`ready`); pending required checks stop
 it (`waiting`), failing ones too (`failing`), unless `--bypass` under
 `bypass: allowed`, whose reason is committed under `# Decisions` first; then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
+
+**fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
+closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
+of `key: value` lines, the keys `fold` (the layout number), `effort`, `vision`,
+`stage`, `checks`, `grants`, `bypass`, `decisions`, `review` and `links`, in that
+order, each on one line, `none` where empty. The pull request template records
+it. `fold <effort> [--body <file>]` writes it from the spec, at the end of the
+file where one is named, replacing an older fold or the bare comment of 5.1 to
+5.3; `fold --vision <slug>` writes a vision's parent issue's; `fold read
+[<file>|-]` parses one and stops, naming what is wrong, on a malformed one.
+`reconcile.mjs` reads the effort from it first. A change to the keys is a new
+layout number.
 
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
@@ -733,7 +746,9 @@ with the value to set), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
 `New-PSDrive -Persist`, `net use` to a letter, `DefineDosDevice`, DOS Devices)
-with nothing in it saying not to or to remove one. Exits non-zero on errors.
+with nothing in it saying not to or to remove one, and a pull request or
+issue body template whose fold is not the recorded layout, last and closed.
+Exits non-zero on errors.
 
 **usage.** Reads Claude Code transcripts for the project and its worktrees
 (`~/.claude/projects/<mangled path>/`, sub-agents under `<session>/`). Per
@@ -952,9 +967,12 @@ upgrade notes.
   `verified:` fingerprint, including across a squash merge, and is silent when
   it is fresh or absent; `close` and spec checks are as
   before;
-- `check` fails a pull request or issue body template whose closed `AEP` fold
-  is missing, open by default, or not last, and `reconcile` reads the effort
-  from the fold or from a bare comment;
+- `fold` writes the layout-1 fold from a spec and reads it back unchanged,
+  writing it twice changes nothing, `fold read` stops on a key missing or out
+  of order, another layout or a bad value, `land` writes it into the pull
+  request's body, `check` fails a body template whose fold is not that layout,
+  last and closed, and `reconcile` reads the effort from the fold or from a
+  bare comment;
 - the shipped skills carry the iteration kit, the drive page, the product
   page, new words, catch-up, the ladder, the premise, the number, the
   adversarial round, the arena and the lever, each pstack adaptation with its

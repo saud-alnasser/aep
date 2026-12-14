@@ -10,7 +10,7 @@ agents goes last, in one fold closed by default, `<details><summary>AEP</summary
 nothing agent-only appears above it. The top is written at opening and
 rewritten at the close; between them only the fold changes.
 
-```markdown
+````markdown
 <Two or three lines: what changes for the person who uses this, and why.>
 
 Closes #<issue> · Builds on #<n>
@@ -37,34 +37,57 @@ To revert: <how to undo it, or why it cannot be undone.>
 
 <details><summary>AEP</summary>
 
-<!--
-effort: .aep/efforts/<effort>/
-spec: .aep/efforts/<effort>/spec.md
-status: <the status label's value>
-issue: <#n, or none>
+```aep
+fold: 1
+effort: <effort>
+vision: <vision>
+stage: <stage>
 checks: <ticked>/<total>
--->
-
-**Checks**
-
-- [x] <check>: <its evidence>
-
-**Decisions**: <the significant choices and why, from the spec>
-
-**Review**: <each round's findings by severity, and what became of them>
-
-**Grants and bypasses**: <the grant used, and any bypass with its reason>
-
-</details>
+grants: <grants>
+bypass: <reason>
+decisions: <count>
+review: <outcome>
+links: <links>
 ```
 
+</details>
+````
+
 - Leave out what has nothing to say: no `Closes` without an issue, no
-  `Builds on` without a `builds-on:` edge, no `Needs you` when nothing does,
-  and no empty line in the fold. On GitLab a merge request is `!<n>`.
-- Keep the `effort:` line exact, with the trailing slash; it ties the pull
-  request to its effort. The fold is the last thing in the body, and
-  `aep check` fails a template whose fold is missing or not last.
+  `Builds on` without a `builds-on:` edge, no `Needs you` when nothing does.
+  On GitLab a merge request is `!<n>`.
 - Never a file-by-file or commit-by-commit account.
 - A breaking change ends Risk with the footer line
   `BREAKING CHANGE: <what breaks>`. The label job reads it, so those words
   never start any other line.
+
+## The fold
+
+Scripts write the fold and read it; nobody writes it by hand. `aep fold
+<effort> --body <file>` ends a body file with it, from the effort's spec, and
+`aep land` rewrites it on the pull request each time it runs. `aep fold read
+<file>`, or `-` for standard input, parses one and stops on a malformed one:
+
+```
+gh pr view <n> --json body --jq .body | node .aep/scripts/aep.mjs fold read -
+```
+
+Its summary is exactly `AEP`, and it holds one fenced `aep` block of
+`key: value` lines, these keys in this order, `none` where there is nothing:
+
+| Key | Holds |
+| --- | --- |
+| `fold` | the layout, `1`; a change to the keys is a new number |
+| `effort` | the effort's directory name |
+| `vision` | the vision it serves |
+| `stage` | plan, build, prove, review or land, with a review round |
+| `checks` | ticked of total |
+| `grants` | `merge: auto`, `bypass: allowed` and each `allow:`, with where each comes from |
+| `bypass` | the reason a merge went past the repository's rules |
+| `decisions` | how many the spec records |
+| `review` | the spec's `review:`, the outcome of its rounds |
+| `links` | the spec, and each effort it builds on |
+
+The detail behind each value (each check's evidence, each decision) is in the
+spec the fold links. `aep check` fails a template whose fold is missing, open,
+not last, or not this layout.

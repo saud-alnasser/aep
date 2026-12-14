@@ -734,12 +734,72 @@ export function outsideFences(body) {
 }
 
 /**
+ * The `AEP` fold that ends a pull request or issue body, layout 1: a closed
+ * `<details><summary>AEP</summary>` block holding one fenced `aep` block of
+ * `key: value` lines, these keys in this order, each value on one line and
+ * `none` where there is nothing. Scripts write it and read it; nobody writes it
+ * by hand. A change to the keys is a new layout number.
+ */
+export const FOLD_LAYOUT = 1;
+export const FOLD_KEYS = ['fold', 'effort', 'vision', 'stage', 'checks', 'grants', 'bypass', 'decisions', 'review', 'links'];
+const FOLD_TAIL = /<details>\s*<summary>AEP<\/summary>((?:(?!<details)[\s\S])*)<\/details>\s*$/;
+
+/**
  * Whether a pull request or issue body ends with the closed `AEP` fold: one
  * `<details><summary>AEP</summary>` block, closed by default, as the last thing
  * in the body, so nothing written for agents sits above what people read.
  */
 export function aepFoldLast(body) {
-  return /<details>\s*<summary>AEP<\/summary>(?:(?!<details)[\s\S])*<\/details>\s*$/.test(String(body ?? ''));
+  return FOLD_TAIL.test(String(body ?? ''));
+}
+
+/** The fold for `values`, keyed as `FOLD_KEYS`; a missing or empty value is `none`. */
+export function renderFold(values = {}) {
+  const one = (value) => String(value ?? '').replace(/\s+/g, ' ').trim() || 'none';
+  const lines = FOLD_KEYS.map((key) => `${key}: ${key === 'fold' ? FOLD_LAYOUT : one(values[key])}`);
+  return `<details><summary>AEP</summary>\n\n\`\`\`aep\n${lines.join('\n')}\n\`\`\`\n\n</details>`;
+}
+
+/**
+ * Reads the fold that ends `body`: `{ fold, problems }`, where `fold` is the
+ * keyed values when the layout is whole and `problems` says what is wrong
+ * otherwise. `values: false` checks the layout alone, for a template whose
+ * values are placeholders.
+ */
+export function parseFold(body, { values = true } = {}) {
+  const tail = FOLD_TAIL.exec(String(body ?? ''));
+  if (!tail) return { fold: null, problems: ['the body does not end with a closed <details><summary>AEP</summary> fold'] };
+  const block = /^```aep[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/m.exec(tail[1]);
+  if (!block) return { fold: null, problems: ['the AEP fold holds no ```aep block'] };
+  const lines = block[1].split(/\r?\n/).filter((line) => line.trim());
+  const fold = {};
+  const problems = [];
+  lines.forEach((line, at) => {
+    const pair = /^([a-z]+): (\S.*)$/.exec(line);
+    if (!pair) return problems.push(`line ${at + 1} is not "key: value": ${line}`);
+    if (pair[1] !== FOLD_KEYS[at]) problems.push(`line ${at + 1} is ${pair[1]}, where layout ${FOLD_LAYOUT} has ${FOLD_KEYS[at] ?? 'no more keys'}`);
+    fold[pair[1]] = pair[2].trim();
+  });
+  if (lines.length !== FOLD_KEYS.length) problems.push(`it has ${lines.length} keys; layout ${FOLD_LAYOUT} has ${FOLD_KEYS.length}: ${FOLD_KEYS.join(', ')}`);
+  if (fold.fold !== String(FOLD_LAYOUT)) problems.push(`fold: is ${fold.fold ?? 'missing'}; this release reads layout ${FOLD_LAYOUT}`);
+  if (values) {
+    if (fold.effort !== 'none' && !/^[a-z0-9][a-z0-9.-]*$/.test(fold.effort ?? '')) problems.push(`effort: is "${fold.effort}", not an effort's directory name`);
+    if (fold.stage !== 'none' && !parseStage(fold.stage)) problems.push(`stage: is "${fold.stage}", not one of ${STAGES.join(', ')}`);
+    if (fold.checks !== 'none' && !/^\d+\/\d+$/.test(fold.checks ?? '')) problems.push(`checks: is "${fold.checks}", not <ticked>/<total>`);
+    if (!/^\d+$/.test(fold.decisions ?? '')) problems.push(`decisions: is "${fold.decisions}", not a count`);
+  }
+  return { fold: problems.length ? null : fold, problems };
+}
+
+/** `body` with its fold, or the bare comment of 5.1 to 5.3, replaced by `fold`, which goes last. */
+export function withFold(body, fold) {
+  let text = String(body ?? '').replace(/\s+$/, '');
+  const tail = FOLD_TAIL.exec(text);
+  if (tail) text = text.slice(0, tail.index);
+  const comment = text.lastIndexOf('<!--');
+  if (!tail && comment >= 0 && text.endsWith('-->') && /^\s*effort:/m.test(text.slice(comment))) text = text.slice(0, comment);
+  text = text.replace(/\s+$/, '');
+  return `${text ? `${text}\n\n` : ''}${fold}\n`;
 }
 
 /**

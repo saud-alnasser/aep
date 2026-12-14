@@ -78,6 +78,9 @@ https://github.com/cursor/plugins/tree/main/pstack.
 
 Lead with the count per severity, then each Important finding and its outcome,
 then the declined ones with their reasons. A clean review says so in one line.
+Under an effort, put the outcome in one line in its spec's `review:`
+(`2 rounds, 3 Important and 7 Nit, all fixed`), which the pull request's `AEP`
+fold carries.
 
 ## Reviewing a codebase rather than a change
 

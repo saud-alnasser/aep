@@ -73,9 +73,9 @@ AEP. A failed tracker write is reported, never continued past.
 After `aep close`, with every Important review finding fixed: rewrite the pull
 request's body from its template (on top, for people: what changed and why, how
 it was proven, what needs them, risk and how to revert; last, the closed `AEP`
-fold: the checks with their evidence, decisions, review findings, grants and
-bypasses, and the markers), push, and mark it ready. After a stop, put the
-reason in the fold and leave it a draft. Abandoning closes every object with
+fold that `aep fold <effort> --body <file>` writes from the spec, never by
+hand), push, and mark it ready. After a stop, write the fold again and leave it
+a draft. Read another's fold with `aep fold read`. Abandoning closes every object with
 `flag: wontfix`. A vision's parent issue closes when its done-checks pass.
 Merging is the human's, except under a grant (`[[skills/effort/landing]]`).
 

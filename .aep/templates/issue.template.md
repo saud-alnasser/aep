@@ -31,10 +31,11 @@ as any write to the tracker is, and created only once the human agrees.
 ## The body
 
 **Two parts.** The top is for a person, with the Markdown of
-`[[skills/write]]`. The bottom is one fold for agents, closed by default,
-`<details><summary>AEP</summary>`, holding the `key: value` lines a script
-reads in an HTML comment; nothing agent-only appears above it, and it is the
-last thing in the body.
+`[[skills/write]]`. The bottom is the `AEP` fold, closed by default, in the
+layout `[[templates/pull-request.template]]` records, written by `aep fold`
+and never by hand: `aep fold <effort> --body <file>` for an effort's issue,
+`aep fold --vision <slug> --body <file>` for a vision's parent issue. Nothing
+agent-only appears above it, and it is the last thing in the body.
 
 **Written once.** The issue is written when it is created. A run edits it once
 more, when an effort opens for it, to fill the fold, and never again,
@@ -42,7 +43,7 @@ except once when a vision adopts it as its parent issue (below): it
 is not kept in step with `spec.md`, which is canonical and lives in the
 repository.
 
-```markdown
+````markdown
 <What is wrong, or what is wanted, in plain words. A few lines.>
 
 ## Done when
@@ -55,14 +56,21 @@ repository.
 
 <details><summary>AEP</summary>
 
-<!--
-effort: .aep/efforts/<effort>/
-pr: #<n>
-priority: <the priority label's value>
--->
+```aep
+fold: 1
+effort: <effort>
+vision: <vision>
+stage: <stage>
+checks: <ticked>/<total>
+grants: <grants>
+bypass: <reason>
+decisions: <count>
+review: <outcome>
+links: <links>
+```
 
 </details>
-```
+````
 
 ## The rules of the body
 
@@ -74,12 +82,12 @@ priority: <the priority label's value>
 - **Never the whole spec.** The spec lives in the repository; the issue says
   what a person needs to decide whether it matters.
 - **A vision's parent issue** uses the same shape: the vision in plain words,
-  `## Done when` from the vision's done-checks, and `vision: .aep/visions/<slug>.md`
-  in the fold. Its sub-issues are the effort map; do not list them again
+  `## Done when` from the vision's done-checks, and the fold `aep fold --vision`
+  writes. Its sub-issues are the effort map; do not list them again
   in the body. An issue a vision started from becomes its parent: its body is
   rewritten to this shape once the human agrees, keeping its number, its
   discussion, and the author's text under `## Notes`.
 - **A vision's sub-issue** is enough to work from alone, by anyone running
   `/aep:effort #<n>`: the effort's outcome on top, its checks as `## Done when`,
-  its constraints, dependencies and out of scope under `## Notes`, and
-  `vision: <slug>` in the fold.
+  its constraints, dependencies and out of scope under `## Notes`; its fold
+  comes once an effort opens for it.

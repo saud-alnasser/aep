@@ -120,12 +120,16 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   stop for it: work that needs more than the cap runs at the cap and asks.
 - **Pull request and issue bodies are written for people.** They open with
   what changed and why, then how it was proven, then what needs a person, in
-  the full Markdown set. Everything agents need (the effort, the checks with
-  their evidence, grants and bypass reasons, decisions, review findings, the
-  markers) goes last, in one fold closed by default,
-  `<details><summary>AEP</summary>`. `aep check` fails a body template whose
-  fold is missing, open or not last; the bare comment of 5.1 to 5.3 is still
-  read.
+  the full Markdown set. Everything agents need goes last, in one fold closed
+  by default, `<details><summary>AEP</summary>`, in a recorded layout: one
+  fenced `aep` block with the keys `fold` (the layout, 1), `effort`, `vision`,
+  `stage`, `checks`, `grants`, `bypass`, `decisions`, `review` and `links`, in
+  that order. Scripts write it and read it: the new `aep fold <effort> --body
+  <file>` writes it from the spec, `aep land` writes it into the pull request,
+  and `aep fold read` parses one and stops on a malformed one. `aep check`
+  fails a body template whose fold is not that layout, last and closed; the
+  bare comment of 5.1 to 5.3 is still read. A spec's new optional `review:`
+  records the outcome of its review rounds for the fold.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
   round's fixes whenever there were any, not only after a non-trivial one, and
   tries to break them.

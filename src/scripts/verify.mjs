@@ -1510,7 +1510,11 @@ if (args[0] === 'api') {
   if (!pr) fail('no pull requests found for branch "' + args[2] + '"');
   process.stdout.write(JSON.stringify({ number: pr.number, url: 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
     baseRefOid: git(state.remote, 'rev-parse', 'refs/heads/main'),
-    headRefOid: pr.state === 'MERGED' ? pr.merged : head(), mergeable: 'MERGEABLE', mergeStateStatus: pr.mergeStateStatus ?? 'CLEAN' }));
+    headRefOid: pr.state === 'MERGED' ? pr.merged : head(), mergeable: 'MERGEABLE', mergeStateStatus: pr.mergeStateStatus ?? 'CLEAN', body: pr.body ?? '' }));
+} else if (args[1] === 'edit') {
+  const from = args[args.indexOf('--body-file') + 1];
+  pr.body = from === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(from, 'utf8');
+  save();
 } else if (args[1] === 'ready') {
   pr.isDraft = false;
   save();
@@ -1609,10 +1613,28 @@ section('land', () => {
   ok(spawnSync('git', ['config', 'branch.42-alpha.merge'], { cwd: repo, env: ENV }).status !== 0, 'without setting an upstream');
 
   // A draft pull request, no grant: marked ready, left for the human.
-  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: true } });
+  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: true, body: 'What changed, for people.\n\n<!--\neffort: .aep/efforts/42-alpha/\n-->\n' } });
   r = aep(repo, 'land', 'alpha');
   ok(r.code === 0 && r.out.state === 'ready' && r.out.pr === 42 && /ready for the human/.test(r.out.summary ?? ''), 'without a merge grant, land marks the pull request ready and stops there', r.out);
   ok(forgeState().pr.isDraft === false && merges().length === 0, 'it was marked ready, and nothing merged', calls());
+  const landedBody = forgeState().pr.body;
+  const landedFold = contract.parseFold(landedBody).fold;
+  ok(landedBody.startsWith('What changed, for people.\n\n<details><summary>AEP</summary>') && landedFold?.effort === '42-alpha' && landedFold?.vision === 'v1' && landedFold?.checks === '1/1' && landedFold?.stage === 'land' && !/<!--/.test(landedBody), 'land writes the AEP fold into the body from the spec, replacing the old comment, and keeps the people\'s part', landedBody);
+  const editsBefore = calls().filter((call) => call[1] === 'edit').length;
+  aep(repo, 'land', 'alpha');
+  eq(calls().filter((call) => call[1] === 'edit').length, editsBefore, 'landing again with the fold current edits nothing');
+
+  // aep fold writes the fold at the end of a body file, and reads one back.
+  const bodyFile = write(tempDir('fold-body'), 'body.md', 'For people.\n');
+  r = aep(alpha, 'fold', 'alpha', '--body', bodyFile);
+  ok(r.code === 0 && read(bodyFile).startsWith('For people.\n\n<details><summary>AEP</summary>') && contract.aepFoldLast(read(bodyFile)) && r.out.values?.effort === '42-alpha', 'aep fold --body ends a body with the fold, written from the spec', r.out);
+  r = aep(alpha, 'fold', 'read', bodyFile);
+  ok(r.code === 0 && r.out.fold?.effort === '42-alpha' && r.out.fold?.checks === '1/1', 'aep fold read parses it back', r.out);
+  fs.writeFileSync(bodyFile, read(bodyFile).replace(/^checks: .*\n/m, ''), 'utf8');
+  r = aep(alpha, 'fold', 'read', bodyFile);
+  ok(r.code === 1 && /the AEP fold is malformed/.test(r.out.stop ?? '') && /layout 1 has checks/.test(r.out.stop ?? ''), 'aep fold read stops on a malformed fold and says what is wrong', r.out);
+  r = aep(repo, 'fold', '--vision', 'v1');
+  ok(r.code === 0 && r.out.values?.effort === 'none' && r.out.values?.vision === 'v1' && /visions\/v1\.md/.test(r.out.values?.links ?? ''), 'aep fold --vision writes a parent issue\'s fold', r.out);
 
   // The vision file in the main checkout grants; the required checks are read.
   const vision = (fields) => write(repo, '.aep/visions/v1.md', `---\nstatus: active\n${fields}---\n\n# Vision one\n`);
@@ -2587,7 +2609,7 @@ section('woven', () => {
   ok(['### 🫀 Heartbeat · HH:MM', '## 👋 While you were away', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && (running.match(/\[\[skills\/write\/reports\]\]/g) ?? []).length === 2, 'the write skill points each report at its pattern, and the heartbeat and catch-up use theirs');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
-  ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold: the checks with their evidence, decisions, review findings, grants and bypasses, and the markers/.test(flat('skills/effort/tracker.md')) && /last the closed `AEP` fold with the checks and their evidence/.test(flat('skills/effort/landing.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
+  ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/debugging.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/debugging.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/debugging.md')), 'debugging fixes the root cause, and a guard only for a legitimate state');
   ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
@@ -2820,15 +2842,26 @@ function yamlBlock(text, key) {
 section('reconcile', async () => {
   const { effortOfBody } = await load(path.join(SCRIPTS, 'reconcile.mjs'));
   const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
-  const body = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(template)?.[1] ?? '';
+  const exampleOf = (text) => /^(`{3,})markdown\r?\n([\s\S]*?)\r?\n\1[ \t]*$/m.exec(text)?.[2] ?? '';
+  const body = exampleOf(template);
   const people = body.slice(0, body.indexOf('<details>'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
   ok(contract.aepFoldLast(body) && /## What changed[\s\S]*## How it was proven[\s\S]*## Needs you[\s\S]*## Risk[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body opens with what changed, then how it was proven, then what needs a person, and ends with the closed AEP fold', body);
-  ok(/\*\*Checks\*\*[\s\S]*\*\*Decisions\*\*[\s\S]*\*\*Review\*\*[\s\S]*\*\*Grants and bypasses\*\*/.test(body.slice(body.indexOf('<details>'))), 'the fold holds the checks with evidence, decisions, review findings, grants and bypasses');
-  const issueBody = /```markdown\r?\n([\s\S]*?)\r?\n```/.exec(read(path.join(SRC, 'templates', 'issue.template.md')))?.[1] ?? '';
+  ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
+  const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
+  eq([contract.parseFold(body, { values: false }).problems, contract.parseFold(issueBody, { values: false }).problems], [[], []], 'both body templates end with the fold in the recorded layout');
   ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details>'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
   eq([contract.aepFoldLast('text\n\n<details><summary>AEP</summary>\n\nx\n\n</details>\n'), contract.aepFoldLast('text'), contract.aepFoldLast('<details><summary>AEP</summary>\nx\n</details>\n\nmore'), contract.aepFoldLast('<details open><summary>AEP</summary>\nx\n</details>')], [true, false, false, false], 'the fold must exist, be closed by default, and come last');
-  eq(effortOfBody(body.replace(/<effort>/g, '12-thing')), '12-thing', 'the fold in the template names its effort');
+  const values = { effort: '12-thing', vision: 'crunch', stage: 'review 2', checks: '3/4', grants: 'merge: auto (spec)', bypass: null, decisions: 2, review: '2 rounds, all fixed', links: 'spec .aep/efforts/12-thing/spec.md' };
+  const once = contract.withFold('For people.\n\n<!--\neffort: .aep/efforts/12-thing/\n-->\n', contract.renderFold(values));
+  const read1 = contract.parseFold(once);
+  eq([read1.problems, read1.fold?.effort, read1.fold?.stage, read1.fold?.bypass, read1.fold?.decisions, Object.keys(read1.fold ?? {})], [[], '12-thing', 'review 2', 'none', '2', contract.FOLD_KEYS], 'a fold written and read back round-trips, in layout 1\'s keys and order');
+  eq(contract.withFold(once, contract.renderFold(values)), once, 'writing the fold again changes nothing');
+  ok(once.startsWith('For people.\n\n<details>') && !/<!--/.test(once), 'the fold replaces the bare comment of 5.1 to 5.3, below the people\'s part', once);
+  eq(effortOfBody(once), '12-thing', 'reconcile reads the effort from the fold');
+  const broken = [once.replace('stage: review 2\nchecks: 3/4\n', 'checks: 3/4\nstage: review 2\n'), once.replace('stage: review 2\n', ''), once.replace('fold: 1', 'fold: 2'), once.replace('checks: 3/4', 'checks: most'), once.replace('```aep', '```'), once.replace('<details>', '<details open>')];
+  ok(broken.every((text) => contract.parseFold(text).fold === null && contract.parseFold(text).problems.length > 0), 'a fold with keys out of order, a key missing, another layout, a bad value, no aep block, or open by default is malformed', broken.map((text) => contract.parseFold(text).problems));
+  eq(contract.parseFold(body, { values: false }).problems.length === 0 ? effortOfBody(contract.withFold(body, contract.renderFold({ effort: '12-thing', decisions: 0 }))) : null, '12-thing', 'a body from the template, its fold written by script, names its effort');
   eq(effortOfBody('<!-- Title: feat: x -->\n\nfixes it\n\n<!--\neffort: .aep/efforts/9-x/\n-->'), '9-x', 'a title comment before the hidden block is skipped');
   eq(effortOfBody('<details><summary>AEP</summary>\n\neffort: .aep/efforts/7-old/\n</details>'), '7-old', 'a 5.0 folded AEP block is still read');
   eq(effortOfBody('see .aep/efforts/3-other/ for context\neffort: .aep/efforts/3-other/'), null, 'a path in the human part ties nothing');
