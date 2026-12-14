@@ -37,9 +37,10 @@ in only what the human agrees to.
 
 ## 3. Write
 
-**The pull request template** is the top part of
-`[[templates/pull-request.template]]`, so the file and the pull requests agents
-write never differ, with one first line from the kit: the comment naming the
+**The pull request template** is the body in
+`[[templates/pull-request.template]]`, its closed `AEP` fold last, so the file
+and the pull requests agents write never differ, with one first line from the
+kit: the comment naming the
 title convention and the 11 types in `kit/README.md`. A breaking change is the
 footer `BREAKING CHANGE: <what>` under Risk, never a heading; the label job
 reads the footer.

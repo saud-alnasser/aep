@@ -13,7 +13,14 @@ feature a page. Leave out a section with nothing to say.
 status: draft            # draft; aep open stamps accepted, aep close implemented
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
-merge: human             # human; auto: the human let it merge itself once its checks pass
+effort: medium           # low, medium or high (xhigh, max under a raised cap): how hard the work is, from the effort skill's levels page
+# model: strong          # optional: fast, strong or frontier, a tier and never a model; without it, the project's default, else strong
+# role: 3d               # optional: a specialist's kind of work (3d, ui, systems, writing); without it, builder
+# build: 2               # raised only when this spec changes mid-effort, which buys a fresh pair of review rounds
+# stage: build           # optional: plan, build, prove, review (review 2) or land, where its record cannot show it
+# measure: legality 72% -> 95%   # optional: a measured effort's key number against its target
+# review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries
+merge: human             # human (or ask, the same); auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
 allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside
 ---
@@ -34,6 +41,11 @@ Hard limits only: compatibility, performance budgets, things that must not chang
 # Out of scope
 What this effort deliberately does not do.
 
+# Proposed
+The one thing more than the brief the owner chose to build, if any: what and
+why, built so it can be dropped, and the demo that shows it (a screenshot, a
+recording, a command to run). The human keeps or drops it.
+
 # Decisions
 The owner's significant choices, one line of why each. Filled while building.
 
@@ -41,5 +53,6 @@ The owner's significant choices, one line of why each. Filled while building.
 What only the human can settle or run. Empty means nothing.
 ```
 
-Write UI checks as outcomes the user sees ("the balance is readable at a glance
+The design inside the outcome is the owner's: creative freedom, not a
+prescription. Write UI checks as outcomes the user sees ("the balance is readable at a glance
 on a 1280x720 screen"), never as pixel sizes or layouts.

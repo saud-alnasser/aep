@@ -15,8 +15,8 @@ vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
 which may match an open issue, or turn out to be a vision rather than one
 effort.
 
-Read `index.md`, the rules, contexts and references that apply, and the code you
-will change. If the effort comes from a vision, read its vision file: the launch
+Read `index.md`, `product.md` where there is one, the rules, contexts and
+references that apply, and the code you will change. If the effort comes from a vision, read its vision file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
@@ -32,7 +32,9 @@ go. Never ask about steps this skill defines.
 
 ## 2. Spec and open
 
-Write `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`:
+Sharpen the task first (`[[skills/effort/sharpen]]`), then write
+`.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
+`effort:`, and `role:` or `model:` as the table says, from `[[skills/effort/levels]]`:
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.
@@ -40,9 +42,8 @@ Write `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`:
   you and the reviewer will know it works; make them sharp.
 - **Out of scope**.
 
-Size the spec to the change: a fix is five lines, a feature a page. When the
-approach is genuinely open, think it through in `notes/` or decide it in
-`# Decisions`.
+Size the spec to the change: a fix is five lines, a feature a page. Decide an
+open approach in `notes/` or `# Decisions`.
 
 Then open it:
 
@@ -57,11 +58,12 @@ started you, never by you; where one is set, it holds you to your checks.
 
 ## 3. Build
 
-Build it. You decide the architecture, structure, naming, design and UI, inside
-the vision's direction and the repository's rules. Match the code around you unless
-you are deliberately improving it, and then improve it properly. Fix root
-causes. Keep the diff about this effort; record an unrelated problem you notice
-in `# Needs you` instead of fixing it.
+You decide the architecture, structure, naming, design and UI, inside the
+vision's direction and the repository's rules. Match the code around you, or
+improve it properly. Subtract before you add: first remove the dead code,
+redundant checks and stale references the change touches (pstack's
+`principle-subtract-before-you-add`). Fix root causes. Keep the diff about
+this effort: note an unrelated problem under `# Needs you`.
 
 Load a page when it applies:
 
@@ -70,29 +72,31 @@ Load a page when it applies:
 | the work has UI | `[[skills/effort/ui]]` |
 | the rules ask for tests first, or a bug needs pinning | `[[skills/effort/tdd]]` |
 | a bug's cause is unknown | `[[skills/effort/debugging]]` |
-| a technical question will not settle on paper | `[[skills/effort/prototype]]` |
+| a technical question will not settle on paper, or the design is novel | `[[skills/effort/prototype]]` |
 | the words for the problem are muddled | `[[skills/effort/domain]]` |
-| part of the work could run in parallel | `[[skills/effort/helpers]]` |
+| part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | a rebase or merge conflicts | `[[skills/effort/conflicts]]` |
+| the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
+| a level, a model, a visual or a timer, in your runtime | `[[skills/effort/runtimes]]` |
 
-Commit as you go, in the repository's commit convention. When you had to learn
-how a tool behaves, write it down with `[[skills/learn]]` before you move on.
+Commit as you go, in the repository's commit convention; write down what you
+had to learn about a tool with `[[skills/learn]]`.
 
 ## 4. Verify
 
-Run every check against the running system, and tick it with its evidence in
-one line: `- [x] <check>: <command> passed (41 tests)` or a screenshot path.
-Do not paste output blocks into the spec. A check you cannot meet stays
-unticked with what blocked it under `# Needs you`. A check only the human can
-run (a live server, a device, a licence) goes to `# Needs you` as a step for
-them, not a blocker for you.
+Verify per `[[skills/effort/verify]]`: against the running app, each costly
+step once. Tick each check with its evidence in one line:
+`- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
+cannot meet stays unticked with what blocked it under `# Needs you`. Keep the
+spec's `stage:` current where ticks cannot show it (`review 2`), and a
+measured effort's `measure:` (`legality 72% -> 95%`).
 
 ## 5. Review
 
-Once every check you can run is ticked, run `[[skills/review]]`: one fresh
-reviewer over the whole branch against the spec. Validate each finding yourself;
-fix the real ones, decline the wrong ones with a reason. A second round only if
-a fix was not trivial.
+With the whole scope built and every check you can run ticked, run
+`[[skills/review]]`: one fresh reviewer over the whole branch against the spec. Validate each finding yourself;
+fix the real ones, decline the wrong ones with a reason. A second,
+adversarial round reviews the fixes; two at most.
 
 ## 6. Close
 
@@ -107,14 +111,13 @@ node .aep/scripts/aep.mjs land <effort>
 It closes the effort first, refusing unticked checks the way `close` does. With
 something genuinely blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
-`--friction "<what got in the way>"` to either. The branch stays until the
-effort merges.
+`--friction "<what got in the way>"` to either.
 
 ## Report
 
 End with: what changed and why it matters, the evidence, your significant
-decisions, what needs the human, and the branch or pull request. Plain and
-short.
+decisions, what needs the human, the branch or pull request, and at most one
+`New word:` line (`[[skills/write]]`).
 Where the message that started you names a thread or session to report to,
 sending the report there is your last action, whatever the outcome. Under a
 grant, report once `land` has closed the effort, and again once it merged.

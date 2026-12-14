@@ -29,6 +29,7 @@ export const PAYLOAD_SCRIPTS = [
   'aep.mjs',
   'disk.mjs',
   'usage.mjs',
+  'board.mjs',
 ];
 
 /**
@@ -71,8 +72,8 @@ export const NOTICES = [
   {
     since: '5.0.0',
     check:
-      'AEP 5 replaces the 4.x procedure. Eleven skills (vision, effort, review, learn, handoff, ' +
-      'write, install, manage, labels, ci, repo) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
+      'AEP 5 replaces the 4.x procedure. Its skills (vision, effort, review, learn, handoff, ' +
+      'write, install, manage, labels, ci, repo, and reframe from 5.4) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
       'is gone, its rules now in protocol.md. An effort is one spec.md with # Checks and no ' +
       'tickets, plan, log, or lane; efforts already in .aep/efforts/ are kept as they are, as ' +
       'history. aep.mjs keeps status, open, close, and check, and adds usage; start, dispatch, ' +
@@ -81,6 +82,25 @@ export const NOTICES = [
       'to the tool version they were verified against. Links in your own files that point into ' +
       'a retired path are listed above with their successor: repairing them is yours. The ' +
       'manage skill page manage/upgrade-4 walks the rest.',
+  },
+  {
+    since: '5.4.0',
+    check:
+      'Each effort now runs at a reasoning effort its spec names (effort: low to max), ' +
+      'which the agent maps to its own tool, and nothing runs above a cap: high unless ' +
+      'effort-cap: in the frontmatter of ~/.aep/profile.md says otherwise, and lower where a ' +
+      'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
+      'may grant its own product calls with product: vision. New: /aep:reframe, run once for a ' +
+      'new vision; aep board, the progress page; an optional .aep/product.md above the ' +
+      'visions, which the agent drafts for you to confirm; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through. ' +
+      'Shared files name a tier (fast, strong or frontier) and a role, never a model; your profile masks them onto your models with a models: roster ' +
+      'and floor:, which the agent proposes for you to confirm (skills/learn/models, skills/learn/roster); aep route picks each agent\'s model, never weaker than ' +
+      'the work needs (nothing that builds or judges runs on fast), runs a costly model only when one of its when: triggers fires, and runs a model ' +
+      'this machine cannot reach on the best one it can. Two review rounds are a budget that only a spec change resets, counted from when the scope is frozen. ' +
+      'Words you learn go to a private ~/.aep/words.md (aep word), never into specs or contexts. An optional .aep/rules/agents.md can lower the cap and set the default tier for this repository. ' +
+      'The session hook now says what to offer in every repository and where knowledge is written, so a global instructions file ' +
+      'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds. ' +
+      'Pull request and issue bodies end with one closed AEP fold: node .aep/scripts/aep.mjs bodies shows what it would change in the open ones AEP wrote, and --apply writes it.',
   },
 ];
 

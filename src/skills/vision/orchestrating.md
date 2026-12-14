@@ -9,14 +9,14 @@ turn.
 
 ## The launch question
 
-Ask it once, when the map is written, or when a session starts the vision
-later, each part with your recommended answer:
+Ask it once, when the map is written or a later session starts the vision,
+each part with your recommended answer:
 
 - **Launch the ready efforts now?** Recommend yes.
 - **May each effort merge itself once the required checks pass?** Recommend
   yes where a ruleset requires a check on the default branch, else no.
 
-Record the answer as `merge: auto` or `merge: human` in the vision file. On no
+Record it as `merge: auto` or `merge: human` in the vision file. On no
 to launching, stop, and say how to start later: `/aep:vision #<parent issue>`
 or `/aep:vision <slug>`. If the human said not to ask, launch with
 `merge: human` unless they granted more.
@@ -31,26 +31,26 @@ file: granted, tell it to go on; otherwise ask the human once, here, gathering
 what several efforts need, and record the answer.
 
 Grants live in the vision file's frontmatter, in the main checkout, written
-the moment the human gives or withdraws one: `merge: auto`, and
-`bypass: allowed` for merging past the repository's rules ("skip CI when
-needed"). The guard reads them there for every effort of the vision, so no
-effort trusts a relayed message. The other reserved acts are granted by name in
-`allow:` (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
-`write-outside`). Then tell the threads to go on.
+the moment the human gives or withdraws one: `merge: auto`, `bypass: allowed`
+for merging past the repository's rules ("skip CI when needed"), and the other
+reserved acts by name in `allow:` (`force-push`, `push-base`, `push-tags`,
+`publish`, `release`, `write-outside`). The guard reads them there for every
+effort of the vision, so no effort trusts a relayed message. `product: vision`
+grants the product calls inside it. Then tell the threads to go on.
 
 ## Starting or resuming
 
-`/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its hidden block names
+`/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its `AEP` fold names
 the vision file), in any session: read the state, ask the launch question if
 this session has not, and carry on from the vision's launch step.
 
 `/aep:vision #<n>` reads the issue as `[[skills/effort/start]]` does, then
-takes the first case that fits (the hidden block is an HTML comment, or 5.0's
-folded `AEP` block).
+takes the first case that fits (the `AEP` fold, or a bare HTML comment from
+5.1 to 5.3).
 
 - **Closed**: say so and stop.
-- **Its hidden block names a vision**: resume that vision.
-- **A `parent` whose hidden block names a vision**: resume the parent's vision.
+- **Its fold names a vision**: resume that vision.
+- **A `parent` whose fold names a vision**: resume the parent's vision.
 - **Assigned to someone else, or a linked pull request still open**: it is
   theirs; say so and stop.
 - **Sub-issues, and no vision**: adopt it. The issue is the interview's brief,

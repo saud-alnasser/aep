@@ -17,7 +17,9 @@ from the code under review.
 
 ## 2. Run the reviewer
 
-Start one `[[agents/reviewer]]` with a short brief: the surface path, the diff
+Start one `[[agents/reviewer]]`, at high reasoning effort lowered to the cap,
+on a model at least as strong as the builder's (`aep route <effort> --role
+reviewer`, `[[skills/learn/models]]`), with a short brief: the surface path, the diff
 command (`git diff <merge-base>...HEAD` plus `git status`), the spec path, and
 the repository's review rule (`rules/review.md`) if it exists. It reads the rest
 itself. Without sub-agents, do the reviewer's pass yourself in a fresh frame:
@@ -25,7 +27,7 @@ reread the spec first, then the diff, as if someone else wrote it.
 
 The reviewer judges correctness first (does it do what was asked, and does it
 work) and standards second (does it follow this repository's rules and the
-grain of its code). It reports every finding it believes, each with a severity:
+grain of its code, and does new UI keep the product's look and feel). It reports every finding it believes, each with a severity:
 
 | Severity | Means |
 | --- | --- |
@@ -35,6 +37,14 @@ grain of its code). It reports every finding it believes, each with a severity:
 
 Each finding cites the file and line it opened, says what is wrong, and why it
 matters. Things a linter, formatter or type checker enforces are skipped.
+
+The first round also maps the change's blast radius: what it could break
+outside the diff, where a search for callers stops (a wire format, a stored
+field, a flag, a library's own behaviour, code a few hops away). It names the
+one fact the change is safe because of and proves it by running real code, a
+script or test that fails loudly if the fact is false, or marks it unproven;
+argument is not proof. Adapted from pstack's `blast-radius` by Lauren Tan (MIT
+licence), https://github.com/cursor/plugins/tree/main/pstack.
 
 ## 3. Validate every finding
 
@@ -50,16 +60,42 @@ something. Check each finding against the code yourself:
 
 Fix Nits that are cheap and clearly better; leave the rest.
 
-## 4. A second round only when it pays
+## 4. A second round over the fixes
 
-Review again only if a fix was not trivial (it changed behaviour or design,
-not just a line). Give the second reviewer the new range and say what changed.
-Two rounds is the most a change needs.
+Once the first round's fixes are in, review again: a fresh reviewer, at high
+again, over the new range, told what changed and why. A fix can break what the
+first reviewer passed, and the second round is where that shows. Skip it only
+when the first round changed nothing. It runs on the roster's default with a
+fresh context, unless a trigger of the roster brings a specialist, as
+`adversarial review of 3d or art work` does (`[[skills/learn/roster]]`).
+
+Two rounds is a budget, so an effort cannot loop on review forever: fixes
+from findings and every other change spend it, never renew it. Only a change
+to the spec itself mid-effort, a redesign or a new outcome or check, buys a
+fresh pair, since it is a different change to judge: raise the spec's
+`build:` by one, and say under `# Decisions` what in the spec changed. The
+stage then reads `review 1/2 (build 2)`.
+
+So freeze the scope before review. Orders that arrive while you build are
+folded into the spec, and built, before the first round starts; the budget
+starts at the freeze, so a late order never throws away review work. Review
+only once the whole scope is built and the local checks pass.
+
+The second round is adversarial: brief the reviewer with the first round's
+findings, what you fixed, and what you declined and why, and ask it to break
+them. It assumes each fix is wrong until it fails to build the case that breaks
+it, tests each declined finding's reason rather than accepting it, and asks of
+every claim in the spec's ticks what would show it false. Adapted from pstack's
+`interrogate` by Lauren Tan (MIT licence),
+https://github.com/cursor/plugins/tree/main/pstack.
 
 ## Report
 
 Lead with the count per severity, then each Important finding and its outcome,
 then the declined ones with their reasons. A clean review says so in one line.
+Under an effort, put the outcome in one line in its spec's `review:`
+(`2 rounds, 3 Important and 7 Nit, all fixed`), which the pull request's `AEP`
+fold carries.
 
 ## Reviewing a codebase rather than a change
 

@@ -1,15 +1,17 @@
 // Orients a session at its start: which AEP release this repository runs, the
-// board of open efforts and active visions, the human's standing profile, and the
-// user-scope references there are to read.
+// board of open efforts and active visions with the effort cap in force, the
+// human's standing profile, and the user-scope references there are to read.
 //
 //   node session.mjs      SessionStart: reads the event on stdin, prints
 //                         { hookSpecificOutput: { additionalContext } }
 //
 // The board comes from the repository's own installed `.aep/scripts/aep.mjs`
 // (`boardFor`), so the board has one implementation, the one the repository
-// runs. Outside an AEP repository the hook says nothing, and a repository whose
-// `aep.mjs` lacks `boardFor` still gets the version, profile and references.
-// A hook that cannot help stays out of the way: every failure is silence.
+// runs. A repository whose `aep.mjs` lacks `boardFor` still gets the version,
+// profile and references. Outside an AEP repository it says which layout the
+// tree has and what to offer, with the same profile, references and memory
+// rule, so no global instructions file has to. A hook that cannot help stays
+// out of the way: every failure is silence.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,6 +23,8 @@ import { pathToFileURL } from 'node:url';
 const CONTEXT_LIMIT = 9500;
 const PROFILE_LIMIT = 3000;
 const BOARD_LIMIT = 4000;
+// AEP's reasoning-effort scale, lowest first, as contract.mjs has it (this hook imports nothing but Node).
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 function readInput() {
   try {
@@ -48,7 +52,7 @@ function read(file) {
 }
 
 function frontmatterField(text, field) {
-  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   if (!block) return null;
   const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\r\\n#]*?)["']?[ \\t]*(#.*)?$`, 'm').exec(block[1]);
   return line && line[1] ? line[1] : null;
@@ -87,7 +91,13 @@ function boardLines(board, top) {
     const surface = effort.surface && !path.isAbsolute(effort.surface) && board.repo ? path.join(board.repo, effort.surface) : effort.surface;
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
+    if (effort.stage) parts.push(`stage ${typeof effort.stage_label === 'string' ? effort.stage_label : `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`}${effort.measure ? ` (${effort.measure})` : ''}`);
+    if (typeof effort.model === 'string') parts.push(`tier ${effort.model}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`);
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
+    if (effort.effort_level) {
+      const above = effort.cap && LEVELS.indexOf(effort.effort_level) > LEVELS.indexOf(effort.cap);
+      parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it runs at ${effort.cap} until the human raises the cap` : ''}`);
+    }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
@@ -99,15 +109,57 @@ function boardLines(board, top) {
   return lines;
 }
 
+/** The effort cap and the model roster, said every session so neither is a ceiling nobody saw. */
+function capLines(board) {
+  const cap = board?.effort_cap;
+  if (typeof cap?.notice !== 'string') return [];
+  const problems = Array.isArray(cap.problems) ? cap.problems.filter((item) => typeof item === 'string') : [];
+  const lines = [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
+  const models = board?.models;
+  if (typeof models?.text === 'string') {
+    lines.push(`Models, the profile's roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
+    const gaps = [...(Array.isArray(models.gaps) ? models.gaps : []), ...(Array.isArray(models.problems) ? models.problems : [])];
+    const mapping = Array.isArray(models.mapping) ? models.mapping.filter((item) => item && typeof item.role === 'string') : [];
+    if (mapping.length) lines.push(`Models in use: ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}.`);
+    if (models.from === 'none') lines.push('models: no model roster in the profile: propose one with /aep:manage from the models this person can reach, and write it only once the human confirms it');
+    for (const gap of gaps) if (typeof gap === 'string') lines.push(`models: ${gap}`);
+  }
+  return lines;
+}
+
+/**
+ * What to offer where AEP does not run: the layout a tree has decides it. The
+ * markers are the ones install refuses to overwrite.
+ */
+function layoutNote(top) {
+  // A home-directory repository holds the AEP home itself, which is no install.
+  if (fs.existsSync(path.join(top, '.aep')) && !same(path.join(top, '.aep'), aepHome())) return 'This repository has an .aep/ without protocol.md: an older or broken AEP install. Offer /aep:manage, which reads it and upgrades it.';
+  if (fs.existsSync(path.join(top, '.claude', 'tenure.md'))) return 'This repository runs Tenure, not AEP. AEP has no automated path from it: say so, and let the human decide what carries across.';
+  const legacy = [];
+  for (const runtime of ['.claude', '.cursor', '.codex']) {
+    for (const marker of ['protocol.md', 'policies', 'decisions', 'designs']) {
+      if (fs.existsSync(path.join(top, runtime, marker))) legacy.push(`${runtime}/${marker}`);
+    }
+  }
+  if (legacy.length) return `This repository runs AEP 1.x (${legacy.join(', ')}). Offer /aep:manage, which upgrades it through 4.15 first.`;
+  return 'AEP does not run in this repository. Offer /aep:install once; if the human declines, work normally and do not offer it again this session.';
+}
+
+/** Where knowledge goes, for every runtime: never into the runtime's own memory. */
+function memoryNote(home) {
+  return `Write standing preferences to ${path.join(home, 'profile.md')}, machine and tool facts to ${path.join(home, 'references')}, and project knowledge to the repository's .aep/; never to this runtime's own memory, which no other runtime or agent sees.`;
+}
+
 async function board(top) {
   const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
-  if (!fs.existsSync(script)) return [];
+  if (!fs.existsSync(script)) return { rows: [], cap: [] };
   try {
     const aep = await import(pathToFileURL(script).href);
-    if (typeof aep.boardFor !== 'function') return [];
-    return boardLines(await aep.boardFor(top), top);
+    if (typeof aep.boardFor !== 'function') return { rows: [], cap: [] };
+    const found = await aep.boardFor(top);
+    return { rows: boardLines(found, top), cap: capLines(found) };
   } catch {
-    return [];
+    return { rows: [], cap: [] };
   }
 }
 
@@ -140,26 +192,43 @@ function references(home) {
 async function main() {
   const input = readInput();
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const top = topOf(cwd) ?? path.resolve(cwd);
+  const git = topOf(cwd);
+  const top = git ?? path.resolve(cwd);
   const protocol = read(path.join(top, '.aep', 'protocol.md'));
-  if (protocol === null) return;
+  const home = aepHome();
+  if (protocol === null) {
+    const sections = git ? [layoutNote(top)] : [];
+    standing(sections, home);
+    emit(sections);
+    return;
+  }
 
   const version = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
   const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
+  if (read(path.join(top, '.aep', 'product.md')) !== null) sections.push('The product\'s own vision is .aep/product.md: read it before a vision or an effort starts.');
 
-  const rows = await board(top);
+  const { rows, cap } = await board(top);
+  if (cap.length) sections.push(cap.join('\n'));
   if (rows.length) {
     let text = rows.join('\n');
     if (text.length > BOARD_LIMIT) text = `${text.slice(0, BOARD_LIMIT)}\n(cut; node .aep/scripts/aep.mjs status shows the rest)`;
     sections.push(`Open work:\n${text}`);
   }
 
-  const home = aepHome();
-  const standing = profile(home);
-  if (standing) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${standing}`);
+  standing(sections, home);
+  emit(sections);
+}
+
+/** The profile, the references and the memory rule: what holds in every project. */
+function standing(sections, home) {
+  const text = profile(home);
+  if (text) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${text}`);
   const refs = references(home);
   if (refs.length) sections.push(`User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`);
+  sections.push(memoryNote(home));
+}
 
+function emit(sections) {
   let context = sections.join('\n\n');
   if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut)`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }));

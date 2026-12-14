@@ -85,7 +85,7 @@ gh api -X PUT repos/{{repo}}/actions/permissions/workflow \
 Pull requests from collaborators only; squash merges only, the commit titled by
 the pull request with an empty body; head branches deleted on merge. The title
 becomes the commit subject on the default branch, which is why it is linted.
-`BLANK` keeps the description, and its hidden metadata block, out of the
+`BLANK` keeps the description, and its folded `AEP` block, out of the
 commit. `squash_merge_commit_message` has to be sent with
 `squash_merge_commit_title`.
 

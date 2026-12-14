@@ -4,21 +4,19 @@
 
 Closes #<issue> · Builds on #<n>
 
-## Why
-
-<The problem, in plain words. Link the issue when it holds the story.>
-
 ## What changed
 
-<The smallest picture that explains it: a before-and-after table, or a sketch.>
+<The problem in plain words, then the smallest picture that explains the
+change: a before-and-after table, or a sketch.>
 
-## Decisions
+## How it was proven
 
-<The significant choices and why, from the spec.>
+<What was run or shown, in plain words: the tests, the app, the numbers.>
 
-## How it was verified
+## Needs you
 
-- [ ] <Each check, in plain words, with its evidence when ticked>
+> [!IMPORTANT]
+> <What a person must decide or do, and what happens meanwhile.>
 
 ## Risk
 
@@ -26,10 +24,19 @@ Closes #<issue> · Builds on #<n>
 
 To revert: <how to undo it, or why it cannot be undone.>
 
-<!--
-effort: .aep/efforts/<effort>/
-spec: .aep/efforts/<effort>/spec.md
-status: <the status label's value>
-issue: <#n, or none>
+<details><summary>AEP</summary>
+
+```aep
+fold: 1
+effort: <effort>
+vision: <vision>
+stage: <stage>
 checks: <ticked>/<total>
--->
+grants: <grants>
+bypass: <reason>
+decisions: <count>
+review: <outcome>
+links: <links>
+```
+
+</details>

@@ -1,5 +1,281 @@
 # Changelog
 
+## 5.4.0
+
+Each agent runs at the reasoning effort its work needs, under a ceiling the
+human can see; a vision's progress is one page; agents see the real app; and
+the good ideas of pstack (MIT, Lauren Tan) run inside the loop by themselves,
+at the step where each pays, rather than as commands to remember. Seen on a vision running four efforts in parallel: usage went
+mostly to threads re-reading long contexts and to redone work. High effort
+paid for itself on system design and hard bugs, and was wasted on relays,
+merges, tooling and docs. Claude Code's Agent tool sets a sub-agent's effort
+only when instructions explicitly ask, so every sub-agent ran at its default.
+
+### Added
+
+- **`effort:` in every spec**, on AEP's own scale: `low`, `medium`, `high`,
+  `xhigh` or `max`.
+  The effort skill's new `levels` page holds the default table (high for
+  designing or building a system, tuning a model, migrating data, or a bug
+  whose cause is unknown; medium for tooling, CI, docs, polish and
+  follow-ups; low for mechanical changes) and maps the scale to each tool:
+  Claude Code (`--effort`, `/effort`, the Agent tool's `effort` parameter),
+  T3 Code (`modelSelection.options.effort`), Codex
+  (`model_reasoning_effort`), and none. `aep check` rejects any other value.
+- **Every agent at its level.** The effort's own session and its builders run
+  at the spec's level, a reviewer at high, a scout and the vision thread at
+  medium. The levels page is the explicit instruction Claude Code's Agent tool
+  waits for, and the plugin's reviewer and scout carry `effort:` in their
+  definitions. The vision starts each effort's thread at its level.
+- **A visible cap, high by default.** `effort-cap:` in the frontmatter of
+  `~/.aep/profile.md` lowers or raises it (`low` to `max`); a vision lowers it
+  for its efforts with `effort-cap:`; the lowest wins, and a value that is not
+  a cap is ignored and reported. Install, upgrade, `aep status` and the session
+  hook say "efforts are capped at" the level and how to change it. No agent
+  runs above it, and it never stops work: `aep open` starts a spec above the
+  cap at the cap and says to ask for a raise, `aep status` lists that ask as
+  waiting on you, and an effort that needs more keeps working at the cap and
+  asks, never pausing (after pstack's `principle-never-block-on-the-human`).
+  Inside the cap an effort changes level freely, records why under
+  `# Decisions`, and returns after. Every level is lowered to the cap.
+- **Sharpening.** Spec drafting asks what a top professional would do beyond
+  the brief, the rawest material to start from, the methods to use, and what
+  would independently show the result is right, which shapes the checks.
+  Experiments settle choices; taste goes to the human. Adapted from pstack's
+  `sharpen`, by Lauren Tan (MIT).
+- **`/aep:reframe`**, run by itself once for every new vision, and on request:
+  ranked expert terms with confirmed links, neighbouring fields, what was
+  missed, and a rewrite of the vision's or design's description, used only on
+  the human's yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+- **Progress by stage.** Each open effort is in one of five stages, plan,
+  build, prove, review or land, derived from what AEP records (closed, checks
+  ticked, work committed) or from the spec's new `stage:`, and a measured
+  effort can name its key number with `measure:` (`legality 72% -> 95%`).
+  `aep status` prints a stage strip per effort and `--json` carries it; the
+  board draws a stage bar beside each effort's checks; and a vision's heartbeat
+  report, when something changed, shows one row per running effort and a bar
+  of the vision's efforts merged of all. Checks often sit at none ticked until
+  late, so ticks alone undersold progress.
+- **`aep board`** writes one self-contained progress page from files and git:
+  each vision's map and milestones, the efforts in flight with their stages and checks,
+  merges over the last 30 days, and what waits on the human. A repository adds
+  its own sections with an optional `.aep/board.mjs`. The vision rebuilds it
+  after every merge.
+- **The iteration kit**, one per project, which grows. A vision on a project
+  without one proposes an early effort that starts it, and later efforts add
+  the tools their own systems need, rather than a new kit per vision: dev-only
+  tools to see a change in seconds (a game's state editor, time jump,
+  live tuning, inspector and AI viewer; a web app's seed data and state
+  switcher; a CLI's fixtures and replay), from the vision skill's new
+  `iteration` page.
+- **The drive page.** Efforts verify through the running app by the project's
+  `.aep/skills/effort/drive.md`, written from the new `drive` template: launch,
+  health check, drive each feature, capture evidence, clean up. `aep check`
+  warns when the paths it covers changed since it was last driven. After
+  pstack's `create-verification-skill` and `maintain-verification-skill`.
+- **The product page.** An optional `.aep/product.md`, from the new `product`
+  template, is the project's design document minified to its stable core, in
+  about a page: purpose and audience, design pillars, core rules, non-goals,
+  and look and feel. It sits above the milestone visions, which link it, and
+  links the design document and specs for detail that changes often. Agents
+  read `# Look and feel` before visual or UI work, and review holds new UI to
+  it. Changes are rare and yours: agents propose them, never edit it
+  silently. Nothing needs it.
+- **Words on the side.** Learning the field's words is never part of AEP's
+  structure and never gets in the way: `aep word` appends a term to your
+  private `~/.aep/words.md` (date, term, plain meaning, project, source), one
+  line a term, and never fails. Nothing reads the file: no spec, context,
+  check, review or fold carries words. A report may carry one `New word:`
+  line where a term truly helps; reframe's terms go to the same file.
+- **Short reports with a visual in the chat.** Reports to the human are short
+  and straight to the point, without losing meaning. A status, plan,
+  comparison or catch-up leads with one small visual rendered in the chat
+  itself where the runtime can (T3 Code's `html_render`), never a separate site
+  or a link, and its key points are always said in words beside it; plain text
+  elsewhere. The text is Markdown: short headings, bold key words, bullet
+  lists, a table for a comparison, a fenced code block for a command, path or
+  code, an exact name in backticks, a callout for what most needs the human,
+  and long or sensitive detail folded. A secret is named, never shown. Each
+  kind of report (heartbeat, catch-up, landed, needs you, blocked, plan,
+  explainer) has a signature heading and a fixed section order, filled
+  freely, empty sections dropped: the write skill's new `reports` page.
+- **Ways of working, in the pages where they apply**: a catch-up when the
+  human returns (after pstack's `ketchup`); the `verify` page's explain the
+  number and attack the premise; an adversarial second review round (after
+  `interrogate`); a design arena of two or three prototypes for novel UI or
+  architecture at high effort (after `exhaust-the-design-space`); a script or
+  codemod before repeated work (build the lever); and the learn skill's ladder
+  that turns a lesson into a script, check or structure before prose (after
+  `correct`). Then five more: the first review round's blast radius, proven
+  by running real code (after `blast-radius`); fixing root causes, where a
+  guard counts only for a legitimate state; subtracting before adding,
+  without sweeping in unrelated cleanup; tests of behaviour, not
+  implementation; and scripts and lifecycle steps that converge when run
+  again (after pstack's principles of those names).
+- **What a running vision learned**, in the vision skill's new `running` page:
+  `product: vision` grants the vision thread the product calls inside the
+  vision, each recorded and reversible; every effort may propose one thing
+  more, under `# Proposed`, shown in a demo; and each costly step runs once.
+- **Tiers, roles and the model roster.** Shared files speak only in general
+  terms: a level, a tier (`fast`, `strong` or `frontier`) and a role (builder,
+  reviewer, scout, mechanical, vision, and specialists such as `3d`, `ui`,
+  `plan` and `writing`). A role is a blueprint with a default tier, level and
+  minimum; a reviewer is never weaker than the builder it reviews. Each
+  person's profile masks those terms onto their own models with a `models:`
+  roster (the tiers and roles each serves, its `levels:` per role, `default:
+  true`, `use: rare` with its `when:` triggers, what it is good for) and a
+  `floor:`. The learn skill's new `models` and `roster` pages document the
+  vocabulary, the masking and a worked example.
+- **No compromise from the model.** A model choice must never be a cause of
+  failure; cost comes second. Only scouts and `mechanical` edits a check
+  verifies may run on `fast`; whatever designs, builds, debugs, reviews or
+  judges runs on `strong` or above, and `aep check` refuses a builder's
+  `model: fast`. `aep route --escalate` redoes failed or hedged work a tier
+  up and logs it as a routing bug.
+- **Costly models only when necessary.** A `use: rare` model runs only when
+  `--when` names one of its `when:` triggers (or frontier is asked for), and
+  the trigger is recorded with the pick.
+- **Models you cannot reach yet.** A roster may list one; reachability is
+  found at each launch (`--reach`, `AEP_REACH`, or the provider's sign-in on
+  this machine), never stored. Its jobs run on the best reachable model, up
+  or across, a level higher across, lower only when nothing at the asked tier
+  is reachable, and the pick says so; `aep status` and the session hook name
+  each such role once.
+  `aep check` rejects a spec naming anything but a tier or role, and warns
+  when a shared file names a model from the roster.
+- **`aep route`** picks one agent's model, tier and level: the role's
+  blueprint, then the caps and floor, then the roster, then the runtime. A
+  tier the roster lacks takes the nearest stronger model and says so; `aep
+  status` and the session hook show the mapping and list each gap as waiting
+  on you. `--avoid` asks for another model; `--log` appends the pick to the
+  effort's scratch log, never a pull request.
+- **The roster is proposed, never written silently.** Install and
+  `/aep:manage` detect the runtimes and models on this machine, propose a
+  roster, floor and cap, marking what is reachable now and naming the sources
+  behind each `good-for`, and write them once you confirm.
+- **`merge: ask`** is accepted, and means the same as `human`.
+- **A project's own agent settings**, in an optional committed
+  `.aep/rules/agents.md`: `effort-cap:`, which only lowers the cap, and
+  `model:`, its specs' default tier. Only the profile raises the cap.
+- **The AEP home in one place**: the learn skill's new `home` page says what
+  `~/.aep/` holds (the profile's preferences, its cap, floor and roster, the
+  references), that `AEP_HOME` moves it, and which setting wins. `aep status`
+  prints where the home is and every override in force; `--json` carries
+  `home`, `project` and `models`.
+- **One page for each runtime's controls**: the effort skill's new `runtimes`
+  page sets a level and a model, shows a visual, arms a timer and waits on
+  checks in each tool, with a fallback for each where a runtime lacks it (a
+  Markdown table or the text strip for a visual, a beat at each turn's start
+  for a timer). `aep check` fails any other core page that names a tool only
+  one runtime has.
+- **The session hook carries what a global instructions file did.** Outside an
+  AEP repository it says what to offer by the tree's layout (`/aep:install`
+  once; `/aep:manage` for 1.x; no automated path for Tenure), and everywhere it
+  shows the profile and references and says where knowledge is written, never
+  a runtime's own memory. The protocol states which instructions win, and an
+  upgrade names each part of a runtime's global instructions file that AEP now
+  carries, for the human to delete.
+
+### Changed
+
+- **The decision table gives the cap to the human**, and rule 6 gains no
+  stop for it: work that needs more than the cap runs at the cap and asks.
+- **Pull request and issue bodies are written for people.** They open with
+  what changed and why, then how it was proven, then what needs a person, in
+  the full Markdown set. Everything agents need goes last, in one fold closed
+  by default, `<details><summary>AEP</summary>`, in a recorded layout: one
+  fenced `aep` block with the keys `fold` (the layout, 1), `effort`, `vision`,
+  `stage`, `checks`, `grants`, `bypass`, `decisions`, `review` and `links`, in
+  that order. Scripts write it and read it: the new `aep fold <effort> --body
+  <file>` writes it from the spec, `aep land` writes it into the pull request,
+  and `aep fold read` parses one and stops on a malformed one. `aep check`
+  fails a body template whose fold is not that layout, last and closed; the
+  bare comment of 5.1 to 5.3 is still read. A spec's new optional `review:`
+  records the outcome of its review rounds for the fold. The fold carries only
+  what the repository holds: no local paths, thread ids or profile settings,
+  which the writer replaces with `<local>`.
+  `aep bodies` moves the open bodies AEP wrote to the fold, a dry run first,
+  changing only their `AEP` section.
+- **Review keeps two rounds, as a budget.** A second fresh reviewer reviews the
+  first round's fixes whenever there were any, on the roster's default with a
+  fresh context (a trigger brings a specialist), and tries to break them. The
+  two rounds keep an effort from looping forever, so fixes never reset them;
+  only a change to the effort's spec mid-effort resets them to a fresh pair,
+  with `build:` bumped and the cause in `# Decisions`. The stage then reads
+  `review 1/2 (build 2)`.
+- **Freeze the scope before review.** Orders that arrive during build are
+  folded into the spec and built before the first round; the budget starts at
+  the freeze, so a late order never throws away review work.
+- **Costly steps run once**, where they tell most: targeted tests between
+  fixes, the full suite on the final head.
+- **A vision keeps a heartbeat**: a timer, every 30 minutes or as the vision's
+  new `heartbeat:` says (at least `10m`, or `off`), on which the vision thread
+  checks every thread under it, notes each one's state, relays what landed,
+  and nudges any that stopped after a host restart or a usage limit. The
+  T3 Code and Claude Code pages say how to arm it; `aep status` shows it and
+  `aep check` rejects a bad value. It still never polls between beats.
+
+### Fixed
+
+- **The fold could not be broken or leak.** A `<details>` tag in a decision or
+  link no longer ends the fold early, and the writer now also replaces
+  `file:` URLs, `~user` paths, `/c/Users`-style and other absolute POSIX
+  paths. `aep land` that rewrote a body waits a turn before merging, so checks
+  run on the body people see, and `reconcile` finds the effort in a fold that
+  is not last.
+- **The shipped pull request template matched AEP's own.** This repository's
+  `.github/pull_request_template.md` had kept the 5.3 comment.
+- **A file saved with a byte-order mark kept its frontmatter.** Every reader
+  (check, the board, the guard, the session hook) ignored the frontmatter of a
+  file an editor saved as UTF-8 with a BOM, so a profile's cap, a spec's status
+  or a grant was silently lost.
+- **A `# Needs you` item wrapped over two lines lost its second line** in
+  `aep status`; it now reads as one item there and on the board.
+- **`aep open` stamped `status:` by pattern**, so an empty frontmatter block or
+  one saved with a byte-order mark could take the stamp in the wrong place; it
+  now stamps by position.
+- **The 5.0 upgrade notice counted eleven skills.** It now lists them without a
+  count, so a later skill does not make it wrong.
+- **`aep check` reported wrong line numbers after a fenced block**, because it
+  removed the fence's lines before counting. It now blanks them, so every
+  line number is the file's own. Its shouting scan also skips inline code: a
+  capital word in backticks, such as `> [!WARNING]`, is shown, not said.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. The upgrade ends by saying where the
+cap is.
+
+- Give each open effort's spec an `effort:` from the levels page. A spec
+  without one still runs.
+- To change the cap, add `effort-cap: <level>` to the frontmatter of
+  `~/.aep/profile.md` (add a `---` block at its top if it has none). To lower
+  it for one vision, add `effort-cap:` to the vision file.
+- To let a vision make its own product calls, add `product: vision` to its
+  frontmatter.
+- If the repository's `.github/pull_request_template.md` came from AEP's
+  template, rewrite it from the new one, its `AEP` fold last.
+- Move the open pull requests' and issues' bodies to the fold: run
+  `node .aep/scripts/aep.mjs bodies`, read the dry run (each body's old `AEP`
+  section and its new fold), then `--apply`, or `--apply <n>,...` for only
+  those you approve. It touches only bodies AEP wrote, and in them only the
+  `AEP` section.
+- Draft `.aep/product.md` from the new `product` template, from the README,
+  the visions and any design document (its stable core distilled, the rest
+  linked). The upgrade prints a reminder while there is none; the agent shows the
+  draft and writes it only on your yes.
+- A standing preference in the profile that sets reasoning effort or review
+  rounds now has a home in AEP: remove the profile line so the rule is not
+  kept twice.
+- The upgrade names the parts of `~/.claude/CLAUDE.md` (or Codex's or
+  opencode's global file) that AEP now carries; delete them once the plugin is
+  updated.
+- Confirm the model roster the upgrade proposes. It is written to your
+  profile only on your yes; until then `aep status` lists it as waiting.
+- To lower the cap or set a default tier for one repository, commit
+  `.aep/rules/agents.md` with `effort-cap:` or `model:` in its frontmatter
+  (`strong` or `frontier`; `fast` is refused).
+
 ## 5.3.0
 
 AEP owns the disk its efforts use. Seen on a Windows machine running a vision

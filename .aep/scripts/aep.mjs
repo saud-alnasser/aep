@@ -9,20 +9,25 @@
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
+//   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
+//   node .aep/scripts/aep.mjs route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--when <trigger>] [--escalate <why>] [--avoid <model>] [--reach <providers>] [--log]
+//   node .aep/scripts/aep.mjs word <term> <meaning> [--source <link>] [--project <name>]
+//   node .aep/scripts/aep.mjs bodies [--apply [<n>,...]] [--json]
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
 //
 // open, close and land print one JSON object carrying a `summary`; status
-// prints a board, or JSON with --json; check prints a report; usage is
-// `usage.mjs`'s. Every command is safe to run twice: a step already taken is
-// reported, not taken again.
+// prints a board and bodies a line per item, each JSON with --json; check
+// prints a report; usage is `usage.mjs`'s. Every command is safe to run
+// twice: a step already taken is reported, not taken again.
 //
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
-// `gh`, through `forge()` alone: `land` drives a GitHub pull request, and
-// `open` asks it for the highest issue number, and on Windows `subst` and
-// `reg`, through `disk.mjs` alone. Elsewhere, where the tracker is on, it lists
-// the forge steps for the run to take.
+// `gh`, through `forge()` alone: `land` drives a GitHub pull request,
+// `bodies` rewrites the open bodies, and `open` asks it for the highest issue
+// number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
+// Elsewhere, where the tracker is on, it lists the forge steps for the run to
+// take.
 //
 // A worktree costs disk, so AEP owns its lifetime: `open` and `builder` check
 // free space before making one, `close` and `land` remove it with the drive
@@ -34,8 +39,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
+import { aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, modelRoster, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
+import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, longPathsEnabled,
@@ -179,13 +185,13 @@ export function resolveBase(repo) {
  * how the suite stands a fake forge in. It never prompts, and gives up after
  * `timeout`. `missing` is true where no `gh` is installed.
  */
-export function forge(cwd, args, { timeout = 60000 } = {}) {
+export function forge(cwd, args, { timeout = 60000, input = null } = {}) {
   const fake = process.env.AEP_GH;
   const result = spawnSync(fake ? process.execPath : 'gh', fake ? [fake, ...args] : args, {
     cwd,
     encoding: 'utf8',
     timeout,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
   });
   return {
@@ -401,12 +407,16 @@ function runSetup(command, cwd) {
 // --- effort files -------------------------------------------------------------------
 
 function setField(text, field, value) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!match) return `---\n${field}: ${value}\n---\n\n${text}`;
-  const block = match[1];
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const rest = text.slice(bom.length);
+  const match = /^---(\r?\n)(?:([\s\S]*?)\r?\n)?---/.exec(rest);
+  if (!match) return `${bom}---\n${field}: ${value}\n---\n\n${rest}`;
+  // Rewritten by position, never by searching for the block's text: an empty
+  // block would match at offset 0, outside the frontmatter.
+  const [whole, eol, block = ''] = match;
   const line = new RegExp(`^${field}:.*$`, 'm');
-  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : `${block}\n${field}: ${value}`;
-  return text.replace(block, next);
+  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
+  return `${bom}---${eol}${next}${eol}---${rest.slice(whole.length)}`;
 }
 
 /** The body of one `# <heading>` section, up to the next top-level heading. */
@@ -434,12 +444,16 @@ export function checksOf(body) {
 }
 
 /** The lines under `# Needs you`, without template placeholders. */
+/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
 function needsYou(body) {
-  return (section(body, 'Needs you') ?? '').split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => /^[-*]\s+\S/.test(line))
-    .map((line) => line.replace(/^[-*]\s+/, ''))
-    .filter((line) => !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
+  const items = [];
+  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
+    else if (!line) items.push(null);
+    else if (typeof items.at(-1) === 'string') items[items.length - 1] += ` ${line}`;
+  }
+  return items.filter((line) => line && !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
 }
 
 function readSpec(effortDir) {
@@ -1114,14 +1128,14 @@ function runtimeSurface(where) {
   return tree ? { path: where.repo, branch: tree.branch } : null;
 }
 
-function trackerSteps(where, settings, { branch, number, issue, needs }) {
+function trackerSteps(where, settings, { effort, branch, number, issue, needs }) {
   if (settings.tracker === 'none') return [];
   const template = (name) => `${where.aepRel}/templates/${name}.template.md`;
   const steps = issue ? [
-    `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}`,
-    `fill the hidden block of issue #${number} from ${template('issue')}, in one edit`,
+    `push ${branch} and open a draft pull request from ${template('pull-request')} that closes #${number}, its body ended by aep fold ${effort} --body <file>`,
+    `end issue #${number}'s body with aep fold ${effort} --body <file>, in one edit`,
   ] : [
-    `push ${branch} and open a draft pull request from ${template('pull-request')}; this effort has no issue`,
+    `push ${branch} and open a draft pull request from ${template('pull-request')}, its body ended by aep fold ${effort} --body <file>; this effort has no issue`,
     `if the pull request's number is not ${number}, keep the effort's name; never rename it by hand`,
   ];
   if (needs.length > 0) steps.push(`name each builds-on edge in the pull request body: ${needs.map((need) => need.effort).join(', ')}`);
@@ -1232,6 +1246,16 @@ function open(root, args) {
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
 
+  // A spec above the cap in force still starts, at the cap: raising the cap is
+  // the human's, and the work never waits on it.
+  const visionSlug = args.flags.vision ?? draftFields.vision;
+  const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === visionSlug);
+  const project = projectAgents(aepIn(where.main, where));
+  const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
+  const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
+    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. Ask the human to raise the cap, under # Needs you and in the next report`
+    : null;
+
   // What it builds on decides where it starts. `--on` names it outright; a
   // draft's `builds-on:` stacks only where the repository stacks.
   const named = [...(args.flags.on ? [args.flags.on] : []), ...[].concat(draftFields['builds-on'] ?? []).map(String)];
@@ -1285,6 +1309,7 @@ function open(root, args) {
   // Everything else checked: the machine has room for one more worktree's
   // build, or nothing is made.
   const { warnings } = preflight(where, settings, runtime ? runtime.path : worktreesDir(where));
+  if (capAsk) warnings.push(capAsk);
   let surface;
   let branch = effort;
   let adopted = false;
@@ -1364,7 +1389,7 @@ function open(root, args) {
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
     setup,
     warnings,
-    tracker: trackerSteps(where, settings, { branch, number, issue: Boolean(args.flags.issue), needs }),
+    tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
       : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
@@ -1423,8 +1448,8 @@ function remoteRefExists(where, remote) {
   return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
 }
 
-/** The base as the last fetch saw it: its remote copy where git has one, else the local base. */
-function knownBase(where) {
+/** The base as the last fetch saw it: its remote copy where git has one, else the local base. Reads only `where.repo`. */
+export function knownBase(where) {
   const remote = remoteCopyOf(where);
   return remote && remoteRefExists(where, remote) ? remote : resolveBase(where.repo);
 }
@@ -1694,8 +1719,8 @@ function close(root, args, { keep = false } = {}) {
     }
   }
   outcome.tracker = settings.tracker === 'none' ? [] : stopReason
-    ? ['update the hidden block of the pull request with the stop reason; leave it a draft']
-    : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md`, 'mark the pull request ready for review'];
+    ? [`write the pull request's AEP fold again with aep fold ${effort} --body <file>; leave it a draft`]
+    : [`rewrite the pull request body from ${where.aepRel}/templates/pull-request.template.md, ended by aep fold ${effort} --body <file>`, 'mark the pull request ready for review'];
   const verb = stopReason ? 'stopped' : 'closed';
   if (adopted) outcome.summary = `${verb} ${effort} on ${branch}; the runtime's worktree at ${surface} is left as the runtime made it`;
   else if (keep) outcome.summary = `${verb} ${effort} on ${branch}; its worktree is kept until it merges`;
@@ -1714,7 +1739,7 @@ function close(root, args, { keep = false } = {}) {
 
 // --- land --------------------------------------------------------------------------------
 
-const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus';
+const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus,body';
 const WAIT_FOR_CHECKS = 'wait for the checks (T3: watch_pull_request and end the turn; elsewhere gh pr checks --watch), then land again';
 
 function parseJson(text) {
@@ -1944,6 +1969,15 @@ function land(root, args) {
     return after ? mergedOutcome(after, about()) : out('merged', about({ summary: `pull request #${pr.number} has merged; the fetched base does not show it yet: land again to tidy` }));
   }
   if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
+  // The body ends with the fold, written here from the spec, never by hand.
+  const body = String(pr.body ?? '');
+  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why })), visionSlugs(where));
+  let rewrote = false;
+  if (folded.trim() !== body.trim()) {
+    rewrote = true;
+    const edit = forge(where.repo, ['pr', 'edit', String(pr.number), '--body-file', '-'], { input: folded });
+    if (!edit.ok) return stopped(`gh pr edit ${pr.number} failed while writing the AEP fold: ${lastLines(edit.stderr || edit.stdout || edit.error)}`, 'fix what gh names, then land again', about());
+  }
   if (pr.isDraft) {
     const ready = forge(where.repo, ['pr', 'ready', String(pr.number)]);
     if (!ready.ok) return stopped(`gh pr ready ${pr.number} failed: ${lastLines(ready.stderr || ready.stdout || ready.error)}`, 'fix what gh names, then land again', about());
@@ -1973,6 +2007,11 @@ function land(root, args) {
     return stopped(`the forge says #${pr.number} is ${pr.mergeStateStatus}${pr.mergeable === 'CONFLICTING' ? ' and conflicting' : ''}, and ${branch} already carries ${upstream} as git sees it`, 'check the pull request\'s base branch, then land again', about({ grant }));
   }
 
+  // An edited body re-runs the checks that watch edits (a title lint); merging
+  // in the same pass could race a fresh pending run, so this pass ends here.
+  if (rewrote && !why) {
+    return out('waiting', about({ grant, summary: `rewrote the AEP fold of #${pr.number}, which can re-run checks that watch an edit`, next: WAIT_FOR_CHECKS }));
+  }
   const read = requiredChecks(where, pr.number);
   if (read.error) return stopped(read.error, 'fix what gh names, then land again', about({ grant }));
   const named = (buckets) => read.list.filter((check) => buckets.includes(check.bucket)).map((check) => check.name);
@@ -2112,12 +2151,12 @@ function showAt(repo, ref, file) {
 }
 
 function frontmatterOf(text) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   return match ? parseFrontmatterBlock(match[1]).fields : {};
 }
 
 function bodyOf(text) {
-  return String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+  return String(text ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
 /** Active visions, from the main checkout's `visions/`. */
@@ -2131,6 +2170,9 @@ function visionsOf(aepDir) {
       status: artifact.fields.status ?? null,
       title: /^#\s+(.+)$/m.exec(artifact.body)?.[1]?.trim() ?? null,
       file: path.join(dir, name),
+      cap: artifact.fields['effort-cap'],
+      product: artifact.fields.product ?? 'human',
+      heartbeat: artifact.fields.heartbeat ?? DEFAULT_HEARTBEAT,
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -2158,7 +2200,17 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     const size = treeSize(dir, deadline);
     return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
   };
+  // The cap in force for each effort: the profile's, or the default, lowered
+  // by the vision it names. A vision marked done no longer lowers it.
+  const visions = visionsOf(aepIn(where.main, where));
+  const project = projectAgents(aepIn(where.main, where));
+  const home = effortCap({ project });
+  const capFor = (slug) => {
+    const vision = visions.find((item) => item.slug === slug);
+    return vision ? effortCap({ project, vision: { slug: vision.slug, cap: vision.cap } }) : home;
+  };
   const efforts = [];
+  const stageBase = knownBase(where);
   for (const effort of [...index.keys()].sort()) {
     let branch;
     try {
@@ -2175,25 +2227,51 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     const fields = frontmatterOf(text);
     const checks = checksOf(bodyOf(text));
     const waiting = needsYou(bodyOf(text));
+    const level = fields.effort ?? null;
+    const cap = capFor(fields.vision);
+    if (level && effortRank(level) > effortRank(cap.level)) {
+      waiting.push(`effort: ${level} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} until the human raises the cap`);
+    }
     if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
       waiting.push('has changes the base does not carry since its squash merge');
     } else if (fields.status === 'implemented') waiting.push('ready to merge');
+    // Its stage, from its record and its own stage:. Work past opening is a
+    // commit that changes more than the effort's own spec and the index.
+    const built = stageBase
+      ? Number(git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
+      : 0;
+    const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
     efforts.push({
       effort,
       branch,
       status: fields.status ?? 'unknown',
       vision: fields.vision ?? null,
+      effort_level: level,
+      cap: cap.level,
+      role: isRole(fields.role) ? fields.role : 'builder',
+      model: roleTier(isRole(fields.role) ? fields.role : 'builder', { spec: fields.model, project: project.model }),
+      ...(fields.model ? {} : { model_from: project.model ? 'project' : 'default' }),
       surface: holder ? holder.path : null,
       adopted: holder ? !inside(holder.path, worktreesDir(where)) : false,
       ...(holder ? sized(holder.path) : {}),
       builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...sized(tree.path) })),
       checks: { ticked: checks.ticked, total: checks.total },
+      stage: stage.stage,
+      ...(stage.round ? { stage_round: stage.round } : {}),
+      ...(stage.build ? { stage_build: stage.build } : {}),
+      stage_label: stageLabel(stage),
+      stage_index: stage.index,
+      ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
       waiting,
     });
   }
-  const visions = visionsOf(aepIn(where.main, where));
+  for (const vision of visions) {
+    const cap = capFor(vision.slug);
+    vision.effort_cap = cap.level;
+    for (const problem of cap.problems) if (!home.problems.includes(problem)) home.problems.push(problem);
+  }
   if (visions.length > 0) {
     const merged = mergedByVision(where);
     for (const vision of visions) {
@@ -2201,7 +2279,70 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       vision.open = efforts.filter((effort) => effort.vision === vision.slug).map((effort) => effort.effort);
     }
   }
-  return { repo: where.main, version, visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
+  const effort_cap = { level: home.level, from: home.from, notice: effortCapNotice(home), problems: home.problems };
+  return {
+    repo: where.main, version, effort_cap, models: modelsFor(efforts, project), home: homeReport(),
+    ...(project.file ? { project: { cap: project.cap ?? null, model: project.model ?? null } } : {}),
+    visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
+}
+
+/**
+ * The model mapping in force for this repository: each role and tier its open
+ * efforts use, and the fixed roles, through the human's roster. A gap, where
+ * no model in the profile serves one, is named with the model that runs instead.
+ */
+function modelsFor(efforts, project) {
+  const roster = modelRoster();
+  const reach = providerReach();
+  const wanted = new Map();
+  const want = (role, tier) => wanted.set(`${role} ${tier}`, { role, tier });
+  for (const effort of efforts) {
+    if (!effort.model) continue;
+    want(effort.role ?? 'builder', effort.model);
+    want('reviewer', roleTier('reviewer', { builder: effort.model }));
+  }
+  want('reviewer', roleTier('reviewer', { project: project.model }));
+  want('scout', roleTier('scout'));
+  want('vision', roleTier('vision'));
+  const mapping = [...wanted.values()].map(({ role, tier }) => {
+    const pick = routeModel(roster, { role, tier, reach });
+    return {
+      role, tier, model: pick.model?.id ?? null, provider: pick.model?.provider ?? null, ran_tier: pick.tier, fallback: pick.fallback,
+      ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
+    };
+  });
+  // A preferred model this machine cannot reach is said once per role, with
+  // what runs instead: the open efforts' roles first, then the roles a model
+  // is kept for that no open effort uses yet, each only where that role would
+  // pick it.
+  const misses = mapping.filter((item) => item.unreachable).map((item) => ({ role: item.role, id: item.unreachable, stand: item.model }));
+  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  if (reachable.length) {
+    for (const entry of roster.entries.filter((item) => !reachable.includes(item))) {
+      for (const role of entry.roles.filter((name) => !misses.some((miss) => miss.role === name))) {
+        const pick = routeModel(roster, { role, tier: entry.tiers[0], when: entry.when[0] ?? (entry.rare ? 'asked' : null), reach });
+        if (pick.unreachable === entry.id) misses.push({ role, id: entry.id, stand: pick.model?.id ?? null });
+      }
+    }
+  }
+  const grouped = new Map();
+  for (const miss of misses) {
+    const key = `${miss.id}\n${miss.stand ?? ''}`;
+    const group = grouped.get(key) ?? grouped.set(key, { ...miss, roles: [] }).get(key);
+    if (!group.roles.includes(miss.role)) group.roles.push(miss.role);
+  }
+  const unreachable = [...grouped.values()]
+    .map((group) => `role ${group.roles.join(', ')} prefers ${group.id}, which is not reachable here: ${group.stand ?? 'the runtime\'s own model'} runs instead`);
+  const gaps = roster.entries.length ? [...new Set([...mapping.map((item) => item.fallback).filter(Boolean), ...unreachable])] : [];
+  return {
+    from: roster.from,
+    floor: roster.floor,
+    text: rosterText(roster, reach),
+    mapping,
+    default_tier: project.model ?? roleTier('builder'),
+    gaps,
+    problems: [...roster.problems, ...project.problems],
+  };
 }
 
 /** The disk part of the board. */
@@ -2286,8 +2427,13 @@ function renderBoard(boards) {
   for (const board of boards) {
     out.push(`${board.repo}${board.version ? `  (AEP ${board.version})` : ''}`);
     if (board.error) out.push(`  could not read: ${board.error}`);
+    if (board.project) out.push(`  rules/agents.md: ${[board.project.cap ? `effort-cap ${board.project.cap}` : null, board.project.model ? `model ${board.project.model} for specs without one` : null].filter(Boolean).join(', ') || 'no settings'}`);
+    for (const gap of board.models?.gaps ?? []) waiting.push(`${path.basename(board.repo)}: ${gap}`);
     for (const vision of board.visions ?? []) {
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'})`);
+      const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
+      const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
+      const beat = vision.heartbeat === 'off' ? ', no heartbeat' : `, heartbeat every ${vision.heartbeat ?? DEFAULT_HEARTBEAT}`;
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${beat})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
@@ -2295,7 +2441,9 @@ function renderBoard(boards) {
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
-      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${effort.vision ? `, vision ${effort.vision}` : ''}`);
+      const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`;
+      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${level}${effort.vision ? `, vision ${effort.vision}` : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index })}${effort.measure ? `; ${effort.measure}` : ''}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);
@@ -2315,6 +2463,27 @@ function renderBoard(boards) {
     }
     out.push('');
   }
+  // The ceiling is said every time, so nobody runs under a cap they never saw.
+  const cap = boards.find((board) => board.effort_cap)?.effort_cap;
+  if (cap) {
+    out.push(cap.notice);
+    const problems = new Set(boards.flatMap((board) => (board.effort_cap?.problems ?? [])
+      .map((problem) => (boards.length > 1 && problem.includes(' in vision ') ? `${path.basename(board.repo)}: ${problem}` : problem))));
+    for (const problem of problems) waiting.push(problem);
+  }
+  // The roster mapping and the home, said with the cap, so every override in force
+  // is in plain sight.
+  const models = boards.find((board) => board.models)?.models;
+  if (models) {
+    out.push(`Models, your profile's roster: ${models.text}`);
+    const mapping = boards.length === 1 ? models.mapping : [];
+    if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
+    if (models.from === 'none') waiting.push('no model roster in your profile: propose one with /aep:manage, from the models you can reach, and confirm it');
+    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+  }
+  const home = boards.find((board) => board.home)?.home;
+  if (home) out.push(homeLine(home));
+  if (cap || models || home) out.push('');
   out.push(waiting.length ? 'Waiting on you:' : 'Nothing is waiting on you.');
   for (const item of waiting) out.push(`  ${item}`);
   return `${out.join('\n')}\n`;
@@ -2383,7 +2552,9 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['json', 'issue', 'discard'];
+const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard'];
+/** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
+const OPTIONAL_VALUE_FLAGS = ['apply'];
 
 export function parseArgs(argv) {
   const positional = [];
@@ -2399,6 +2570,9 @@ export function parseArgs(argv) {
     let value;
     if (eq !== -1) value = arg.slice(eq + 1);
     else if (BOOLEAN_FLAGS.includes(name)) value = true;
+    else if (OPTIONAL_VALUE_FLAGS.includes(name)) {
+      value = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[(i += 1)];
+    }
     else {
       // A value flag given last, or followed by another flag, has no value.
       // Reading it as absent would turn `close x --stop` into a clean close.
@@ -2430,13 +2604,407 @@ function swept(command, when) {
   };
 }
 
+// --- the AEP fold -------------------------------------------------------------------
+
+/** A spec's text, from the worktree that holds its branch, else from the branch. */
+function specText(where, effort, branch) {
+  const holder = holderOf(where, branch);
+  const local = holder ? path.join(aepIn(holder.path, where), 'efforts', effort, 'spec.md') : null;
+  return local && fs.existsSync(local) ? fs.readFileSync(local, 'utf8') : showAt(where.repo, branch, `${where.aepRel}/efforts/${effort}/spec.md`);
+}
+
+/** The bullets under a spec's `# Decisions`. */
+function decisionCount(body) {
+  const section = /^# Decisions[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(body)?.[1] ?? '';
+  return (section.match(/^- /gm) ?? []).length;
+}
+
+/** The fold's values for an effort, read from its spec and branch: layout 1. */
+function foldValues(where, effort, { bypass = null, index = effortIndex(where) } = {}) {
+  const branch = branchFrom(index, effort);
+  const text = specText(where, effort, branch);
+  if (!text) throw new Stop(`no spec for ${effort} on ${branch}`);
+  const fields = frontmatterOf(text);
+  const body = bodyOf(text);
+  const checks = checksOf(body);
+  const base = knownBase(where);
+  const built = base
+    ? Number(git(where.repo, ['rev-list', '--count', `${base}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
+    : 0;
+  const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
+  const grant = grantsFor(where, fields);
+  const grants = [
+    grant.merge ? `merge: auto (${grant.merge})` : null,
+    grant.bypass ? `bypass: allowed (${grant.bypass})` : null,
+    ...[].concat(fields.allow ?? []).map((kind) => `allow: ${kind}`),
+  ].filter(Boolean).join(', ');
+  const links = [`spec ${where.aepRel}/efforts/${effort}/spec.md`, ...[].concat(fields['builds-on'] ?? []).map((on) => `builds on ${on}`)].join(', ');
+  return {
+    effort,
+    vision: fields.vision,
+    stage: stageLabel(stage),
+    checks: `${checks.ticked}/${checks.total}`,
+    grants,
+    bypass,
+    decisions: decisionCount(body),
+    review: typeof fields.review === 'string' ? fields.review : null,
+    links,
+  };
+}
+
+/** The fold's values for a vision's parent issue. */
+function visionFoldValues(where, vision) {
+  return { vision, decisions: 0, links: `vision ${where.aepRel}/visions/${vision}.md` };
+}
+
+/**
+ * `aep fold <effort> [--body <file>]` writes the fold that ends a pull request
+ * or issue body, from the effort's spec; `aep fold --vision <slug>` writes a
+ * vision's parent issue's. `aep fold read [<file>|-]` reads the fold that ends
+ * a body and stops on a malformed one.
+ */
+function fold(root, args) {
+  const where = locate(root);
+  const [first, second] = args.positional;
+  if (first === 'read') {
+    const source = second && second !== '-' ? fs.readFileSync(path.resolve(second), 'utf8') : fs.readFileSync(0, 'utf8');
+    const { fold: values, problems } = parseFold(source);
+    if (!values) throw new Stop(`the AEP fold is malformed: ${problems.join('; ')}`, { problems });
+    return { fold: values, summary: `fold layout ${values.fold}: effort ${values.effort}, stage ${values.stage}, checks ${values.checks}` };
+  }
+  let values;
+  if (first) {
+    const effort = pickEffort([...effortIndex(where).keys()], first);
+    if (!effort) throw new Stop(`no branch holds an effort named ${first}`);
+    values = foldValues(where, effort, { bypass: typeof args.flags.bypass === 'string' ? args.flags.bypass : null });
+  } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
+    if (!visionSlugs(where).has(args.flags.vision)) throw new Stop(`no vision named ${args.flags.vision} in ${where.aepRel}/visions/ of the main checkout`);
+    values = visionFoldValues(where, args.flags.vision);
+  } else {
+    throw new Stop('usage: aep fold <effort> [--body <file>] [--bypass <why>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
+  }
+  const text = renderFold(values);
+  const stripped = Object.values(values).flatMap((value) => stripLocal(String(value ?? '')).taken);
+  let written = null;
+  if (typeof args.flags.body === 'string') {
+    written = path.resolve(args.flags.body);
+    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text, visionSlugs(where)), 'utf8');
+  }
+  return {
+    effort: values.effort ?? null,
+    fold: text,
+    values: parseFold(text).fold,
+    ...(written ? { body: written } : {}),
+    ...(stripped.length ? { stripped } : {}),
+    summary: `${written ? `wrote the AEP fold at the end of ${written}` : 'the AEP fold, to end the body with'}${stripped.length ? `; ${stripped.length} local value(s) left out as <local>, since every collaborator reads it` : ''}`,
+  };
+}
+
+/**
+ * `aep route <effort>` picks the model for one job by the human's roster: the
+ * role's blueprint (`--role`, else the spec's `role:`, else builder) sets the
+ * tier and level, the spec and the parent's `--tier` and `--level` adjust a
+ * builder's, the cap lowers the level, and the profile's mask picks the model
+ * among those this machine reaches (`--reach`, else `AEP_REACH`, else sign-ins).
+ * `--when <trigger>` fires a rare model's trigger (`--reason` is its other
+ * name); `--escalate <why>` redoes failed work a tier up and logs why;
+ * `--avoid <model>` asks for another model; `--log` records the pick in the
+ * effort's local log, never a shared file.
+ */
+function route(root, args) {
+  const where = locate(root);
+  const [name] = args.positional;
+  const effort = name ? pickEffort([...effortIndex(where).keys()], name) : null;
+  if (!effort) throw new Stop('usage: aep route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--when <trigger>] [--escalate <why>] [--avoid <model>] [--reach <providers>] [--log]');
+  const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
+  const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
+  const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
+  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, vision, or a specialist such as 3d or ui`);
+  const project = projectAgents(aepIn(where.main, where));
+  const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === fields.vision);
+  const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
+  // The parent may set a builder's tier and level; every other role keeps its
+  // blueprint, and a reviewer never drops below the builder it reviews.
+  const builderTier = roleTier('builder', { spec: fields.model, project: project.model });
+  const asked = flag('tier');
+  if (asked && !isModelTier(asked)) throw new Stop(`--tier ${asked} is not a tier: fast, strong or frontier`);
+  const own = role === 'builder' || !ROLES[role];
+  let tier = own && asked ? asked : roleTier(role, { spec: fields.model, project: project.model, builder: builderTier });
+  // A parent may raise a fixed role's tier, never lower it below its blueprint;
+  // nobody lowers a role below its minimum.
+  if (asked && !own && tierRank(asked) > tierRank(tier)) tier = asked;
+  const lowered = tierRank(tier) < tierRank(ROLES[role]?.min ?? 'strong') ? tier : null;
+  if (lowered) tier = ROLES[role]?.min ?? 'strong';
+  // Work that failed, hedged or traced to its model is redone a tier up, and
+  // the escalation is recorded: a model-traced failure is a routing bug.
+  const escalate = flag('escalate');
+  const from = tier;
+  if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
+  if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
+  const wantedLevel = flag('level') && own ? flag('level') : null;
+  const avoid = flag('avoid');
+  const roster = modelRoster();
+  const reach = providerReach({ list: flag('reach') });
+  const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
+  const trigger = flag('when') ?? flag('reason') ?? escalate;
+  const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach });
+  let level = wantedLevel ? (effortRank(wantedLevel) > effortRank(cap.level) ? cap.level : wantedLevel) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level });
+  // Escalation tops out where the roster does, not only at the last tier.
+  const topped = escalate && tierRank(pick.tier) <= tierRank(from);
+  const notes = [...pick.notes];
+  if (pick.raise && !wantedLevel) {
+    const raised = levelUp(level, cap.level);
+    if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
+    level = raised;
+  }
+  if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is for scouts and mechanical work`);
+  if (escalate) {
+    notes.push(topped
+      ? `${tier === from ? `no tier above ${from}` : `no model in the roster above ${from} for ${role}`} to escalate to: ${escalate}. It runs again on ${pick.tier}; if the model is the cause, the roster needs a stronger one`
+      : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+  }
+  if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
+  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
+  const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; ${topped ? 'rerun at the top the roster reaches' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  let logged = null;
+  if (args.flags.log || escalate) {
+    logged = path.join(root, 'scratch', effort, 'log.md');
+    fs.mkdirSync(path.dirname(logged), { recursive: true });
+    if (!fs.existsSync(logged)) fs.writeFileSync(logged, `# ${effort}: local log\n\nThis machine's model picks and review resets. Never committed; never in a pull request.\n\n`, 'utf8');
+    fs.appendFileSync(logged, `- ${new Date().toISOString()} ${line}\n`, 'utf8');
+  }
+  return {
+    effort,
+    role,
+    tier: pick.tier,
+    level,
+    model: pick.model,
+    fallback: pick.fallback,
+    ...(pick.trigger ? { trigger: pick.trigger } : {}),
+    ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
+    ...(escalate ? { escalated: { from, to: pick.tier, why: escalate } } : {}),
+    reach: reach.from,
+    notes,
+    ...(logged ? { logged } : {}),
+    summary: `${line}${notes.length ? `. ${notes.join('. ')}` : ''}${logged ? `. Logged in ${logged}` : ''}`,
+  };
+}
+
+// --- bodies on the forge ----------------------------------------------------------------
+
+/** `body` with its fenced and inline code blanked, offsets kept: a marker quoted there is shown, not written. */
+function codeBlanked(body) {
+  const blank = (match) => match.replace(/[^\r\n]/g, ' ');
+  return body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, blank).replace(/`[^`\n]*`/g, blank);
+}
+
+/** The 5.1 to 5.3 comment's markers, as AEP wrote them: an effort's path, or a vision by slug or path. */
+const EFFORT_MARK = /^\s*effort:\s*\S*efforts\/[^/\s]+\/?\s*$/m;
+const VISION_MARK = /^\s*vision:\s*(?:\S*\/)?([^/\s]+?)(?:\.md)?\s*$/m;
+
+/** The visions this repository has, by slug: a `vision:` marker counts only for one of them. */
+function visionSlugs(where) {
+  return new Set(visionsOf(aepIn(where.main, where)).map((vision) => vision.slug));
+}
+
+/**
+ * The AEP marker blocks in a body outside code, in order, wherever they sit:
+ * the bare HTML comment of 5.1 to 5.3, and the `AEP` fold of 5.0 or layout 1.
+ * A comment counts only in the shape AEP wrote it, an effort's path or a vision
+ * this repository has (`visions`), so a comment a person left (`effort: medium,
+ * I think`) is never taken. A fold's own fence is read from the body itself.
+ */
+function markerBlocks(body, visions) {
+  const blocks = [];
+  for (const match of codeBlanked(body).matchAll(/<!--([\s\S]*?)-->|<details>\s*<summary>AEP<\/summary>[\s\S]*?<\/details>/g)) {
+    const comment = match[1] !== undefined;
+    const text = comment ? match[1] : body.slice(match.index, match.index + match[0].length);
+    const vision = VISION_MARK.exec(text)?.[1];
+    const ours = comment ? EFFORT_MARK.test(text) || Boolean(vision && visions.has(vision)) : /^\s*(?:effort|vision):/m.test(text);
+    if (ours) blocks.push({ start: match.index, end: match.index + match[0].length, text });
+  }
+  return blocks;
+}
+
+/** The vision a body's fold names, else its last marker block, as `vision: <slug>` or `vision: .aep/visions/<slug>.md`. */
+function visionOfBody(body, visions) {
+  const { fold } = parseFold(body);
+  if (fold) return fold.vision === 'none' ? null : fold.vision;
+  for (const block of markerBlocks(body, visions).reverse()) {
+    const line = VISION_MARK.exec(block.text);
+    if (line) return line[1];
+  }
+  return null;
+}
+
+/**
+ * `body` with its AEP section replaced by `fold`, which goes last: each marker
+ * block is taken out with the blank lines after it, then `withFold` ends the
+ * body with the fold. Every other byte is the body's own.
+ */
+function rewrittenBody(body, fold, visions) {
+  let rest = body;
+  for (const block of markerBlocks(body, visions).reverse()) rest = rest.slice(0, block.start) + rest.slice(block.end).replace(/^\s+/, '');
+  return withFold(rest, fold);
+}
+
+/**
+ * What `aep bodies` does with one open pull request or issue: the AEP section it
+ * has (`before`), the fold it gets (`after`) and the new body, or why it is left.
+ * Only a body AEP wrote is a candidate, known by its own marker: a label proves
+ * nothing, since the label job labels a person's pull request too.
+ */
+function bodyPlan(where, index, visions, kind, item) {
+  const body = String(item.body ?? '');
+  const base = { number: item.number, kind, title: item.title ?? null };
+  const { fold: current, problems } = parseFold(body);
+  if (!current && aepFoldLast(body) && /^```aep/m.test(body)) return { ...base, action: 'skipped', reason: `its AEP fold is malformed: ${problems.join('; ')}` };
+  const effort = effortOfBody(body);
+  const vision = effort ? null : visionOfBody(body, visions);
+  if (!effort && !vision) return { ...base, action: 'skipped', reason: 'not AEP\'s: no effort or vision marker' };
+  const named = { ...base, name: effort ?? `vision ${vision}`, ...(effort ? { effort } : { vision }) };
+  let values;
+  if (effort) {
+    if (!index.has(effort)) return { ...named, action: 'skipped', reason: `no local branch holds ${effort} open: fetch its branch, or close the ${kind === 'pr' ? 'pull request' : 'issue'}` };
+    try {
+      values = foldValues(where, effort, { bypass: current && current.bypass !== 'none' ? current.bypass : null, index });
+    } catch (error) {
+      if (error instanceof Stop) return { ...named, action: 'skipped', reason: error.message };
+      throw error;
+    }
+  } else {
+    if (!VISION_SLUG.test(vision) || !visions.has(vision)) return { ...named, action: 'skipped', reason: `vision: "${vision}" names no vision of this repository` };
+    values = visionFoldValues(where, vision);
+  }
+  const after = renderFold(values);
+  const next = rewrittenBody(body, after, visions);
+  if (next.trim() === body.trim()) return { ...named, action: 'unchanged' };
+  const before = markerBlocks(body, visions).map((block) => body.slice(block.start, block.end)).join('\n\n');
+  return { ...named, action: 'rewrite', before, after, body: next };
+}
+
+/** The numbers `--apply` names, `12,15` or `#12,#15`: null for every changed body. */
+function approved(value) {
+  if (value === true || value === undefined) return null;
+  const numbers = String(value).split(/[,\s]+/).filter(Boolean).map((part) => part.replace(/^#/, ''));
+  if (!numbers.length || numbers.some((part) => !/^\d+$/.test(part))) throw new Stop(`--apply takes pull request and issue numbers, as 12,15; got "${value}"`);
+  return new Set(numbers.map(Number));
+}
+
+/** A block of text indented under an item's line. */
+function indented(label, text) {
+  return [`  ${label}:`, ...String(text).split(/\r?\n/).map((line) => `    ${line}`)];
+}
+
+/**
+ * `aep bodies [--apply [<n>,...]] [--json]` moves the AEP section of each open
+ * pull request's and issue's body to the 5.4 fold. Only bodies AEP wrote are
+ * touched, and in them only the AEP section: the old marker goes, the fold
+ * `aep fold` writes ends the body, and every other byte stays. A dry run shows
+ * each one's before and after; `--apply` writes them all, or only the numbers
+ * it lists. Run again, it finds nothing to change.
+ */
+function bodies(root, args) {
+  const where = locate(root);
+  const { tracker } = readSettings(root);
+  const byHand = `end each open body with the fold by hand: aep fold <effort> --body <file>, or --vision <slug> for a vision's issue`;
+  if (tracker !== 'github') {
+    throw new Stop(`aep bodies reads GitHub alone, and the tracker is ${tracker}. ${tracker === 'none' ? 'With tracker: none AEP wrote no bodies, so any written by hand move over by hand' : 'Move the open merge requests and issues over by hand'}: ${byHand}`);
+  }
+  const apply = args.flags.apply !== undefined;
+  const only = approved(args.flags.apply);
+  const listed = [];
+  for (const [kind, fields] of [['pr', 'number,body,headRefName,title'], ['issue', 'number,body,title']]) {
+    const list = forge(where.repo, [kind, 'list', '--state', 'open', '--limit', '1000', '--json', fields]);
+    if (list.missing) throw new Stop(`gh is not installed, so the open bodies cannot be read: install gh, or ${byHand}`);
+    if (!list.ok) throw new Stop(`gh ${kind} list failed: ${lastLines(list.stderr || list.stdout || list.error)}`);
+    const items = parseJson(list.stdout);
+    if (!Array.isArray(items)) throw new Stop(`gh ${kind} list did not answer with a list: ${lastLines(list.stdout)}`);
+    listed.push(...items.map((item) => [kind, item]));
+  }
+  const index = effortIndex(where);
+  const visions = visionSlugs(where);
+  const items = listed.map(([kind, item]) => bodyPlan(where, index, visions, kind, item));
+  const unknown = only ? [...only].filter((number) => !items.some((item) => item.number === number && item.action === 'rewrite')) : [];
+  if (unknown.length) throw new Stop(`--apply names ${unknown.map((number) => `#${number}`).join(', ')}, which aep bodies would not rewrite; nothing was written. Run it without --apply to see the list`, { unknown });
+  for (const item of items) {
+    if (!apply || item.action !== 'rewrite') continue;
+    if (only && !only.has(item.number)) {
+      item.action = 'unlisted';
+      continue;
+    }
+    const edit = forge(where.repo, [item.kind, 'edit', String(item.number), '--body-file', '-'], { input: item.body });
+    if (edit.ok) item.action = 'rewrote';
+    else Object.assign(item, { action: 'failed', reason: `gh ${item.kind} edit failed: ${lastLines(edit.stderr || edit.stdout || edit.error)}` });
+  }
+  const said = { rewrite: 'would rewrite', rewrote: 'rewrote', unlisted: 'would rewrite, not in --apply', unchanged: 'unchanged', skipped: 'skipped', failed: 'failed' };
+  const lines = items.flatMap((item) => [
+    `#${item.number} ${item.kind}${item.name ? ` ${item.name}` : ''}: ${said[item.action]}${item.reason ? ` (${item.reason})` : ''}`,
+    ...(item.action === 'rewrite' ? [...indented('before', item.before), ...indented('after', item.after)] : []),
+  ]);
+  const count = (action) => items.filter((item) => item.action === action).length;
+  const failed = count('failed');
+  const summary = apply
+    ? `rewrote ${count('rewrote')}, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('unlisted') ? `, ${count('unlisted')} not in --apply` : ''}${failed ? `, ${failed} failed` : ''}`
+    : `dry run: ${count('rewrite')} would be rewritten, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('rewrite') ? '; aep bodies --apply writes them, --apply <n>,... only those' : ''}`;
+  return {
+    items: args.flags.json === true ? items : items.map(({ body: _body, ...rest }) => rest),
+    text: `${[...lines, summary].join('\n')}\n`,
+    ...(failed ? { stop: `${failed} body edit(s) failed; fix what gh names, then run aep bodies --apply again` } : {}),
+    summary,
+  };
+}
+
+/**
+ * `aep word <term> <meaning>` appends a term the human may want to keep to
+ * their private list, `~/.aep/words.md`: one line a term, with the date, the
+ * project and `--source`. Learning is on the side: nothing reads the file, a
+ * term already there is left, and nothing here ever fails the caller.
+ */
+function word(argv) {
+  const done = (summary, extra = {}) => ({ code: 0, output: { ...extra, summary } });
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    return done(`nothing recorded: ${error.message}`);
+  }
+  const [term, ...rest] = args.positional;
+  const meaning = rest.join(' ').trim();
+  if (!term || !meaning) return done('nothing recorded: usage: aep word <term> <meaning> [--source <link>] [--project <name>]');
+  const clean = (value) => String(value).replace(/\s+/g, ' ').replace(/\u00b7/g, '-').trim();
+  const file = path.join(aepHome(), 'words.md');
+  try {
+    let project = typeof args.flags.project === 'string' ? args.flags.project : null;
+    if (!project) {
+      const common = git(process.cwd(), ['rev-parse', '--path-format=absolute', '--git-common-dir'], { allowFail: true });
+      project = common ? path.basename(path.dirname(common)) : path.basename(process.cwd());
+    }
+    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    const key = clean(term).toLowerCase();
+    const known = text.split(/\r?\n/).some((line) => (/^- [^\u00b7]*\u00b7 ([^\u00b7]+?) \u00b7/.exec(line)?.[1] ?? '').toLowerCase() === key);
+    if (known) return done(`${clean(term)} is already in ${file}`, { file });
+    const head = text ? '' : '# Words\n\nTerms met along the way, one a line: date \u00b7 term \u00b7 meaning \u00b7 project \u00b7 source. Private to you: nothing in AEP reads this file.\n\n';
+    const source = typeof args.flags.source === 'string' ? clean(args.flags.source) : 'none';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, `${head}${text && !text.endsWith('\n') ? '\n' : ''}- ${new Date().toISOString().slice(0, 10)} \u00b7 ${clean(term)} \u00b7 ${clean(meaning)} \u00b7 ${clean(project)} \u00b7 ${source}\n`, 'utf8');
+    return done(`added ${clean(term)} to ${file}`, { file });
+  } catch (error) {
+    return done(`nothing recorded: ${error.message}`);
+  }
+}
+
 const COMMANDS = {
   status,
+  route,
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
   builder,
   check,
+  fold,
+  bodies,
 };
 
 /**
@@ -2461,8 +3029,10 @@ export async function run(argv, { cwdRoot = null } = {}) {
     return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
   }
   if (command === 'usage') return usage(rest);
+  if (command === 'word') return word(rest);
+  if (command === 'board') return boardCommand(rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   try {
     const args = parseArgs(rest);
@@ -2477,6 +3047,24 @@ export async function run(argv, { cwdRoot = null } = {}) {
     }
     throw error;
   }
+}
+
+/**
+ * `board` is `board.mjs`'s, imported only when asked for, like `usage`. Its
+ * `run(root, args)` returns `{ code, output }`.
+ */
+async function boardCommand(argv, cwdRoot) {
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    if (error instanceof Stop) return { code: 1, output: { stop: error.message, summary: `stopped: ${error.message}` } };
+    throw error;
+  }
+  const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
+  if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
+  const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'board.mjs')).href);
+  return build(root, args);
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -2495,6 +3083,19 @@ const USAGE = [
   '                                                        merged under a grant, tidied: one step per run',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
+  '  board [--out <dir>]                                   write the progress board, a page: the map,',
+  '                                                        milestones, efforts in flight, merges, what waits',
+  '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
+  '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
+  '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your profile\'s roster:',
+  '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
+  '        [--escalate <why>] [--avoid <model>]            model this machine reaches; --when fires a rare',
+  '        [--reach <providers>] [--log]                   model, --escalate goes a tier up; --log keeps it',
+  '  word <term> <meaning> [--source <link>]              add a term to your private ~/.aep/words.md;',
+  '       [--project <name>]                               nothing reads it, and it never fails',
+  '  bodies [--apply [<n>,...]] [--json]                   move the AEP section of open pull requests\' and',
+  '                                                        issues\' bodies to the 5.4 fold; a dry run unless',
+  '                                                        --apply, which may list the numbers to write',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',
@@ -2507,7 +3108,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || ((argv[0] === 'status' || argv[0] === 'check') && !argv.includes('--json') && text);
+      || (['status', 'check', 'bodies'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

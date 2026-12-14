@@ -29,6 +29,17 @@ import {
   RETIRED_PER_CLONE_DIRS,
   SPEC_STATUSES,
   MERGE_MODES,
+  EFFORT_LEVELS,
+  EFFORT_CAPS,
+  MODEL_TIERS,
+  isModelTier,
+  isRole,
+  roleMinimum,
+  tierRank,
+  PRODUCT_MODES,
+  heartbeatMinutes,
+  parseStage,
+  STAGES,
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
@@ -156,6 +167,47 @@ function checkArtifact(root, file, out) {
   }
   if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
+  }
+  // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
+  // nothing else, so a typo never reads as a level a tool might take.
+  if (isSpec && fields.effort !== undefined && !EFFORT_CAPS.includes(fields.effort)) {
+    out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_CAPS.join(', ')}`);
+  }
+  // A spec names a model tier, never a model, so a profile's map can move
+  // every effort to a new model at once.
+  if ((isSpec || isVision) && fields.model !== undefined && !isModelTier(fields.model)) {
+    out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; the profile maps tiers to models`);
+  } else if ((isSpec || isVision) && fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) {
+    // A model choice must never be what fails: whatever designs, builds,
+    // debugs, reviews or judges runs on strong or above. Mechanical work takes
+    // fast from its role's blueprint (role: mechanical), so no spec says it.
+    out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work a check verifies, which take it from their role (role: mechanical)`);
+  }
+  if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
+    out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);
+  }
+  // A spec's build: is raised only when the spec itself changes mid-effort,
+  // which buys a fresh pair of review rounds.
+  if (isSpec && fields.build !== undefined && !(Number.isInteger(Number(fields.build)) && Number(fields.build) >= 1)) {
+    out.fail(rel, `build is "${fields.build}": a whole number from 1, raised only when the spec changes mid-effort`);
+  }
+  // The project's agent settings: a cap that can only lower, and a default tier.
+  if (rel === 'rules/agents.md') {
+    if (fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+    if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
+    else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work`);
+  }
+  if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
+    out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);
+  }
+  if (isVision && fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) {
+    out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+  }
+  if (isVision && fields.heartbeat !== undefined && heartbeatMinutes(fields.heartbeat) === null) {
+    out.fail(rel, `heartbeat is "${fields.heartbeat}": a number of minutes or hours, at least 10m (30m, 1h), or off`);
+  }
+  if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
+    out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);
   }
 
   // A closed effort is settled history: its links describe the release it was

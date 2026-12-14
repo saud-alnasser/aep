@@ -37,7 +37,7 @@ function frontmatterField(file, field) {
   } catch {
     return null;
   }
-  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!block) return null;
   const line = new RegExp(`^${field}:[ \\t]*(\\S+)[ \\t]*$`, 'm').exec(block[1]);
   return line ? line[1] : null;

@@ -29,9 +29,14 @@ only the human can settle under # Needs you."
 after it as both the completion condition and the first instruction, refuses
 more than 4,000 characters, and keeps the session working until a separate
 model judges the condition met. So the prompt stays this short: the brief
-lives in the draft spec and the vision file. Check
+lives in the draft spec and the vision file. Pass `--effort <level>`, the
+spec's `effort:`, or the cap where the spec is above it, and `--model` with
+the profile's model for its tier (`[[skills/effort/levels]]`). Check
 `claude --help` on this machine for the flags that set the permission mode and
-output format, and pass the human's current mode, never a broader one. Write
+output format, and pass the human's current mode, never a broader one. When a
+usage limit or a restart stops the sessions, the heartbeat
+(`[[skills/vision/running]]`) carries them on: arm it in the vision session
+with `/loop <heartbeat> /aep:vision <slug>: heartbeat`. Write
 the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
 surface, because the tidy after a merge removes the surface.
 

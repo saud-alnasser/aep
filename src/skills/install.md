@@ -43,7 +43,18 @@ index. Then:
 2. Fill `contexts/repository.md`: what this repository is, its areas, where to
    start reading. Facts only.
 3. Write `AGENTS.md`'s first line: what this repository is.
-4. Offer the runtime adapters the repository needs (`--update --adapters
+4. Draft `.aep/product.md` from `[[templates/product.template]]`: the stable
+   core of the product, about a page, from the README, any visions and any
+   design document. Distill a design document's core and link it for the
+   detail; do not copy it. Show the draft to the human and write it only on
+   their yes; on a no, write nothing.
+5. Where the install printed that the profile has no model roster (a first
+   run on this machine), propose one as `[[skills/learn/models]]` says: the
+   runtimes and models this person has, which are reachable now, each model's
+   tiers, roles, levels, triggers and what it is good for (sources named), the
+   floor and the cap. Write it to
+   `~/.aep/profile.md` only once they confirm or edit it.
+6. Offer the runtime adapters the repository needs (`--update --adapters
    claude`, `opencode`, or `agents`), saying what each writes; files outside
    `.aep/` are the repository's, so ask. Offer none for a runtime whose plugin
    already carries the skills.

@@ -22,12 +22,15 @@ After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
+  modelSelection:    { instanceId, model: <tier's model>, options: { effort: <level> } }
   message:           <the launch prompt below>
   delegatedFrom:     { environmentId, threadId, title: "Vision <vision>" }
 ```
 
-Pass `branch`, or T3's pull request features stay off for that thread. Launch
-every ready effort in the same turn.
+Pass `branch`, or T3's pull request features stay off for that thread.
+`<level>` is the spec's `effort:`, or the cap where the spec is above it, and
+`<tier's model>` the profile's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
+turn.
 
 ### The launch prompt
 
@@ -53,9 +56,8 @@ pull request, and # Needs you, once `aep land` has closed the effort, and again
 once it merged; your last action, whatever the outcome, is this report.
 ```
 
-Claude Code takes all that follows `/goal` as the condition and the first
-instruction, and refuses more than 4,000 characters, so the brief lives in the
-draft spec and the vision file. For other providers, drop the word `/goal`.
+`/goal` takes at most 4,000 characters, so the brief lives in the draft spec
+and the vision file. For other providers, drop the word `/goal`.
 
 ## Who owns a pull request
 
@@ -69,10 +71,9 @@ Right after launching, `t3_thread_wait` once on every new thread, in parallel.
 One idle at once may have failed to start: read it, and relaunch only on an
 error. Do what any `next` says, then end your turn and do not wait again;
 calling again without `next` is polling. Tell the human each effort wakes this
-thread, and `/aep:vision <slug>` picks the vision up if a thread dies first.
+thread.
 
-A message from an effort, a wake from T3, or a resume after a usage limit
-starts your next turn. Begin every turn by reconciling, not from the message:
+A message from an effort, a heartbeat, or a resume starts your next turn. Begin every turn by reconciling, not from the message:
 `aep status`, the efforts' pull requests (`gh pr list`), and each effort
 thread's status (`t3_thread_list`). Wakes get lost; the state does not. Ask a
 thread that failed or stopped mid-run to carry on. Read each new report
@@ -82,11 +83,14 @@ Answer a thread with `t3_thread_send`, ending with the report-back
 paragraph again; where its worktree is gone, `aep open <effort>` from the main
 checkout first. Name a thread to the human by its `link`.
 
+Arm the heartbeat (`[[skills/vision/running]]`) with `schedule_task`:
+`schedule: { type: "interval", everyMs: <heartbeat in ms> }`,
+`bindToCurrentThread: true`, prompt `/aep:vision <slug>: heartbeat`. Pause it
+with `enabled: false` when no effort runs.
+
 ## Continuing an effort elsewhere
 
-An effort is its branch and spec; commit first, and any runtime continues it.
-In T3, launch it as above; elsewhere, `aep open <effort>` re-enters the same
-worktree.
+Commit, then `aep open <effort>` re-enters it anywhere.
 
 ## Things that bite
 

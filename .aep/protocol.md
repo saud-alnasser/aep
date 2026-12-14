@@ -1,5 +1,5 @@
 ---
-version: 5.3.0
+version: 5.4.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -53,15 +53,21 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
 | what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
+| the cap on reasoning effort, the model roster | each agent's level, tier and role, within the cap |
 
-Ask about the left column up front and only then. Decide the right column
+Ask about the left column up front, and after that only when rule 6 stops you. Decide the right column
 yourself, and record significant choices with one line of why.
+
+No agent runs above the effort cap or raises it: efforts are capped at high
+unless the human's profile says otherwise; a project or a vision may only lower
+it. Work that needs more runs at the cap and asks the human to raise it; it
+never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ## The loop
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> one review -> close
+/aep:effort  spec -> build -> verify -> review (twice if fixed) -> close
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull
@@ -74,7 +80,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 .aep/
   protocol.md  skills/  agents/  templates/  scripts/   AEP's, replaced by upgrades
   rules/  contexts/  references/  visions/  efforts/        the repository's
-  friction.md                                             the repository's
+  friction.md  product.md  board.mjs                      the repository's
   index.md                                                derived; regenerate, never edit
   scratch/  worktrees/                                    per clone, gitignored
 ~/.aep/  profile.md  references/                          the human's, shared by every project
@@ -87,7 +93,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 | references | how a tool is used here, pinned to the version it was verified on |
 | visions | a vision, its done-checks, and its map of efforts |
 | efforts | one change: `spec.md`, and `notes/` or `evidence/` when they earn it |
-| profile | the human's standing preferences; read it at session start |
+| product | optional: what the product is for its whole life, above the visions; read it when it exists |
 
 New files copy their shape from `templates/`. Every Markdown file carries
 `use-when:`, the moment it applies.
@@ -96,8 +102,7 @@ New files copy their shape from `templates/`. Every Markdown file carries
 
 Load by applicability, never by existence. Read `index.md`, then the rules,
 contexts and references whose `use-when` matches the work, then the source.
-When you had to look something up about a tool, write it down once with
-`[[skills/learn]]` so nobody looks again. A link that does not resolve is
+A link that does not resolve is
 repaired or reported, never invented.
 
 ## The command line
@@ -117,13 +122,15 @@ the rest, and where AEP may be named.
 
 ## Ownership
 
-AEP's files are installed verbatim and replaced by upgrades: `protocol.md`,
-`skills/`, `agents/`, `templates/`, `scripts/`. Everything else under `.aep/` is
-the repository's and an upgrade never touches it. A local variation is a rule,
-not an edit to AEP's files.
+AEP's files, the tree's first line, are installed verbatim and replaced by
+upgrades; an upgrade never touches the rest. A local variation is a rule, not
+an edit to AEP's files.
 
 ## Memory
 
-Durable knowledge lives in files: the source, rules, contexts, references,
-visions and effort specs, and the profile. Do not write runtime memory files; put
-the fact where the next agent will find it.
+Durable knowledge lives in files, never in a runtime's own memory: what you
+had to look up, write down once with `[[skills/learn]]`. The project's own
+instructions (its `AGENTS.md`, `rules/`) outrank the human's profile and any
+global instructions file; the profile fills what they leave open. The cap runs
+the other way: only the profile raises it. `[[skills/learn/home]]` says what
+`~/.aep/` holds.

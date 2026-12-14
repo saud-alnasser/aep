@@ -8,12 +8,16 @@
 // `--root` takes an installed `.aep/` or the distribution's `src/`, which share
 // a layout. Exit 1 on a failure; warnings never fail.
 //
-// Reads files and nothing else: no git, no network.
+// Reads files, and runs git for one thing: the fingerprint of the files the
+// drive page covers, to tell whether they changed since it was verified. No
+// network.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { isRepositoryNote, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -37,8 +41,8 @@ const AGENT_FACING = ['skills', 'agents', 'templates'];
 /**
  * Emphatic absolutes. A current model over-applies a shouted rule, and a
  * posture of "you do not decide" is the one AEP 5 replaces, so shipped text
- * states rules plainly with a reason instead. Read outside fences, where text
- * is shown rather than said.
+ * states rules plainly with a reason instead. Read outside fences and inline
+ * code, where text is shown rather than said: `> [!WARNING]` is Markdown.
  */
 export const EMPHATIC = [
   { name: 'all-caps absolute', pattern: /\b(?:MUST|NEVER|CRITICAL|IMPORTANT)\b/ },
@@ -99,24 +103,77 @@ export function checkBudgets(root) {
   return { files, over: files.filter((entry) => entry.over) };
 }
 
-/** Lines of agent-facing text matching any of `rules`, outside fences. */
-function scan(root, rules) {
+/**
+ * Lines of agent-facing text matching any of `rules`, outside fences, and with
+ * `code: false` outside inline code spans too.
+ */
+function scan(root, rules, { code = true } = {}) {
   const hits = [];
   for (const rel of agentFacing(root)) {
     const text = outsideFences(fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8'));
     text.split(/\r?\n/).forEach((content, index) => {
-      for (const { name, pattern } of rules) if (pattern.test(content)) hits.push({ file: rel, line: content.trim().slice(0, 80), wording: name, at: index + 1 });
+      const said = code ? content : outsideCode(content);
+      for (const { name, pattern } of rules) if (pattern.test(said)) hits.push({ file: rel, line: content.trim().slice(0, 80), wording: name, at: index + 1 });
     });
   }
   return hits;
 }
 
 export function checkEmphatic(root) {
-  return scan(root, EMPHATIC);
+  return scan(root, EMPHATIC, { code: false });
 }
 
 export function checkOutsideWrites(root) {
   return scan(root, OUTSIDE_WRITES);
+}
+
+/**
+ * The pages allowed to name one runtime's tools. Every other skill, agent,
+ * template and the protocol says what to do in words any runtime can follow,
+ * so AEP runs the same under any provider or app; a runtime's tools, and what
+ * to do where one is missing, live here.
+ */
+export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md'];
+
+/** Tool names only one runtime has: its MCP tools, its harness's own, and their raw prefix. */
+export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
+
+/** Lines outside the runtime pages that name a runtime-only tool, fences and code spans included. */
+export function checkRuntimeNeutral(root) {
+  const hits = [];
+  for (const rel of agentFacing(root)) {
+    if (RUNTIME_PAGES.includes(rel)) continue;
+    fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8').split(/\r?\n/).forEach((content, index) => {
+      const match = RUNTIME_TOOLS.exec(content);
+      if (match) hits.push({ file: rel, at: index + 1, tool: match[0], line: content.trim().slice(0, 80) });
+    });
+  }
+  return hits;
+}
+
+/**
+ * Where a shared file names a model from this person's roster. The
+ * repository speaks in roles, tiers and levels so that each person's profile
+ * maps them to their own models; a model's id in a vision, spec, rule, context
+ * or the product page pins everyone to one person's choice. Read from the
+ * local profile, so a machine without a roster finds nothing.
+ */
+export function checkModelNames(root, { home } = {}) {
+  const ids = modelRoster(home ? { home } : {}).entries.map((entry) => entry.id).filter((id) => id.length >= 4);
+  if (!ids.length) return [];
+  const escaped = ids.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(?<![\\w.-])(?:${escaped.join('|')})(?![\\w-])`, 'i');
+  const hits = [];
+  const shared = ['visions', 'efforts', 'rules', 'contexts'];
+  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md')]
+    .filter((file) => file.endsWith('.md') && fs.existsSync(file));
+  for (const file of files) {
+    fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
+      const match = pattern.exec(line);
+      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your profile; shared files speak in roles, tiers and levels, which each person's profile maps to their own models`);
+    });
+  }
+  return hits;
 }
 
 // --- reference drift -------------------------------------------------------------
@@ -324,6 +381,103 @@ export function checkDriveLetters(root) {
   return hits;
 }
 
+// --- the drive page ------------------------------------------------------------------
+
+/** The page that tells agents how to drive the real app: a note beside the effort skill. */
+export const DRIVE_PAGE = 'skills/effort/drive.md';
+
+/** The globs a drive page's `paths:` names, as written, without a leading `./`. */
+export function drivePaths(fields) {
+  return [].concat(fields?.paths ?? []).map((entry) => String(entry).trim().replace(/^\.\//, '')).filter(Boolean);
+}
+
+/**
+ * The git command whose output a fingerprint is taken over, run at the
+ * repository root. The drive page itself is left out, so setting its
+ * `verified:` never changes what it fingerprints.
+ */
+export function fingerprintCommand(paths, page = null) {
+  return ['-c', 'core.quotePath=true', 'ls-files', '-s', '--', ...paths.map((glob) => `:(glob)${glob}`), ...(page ? [`:(exclude,literal)${page}`] : [])];
+}
+
+/**
+ * The fingerprint of the files a drive page covers: the first 12 hex
+ * characters of sha256 over `git ls-files -s` for its paths, line endings as
+ * LF. That output is each file's mode, blob and path, so it changes when a
+ * covered file does and survives a squash merge, which keeps the blobs: the
+ * value is the same in every clone, unlike the commit the page was driven on.
+ * Returns `{ fingerprint, files }`, `files` the number of files covered.
+ */
+export function driveFingerprint(lsFiles) {
+  const text = String(lsFiles ?? '').replace(/\r\n/g, '\n');
+  return {
+    fingerprint: crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12),
+    files: text.split('\n').filter((line) => line.trim() !== '').length,
+  };
+}
+
+/**
+ * Whether the drive page has gone stale, as a warning without the file, or
+ * null. `fields` is its frontmatter: `paths:`, the globs it covers relative to
+ * the repository root, and `verified:`, the fingerprint of those files when
+ * it was last driven end to end. `run(args)` runs git at the repository root
+ * and returns its output, or null where it fails, so a root where git cannot
+ * run (no git, no repository) is skipped without a word. Each warning carries
+ * the value to set.
+ */
+export function driveDrift(fields, run, page = null) {
+  const paths = drivePaths(fields);
+  if (paths.length === 0) return 'names no paths:, so check cannot tell when what it drives has changed. List the globs it covers';
+  const listed = run(fingerprintCommand(paths, page));
+  if (listed === false) return `paths: covers more files than check can fingerprint (${paths.join(', ')}). Narrow the globs to what the page drives`;
+  if (listed === null || listed === undefined) return null;
+  const { fingerprint, files } = driveFingerprint(listed);
+  if (files === 0) return `paths: matches no file in this repository (${paths.join(', ')}). The globs are relative to the repository root; fix them`;
+  const verified = typeof fields?.verified === 'string' ? fields.verified.trim().toLowerCase() : '';
+  if (!verified) return `never verified end to end: drive it once, then set verified: ${fingerprint}`;
+  if (verified === fingerprint) return null;
+  return `files it covers changed since it was verified (it covers ${files}): drive them again, fix the page, then set verified: ${fingerprint}`;
+}
+
+/**
+ * Warnings for a drive page gone stale: never verified, the files it covers
+ * changed since, or paths that cover nothing. Git runs at the repository
+ * root, the parent of `.aep/`; where it cannot run there, nothing is said.
+ */
+export function checkDrive(root) {
+  const file = path.join(root, ...DRIVE_PAGE.split('/'));
+  if (!fs.existsSync(file)) return [];
+  const repository = path.dirname(root);
+  const run = (args) => {
+    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+    if (result.error?.code === 'ENOBUFS') return false;
+    return result.error || result.status !== 0 ? null : result.stdout;
+  };
+  const page = path.relative(repository, file).split(path.sep).join('/');
+  const warning = driveDrift(readArtifact(file).fields, run, page);
+  return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
+}
+
+/** The templates whose body ends with the closed `AEP` fold. */
+export const FOLDED_TEMPLATES = ['templates/pull-request.template.md', 'templates/issue.template.md'];
+
+/**
+ * A template for a pull request or issue body whose example body, its first
+ * fenced `markdown` block, does not end with the closed `AEP` fold in the
+ * recorded layout. Its values are placeholders, so only the layout is read.
+ */
+export function checkFolds(root) {
+  const hits = [];
+  for (const rel of FOLDED_TEMPLATES) {
+    const file = path.join(root, ...rel.split('/'));
+    if (!fs.existsSync(file)) continue;
+    const body = /^(`{3,})markdown\r?\n([\s\S]*?)^\1[ \t]*$/m.exec(fs.readFileSync(file, 'utf8'))?.[2];
+    const { problems } = parseFold(body, { values: false });
+    if (problems.length) hits.push(`${rel}: its body's AEP fold is not the recorded layout: ${problems.join('; ')}`);
+  }
+  return hits;
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -333,16 +487,24 @@ export function runChecks(root) {
   const outside = checkOutsideWrites(root);
   const drive = checkDriveLetters(root);
   const drift = checkReferences(root);
+  const drivePage = checkDrive(root);
+  const modelNames = checkModelNames(root);
+  const folds = checkFolds(root);
+  const neutral = checkRuntimeNeutral(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
     ...emphatic.map((hit) => `${hit.file}:${hit.at}: ${hit.wording}: ${hit.line}`),
     ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
+    ...folds,
+    ...neutral.map((hit) => `${hit.file}:${hit.at}: names ${hit.tool}, which only one runtime has; say it in words any runtime can follow, and put the tool in ${RUNTIME_PAGES[0]}: ${hit.line}`),
   ];
   const warnings = [
     ...validation.warnings,
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
+    ...drivePage,
+    ...modelNames,
   ];
   return {
     ok: failures.length === 0,

@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -820,8 +820,35 @@ function main() {
       wrapped(notice.check, '   ');
     }
   }
+  // A global instructions file that kept AEP's cross-project rules before 5.4
+  // now repeats what AEP carries: each part is named, for the human to delete.
+  if (update) {
+    for (const global of carriedGlobals()) {
+      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; you can delete these parts:\n`);
+      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
+    }
+  }
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
+  // The ceiling on reasoning effort is said at install and every upgrade, so
+  // the human knows where it is and how to move it.
+  const cap = effortCap({ project: projectAgents(aep) });
+  process.stdout.write(`\n${effortCapNotice(cap)}\n`);
+  for (const problem of cap.problems) process.stdout.write(`warning: ${problem}\n`);
+  // The model roster is the person's, one per machine: until there is one, say
+  // so, and the install or manage skill proposes it for the human to confirm.
+  const roster = modelRoster();
+  if (!roster.entries.length) {
+    process.stdout.write(`\nno model roster in ${roster.profile}: propose one from the runtimes and models this person can reach (skills/learn/models), with a floor and the cap, and write it only once the human confirms it. Until then each agent runs on its runtime's own model\n`);
+  }
+  for (const problem of roster.problems) process.stdout.write(`warning: ${problem}\n`);
+  // The product page is drafted by the agent for the human to confirm, never
+  // written here: only a person can say what the product is.
+  // Asked once: at a fresh install, or the upgrade that crosses into 5.4.
+  const crossing = !update || !declared || precedes(declared, '5.4.0');
+  if (crossing && !fs.existsSync(path.join(aep, 'product.md'))) {
+    process.stdout.write('\nno .aep/product.md: draft one from templates/product.template.md, from the README, the visions and any design document (its stable core in about a page, the rest linked, never copied), and write it only once the human confirms it\n');
+  }
   if (!dryRun) {
     writeIndex(aep);
     process.stdout.write('\nwrote .aep/index.md\n');

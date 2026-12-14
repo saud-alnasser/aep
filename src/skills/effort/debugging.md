@@ -36,7 +36,20 @@ before testing any. Test the most likely first, one variable at a time. Prefer a
 debugger to scattered logs; tag every temporary probe with a unique marker so
 you can remove them all.
 
+When two fixes have failed, stop and attack the premise they shared
+(`[[skills/effort/verify]]`) before a third.
+
 ## 4. Fix
+
+Fix the fault, not the place it surfaced: follow the symptom back to the
+earliest point where the system went wrong, and repair it there. Then ask
+whether the state that set it off is valid. A valid state is handled where the
+failure happened. An invalid one must not be papered over, since a guard only
+masks the defect: trace what created that state instead. A guard, retry,
+swallowed error or clamped value is a fix only for a legitimate state. Fix
+every place with the same fault, and where finding the cause was hard, propose
+a cheap check, always running, that would have caught it sooner. Adapted from pstack's `principle-fix-root-causes` by Lauren Tan (MIT
+licence), https://github.com/cursor/plugins/tree/main/pstack.
 
 Write the regression test first where a seam exists, then fix, then re-run the
 original, unminimised scenario. Remove every probe (search the marker) and any

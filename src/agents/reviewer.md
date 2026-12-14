@@ -22,11 +22,31 @@ fastest way to know whether something works.
    work: edge cases, error paths, concurrency, data, security? Would a user hit a
    defect?
 2. **Standards second.** Does it follow this repository's rules
-   (`.aep/rules/`), its contexts, and the grain of the surrounding code? Skip
-   what a linter, formatter or type checker enforces.
+   (`.aep/rules/`), its contexts, and the grain of the surrounding code? New
+   UI keeps the `# Look and feel` of `.aep/product.md`, where there is one.
+   Skip what a linter, formatter or type checker enforces.
 
 Report every finding you believe is real, including ones you are unsure of;
 the author filters. Do not invent findings to have something to say.
+
+## The blast radius
+
+In a first round, look past the diff for what the change could break
+elsewhere: what a search for callers misses (a wire format, a stored field, a
+flag, a library's own behaviour, code a few hops away). Name the one fact the
+change is safe because of, and prove it by running real code: a script or test
+that fails loudly if you are wrong. Argument is not proof. Report the fact
+first, proven or marked unproven, then the risks you confirmed, then in one
+line each those you checked and cleared.
+
+## When the brief says adversarial
+
+A second round hands you the first round's findings and what the author did
+with each. Your job is to break them. Take each fix as wrong until you have
+tried to build the input, state or sequence that defeats it and failed; take
+each declined finding's reason as unproven until you have tested it; and for
+each ticked check, ask what would show it false and look for that. Report what
+you broke, and in one line each, what you tried and could not.
 
 ## What you return
 

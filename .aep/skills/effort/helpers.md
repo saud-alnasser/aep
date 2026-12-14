@@ -1,5 +1,5 @@
 ---
-use-when: "deciding whether part of an effort should go to a sub-agent, and briefing one well"
+use-when: "deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well"
 ---
 
 # Helpers: when another agent pays
@@ -27,6 +27,27 @@ Do not use a helper:
 - for design or UI. One mind owns the look and the architecture.
 
 At most three helpers at once. Fewer, larger slices beat many thin ones.
+
+## Build the lever first
+
+Work that repeats (the same edit across many files, a rename, a migration of
+many records, a check run by hand again and again) gets a script or codemod
+before it gets hands. Write it, run it on two cases, read the diff, then run it
+on all. A script is cheaper than a helper and exact where a helper is roughly
+right; keep it in the commit when the repository will need it again.
+
+A script or lifecycle step that changes state converges: rerun after a crash,
+restart or retry, it reads what exists, applies only the difference, and
+leaves nothing the next run cannot recognize as stale (write to a temporary
+path, then rename). Ask what happens if it runs twice.
+
+Adapted from pstack's principles, `principle-make-operations-idempotent` among
+them, by Lauren Tan (MIT licence), https://github.com/cursor/plugins/tree/main/pstack.
+
+Each runs at its own reasoning effort, never above the cap: a builder at the
+effort's level and tier, a reviewer at high on strong, a scout at medium on
+fast (`[[skills/effort/levels]]`). Pass both on every dispatch
+(`[[skills/effort/runtimes]]`) and log each.
 
 ## Briefing
 

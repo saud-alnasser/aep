@@ -34,7 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readArtifact, resolveAepRoot, STATUS_LADDER } from './contract.mjs';
+import { parseFold, readArtifact, resolveAepRoot, STATUS_LADDER } from './contract.mjs';
 
 /**
  * The `status:` value carried by a label, whatever decorates it.
@@ -169,15 +169,30 @@ export function parseObservation(raw) {
 }
 
 /**
- * The effort a pull request's hidden block names on its `effort:` line, or null.
+ * The effort a pull request's `AEP` fold names on its `effort:` line, or null.
  *
- * Only the block is read: an HTML comment, or the folded `AEP` block 5.0 wrote.
+ * Only the block is read: the `AEP` fold of layout 1 that ends the body, which
+ * scripts write; else the folded `AEP` block 5.0 wrote, or the bare HTML comment
+ * of 5.1 to 5.3.
  * The same words in the human part are prose a person wrote, and a pull request
  * that quotes another effort's path there must not be tied to it. Code a person
  * quotes is set aside first, and the last block wins: the template puts the
  * real one at the bottom, below anything the human part quotes.
  */
 export function effortOfBody(body) {
+  const { fold } = parseFold(body);
+  if (fold) return fold.effort === 'none' ? null : fold.effort;
+  // A layout-1 fold that is no longer last (a footer appended after it) or
+  // not whole still names its effort: the last such fold's effort: line. Only
+  // a fold outside code counts: a person quoting the layout in a fence of
+  // their own is set aside, its blanked lines keeping the offsets.
+  const outside = String(body ?? '').replace(/^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^\1[^\n]*$/gm, (match, _fence, lang) => (/^aep\s*$/.test(lang) ? match : match.replace(/[^\r\n]/g, ' ')));
+  const folds1 = [...outside.matchAll(/<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/g)];
+  for (const found of folds1.reverse()) {
+    const block = /^```aep[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/m.exec(found[1]);
+    const line = block && /^fold: \d+[ \t]*$/m.test(block[1]) ? /^effort: ([A-Za-z0-9][\w.-]*)[ \t]*$/m.exec(block[1]) : null;
+    if (line) return line[1] === 'none' ? null : line[1];
+  }
   const text = String(body ?? '')
     .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '')
     .replace(/`[^`\n]*`/g, '');
@@ -234,7 +249,7 @@ export function reconcile(efforts, observation) {
 
   for (const { effort, status } of efforts) {
     const number = effortNumber(effort);
-    // The hidden block names its effort; a pull request with no block falls back
+    // The fold names its effort; a pull request with no block falls back
     // to the issue it closes, which is how every pull request before 4.15 links.
     const byBlock = changeRequests.find((object) => object.effort === effort);
     const changeRequest = byBlock

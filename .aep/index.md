@@ -11,28 +11,40 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/conflicts]]: a rebase, merge, or cherry-pick on an effort branch stops on conflicts
   - [[skills/effort/debugging]]: a bug's cause is not obvious, a failure is intermittent, or something got slower and nobody knows why
   - [[skills/effort/domain]]: the words the problem is described in are doing damage: one word meaning several things, several words for one thing, or a term nobody can define
-  - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent, and briefing one well
+  - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
-  - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it
+  - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
+  - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it, or a novel UI or architecture needs its alternatives compared
+  - [[skills/effort/runtimes]]: setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in
+  - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, before its outcome and checks are written
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
   - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
+  - [[skills/effort/verify]]: verifying an effort's checks: driving the real app for evidence, measuring something, or a check that keeps failing after fixes
 - [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
+  - [[skills/learn/home]]: reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the model roster and floor, the references, or where they live
+  - [[skills/learn/models]]: choosing which model an agent runs on, writing or changing the human's model roster, or wondering why a spec never names a model
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
+  - [[skills/learn/roster]]: writing or reading the human's model roster in their profile, or reading why aep route picked a model
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
+- [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
+  - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
+  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
+  - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
+  - [[skills/write/visuals]]: reporting status, a plan, a comparison, a catch-up or a vision's heartbeat to the human, where a small visual in the chat would say it faster
 
 ## Agents
 
@@ -44,7 +56,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[templates/agents.template]]: writing or extending a runtime's entrypoint file, so it reaches AEP without restating it
 - [[templates/context.template]]: adding orientation for an area of this repository
+- [[templates/drive.template]]: writing or repairing a project's drive page, the recipe agents follow to run the real app and capture evidence
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
+- [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
 - [[templates/rule.template]]: adding something that must always be done in this repository
@@ -69,4 +83,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/75-effort-levels/spec]] (accepted)
 - 5 implemented, under efforts/
