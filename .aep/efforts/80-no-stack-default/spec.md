@@ -46,6 +46,14 @@ documents, and renders the same board `--out` renders, from the same render
 code. The vision skill publishes the shell once and writes the data on each
 merge and heartbeat. `--out` is unchanged.
 
+AEP's manifests name its licence: the Claude plugin and its marketplace entry
+say `"license": "Apache-2.0"`, as the repository's `LICENSE` does.
+
+The README matches AEP as 5.4.3 ships it: the roster schema, no stacking by
+default, the review budget, the body pattern, the live board, the runtimes
+and adapters, the quick start, the six rules and the licence line, in its own
+voice and layout.
+
 # Context
 
 The human, 2026-12-14, directly in the vision thread: "never stack an effort on
@@ -73,6 +81,8 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - [x] A pull request body and an issue body rendered from the templates show the order, the emoji headings, `code` highlights, a fenced code block with a language tag, and a `<details>` block.: `verify.mjs --section reconcile` passed (26, both rendered bodies with every part of the pattern and the fold last); this release's own pull request body follows it
 - [ ] `aep review` reads the whole branch in build 1's first round and only the delta after a rebuild, refuses a third round and a raised `build:` with the spec unchanged; `aep land` refuses a third round's head and goes on after a spec change; `aep check` validates `reviewed:` and `rounds:`; a spec change in build 2 then another in build 3 still owes only 2 rounds past the head last reviewed.
 - [ ] `aep board --data` round-trips: the live shell's render of a fixture's data equals `--out`'s; the manifest and its size limit are tested; the shell never writes to the db.
+- [ ] The plugin manifest and the marketplace entry say `Apache-2.0`, and `LICENSE` is the Apache License 2.0.
+- [ ] Every command, flag, script, skill and adapter the README names exists, and its `aep board` and `aep check` run: a scripted pass.
 
 # Out of scope
 
@@ -143,6 +153,26 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
   on the board in the v5.4.3". It came before build 3's review started, so it
   joins build 3 (no build 4), and build 3 keeps one delta-only pass from
   `fec9c2e` of two rounds at most.
+
+- The human added the licence to 5.4.3: "appeach 2 linces is it aporoved or
+  latest apache licnses we can in this v5.4.3 put it there", aiming at
+  Anthropic's open-source program, which asks for an OSI-approved licence.
+  Checked and already satisfied: `LICENSE` has been the unmodified Apache
+  License 2.0 since the first commit (e6cdda8), GitHub reports Apache-2.0,
+  and the README has the badge. What was missing is a `license` field in the
+  plugin manifest and the marketplace entry, now added; `src/kit/shape/
+  package.json` is the template for a user's own project, so it names no
+  licence. It joins build 3's single review pass.
+- The human asked for the README too: "in aep 5.4.3 ensure readme is updated
+  to match current state". It was mostly current; the edits add what 5.4.3
+  and 5.4.2 changed (no stacking, the review budget, the body pattern, the
+  live board, the roster's `default:`, `fills:` and `when:`, the tier order,
+  the runtimes and adapters by name) without a rewrite. `verify --section
+  readme` keeps it true: every `aep` command and flag, script, skill and
+  adapter it names exists, and `aep board` and `aep check` run.
+- The live board reads one collection, `board`, with one subscription, so the
+  page never re-subscribes when the manifest changes; a document carries the
+  build it belongs to, and the page draws only a complete build.
 
 # Needs you
 

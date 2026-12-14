@@ -3264,6 +3264,8 @@ const USAGE = [
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
   '                                                        milestones, efforts in flight, merges, what waits',
+  '        [--data <dir>] [--live <dir>]                  --data: its data as db documents and a manifest;',
+  '                                                        --live: the page that draws them from the db',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your profile\'s roster:',

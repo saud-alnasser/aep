@@ -58,6 +58,7 @@ export const PROTOCOL_FILES = [
   'agents/scout.md',
   'protocol.md',
   'scripts/aep.mjs',
+  'scripts/board-render.mjs',
   'scripts/board.mjs',
   'scripts/check.mjs',
   'scripts/contract.mjs',

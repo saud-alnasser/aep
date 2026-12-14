@@ -285,7 +285,8 @@ is the project's, one that grows: where there is none, the map proposes an
 early effort that starts it, and otherwise efforts that build a new system add
 the tools it needs (11.11).
 After every merge the vision thread runs `aep board` (13) and republishes the
-page wherever the human asked to see it. When the human comes back, or asks
+page wherever the human asked to see it, or, for a live board, writes its
+data to the artifact's db. When the human comes back, or asks
 where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
 what changed since they last looked, one plain line an effort, then each
 decision that waits on them, with enough (the options, a recommendation, the
@@ -719,7 +720,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `check [--root <tree>] [--json]` | validates the tree |
-| `board [--out <dir>]` | writes the progress board, one self-contained page |
+| `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -889,6 +890,18 @@ A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
 the board is still written. The vision thread runs it after every merge.
+The board runs live with two more flags. `--data <dir>` writes the same board's
+data, hook sections included, as JSON documents for an artifact's db (one per
+part, each under 200 KiB, a part past it cut into pieces) and a `manifest.json`
+naming them and the build each carries; every string but a hook's markup
+passes `stripLocal`. `--live <dir>` writes a static page that subscribes to
+the `board` collection, waits while the manifest or any document it names is
+missing or from another build, gives the data's base commit and age, and
+draws the view with `board-render.mjs`, the render code `--out` runs, embedded
+verbatim. It never writes, sanitizes the hook's markup, and keeps only https
+links. The vision thread publishes it once as an artifact declared `db`,
+writes the documents on every merge and heartbeat, the manifest last, and
+republishes only when the page changes.
 
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
 `cap:`, `product:` and `heartbeat:` values, ownership, index freshness, reference
@@ -1146,6 +1159,9 @@ upgrade notes.
   `status` lists the ask to raise it;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
+- `board --data` and `--live` round-trip: the live page's render of the
+  documents equals `--out`'s page, a part past the size limit reads back
+  whole, no document holds a local path, and the page never writes to the db;
 - `check` warns on a drive page whose covered files changed since its
   `verified:` fingerprint, including across a squash merge, and is silent when
   it is fresh or absent; `close` and spec checks are as

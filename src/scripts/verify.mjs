@@ -505,6 +505,7 @@ section('adapters', async () => {
   eq(plugin?.name, 'aep', 'the Claude plugin is named aep');
   const market = json(read(path.join(REPO, '.claude-plugin', 'marketplace.json')));
   eq(market?.plugins?.[0]?.source, './src/adapters/claude', 'the marketplace publishes src/adapters/claude');
+  ok(plugin?.license === 'Apache-2.0' && market?.plugins?.[0]?.license === 'Apache-2.0' && /^\s*Apache License\s+Version 2\.0, January 2004/.test(read(path.join(REPO, 'LICENSE'))), 'AEP is Apache-2.0: the LICENSE file, the plugin and the marketplace say so', { plugin: plugin?.license, market: market?.plugins?.[0]?.license });
 });
 
 section('frontmatter', () => {
@@ -1132,6 +1133,41 @@ section('review', () => {
   node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
   check = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
   ok(check.code === 1 && /reviewed is "not-a-commit"/.test(check.stdout) && /rounds is "two"/.test(check.stdout), 'aep check rejects a reviewed: that is not a commit and a rounds: that is not 0 to 2', check.stdout);
+});
+
+section('readme', () => {
+  // The README matches AEP as it ships: every command it shows names a real
+  // command, flag, script, skill and adapter, and the ones that build nothing
+  // run here.
+  const readme = read(path.join(REPO, 'README.md'));
+  const aepSource = read(path.join(SRC, 'scripts', 'aep.mjs'));
+  const expected = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['no-such-command'], { cwd: REPO });
+  const known = (/Expected: ([^"]+?)"/.exec(expected.stdout)?.[1] ?? '').split(/,\s*/).filter(Boolean);
+  const said = [...readme.matchAll(/(?:aep\.mjs|`aep) ([a-z]+)((?: [<[-][^`\n]*)?)/g)];
+  ok(known.length > 10 && said.length >= 5, 'the README shows aep commands, and aep lists its own', { known, said: said.map((m) => m[1]) });
+  for (const [, command, rest] of said) {
+    ok(known.includes(command), `the README's \`aep ${command}\` is a command aep runs`, known);
+    for (const flag of rest.match(/--[a-z-]+/g) ?? []) ok(aepSource.includes(`'${flag}'`) || aepSource.includes(`${flag} `) || read(path.join(SRC, 'scripts', 'board.mjs')).includes(flag), `the README's \`aep ${command} ${flag}\` is a flag it reads`);
+  }
+  for (const [, script] of readme.matchAll(/node (?:<checkout>\/)?src\/scripts\/([\w-]+\.mjs)/g)) ok(fs.existsSync(path.join(SRC, 'scripts', script)), `the README's src/scripts/${script} exists`);
+  for (const flag of /install\.mjs ([^\n]*)/.exec(readme)?.[1].match(/--[a-z-]+/g) ?? []) ok(read(path.join(SRC, 'scripts', 'install.mjs')).includes(`'${flag}'`) || read(path.join(SRC, 'scripts', 'install.mjs')).includes(`${flag} `), `the README's install.mjs ${flag} is a flag it reads`);
+  const skills = [...new Set([...readme.matchAll(/\/aep:([a-z-]+)/g)].map((m) => m[1]))];
+  for (const skill of skills) ok(fs.existsSync(path.join(SRC, 'skills', `${skill}.md`)), `the README's /aep:${skill} is a skill`);
+  const shipped = fs.readdirSync(path.join(SRC, 'skills')).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
+  eq(shipped.filter((skill) => !skills.includes(skill)), [], 'the README names every skill that ships');
+  ok(/Claude Code \(a plugin\), OpenCode \(an adapter\)/.test(readme) && ['claude', 'opencode'].every((name) => fs.existsSync(path.join(SRC, 'adapters', name))) && fs.readdirSync(path.join(SRC, 'adapters')).length === 2, 'the README names the adapters that ship, and only those');
+  ok(contract.ALLOW_KINDS.includes('stack') && /allow: \[stack\]/.test(readme), 'the README says stacking is the allow: [stack] grant, a known act');
+  ok(['fills:', 'when:', 'only-when:', 'fallback:', 'default:'].every((field) => readme.includes(`\`${field}`) && read(path.join(SRC, 'scripts', 'contract.mjs')).includes(field.slice(0, -1))) && /`fast` < `balanced` < `strong` < `frontier`/.test(readme), 'the README gives the roster\'s fields and its tiers in order, each one the profile reads');
+  ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --data <dir>/.test(readme) && /board --live <dir>/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
+  ok(/## 📄 Licence\s+Apache 2\.0\. See \[LICENSE\]\(LICENSE\)/.test(readme) && /Apache License\s+Version 2\.0/.test(read(path.join(REPO, 'LICENSE'))), 'the README\'s licence line is the LICENSE file\'s');
+  const protocol = read(path.join(SRC, 'protocol.md'));
+  ok((protocol.match(/^[1-6]\. \*\*/gm) ?? []).length === 6 && (readme.match(/^[1-6]\. /gm) ?? []).length >= 6, 'the README\'s six rules are the protocol\'s six');
+  // The commands that only read or write scratch run.
+  const out = tempDir('readme-board');
+  const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--data', path.join(out, 'data'), '--live', path.join(out, 'live')], { cwd: REPO });
+  ok(board.code === 0 && fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, 'data', 'manifest.json')) && fs.existsSync(path.join(out, 'live', 'index.html')), 'the README\'s aep board, with --out, --data and --live, runs', board.stdout.slice(0, 400));
+  const check = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: REPO });
+  ok(check.code === 0, 'the README\'s aep check runs clean here', check.stdout.slice(-400));
 });
 
 section('merged', () => {
@@ -3453,7 +3489,7 @@ section('woven', () => {
   ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
-  ok(/## Catching the human up/.test(running) && /settle\s+it from your message alone/.test(running), 'the running page catches the human up with decidable asks');
+  ok(/## Catching the human up/.test(running) && /so one reply settles it/.test(running), 'the running page catches the human up with decidable asks');
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');
@@ -4052,6 +4088,38 @@ section('board', async () => {
   r = aep(repo, 'board');
   let text = read(page);
   ok(r.code === 0 && r.out.hook === 'ok' && text.includes('<p id="hooked">&lt;b&gt; 4 1 1</p>') && text.includes('Ours &lt;i&gt;too&lt;/i&gt;'), 'a project hook\'s section appears, built from the context, its title escaped', r.out);
+
+  // The live board: --data writes the board as db documents, --live the page
+  // that draws them, with the same render code --out uses.
+  const live = tempDir('board-live');
+  const data = tempDir('board-data');
+  r = aep(repo, 'board', '--out', out, '--data', data, '--live', live);
+  ok(r.code === 0 && r.out.data?.documents >= 5 && r.out.live === path.join(live, 'index.html') && fs.existsSync(r.out.live), 'aep board --data and --live write the documents and the live page', r.out);
+  const manifest = JSON.parse(read(path.join(data, 'manifest.json')));
+  const byId = {};
+  for (const part of manifest.parts ?? []) for (const id of part.docs) byId[id] = JSON.parse(read(path.join(data, `${id}.json`)));
+  eq(fs.readdirSync(data).sort(), [...Object.keys(byId).map((id) => `${id}.json`), 'manifest.json'].sort(), 'the manifest names every document --data writes');
+  ok(manifest.collection === 'board' && /^\d+$/.test(manifest.build) && Object.values(byId).every((doc) => doc.build === manifest.build) && manifest.commit && manifest.base, 'the manifest gives the collection, the build every document carries, the base and its commit', manifest);
+  const files = [...fs.readdirSync(data)].map((name) => read(path.join(data, name)));
+  ok(files.every((body) => Buffer.byteLength(body) <= 256 * 1024 && Buffer.byteLength(JSON.stringify(JSON.parse(body))) <= 200 * 1024), 'every document fits under the db\'s size cap');
+  const local = [repo, repo.split(path.sep).join('/'), os.homedir(), os.homedir().split(path.sep).join('/')].map((p) => JSON.stringify(p).slice(1, -1));
+  ok(files.every((body) => local.every((p) => !body.includes(p))), 'no document holds an absolute local path', local);
+  const shell = read(r.out.live);
+  const source = /<script id="aep-render">([\s\S]*?)<\/script>/.exec(shell)?.[1] ?? '';
+  const drawn = new Function(`${source}\nreturn { renderBody, viewFrom };`)();
+  const body = /<body>\n([\s\S]*?)\n<script>/.exec(read(path.join(out, 'index.html')))?.[1];
+  const view = drawn.viewFrom(manifest, byId);
+  ok(view && body && drawn.renderBody(view) === body, 'the live page\'s render of the data is the board --out draws, the hook\'s section included', (() => { const a = view ? drawn.renderBody(view) : ''; let i = 0; while (i < a.length && a[i] === body?.[i]) i += 1; return { at: i, live: a.slice(i - 80, i + 120), out: body?.slice(i - 80, i + 120) }; })());
+  ok(drawn.viewFrom(manifest, { ...byId, efforts: { ...byId.efforts, build: '1' } }) === null && drawn.viewFrom(manifest, { ...byId, hook: undefined }) === null, 'a document missing or from another build draws nothing, so a half-written update never shows');
+  const renderFile = read(path.join(repo, '.aep', 'scripts', 'board-render.mjs'));
+  ok(source.trim() === renderFile.replace(/^export \{[^}]*\};?\s*$/m, '').replace(/<\/script/gi, '<\\/script').trim(), 'the live page embeds board-render.mjs verbatim, the render code --out runs');
+  ok(!/\.(set|update|delete|add|acquire)\(/.test(shell) && /claude\.use\('db'\)/.test(shell) && /\.onSnapshot\(/.test(shell), 'the live page subscribes to the db and never writes to it');
+  ok(/Waiting for the board's data/.test(shell) && /data built/.test(shell) && /cannot be reached yet/.test(shell), 'the live page waits for data, then gives the data\'s base commit and age, and says when it cannot be reached');
+  ok(/DOMPurify\.sanitize/.test(shell) && /https:\\\/\\\//.test(shell), 'the live page sanitizes the hook\'s markup and keeps only https links');
+  const { documentsOf } = await load(path.join(repo, '.aep', 'scripts', 'board.mjs'));
+  const split = documentsOf(view, 2048);
+  const small = Object.fromEntries(split.docs);
+  ok(split.docs.length > manifest.parts.length && split.docs.every(([, doc]) => Buffer.byteLength(JSON.stringify(doc)) <= 2048) && drawn.renderBody(drawn.viewFrom(split.manifest, small)) === body, 'a part past the size limit is cut into documents that read back whole', split.docs.length);
 
   // A hook that throws, or returns the wrong shape, is reported on the page.
   write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'boom <x>\');\n}\n');

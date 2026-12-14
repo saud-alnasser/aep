@@ -36,11 +36,11 @@ only you can answer, once, at the start.
 | | |
 | --- | --- |
 | 📄 **Plain files** | Everything lives in `.aep/` as Markdown. No database, no service. Read it, diff it, commit it. |
-| 🤖 **Any agent** | Claude Code, Codex, OpenCode and others. Where the runtime runs threads, each piece of work gets its own. |
+| 🤖 **Any agent** | Claude Code (a plugin), OpenCode (an adapter), Codex, T3 Code and others through `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
 | 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
 | 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
 | ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot. |
-| 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits. |
+| 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits for what it builds on to merge, unless you grant `allow: [stack]`. |
 | 🔀 **Lands clean** | A finished change is rebased on the latest default branch, free of conflicts, and green before it is ready. |
 | 🧠 **Learns once** | Tool knowledge is written down pinned to its version, and shared across your projects. |
 | 🧑‍⚖️ **You decide** | Agents never merge, release or publish, unless you grant a merge up front for one change or one vision. |
@@ -131,7 +131,8 @@ interview ──▶ vision ──▶ effort map ──▶ "Launch the efforts no
 
 The orchestrator launches every effort that is ready: its dependencies merged,
 nothing blocking it, nobody else holding it, and no files shared with work
-already running. It tells you what waits, and on what.
+already running. It tells you what waits, and on what. Nothing stacks on an
+unmerged branch unless the vision file or the spec says `allow: [stack]`.
 
 ### One effort
 
@@ -146,6 +147,11 @@ spec ──▶ build ──▶ verify ──▶ review ──▶ land
                                           ▼
                                      you merge
 ```
+
+Review is two rounds per build, the second adversarial, started with `aep
+review`: the first reads the whole branch, every later one only what changed
+since the head last reviewed. Only a change to the spec itself buys a fresh
+pair, and rounds never stack, so at most two are ever owed.
 
 You are asked once whether a merge is granted: at the start of
 `/aep:effort`, at a vision's launch, or at `/aep:vision #<n>`. With the grant,
@@ -181,8 +187,12 @@ passes without asking.
 
 Pull requests, issues, commits and the changelog are written for people: plain
 words, one topic per sentence, structure drawn as a sketch or a table, and every
-choice explained with a recommendation. What agents and scripts need goes last,
-in one closed fold at the bottom of a pull request or issue body.
+choice explained with a recommendation. A body follows a known, open-ended
+order, each section headed by its emoji (🎯 Outcome, 🔧 What changed, ✅
+Checks, 🧪 Evidence, ⚠️ Risks / follow-ups, 🔗 Links), with `code`, tables,
+fenced code blocks and `<details>` where they help. What agents and scripts
+need goes last, in one closed fold at the bottom of a pull request or issue
+body.
 
 ### Skills
 
@@ -210,15 +220,17 @@ Nothing runs above a cap, high unless `cap:` in the `default:` block of
 `~/.aep/profile.md` says otherwise, and nothing below its level floor. The cap never stops work: an effort that
 needs more carries on at the cap and asks.
 
-The repository names only a tier (`fast`, `balanced`, `strong` or `frontier`) and a role
+The repository names only a tier (`fast` < `balanced` < `strong` < `frontier`) and a role
 (builder, reviewer, scout, or a specialist such as `ui`), never a model, so
 it reads the same to everyone. Your profile maps those onto your own models
-with a `models:` roster, which install and `/aep:manage` propose for you to
-confirm; `node .aep/scripts/aep.mjs route <effort> --role reviewer` picks one
-agent's model. No job runs on a model weaker than it needs, a costly model
-runs only when its `only-when:` gate matches, and a model that cannot run
-now (no usable plan, found at each launch) hands its jobs to its `fallback:`,
-else your default. Words you pick up go to a private
+with a `default:` block (the default model, the floor and the cap) and a
+`models:` roster, each model with the tiers it `fills:`, its roles and levels,
+a `when:` hint and an `only-when:` gate, which install and `/aep:manage`
+propose for you to confirm; `node .aep/scripts/aep.mjs route <effort> --role
+reviewer` picks one agent's model. No job runs on a model weaker than it
+needs, a costly model runs only when its `only-when:` gate matches, and a
+model that cannot run now (no usable plan, probed at each launch, or not in
+`--reach`) hands its jobs to its `fallback:`, else your default. Words you pick up go to a private
 `~/.aep/words.md` (`aep word`), on the side. A repository can lower the cap or set its default tier in
 `.aep/rules/agents.md`. `aep status` shows the cap, the mapping and any gap;
 the learn skill's `home` page says what `~/.aep/` (or `AEP_HOME`) holds.
@@ -228,6 +240,9 @@ the learn skill's `home` page says what `~/.aep/` (or `AEP_HOME`) holds.
 `node .aep/scripts/aep.mjs board` writes one self-contained page: each
 vision's map and milestones, the efforts in flight with their checks, recent
 merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
+For a live board, `board --live <dir>` writes a page to publish once as a
+Claude artifact with a database, and `board --data <dir>` writes the
+documents to send it after every merge.
 Efforts verify through the running app by your project's drive page,
 `.aep/skills/effort/drive.md`, and a new vision proposes an early effort that
 builds the tools to see a change in seconds. An optional `.aep/product.md`

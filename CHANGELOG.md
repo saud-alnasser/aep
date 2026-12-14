@@ -5,8 +5,9 @@
 An effort waits for what it builds on to merge. Work started on an unmerged
 branch can be undone by what review changes there, so stacking is now
 something the human opts into, not AEP's default. Pull request and issue
-bodies follow one known, open-ended pattern, and review rounds stop growing:
-two per build, the later ones over only what changed.
+bodies follow one known, open-ended pattern, review rounds stop growing (two
+per build, the later ones over only what changed), and the board can run live
+as a Claude artifact.
 
 ### Changed
 
@@ -43,6 +44,16 @@ two per build, the later ones over only what changed.
   and `<details>`, `<kbd>` and `<sub>` where Markdown has none. The order is
   a skeleton, not a form: drop a section that does not apply, add one in the
   same style. `aep check` never fails a body for a missing section.
+- **A live board.** `aep board --data <dir>` writes the board's data, the
+  project hook's sections included, as JSON documents for an artifact's db,
+  each under 200 KiB, with a manifest to write last; no absolute path, session
+  id or profile setting is in them. `aep board --live <dir>` writes the page
+  that reads them: it subscribes to the documents, waits while there are none,
+  gives the data's base commit and age, and draws the board with the same
+  render code as `--out`, now in `board-render.mjs`. It never writes to the db;
+  it sanitizes the hook's markup and keeps only https links. The vision skill
+  publishes the page once and writes the data on every merge and beat. `aep
+  board` and `--out` are unchanged.
 - **`stack` is an act `allow:` names**, in the spec and vision templates and
   the landing page's grants. Like every grant it is read from a file, never
   from a relayed message.
@@ -52,6 +63,9 @@ two per build, the later ones over only what changed.
   silence. One bare act (`allow: stack`) still reads as a list of one. To
   upgrade, remove or rename any act `aep check` reports, such as
   `allow: [merge]`: it never granted anything.
+
+- **The Claude plugin and its marketplace entry say `"license":
+  "Apache-2.0"`**, as the repository's `LICENSE` always has.
 
 ### Fixed
 
