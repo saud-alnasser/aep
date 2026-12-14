@@ -84,4 +84,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/80-no-stack-default/spec]] (accepted)
 - 8 implemented, under efforts/
