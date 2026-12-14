@@ -44,8 +44,10 @@ with `effort-cap:` in the frontmatter of `~/.aep/profile.md` (`low`, `medium`,
 install and upgrade say where it is.
 
 No agent runs above the cap, and none raises it. Raising it is the human's
-call, made in so many words, and written to the profile at once; a vision's
-`effort-cap:` only lowers, so a raise there does nothing.
+call, made in so many words, and written at once where the binding cap lives:
+the vision's `effort-cap:` when that is the lower one, else the profile. A
+vision's cap only lowers, so writing a raise there above the profile's does
+nothing.
 When the work needs more than the cap allows, stop and ask: say under
 `# Needs you` what needs it and why, and under a vision send that to the vision
 thread. Never exceed it quietly.

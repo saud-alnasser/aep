@@ -6,14 +6,18 @@ status: accepted
 
 # Outcome
 
-AEP runs each agent at the reasoning effort its work needs and tells the human
-where the ceiling is. Every effort's spec says how hard it is, the agent maps
-that to its own tool, nothing climbs past a cap the human can see and change,
-and an effort that changes difficulty mid-way says so in writing. Efforts get
-deeper as well as cheaper: spec drafting sharpens every task, and an opt-in
-reframe step brings in the expert vocabulary for a new vision. The ways of
-working the worldline vision found on 2026-12-14 ship with it. Released as the
-next minor version of AEP.
+AEP 5.4 makes agents cheaper where the work is easy, deeper where it is hard,
+and teaches the human as it goes, without the human asking for any of it.
+Every agent runs at the reasoning effort its work needs, under a cap the human
+can see and change. The workflow itself carries what a strong engineer does
+unprompted: it sharpens each task, names the expert words for it and teaches
+them in every report, keeps a short living manual of the product's core,
+proposes an iteration kit and a drive-the-app page so agents see the real app,
+publishes a progress board after every merge, attacks a failing premise,
+explains every number, reviews adversarially in the second round, and turns
+recurring lessons into scripts and checks before prose. Ideas from pstack are
+adapted into AEP's own steps, credited, never installed or copied. Released as
+the next minor version.
 
 # Context
 
@@ -64,11 +68,18 @@ What worldline found running a vision with four efforts in parallel:
   references.
 - No agent raises its own effort above the cap. Raising the cap is the human's
   call, and only in so many words.
+- Woven in, not opt-in: each idea runs as a step of the existing workflow. Where
+  a rule can be a script or a check rather than prose, it is one.
+- pstack (MIT, Lauren Tan) is credited where an idea is adapted; its text is
+  adapted, never copied.
 - Scripts stay dependency-free Node, and shipped text stays within its word
   budgets.
+- Large: built in parallel slices by builders on Opus, landing as one pull
+  request. The merge stays the human's.
 
 # Checks
 
+Effort levels and the cap
 - [ ] A spec may carry `effort: low | medium | high`; `aep check` rejects any
   other value; `aep status` shows each open effort's level and the cap in force.
 - [ ] The effort skill holds the default table (high for designing or building a
@@ -80,38 +91,81 @@ What worldline found running a vision with four efforts in parallel:
   at high, a scout at medium, the vision thread at medium. Each tool's adapter
   says how to set it, including the explicit instruction Claude Code's Agent
   tool needs.
-- [ ] The cap defaults to high, and the human can see it:
-  - install, upgrade and `aep status` say "efforts are capped at high" and how
-    to change it;
-  - the cap can be lowered or raised in the human's profile and lowered by a
-    vision;
-  - the lowest cap that applies wins;
-  - an effort that would need more stops and asks rather than exceeding it.
+- [ ] The cap defaults to high, and the human can see it: install, upgrade,
+  `aep status` and the session hook say "efforts are capped at high" and how to
+  change it; the profile lowers or raises it, a vision only lowers it, the
+  lowest wins; work that would need more stops and asks.
 - [ ] An effort that changes level mid-way records the change and why in
   `# Decisions`, and returns to its spec's level afterwards.
-- [ ] Spec drafting sharpens the task, adapted from pstack's `sharpen` with
-  credit:
-  - it asks what a top professional would do beyond the brief, the rawest
-    material to start from, and the methods to use;
-  - it asks what would independently show the result is right, and that
-    question shapes the checks;
-  - experiments settle choices, and taste goes to the human.
-- [ ] An opt-in `aep:reframe` skill, adapted from pstack's `reframe` with credit,
-  gives ranked expert terms with confirmed links, neighbouring fields and what
-  was missed, and rewrites a vision's or design's description.
-- [ ] The vision skill and templates carry what worldline adopted:
-  - a grant key for product calls inside a vision;
-  - creative freedom and one proposed extra, shown in a demo, in the spec
-    template;
-  - each costly step once, with two review rounds kept;
-  - ~~`aep board`, or a documented hook for a project's own board;~~ moved
-    out of this effort by the human on 2026-12-14 (see # Decisions);
-  - restart and usage-limit recovery in the vision loop.
-- [ ] Released as the next minor version: changelog with upgrade notes,
-  versions, manifest, adapters and index regenerated.
-- [ ] `node src/scripts/verify.mjs` passes, with tests for the field, the cap,
-  its notice and the check, and `node .aep/scripts/aep.mjs check` reports no
-  failures.
+
+The board
+- [ ] `aep board` writes a self-contained page for any repository: each vision's
+  map, its milestones, efforts in flight with their checks and levels, merges
+  over time, and what waits on the human. It reads only the repository.
+- [ ] A project hook, `.aep/board.mjs`, adds the project's own sections; its
+  failure is reported on the page and never stops the build.
+- [ ] The vision loop rebuilds and republishes the board after every merge.
+
+Seeing the real app
+- [ ] When a vision starts, its map proposes an early iteration-kit effort, from
+  templates by kind of project: game (state edit, time jump and rewind, live
+  tuning, inspector, AI and log viewer), web (seed data, state switcher), CLI
+  (fixtures, replay).
+- [ ] A project-local drive-the-app page (`skills/effort/drive.md`, from a
+  template) tells agents how to start, drive and capture evidence from the real
+  app; efforts verify through it. Adapted from pstack's
+  `create-verification-skill`, credited.
+- [ ] The drive page stays honest: it names the paths it covers and the commit
+  it was last verified on, `aep check` warns when those paths changed since,
+  and an effort that changes them updates the page. Adapted from
+  `maintain-verification-skill`, credited.
+
+The manual and the words
+- [ ] A short, living manual (`.aep/manual.md`, from a template) holds the
+  product's core: what it is, core rules, words, and the decisions that shape
+  it, or points to the project's own design. It guides and does not restrict.
+  Every effort reads it at its start, and one that changes the core updates it.
+  `aep check` warns when it outgrows its length.
+- [ ] Spec drafting names one to three expert terms for the work under
+  `# Words`, each with a confirmed source; `aep check` rejects a term without a
+  link; `aep close` adds new terms to the manual's glossary.
+- [ ] Every report to the human introduces its new terms in plain words
+  ("New word: ..."), and a new vision gets the full reframe once, as a step of
+  the interview, not an offer.
+- [ ] Spec drafting sharpens the task (what a top professional would do, the
+  rawest material, the methods, what would independently show it is right,
+  which shapes the checks; experiments settle choices, taste goes to the
+  human), adapted from pstack's `sharpen`, credited.
+
+Ways of working
+- [ ] Catch-up: when the human returns, the vision's report says what changed in
+  plain words and lists every decision waiting with what is needed to decide it
+  from the reply alone. Adapted from pstack's `ketchup`, credited.
+- [ ] Structure over text: a lesson that recurs becomes a type, lint, test or
+  script before more prose, and the learn skill climbs that ladder. Adapted
+  from `correct`, `encode-lessons` and `no-prose`, credited.
+- [ ] Attack the premise: when two fixes fail the same check, the shared premise
+  is written down and tested directly before a third fix.
+- [ ] Explain the number: every measured check names what limits the number and
+  rules out measuring the wrong thing.
+- [ ] The second review round is adversarial: it tries to break the change.
+  Adapted from pstack's `interrogate`, credited.
+- [ ] Design arena: only for a novel UI or architecture call with no precedent,
+  and only at high effort, two or three prototypes are built and compared in
+  the demo before committing to one.
+- [ ] Build the lever: bulk or repeated work gets its script or codemod first.
+- [ ] The vision skill and templates carry what worldline adopted: product
+  calls under `product: vision`; creative freedom and one proposed extra shown
+  in a demo; each costly step once with two review rounds kept; restart and
+  usage-limit recovery.
+
+Release
+- [ ] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
+  adapters and index regenerated, and the README current.
+- [ ] `node src/scripts/verify.mjs` passes with tests for every script-backed
+  claim above (the field, the cap and its notice, the board and its hook, the
+  manual and words checks, the close glossary merge, the drive staleness
+  warning), and `node .aep/scripts/aep.mjs check` reports no failures.
 
 # Decisions
 
@@ -121,7 +175,7 @@ What worldline found running a vision with four efforts in parallel:
 - Claude Code: the plugin's reviewer and scout carry `effort:` in their definitions as a fallback, and the builder carries none, because the docs say a sub-agent given no level inherits the spawning agent's, which is the effort's own. The levels page is the explicit instruction the Agent tool's `effort` parameter waits for. Verified against code.claude.com/docs (sub-agents, model-config, skills).
 - OpenCode's agent wrappers carry no level: OpenCode routes an unknown agent key silently into provider options, and no option name was verified, so the levels page's "none" row applies there.
 - T3 Code sets a thread's level with `modelSelection.options.effort`, verified with `orchestrator_capabilities` (Claude models offer low to max); Codex with `model_reasoning_effort` from its config reference, `-c` override inferred from the generic flag.
-- `aep board` and the board hook left this effort mid-build: the human moved them, through the vision thread on 2026-12-14, to an AEP effort of their own after this one merges. The command, the `board:` setting, its tests and its text were taken out; nothing here refers to a board.
+- Widened on 2026-12-14, through the vision thread: the human first moved `aep board` out to an effort of its own, then reversed that and widened this effort to carry everything, the board included, with pstack's ideas woven into AEP's own workflow so they happen automatically. Their words: "make everything the aep 75 effort ... pstack not hard copy, incorporated into aep workflow, i want it to be automated; for example the reframe, i want to learn as i go the expert words." The Outcome and Checks were rewritten for it; the narrower `board:` command hook built first was replaced by a generic board with a project hook.
 - "Restarts its heartbeat" became one long fallback wake, at least 30 minutes apart and only to reconcile, replacing 5.2's "no heartbeat"; polling stays forbidden. A restart or a usage limit loses wakes, and without one the vision waits on the human.
 - Review keeps two rounds: the second runs whenever the first changed anything, not only after a non-trivial fix, as the human asked; a fix can break what the first reviewer passed.
 - `product: vision` is a vision field the guard does not read: it grants decisions, not an irreversible act. Calls are recorded in the effort's `# Decisions`, as worldline did.

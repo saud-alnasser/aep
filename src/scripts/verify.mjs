@@ -2407,7 +2407,7 @@ section('effort', async () => {
   profile('---\neffort-cap: low\n---\n');
   let text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/easy-thing: effort: medium is above the cap, low \(profile\)/.test(text), 'an effort above the profile\'s cap waits on the human', text);
-  profile('﻿---\neffort-cap: medium\n---\n');
+  profile('\uFEFF---\neffort-cap: medium\n---\n');
   eq(cap().level, 'medium', 'a profile saved with a byte-order mark still sets the cap');
   profile('---\neffort-cap: ultra\n---\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
@@ -2418,7 +2418,7 @@ section('effort', async () => {
   const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
   fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(!/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
+  ok(/1-hard-thing\s+accepted\s+0\/1 checks, effort high/.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
   fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
 
   // The session hook says it too.
@@ -2433,6 +2433,13 @@ section('effort', async () => {
   profile('---\neffort-cap: medium\n---\n');
   const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env });
   ok(/efforts are capped at medium \(set in your profile\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
+
+  // A spec saved with a byte-order mark and an empty frontmatter is stamped
+  // inside its frontmatter, and its level still reads.
+  write(repo, '.aep/scratch/marked/spec.md', '\uFEFF---\n---\n\n# Outcome\n\nMarked.\n\n# Checks\n\n- [ ] one\n');
+  const marked = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['open', 'marked'], { cwd: repo, env }).stdout);
+  const stamped = marked?.surface ? read(path.join(marked.surface, '.aep', 'efforts', marked.effort, 'spec.md')) : '';
+  ok(/^\uFEFF---\nstatus: accepted\n---\n\n# Outcome/.test(stamped), 'open stamps status inside an empty frontmatter, keeping the byte-order mark', JSON.stringify(stamped.slice(0, 60)));
 
   // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
   const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;

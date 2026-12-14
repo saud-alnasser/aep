@@ -114,8 +114,8 @@ async function board(top) {
   try {
     const aep = await import(pathToFileURL(script).href);
     if (typeof aep.boardFor !== 'function') return { rows: [], cap: [] };
-    const read = await aep.boardFor(top);
-    return { rows: boardLines(read, top), cap: capLines(read) };
+    const found = await aep.boardFor(top);
+    return { rows: boardLines(found, top), cap: capLines(found) };
   } catch {
     return { rows: [], cap: [] };
   }

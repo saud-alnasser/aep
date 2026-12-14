@@ -401,12 +401,16 @@ function runSetup(command, cwd) {
 // --- effort files -------------------------------------------------------------------
 
 function setField(text, field, value) {
-  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!match) return `---\n${field}: ${value}\n---\n\n${text}`;
-  const block = match[1];
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const rest = text.slice(bom.length);
+  const match = /^---(\r?\n)(?:([\s\S]*?)\r?\n)?---/.exec(rest);
+  if (!match) return `${bom}---\n${field}: ${value}\n---\n\n${rest}`;
+  // Rewritten by position, never by searching for the block's text: an empty
+  // block would match at offset 0, outside the frontmatter.
+  const [whole, eol, block = ''] = match;
   const line = new RegExp(`^${field}:.*$`, 'm');
-  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : `${block}\n${field}: ${value}`;
-  return text.replace(block, next);
+  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
+  return `${bom}---${eol}${next}${eol}---${rest.slice(whole.length)}`;
 }
 
 /** The body of one `# <heading>` section, up to the next top-level heading. */
@@ -2344,7 +2348,8 @@ function renderBoard(boards) {
   const cap = boards.find((board) => board.effort_cap)?.effort_cap;
   if (cap) {
     out.push(cap.notice);
-    const problems = new Set(boards.flatMap((board) => board.effort_cap?.problems ?? []));
+    const problems = new Set(boards.flatMap((board) => (board.effort_cap?.problems ?? [])
+      .map((problem) => (boards.length > 1 && problem.includes(' in vision ') ? `${path.basename(board.repo)}: ${problem}` : problem))));
     for (const problem of problems) waiting.push(problem);
     out.push('');
   }

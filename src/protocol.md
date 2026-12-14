@@ -56,7 +56,7 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | merging and releasing | whether a helper is worth its cost |
 | the cap on reasoning effort | each effort's level, within the cap |
 
-Ask about the left column up front and only then. Decide the right column
+Ask about the left column up front, and after that only when rule 6 stops you. Decide the right column
 yourself, and record significant choices with one line of why.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
@@ -67,7 +67,7 @@ cap and each tool's setting are `[[skills/effort/levels]]`.
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> one review -> close
+/aep:effort  spec -> build -> verify -> two reviews -> close
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull

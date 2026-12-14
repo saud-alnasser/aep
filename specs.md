@@ -187,7 +187,8 @@ emphatic rules; the reason does the work emphasis used to.
 | merging and releasing | whether a helper is worth its cost |
 | the cap on reasoning effort | each effort's level, within the cap |
 
-The agent asks about the left column up front and only then, and records its
+The agent asks about the left column up front, and after that only when rule 6
+stops it, and records its
 significant right-column choices in the effort's `# Decisions`. No agent runs
 above the effort cap or raises it (11.9).
 
@@ -195,7 +196,7 @@ above the effort cap or raises it (11.9).
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> one review -> close
+/aep:effort  spec -> build -> verify -> two reviews -> close
 ```
 
 ### 11.1 Vision
