@@ -39,7 +39,9 @@ awkward part plainly, use *I* or *we* where it fits.
 ## Text the human reads mid-task
 
 Reports, questions, pull request and issue bodies, and commit messages are read
-in the middle of other work, often in a second language. They take the core of
+in the middle of other work, often in a second language. Keep them short and
+straight to the point: the answer first, then only what the reader needs to act;
+no preamble, no restating the question, no padding. They take the core of
 Simplified Technical English (ASD-STE100), without its word list:
 
 - one topic per sentence, about 20 words at most;
@@ -66,6 +68,18 @@ before-and-after. Put a sketch in a fenced block, boxes and arrows in plain
 characters, under the sentence it explains, and keep it within a screen. Use a
 table for a comparison. Where the runtime renders HTML or charts, use that for
 anything larger.
+
+A report of status, a plan, a comparison or a catch-up leads with one small
+visual shown in the chat itself, where the runtime can render one there, with
+brief text beside it: never a separate site, a file, or a link to open. Keep it
+to what fits at a glance. Where the runtime cannot render in the chat, plain
+text and a fenced sketch carry it.
+
+| Runtime | A visual in the chat |
+| --- | --- |
+| T3 Code | write the HTML, pass it to `html_preview`, then `html_render` |
+| Claude Code in a terminal | none: plain text |
+| any other | its own inline render, if it has one; else none |
 
 ```
 request --> queue --> worker --> done

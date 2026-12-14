@@ -36,16 +36,20 @@
 //
 // It returns an array of `{ title, html }`, or a promise of one. `title` is
 // text and is escaped; `html` is the hook's own markup, placed as given, so the
-// hook escapes what it puts in it. A hook that throws, returns another shape,
-// or takes longer than 20 seconds is reported on the page as a section of its
-// own, and the board is still written.
+// hook escapes what it puts in it.
+//
+// The hook runs in a Node process of its own, started in the main checkout, so
+// `context` arrives as JSON (`escape` is the runner's own) and the answer
+// must be JSON too. A hook that throws, returns another shape, exits before it
+// answers, or takes longer than 20 seconds (it is then killed) is reported on
+// the page as a section of its own, and the board is still written. What a
+// hook leaves running after it answers is ended with its process.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { effortRank } from './contract.mjs';
+import { aepHome, effortRank } from './contract.mjs';
 
 const WINDOW_DAYS = 30;
 const HOOK_TIMEOUT = 20000;
@@ -250,28 +254,70 @@ function branchTimes(repo) {
 
 // --- the project hook ----------------------------------------------------------
 
-async function hookSections(file, context) {
+/** Marks the runner's answer on stdout, so whatever the hook prints is not read as it. */
+const MARK = '\u0000aep-board-hook\u0000';
+
+/**
+ * Runs in a child process of its own, so a hook that never settles, leaves a
+ * timer or a server open, or calls `process.exit` cannot hang or end the
+ * build. It reads the context as JSON on stdin, gives the hook its own
+ * `escape`, and writes the hook's answer after the mark, then exits.
+ */
+const RUNNER = `
+import { pathToFileURL } from 'node:url';
+const MARK = ${JSON.stringify(MARK)};
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const say = (answer) => process.stdout.write(MARK + JSON.stringify(answer), () => process.exit(0));
+let input = '';
+for await (const chunk of process.stdin) input += chunk;
+try {
+  const mod = await import(pathToFileURL(process.argv[1]).href);
+  if (typeof mod.sections !== 'function') say({ error: 'it exports no sections function' });
+  else say({ result: (await mod.sections({ ...JSON.parse(input), escape })) ?? null });
+} catch (error) {
+  say({ error: error?.message ?? String(error) });
+}
+`;
+
+function hookTimeout() {
+  const wanted = Number(process.env.AEP_BOARD_HOOK_TIMEOUT_MS);
+  return Number.isFinite(wanted) && wanted > 0 ? wanted : HOOK_TIMEOUT;
+}
+
+function hookSections(file, context) {
   if (!fs.existsSync(file)) return { state: 'none', sections: [] };
   const failed = (message) => ({ state: 'failed', message, sections: [{ title: 'The project\'s board hook failed', failed: true, html: `<p class="fail">${escape(`the project's board hook failed: ${message}`)}</p><p class="muted">Fix <code>${escape(file)}</code>: it exports <code>sections(context)</code>, returning an array of <code>{ title, html }</code>. The rest of the board is complete.</p>` }] });
-  let timer;
-  try {
-    const mod = await import(`${pathToFileURL(file).href}?at=${Date.now()}`);
-    if (typeof mod.sections !== 'function') return failed('it exports no sections function');
-    const result = await Promise.race([
-      Promise.resolve().then(() => mod.sections(context)),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`it took longer than ${HOOK_TIMEOUT / 1000} seconds`)), HOOK_TIMEOUT);
-      }),
-    ]);
-    if (!Array.isArray(result)) return failed(`it returned ${result === null ? 'null' : typeof result}, not an array of { title, html }`);
-    const bad = result.findIndex((item) => !item || typeof item.title !== 'string' || typeof item.html !== 'string');
-    if (bad !== -1) return failed(`item ${bad + 1} it returned is not a { title, html } of strings`);
-    return { state: 'ok', sections: result.map((item) => ({ title: item.title, html: item.html })) };
-  } catch (error) {
-    return failed(error?.message ?? String(error));
-  } finally {
-    clearTimeout(timer);
+  const timeout = hookTimeout();
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', RUNNER, file], {
+    cwd: context.repo,
+    input: JSON.stringify(context),
+    encoding: 'utf8',
+    timeout,
+    killSignal: 'SIGKILL',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const at = String(child.stdout ?? '').lastIndexOf(MARK);
+  let answer = null;
+  if (at !== -1) {
+    try {
+      answer = JSON.parse(child.stdout.slice(at + MARK.length));
+    } catch {
+      answer = null;
+    }
   }
+  if (answer?.error !== undefined) return failed(String(answer.error));
+  if (!answer || !('result' in answer)) {
+    if (child.error?.code === 'ETIMEDOUT' || (child.signal && !child.status)) return failed(`it took longer than ${Math.round(timeout / 100) / 10} seconds`);
+    const said = String(child.stderr ?? '').trim().split(/\r?\n/).filter(Boolean).at(-1);
+    return failed(`it ended with exit code ${child.status ?? 'none'} before returning its sections${said ? `: ${said}` : ''}`);
+  }
+  const result = answer.result;
+  if (!Array.isArray(result)) return failed(`it returned ${result === null ? 'nothing' : typeof result}, not an array of { title, html }`);
+  const bad = result.findIndex((item) => !item || typeof item.title !== 'string' || typeof item.html !== 'string');
+  if (bad !== -1) return failed(`item ${bad + 1} it returned is not a { title, html } of strings`);
+  return { state: 'ok', sections: result.map((item) => ({ title: item.title, html: item.html })) };
 }
 
 // --- writing -------------------------------------------------------------------
@@ -281,16 +327,38 @@ export function escape(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/**
+ * A link's target where it is safe to keep: http, https or mailto, or a
+ * relative path (`/`, `#`, `./`, `../`, or a plain path segment). Anything with
+ * a control character or a space is refused, since a browser strips those
+ * ahead of a scheme and `\x01javascript:` would run.
+ */
+function safeHref(href) {
+  if (/[\u0000-\u0020\u007f-\u009f]/.test(href)) return null;
+  if (/^(https?:\/\/|mailto:)/i.test(href)) return href;
+  if (/^(\/|#|\.\.?\/)/.test(href)) return href;
+  if (/^[\w.~%-]+(?:[/?#]|$)/.test(href) && !/^[^/?#]*:/.test(href)) return href;
+  return null;
+}
+
 /** Text from a Markdown file, escaped, with its code spans, bold and links kept. */
 function inline(text) {
   let out = escape(text);
   out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
   out = out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label, href) => {
-    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)?.[1]?.toLowerCase();
-    return !scheme || ['http', 'https', 'mailto'].includes(scheme) ? `<a href="${href}">${label}</a>` : label;
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (whole, label, href) => {
+    const kept = safeHref(href);
+    return kept ? `<a href="${kept}">${label}</a>` : label;
   });
   return out;
+}
+
+/**
+ * Text with the human's profile path written as `~/.aep/profile.md`: the page
+ * is shared, and an absolute path names the person's account.
+ */
+function homeless(text) {
+  return String(text ?? '').split(path.join(aepHome(), 'profile.md')).join('~/.aep/profile.md');
 }
 
 /** A vision's name: its first heading where that is a title, not the template's `# Vision`, else its slug. */
@@ -339,7 +407,7 @@ function renderHeader(data) {
     ['waiting', waitingCount, waitingCount === 1 ? 'thing waits on you' : 'things wait on you'],
     ['merges', win.count, `${win.count === 1 ? 'effort' : 'efforts'} merged in ${WINDOW_DAYS} days`],
   ].filter(Boolean);
-  const notice = board.effort_cap?.notice ?? '';
+  const notice = homeless(board.effort_cap?.notice ?? '');
   return `<header class="top">
 <p class="kicker">${escape(repoName)}${board.version ? ` <span class="dotsep">·</span> AEP ${escape(board.version)}` : ''} <span class="dotsep">·</span> built ${when(now)}</p>
 <h1>${waitingCount ? `${plural(waitingCount, 'thing')} ${waitingCount === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'}</h1>
@@ -489,7 +557,7 @@ function waitingOf(board) {
   }
   const disk = board.disk?.warnings ?? [];
   if (disk.length) groups.push({ name: 'Disk', items: disk });
-  const cap = board.effort_cap?.problems ?? [];
+  const cap = (board.effort_cap?.problems ?? []).map(homeless);
   if (cap.length) groups.push({ name: 'Effort cap', items: cap });
   return groups;
 }
@@ -708,7 +776,7 @@ export async function run(root, args = { positional: [], flags: {} }) {
     merges: { commits, window: win },
     escape,
   };
-  const hook = await hookSections(path.join(aep, 'board.mjs'), context);
+  const hook = hookSections(path.join(aep, 'board.mjs'), context);
   const dir = args.flags?.out ? path.resolve(String(args.flags.out)) : path.join(aep, 'scratch', 'board');
   const file = path.join(dir, 'index.html');
   fs.mkdirSync(dir, { recursive: true });

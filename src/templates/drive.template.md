@@ -12,8 +12,8 @@ end to end once before anyone trusts it.
 ```markdown
 ---
 use-when: "verifying an effort in the running app: launching it, driving a feature, capturing evidence"
-paths: ["src/**"]        # what this page covers; aep check warns when these change after verified
-verified: <commit>       # the commit this page was last run end to end on
+paths: ["src/**"]        # git globs from the repository root: what this page covers
+verified:                # left empty until driven; aep check then prints the value to set
 ---
 
 # Driving <app>

@@ -17,7 +17,9 @@ yes.
 ## 1. Read the raw material
 
 Start from the human's own files, code and words: the vision file, the design
-document, the issue, the code it describes. Never from a summary of them, yours
+document, the issue, the code it describes. For a new vision there is no file
+yet: start from the interview's answers in the human's words, and the product
+documents. Never from a summary of them, yours
 included.
 
 ## 2. Name the problem
@@ -50,11 +52,13 @@ most costly first.
 
 ## 6. The rewrite
 
-Rewrite the description in the new words: the vision's `# Vision` paragraph,
-or the design's own statement of what it is. Keep its meaning and its scope;
+Rewrite the description in the new words: the vision's `# Vision` paragraph
+(for a new vision, the one you are about to write), or the design's own
+statement of what it is. Keep its meaning and its scope;
 sharpen the words, never the ambition. Show the old and the new together and
 recommend one. The description is the human's, so it is replaced only on their
-yes.
+yes. When they said not to ask, write the vision in their words, and put the
+reframe in your report for them to take or leave.
 
 ## Confirm every link
 

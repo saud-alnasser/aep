@@ -2527,7 +2527,13 @@ export async function run(argv, { cwdRoot = null } = {}) {
  * `run(root, args)` returns `{ code, output }`.
  */
 async function boardCommand(argv, cwdRoot) {
-  const args = parseArgs(argv);
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    if (error instanceof Stop) return { code: 1, output: { stop: error.message, summary: `stopped: ${error.message}` } };
+    throw error;
+  }
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'board.mjs')).href);

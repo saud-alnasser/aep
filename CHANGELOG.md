@@ -65,6 +65,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   on, with confirmed sources; the lasting ones go into a context's vocabulary;
   a report introduces each on a `New word:` line, so the human learns the
   field's words as the work goes.
+- **Short reports with a visual in the chat.** Reports to the human are short
+  and straight to the point, and a status, plan, comparison or catch-up leads
+  with one small visual rendered in the chat itself where the runtime can (T3
+  Code's `html_render`), never a separate site or a link; plain text elsewhere.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
   number and attack the premise; an adversarial second review round (after
@@ -98,6 +102,11 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   (check, the board, the guard, the session hook) ignored the frontmatter of a
   file an editor saved as UTF-8 with a BOM, so a profile's cap, a spec's status
   or a grant was silently lost.
+- **A `# Needs you` item wrapped over two lines lost its second line** in
+  `aep status`; it now reads as one item there and on the board.
+- **`aep open` stamped `status:` by pattern**, so an empty frontmatter block or
+  one saved with a byte-order mark could take the stamp in the wrong place; it
+  now stamps by position.
 - **The 5.0 upgrade notice counted eleven skills.** It now lists them without a
   count, so a later skill does not make it wrong.
 

@@ -5,8 +5,9 @@ use-when: "running /aep:vision under T3 Code, to launch each effort as its own t
 # Vision under T3 Code
 
 **One thread is one effort**: one row, one worktree, one pull request; an effort's helpers
-are its sub-agents, never threads. If a T3 tool named here is
-missing, check what the session offers and correct this page.
+are its sub-agents, never threads. T3's tools reach the agent as
+`mcp__t3-code__<name>`; if one named here is missing, check what the session
+offers and correct this page.
 
 ## Launch one effort
 
@@ -27,9 +28,9 @@ t3_thread_launch
 ```
 
 Pass `branch`, or T3's pull request features stay off for that thread.
-`<level>` is the spec's `effort:` lowered to the cap; `t3_thread_configure`
-with no arguments gives `instanceId` and `model`. Launch every ready effort in
-the same turn.
+`<level>` is the spec's `effort:`; one above the cap waits on the human
+instead (`[[skills/effort/levels]]`). Launch every ready effort in the same
+turn.
 
 ### The launch prompt
 
@@ -55,15 +56,14 @@ pull request, and # Needs you, once `aep land` has closed the effort, and again
 once it merged; your last action, whatever the outcome, is this report.
 ```
 
-Claude Code takes all that follows `/goal` as the condition and the first
-instruction, and refuses more than 4,000 characters, so the brief lives in the
-draft spec and the vision file. For other providers, drop the word `/goal`.
+`/goal` takes at most 4,000 characters, so the brief lives in the draft spec
+and the vision file. For other providers, drop the word `/goal`.
 
 ## Who owns a pull request
 
 T3 links a pull request to the thread that creates, watches or merges it, and
 settles that thread when it merges. So the effort's thread does all three, and
-the vision never does any of them for an effort.
+the vision never does any of them for an effort, even to help one along.
 
 ## Collect
 
@@ -71,7 +71,7 @@ Right after launching, `t3_thread_wait` once on every new thread, in parallel.
 One idle at once may have failed to start: read it, and relaunch only on an
 error. Do what any `next` says, then end your turn and do not wait again;
 calling again without `next` is polling. Tell the human each effort wakes this
-thread, and `/aep:vision <slug>` picks the vision up if a thread dies first.
+thread.
 
 A message from an effort, a wake from T3, or a resume after a usage limit
 starts your next turn. Begin every turn by reconciling, not from the message:
@@ -95,6 +95,8 @@ worktree.
 ## Things that bite
 
 - `t3_thread_launch` makes a top-level thread: for efforts only.
+- T3 shows diffs for a thread's worktree path, so the effort thread's diff view
+  is the effort's diff.
 - Under Claude Code's sandbox, writes outside the thread's worktree are
   refused; that matters only for the vision thread, which writes the vision
   file and drafts in the main checkout.

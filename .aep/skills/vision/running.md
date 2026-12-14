@@ -7,10 +7,12 @@ use-when: "a vision is running: launching a thread at its level, deciding a prod
 ## Each thread at its level
 
 Run the vision thread at medium: it relays, merges and launches. Launch each
-effort's thread at its spec's `effort:` level, lowered to the cap in force
-(`aep status` prints it), the way your runtime's page says. Levels, the cap
-and how each tool sets them are `[[skills/effort/levels]]`. An effort that asks
-to go above the cap is the human's to answer: ask once, here. A raise they
+effort's thread at its spec's `effort:` level, the way your runtime's page
+says. Levels, the cap and how each tool sets them are
+`[[skills/effort/levels]]`. A spec above the cap in force (`aep status` lists
+it as waiting) is not launched, and an effort that asks mid-run to go above
+the cap waits too: both are the human's to answer, so ask once, here, to raise
+the cap or lower the spec. A raise they
 give goes to the profile, since a vision can only lower the cap; where this
 vision's own `effort-cap:` is what binds, they may lift or drop it instead.
 
@@ -52,8 +54,9 @@ When the human comes back after a while, or asks where things are, lead with a
 catch-up, not a log: what changed since they last looked, in plain words, one
 line an effort; then every decision waiting on them, each with what they need
 to decide it from your message alone (the options, your recommendation and
-why, what each costs), so one reply settles it. Point at the board for the
-rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
+why, what each costs), so one reply settles it. Show it as one small visual in the
+chat where the runtime can (`[[skills/write]]`), and point at the board for
+the rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.
 
 ## New direction

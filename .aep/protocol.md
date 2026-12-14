@@ -67,7 +67,7 @@ cap and each tool's setting are `[[skills/effort/levels]]`.
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> two reviews -> close
+/aep:effort  spec -> build -> verify -> review (twice if fixed) -> close
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull

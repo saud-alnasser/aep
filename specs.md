@@ -199,7 +199,7 @@ above the effort cap or raises it (11.9).
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> two reviews -> close
+/aep:effort  spec -> build -> verify -> review (twice if fixed) -> close
 ```
 
 ### 11.1 Vision
@@ -257,7 +257,8 @@ merge touches up to date, and runs until every effort has merged
 against the vision's done-checks.
 
 The vision thread runs at medium reasoning effort and starts each effort's
-thread at its spec's level (11.9). A vision file's `product: vision` grants the
+thread at its spec's level (11.9); a spec above the cap waits on the human and
+is not launched lower. A vision file's `product: vision` grants the
 vision thread the product calls inside the vision (what an effort shows, says
 or lets a user do, within its vision and done-checks): it decides them as the
 human would, the effort records each with its reason under `# Decisions`, and
@@ -334,8 +335,9 @@ moves only the final status.
 
 One agent carries one effort from request to finished branch. It reads what
 applies, asks only human-column questions up front, sharpens the task (11.10),
-writes a spec sized to the change with its reasoning effort (11.9), opens the effort, builds, verifies every check with evidence, runs one
-review, records its decisions, and closes. There are no ticket files and no
+writes a spec sized to the change with its reasoning effort (11.9), opens the effort, builds, verifies every check with evidence through the running app (11.11),
+runs the review (11.5), a second adversarial round when the first changed
+anything, records its decisions, and closes. There are no ticket files and no
 lanes. Pages under `skills/effort/` cover UI, test-first work, debugging,
 prototyping, domain language, helpers, conflicts and the tracker, and load only
 when they apply.
@@ -377,7 +379,8 @@ finding it believes with a severity (Important, Nit, Pre-existing) and the line
 it opened, and skips what linters enforce. The owner validates each finding:
 fixes the real ones, declines the wrong ones with a reason, and routes
 out-of-scope ones to `# Needs you`. A second fresh reviewer reviews the fixes
-whenever the first round changed anything; two rounds at most.
+whenever the first round changed anything, adversarially (11.13); two rounds at
+most.
 
 ### 11.6 UI
 
@@ -400,8 +403,13 @@ written back into a document's vision.
 Text the human reads mid-task (reports, questions, pull request and issue
 bodies, commit messages) takes the core of ASD-STE100 without its word list:
 one topic per sentence, active voice with the actor named, the plain word
-first, one word per meaning. Structure is drawn: a fenced sketch, a table, or a
-rendered page for anything larger. A choice is explained, illustrated where
+first, one word per meaning, short and straight to the point. Structure is
+drawn: a fenced sketch, a table, or a rendered page for anything larger. A
+report of status, a plan, a comparison or a catch-up leads with one small
+visual shown in the chat itself where the runtime can (T3 Code's
+`html_render`), with brief text beside it, never a separate site or link; plain
+text elsewhere. Which runtime shows what is in the write skill, not the
+protocol. A choice is explained, illustrated where
 the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary; what scripts need rides in an HTML comment block
 in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
@@ -430,7 +438,10 @@ The cap is `high` by default. The human's profile sets it either way with
 ignored and reported. Install, upgrade, `aep status` and the session hook say
 "efforts are capped at" the level, and how to change it. No agent runs above
 the cap or raises it; raising it is the human's, in so many words. An effort
-that needs more stops and asks. An effort that changes level mid-way records
+that needs more stops and asks, and a spec whose `effort:` is above the cap
+does not start: it waits on the human, who raises the cap or has the spec
+lowered; the fixed levels (a reviewer, a scout, the vision thread) are lowered
+to the cap. An effort that changes level mid-way records
 the change and why under `# Decisions`, and returns to its spec's level after.
 
 ### 11.10 Sharpening and reframing
@@ -453,10 +464,12 @@ An effort verifies through the running app, by its project's drive page
 from pstack's `create-verification-skill`): how to launch the app, check it is
 healthy, drive each feature the way a user does, capture evidence, and clean
 up. The page is the repository's note beside the effort skill. Its `paths:`
-name what it covers and `verified:` the commit it was last driven on; `aep
-check` warns when those paths changed since, and the effort that changed them
-drives the features again and sets `verified:` (after pstack's
-`maintain-verification-skill`). The vision proposes an iteration kit as an
+name what it covers, as git globs, and `verified:` a fingerprint of those
+files when it was last driven: the first 12 hex characters of sha256 over
+`git -c core.quotePath=true ls-files -s` for them, which a squash merge leaves
+unchanged. `aep check` warns when the fingerprint differs, printing the value
+to set, and the effort that changed them drives the features again and sets it
+(after pstack's `maintain-verification-skill`). The vision proposes an iteration kit as an
 early effort (the vision skill's `iteration` page): dev-only tools that show a
 change in seconds, by kind of project (a game's state editor, time jump and
 rewind, live tuning, inspector, AI and log viewer; a web app's seed data and
@@ -654,8 +667,9 @@ the board is still written. The vision thread runs it after every merge.
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
 `effort-cap:` and `product:` values, ownership, index freshness, reference
 version drift, links into retired paths (warnings), a drive page
-(`skills/effort/drive.md`) whose `paths:` changed since its `verified:` commit
-(a warning), word budgets for AEP-owned
+(`skills/effort/drive.md`) never verified, whose covered files no longer match
+its `verified:` fingerprint, or whose `paths:` match nothing (warnings, each
+with the value to set), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
 `New-PSDrive -Persist`, `net use` to a letter, `DefineDosDevice`, DOS Devices)
@@ -870,8 +884,9 @@ upgrade notes.
   session hook say it; an effort above its cap waits on the human;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
-- `check` warns on a drive page whose covered paths changed since `verified:`,
-  and is silent when it is fresh or absent; `close` and spec checks are as
+- `check` warns on a drive page whose covered files changed since its
+  `verified:` fingerprint, including across a squash merge, and is silent when
+  it is fresh or absent; `close` and spec checks are as
   before;
 - the shipped skills carry the iteration kit, the drive page, the product
   page, new words, catch-up, the ladder, the premise, the number, the

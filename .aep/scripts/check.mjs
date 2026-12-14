@@ -8,9 +8,11 @@
 // `--root` takes an installed `.aep/` or the distribution's `src/`, which share
 // a layout. Exit 1 on a failure; warnings never fail.
 //
-// Reads files, and runs git for one thing: whether the drive page's paths
-// changed since the commit it was last verified on. No network.
+// Reads files, and runs git for one thing: the fingerprint of the files the
+// drive page covers, to tell whether they changed since it was verified. No
+// network.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -331,34 +333,58 @@ export function checkDriveLetters(root) {
 /** The page that tells agents how to drive the real app: a note beside the effort skill. */
 export const DRIVE_PAGE = 'skills/effort/drive.md';
 
-/**
- * Whether the drive page has gone stale, as a warning without the file, or
- * null. `fields` is its frontmatter: `paths:`, the globs it covers relative
- * to the repository root, and `verified:`, the commit it was last driven on
- * end to end. `run(args)` runs git at the repository root and returns its
- * output, or null where it fails, so a root where git cannot run (no git, no
- * repository) skips the git checks silently.
- */
-export function driveDrift(fields, run) {
-  const verified = typeof fields?.verified === 'string' ? fields.verified.trim() : '';
-  if (!verified) return 'never verified end to end. Drive it once, all the way through, then set verified: to that commit';
-  if (run(['rev-parse', '--is-inside-work-tree']) === null) return null;
-  const sha = run(['rev-parse', '--verify', '--quiet', `${verified}^{commit}`])?.trim();
-  if (!sha) return `verified: ${verified} is not a commit git can find here. Drive it again and set verified: to the commit you drove it on`;
-  const paths = [].concat(fields.paths ?? []).map((entry) => String(entry).trim().replace(/^\.\//, '')).filter(Boolean);
-  if (paths.length === 0) return 'names no paths:, so check cannot tell when what it drives has changed. List the globs it covers';
-  const diff = run(['diff', '--name-only', '--no-renames', sha, 'HEAD', '--', ...paths.map((glob) => `:(glob)${glob}`)]);
-  const files = (diff ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (files.length === 0) return null;
-  const named = `${files.slice(0, 5).join(', ')}${files.length > 5 ? `, and ${files.length - 5} more` : ''}`;
-  return `${files.length} file${files.length === 1 ? '' : 's'} it covers changed since ${sha.slice(0, 7)}: drive them again, fix the page, and set verified: (${named})`;
+/** The globs a drive page's `paths:` names, as written, without a leading `./`. */
+export function drivePaths(fields) {
+  return [].concat(fields?.paths ?? []).map((entry) => String(entry).trim().replace(/^\.\//, '')).filter(Boolean);
+}
+
+/** The git command whose output a fingerprint is taken over, run at the repository root. */
+export function fingerprintCommand(paths) {
+  return ['-c', 'core.quotePath=true', 'ls-files', '-s', '--', ...paths.map((glob) => `:(glob)${glob}`)];
 }
 
 /**
- * Warnings for a drive page gone stale: never verified, verified on a commit
- * git cannot find, or the paths it covers changed since. Git runs at the
- * repository root, the parent of `.aep/`; where it cannot run there, the git
- * checks are skipped without a word.
+ * The fingerprint of the files a drive page covers: the first 12 hex
+ * characters of sha256 over `git ls-files -s` for its paths, line endings as
+ * LF. That output is each file's mode, blob and path, so it changes when a
+ * covered file does and survives a squash merge, which keeps the blobs: the
+ * value is the same in every clone, unlike the commit the page was driven on.
+ * Returns `{ fingerprint, files }`, `files` the number of files covered.
+ */
+export function driveFingerprint(lsFiles) {
+  const text = String(lsFiles ?? '').replace(/\r\n/g, '\n');
+  return {
+    fingerprint: crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12),
+    files: text.split('\n').filter((line) => line.trim() !== '').length,
+  };
+}
+
+/**
+ * Whether the drive page has gone stale, as a warning without the file, or
+ * null. `fields` is its frontmatter: `paths:`, the globs it covers relative to
+ * the repository root, and `verified:`, the fingerprint of those files when
+ * it was last driven end to end. `run(args)` runs git at the repository root
+ * and returns its output, or null where it fails, so a root where git cannot
+ * run (no git, no repository) is skipped without a word. Each warning carries
+ * the value to set.
+ */
+export function driveDrift(fields, run) {
+  const paths = drivePaths(fields);
+  if (paths.length === 0) return 'names no paths:, so check cannot tell when what it drives has changed. List the globs it covers';
+  const listed = run(fingerprintCommand(paths));
+  if (listed === null || listed === undefined) return null;
+  const { fingerprint, files } = driveFingerprint(listed);
+  if (files === 0) return `paths: matches no file in this repository (${paths.join(', ')}). The globs are relative to the repository root; fix them`;
+  const verified = typeof fields?.verified === 'string' ? fields.verified.trim().toLowerCase() : '';
+  if (!verified) return `never verified end to end: drive it once, then set verified: ${fingerprint}`;
+  if (verified === fingerprint) return null;
+  return `the ${files} file${files === 1 ? '' : 's'} it covers changed since it was verified: drive them again, fix the page, then set verified: ${fingerprint}`;
+}
+
+/**
+ * Warnings for a drive page gone stale: never verified, the files it covers
+ * changed since, or paths that cover nothing. Git runs at the repository
+ * root, the parent of `.aep/`; where it cannot run there, nothing is said.
  */
 export function checkDrive(root) {
   const file = path.join(root, ...DRIVE_PAGE.split('/'));

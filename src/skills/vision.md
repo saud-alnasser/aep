@@ -24,8 +24,8 @@ Then ask about the human's column only, in at most two rounds:
 - **Limits**: what is out of scope; what you may push, open as pull requests,
   or create in the tracker; whether the product calls inside it are yours.
 
-Every question carries your recommended answer, asked through the runtime's
-question tool when it has one. If the human said
+Every question carries your recommended answer, so the human can accept in one
+word, through the runtime's question tool when it has one. If the human said
 not to ask, write your assumptions into the vision and proceed. For a new
 vision, run `/aep:reframe` once, before you write it.
 

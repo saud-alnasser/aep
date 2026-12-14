@@ -154,6 +154,10 @@ Ways of working
   and only at high effort, two or three prototypes are built and compared in
   the demo before committing to one.
 - [ ] Build the lever: bulk or repeated work gets its script or codemod first.
+- [ ] Reports are short and straight to the point, and a status, plan,
+  comparison or catch-up leads with one small visual in the chat itself where
+  the runtime can render one (no separate site or link), plain text elsewhere;
+  the runtime-specific part is outside the protocol.
 - [ ] The vision skill and templates carry what worldline adopted: product
   calls under `product: vision`; creative freedom and one proposed extra shown
   in a demo; each costly step once with two review rounds kept; restart and
@@ -190,6 +194,8 @@ Release
 - The drive page lives at `.aep/skills/effort/drive.md`, a repository note beside the effort skill that upgrades already keep, so no new location or ownership rule was needed. The staleness warning needs `paths:` and `verified:` and is silent when the page is absent.
 - `aep board` writes to `.aep/scratch/board/` (per clone, never committed) or `--out`, and its page loads nothing from the network; "Waiting on you" comes first because it is the part that needs action. Publishing is the vision thread's, wherever the human asked, since the place differs per project.
 - Fixed two pre-existing defects found while building the board: a `# Needs you` bullet wrapped over two lines lost its second line in `aep status` and the board; `board.mjs`'s copy of the base resolution was replaced by exporting `knownBase` from `aep.mjs`.
+- Review round 1 over the widened branch (3 Important, 7 Nit), all fixed: the board's project hook runs in a child process with a hard timeout, so a hook that never settles, holds handles open or exits cannot hang or kill the build; `verified:` on the drive page is a fingerprint of the covered files, not a commit, since landing squash-merges and deletes the branch whose head a commit would name; a spec above the cap waits on the human and is never launched lower, while the fixed levels (reviewer, scout, vision thread) are lowered to the cap; the board's links are allow-listed, `aep board` stops cleanly on a bad flag, and its page shows `~/.aep/profile.md`, not a home path; reframe for a new vision starts from the interview and, when the human said not to ask, rides in the report; text trimmed for word budgets in `t3code.md` and `vision.md` was restored; the changelog lists every visible fix; and the tests now cover hook hangs, empty repositories, link filtering, squash merges, the no-paths drive page and `status --repos`.
+- Added on 2026-12-14, through the vision thread: reports are short and lead with a small visual rendered in the chat where the runtime can, never a separate site. Their words: "i like short responses and feedback text from ai to the point straight to it." The rule is in the write skill, the runtime table (T3 Code's `html_preview` then `html_render`) beside it, and nothing runtime-specific in the protocol.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 
 # Needs you

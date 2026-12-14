@@ -23,12 +23,14 @@ it end to end once before trusting it. A page never run is a draft.
 
 ## Keep the drive page honest
 
-The page names the paths it covers and the commit it was last driven on
-(`verified:`), and `aep check` warns when those paths changed since. When your
-effort changes them, drive the features again. What the page says and the app
-no longer does is one of two things: drift, so fix the page; or a regression,
-so fix the product or report it, never paper over it in the page. Then set
-`verified:` to your head.
+The page names the paths it covers (`paths:`, git globs from the repository
+root) and a fingerprint of those files as they were when it was last driven
+(`verified:`). `aep check` warns when the files changed since, and its warning
+prints the value to set. When your effort changes them, drive the features
+again. What the page says and the app no longer does is one of two things:
+drift, so fix the page; or a regression, so fix the product or report it,
+never paper over it in the page. Then commit, and set `verified:` to the value
+`aep check` prints. A fingerprint, unlike a commit, survives a squash merge.
 
 ## Each costly step once
 

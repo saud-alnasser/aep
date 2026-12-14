@@ -4,10 +4,9 @@ use-when: "choosing the reasoning effort a spec, a thread or a sub-agent runs at
 
 # Effort levels: as hard as the work, never above the cap
 
-Reasoning effort is paid for on every turn. High effort pays for itself when
-designing a system or hunting a hard bug; on relays, merges, tooling and docs
-it only spends usage. So each effort says how hard it is, and every agent on it
-runs at the level its work needs.
+High reasoning effort pays for itself when designing a system or hunting a
+hard bug, and only spends usage on relays, merges, tooling and docs. So each
+effort says how hard it is, and every agent runs at the level its work needs.
 
 ## The level a spec names
 
@@ -33,7 +32,10 @@ An open spec without one gets one from the table when next worked.
 | a scout | medium |
 | the vision thread | medium |
 
-Each is lowered to the cap where the cap is lower.
+Each fixed level is lowered to the cap where the cap is lower. An effort's own
+level is not: a spec whose `effort:` is above the cap does not start, and
+`aep status` lists it as waiting on the human, who raises the cap or has the
+spec lowered to it.
 
 ## The cap
 
@@ -62,7 +64,7 @@ change; edit it only when the whole effort was misjudged, and say so there.
 
 ## Setting it in each tool
 
-AEP's `low`, `medium` and `high` are the same words in Claude and Codex.
+Claude and Codex use the same three words.
 `xhigh` and `max` exist only above a raised cap, where the tool offers them.
 
 | Tool | Set it |
@@ -84,5 +86,5 @@ AEP agent, pass `effort` at its level from the table above, lowered to the cap.
 A sub-agent given none runs at the effort of the agent that spawned it, unless
 its definition sets one; the plugin's reviewer and scout carry theirs, so a
 dispatch that forgets still lands at high and medium, and only the parameter
-can lower them to a lower cap. `CLAUDE_CODE_EFFORT_LEVEL`, where set, overrides
-everything; leave it unset.
+can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
+overrides everything.
