@@ -47,8 +47,9 @@ models:
 ```
 
 The default runs nearly everything; one balanced model fills fast and
-balanced; the two costly models run only when a gate line matches; each falls
-back to the default when it cannot run. `[[skills/learn/routing]]` says how a
+balanced for scouts and mechanical work, so a builder asked for balanced runs
+on the default, a note and not a gap; the two costly models run only when a
+gate line matches; each falls back to the default when it cannot run. `[[skills/learn/routing]]` says how a
 job finds its model.
 
 ## The fields
@@ -75,5 +76,7 @@ level floor above the cap.
 Older shapes still read: a flat `effort-cap:`, `level-cap:`, `floor:` (a tier,
 or a model id, holding as it did) or `default:`; `default: true`; `use: rare`
 with `when:` as its gate; `good-for:`; `tier:` as a list. `/aep:manage`
-proposes this shape for the human to confirm.
+proposes this shape for the human to confirm. The profile is shared by every
+repository on the machine, and a release before 5.4.2 misreads this shape:
+upgrade them all before writing it.
 

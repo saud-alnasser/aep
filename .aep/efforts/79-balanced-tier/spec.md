@@ -1,9 +1,10 @@
 ---
 status: accepted
-stage: review 1
+stage: review 2
 effort: high
 merge: auto
 bypass: allowed
+review: round 1, 5 Important and 8 Nit; 5 Important and 6 Nit fixed, 2 Nit declined
 allow: []
 ---
 
@@ -73,7 +74,7 @@ now; its rules are under `# Decisions`.
   role's level. The route says so and logs it: verify effort section passed (fallback chain, gate-matched peer, default, at the role level; --failed; route logs it).
 - [x] Docs, templates and the upgrade's roster proposal show four tiers, the
   new shape, and the human's roster as the worked example: verify payload and effort sections passed (docs, templates, upgrade proposal, worked example parsed and equal to the fixture).
-- [x] Version 5.4.2 with a changelog entry; verify and `aep check` pass: node src/scripts/verify.mjs passed (2134 tests, 0 failed); aep check passed (69 artifacts, 0 warnings).
+- [x] Version 5.4.2 with a changelog entry; verify and `aep check` pass: node src/scripts/verify.mjs passed (2144 tests, 0 failed); aep check passed (69 artifacts, 0 warnings).
 
 # Out of scope
 
@@ -123,5 +124,26 @@ now; its rules are under `# Decisions`.
   before.
 - **`skills/learn/routing` is a new page.** The roster page with routing in it
   was 1054 words, over the 700-word page budget.
+- **Review round 1.** Fixed: a stand-in (fallback, peer or default) must
+  reach the role's minimum and take the role in; one level of block nesting
+  under `default:` reads, and anything deeper is an error; a probe that times
+  out kills the CLI's whole tree (it left `claude -p` running on Windows);
+  every launch failed means the runtime's own model, not a failed one; a
+  tier the roster fills but keeps for other roles sends a builder up with a
+  note, not a gap; a top-level profile `cap:` reads; folds strip the new cap
+  spellings; exit 9009 means not installed in any locale; a stand-in carries
+  the asked tier; a grammar slip. The notice, `/aep:manage` and the roster page
+  now say to upgrade every repository before writing the new shape. Declined:
+  the gap that names the role's minimum rather than the asked tier, since
+  nothing serves at the minimum, which is what the human must fix; and
+  probing in `aep status`, which must never start a model. The routing page
+  now says status shows a sign-in only.
 
 # Needs you
+
+- Upgrade every repository you work in to 5.4.2 before trusting the new
+  roster: worldline (5.4.1) now routes scouts, builders and reviewers to the
+  costliest gated model, and the 4.x and 3.x repositories misread it too.
+- Your roster keeps sonnet for scouts and mechanical work, so a spec that
+  asks for `model: balanced` builds on opus. To let builders run balanced,
+  add `builder` to its `roles:`.

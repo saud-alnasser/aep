@@ -29,8 +29,13 @@ cannot run now hands its job on without anyone touching a setting.
 - **Fallbacks.** A model that cannot run, or whose launch failed on access or
   billing (`aep route --failed <id>`), hands its job to its `fallback:`, then
   to a peer in its tier whose `when:` or `only-when:` names the job, then to
-  the default. The stand-in runs at the role's level, never below the floor,
-  and the route says which one ran and why, and logs it.
+  the default. The stand-in runs at the role's level, never below the floor
+  or the role's minimum, never for a role its `roles:` leave out, and the
+  route says which one ran and why, and logs it. With every launch failed,
+  the runtime's own model runs.
+- **A probe that hangs is killed whole.** After 60 seconds the CLI and
+  everything it started stop, on Windows and elsewhere, so no model keeps
+  running against the plan.
 - **What a roster gets wrong is reported** by `aep check` (as warnings) and
   the session hook: a tier no model fills, an entry without `provider:`, a
   model filling a tier above its own, a default or fallback that names no

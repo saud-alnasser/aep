@@ -110,7 +110,9 @@ export const NOTICES = [
       '(the tiers it serves; every tier must be filled), when: (a hint), only-when: (a gate) and fallback:. Your older roster still routes ' +
       'as before, and aep status lists what it now reports: propose the new shape to the human with /aep:manage and write it once they ' +
       'confirm. A vision or .aep/rules/agents.md lowers the cap with cap: { level: ... }; effort-cap: still reads. Reachability is now ' +
-      'found at each launch, a usable plan and not only a sign-in: unset AEP_REACH unless the runtime must override it.',
+      'found at each launch, a usable plan and not only a sign-in: unset AEP_REACH unless the runtime must override it. The profile is ' +
+      'shared by every repository on the machine, and a release before 5.4.2 misreads the new shape: upgrade every repository the ' +
+      'human works in before writing it.',
   },
 ];
 

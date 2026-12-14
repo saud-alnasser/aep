@@ -53,5 +53,6 @@ order, never below the floor or the role's minimum:
 The first three run at the role's level. The route says which and why
 (`fell back from gpt-6-3-astra (not reachable (…)) to its fallback,
 claude-opus-5-5`) and logs it in the effort's local log. The work never stops
-for it, and nobody is asked mid-run. `aep status` and the session hook name
-each such role once, so the human knows what a subscription would change.
+for it, and nobody is asked mid-run. `aep status` and the session hook
+never start a model: they show a provider signed in as reachable, and only a
+route's probe tells a sign-in from a usable plan.

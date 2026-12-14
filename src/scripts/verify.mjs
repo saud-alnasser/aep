@@ -2901,6 +2901,21 @@ section('effort', async () => {
     ['claude-fable-5-2', 'anthropic', 'frontier', 'frontier', true, 3, 0, 'claude-opus-5-5'],
   ]], 'the human\'s 5.4.2 roster reads whole, with nothing to report: every tier filled, every provider named');
   const N = (options) => contract.routeModel(now, options);
+  // A tier kept for other roles: the builder runs stronger, with a note and no gap.
+  const keptBalanced = N({ role: 'builder', tier: 'balanced' });
+  ok(keptBalanced.model.id === 'claude-opus-5-5' && keptBalanced.tier === 'strong' && !keptBalanced.fallback && keptBalanced.notes.some((note) => /balanced is kept for scout, mechanical in the roster: builder runs on claude-opus-5-5 at strong/.test(note)), 'a balanced tier the roster keeps for scouts sends a balanced builder to strong with a note, not a gap', keptBalanced);
+  // Every model's launch failed: the runtime's own runs, not a model that just failed.
+  const allDown = N({ role: 'builder', tier: 'strong', failed: now.entries.map((entry) => entry.id) });
+  ok(allDown.model === null && /every model in the roster failed its launch/.test(allDown.fallback), 'with every launch failed, the runtime\'s own model runs', allDown);
+  // A stand-in never runs below the role's minimum, nor for a role its roles: leave out.
+  profile('---\ndefault:\n  model: { id: mid, level: medium }\nmodels:\n  - id: mid\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n  - id: big\n    provider: anthropic\n    tier: frontier\n    fills: [strong, frontier]\n    fallback: narrow\n  - id: narrow\n    provider: anthropic\n    tier: strong\n    roles: [art]\n---\n');
+  const weakDefault = contract.modelRoster({ home });
+  profile(ROSTER_542);
+  const strictReviewer = contract.routeModel(weakDefault, { role: 'reviewer', tier: 'strong', failed: ['big'] });
+  eq(weakDefault.problems, [], 'the weak-default roster reads clean');
+  ok(strictReviewer.model?.id !== 'mid' && strictReviewer.fell_back?.via !== 'its fallback, narrow' && (strictReviewer.model?.id !== 'narrow' || /kept for art/.test(strictReviewer.fallback)), 'a reviewer never falls back to a balanced default, nor to a fallback kept for other roles', strictReviewer);
+  const bigAsked = contract.routeModel(weakDefault, { role: 'builder', tier: 'strong', reach: { from: 'test', reachable: () => true }, failed: [] });
+  eq(bigAsked.model.id, 'big', 'the strong model builds when it can run', bigAsked);
   eq([N({ role: 'scout', tier: 'fast' }).model.id, N({ role: 'scout', tier: 'fast' }).tier, N({ role: 'mechanical', tier: 'fast' }).model.id, N({ role: 'builder', tier: 'strong' }).model.id, N({ role: 'reviewer', tier: 'strong' }).model.id], ['claude-sonnet-5-5', 'fast', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5-5'], 'a balanced model fills fast for scouts and mechanical work; the default builds and reviews');
   const shown = N({ role: 'builder', tier: 'strong' });
   eq(shown.model.when, ['nearly all work', 'the default for everything'], 'the pick carries the model\'s when: hint, which aep route shows');
@@ -2947,6 +2962,13 @@ section('effort', async () => {
     eq(contract.effortCap({ home }).level, level, `an older flat ${text.trim().split('\n').pop()} is still read as the cap`);
   }
   eq([contract.capOf(contract.parseFrontmatterBlock('cap: { level: low }').fields), contract.capOf({ 'effort-cap': 'medium' }), contract.capOf({ 'level-cap': 'high' })], ['low', 'medium', 'high'], 'a vision or a project rule writes cap: { level: … }, and older keys still read');
+  const nestedDefault = contract.parseFrontmatterBlock('default:\n  model: { id: a, level: high }\n  floor:\n    tier: strong\n    level: high\n  cap:\n    level: medium\n');
+  eq([nestedDefault.errors, nestedDefault.fields.default], [[], { model: { id: 'a', level: 'high' }, floor: { tier: 'strong', level: 'high' }, cap: { level: 'medium' } }], 'the default: block reads in block form too, one level deep');
+  const badNest = contract.parseFrontmatterBlock('default:\n  floor: strong\n    level: high\n');
+  ok(badNest.errors.length === 1 && /indented under a key that already has a value/.test(badNest.errors[0]), 'a line nested under a key with a value is a parse error, never guessed at', badNest);
+  profile('---\ncap: { level: low }\n---\n');
+  eq(contract.effortCap({ home }).level, 'low', 'a top-level cap: in the profile reads, as a vision writes it');
+  eq(contract.stripLocal('high; cap: { level: medium } from the profile; level floor medium, from the profile').taken.length, 2, 'a fold never carries the profile\'s cap or level floor in the new spelling');
   // The probe runs the provider's own CLI: signed in without a plan, then with one.
   const fakeBin = tempDir('effort-fake-codex');
   const planFile = path.join(fakeBin, 'plan');
@@ -2964,6 +2986,23 @@ section('effort', async () => {
   const paid = contract.probeProvider('openai', { env: probeEnv });
   ok(paid.ok && paid.signal === 'codex started a model', 'with a plan the same CLI passes the probe', paid);
   fs.rmSync(planFile);
+  // A CLI that hangs is killed with everything it started, never left running.
+  write(fakeBin, 'sleep.js', "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'pid'), String(process.pid)); setTimeout(() => {}, 60000);\n");
+  if (process.platform === 'win32') write(fakeBin, 'gemini.cmd', '@echo off\r\nnode "%~dp0sleep.js"\r\n');
+  else {
+    write(fakeBin, 'gemini', '#!/bin/sh\nnode "$(dirname "$0")/sleep.js"\n');
+    fs.chmodSync(path.join(fakeBin, 'gemini'), 0o755);
+  }
+  const hung = contract.probeProvider('google', { env: { ...probeEnv, AEP_PROBE_TIMEOUT_MS: '3000' } });
+  const sleeper = Number(fs.readFileSync(path.join(fakeBin, 'pid'), 'utf8'));
+  let alive = true;
+  try {
+    process.kill(sleeper, 0);
+  } catch {
+    alive = false;
+  }
+  if (alive) process.kill(sleeper);
+  ok(!hung.ok && hung.signal === 'gemini did not answer within 3s' && !alive, 'a probe that times out kills the CLI and what it started', { hung, alive });
   profile('# Profile\n');
 
   // status says it, shows each effort's level, and holds one above its cap.

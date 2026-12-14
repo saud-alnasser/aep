@@ -547,7 +547,8 @@ export function rosterDefaults(fields) {
     modelLevel: model?.level,
     floorTier: floor?.tier ?? (typeof block.floor === 'string' ? block.floor : flatFloor),
     floorLevel: floor?.level,
-    cap: capOf(block) ?? capOf({ 'level-cap': fields?.['level-cap'], 'effort-cap': fields?.['effort-cap'] }),
+    // A top-level cap:, as a vision writes it, reads too.
+    cap: capOf(block) ?? capOf(fields ?? {}),
   };
 }
 
@@ -843,17 +844,55 @@ export function probeProvider(provider, { env = process.env, cwd = os.tmpdir() }
   if (!known) return { ok: true, signal: `no probe for ${provider}; its launch is the test` };
   const [bin, argv] = known.probe;
   const windows = process.platform === 'win32';
+  // AEP_PROBE_TIMEOUT_MS shortens the wait, for tests.
+  const ms = Number(env.AEP_PROBE_TIMEOUT_MS) > 0 ? Number(env.AEP_PROBE_TIMEOUT_MS) : PROBE_TIMEOUT_MS;
   const quoted = (value) => (/[\s"]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
-  const result = windows
-    ? spawnSync([bin, ...argv.map(quoted)].join(' '), { cwd, env, shell: true, encoding: 'utf8', timeout: PROBE_TIMEOUT_MS, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    : spawnSync(bin, argv, { cwd, env, encoding: 'utf8', timeout: PROBE_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = probeTree(windows ? [[bin, ...argv.map(quoted)].join(' '), [], true] : [bin, argv, false], { cwd, env, ms });
   const said = `${result.stderr ?? ''}\n${result.stdout ?? ''}`;
-  const missing = result.error?.code === 'ENOENT' || (windows && result.status !== 0 && /is not recognized as an internal or external command/i.test(said));
+  // cmd.exe exits 9009 for a command it cannot find, in every locale.
+  const missing = result.error?.code === 'ENOENT' || (windows && (result.status === 9009 || (result.status !== 0 && /is not recognized as an internal or external command/i.test(said))));
   if (missing) return { ok: false, signal: `${bin} is not installed` };
-  if (result.error?.code === 'ETIMEDOUT' || result.signal) return { ok: false, signal: `${bin} did not answer within ${PROBE_TIMEOUT_MS / 1000}s` };
+  if (result.error?.code === 'ETIMEDOUT' || result.signal) return { ok: false, signal: `${bin} did not answer within ${Math.round(ms / 1000)}s` };
   if (result.status === 0) return { ok: true, signal: `${bin} started a model` };
   const line = said.split(/\r?\n/).map((item) => item.trim()).find((item) => item && !/^(?:warning|note)\b/i.test(item)) ?? `exit ${result.status}`;
   return { ok: false, signal: `${bin} could not start a model: ${line.slice(0, 160)}` };
+}
+
+/**
+ * A CLI is often a wrapper (a `.cmd` shim a shell must start on Windows, a
+ * node launcher for a native binary elsewhere), and a timeout that kills only
+ * the wrapper leaves the model running against the human's plan. So a small
+ * node runner starts it and, on timeout, kills the whole tree: `taskkill /T`
+ * on Windows, the process group elsewhere.
+ */
+const PROBE_RUNNER = [
+  "const { spawn, spawnSync } = require('node:child_process');",
+  'const [file, args, shell, ms] = JSON.parse(process.argv[1]);',
+  "let stdout = ''; let stderr = '';",
+  "const child = spawn(file, args, { shell, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });",
+  "child.stdout.on('data', (d) => { stdout += d; }); child.stderr.on('data', (d) => { stderr += d; });",
+  'const done = (answer) => { process.stdout.write(JSON.stringify({ stdout, stderr, ...answer })); process.exit(0); };',
+  'const kill = () => { if (process.platform === \'win32\') spawnSync(\'taskkill\', [\'/T\', \'/F\', \'/PID\', String(child.pid)], { windowsHide: true, stdio: \'ignore\' }); else { try { process.kill(-child.pid, \'SIGKILL\'); } catch {} } };',
+  "const timer = setTimeout(() => { kill(); done({ timedOut: true }); }, ms);",
+  "child.on('error', (error) => { clearTimeout(timer); done({ error: error.code ?? String(error) }); });",
+  "child.on('close', (status) => { clearTimeout(timer); done({ status }); });",
+].join('\n');
+
+function probeTree([file, args, shell], { cwd, env, ms }) {
+  const run = spawnSync(process.execPath, ['-e', PROBE_RUNNER, JSON.stringify([file, args, shell, ms])], { cwd, env, encoding: 'utf8', timeout: ms + 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let answer = null;
+  try {
+    answer = JSON.parse(run.stdout);
+  } catch {
+    return { status: run.status, stdout: run.stdout, stderr: run.stderr, error: run.error, signal: run.signal };
+  }
+  return {
+    status: answer.status ?? null,
+    stdout: answer.stdout,
+    stderr: answer.stderr,
+    error: answer.timedOut ? { code: 'ETIMEDOUT' } : answer.error ? { code: answer.error } : undefined,
+    signal: null,
+  };
 }
 
 export function providerReach({ list = null, env = process.env, home = os.homedir(), aep = aepHome(env), probe = true, prober = probeProvider } = {}) {
@@ -971,12 +1010,18 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   // Asked lazily, so a probe runs only for a model routing would launch.
   const usable = (entry) => !down.has(entry.id) && (!reach || reach.reachable(entry.provider));
   const why = (entry) => (down.has(entry.id) ? 'its launch failed on access or billing' : `not reachable (${reach.signal ? reach.signal(entry.provider) : reach.from})`);
+  const whyClause = (entry) => (down.has(entry.id) ? 'failed its launch on access or billing' : `is ${why(entry)}`);
   const preferred = routeAmong(roster, roster.entries, { role, tier, trigger, avoid, filtered: false });
   if (!preferred.entry || usable(preferred.entry)) return shapePick(role, preferred, trigger);
   const asked = Math.max(tierRank(preferred.tier), tierRank(roleMinimum(role)));
-  const ok = (entry) => usable(entry) && floorAllows(roster, entry, Math.max(...entry.tiers.map(tierRank)));
-  // The stand-in runs at the lowest tier it fills from the role's need, else its highest.
-  const tierFor = (entry) => entry.tiers.find((item) => tierRank(item) >= tierRank(roleMinimum(role))) ?? entry.tiers[entry.tiers.length - 1];
+  const least = tierRank(roleMinimum(role));
+  const topOf = (entry) => Math.max(...entry.tiers.map(tierRank));
+  // A stand-in can run, the floor allows it, it reaches the role's minimum,
+  // and its roles: (if any) take this role in: never below any of them.
+  const ok = (entry) => usable(entry) && floorAllows(roster, entry, topOf(entry)) && topOf(entry) >= least
+    && (!entry.roles.length || entry.roles.includes(role) || entry.default);
+  // The stand-in runs at the asked tier where it fills it, else the lowest it fills above, else its highest.
+  const tierFor = (entry) => entry.tiers.find((item) => tierRank(item) >= asked) ?? entry.tiers[entry.tiers.length - 1];
   let stand = null;
   let via = null;
   // The model's own fallback: in order, each one's own after it, never in a loop.
@@ -987,7 +1032,7 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
       tried.add(id);
       const next = roster.entries.find((item) => item.id === id);
       if (!next) continue;
-      if (ok(next) && Math.max(...next.tiers.map(tierRank)) >= tierRank(roleMinimum(role))) return next;
+      if (ok(next)) return next;
       const deeper = chain(next);
       if (deeper) return deeper;
     }
@@ -1016,6 +1061,11 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   }
   const live = roster.entries.filter(usable);
   if (!live.length) {
+    if (down.size) {
+      // Every model was set aside by a failed launch: relaunching one would
+      // fail the same way, so the runtime's own model runs.
+      return { role, tier, model: null, fallback: `every model in the roster failed its launch (${[...down].join(', ')}): the runtime's own model runs`, notes: [], trigger, unreachable: preferred.entry.id };
+    }
     const pick = shapePick(role, preferred, trigger);
     pick.notes.push(`no model in the roster is reachable from here (${reach?.from ?? 'launch failures'}), so reachability is set aside`);
     return pick;
@@ -1027,8 +1077,8 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   if (pick.model) {
     if (tierRank(nearest.tier) <= asked) pick.raise = 1;
     pick.fell_back = { from: preferred.entry.id, to: pick.model.id, why: why(preferred.entry), via: 'the nearest that serves' };
-    pick.notes.unshift(`${role} ran on ${pick.model.id}: ${preferred.entry.id} is ${why(preferred.entry)}`);
-  } else pick.notes.unshift(`${preferred.entry.id} is ${why(preferred.entry)}, and no reachable model serves ${role} at ${preferred.tier}`);
+    pick.notes.unshift(`${role} ran on ${pick.model.id}: ${preferred.entry.id} ${whyClause(preferred.entry)}`);
+  } else pick.notes.unshift(`${preferred.entry.id} ${whyClause(preferred.entry)}, and no reachable model serves ${role} at ${preferred.tier}`);
   return pick;
 }
 
@@ -1143,7 +1193,12 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
     } else if (pick.how === 'named') {
       notes.push(`${role} runs on ${pick.entry.id} at ${pick.tier}, as the roster names it`);
     } else {
-      gap = `no model ${where} serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
+      const keptFor = entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[asked]) && allowed(entry, asked) && entry.roles.length && !serves(entry));
+      if (keptFor.length && !there.length) {
+        // The roster fills the tier but keeps it for other roles: a stronger
+        // model runs by the human's own choice, which is no gap.
+        notes.push(`${MODEL_TIERS[asked]} is kept for ${[...new Set(keptFor.flatMap((entry) => entry.roles))].join(', ')} in the roster: ${role} runs on ${pick.entry.id} at ${pick.tier}`);
+      } else gap = `no model ${where} serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
     }
   } else if (!base && pick.how === 'default') {
     const rareNamed = entries.filter((entry) => entry.rare && named(entry));
@@ -1535,6 +1590,8 @@ export function parseFrontmatterBlock(block) {
   // A top-level key over indented `key: value` lines is a map, as the
   // profile's `default:` block is written.
   let topMap = null;
+  let topIndent = null;
+  let topSub = null;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   // A key inside a block map may start with a digit, as a level's role `3d`.
   const SUB_PAIR = /^\s+([A-Za-z0-9][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
@@ -1577,7 +1634,24 @@ export function parseFrontmatterBlock(block) {
     }
     const inTop = topMap ? SUB_PAIR.exec(line) : null;
     if (inTop) {
-      topMap[inTop[1]] = scalar(inTop[2]);
+      // One level of nesting, as `floor:` over indented `tier:` and `level:`;
+      // anything deeper, or under a key that has a value, is an error.
+      const indent = line.length - line.trimStart().length;
+      topIndent ??= indent;
+      if (indent > topIndent) {
+        if (topSub) topSub[inTop[1]] = scalar(inTop[2]);
+        else errors.push(`line ${i + 1}: ${JSON.stringify(line.trim())} is indented under a key that already has a value, or deeper than this subset reads`);
+        continue;
+      }
+      if (indent < topIndent) {
+        errors.push(`line ${i + 1}: ${JSON.stringify(line.trim())} is indented less than the map it belongs to`);
+        continue;
+      }
+      const empty = stripComment(inTop[2] ?? '').trim() === '';
+      const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
+      const deeper = empty && SUB_PAIR.test(next) && next.length - next.trimStart().length > indent;
+      topSub = deeper ? (topMap[inTop[1]] = {}) : null;
+      if (!deeper) topMap[inTop[1]] = scalar(inTop[2]);
       continue;
     }
     topMap = null;
@@ -1618,6 +1692,8 @@ export function parseFrontmatterBlock(block) {
         pendingKey = null;
         fields[key] = {};
         topMap = fields[key];
+        topIndent = null;
+        topSub = null;
         continue;
       }
       // A key with nothing after it opens a block array. If no items follow it
@@ -1725,6 +1801,8 @@ const LOCAL_DATA = [
   /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
   /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
   /(^|[\s(,;])(?:effort|level)-cap\b[^,;]*/gi,
+  /(^|[\s(,;])cap:\s*\{[^}]*\}[^,;]*/gi,
+  /(^|[\s(,;])(?:level floor|cap) [a-z]+, from the profile\b/gi,
 ];
 
 /** `value` with one user's local data replaced by `<local>`, and what was taken out. */

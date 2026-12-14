@@ -40,7 +40,8 @@ things of the human, and is not finished until both are settled:
   `floor:` or `default:`, `default: true`, `use: rare`, `good-for:`, a `tier:`
   list, an entry without `provider:`, or a tier left unfilled), propose the
   same entries in the shape `[[skills/learn/roster]]` shows. Write it only once
-  they confirm or edit it.
+  they confirm or edit it, and only once every repository they work in runs
+  5.4.2 or later: the profile is shared, and an older release misreads it.
 - **Open issue and pull request bodies.** `aep bodies` shows, as a dry run,
   the `AEP` fold it would add or rewrite at the end of each body AEP created,
   and touches nothing a person or another tool wrote. Show the human the dry
