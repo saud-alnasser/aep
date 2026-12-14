@@ -83,5 +83,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/77-close-squash/spec]] (accepted)
-- 6 implemented, under efforts/
+- 7 implemented, under efforts/
