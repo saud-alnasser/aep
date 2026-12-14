@@ -6,6 +6,7 @@ bypass: allowed
 allow: []
 stage: build
 build: 3
+reviewed: fec9c2e
 ---
 
 # Outcome
@@ -76,13 +77,13 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - [x] `aep open --on <unmerged>` without the grant refuses with how to grant it; with `allow: [stack]` in the vision or spec it opens as before.: `node src/scripts/verify.mjs --section open` passed (35 tests: refusal names allow: [stack] and waits_on; spec grant and vision-file grant both open on the dependency's branch; stack: true refuses without the grant)
 - [x] The vision skill's launch and collect steps wait for `builds-on` to merge by default and name the opt-in.: read in `src/skills/vision.md` steps 4.2 and 5, and `skills/vision/orchestrating.md` "Which efforts run"; `verify --section budgets` passed (44)
 - [x] `stack` is a known act in the spec and vision templates and in `aep check`.: `ALLOW_KINDS` in contract.mjs, checked by validate.mjs; `verify --section effort` passed (319: accepts every act, one bare act and a block list, rejects `stak`, `merge` and an unknown act in a vision, and the guard's kinds are all known)
-- [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` on build 2: 2178 passed, 1 failed (a launch assertion on the vision skill's new wording, fixed, its section then 30/30); `aep check` 70 artifacts, 0 failures
+- [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` on build 2: 2178 passed, 1 failed (a launch assertion on the vision skill's new wording, fixed, its section then 30/30); `aep check` 70 artifacts, 0 failures; on build 3 (fb3e23b) full `verify.mjs` 2240 passed, 0 failed, and `aep check` 0 failures
 
 - [x] A pull request body and an issue body rendered from the templates show the order, the emoji headings, `code` highlights, a fenced code block with a language tag, and a `<details>` block.: `verify.mjs --section reconcile` passed (26, both rendered bodies with every part of the pattern and the fold last); this release's own pull request body follows it
-- [ ] `aep review` reads the whole branch in build 1's first round and only the delta after a rebuild, refuses a third round and a raised `build:` with the spec unchanged; `aep land` refuses a third round's head and goes on after a spec change; `aep check` validates `reviewed:` and `rounds:`; a spec change in build 2 then another in build 3 still owes only 2 rounds past the head last reviewed.
-- [ ] `aep board --data` round-trips: the live shell's render of a fixture's data equals `--out`'s; the manifest and its size limit are tested; the shell never writes to the db.
-- [ ] The plugin manifest and the marketplace entry say `Apache-2.0`, and `LICENSE` is the Apache License 2.0.
-- [ ] Every command, flag, script, skill and adapter the README names exists, and its `aep board` and `aep check` run: a scripted pass.
+- [x] `aep review` reads the whole branch in build 1's first round and only the delta after a rebuild, refuses a third round and a raised `build:` with the spec unchanged; `aep land` refuses a third round's head and goes on after a spec change; `aep check` validates `reviewed:` and `rounds:`; a spec change in build 2 then another in build 3 still owes only 2 rounds past the head last reviewed.: `verify --section review` passed (14: whole then delta, a third round refused, land refuses `rounds: 3`, check rejects it, an unchanged spec buys no round, a spec change in build 2 then build 3 refused so only 2 rounds are owed, `--whole`, land ready)
+- [x] `aep board --data` round-trips: the live shell's render of a fixture's data equals `--out`'s; the manifest and its size limit are tested; the shell never writes to the db.: `verify --section board` passed (46: the live page's render of `--data` equals `--out`'s body with the hook's section, a half-written build draws nothing, the page embeds `board-render.mjs` verbatim, no db write, every document under 200 KiB, no local path, a 2 KiB limit cuts parts that read back whole)
+- [x] The plugin manifest and the marketplace entry say `Apache-2.0`, and `LICENSE` is the Apache License 2.0.: `verify --section adapters` passed, asserting `license: Apache-2.0` in plugin.json and the marketplace entry and the Apache License 2.0 in `LICENSE`
+- [x] Every command, flag, script, skill and adapter the README names exists, and its `aep board` and `aep check` run: a scripted pass.: `verify --section readme` passed (34); full `verify.mjs` on fb3e23b: 2240 passed, 0 failed; `aep check`: 70 artifacts, 0 failures
 
 # Out of scope
 
