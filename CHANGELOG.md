@@ -1,5 +1,65 @@
 # Changelog
 
+## 5.4.2
+
+A roster that names what each model is and what it fills, so one model can
+cover two tiers. A costly model runs only behind its gate, and a model that
+cannot run now hands its job on without anyone touching a setting.
+
+### Added
+
+- **A fourth tier, `balanced`**, between fast and strong: `fast · balanced ·
+  strong · frontier`. A spec may ask for `model: balanced`, which is now a
+  builder's and a specialist's minimum. `model: fast` is still refused.
+  Reviewers and the vision thread stay strong, and scouts and mechanical
+  work stay fast.
+- **The roster's shape** (`skills/learn/roster`, with the human's roster as
+  the worked example). A `default:` block holds `model`, the model for
+  anything unmatched and the last fallback; `floor`, a tier and a level; and
+  `cap`. On each model: `provider:` (required), `tier:` (what it is),
+  `fills:` (the tiers it serves), `when:` (a hint that breaks ties, shown by
+  `aep route`), `only-when:` (a gate) and `fallback:` (an id or a list).
+- **A level floor.** No agent runs below `default.floor.level`. Where it is
+  above the cap, the cap wins and the misconfiguration is reported.
+- **Reachability at each launch.** `aep route` asks a provider's own CLI to
+  start a model, because a sign-in without a usable plan launches nothing. A
+  usable answer is cached for the session in `~/.aep/cache/reach.json`; an
+  unusable one never is, so a plan bought later is picked on the next route.
+  `aep status` and the session hook start no model.
+- **Fallbacks.** A model that cannot run, or whose launch failed on access or
+  billing (`aep route --failed <id>`), hands its job to its `fallback:`, then
+  to a peer in its tier whose `when:` or `only-when:` names the job, then to
+  the default. The stand-in runs at the role's level, never below the floor
+  or the role's minimum, never for a role its `roles:` leave out, and the
+  route says which one ran and why, and logs it. With every launch failed,
+  the runtime's own model runs.
+- **A probe that hangs is killed whole.** After 60 seconds the CLI and
+  everything it started stop, on Windows and elsewhere, so no model keeps
+  running against the plan.
+- **What a roster gets wrong is reported** by `aep check` (as warnings) and
+  the session hook: a tier no model fills, an entry without `provider:`, a
+  model filling a tier above its own, a default or fallback that names no
+  entry or sits below the floor, and a fallback chain that loops.
+
+### Changed
+
+- **The cap is `cap: { level: … }`**, in the profile's `default:` block and
+  in a vision or `.aep/rules/agents.md`. `effort-cap:` and `level-cap:` still
+  read.
+- **A floor that names a tier keeps out weaker models and lifts no ask.** A
+  balanced model may fill fast for a scout. A floor lifting a role's tier is
+  a note now, not a gap waiting on the human.
+- **Frontier asked for opens a gate only with a reason.** Without one, a
+  gated model runs only as the last that serves, and asks why.
+
+### Unchanged
+
+- Older rosters route as they did: a flat `effort-cap:`, `level-cap:`,
+  `floor:` (a model id or a tier) and `default:`, `default: true`, `use: rare`
+  with `when:` as its gate, `good-for:`, and `tier:` as a list. `aep status`
+  lists what they now report, and `/aep:manage` proposes the new shape for
+  the human to confirm.
+
 ## 5.4.1
 
 ### Fixed

@@ -102,6 +102,18 @@ export const NOTICES = [
       'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds. ' +
       'Pull request and issue bodies end with one closed AEP fold: node .aep/scripts/aep.mjs bodies shows what it would change in the open ones AEP wrote, and --apply writes it.',
   },
+  {
+    since: '5.4.2',
+    check:
+      'The model tiers are four: fast, balanced, strong, frontier. The roster in ~/.aep/profile.md has a new shape (skills/learn/roster): ' +
+      'a default: block with model, floor (a tier and a level) and cap; on each model, provider: (required), tier: (what it is), fills: ' +
+      '(the tiers it serves; every tier must be filled), when: (a hint), only-when: (a gate) and fallback:. Your older roster still routes ' +
+      'as before, and aep status lists what it now reports: propose the new shape to the human with /aep:manage and write it once they ' +
+      'confirm. A vision or .aep/rules/agents.md lowers the cap with cap: { level: ... }; effort-cap: still reads. Reachability is now ' +
+      'found at each launch, a usable plan and not only a sign-in: unset AEP_REACH unless the runtime must override it. The profile is ' +
+      'shared by every repository on the machine, and a release before 5.4.2 misreads the new shape: upgrade every repository the ' +
+      'human works in before writing it.',
+  },
 ];
 
 /** The merge-time job each forge can carry, by forge. */

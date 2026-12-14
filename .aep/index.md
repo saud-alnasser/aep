@@ -26,10 +26,11 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
-  - [[skills/learn/home]]: reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the model roster and floor, the references, or where they live
+  - [[skills/learn/home]]: reading or changing what AEP keeps for the human across projects: the profile, the cap, the model roster and floor, the references, or where they live
   - [[skills/learn/models]]: choosing which model an agent runs on, writing or changing the human's model roster, or wondering why a spec never names a model
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
   - [[skills/learn/roster]]: writing or reading the human's model roster in their profile, or reading why aep route picked a model
+  - [[skills/learn/routing]]: reading why aep route picked a model, or what runs when a model cannot
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
@@ -83,4 +84,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- 7 implemented, under efforts/
+- 8 implemented, under efforts/

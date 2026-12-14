@@ -26,7 +26,7 @@ next agent will find it without searching.
 `~/.aep/` means `$AEP_HOME` when it is set; `[[skills/learn/home]]` says what
 it holds and which setting wins; `[[skills/learn/models]]` how the profile's
 model roster masks the repository's tiers and roles, and `[[skills/learn/roster]]`
-the roster's shape. Never write to a runtime's own memory (its
+the roster's shape, and `[[skills/learn/routing]]` why a model was picked and what runs when one cannot. Never write to a runtime's own memory (its
 memory files or tool, a global instructions file): no other agent or runtime
 sees it.
 

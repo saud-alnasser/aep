@@ -32,9 +32,16 @@ carry on, and `aep open <effort>` re-enters it; its worktree keeps the old
 things of the human, and is not finished until both are settled:
 
 - **The model roster.** Where `~/.aep/profile.md` has none, propose one
-  (`[[skills/learn/models]]`): providers, models, which are reachable now, the
-  tiers, roles, levels and triggers of each, with the sources behind each
-  `good-for`, the floor and the cap. Write it only once they confirm or edit it.
+  (`[[skills/learn/models]]`): providers, models, which are reachable now, and
+  for each its `provider:`, `tier:`, the tiers it `fills:` (all four filled),
+  roles, levels, `when:` hints (with the sources behind them), `only-when:`
+  gates and `fallback:`; and the `default:` block (model, floor, cap). Where
+  the profile holds an older shape (a flat `effort-cap:`, `level-cap:`,
+  `floor:` or `default:`, `default: true`, `use: rare`, `good-for:`, a `tier:`
+  list, an entry without `provider:`, or a tier left unfilled), propose the
+  same entries in the shape `[[skills/learn/roster]]` shows. Write it only once
+  they confirm or edit it, and only once every repository they work in runs
+  5.4.2 or later: the profile is shared, and an older release misreads it.
 - **Open issue and pull request bodies.** `aep bodies` shows, as a dry run,
   the `AEP` fold it would add or rewrite at the end of each body AEP created,
   and touches nothing a person or another tool wrote. Show the human the dry
