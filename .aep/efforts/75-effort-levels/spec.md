@@ -83,106 +83,106 @@ What worldline found running a vision with four efforts in parallel:
 # Checks
 
 Effort levels and the cap
-- [ ] A spec may carry `effort:` from `low` to `max` (above `high` only where a
-  raised cap allows); `aep check` rejects any other value; `aep status` shows each open effort's level and the cap in force.
-- [ ] The effort skill holds the default table (high for designing or building a
+- [x] A spec may carry `effort:` from `low` to `max` (above `high` only where a
+  raised cap allows); `aep check` rejects any other value; `aep status` shows each open effort's level and the cap in force: validate rejects other values; status prints each level and the cap (verify effort)
+- [x] The effort skill holds the default table (high for designing or building a
   system, tuning a model, migrating data or an unexplained bug; medium for
   tooling, CI, docs, polish and follow-ups) and the per-tool mapping (Claude,
   Codex, none). The vision skill fills the field when it drafts a spec, and
-  starts each thread at that level.
-- [ ] Sub-agents follow the level: a builder at its effort's level, a reviewer
+  starts each thread at that level: effort/levels.md holds the table; effort/runtimes.md maps it to Claude, T3 Code, Codex and none; vision.md fills effort: and launches at the level (verify effort, woven)
+- [x] Sub-agents follow the level: a builder at its effort's level, a reviewer
   at high, a scout at medium, the vision thread at medium. Each tool's adapter
   says how to set it, including the explicit instruction Claude Code's Agent
-  tool needs.
-- [ ] The cap defaults to high, and the human can see it: install, upgrade,
+  tool needs: levels.md and learn/models.md give each role its level (builder its effort's, reviewer high, scout medium, vision medium); each runtime page says how, Claude's Agent instruction included (verify woven)
+- [x] The cap defaults to high, and the human can see it: install, upgrade,
   `aep status` and the session hook say "efforts are capped at high" and how to
   change it; the profile lowers or raises it, a vision only lowers it, the
   lowest wins. The cap never stops work: `aep open` starts a spec above it at
   the cap, and work that needs more keeps going at the cap and asks the human
-  to raise it under `# Needs you` and in the next report, never pausing.
-- [ ] Inside the cap, an effort changes level freely without asking, records
+  to raise it under `# Needs you` and in the next report, never pausing: install, upgrade, status and the session hook print the cap notice; profile and vision caps, lowest wins; aep open starts a spec above the cap at the cap and asks; no rule stops at the cap (verify effort, hooks, install, upgrade)
+- [x] Inside the cap, an effort changes level freely without asking, records
   the change and why in `# Decisions`, and returns to its spec's level
-  afterwards.
+  afterwards: levels.md: within the cap, change level without asking, record it in # Decisions, return to the spec's level after (verify woven)
 
 The board
-- [ ] `aep board` writes a self-contained page for any repository: each vision's
+- [x] `aep board` writes a self-contained page for any repository: each vision's
   map, its milestones, efforts in flight with their checks and levels, merges
-  over time, and what waits on the human. It reads only the repository.
-- [ ] A project hook, `.aep/board.mjs`, adds the project's own sections; its
-  failure is reported on the page and never stops the build.
-- [ ] The vision loop rebuilds and republishes the board after every merge.
-- [ ] Each open effort has a stage (plan, build, prove, review, land), derived
+  over time, and what waits on the human. It reads only the repository: aep board writes one self-contained page with map, milestones, flight cards, merges chart and Needs you, read-only on the repository (verify board)
+- [x] A project hook, `.aep/board.mjs`, adds the project's own sections; its
+  failure is reported on the page and never stops the build: board.mjs runs the hook in a child process with a timeout; a throw, timeout or oversize output shows on the page and the build goes on (verify board)
+- [x] The vision loop rebuilds and republishes the board after every merge: vision.md loop: after a merge, rebuild the board and launch what became ready; vision/running.md keeps it (verify woven)
+- [x] Each open effort has a stage (plan, build, prove, review, land), derived
   from its record where it can be, else from its `stage:`, with an optional
   `measure:` against its target; `aep status --json` carries both, the board
   draws a stage bar per effort in flight and the vision's merged-of-all bar,
   and a heartbeat report shows the strip only when something changed, inline
-  where the runtime renders, as text (`75-technology ■■■□□ review 1`) elsewhere.
+  where the runtime renders, as text (`75-technology ■■■□□ review 1`) elsewhere: effortStage derives the stage, stage: only moves it on; status --json carries stage and measure; the board draws stage bars and the merged-of-all bar; running.md and write/visuals.md give the heartbeat strip (verify effort, board)
 
 Seeing the real app
-- [ ] The iteration kit is the project's, one that grows: a vision on a project
+- [x] The iteration kit is the project's, one that grows: a vision on a project
   without one proposes an early effort that starts it, and efforts that build
   a new system add the tools it needs, never a new kit per vision. Templates by
   kind of project: game (state edit, time jump and rewind, live
   tuning, inspector, AI and log viewer), web (seed data, state switcher), CLI
-  (fixtures, replay).
-- [ ] A project-local drive-the-app page (`skills/effort/drive.md`, from a
+  (fixtures, replay): vision.md proposes an early effort to start a kit where none exists; vision/iteration.md: one kit per project that grows, templates by kind (verify woven)
+- [x] A project-local drive-the-app page (`skills/effort/drive.md`, from a
   template) tells agents how to start, drive and capture evidence from the real
   app; efforts verify through it. Adapted from pstack's
-  `create-verification-skill`, credited.
-- [ ] The drive page stays honest: it names the paths it covers and the commit
+  `create-verification-skill`, credited: templates/drive.template.md and effort/verify.md drive the real app; credited to pstack's create-verification-skill (verify drive, woven)
+- [x] The drive page stays honest: it names the paths it covers and the commit
   it was last verified on, `aep check` warns when those paths changed since,
   and an effort that changes them updates the page. Adapted from
-  `maintain-verification-skill`, credited.
+  `maintain-verification-skill`, credited: aep check fingerprints the covered paths and warns on drift, no paths, no match or never verified; credited (verify drive)
 
 The product and the words
-- [ ] An optional product page (`.aep/product.md`, from a template) is the
+- [x] An optional product page (`.aep/product.md`, from a template) is the
   project's design document minified to its stable core, about a page, above
   the milestone visions, which link it: purpose and who it is for, design
   pillars, core rules, non-goals, and look-and-feel principles (read before
   any visual or UI work and held to in review). Detail that changes often
   stays in the design document or specs, linked from it. Changes are the
   human's: agents propose them and never edit it silently. Agents read it when
-  it exists; nothing breaks or warns without it.
-- [ ] Install, and the upgrade to 5.4, draft `.aep/product.md` from the README,
+  it exists; nothing breaks or warns without it: templates/product.template.md holds the stable core, the human's to change; visions link it; effort.md, ui.md and review read it; nothing warns without it (verify woven, check)
+- [x] Install, and the upgrade to 5.4, draft `.aep/product.md` from the README,
   visions and any design document (distilling its stable core and linking the
   rest, never copying it) for the human to confirm; nothing writes it
-  silently.
-- [ ] Learning words stays out of AEP's structure: `aep word` appends a term to
+  silently: install.md distills a design document's core and links the rest; install prints the draft notice while no product.md exists; the 5.4.0 upgrade notice says the agent drafts it for the human to confirm (verify install, upgrade, payload)
+- [x] Learning words stays out of AEP's structure: `aep word` appends a term to
   the human's private `~/.aep/words.md`, one line a term (date, term, plain
   meaning, project, source), deduplicated, and never fails; no spec field,
   check, gate, stage, context section, review item or fold carries words, and
-  no agent loads the file.
-- [ ] A report carries at most one `New word:` line, only where a term truly
+  no agent loads the file: aep word appends to ~/.aep/words.md, one line a term, deduplicated, and returns 0 when the file cannot be written; no spec field, check, stage, context section, review item or fold names words, and domain.md is back to main (verify effort: aep word tests; woven: no words in domain, sharpen or reframe)
+- [x] A report carries at most one `New word:` line, only where a term truly
   helps, never required; a new vision still gets the full reframe once, before
-  its map, not an offer, and the terms it teaches go to the same file.
-- [ ] Spec drafting sharpens the task (what a top professional would do, the
+  its map, not an offer, and the terms it teaches go to the same file: write.md ## A new word and write/reports.md: at most one New word: line, never required; reframe.md runs once per new vision before its map and sends its terms through aep word (verify woven)
+- [x] Spec drafting sharpens the task (what a top professional would do, the
   rawest material, the methods, what would independently show it is right,
   which shapes the checks; experiments settle choices, taste goes to the
-  human), adapted from pstack's `sharpen`, credited.
+  human), adapted from pstack's `sharpen`, credited: effort/sharpen.md asks the four questions and the last shapes the checks; credited to pstack's sharpen (verify effort, woven)
 
 Ways of working
-- [ ] Catch-up: when the human returns, the vision's report says what changed in
+- [x] Catch-up: when the human returns, the vision's report says what changed in
   plain words and lists every decision waiting with what is needed to decide it
-  from the reply alone. Adapted from pstack's `ketchup`, credited.
-- [ ] Structure over text: a lesson that recurs becomes a type, lint, test or
+  from the reply alone. Adapted from pstack's `ketchup`, credited: vision/running.md catch-up lists what changed and every decision waiting; credited to pstack's ketchup (verify woven)
+- [x] Structure over text: a lesson that recurs becomes a type, lint, test or
   script before more prose, and the learn skill climbs that ladder. Adapted
-  from `correct`, `encode-lessons` and `no-prose`, credited.
-- [ ] Attack the premise: when two fixes fail the same check, the shared premise
-  is written down and tested directly before a third fix.
-- [ ] Explain the number: every measured check names what limits the number and
-  rules out measuring the wrong thing.
-- [ ] The second review round is adversarial: it tries to break the change.
-  Adapted from pstack's `interrogate`, credited.
-- [ ] The two review rounds are a budget, with its why in the review skill: fixes
+  from `correct`, `encode-lessons` and `no-prose`, credited: learn.md climbs the ladder (type, lint, test, script before prose); credited (verify woven)
+- [x] Attack the premise: when two fixes fail the same check, the shared premise
+  is written down and tested directly before a third fix: effort/debugging.md: after two failed fixes, write the shared premise down and test it (verify woven)
+- [x] Explain the number: every measured check names what limits the number and
+  rules out measuring the wrong thing: effort/verify.md: Explain the number names the limit and rules out measuring the wrong thing (verify woven)
+- [x] The second review round is adversarial: it tries to break the change.
+  Adapted from pstack's `interrogate`, credited: review.md and agents/reviewer.md: the second round is adversarial; credited to pstack's interrogate (verify woven)
+- [x] The two review rounds are a budget, with its why in the review skill: fixes
   and other changes never reset it; only a change to the spec mid-effort does,
   raising `build:` and showing `review 1/2 (build 2)`, the cause recorded. The
   scope is frozen before review: orders that arrive during build are folded
-  into the spec first, and the budget starts at the freeze.
-- [ ] Design arena: only for a novel UI or architecture call with no precedent,
+  into the spec first, and the budget starts at the freeze: review.md: the budget and its why, reset only by a spec change raising build: (review 1/2 (build 2)), and freeze the scope before review, the budget starting at the freeze; this effort ran its two rounds once over the frozen scope (verify effort, woven)
+- [x] Design arena: only for a novel UI or architecture call with no precedent,
   and only at high effort, two or three prototypes are built and compared in
-  the demo before committing to one.
-- [ ] Build the lever: bulk or repeated work gets its script or codemod first.
-- [ ] Pull request and issue bodies are written for people with the full
+  the demo before committing to one: effort/prototype.md: The design arena, novel calls only, at high effort or above (verify woven)
+- [x] Build the lever: bulk or repeated work gets its script or codemod first: effort/helpers.md: Build the lever first (verify woven)
+- [x] Pull request and issue bodies are written for people with the full
   Markdown set (what changed and why, how it was proven, what needs a person),
   and end with one fold, closed by default, `<details><summary>AEP</summary>`,
   in one recorded, versioned layout (a fenced `aep` block: `fold`, `effort`,
@@ -193,14 +193,14 @@ Ways of working
   `aep fold read` and `aep check` fail a malformed fold. It holds only what
   the repository holds, true for any collaborator: the writer strips absolute,
   home and network paths, worktree and scratch locations, thread or session
-  ids and anything from the profile, and a test fails if one leaks.
-- [ ] Five more pstack ideas, credited, in the pages where they apply: the
+  ids and anything from the profile, and a test fails if one leaks: contract.mjs fold layout 1 with renderFold, parseFold and withFold; the pull request template documents it; aep fold writes and reads it, aep land writes it; round trip, malformed and leak tests (verify check, reconcile, land, woven)
+- [x] Five more pstack ideas, credited, in the pages where they apply: the
   first review round's blast radius, its safety fact proven by running real
   code; fixing root causes, a guard only for a legitimate state; subtracting
   before adding, without unrelated cleanup; tests of behaviour, not
   implementation; and scripts, lifecycle steps and the heartbeat that converge
-  when run again.
-- [ ] Reports are short and straight to the point, and a status, plan,
+  when run again: review.md, agents/reviewer.md, debugging.md, effort.md, tdd.md, helpers.md and running.md carry the five, each credited (verify woven)
+- [x] Reports are short and straight to the point, and a status, plan,
   comparison or catch-up leads with one small visual in the chat itself where
   the runtime can render one, its key points still said in words beside it (no
   separate site or link), plain text elsewhere; the text is Markdown (short
@@ -209,78 +209,78 @@ Ways of working
   what most needs the human, long or sensitive detail folded, and a secret
   named, never shown); each kind of report keeps a signature heading and a
   fixed section order, filled freely, empty sections dropped; the
-  runtime-specific part is outside the protocol.
-- [ ] The vision skill and templates carry what worldline adopted: product
+  runtime-specific part is outside the protocol: write.md keeps reports short; write/visuals.md leads with one small in-chat visual, words beside it, the runtime table outside the protocol; Markdown, callouts, folded detail, secrets named never shown; write/reports.md gives each kind a signature heading and order (verify woven, budgets)
+- [x] The vision skill and templates carry what worldline adopted: product
   calls under `product: vision`; creative freedom and one proposed extra shown
   in a demo; each costly step once with two review rounds kept; a heartbeat, every
   30 minutes or as the vision's `heartbeat:` says, on which the vision checks
   every thread, relays what landed, and nudges any stopped by a restart or a
-  usage limit, armed per runtime as its page says.
+  usage limit, armed per runtime as its page says: vision.md and vision/running.md carry product calls, one proposed extra, each costly step once with two rounds, and the heartbeat; the T3 and Claude Code pages arm it; heartbeat: validated and shown by status (verify effort, woven)
 
 Models, the home, and any runtime
-- [ ] Shared files speak only in general terms: a spec's `model:` is a tier
+- [x] Shared files speak only in general terms: a spec's `model:` is a tier
   (`fast | strong | frontier`) and its `role:` a role word; `aep check` rejects
   a model's or a provider's name there, and warns where a shared file names a
   model from the human's roster. A role is a blueprint with a default tier and
   level, a reviewer never below its builder; the vocabulary and the masking are
-  documented in one page, `skills/learn/models`.
-- [ ] The human's profile masks the terms onto their own models (`models:`, each
+  documented in one page, `skills/learn/models`: validate rejects a model's or provider's name in a spec's model: or role:, and warns on a roster name in a shared file; ROLES blueprints with their minimum; learn/models.md documents the vocabulary and the masking (verify effort, check, woven)
+- [x] The human's profile masks the terms onto their own models (`models:`, each
   with its tiers, roles, `good-for` and `use: rare`, and `floor:`). `aep route`
   resolves a launch in one order (blueprint, caps, mask, runtime), takes the
   nearest stronger model where a tier is missing and says so, runs the second
   review round with a fresh context (another model only where asked or a
   trigger fires), and logs the pick locally, never in a pull request.
   `aep status` and the session hook show the mapping and list each gap, or ask
-  for a roster where there is none.
-- [ ] No compromise from the model choice, with its why on the models page: a
+  for a roster where there is none: modelRoster reads tiers, roles, good-for, use: rare and floor:; aep route resolves blueprint, caps, mask, runtime, takes the nearest stronger and says so, runs round 2 on the default with a fresh context, logs locally; status and the hook show the mapping and gaps or ask for a roster (verify effort, hooks)
+- [x] No compromise from the model choice, with its why on the models page: a
   model choice is never a cause of failure, and cost comes second. Only `scout`
   and `mechanical` (edits a check verifies) may run on `fast`; every role that
   designs, builds, debugs, reviews or judges resolves to `strong` or above, and
   `aep check` refuses a spec's `model: fast`. `aep route --escalate` redoes
   failed, hedged or model-traced work a tier up, recorded as a routing bug. A
-  routing-table test pins both.
-- [ ] Costly models run only when necessary, at what they are best at: an
+  routing-table test pins both: learn/models.md No compromise; only scout and mechanical have min fast; validate refuses model: fast in any spec, vision or project rule; aep route --escalate goes a tier up, logged as a routing bug, and says so where the roster tops out; the routing-table test (verify effort)
+- [x] Costly models run only when necessary, at what they are best at: an
   entry's `when:` names its triggers, a `use: rare` entry runs only when
   `--when` names one, and the trigger is recorded; `levels:` sets the entry's
   level per role, within the cap; `default: true` marks the model for any role.
   The human's roster is the worked example on the roster page and a test
-  fixture.
-- [ ] Reachability is found, never stored: `aep route`, `aep status` and the
+  fixture: modelRoster reads when:, levels: (inline and block, digit keys) and default:; routeModel fires a rare entry only on a whole trigger and records it; learn/roster.md carries the human's roster, parsed equal to the test fixture (verify effort, payload)
+- [x] Reachability is found, never stored: `aep route`, `aep status` and the
   session hook know which providers this machine can launch; an unreachable
   entry stays in the roster, and its job falls back up or across, never below
   the floor or the role's minimum, a level higher where it goes across, said as
   `3d ran on <model>: <preferred> is not reachable`; each such role is named
   once a session; the roster proposal marks what is reachable now and may cite
-  research for `good-for`, its sources named.
-- [ ] Install and `/aep:manage` detect the runtimes and models, propose a
+  research for `good-for`, its sources named: providerReach from --reach, AEP_REACH or sign-ins; route falls back up or across, never below the floor or the role minimum, a level higher across, said as '3d ran on X: Y is not reachable'; status and the hook name each role once; install.md and manage.md mark reachable entries and name sources (verify effort, hooks, woven)
+- [x] Install and `/aep:manage` detect the runtimes and models, propose a
   roster, floor and cap, and write them only once the human confirms; the
-  upgrade to 5.4 is not finished until they do.
-- [ ] A project's `.aep/rules/agents.md` may lower the cap and set the default
-  tier; only the profile raises the cap, and a bad or higher value is reported.
-- [ ] The human's global instructions file is retired into AEP: the session hook
+  upgrade to 5.4 is not finished until they do: install.md and manage.md detect runtimes and models, propose roster, floor and cap, write them only on confirmation; the 5.4.0 upgrade notice holds until then (verify install, upgrade, payload)
+- [x] A project's `.aep/rules/agents.md` may lower the cap and set the default
+  tier; only the profile raises the cap, and a bad or higher value is reported: projectAgents reads .aep/rules/agents.md; effortCap lowers to it, refuses a raise with a problem; validate rejects a bad cap or model there (verify effort)
+- [x] The human's global instructions file is retired into AEP: the session hook
   says what to offer by layout and where knowledge goes, in every repository;
   the protocol states which instructions win; shipping AEP is in its own
-  `AGENTS.md`; the upgrade names each global-file part AEP now carries.
-- [ ] Core pages name no runtime-only tool: each runtime's controls (level,
+  `AGENTS.md`; the upgrade names each global-file part AEP now carries: session.mjs offers by layout and states where knowledge goes, in every repository; protocol Memory states precedence; AGENTS.md ships AEP; carriedLines names the global-file parts on --update (verify hooks, effort)
+- [x] Core pages name no runtime-only tool: each runtime's controls (level,
   model, visual, timer, checks wait) live on the runtime pages, each with a
-  fallback, and `aep check` fails a core page that names one.
-- [ ] The AEP home is documented in one place (what `~/.aep/` holds, `AEP_HOME`,
+  fallback, and `aep check` fails a core page that names one: check.mjs checkRuntimeNeutral fails a core page naming a runtime-only tool and allows the runtime pages; runtimes.md holds level, model, visual, timer and checks wait, each with a fallback (verify check, effort, woven)
+- [x] The AEP home is documented in one place (what `~/.aep/` holds, `AEP_HOME`,
   which setting wins), and `aep status` prints where it is and every
-  override in force.
+  override in force: learn/home.md documents ~/.aep/, AEP_HOME and precedence; aep status prints the home and every override in force (verify effort)
 
 Release
-- [ ] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
-  adapters and index regenerated, and the README current.
-- [ ] A 5.3.0 repository upgrades cleanly, its open efforts keeping their specs
+- [x] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
+  adapters and index regenerated, and the README current: CHANGELOG 5.4.0 with Upgrading; versions, manifest, adapters and index regenerated; README current (verify payload, stamps)
+- [x] A 5.3.0 repository upgrades cleanly, its open efforts keeping their specs
   and worktrees. `aep bodies` moves open pull request and issue bodies to the
   fold: a dry run first, each item's before and after; only bodies AEP wrote,
   and only their AEP section; `--apply` for all or the numbers approved; the
   human part rewritten only when the human asks; a second run changes nothing.
-  The ship steps are in AEP's own `AGENTS.md`.
-- [ ] `node src/scripts/verify.mjs` passes with tests for every script-backed
+  The ship steps are in AEP's own `AGENTS.md`: a 5.3.0 repository upgrades with its efforts' specs and worktrees kept; aep bodies dry run, --apply, AEP sections only, a second run changes nothing; AGENTS.md has the ship steps (verify upgrade)
+- [x] `node src/scripts/verify.mjs` passes with tests for every script-backed
   claim above (the field, the cap and its notice, the board and its hook, the
   drive staleness warning, the routing table, triggers, reachability and
-  escalation, `aep word`, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures.
+  escalation, `aep word`, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures: node src/scripts/verify.mjs: 2072 passed, 0 failed, 30 sections; aep check: 66 artifacts, 0 failures, 0 warnings
 
 # Decisions
 
