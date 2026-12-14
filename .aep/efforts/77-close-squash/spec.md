@@ -41,3 +41,16 @@ the forge; then stamp `implemented` and clean up as usual.
 - [ ] A branch with unmerged changes still refuses, as before.
 - [ ] Main's 75-effort-levels spec reads `status: implemented`.
 - [ ] Version 5.4.1 with a changelog entry; verify and `aep check` pass.
+
+# Decisions
+
+- Squash detection stays git only: a commit on the base, past the merge base and touching the effort's spec, that reads as the branch tip in every changed file. No forge call, so `status` in a hook stays offline.
+- The carrying commit is preferred over the first stamped one, so a stamp a later change writes is not taken for the merge (review 1).
+- `squashCommit` returns at once where the base lacks the spec (`cat-file -e`), so open efforts cost one git call in the status hook, as before (review 1).
+- No stamp at `aep open`: built, then removed. Any pull request that changes another effort's spec carries no merge grant (`aep land` and the guard), so it would have stopped every later effort's `merge: auto` (review 1).
+- Not done: letting a stamp-only change of another spec keep the grant. It loosens the guard's merge check, and the auto-mode classifier refused it as weakening oversight; that is the human's call.
+
+# Needs you
+
+- Merge #77 by hand. Its stamp of 75-effort-levels (check 3) changes another effort's spec, so neither `aep land` nor the guard reads a merge grant from it, despite `merge: auto`. Or say to split the stamp into its own pull request and let the close fix merge on its own.
+- A squash merge before close ran leaves that effort's spec `accepted` on the default branch, and nothing stamps it afterwards. Fixing that needs either a grant rule that allows a stamp-only change, or `implemented` read from the spec being on the default branch; a later effort, if wanted.

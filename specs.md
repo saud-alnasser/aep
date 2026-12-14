@@ -710,9 +710,7 @@ when its branch is an ancestor of the base, the base carries its spec stamped
 `implemented` or a commit past the merge base that reads as the branch's tip in
 every file the branch changed (a squash merge, stamped or not), or `git cherry`
 finds every commit on the base (a rebase merge); merged efforts leave the board
-and are never re-entered. Opened from the default branch, it stamps
-`implemented` on each spec the base carries that still says otherwise, a
-stopped one aside, and lists them under `stamped`. It refuses a dirty surface or another effort's
+and are never re-entered. It refuses a dirty surface or another effort's
 branch. It sweeps first (below). Before it makes a worktree, new or recreated,
 it checks the machine: below `disk-floor` GB free on the drive holding
 `.aep/worktrees/` (default 50) it refuses and makes nothing, below `disk-warn`

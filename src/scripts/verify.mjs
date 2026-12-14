@@ -1103,6 +1103,7 @@ section('merged', () => {
   commitAll(early.surface, 'work');
   tick(path.join(early.surface, '.aep', 'efforts', early.effort, 'spec.md'));
   commitAll(early.surface, 'tick');
+  const earlyTip = git(early.surface, 'rev-parse', 'HEAD');
   git(repo, 'merge', '-q', '--squash', early.effort);
   git(repo, 'commit', '-q', '-m', `squash ${early.effort}`);
   ok(/^status: accepted$/m.test(read(path.join(repo, '.aep', 'efforts', early.effort, 'spec.md'))), 'the early-squash fixture leaves the spec accepted on the base');
@@ -1115,11 +1116,20 @@ section('merged', () => {
   r = aep(repo, 'close', unmerged.effort);
   ok(r.code === 1 && /is behind main/.test(r.out.stop ?? '') && fs.existsSync(unmerged.surface), 'an effort with work the base lacks still refuses to close', r.out);
   ok(efforts().includes(unmerged.effort) && !efforts().includes(early.effort), 'and the board shows the unmerged one, not the early squash', efforts());
-  // The next effort opened from the base stamps the merged spec implemented.
-  draft(repo, 'after-early');
-  r = aep(repo, 'open', 'after-early');
-  ok(r.code === 0 && r.out.stamped?.includes(early.effort) && /^status: implemented$/m.test(read(path.join(r.out.surface, '.aep', 'efforts', early.effort, 'spec.md'))), 'the next effort opened from the base stamps it implemented', r.out);
-  ok(!r.out.stamped?.includes(unmerged.effort), 'and leaves an unmerged effort alone', r.out);
+  // Stamped later by another change, the early squash is still the merge: a
+  // branch left at its old tip still reads as merged, not as work after it.
+  draft(repo, 'stamp-later');
+  r = aep(repo, 'open', 'stamp-later');
+  const restamp = r.out;
+  const earlySpec = path.join(restamp.surface, '.aep', 'efforts', early.effort, 'spec.md');
+  fs.writeFileSync(earlySpec, read(earlySpec).replace(/^status: accepted$/m, 'status: implemented'), 'utf8');
+  write(restamp.surface, 'early.txt', 'one, then changed by another effort\n');
+  commitAll(restamp.surface, 'stamp and change');
+  git(repo, 'merge', '-q', '--squash', restamp.effort);
+  git(repo, 'commit', '-q', '-m', `squash ${restamp.effort}`);
+  git(repo, 'branch', early.effort, earlyTip);
+  r = aep(repo, 'close', early.effort);
+  ok(r.code === 0 && r.out.closed === 'merged' && r.out.deleted?.includes(early.effort), 'an early squash stamped later by another change still reads as merged', r.out);
 
   // A remote not named origin, and a default branch that tracks nothing: the
   // merge lands on the remote, and the local default branch has not seen it.

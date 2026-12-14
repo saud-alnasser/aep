@@ -575,24 +575,27 @@ function mergedHow(where, base, branch, effort) {
 }
 
 /**
- * The effort's squash merge on the base: the first commit whose copy of its
- * spec is stamped `implemented`, or, merged before anything stamped it, the
- * first commit past the merge base touching the spec that carries the
- * branch's tip whole. A branch that changed nothing the base lacks is
- * carried by the spec's first commit. Null where none of these is there.
+ * The effort's squash merge on the base: the first commit past the merge base
+ * touching its spec that carries the branch's tip whole, else the first
+ * commit whose copy of the spec is stamped `implemented` (judged by the stamp;
+ * `carriedBy` then shows what came after). A stamp that a later change wrote,
+ * after a squash made before close ran, is not mistaken for the merge. A
+ * branch that changed nothing the base lacks is carried by the spec's first
+ * commit. Null where none of these is there, and at once where the base does
+ * not carry the spec, as for every effort still open.
  */
 function squashCommit(where, base, effort, branch) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
+  if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (commits.length === 0) return null;
-  const stamped = commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented');
-  if (stamped) return stamped;
+  const stamped = commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
   const changed = changedOn(where, base, branch);
-  if (changed === null) return null;
+  if (changed === null) return stamped;
   if (changed.length === 0) return commits[0];
   const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
   const since = fork ? new Set((git(where.repo, ['rev-list', `${fork}..${base}`, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean)) : null;
-  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? null;
+  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? stamped;
 }
 
 /** The files a branch changed since its merge base with the base; null where git cannot say. */
@@ -1397,9 +1400,6 @@ function open(root, args) {
   if (args.flags.vision) text = setField(text, 'vision', args.flags.vision);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
   fs.writeFileSync(specFile, text, 'utf8');
-  // Opened from the default branch, the effort carries the stamp a squash
-  // merge made before close ran never put there.
-  const stamped = base === defaultBase ? stampMerged(where, surface, base, effort) : [];
   writeIndex(aepIn(surface, where));
   git(surface, ['add', '-A', '--', where.aepRel]);
   git(surface, ['commit', '--quiet', '-m', `docs(${effort}): open the effort`]);
@@ -1414,7 +1414,6 @@ function open(root, args) {
     vision: args.flags.vision ?? draftFields.vision ?? null,
     merge: draftFields.merge === 'auto' ? 'auto' : 'human',
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
-    ...(stamped.length ? { stamped } : {}),
     setup,
     warnings,
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
@@ -1422,27 +1421,6 @@ function open(root, args) {
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
       : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
   };
-}
-
-/**
- * Stamps `implemented` on each effort's spec in the surface that the base
- * carries unstamped: on the default branch, an effort's spec is there only
- * because it merged, and one squash-merged before close ran keeps its
- * `accepted`. A stopped effort keeps its status. Returns the efforts stamped.
- */
-function stampMerged(where, surface, base, except) {
-  const stamped = [];
-  for (const name of mergedEfforts(where, base)) {
-    if (name === except) continue;
-    const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${name}/spec.md`);
-    if (!onBase || frontmatterOf(onBase).status === 'implemented') continue;
-    if (needsYou(bodyOf(onBase)).some((line) => line.startsWith('stopped:'))) continue;
-    const file = path.join(aepIn(surface, where), 'efforts', name, 'spec.md');
-    if (!fs.existsSync(file)) continue;
-    fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'status', 'implemented'), 'utf8');
-    stamped.push(name);
-  }
-  return stamped;
 }
 
 /** Commits everything staged under the tree's `.aep/`, or nothing where nothing changed. */

@@ -11,12 +11,16 @@
   also counts when a commit on the base, past the branch's merge base, reads
   the same as the branch's tip in every file the branch changed. Close then
   removes the worktree and deletes the branch, as it does after any merge, and
-  so does the status sweep. A branch with work the base lacks still refuses.
-- **The base's record catches up.** Such a merge leaves the spec on the base
-  saying `accepted`. The next effort opened from the default branch stamps
-  each merged spec that still says so `implemented` in its open commit, and
-  `aep open` lists them under `stamped`. A stopped effort keeps its status.
-  This release stamps `75-effort-levels`, merged that way as 5.4.0.
+  so does the status sweep. A branch with a commit the squash did not carry
+  still refuses, and so does one whose files the base also changed before the
+  squash: neither reads the same as the base.
+- **A later stamp is not mistaken for the merge.** Where another change
+  stamps such a spec `implemented` afterwards, the squash that carried the
+  branch is still the one judged, so the branch still reads as merged.
+- **`75-effort-levels` reads `implemented` on the default branch.** It was
+  squash-merged as 5.4.0 before close ran. Such a merge leaves its spec
+  `accepted` there; nothing stamps it later on its own, since a pull request
+  that changes another effort's spec carries no merge grant.
 
 ## 5.4.0
 
