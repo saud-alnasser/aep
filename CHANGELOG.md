@@ -8,12 +8,18 @@
   merge counted only once the base's copy of the spec said `implemented`, so
   a pull request merged by hand before `aep close` or `aep land` stamped it
   read as unmerged, and close refused with "is behind". A squash merge now
-  also counts when a commit on the base, past the branch's merge base, reads
-  the same as the branch's tip in every file the branch changed. Close then
+  also counts when a commit on the base, past the branch's merge base and
+  touching the effort's spec, reads the same as the branch's tip in every file
+  the branch's commits touched. Close then
   removes the worktree and deletes the branch, as it does after any merge, and
   so does the status sweep. A branch with a commit the squash did not carry
   still refuses, and so does one whose files the base also changed before the
   squash: neither reads the same as the base.
+- **A squash-merged branch with later work is never deleted.** Every file the
+  branch's own commits touched is compared, so a commit after the squash that
+  only deletes or reverts a file keeps the branch. A branch git cannot compare
+  with the base (no merge base) is kept rather than judged carried; before,
+  such a branch named for a stamped effort was deleted.
 - **A later stamp is not mistaken for the merge.** Where another change
   stamps such a spec `implemented` afterwards, the squash that carried the
   branch is still the one judged, so the branch still reads as merged.

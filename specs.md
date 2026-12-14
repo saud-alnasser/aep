@@ -706,9 +706,10 @@ highest issue or pull request. A dependency named by `--on` or `builds-on:`
 counts as merged when it merged into the default branch's remote copy, fetched
 first, whatever local branch is left. Stacking on the
 current branch records that effort in `builds-on:`. An effort counts as merged
-when its branch is an ancestor of the base, the base carries its spec stamped
-`implemented` or a commit past the merge base that reads as the branch's tip in
-every file the branch changed (a squash merge, stamped or not), or `git cherry`
+when its branch is an ancestor of the base; when the base carries its spec and
+a commit on the base past the merge base, touching that spec, reads as the
+branch's tip in every file the branch's commits touched, or failing that one
+stamped the spec `implemented` (a squash merge, stamped or not); or when `git cherry`
 finds every commit on the base (a rebase merge); merged efforts leave the board
 and are never re-entered. It refuses a dirty surface or another effort's
 branch. It sweeps first (below). Before it makes a worktree, new or recreated,

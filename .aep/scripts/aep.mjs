@@ -556,9 +556,9 @@ function specOn(where, ref, effort) {
  * True where a branch's effort has merged into the base, whichever way it was
  * merged, read from git alone and never from a forge: the branch is an
  * ancestor of the base (a merge commit or a fast-forward), the base carries the
- * effort's spec stamped `implemented` or a commit that matches the branch's tip
- * in every file it changed (a squash), or every commit on the branch has a
- * patch-equivalent commit on the base (a rebase).
+ * effort's spec and `squashCommit` finds its squash (a squash, stamped or not),
+ * or every commit on the branch has a patch-equivalent commit on the base (a
+ * rebase).
  */
 function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
@@ -589,19 +589,26 @@ function squashCommit(where, base, effort, branch) {
   if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (commits.length === 0) return null;
-  const stamped = commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
+  const stamped = () => commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
   const changed = changedOn(where, base, branch);
-  if (changed === null) return stamped;
+  if (changed === null) return stamped();
   if (changed.length === 0) return commits[0];
   const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
   const since = fork ? new Set((git(where.repo, ['rev-list', `${fork}..${base}`, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean)) : null;
-  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? stamped;
+  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? stamped();
 }
 
-/** The files a branch changed since its merge base with the base; null where git cannot say. */
+/**
+ * The files a branch changed since its merge base with the base: what differs
+ * at its tip, and every file one of its own commits touched, so a commit that
+ * deletes or reverts a file still counts. Null where git cannot say, as with
+ * no merge base.
+ */
 function changedOn(where, base, branch) {
   const diff = git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true });
-  return diff === null ? null : diff.split(/\r?\n/).filter(Boolean);
+  const touched = git(where.repo, ['log', '--format=', '--name-only', '--no-renames', `${base}..${branch}`], { allowFail: true });
+  if (diff === null || touched === null) return null;
+  return [...new Set(`${diff}\n${touched}`.split(/\r?\n/).filter(Boolean))];
 }
 
 /**
@@ -613,7 +620,9 @@ function changedOn(where, base, branch) {
  * make a merged branch look unmerged.
  */
 function carriedBy(where, base, branch, effort) {
-  const changed = changedOn(where, base, branch) ?? [];
+  const changed = changedOn(where, base, branch);
+  // Where git cannot compare them, nothing shows the base carries the branch.
+  if (changed === null) return false;
   if (changed.length === 0) return true;
   const squash = squashCommit(where, base, effort, branch);
   return squash ? carriesAt(where, squash, branch, changed) : false;

@@ -37,7 +37,7 @@ the forge; then stamp `implemented` and clean up as usual.
 # Checks
 
 - [ ] A test squash-merges a branch whose spec says `accepted`, then runs
-  `aep close`: it closes, stamps `implemented`, removes worktree and branch.
+  `aep close`: it closes as merged, removes worktree and branch.
 - [ ] A branch with unmerged changes still refuses, as before.
 - [ ] Main's 75-effort-levels spec reads `status: implemented`.
 - [ ] Version 5.4.1 with a changelog entry; verify and `aep check` pass.
@@ -48,6 +48,8 @@ the forge; then stamp `implemented` and clean up as usual.
 - The carrying commit is preferred over the first stamped one, so a stamp a later change writes is not taken for the merge (review 1).
 - `squashCommit` returns at once where the base lacks the spec (`cat-file -e`), so open efforts cost one git call in the status hook, as before (review 1).
 - No stamp at `aep open`: built, then removed. Any pull request that changes another effort's spec carries no merge grant (`aep land` and the guard), so it would have stopped every later effort's `merge: auto` (review 1).
+- Check 1 no longer says close "stamps `implemented`": close cannot write the default branch (pushing the base is the human's), and stamping from the next effort voids its grant, as above. The base's copy stays `accepted`; see # Needs you. No third review round for this rewording: it removes a clause that could not be met, and changes nothing built.
+- Review 2: every file the branch's own commits touched counts, not only the net diff, so a late commit that deletes or reverts a file is not lost; and `carriedBy` keeps a branch git cannot compare with the base (pre-existing, fixed now per the profile).
 - Not done: letting a stamp-only change of another spec keep the grant. It loosens the guard's merge check, and the auto-mode classifier refused it as weakening oversight; that is the human's call.
 
 # Needs you

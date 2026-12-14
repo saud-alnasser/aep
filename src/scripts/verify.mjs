@@ -1131,6 +1131,21 @@ section('merged', () => {
   r = aep(repo, 'close', early.effort);
   ok(r.code === 0 && r.out.closed === 'merged' && r.out.deleted?.includes(early.effort), 'an early squash stamped later by another change still reads as merged', r.out);
 
+  // Squash-merged before close ran, then a commit that only deletes a file:
+  // the net diff no longer names it, but the commit is work the base lacks.
+  draft(repo, 'dropped');
+  r = aep(repo, 'open', 'dropped');
+  const dropped = r.out;
+  write(dropped.surface, 'keep.txt', 'kept\n');
+  write(dropped.surface, 'drop.txt', 'dropped later\n');
+  commitAll(dropped.surface, 'work');
+  git(repo, 'merge', '-q', '--squash', dropped.effort);
+  git(repo, 'commit', '-q', '-m', `squash ${dropped.effort}`);
+  fs.rmSync(path.join(dropped.surface, 'drop.txt'));
+  commitAll(dropped.surface, 'drop a file after the squash');
+  r = aep(repo, 'close', dropped.effort);
+  ok(r.code !== 0 && git(repo, 'branch', '--list', dropped.effort).includes(dropped.effort) && fs.existsSync(dropped.surface), 'a commit after an early squash that only deletes a file keeps the branch and its worktree', r.out);
+
   // A remote not named origin, and a default branch that tracks nothing: the
   // merge lands on the remote, and the local default branch has not seen it.
   {
