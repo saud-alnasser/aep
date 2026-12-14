@@ -287,6 +287,11 @@ try {
 }
 `;
 
+/** The section a failed hook leaves on the board: its error, and where to fix it. */
+function failedHtml(message, file) {
+  return `<p class="fail">${escape(`the project's board hook failed: ${message}`)}</p><p class="muted">Fix <code>${escape(file)}</code>: it exports <code>sections(context)</code>, returning an array of <code>{ title, html }</code>. The rest of the board is complete.</p>`;
+}
+
 function hookTimeout() {
   const wanted = Number(process.env.AEP_BOARD_HOOK_TIMEOUT_MS);
   return Number.isFinite(wanted) && wanted > 0 ? wanted : HOOK_TIMEOUT;
@@ -294,7 +299,7 @@ function hookTimeout() {
 
 function hookSections(file, context) {
   if (!fs.existsSync(file)) return { state: 'none', sections: [] };
-  const failed = (message) => ({ state: 'failed', message, sections: [{ title: 'The project\'s board hook failed', failed: true, html: `<p class="fail">${escape(`the project's board hook failed: ${message}`)}</p><p class="muted">Fix <code>${escape(file)}</code>: it exports <code>sections(context)</code>, returning an array of <code>{ title, html }</code>. The rest of the board is complete.</p>` }] });
+  const failed = (message) => ({ state: 'failed', message, sections: [{ title: 'The project\'s board hook failed', failed: true, message, html: failedHtml(message, file) }] });
   const timeout = hookTimeout();
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', RUNNER, file], {
     cwd: context.repo,
@@ -421,23 +426,33 @@ export const DOC_LIMIT = 200 * 1024;
  * path and the profile's are taken out of it.
  */
 function shareable(view, repo) {
-  const slashed = (p) => [p, p.split(path.sep).join('/'), p.split(path.sep).join('\\\\')];
-  const unplace = (text) => {
-    let out = homeless(text);
-    for (const p of slashed(repo)) out = out.split(p).join('.');
-    for (const p of slashed(os.homedir())) out = out.split(p).join('~');
-    return out;
+  // Each path as Windows, POSIX, JSON and Git Bash write it, matched without
+  // regard to case where the file system ignores it.
+  const forms = (p) => {
+    const posix = p.split(path.sep).join('/');
+    const drive = /^([A-Za-z]):\//.exec(posix);
+    return [p, posix, p.split(path.sep).join('\\\\'), ...(drive ? [`/${drive[1].toLowerCase()}${posix.slice(2)}`] : [])];
   };
-  const clean = (value, key, failed = false) => {
+  const flags = process.platform === 'win32' || process.platform === 'darwin' ? 'gi' : 'g';
+  const away = (text, p, to) => forms(p).reduce((out, form) => out.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags), to), text);
+  const unplace = (text) => away(away(homeless(text), repo, '.'), os.homedir(), '~');
+  const clean = (value, key) => {
     if (typeof value === 'string') {
-      // A failed hook's section is AEP's own markup around an error message,
-      // which can name any path on the machine.
-      if (key === 'html') return failed ? stripLocal(unplace(value)).text : unplace(value);
+      if (key === 'html') return unplace(value);
       // `~/.aep/profile.md` names no account, so it stays as the page says it.
       return homeless(value).split('~/.aep/profile.md').map((piece) => stripLocal(piece).text).join('~/.aep/profile.md');
     }
     if (Array.isArray(value)) return value.map((item) => clean(item, null));
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k, value.failed === true)]));
+    if (value && typeof value === 'object') {
+      // A failed hook's section is AEP's own markup around an error message,
+      // which can name any path on the machine: it is rebuilt from the
+      // message with every local path taken out before it is escaped.
+      if (value.failed === true && typeof value.message === 'string') {
+        const message = stripLocal(unplace(value.message)).text;
+        return { ...clean({ ...value, message: undefined }, null), message, html: failedHtml(message, '.aep/board.mjs') };
+      }
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k)]));
+    }
     return value;
   };
   return clean(view, null);

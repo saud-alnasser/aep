@@ -1109,8 +1109,13 @@ section('review', () => {
   git(tree, 'commit', '-q', '-am', 'build 2, the spec unchanged');
   r = aep(tree, 'review', 'graded');
   ok(r.code === 1 && /raised build: to 2, but its outcome, constraints, checks and out of scope read as they did/.test(r.out.stop ?? ''), 'a raised build: with the spec itself unchanged buys no round', r.out);
-  fs.writeFileSync(spec, read(spec).replace(/^# Checks\r?\n\r?\n/m, '# Checks\n\n- [x] it also grades twice: verified by the suite\n'), 'utf8');
-  git(tree, 'commit', '-q', '-am', 'spec: a new check');
+  // New evidence on a ticked check is no change to it; widening its words is.
+  fs.writeFileSync(spec, read(spec).replace(/^- \[x\] it grades: verified by the suite$/m, '- [x] it grades: verified again, by the suite: twice'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 2, new evidence only');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /read as they did/.test(r.out.stop ?? ''), 'new evidence on a ticked check buys no round', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^- \[x\] it grades: verified again, by the suite: twice$/m, '- [x] it grades every answer: verified by the suite'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'spec: a check widened');
   // Rounds never stack: a second spec change before build 2's review joins build 2.
   fs.writeFileSync(spec, read(spec).replace(/^build: 2$/m, 'build: 3').replace(/^# Checks\r?\n\r?\n/m, '# Checks\n\n- [x] it grades thrice: verified by the suite\n'), 'utf8');
   git(tree, 'commit', '-q', '-am', 'spec: build 3, before build 2 was reviewed');
@@ -1123,15 +1128,24 @@ section('review', () => {
   git(repo, 'add', 'base-moved.txt');
   git(repo, 'commit', '-q', '-m', 'feat: other work on main');
   git(tree, 'merge', '-q', '--no-ff', '-m', 'merge main', 'main');
+  // Work merged in from elsewhere (another branch, a pull of this one) is reviewed.
+  git(repo, 'branch', 'side', fork);
+  const side = tempDir('review-side');
+  git(repo, 'worktree', 'add', '-q', side, 'side');
+  write(side, 'side.txt', 'work on the side\n');
+  git(side, 'add', 'side.txt');
+  git(side, 'commit', '-q', '-m', 'feat: side work');
+  git(tree, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side');
   const rebuilt = git(tree, 'rev-parse', 'HEAD');
   r = aep(tree, 'review', 'graded');
   ok(r.code === 0 && r.out.build === 2 && r.out.round === 1 && r.out.scope === 'delta' && r.out.from === second && r.out.to === rebuilt && /review only what changed since/.test(r.out.brief), 'after a spec change, build 2\'s first round reviews only the delta since the head last reviewed', r.out);
   const delta = git(tree, ...r.out.diff.replace(/^git /, '').split(' '), '--name-only').split(/\r?\n/).filter(Boolean);
   ok(r.out.base_merged && !delta.includes('base-moved.txt') && delta.some((file) => file.endsWith('spec.md')) && /left out/.test(r.out.brief), 'the delta leaves out the base merged in since, so other work is not reviewed as this change', { delta, diff: r.out.diff });
+  ok(delta.includes('side.txt'), 'and keeps what was merged in from anywhere but the base', delta);
   r = aep(tree, 'review', 'graded', '--whole');
   ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'whole' && r.out.from === git(repo, 'merge-base', 'main', r.out.to), '--whole reviews the whole branch where the human asks, and still counts', r.out);
   const ticked = read(spec);
-  ok(/^- \[x\] it grades/m.test(ticked), 'the spec keeps its ticks');
+  ok(/^- \[x\] it grades every answer/m.test(ticked), 'the spec keeps its ticks');
   r = aep(tree, 'land', 'graded');
   ok(r.code === 0 && r.out.state === 'ready', 'land goes on once the rounds are within the build\'s two', r.out);
   r = aep(tree, 'review', 'graded');
@@ -1141,6 +1155,10 @@ section('review', () => {
   ok(spawnSync('git', ['merge-base', '--is-ancestor', fields().reviewed, 'HEAD'], { cwd: tree, env: ENV }).status === 1, 'the rebase dropped the head last reviewed from the branch');
   r = aep(tree, 'review', 'graded');
   ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'a rebase that drops the head last reviewed buys no round: the record commit still counts', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^build: 2$/m, 'build: 3'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 3 after the rebase, the spec unchanged');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /read as they did at [0-9a-f]{12}/.test(r.out.stop ?? ''), 'after a rebase, a raised build: with the spec unchanged is refused in words, not a crash', r.out ?? r);
 
   // aep check: the record's shape.
   write(repo, '.aep/efforts/9-odd/spec.md', '---\nstatus: accepted\nreviewed: not-a-commit\nrounds: two\n---\n\n# Outcome\n\nx\n\n# Checks\n\n- [ ] one\n');
@@ -4127,6 +4145,7 @@ section('board', async () => {
   ok(view && body && drawn.renderBody(view) === body, 'the live page\'s render of the data is the board --out draws, the hook\'s section included', (() => { const a = view ? drawn.renderBody(view) : ''; let i = 0; while (i < a.length && a[i] === body?.[i]) i += 1; return { at: i, live: a.slice(i - 80, i + 120), out: body?.slice(i - 80, i + 120) }; })());
   ok(drawn.viewFrom(manifest, { ...byId, efforts: { ...byId.efforts, build: '1' } }) === null && drawn.viewFrom(manifest, { ...byId, hook: undefined }) === null, 'a document missing or from another build draws nothing, so a half-written update never shows');
   const renderFile = read(path.join(repo, '.aep', 'scripts', 'board-render.mjs'));
+  ok(!/<!--|<\/script/i.test(source), 'the embedded render code holds no <!-- or </script to end its script early');
   ok(source.trim() === renderFile.replace(/^export \{[^}]*\};?\s*$/m, '').replace(/<\/script/gi, '<\\/script').trim(), 'the live page embeds board-render.mjs verbatim, the render code --out runs');
   ok(!/\.(set|update|delete|add|acquire)\(/.test(shell) && /claude\.use\('db'\)/.test(shell) && /\.onSnapshot\(/.test(shell), 'the live page subscribes to the db and never writes to it');
   ok(/Waiting for the board's data/.test(shell) && /data built/.test(shell) && /cannot be reached yet/.test(shell), 'the live page waits for data, then gives the data\'s base commit and age, and says when it cannot be reached');
@@ -4140,7 +4159,7 @@ section('board', async () => {
   ok(/DOMPurify\.sanitize\(renderBody/.test(shell) && /integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"/.test(shell), 'the live page passes the whole board through DOMPurify, loaded with its integrity pinned');
   const leaky = path.join(repo, '.aep', 'board.mjs');
   const kept = read(leaky);
-  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed\');\n}\n');
+  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed, then open \\\'D:\\\\someone-share\\\\vault.json\\\' and "/srv/someone/vault.json"\');\n}\n');
   const leakDir = tempDir('board-leak');
   r = aep(repo, 'board', '--data', leakDir);
   const leaked = fs.readdirSync(leakDir).map((name) => read(path.join(leakDir, name))).join('\n');

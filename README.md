@@ -139,7 +139,7 @@ unmerged branch unless the vision file or the spec says `allow: [stack]`.
 ```
 spec ──▶ build ──▶ verify ──▶ review ──▶ land
                                           │
-     merge in the latest default ◀──┘
+           merge in the latest default ◀──┘
           branch, resolve conflicts, close, mark ready
                                           │
                        merge granted? ──yes──▶ wait for checks, merge
