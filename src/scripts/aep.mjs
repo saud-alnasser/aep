@@ -35,7 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, withFold } from './contract.mjs';
+import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -2578,6 +2578,7 @@ function fold(root, args) {
     throw new Stop('usage: aep fold <effort> [--body <file>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
   }
   const text = renderFold(values);
+  const stripped = Object.values(values).flatMap((value) => stripLocal(String(value ?? '')).taken);
   let written = null;
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
@@ -2588,7 +2589,8 @@ function fold(root, args) {
     fold: text,
     values: parseFold(text).fold,
     ...(written ? { body: written } : {}),
-    summary: written ? `wrote the AEP fold at the end of ${written}` : 'the AEP fold, to end the body with',
+    ...(stripped.length ? { stripped } : {}),
+    summary: `${written ? `wrote the AEP fold at the end of ${written}` : 'the AEP fold, to end the body with'}${stripped.length ? `; ${stripped.length} local value(s) left out as <local>, since every collaborator reads it` : ''}`,
   };
 }
 

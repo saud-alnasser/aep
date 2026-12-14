@@ -129,7 +129,9 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   and `aep fold read` parses one and stops on a malformed one. `aep check`
   fails a body template whose fold is not that layout, last and closed; the
   bare comment of 5.1 to 5.3 is still read. A spec's new optional `review:`
-  records the outcome of its review rounds for the fold.
+  records the outcome of its review rounds for the fold. The fold carries only
+  what the repository holds: no local paths, thread ids or profile settings,
+  which the writer replaces with `<local>`.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
   round's fixes whenever there were any, not only after a non-trivial one, and
   tries to break them.

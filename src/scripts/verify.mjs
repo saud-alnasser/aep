@@ -1619,6 +1619,7 @@ section('land', () => {
   ok(forgeState().pr.isDraft === false && merges().length === 0, 'it was marked ready, and nothing merged', calls());
   const landedBody = forgeState().pr.body;
   const landedFold = contract.parseFold(landedBody).fold;
+  ok(!/[A-Za-z]:[\\/]|~[\\/]|\/(?:Users|home|tmp)\/|worktrees|effort-cap/.test(landedBody), 'the fold land writes holds no local path or cap', landedBody);
   ok(landedBody.startsWith('What changed, for people.\n\n<details><summary>AEP</summary>') && landedFold?.effort === '42-alpha' && landedFold?.vision === 'v1' && landedFold?.checks === '1/1' && landedFold?.stage === 'land' && !/<!--/.test(landedBody), 'land writes the AEP fold into the body from the spec, replacing the old comment, and keeps the people\'s part', landedBody);
   const editsBefore = calls().filter((call) => call[1] === 'edit').length;
   aep(repo, 'land', 'alpha');
@@ -1633,6 +1634,11 @@ section('land', () => {
   fs.writeFileSync(bodyFile, read(bodyFile).replace(/^checks: .*\n/m, ''), 'utf8');
   r = aep(alpha, 'fold', 'read', bodyFile);
   ok(r.code === 1 && /the AEP fold is malformed/.test(r.out.stop ?? '') && /layout 1 has checks/.test(r.out.stop ?? ''), 'aep fold read stops on a malformed fold and says what is wrong', r.out);
+  const leakHome = tempDir('fold-home');
+  write(leakHome, 'profile.md', '---\neffort-cap: medium\n---\n\n# Profile\n\n- 2026-12-14: Prefers the colour teal for every chart.\n');
+  const leakRun = node(script, ['fold', 'alpha', '--bypass', `ran from ${alpha}, see ~/.aep/profile.md`], { cwd: alpha, env: { ...env, AEP_HOME: leakHome } });
+  const leakOut = json(leakRun.stdout) ?? {};
+  ok(leakRun.code === 0 && !/teal|effort-cap|Profile/i.test(leakOut.fold ?? '') && !(leakOut.fold ?? '').includes(alpha) && !/[A-Za-z]:[\\/]|~[\\/]/.test(leakOut.fold ?? '') && leakOut.stripped?.length === 2, 'aep fold leaves out the profile and every local path, and says what it left out', leakOut);
   r = aep(repo, 'fold', '--vision', 'v1');
   ok(r.code === 0 && r.out.values?.effort === 'none' && r.out.values?.vision === 'v1' && /visions\/v1\.md/.test(r.out.values?.links ?? ''), 'aep fold --vision writes a parent issue\'s fold', r.out);
 
@@ -2857,6 +2863,9 @@ section('reconcile', async () => {
   const read1 = contract.parseFold(once);
   eq([read1.problems, read1.fold?.effort, read1.fold?.stage, read1.fold?.bypass, read1.fold?.decisions, Object.keys(read1.fold ?? {})], [[], '12-thing', 'review 2', 'none', '2', contract.FOLD_KEYS], 'a fold written and read back round-trips, in layout 1\'s keys and order');
   eq(contract.withFold(once, contract.renderFold(values)), once, 'writing the fold again changes nothing');
+  const LEAK = /[A-Za-z]:[\\/]|\\\\|~[\\/]|\/(?:Users|home|tmp)\/|\.aep[\\/](?:scratch|worktrees)|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|effort-cap/i;
+  const leaky = contract.renderFold({ effort: '12-thing', bypass: 'ran from C:\\Users\\me\\repo, then /Users/me/repo', review: 'in .aep/worktrees/12-thing, thread 2a0217d6-3e9c-4341-93f0-c928912aaf82, ~/.aep/profile.md', grants: 'merge: auto (spec), effort-cap: high (profile)', decisions: 1, links: 'spec .aep/efforts/12-thing/spec.md, .aep/scratch/12-thing/spec.md, \\\\server\\share' });
+  ok(!LEAK.test(leaky) && contract.parseFold(leaky).fold?.links === 'spec .aep/efforts/12-thing/spec.md, <local>, <local>', 'the fold writer strips absolute, home, network, scratch and worktree paths, thread ids and profile caps, and keeps repository paths', leaky);
   ok(once.startsWith('For people.\n\n<details>') && !/<!--/.test(once), 'the fold replaces the bare comment of 5.1 to 5.3, below the people\'s part', once);
   eq(effortOfBody(once), '12-thing', 'reconcile reads the effort from the fold');
   const broken = [once.replace('stage: review 2\nchecks: 3/4\n', 'checks: 3/4\nstage: review 2\n'), once.replace('stage: review 2\n', ''), once.replace('fold: 1', 'fold: 2'), once.replace('checks: 3/4', 'checks: most'), once.replace('```aep', '```'), once.replace('<details>', '<details open>')];

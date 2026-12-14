@@ -753,9 +753,40 @@ export function aepFoldLast(body) {
   return FOLD_TAIL.test(String(body ?? ''));
 }
 
-/** The fold for `values`, keyed as `FOLD_KEYS`; a missing or empty value is `none`. */
+/**
+ * One user's local setup, which a fold never carries, since every collaborator
+ * reads it: an absolute, drive, network or home path; a scratch or worktree
+ * location; a runtime thread or session id; and a cap from the profile.
+ */
+const LOCAL_DATA = [
+  /(^|[\s(`'"=])[A-Za-z]:[\\/][^\s`'"),;]*/g,
+  /(^|[\s(`'"=])\\\\[^\s`'"),;]+/g,
+  /(^|[\s(`'"=])~[\\/][^\s`'"),;]*/g,
+  /(^|[\s(`'"=])\/(?:Users|home|root|tmp|var|private|mnt|opt|etc|Volumes)\/[^\s`'"),;]*/g,
+  /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
+  /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
+  /(^|[\s(,;])effort-cap\b[^,;]*/gi,
+];
+
+/** `value` with one user's local data replaced by `<local>`, and what was taken out. */
+export function stripLocal(value) {
+  const taken = [];
+  let text = String(value ?? '');
+  for (const pattern of LOCAL_DATA) {
+    text = text.replace(pattern, (match, lead) => {
+      taken.push(match.slice(lead.length).trim());
+      return `${lead}<local>`;
+    });
+  }
+  return { text, taken };
+}
+
+/**
+ * The fold for `values`, keyed as `FOLD_KEYS`; a missing or empty value is
+ * `none`, and local data is stripped (`stripLocal`) from every value.
+ */
 export function renderFold(values = {}) {
-  const one = (value) => String(value ?? '').replace(/\s+/g, ' ').trim() || 'none';
+  const one = (value) => stripLocal(String(value ?? '').replace(/\s+/g, ' ').trim()).text || 'none';
   const lines = FOLD_KEYS.map((key) => `${key}: ${key === 'fold' ? FOLD_LAYOUT : one(values[key])}`);
   return `<details><summary>AEP</summary>\n\n\`\`\`aep\n${lines.join('\n')}\n\`\`\`\n\n</details>`;
 }

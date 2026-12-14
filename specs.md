@@ -706,7 +706,10 @@ file where one is named, replacing an older fold or the bare comment of 5.1 to
 5.3; `fold --vision <slug>` writes a vision's parent issue's; `fold read
 [<file>|-]` parses one and stops, naming what is wrong, on a malformed one.
 `reconcile.mjs` reads the effort from it first. A change to the keys is a new
-layout number.
+layout number. It holds only what the repository holds, true for every
+collaborator: the writer replaces an absolute, drive, network or home path, a
+scratch or worktree location, a thread or session id, or a profile cap with
+`<local>`, and reports what it left out.
 
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
