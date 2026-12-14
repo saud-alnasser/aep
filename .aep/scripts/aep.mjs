@@ -556,8 +556,9 @@ function specOn(where, ref, effort) {
  * True where a branch's effort has merged into the base, whichever way it was
  * merged, read from git alone and never from a forge: the branch is an
  * ancestor of the base (a merge commit or a fast-forward), the base carries the
- * effort's spec stamped `implemented` (a squash), or every commit on the branch
- * has a patch-equivalent commit on the base (a rebase).
+ * effort's spec and `squashCommit` finds its squash (a squash, stamped or not),
+ * or every commit on the branch has a patch-equivalent commit on the base (a
+ * rebase).
  */
 function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
@@ -569,31 +570,66 @@ function mergedHow(where, base, branch, effort) {
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
   if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
-  // Judged by the stamp alone; `carriedBy` is what shows nothing came after.
-  const onBase = showAt(where.repo, base, `${where.aepRel}/efforts/${effort}/spec.md`);
-  return onBase && frontmatterOf(onBase).status === 'implemented' ? 'squash' : null;
+  // Stamped, it is judged by the stamp alone; `carriedBy` is what shows nothing came after.
+  return squashCommit(where, base, effort, branch) ? 'squash' : null;
 }
 
-/** The first commit on the base whose copy of the effort's spec is stamped `implemented`: its squash merge. */
-function squashCommit(where, base, effort) {
+/**
+ * The effort's squash merge on the base: the first commit past the merge base
+ * touching its spec that carries the branch's tip whole, else the first
+ * commit whose copy of the spec is stamped `implemented` (judged by the stamp;
+ * `carriedBy` then shows what came after). A stamp that a later change wrote,
+ * after a squash made before close ran, is not mistaken for the merge. A
+ * branch that changed nothing the base lacks is carried by the spec's first
+ * commit. Null where none of these is there, and at once where the base does
+ * not carry the spec, as for every effort still open.
+ */
+function squashCommit(where, base, effort, branch) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
+  if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
-  return commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
+  if (commits.length === 0) return null;
+  const stamped = () => commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
+  const changed = changedOn(where, base, branch);
+  if (changed === null) return stamped();
+  if (changed.length === 0) return commits[0];
+  const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
+  const since = fork ? new Set((git(where.repo, ['rev-list', `${fork}..${base}`, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean)) : null;
+  return commits.find((commit) => (!since || since.has(commit)) && carriesAt(where, commit, branch, changed)) ?? stamped();
+}
+
+/**
+ * The files a branch changed since its merge base with the base: what differs
+ * at its tip, and every file one of its own commits touched, so a commit that
+ * deletes or reverts a file still counts. Null where git cannot say, as with
+ * no merge base.
+ */
+function changedOn(where, base, branch) {
+  const diff = git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true });
+  const touched = git(where.repo, ['log', '--format=', '--name-only', '--no-renames', `${base}..${branch}`], { allowFail: true });
+  if (diff === null || touched === null) return null;
+  return [...new Set(`${diff}\n${touched}`.split(/\r?\n/).filter(Boolean))];
 }
 
 /**
  * True where the effort's squash merge carried everything the branch changed:
  * each file the branch changed since its merge base reads the same at its tip
- * as at the squash commit. A squash merge is judged by its spec stamp alone, so
- * this is what shows no commit was made on the branch after it. The squash
+ * as at the squash commit. A stamped squash merge is judged by its stamp
+ * alone, so this is what shows no commit was made on the branch after it. The squash
  * commit, not the base's tip, so later merges touching the same files do not
  * make a merged branch look unmerged.
  */
 function carriedBy(where, base, branch, effort) {
-  const changed = (git(where.repo, ['diff', '--name-only', '--no-renames', `${base}...${branch}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+  const changed = changedOn(where, base, branch);
+  // Where git cannot compare them, nothing shows the base carries the branch.
+  if (changed === null) return false;
   if (changed.length === 0) return true;
-  const squash = squashCommit(where, base, effort);
-  if (!squash) return false;
+  const squash = squashCommit(where, base, effort, branch);
+  return squash ? carriesAt(where, squash, branch, changed) : false;
+}
+
+/** True where `commit` reads as the branch's tip in each of `changed`, the index and friction aside. */
+function carriesAt(where, squash, branch, changed) {
   const differs = git(where.repo, ['diff', '--name-only', '--no-renames', squash, branch], { allowFail: true });
   if (differs === null) return false;
   const apart = new Set(differs.split(/\r?\n/).filter(Boolean));
