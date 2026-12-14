@@ -12,7 +12,7 @@ docs. So every agent runs at the level and tier its work needs.
 
 A spec carries `effort:` in its frontmatter, `low`, `medium` or `high` (and
 `xhigh` or `max` only where a raised cap allows), and may carry `model:`,
-`fast`, `strong` or `frontier`, and `role:`, the kind of work, where it is a
+`balanced`, `strong` or `frontier`, and `role:`, the kind of work, where it is a
 specialist's (`3d`, `ui`). These are general terms, never a tool's setting or
 a model's name: `[[skills/learn/models]]` says why, and how each person's
 profile maps them. Whoever drafts the spec fills them from this table; the
@@ -22,6 +22,7 @@ human may overrule it.
 | --- | --- | --- |
 | designing or building a system, tuning a model, migrating data, a bug whose cause is unknown | high | strong |
 | tooling, CI, docs, polish, follow-ups, small fixes | medium | strong |
+| a small change a check verifies end to end | low | balanced |
 | mechanical: a rename, a version bump, regenerating what a script writes | low | fast, by `role: mechanical` |
 
 A spec without `model:` runs the project's default tier, else strong; `aep
@@ -34,8 +35,8 @@ An open spec without `effort:` gets one from the table when next worked.
 Each role is a blueprint with a default tier and level
 (`[[skills/learn/models]]`): a builder at its effort's, a reviewer at high on
 strong and never below the builder it reviews, a scout at medium on fast, the
-vision thread at medium on strong. Fast never reviews and never designs: a
-fast effort that turns up design work switches to strong for it.
+vision thread at medium on strong. Fast and balanced never review and never
+design: a balanced effort that turns up design work switches to strong for it.
 
 Launch every agent the same way: its role's blueprint, then the caps, then the
 profile's mask (`aep route`, which picks the model and logs it), then the
@@ -46,11 +47,14 @@ at the cap, and `aep status` shows the ask to raise it.
 ## The cap
 
 Efforts are capped at high unless the human says otherwise. The human sets it
-with `effort-cap:` in the frontmatter of `~/.aep/profile.md` (`low`, `medium`,
-`high`, `xhigh` or `max`); the project can lower it in `.aep/rules/agents.md`,
-which may also set `model:`, its default tier; a vision can lower it for its
-efforts with `effort-cap:` in its file. The lowest cap that applies wins.
-`aep status`, install and upgrade say where it is.
+with `cap: { level: … }` in the `default:` block of `~/.aep/profile.md`
+(`low`, `medium`, `high`, `xhigh` or `max`); the project can lower it in
+`.aep/rules/agents.md`, which may also set `model:`, its default tier; a vision
+can lower it for its efforts with `cap: { level: … }` in its file. The lowest
+cap that applies wins (`effort-cap:` still reads). `aep status`, install and
+upgrade say where it is. The block's `floor: { level: … }` is the other end:
+no agent runs below it; where it is above the cap, the cap wins, and `aep
+status` says so.
 
 No agent runs above the cap, and none raises it. Raising it is the human's
 call, made in so many words, and written at once where the binding cap lives:

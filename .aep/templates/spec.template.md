@@ -14,7 +14,7 @@ status: draft            # draft; aep open stamps accepted, aep close implemente
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
 effort: medium           # low, medium or high (xhigh, max under a raised cap): how hard the work is, from the effort skill's levels page
-# model: strong          # optional: fast, strong or frontier, a tier and never a model; without it, the project's default, else strong
+# model: strong          # optional: balanced, strong or frontier, a tier and never a model; without it, the project's default, else strong
 # role: 3d               # optional: a specialist's kind of work (3d, ui, systems, writing); without it, builder
 # build: 2               # raised only when this spec changes mid-effort, which buys a fresh pair of review rounds
 # stage: build           # optional: plan, build, prove, review (review 2) or land, where its record cannot show it

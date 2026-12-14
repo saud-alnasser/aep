@@ -10,79 +10,70 @@ name a model (`[[skills/learn/models]]`); this is the one place that does.
 ## A worked example
 
 ```yaml
-effort-cap: high
-floor: claude-sonnet-5-5
+default:                                         # the roster-wide settings, one block
+  model: { id: claude-opus-5-5, level: high }    # for anything unmatched; the last fallback
+  floor: { tier: balanced, level: medium }       # no model whose own tier is lower; no agent below this level
+  cap: { level: high }                           # the highest level any agent runs at
 models:
-  - id: claude-opus-5-5
-    tier: strong
-    default: true
-    levels: { vision: medium, writing: medium, mechanical: medium, plan: high, builder: high, ui: high, debug: high, tune: high, reviewer: high }
-    good-for: nearly all work; the recommended default
   - id: claude-sonnet-5-5
-    tier: fast
-    roles: [scout]
-    levels: { scout: medium }
-    good-for: read-only scouting
+    provider: anthropic                          # required
+    fallback: claude-opus-5-5                    # optional: an id, or a list tried in order
+    tier: balanced                               # one value: what the model IS
+    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]
+    roles: [scout, mechanical]                   # optional: only these roles
+    levels: { any: medium }                      # level per role; `any` for the rest
+    when: [read-only scouting, mechanical edits] # a hint that breaks ties
+  - id: claude-opus-5-5
+    provider: anthropic
+    tier: strong
+    fills: [strong]
+    levels: { vision: medium, writing: medium, mechanical: medium, any: high }
+    when: [nearly all work, the default for everything]
   - id: gpt-6-3-astra
     provider: openai
-    tier: strong
-    use: rare
-    roles: [3d, art]
-    levels: { 3d: high, art: high }
-    when: [role is 3d or art, adversarial review of 3d or art work]
-    good-for: 3D assets, worlds, art
-  - id: claude-fable-5-2
+    fallback: claude-opus-5-5
     tier: frontier
-    use: rare
+    fills: [frontier]
+    roles: [3d, art]
     levels: { any: high }
-    when: [strong failed twice on the same problem, design arena for a decision hard to reverse (public contract, data at rest, architecture), spec asks for frontier]
-    good-for: hardest reasoning
+    only-when: [role is 3d or art, adversarial review of 3d or art work]   # a gate
+  - id: claude-fable-5-2
+    provider: anthropic
+    fallback: claude-opus-5-5
+    tier: frontier
+    fills: [frontier]
+    levels: { any: high }
+    only-when: [strong failed twice on the same problem, design arena for a hard-to-reverse decision, spec asks for frontier]
 ```
 
-The default runs nearly everything; scouts take the cheaper model; nothing
-runs below the floor; the two costly models run only when a trigger fires.
+The default runs nearly everything; one balanced model fills fast and
+balanced; the two costly models run only when a gate line matches; each falls
+back to the default when it cannot run. `[[skills/learn/routing]]` says how a
+job finds its model.
 
 ## The fields
 
 | Field | Says |
 | --- | --- |
+| `default.model` | the model for anything unmatched, and the last fallback |
+| `default.floor` | no model whose own tier is below `tier` runs, even where it fills a lower one; no agent runs below `level` |
+| `default.cap` | the highest level any agent runs at; a vision or `.aep/rules/agents.md` may only lower it, with `cap: { level: … }` |
 | `id` | the model, exactly as the runtime lists it |
-| `provider` | who serves it; Claude's ids carry it |
-| `tier` or `tiers` | the tiers it serves |
-| `roles` | the roles it is named for; with `levels:` keys, the roles it serves. An entry with neither serves every base role |
+| `provider` | who serves it; required |
+| `tier`, `fills` | what the model is; the tiers it serves, `[tier]` when unsaid. Every tier must be filled |
+| `roles` | the roles it is named for; with `levels:` keys, the roles it serves. Neither: every base role |
+| `when` | a hint that breaks a tie between peers in one tier; `aep route` shows it |
 | `levels` | its level per role, `any` for the rest |
-| `default: true` | serves any role, after the entries that name it |
-| `use: rare` | a costly model: runs only when a `when:` trigger fires, frontier is asked for, or nothing else serves |
-| `when` | the named triggers that call a rare model |
-| `good-for` | what it is best at, with its sources where research says so |
-| `floor:` | the cheapest model anything may run on: nothing below its tier, and at its tier nothing listed before it |
+| `fallback` | a model, or a list tried in order, that runs when this one cannot |
+| `only-when` | a gate: it runs only when a line matches the ask, or frontier is asked for with a reason |
 
-## How `aep route` picks
+`aep check` and the session hook report a tier no entry fills, an entry
+without `provider:`, a model filling a tier above its own, a default or
+fallback that names no entry or sits below the floor, a fallback loop, and a
+level floor above the cap.
 
-1. The role's tier, from its blueprint, never below its minimum or the floor.
-2. A trigger, `--when "<trigger>"`, that names a rare model's `when:` runs that
-   model, at its own tier, even for a role it is not named for: the trigger
-   is the human's leave. The trigger is recorded with the pick.
-3. Else the cheapest entry, by tier then by order: one that names the role,
-   then the default, then a general one. A missing tier takes the nearest
-   stronger; nothing at all takes the strongest there is, and says so.
-4. The level: the parent's `--level`, else the spec's `effort:` for the roles
-   that take the effort's, else the entry's `levels:`, else the blueprint's;
-   always within the cap.
+Older shapes still read: a flat `effort-cap:`, `level-cap:`, `floor:` (a tier,
+or a model id, holding as it did) or `default:`; `default: true`; `use: rare`
+with `when:` as its gate; `good-for:`; `tier:` as a list. `/aep:manage`
+proposes this shape for the human to confirm.
 
-The second review round runs on the default with a fresh context; a trigger
-such as `adversarial review of 3d or art work` brings the specialist, and
-`--avoid <model>` asks for any other model.
-
-## Reachable models
-
-A roster may list a model this person cannot reach yet, such as a provider
-with no subscription. Reachability is found at each launch, never stored:
-`--reach <providers>`, or `AEP_REACH`, names what the runtime can launch; else
-a provider counts when its sign-in is on this machine. When the pick is not
-reachable, the job runs on the best reachable model for its role and tier,
-across or up, never below the floor or the role's minimum, a level higher
-where it goes across, and the pick says `3d ran on <model>: <preferred> is not
-reachable`. The work never stops for it, and nobody is asked mid-run;
-`aep status` and the session hook name each such role once, so the human
-knows what a subscription would change.

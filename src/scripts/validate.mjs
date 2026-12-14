@@ -32,6 +32,7 @@ import {
   EFFORT_LEVELS,
   EFFORT_CAPS,
   MODEL_TIERS,
+  capOf,
   isModelTier,
   isRole,
   roleMinimum,
@@ -193,15 +194,15 @@ function checkArtifact(root, file, out) {
   }
   // The project's agent settings: a cap that can only lower, and a default tier.
   if (rel === 'rules/agents.md') {
-    if (fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+    if (capOf(fields) !== undefined && !EFFORT_CAPS.includes(capOf(fields))) out.fail(rel, `cap is "${capOf(fields)}", a level, one of: ${EFFORT_CAPS.join(', ')} (cap: { level: high })`);
     if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
     else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work`);
   }
   if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
     out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);
   }
-  if (isVision && fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) {
-    out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+  if (isVision && capOf(fields) !== undefined && !EFFORT_CAPS.includes(capOf(fields))) {
+    out.fail(rel, `cap is "${capOf(fields)}", a level, one of: ${EFFORT_CAPS.join(', ')} (cap: { level: high })`);
   }
   if (isVision && fields.heartbeat !== undefined && heartbeatMinutes(fields.heartbeat) === null) {
     out.fail(rel, `heartbeat is "${fields.heartbeat}": a number of minutes or hours, at least 10m (30m, 1h), or off`);

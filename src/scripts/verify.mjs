@@ -281,6 +281,51 @@ function aepIn(repo) {
 }
 
 /** The human's roster, as they wrote it: the worked example on the models page. */
+// The human's roster as confirmed on 2026-12-14, the 5.4.2 shape: the docs'
+// worked example, verbatim.
+const ROSTER_542 = [
+  '---',
+  'default:                                         # the roster-wide settings, one block',
+  '  model: { id: claude-opus-5-5, level: high }    # for anything unmatched; the last fallback',
+  '  floor: { tier: balanced, level: medium }       # no model whose own tier is lower; no agent below this level',
+  '  cap: { level: high }                           # the highest level any agent runs at',
+  'models:',
+  '  - id: claude-sonnet-5-5',
+  '    provider: anthropic                          # required',
+  '    fallback: claude-opus-5-5                    # optional: an id, or a list tried in order',
+  '    tier: balanced                               # one value: what the model IS',
+  '    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]',
+  '    roles: [scout, mechanical]                   # optional: only these roles',
+  '    levels: { any: medium }                      # level per role; `any` for the rest',
+  '    when: [read-only scouting, mechanical edits] # a hint that breaks ties',
+  '  - id: claude-opus-5-5',
+  '    provider: anthropic',
+  '    tier: strong',
+  '    fills: [strong]',
+  '    levels: { vision: medium, writing: medium, mechanical: medium, any: high }',
+  '    when: [nearly all work, the default for everything]',
+  '  - id: gpt-6-3-astra',
+  '    provider: openai',
+  '    fallback: claude-opus-5-5',
+  '    tier: frontier',
+  '    fills: [frontier]',
+  '    roles: [3d, art]',
+  '    levels: { any: high }',
+  '    only-when: [role is 3d or art, adversarial review of 3d or art work]   # a gate',
+  '  - id: claude-fable-5-2',
+  '    provider: anthropic',
+  '    fallback: claude-opus-5-5',
+  '    tier: frontier',
+  '    fills: [frontier]',
+  '    levels: { any: high }',
+  '    only-when: [strong failed twice on the same problem, design arena for a hard-to-reverse decision, spec asks for frontier]',
+  '---',
+  '',
+  '# Profile',
+  '',
+].join('\n');
+
+// The 5.4.0 shape, which still reads.
 const HUMAN_ROSTER = [
   '---',
   'effort-cap: high',
@@ -2592,7 +2637,7 @@ section('effort', async () => {
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\nheartbeat: 5m\n---\n\n# Vision\n\nShip.\n');
   reindex();
   const visionCheck = check();
-  ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
+  ok(visionCheck.code === 1 && /cap is "lots", a level/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
   for (const named of ['opus', 'openai/strong', 'claude-opus-5-5']) {
     spec(`medium\nmodel: ${named}`);
     reindex();
@@ -2606,7 +2651,13 @@ section('effort', async () => {
   ok(!/9-levels\/spec\.md: merge is/.test(check().stdout), 'check accepts merge: ask, the same as human', check().stdout);
   spec('medium\nmodel: fast');
   reindex();
-  ok(/model is "fast", below a builder's minimum, strong/.test(check().stdout), 'check refuses model: fast for a builder: what builds logic runs on strong or above', check().stdout);
+  ok(/model is "fast", below a builder's minimum, balanced/.test(check().stdout), 'check refuses model: fast for a builder: what builds logic runs on balanced or above', check().stdout);
+  spec('medium\nmodel: balanced');
+  reindex();
+  ok(!/9-levels\/spec\.md: model is/.test(check().stdout), 'check accepts model: balanced, a builder\'s minimum', check().stdout);
+  spec('medium\nmodel: medium');
+  reindex();
+  ok(/model is "medium": a shared file names a tier, fast, balanced, strong, frontier/.test(check().stdout), 'check refuses a tier that is not one, and names the four', check().stdout);
   spec('medium\nmodel: fast\nrole: mechanical');
   reindex();
   ok(/model is "fast", below a builder's minimum/.test(check().stdout), 'check refuses model: fast even for a mechanical effort, which takes fast from its role', check().stdout);
@@ -2623,10 +2674,11 @@ section('effort', async () => {
   write(namesHome, 'profile.md', '---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n---\n');
   const nameCheck = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo, env: { ...ENV, AEP_HOME: namesHome } });
   ok(!/9-levels\/spec\.md: /.test(nameCheck.stdout) && /efforts\/9-levels\/spec\.md:\d+: names the model claude-opus-5-5 from your profile/.test(nameCheck.stdout), 'check warns, without failing, where a shared file names a model from the roster', nameCheck.stdout);
+  ok(/warnings[\s\S]*model claude-opus-5-5 in [^\n]*names no provider/.test(nameCheck.stdout) && /no model in [^\n]* fills fast/.test(nameCheck.stdout), 'check warns, without failing, about the roster: an entry without a provider and a tier no model fills', nameCheck.stdout);
   ok(!/names the model/.test(check().stdout), 'a machine without a roster finds no model names', check().stdout);
   write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: lots\nmodel: sonnet\n---\n\n# Agents\n\nMechanical.\n');
   reindex();
-  ok(/rules\/agents\.md[^\n]*effort-cap is "lots"/.test(check().stdout) && /rules\/agents\.md[^\n]*model is "sonnet"/.test(check().stdout), 'check rejects a project cap that is no level and a project model that is no tier', check().stdout);
+  ok(/rules\/agents\.md[^\n]*cap is "lots"/.test(check().stdout) && /rules\/agents\.md[^\n]*model is "sonnet"/.test(check().stdout), 'check rejects a project cap that is no level and a project model that is no tier', check().stdout);
   write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\nmodel: fast\n---\n\n# Agents\n\nMechanical.\n');
   reindex();
   ok(/rules\/agents\.md[^\n]*model is "fast", below a builder's minimum/.test(check().stdout), 'check refuses a project default of fast', check().stdout);
@@ -2669,7 +2721,7 @@ section('effort', async () => {
   profile('---\neffort-cap: ultra\n---\n\n# Profile\n');
   const bad = cap();
   ok(bad.level === 'high' && bad.problems.some((p) => p.includes('"ultra"')), 'a cap that is no level leaves the default and is reported', bad);
-  ok(/efforts are capped at high/.test(contract.effortCapNotice(cap())) && /effort-cap:/.test(contract.effortCapNotice(cap())), 'the notice says the cap and how to change it');
+  ok(/efforts are capped at high/.test(contract.effortCapNotice(cap())) && /cap: \{ level: low, medium, high, xhigh or max \} in the default: block/.test(contract.effortCapNotice(cap())), 'the notice says the cap and how to change it');
 
   // A project's rules/agents.md only lowers the cap; only the profile raises it.
   const projectRoot = tempDir('effort-project');
@@ -2677,7 +2729,7 @@ section('effort', async () => {
   profile('---\neffort-cap: medium\n---\n');
   agentsRule('effort-cap: low\nmodel: fast\n');
   let project = contract.projectAgents(projectRoot);
-  ok(project.cap === 'low' && project.model === undefined && project.problems.some((p) => /below a builder's minimum, strong/.test(p)), 'the project rule carries a cap, and a default tier below a builder\'s minimum is ignored and named', project);
+  ok(project.cap === 'low' && project.model === undefined && project.problems.some((p) => /below a builder's minimum, balanced/.test(p)), 'the project rule carries a cap, and a default tier below a builder\'s minimum is ignored and named', project);
   agentsRule('effort-cap: low\nmodel: frontier\n');
   project = contract.projectAgents(projectRoot);
   eq([project.cap, project.model], ['low', 'frontier'], 'the project rule carries a cap and a default tier');
@@ -2709,7 +2761,9 @@ section('effort', async () => {
   const ui = pickOf({ role: 'ui', tier: 'strong' });
   ok(ui.model.id === 'claude-sonnet' && /no model in the profile names the role ui: claude-sonnet serves it as a general strong model/.test(ui.fallback), 'a specialist nobody names runs on a general model, and says so', ui);
   const frontier = pickOf({ role: 'builder', tier: 'frontier' });
-  ok(frontier.model.id === 'claude-max' && !frontier.notes.length && !frontier.fallback, 'frontier asked for runs a rare model without a reason', frontier);
+  ok(frontier.model.id === 'claude-max' && frontier.notes.some((note) => /record why/.test(note)), 'frontier asked for without a reason runs a rare model only as the last that serves, and asks why', frontier);
+  const frontierWhy = pickOf({ role: 'builder', tier: 'frontier', reason: 'strong failed twice' });
+  ok(frontierWhy.model.id === 'claude-max' && !frontierWhy.notes.length && !frontierWhy.fallback, 'frontier asked for with a reason opens a rare model\'s gate', frontierWhy);
   const thin = { ...roster, floor: null, floorRank: 0, entries: roster.entries.filter((entry) => ['claude-haiku', 'claude-max'].includes(entry.id)) };
   const stretched = contract.routeModel(thin, { role: 'builder', tier: 'strong' });
   ok(stretched.model.id === 'claude-max' && /no model in the profile serves builder at strong: claude-max, the nearest stronger, runs/.test(stretched.fallback) && stretched.notes.some((note) => /rare use: it runs because nothing else serves; record why/.test(note)), 'a missing tier takes the nearest stronger model, and a rare one asks for its reason', stretched);
@@ -2718,14 +2772,15 @@ section('effort', async () => {
   eq([contract.routeModel(kept, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(kept, { role: 'builder', tier: 'strong', reason: 'asked by name' }).model.id], ['top', 'pricey'], 'a rare model is passed over without a reason, and runs with one');
   const none = contract.routeModel(contract.modelRoster({ home: tempDir('effort-no-roster-2') }), { role: 'reviewer', tier: 'strong' });
   ok(none.model === null && /\/aep:manage/.test(none.fallback), 'with no roster the runtime\'s own model runs, and a roster is asked for', none);
-  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'strong', 'strong', 'strong', 'strong', 'strong', 'frontier', 'fast', 'strong'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below strong');
+  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'strong', 'strong', 'balanced', 'balanced', 'strong', 'frontier', 'fast', 'balanced'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below balanced');
+  eq([contract.roleTier('builder', { spec: 'balanced' }), contract.roleTier('reviewer', { builder: 'balanced' }), contract.roleTier('3d', { spec: 'balanced' })], ['balanced', 'strong', 'balanced'], 'a spec may ask a builder for balanced; its reviewer stays strong');
   eq([contract.roleLevel('reviewer'), contract.roleLevel('reviewer', { cap: 'medium' }), contract.roleLevel('scout'), contract.roleLevel('builder', { spec: 'low' }), contract.roleLevel('builder', { spec: 'max', cap: 'high' }), contract.roleLevel('3d', { spec: 'high' })], ['high', 'medium', 'medium', 'low', 'high', 'high'], 'each role\'s level follows its blueprint, lowered to the cap');
-  const sameTier = contract.routeModel({ entries: [{ id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'gpt-5', provider: 'openai', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 1, problems: [] }, { role: 'reviewer', tier: 'strong', avoid: { id: 'claude-sonnet', provider: 'claude' } });
+  const sameTier = contract.routeModel({ entries: [{ id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'gpt-5', provider: 'openai', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 2, problems: [] }, { role: 'reviewer', tier: 'strong', avoid: { id: 'claude-sonnet', provider: 'claude' } });
   ok(sameTier.model.id === 'gpt-5' && !sameTier.notes.length, 'models listed after the floor at its own tier still run: a second round avoids the floor', sameTier);
-  const floorRoster = { entries: [{ id: 'cheap', provider: 'x', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 1, problems: [] };
+  const floorRoster = { entries: [{ id: 'cheap', provider: 'x', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 2, problems: [] };
   eq([contract.routeModel(floorRoster, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(floorRoster, { role: '3d', tier: 'strong' }).model.id], ['claude-sonnet', 'claude-opus'], 'at the floor\'s tier, a model listed before the floor does not run, and a specialist after it does');
-  const lifted = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }], floor: 'claude-opus', floorRank: 1, problems: [] }, { role: 'scout', tier: 'fast' });
-  ok(lifted.model.id === 'claude-opus' && /the floor, claude-opus, lifts scout from fast to strong/.test(lifted.fallback), 'where the floor lifts a tier, the pick says the floor did', lifted);
+  const lifted = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }], floor: 'claude-opus', floorRank: 2, problems: [] }, { role: 'scout', tier: 'fast' });
+  ok(lifted.model.id === 'claude-opus' && !lifted.fallback && lifted.notes.some((note) => /the floor, claude-opus, lifts scout from fast to strong/.test(note)), 'where the floor lifts a tier, the pick says the floor did, as a note: the human\'s own floor is no gap', lifted);
   const weak = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'reviewer', tier: 'frontier' });
   ok(weak.model.id === 'claude-sonnet' && /no model in the profile serves reviewer at frontier or above: claude-sonnet, at strong, runs instead/.test(weak.fallback), 'a weaker model runs only when nothing stronger is listed, and the pick says so', weak);
   const onlyFast = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'reviewer', tier: 'frontier' });
@@ -2737,7 +2792,7 @@ section('effort', async () => {
   for (const word of ['opus', 'openai', 'gpt-5', 'claude-opus', 'gemini', 'o3']) ok(!contract.isRole(word), `${word} is a model or provider, never a role`);
   write(home, 'profile.md', '---\nmodels:\n  - id: claude-sonnet\n    tier: fast\n    roles:\n      - scout\n      - writing\n  - id: claude-opus\n    tier: strong\n---\n');
   const blockRoster = contract.modelRoster({ home });
-  eq([blockRoster.entries.map((entry) => [entry.id, entry.roles.join('/')]), blockRoster.problems], [[['claude-sonnet', 'scout/writing'], ['claude-opus', '']], []], 'a roster entry\'s roles may be a block list');
+  eq(blockRoster.entries.map((entry) => [entry.id, entry.roles.join('/')]), [['claude-sonnet', 'scout/writing'], ['claude-opus', '']], 'a roster entry\'s roles may be a block list');
   eq([contract.parseStage('review 3'), contract.parseStage('review 1/3'), contract.parseStage('review 2/2')?.round, contract.effortStage({ stage: 'review 1/2 (build 3)' }).build], [null, null, 2, 3], 'a third round or another budget is no stage, and (build N) stands in for a missing build:');
   const E = (id, tiers, more = {}) => ({ id, provider: more.provider ?? null, tiers, roles: more.roles ?? [], rare: Boolean(more.rare), when: more.when ?? [], levels: more.levels ?? {}, default: Boolean(more.default), good_for: '' });
   const R = (entries, floor = null) => ({ entries, floor, floorRank: floor ? Math.min(...entries.find((entry) => entry.id === floor).tiers.map(contract.tierRank)) : 0, problems: [] });
@@ -2765,7 +2820,13 @@ section('effort', async () => {
   // only when one of their triggers fires.
   profile(HUMAN_ROSTER);
   const human = contract.modelRoster({ home });
-  eq([human.problems, human.floor, human.entries.map((entry) => [entry.id, entry.default, entry.rare, entry.when.length])], [[], 'claude-sonnet-5-5', [['claude-opus-5-5', true, false, 0], ['claude-sonnet-5-5', false, false, 0], ['gpt-6-3-astra', false, true, 2], ['claude-fable-5-2', false, true, 3]]], 'the human\'s roster reads whole: the default, rare use and every trigger');
+  eq([human.floor, human.default, human.entries.map((entry) => [entry.id, entry.default, entry.rare, entry.when.length, entry.tier])], ['claude-sonnet-5-5', 'claude-opus-5-5', [['claude-opus-5-5', true, false, 0, 'strong'], ['claude-sonnet-5-5', false, false, 0, 'fast'], ['gpt-6-3-astra', false, true, 2, 'strong'], ['claude-fable-5-2', false, true, 3, 'frontier']]], 'the 5.4.0 roster still reads whole: the default, rare use and every trigger');
+  eq(human.problems.map((p) => p.replace(home, '<home>').replace(/\\/g, '/')), [
+    'model claude-opus-5-5 in <home>/profile.md names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id',
+    'model claude-sonnet-5-5 in <home>/profile.md names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id',
+    'model claude-fable-5-2 in <home>/profile.md names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id',
+    'no model in <home>/profile.md fills balanced: add balanced to a model\'s fills: (one model may fill several tiers); until then a balanced ask runs on the nearest stronger',
+  ], 'an older roster is reported for each entry with no provider and each tier it leaves empty');
   eq([human.entries[0].levels.plan, human.entries[0].roles.includes('debug'), human.entries[3].levels.any, human.entries[3].when[1]], ['high', true, 'high', 'design arena for a decision hard to reverse (public contract, data at rest, architecture)'], 'levels read as a map whose keys are roles served, and a trigger keeps its parenthesis');
   const H = (options) => contract.routeModel(human, options);
   eq(['builder', 'reviewer', 'vision', 'plan', 'debug', 'ui', 'tune', 'writing'].map((role) => H({ role, tier: contract.roleTier(role) }).model.id), Array(8).fill('claude-opus-5-5'), 'every role that designs, builds, reviews or writes runs on the default');
@@ -2798,7 +2859,7 @@ section('effort', async () => {
   // Reachability: found, never stored; an unreachable pick goes up or across.
   const noOpenai = contract.providerReach({ list: 'claude' });
   const away3d = H({ role: '3d', tier: 'strong', when: 'role is 3d or art', reach: noOpenai });
-  ok(away3d.model.id === 'claude-opus-5-5' && away3d.unreachable === 'gpt-6-3-astra' && away3d.raise === 1 && away3d.notes[0] === '3d ran on claude-opus-5-5: gpt-6-3-astra is not reachable', 'an unreachable model\'s job runs across on a reachable one, a level higher, and says so', away3d);
+  ok(away3d.model.id === 'claude-opus-5-5' && away3d.unreachable === 'gpt-6-3-astra' && !away3d.raise && away3d.fell_back?.via === 'the default, claude-opus-5-5' && /not reachable \(not named by --reach\)/.test(away3d.fell_back?.why), 'an unreachable model\'s job runs on the default, at the role\'s level, and says why', away3d);
   const awayRare = contract.routeModel(R([E('deep', ['strong'], { provider: 'claude' }), E('rare-top', ['frontier'], { provider: 'openai', rare: true, when: ['strong failed twice on the same problem'] })]), { role: 'builder', tier: 'strong', when: 'strong failed twice on the same problem', reach: noOpenai });
   ok(awayRare.model.id === 'deep' && awayRare.unreachable === 'rare-top' && awayRare.raise === 1, 'a fired model that cannot be reached gives way to the strongest reachable at the asked tier, a level higher', awayRare);
   const upward = contract.routeModel(R([E('mid', ['strong'], { provider: 'openai' }), E('top', ['frontier'], { provider: 'claude' })]), { role: 'builder', tier: 'strong', reach: noOpenai });
@@ -2806,15 +2867,103 @@ section('effort', async () => {
   const blind = H({ role: 'builder', tier: 'strong', reach: contract.providerReach({ list: 'acme' }) });
   ok(blind.model.id === 'claude-opus-5-5' && blind.notes.some((note) => /no model in the roster is reachable from here \(--reach\), so reachability is set aside/.test(note)), 'when nothing is reachable, the finding is set aside and said', blind);
   const signHome = tempDir('effort-sign-ins');
-  const signs = (env) => contract.providerReach({ env, home: signHome });
+  const plan = { ok: true };
+  const prober = () => (plan.ok ? { ok: true, signal: 'fake started a model' } : { ok: false, signal: 'fake could not start a model: no plan' });
+  const signs = (env) => contract.providerReach({ env, home: signHome, aep: path.join(signHome, 'aep'), prober });
   eq([signs({}).reachable('claude'), signs({ ANTHROPIC_API_KEY: 'k' }).reachable('anthropic'), signs({}).reachable('openai'), signs({}).reachable('acme'), signs({}).reachable(null)], [false, true, false, true, true], 'a provider is reachable by its sign-in; one AEP does not know is taken as reachable');
   write(signHome, '.codex/auth.json', '{}');
-  eq([signs({}).reachable('openai'), signs({ AEP_REACH: 'claude' }).reachable('openai'), signs({ AEP_REACH: 'claude' }).from], [true, false, 'AEP_REACH'], 'a sign-in file counts, and AEP_REACH, the runtime\'s word, wins');
+  eq([signs({}).reachable('openai'), signs({ AEP_REACH: 'claude' }).reachable('openai'), signs({ AEP_REACH: 'claude' }).from], [true, false, 'AEP_REACH'], 'a sign-in file and a probe that starts a model count, and AEP_REACH, the runtime\'s word, wins');
+  eq([signs({ CLAUDECODE: '1' }).reachable('claude'), signs({ CLAUDECODE: '1' }).signal('claude')], [true, 'the runtime this runs in'], 'the runtime this runs in is reachable, and says so');
+  fs.rmSync(path.join(signHome, 'aep'), { recursive: true, force: true });
+  plan.ok = false;
+  const noPlan = signs({ AEP_SESSION: 's1' });
+  eq([noPlan.reachable('openai'), noPlan.signal('openai')], [false, 'signed in, but fake could not start a model: no plan'], 'a provider signed in without a usable plan is not reachable, and the signal says why');
+  plan.ok = true;
+  const withPlan = signs({ AEP_SESSION: 's1' });
+  eq([withPlan.reachable('openai'), withPlan.signal('openai')], [true, 'fake started a model'], 'the same provider with a plan is reachable on the next ask: an unusable answer is never cached');
+  plan.ok = false;
+  eq([signs({ AEP_SESSION: 's1' }).reachable('openai'), signs({ AEP_SESSION: 's1' }).signal('openai'), signs({ AEP_SESSION: 's2' }).reachable('openai')], [true, 'fake started a model, earlier this session', false], 'a usable answer is cached for the session, and a new session probes again');
+  eq([signs({ AEP_SESSION: 's3' }).reachable('openai'), contract.providerReach({ env: { AEP_SESSION: 's3' }, home: signHome, aep: path.join(signHome, 'aep'), prober, probe: false }).signal('openai')], [false, 'signed in, not probed yet'], 'status and the hook start no model: unprobed, a sign-in reads as reachable and says so');
   ok(contract.rosterText(human, noOpenai).includes('gpt-6-3-astra (openai): strong, 3d/art, rare, not reachable'), 'the roster line marks a model this machine cannot reach');
   const inline = contract.parseFrontmatterBlock('paths: [a (b, c), d]\nodd: [x (y, z]').fields;
   eq([inline.paths, inline.odd], [['a (b, c)', 'd'], ['x (y', 'z']], 'an inline list splits at top-level commas; an unbalanced one at every comma');
   const said0 = contract.rosterText(roster);
   ok(said0.startsWith('claude-haiku (claude): fast; claude-sonnet (claude): fast/strong;') && said0.includes('gpt-x (openai): strong, reviewer') && said0.includes('claude-max (claude): frontier, rare') && said0.endsWith('; floor claude-sonnet'), 'the roster reads as one line', said0);
+
+  // The 5.4.2 roster: tier and fills apart, a floor that names a tier, a
+  // default at the top, when: as a hint, only-when: as a gate, and fallbacks.
+  profile(ROSTER_542);
+  const now = contract.modelRoster({ home });
+  eq([now.problems, now.floor, now.floorKind, now.default, now.entries.map((entry) => [entry.id, entry.provider, entry.tier, entry.tiers.join('/'), entry.rare, entry.when.length, entry.hints.length, entry.fallback.join('/')])], [[], 'balanced', 'tier', 'claude-opus-5-5', [
+    ['claude-sonnet-5-5', 'anthropic', 'balanced', 'fast/balanced', false, 0, 2, 'claude-opus-5-5'],
+    ['claude-opus-5-5', 'anthropic', 'strong', 'strong', false, 0, 2, ''],
+    ['gpt-6-3-astra', 'openai', 'frontier', 'frontier', true, 2, 0, 'claude-opus-5-5'],
+    ['claude-fable-5-2', 'anthropic', 'frontier', 'frontier', true, 3, 0, 'claude-opus-5-5'],
+  ]], 'the human\'s 5.4.2 roster reads whole, with nothing to report: every tier filled, every provider named');
+  const N = (options) => contract.routeModel(now, options);
+  eq([N({ role: 'scout', tier: 'fast' }).model.id, N({ role: 'scout', tier: 'fast' }).tier, N({ role: 'mechanical', tier: 'fast' }).model.id, N({ role: 'builder', tier: 'strong' }).model.id, N({ role: 'reviewer', tier: 'strong' }).model.id], ['claude-sonnet-5-5', 'fast', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5-5'], 'a balanced model fills fast for scouts and mechanical work; the default builds and reviews');
+  const shown = N({ role: 'builder', tier: 'strong' });
+  eq(shown.model.when, ['nearly all work', 'the default for everything'], 'the pick carries the model\'s when: hint, which aep route shows');
+  eq([N({ role: '3d', tier: 'strong' }).model.id, N({ role: '3d', tier: 'strong', when: 'role is 3d or art' }).model.id, N({ role: 'builder', tier: 'frontier' }).model.id, N({ role: 'builder', tier: 'frontier', reason: 'the spec asks for frontier' }).model.id], ['claude-opus-5-5', 'gpt-6-3-astra', 'claude-fable-5-2', 'claude-fable-5-2'], 'only-when: gates: a 3d job takes the 3d model only on its line; frontier asked for opens the gate');
+  const floorTier = contract.routeModel({ ...now, entries: [{ id: 'cheap', provider: 'x', tier: 'fast', tiers: ['fast'], roles: [], rare: false, when: [], hints: [], levels: {}, fallback: [] }, ...now.entries] }, { role: 'scout', tier: 'fast' });
+  eq(floorTier.model.id, 'claude-sonnet-5-5', 'a model whose own tier is below the floor never runs, even where it fills the asked tier');
+  const peers = R([E('b1', ['balanced'], { provider: 'x' }), { ...E('b2', ['balanced'], { provider: 'x' }), hints: ['tidy the changelog'] }, E('s', ['strong'], { provider: 'x' })]);
+  eq([contract.routeModel(peers, { role: 'builder', tier: 'balanced' }).model.id, contract.routeModel(peers, { role: 'builder', tier: 'balanced', when: 'tidy the changelog for 5.4.2' }).model.id, contract.routeModel(R([E('f', ['fast'], { provider: 'x' }), E('s', ['strong'], { provider: 'x' })]), { role: 'builder', tier: 'balanced' }).model.id], ['b1', 'b2', 's'], 'a balanced ask runs on a balanced model, when: breaks a tie between peers, and with none balanced it goes up to strong');
+  // A model that cannot run: its fallback, else a matching peer, else the default.
+  const noOpenai542 = contract.providerReach({ list: 'anthropic' });
+  const astraDown = N({ role: '3d', tier: 'strong', when: 'role is 3d or art', reach: noOpenai542 });
+  ok(astraDown.model.id === 'claude-opus-5-5' && astraDown.tier === 'strong' && !astraDown.raise && astraDown.fell_back?.from === 'gpt-6-3-astra' && astraDown.fell_back?.via === 'its fallback, claude-opus-5-5', 'an unreachable model runs its fallback, at the role\'s level, and says so', astraDown);
+  const fableFailed = N({ role: 'builder', tier: 'strong', when: 'strong failed twice on the same problem', failed: ['claude-fable-5-2'] });
+  ok(fableFailed.model.id === 'claude-opus-5-5' && /launch failed on access or billing/.test(fableFailed.fell_back?.why), 'a launch that failed on access or billing runs the fallback, and says why', fableFailed);
+  const noChain = { ...now, entries: now.entries.map((entry) => ({ ...entry, fallback: [] })) };
+  const gatePeer = contract.routeModel(noChain, { role: '3d', tier: 'strong', when: 'role is 3d or art', reach: noOpenai542 });
+  ok(gatePeer.model.id === 'claude-opus-5-5' && gatePeer.fell_back?.via === 'the default, claude-opus-5-5', 'without a fallback, a peer whose gate does not match the job is passed over for the default', gatePeer);
+  const matchPeer = contract.routeModel(noChain, { role: 'builder', tier: 'frontier', when: 'spec asks for frontier', failed: ['claude-fable-5-2'], reach: contract.providerReach({ list: 'anthropic,openai' }) });
+  ok(matchPeer.model.id === 'claude-opus-5-5' && matchPeer.fell_back?.via === 'the default, claude-opus-5-5', 'a peer whose gate the ask does not name never stands in', matchPeer);
+  const hinted = contract.routeModel(R([E('top', ['frontier'], { provider: 'openai', rare: true, when: ['hard proofs'] }), { ...E('proofs', ['frontier'], { provider: 'claude' }), hints: ['hard proofs'] }, E('mid', ['strong'], { provider: 'claude', default: true })]), { role: 'builder', tier: 'frontier', when: 'hard proofs for the solver', reach: contract.providerReach({ list: 'claude' }) });
+  ok(hinted.model.id === 'proofs' && /a frontier peer whose when: matches/.test(hinted.fell_back?.via), 'a reachable peer in the same tier whose when: matches stands in before the default', hinted);
+  const chained = R([{ ...E('a', ['frontier'], { provider: 'openai' }), fallback: ['b', 'c'] }, { ...E('b', ['strong'], { provider: 'openai' }), fallback: [] }, { ...E('c', ['strong'], { provider: 'claude' }), fallback: [] }]);
+  eq(contract.routeModel(chained, { role: 'builder', tier: 'frontier', reach: contract.providerReach({ list: 'claude' }) }).model.id, 'c', 'a fallback list is tried in order, past one that cannot run either');
+  // What a roster gets wrong is reported.
+  profile(ROSTER_542.replace('model: { id: claude-opus-5-5, level: high }', 'model: { id: claude-nobody, level: high }').replace('    fallback: claude-opus-5-5\n    tier: frontier\n    fills: [frontier]\n    roles: [3d, art]', '    fallback: [claude-fable-5-2, ghost]\n    tier: frontier\n    fills: [frontier]\n    roles: [3d, art]').replace('    fallback: claude-opus-5-5\n    tier: frontier\n    fills: [frontier]\n    levels', '    fallback: gpt-6-3-astra\n    tier: frontier\n    fills: [frontier]\n    levels').replace('    provider: anthropic\n    tier: strong', '    tier: strong'));
+  const wrong = contract.modelRoster({ home }).problems.join('\n');
+  ok(/default claude-nobody[^\n]*is not a model of the roster/.test(wrong) && /gpt-6-3-astra[^\n]*falls back to ghost, which is not in the roster/.test(wrong) && /the fallbacks in [^\n]* loop: gpt-6-3-astra -> claude-fable-5-2 -> gpt-6-3-astra/.test(wrong) && /model claude-opus-5-5 [^\n]*names no provider/.test(wrong), 'a default outside the roster, a fallback outside it, a loop and a missing provider are each reported', wrong);
+  profile(ROSTER_542.replace('  - id: claude-opus-5-5\n    provider: anthropic\n    tier: strong', '  - id: claude-haiku\n    provider: anthropic\n    tier: fast\n    fills: [fast]\n  - id: claude-opus-5-5\n    provider: anthropic\n    tier: strong').replace(/ {4}fallback: claude-opus-5-5[^\n]*\n {4}tier: balanced/, '    fallback: claude-haiku\n    tier: balanced').replace('model: { id: claude-opus-5-5', 'model: { id: claude-haiku').replace('fills: [strong]', 'fills: [strong]\n'));
+  const low = contract.modelRoster({ home }).problems.join('\n');
+  ok(/claude-sonnet-5-5[^\n]*falls back to claude-haiku, below the floor, balanced/.test(low) && /default claude-haiku[^\n]*is below the floor, balanced/.test(low), 'a fallback or a default below the floor is reported', low);
+  profile(ROSTER_542.replace('    fills: [fast, balanced]', '    fills: [fast, balanced, strong]').replace('  - id: claude-opus-5-5\n    provider: anthropic\n    tier: strong\n    fills: [strong]', '  - id: claude-opus-5-5\n    provider: anthropic\n    tier: strong\n    fills: [frontier]'));
+  const gaps = contract.modelRoster({ home }).problems.join('\n');
+  ok(/claude-sonnet-5-5[^\n]*is balanced and fills strong, above its own tier/.test(gaps) && /claude-opus-5-5[^\n]*is strong and fills frontier, above its own tier/.test(gaps), 'a model filling a tier above its own is reported', gaps);
+  profile(ROSTER_542.replace('    fills: [fast, balanced]', '    fills: [balanced]'));
+  ok(/no model in [^\n]* fills fast/.test(contract.modelRoster({ home }).problems.join('\n')), 'a tier no model fills is reported', contract.modelRoster({ home }).problems);
+  // The level floor and the cap, from the default block.
+  profile(ROSTER_542);
+  const block = contract.effortCap({ home });
+  eq([block.level, block.from, block.floor, contract.roleLevel('builder', { spec: 'low', cap: block.level, floor: block.floor }), contract.roleLevel('reviewer', { cap: 'medium', floor: 'high' })], ['high', 'profile', 'medium', 'medium', 'medium'], 'the default block sets the cap and the level floor: a lower ask is raised to the floor, and the cap wins where they cross');
+  profile(ROSTER_542.replace('floor: { tier: balanced, level: medium }', 'floor: { tier: balanced, level: xhigh }'));
+  ok(contract.effortCap({ home }).problems.some((p) => /the level floor, xhigh, [^\n]*is above the cap, high[^\n]*the cap wins/.test(p)), 'a level floor above the cap is reported as a misconfiguration');
+  for (const [text, level] of [['level-cap: low\n', 'low'], ['effort-cap: medium\n', 'medium'], ['floor: balanced\ndefault: claude-opus-5-5\nlevel-cap: max\n', 'max']]) {
+    profile(`---\n${text}---\n`);
+    eq(contract.effortCap({ home }).level, level, `an older flat ${text.trim().split('\n').pop()} is still read as the cap`);
+  }
+  eq([contract.capOf(contract.parseFrontmatterBlock('cap: { level: low }').fields), contract.capOf({ 'effort-cap': 'medium' }), contract.capOf({ 'level-cap': 'high' })], ['low', 'medium', 'high'], 'a vision or a project rule writes cap: { level: … }, and older keys still read');
+  // The probe runs the provider's own CLI: signed in without a plan, then with one.
+  const fakeBin = tempDir('effort-fake-codex');
+  const planFile = path.join(fakeBin, 'plan');
+  if (process.platform === 'win32') {
+    write(fakeBin, 'codex.cmd', '@echo off\r\nif exist "%~dp0plan" (\r\n  echo ok\r\n  exit /b 0\r\n)\r\necho ERROR: your account has no plan that includes Codex 1>&2\r\nexit /b 1\r\n');
+  } else {
+    write(fakeBin, 'codex', '#!/bin/sh\nif [ -f "$(dirname "$0")/plan" ]; then echo ok; exit 0; fi\necho "ERROR: your account has no plan that includes Codex" >&2\nexit 1\n');
+    fs.chmodSync(path.join(fakeBin, 'codex'), 0o755);
+  }
+  const probeEnv = { ...ENV, PATH: `${fakeBin}${path.delimiter}${ENV.PATH ?? ENV.Path ?? ''}` };
+  delete probeEnv.AEP_REACH;
+  const unpaid = contract.probeProvider('openai', { env: probeEnv });
+  ok(!unpaid.ok && /codex could not start a model: ERROR: your account has no plan that includes Codex/.test(unpaid.signal), 'a CLI that is signed in but has no usable plan fails the probe, and says why', unpaid);
+  fs.writeFileSync(planFile, '', 'utf8');
+  const paid = contract.probeProvider('openai', { env: probeEnv });
+  ok(paid.ok && paid.signal === 'codex started a model', 'with a plan the same CLI passes the probe', paid);
+  fs.rmSync(planFile);
   profile('# Profile\n');
 
   // status says it, shows each effort's level, and holds one above its cap.
@@ -2829,7 +2978,7 @@ section('effort', async () => {
   ok(capped.code === 0 && fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')) && (json(capped.stdout)?.warnings ?? []).some((line) => /hard-thing asks for effort: high, above the cap, medium \(vision crunch\): it runs at medium meanwhile\. Ask the human to raise the cap/.test(line)), 'open starts a spec above the cap at the cap, and says to ask for a raise', capped);
   opener('easy-thing');
   const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
-  ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /effort-cap:/.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
+  ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /cap: \{ level: /.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
   ok(/easy-thing.*effort medium/.test(status.stdout), 'aep status shows an effort\'s level', status.stdout);
   ok(/vision crunch[^\n]*heartbeat every 30m\)/.test(status.stdout), 'aep status shows a vision\'s heartbeat, 30 minutes by default', status.stdout);
   ok(/hard-thing: effort: high is above the cap, medium \(vision crunch\): it runs at medium until the human raises the cap/.test(status.stdout), 'an effort above its vision\'s cap runs at the cap and asks the human for a raise', status.stdout);
@@ -2867,10 +3016,10 @@ section('effort', async () => {
   eq(cap().level, 'medium', 'a profile saved with a byte-order mark still sets the cap');
   profile('---\neffort-cap: ultra\n---\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/Waiting on you:[\s\S]*effort-cap "ultra"/.test(text) && /efforts are capped at high \(the default\)/.test(text), 'status reports a bad cap and keeps the default', text);
+  ok(/Waiting on you:[\s\S]*cap "ultra"/.test(text) && /efforts are capped at high \(the default\)/.test(text), 'status reports a bad cap and keeps the default', text);
   const bare = makeRepo('effort-bad-cap');
   const reported = node(path.join(SCRIPTS, 'install.mjs'), ['--into', bare], { env });
-  ok(/warning: effort-cap "ultra"/.test(reported.stdout), 'install reports a bad cap', reported.stdout.slice(-600));
+  ok(/warning: cap "ultra"/.test(reported.stdout), 'install reports a bad cap', reported.stdout.slice(-600));
   ok(/no \.aep\/product\.md: draft one from templates\/product\.template\.md[\s\S]*only once the human confirms it/.test(reported.stdout) && !fs.existsSync(path.join(bare, '.aep', 'product.md')), 'install asks for a product page drafted for the human to confirm, and writes none itself', reported.stdout.slice(-600));
   write(bare, '.aep/product.md', '---\nuse-when: "starting a vision or an effort"\n---\n\n# Product\n\nA queue.\n');
   const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', bare, '--update'], { env });
@@ -2884,7 +3033,7 @@ section('effort', async () => {
   git(fleet, 'clone', '-q', repo, 'two');
   write(path.join(fleet, 'one'), '.aep/visions/odd.md', '---\nstatus: active\neffort-cap: huge\n---\n\n# Vision\n\nOdd.\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--repos', fleet], { cwd: repo, env }).stdout;
-  ok(/one: effort-cap "huge" in vision odd/.test(text), 'status --repos reports a bad vision cap from any repository, naming it', text);
+  ok(/one: cap "huge" in vision odd/.test(text), 'status --repos reports a bad vision cap from any repository, naming it', text);
   profile('# Profile\n\nNo cap set.\n');
   const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
   fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
@@ -2903,7 +3052,7 @@ section('effort', async () => {
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/efforts are capped at medium \(lowered by this project's rules\/agents\.md\)/.test(text), 'status says a project lowered the cap', text);
-  ok(/rules\/agents\.md: effort-cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
+  ok(/rules\/agents\.md: cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model frontier/.test(text), 'an effort without model: runs the project\'s default tier', text);
   ok(/Models, your profile's roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
   ok(/Waiting on you:[\s\S]*no model in the profile serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your profile/.test(text), 'status lists each gap as waiting on the human', text);
@@ -2927,13 +3076,17 @@ section('effort', async () => {
   fs.rmSync(path.dirname(reviewer.logged), { recursive: true, force: true });
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
   const astraOff = json(route('--role', '3d', '--when', 'role is 3d or art').stdout);
-  ok(astraOff?.model?.id === 'claude-opus-5-5' && astraOff?.unreachable === 'gpt-6-3-astra' && astraOff?.level === 'medium' && /3d ran on claude-opus-5-5: gpt-6-3-astra is not reachable/.test(astraOff?.summary ?? ''), 'route runs an unreachable model\'s job on a reachable one and says so (the project cap holds the level)', astraOff);
+  ok(astraOff?.model?.id === 'claude-opus-5-5' && astraOff?.unreachable === 'gpt-6-3-astra' && astraOff?.level === 'medium' && /fell back from gpt-6-3-astra \(not reachable \(not named by AEP_REACH\)\) to the default, claude-opus-5-5/.test(astraOff?.summary ?? '') && astraOff?.logged && read(astraOff.logged).includes('fell back from gpt-6-3-astra'), 'route runs an unreachable model\'s job on the default, says so and logs it (the project cap holds the level)', astraOff);
+  fs.rmSync(path.dirname(astraOff.logged), { recursive: true, force: true });
+  const failedOn = json(route('--role', '3d', '--when', 'role is 3d or art', '--reach', 'claude,openai', '--failed', 'gpt-6-3-astra').stdout);
+  ok(failedOn?.model?.id === 'claude-opus-5-5' && /its launch failed on access or billing/.test(failedOn?.fell_back?.why ?? '') && failedOn?.logged, 'route --failed sets aside a model whose launch failed, runs the fallback, and logs it', failedOn);
+  fs.rmSync(path.dirname(failedOn.logged), { recursive: true, force: true });
   const astraOn = json(route('--role', '3d', '--when', 'role is 3d or art', '--reach', 'claude,openai').stdout);
   eq([astraOn?.model?.id, astraOn?.trigger, astraOn?.reach], ['gpt-6-3-astra', 'role is 3d or art', '--reach'], 'with the provider reachable, the trigger runs the rare model and records it');
   const escalated = json(route('--role', 'scout', '--escalate', 'the scout hedged twice').stdout);
   ok(escalated?.tier === 'strong' && escalated?.escalated?.from === 'fast' && escalated?.logged && read(escalated.logged).includes('escalated from fast: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work a tier up and logs it as a routing bug', escalated);
   fs.rmSync(path.dirname(escalated.logged), { recursive: true, force: true });
-  ok(json(route('--tier', 'fast').stdout)?.notes?.some((note) => /a builder runs on strong or above, so --tier fast is not used/.test(note)), 'a parent cannot set a builder to fast');
+  ok(json(route('--tier', 'fast').stdout)?.notes?.some((note) => /a builder runs on balanced or above, so --tier fast is not used/.test(note)), 'a parent cannot set a builder to fast');
   const topped = json(route('--tier', 'frontier', '--escalate', 'failed again').stdout);
   ok(topped?.tier === 'frontier' && topped?.notes?.some((note) => /no tier above frontier to escalate to: failed again/.test(note)) && !topped?.notes?.some((note) => /escalated from frontier/.test(note)), 'escalating at the top tier says there is none above', topped);
   fs.rmSync(path.dirname(topped.logged), { recursive: true, force: true });
@@ -2946,6 +3099,7 @@ section('effort', async () => {
   ok(/role 3d, art prefers gpt-6-3-astra, which is not reachable here: claude-opus-5-5 runs instead/.test(mapped) && /gpt-6-3-astra \(openai\): strong, 3d\/art, rare, not reachable/.test(mapped), 'status names a role whose preferred model is not reachable, and marks it in the roster', mapped);
   const hookMapped = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   ok(/models: role 3d, art prefers gpt-6-3-astra, which is not reachable here/.test(hookMapped), 'the session hook names it too, once a session', hookMapped);
+  ok(/names no provider/.test(hookMapped) && /fills balanced/.test(hookMapped), 'the session hook reports what the roster gets wrong: a missing provider, a tier left empty', hookMapped);
 
   // Words the human learns are kept on the side: one private file, never in the way.
   const wordHome = tempDir('effort-words');
@@ -2965,7 +3119,8 @@ section('effort', async () => {
   git(repo, 'commit', '-q', '-m', 'no agents rule');
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
   const lifted3d = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['route', 'easy-thing', '--role', '3d', '--when', 'role is 3d or art'], { cwd: repo, env }).stdout);
-  ok(lifted3d?.level === 'high' && lifted3d?.notes?.some((note) => /it runs a level higher, high, in place of gpt-6-3-astra/.test(note)) && (lifted3d?.summary.match(/is not reachable/g) ?? []).length === 1, 'across to a reachable model, the job runs a level higher, and says so once', lifted3d);
+  ok(lifted3d?.level === 'medium' && !lifted3d?.notes?.some((note) => /a level higher/.test(note)) && (lifted3d?.summary.match(/not reachable/g) ?? []).length === 1, 'on the default in place of an unreachable model, the job runs at the role\'s level, and says so once', lifted3d);
+  fs.rmSync(path.dirname(lifted3d.logged), { recursive: true, force: true });
   profile('---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n    default: true\n  - id: gpt-ui\n    provider: openai\n    tier: strong\n    roles: [3d, art]\n  - id: gpt-3d\n    provider: openai\n    tier: strong\n    roles: [3d]\n---\n');
   draft(repo, 'paint-thing', ['done'], 'effort: medium\nrole: 3d\n');
   opener('paint-thing');
@@ -3023,17 +3178,19 @@ section('effort', async () => {
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
   ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /## A timer/.test(runtimes) && /check at the start of each turn/.test(runtimes) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast never reviews and never designs/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+profile's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
-  ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
+  ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
   ok(/\| reviewer \| strong, and never below the builder it reviews \| high \| strong \|/.test(models) && /\| mechanical \| fast \| medium \| fast \|/.test(models) && /`\.aep\/scratch\/<effort>\/log\.md`/.test(models) && /write it only on their yes/.test(models) && /Mark which models are\s+reachable now/.test(models) && /name the sources/.test(models), 'the models page documents the blueprints and their minimums, the local log, and a confirmed roster marked for reach and sourced');
   ok(/## No compromise from the model/.test(models) && /A model choice must never be the cause of a failure/.test(models) && /cost\s+comes second/.test(models) && /--escalate/.test(models) && /routing bug/.test(models), 'the models page says why no model choice may cause a failure, and how work escalates');
   const rosterPage = read(path.join(SRC, 'skills', 'learn', 'roster.md'));
-  const example = /```yaml\n([\s\S]*?)```/.exec(rosterPage)?.[1] ?? '';
-  eq(contract.parseFrontmatterBlock(example).fields.models?.map((entry) => entry.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-6-3-astra', 'claude-fable-5-2'], 'the roster page\'s worked example is the human\'s roster, and it parses');
-  ok(HUMAN_ROSTER.includes(example.trim()), 'the worked example and the test fixture are the same roster');
-  ok(/`--avoid <model>`/.test(rosterPage) && /fresh context/.test(rosterPage) && /never stored/.test(rosterPage) && /is not\s+reachable`/.test(rosterPage) && /--when/.test(rosterPage), 'the roster page documents triggers, the second round, and reachability');
+  const example = /```yaml\r?\n([\s\S]*?)```/.exec(rosterPage.replace(/\r\n/g, "\n"))?.[1] ?? '';
+  const parsedExample = contract.parseFrontmatterBlock(example);
+  eq([parsedExample.errors, parsedExample.fields.models?.map((entry) => entry.id), parsedExample.fields.default], [[], ['claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-3-astra', 'claude-fable-5-2'], { model: { id: 'claude-opus-5-5', level: 'high' }, floor: { tier: 'balanced', level: 'medium' }, cap: { level: 'high' } }], 'the roster page\'s worked example is the human\'s roster, and it parses');
+  ok(ROSTER_542.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
+  const routingPage = read(path.join(SRC, 'skills', 'learn', 'routing.md'));
+  ok(/`--avoid <model>`/.test(routingPage) && /fresh context/.test(routingPage) && /usable\s+plan/.test(routingPage) && /--failed <model>/.test(routingPage) && /--when/.test(routingPage) && /`default\.model`/.test(routingPage) && /never kept/.test(routingPage), 'the routing page documents gates, the second round, reachability and the fallback order');
   ok(/`\.aep\/rules\/agents\.md`/.test(levels) && /which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the profile raise it');
   ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
@@ -3056,9 +3213,9 @@ section('effort', async () => {
   ok(/modelSelection:\s+\{ instanceId, model: <tier's model>, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort and its tier\'s model');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the profile's model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
-  ok(/^# model: strong\s+# optional: fast, strong or frontier, a tier and never a model/m.test(specTemplate) && /^# role: /m.test(specTemplate) && /^# build: /m.test(specTemplate), 'the spec template offers model:, a tier, role: and build:');
+  ok(/^# model: strong\s+# optional: balanced, strong or frontier, a tier and never a model/m.test(specTemplate) && /^# role: /m.test(specTemplate) && /^# build: /m.test(specTemplate), 'the spec template offers model:, a tier, role: and build:');
   ok(/^effort: medium\s+#/m.test(specTemplate) && /^# Proposed$/m.test(specTemplate) && /creative freedom/.test(specTemplate), 'the spec template carries effort:, creative freedom, and a proposed extra');
-  ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /effort-cap:/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and effort-cap:');
+  ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /^# cap: \{ level: medium \}/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and cap:');
   const reviewSkill = read(path.join(SRC, 'skills', 'review.md'));
   ok(/## 4\. A second round over the fixes/.test(reviewSkill), 'review keeps a second round over the fixes');
   ok(/Two rounds is a budget, so an effort cannot loop on review forever/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /Only a change\s+to the spec itself mid-effort/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /review 1\/2 \(build 2\)/.test(reviewSkill), 'the review budget says why, and only a spec change resets it');

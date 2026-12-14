@@ -7,6 +7,7 @@
 // protocol forbids, which is the opposite of what these scripts are for.
 // Anything outside the subset is reported as a parse error, not guessed at.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -89,6 +90,7 @@ export const PROTOCOL_FILES = [
   'skills/learn/models.md',
   'skills/learn/product-docs.md',
   'skills/learn/roster.md',
+  'skills/learn/routing.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
   'skills/reframe.md',
@@ -158,7 +160,7 @@ export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
-  learn: ['product-docs', 'home', 'models', 'roster'],
+  learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
@@ -467,14 +469,14 @@ export function effortRank(value) {
 
 /**
  * Model tiers and roles. The repository speaks in general terms only: a level
- * (`effort:`), a tier (`model:`, `fast`, `strong` or `frontier`, cheapest
- * first) and a role, the kind of work (`builder`, `reviewer`, `scout`, or a
+ * (`effort:`), a tier (`model:`, `fast`, `balanced`, `strong` or `frontier`,
+ * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, or a
  * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
  * is named in a shared file: each person's profile masks the terms onto the
  * models they can reach, so two people on one repository run their own
  * models from the same spec.
  */
-export const MODEL_TIERS = ['fast', 'strong', 'frontier'];
+export const MODEL_TIERS = ['fast', 'balanced', 'strong', 'frontier'];
 export const DEFAULT_MODEL_TIER = 'strong';
 export const REVIEW_ROUNDS = 2;
 
@@ -482,21 +484,22 @@ export const REVIEW_ROUNDS = 2;
  * A role is a blueprint: its default tier and level, and its minimum tier.
  * `effort` means the effort's own; a reviewer is never weaker than the builder
  * it reviews. Only read-only scouting and mechanical edits a check verifies may
- * run on `fast`: whatever designs, builds, debugs, reviews or judges runs on
- * `strong` or above, since a model choice must never be what fails. A role not
- * listed is a specialist: strong, at the effort's level.
+ * run on `fast`; a builder may run on `balanced` where its spec asks for it;
+ * whatever designs, debugs, reviews or judges runs on `strong` or above, since
+ * a model choice must never be what fails. A role not listed is a specialist:
+ * strong, at the effort's level, or the spec's tier down to `balanced`.
  */
 export const ROLES = {
-  builder: { tier: 'effort', level: 'effort', min: 'strong' },
+  builder: { tier: 'effort', level: 'effort', min: 'balanced' },
   reviewer: { tier: 'strong', level: 'high', atLeast: 'builder', min: 'strong' },
   scout: { tier: 'fast', level: 'medium', min: 'fast' },
   mechanical: { tier: 'fast', level: 'medium', min: 'fast' },
   vision: { tier: 'strong', level: 'medium', min: 'strong' },
 };
-export const SPECIALIST = { tier: 'strong', level: 'effort', min: 'strong' };
+export const SPECIALIST = { tier: 'strong', level: 'effort', min: 'balanced' };
 export const SPECIALIST_EXAMPLES = ['3d', 'ui', 'systems', 'writing', 'data', 'security'];
 
-/** True for a tier: `fast`, `strong` or `frontier`, and nothing that names a model. */
+/** True for a tier: `fast`, `balanced`, `strong` or `frontier`, and nothing that names a model. */
 export function isModelTier(value) {
   return MODEL_TIERS.includes(value);
 }
@@ -520,8 +523,37 @@ export function tierRank(value) {
 const PROJECT_RULE = '.aep/rules/agents.md';
 
 /**
+ * The cap a file sets: `cap: { level: high }`, as a vision, a project rule and
+ * the profile's `default:` block write it; else the older `level-cap:` or
+ * `effort-cap:`, still read.
+ */
+export function capOf(fields) {
+  const said = fields?.cap;
+  if (said && typeof said === 'object' && !Array.isArray(said)) return said.level;
+  if (typeof said === 'string' && said) return said;
+  return fields?.['level-cap'] ?? fields?.['effort-cap'];
+}
+
+/** The profile's roster-wide settings: its `default:` block, else the older flat keys. */
+export function rosterDefaults(fields) {
+  const block = fields?.default && typeof fields.default === 'object' && !Array.isArray(fields.default) ? fields.default : {};
+  const part = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null);
+  const model = part(block.model);
+  const floor = part(block.floor);
+  const flatFloor = typeof fields?.floor === 'string' ? fields.floor : undefined;
+  return {
+    block: Object.keys(block).length > 0,
+    model: model?.id ?? (typeof block.model === 'string' ? block.model : typeof fields?.default === 'string' ? fields.default : undefined),
+    modelLevel: model?.level,
+    floorTier: floor?.tier ?? (typeof block.floor === 'string' ? block.floor : flatFloor),
+    floorLevel: floor?.level,
+    cap: capOf(block) ?? capOf({ 'level-cap': fields?.['level-cap'], 'effort-cap': fields?.['effort-cap'] }),
+  };
+}
+
+/**
  * The project's own agent settings, from the optional `rules/agents.md` under
- * its `.aep/`: `effort-cap:`, which can only lower the cap, and `model:`, the
+ * its `.aep/`: `cap: { level: … }`, which can only lower the cap, and `model:`, the
  * tier its specs default to. Being a rule, it tightens and never loosens.
  * Problems name the file by its repository path, never an absolute one.
  */
@@ -535,47 +567,57 @@ export function projectAgents(aepRoot) {
     problems.push(`model "${model}" in ${PROJECT_RULE} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
     model = undefined;
   } else if (model !== undefined && tierRank(model) < tierRank(ROLES.builder.min)) {
-    problems.push(`model "${model}" in ${PROJECT_RULE} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is for scouts and mechanical work`);
+    problems.push(`model "${model}" in ${PROJECT_RULE} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts and mechanical work`);
     model = undefined;
   }
-  return { file, cap: fields['effort-cap'], model, problems };
+  return { file, cap: capOf(fields), model, problems };
 }
 
 /**
  * The cap in force, and where it came from. The human's profile sets it either
- * way (`effort-cap:` in `~/.aep/profile.md`), else it is the default; the
- * project's `rules/agents.md` and a vision can only lower it. The lowest that
- * applies wins. A value that is not a cap is ignored and named in `problems`,
- * so a typo never lifts the ceiling, and neither does a project.
+ * way (`default: cap: { level: … }` in `~/.aep/profile.md`), else it is the
+ * default; the project's `rules/agents.md` and a vision can only lower it. The
+ * lowest that applies wins. A value that is not a cap is ignored and named in
+ * `problems`, so a typo never lifts the ceiling, and neither does a project.
+ * `floor` is the profile's level floor (`default: floor: { level: … }`): no
+ * agent runs below it, and where it is above the cap, the cap wins and the
+ * misconfiguration is named.
  */
 export function effortCap({ home = aepHome(), project = null, vision = null } = {}) {
   const problems = [];
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
   const profile = path.join(home, 'profile.md');
-  const set = fs.existsSync(profile) ? readArtifact(profile).fields['effort-cap'] : undefined;
+  const defaults = rosterDefaults(fs.existsSync(profile) ? readArtifact(profile).fields : {});
+  const set = defaults.cap;
   if (set !== undefined) {
     if (effortRank(set) >= 0) {
       level = set;
       from = 'profile';
-    } else problems.push(`effort-cap "${set}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so the default holds`);
+    } else problems.push(`cap "${set}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so the default holds`);
+  }
+  let floor = null;
+  if (defaults.floorLevel !== undefined) {
+    if (effortRank(defaults.floorLevel) >= 0) floor = defaults.floorLevel;
+    else problems.push(`floor level "${defaults.floorLevel}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so no level floor holds`);
   }
   if (project && project.cap !== undefined) {
-    if (effortRank(project.cap) < 0) problems.push(`effort-cap "${project.cap}" in ${PROJECT_RULE} is not one of ${EFFORT_CAPS.join(', ')}`);
-    else if (effortRank(project.cap) > effortRank(level)) problems.push(`effort-cap "${project.cap}" in ${PROJECT_RULE} is above the cap, ${level}: only the profile raises it`);
+    if (effortRank(project.cap) < 0) problems.push(`cap "${project.cap}" in ${PROJECT_RULE} is not one of ${EFFORT_CAPS.join(', ')}`);
+    else if (effortRank(project.cap) > effortRank(level)) problems.push(`cap "${project.cap}" in ${PROJECT_RULE} is above the cap, ${level}: only the profile raises it`);
     else if (effortRank(project.cap) < effortRank(level)) {
       level = project.cap;
       from = 'project';
     }
   }
   if (vision && vision.cap !== undefined) {
-    if (effortRank(vision.cap) < 0) problems.push(`effort-cap "${vision.cap}" in vision ${vision.slug} is not one of ${EFFORT_CAPS.join(', ')}`);
+    if (effortRank(vision.cap) < 0) problems.push(`cap "${vision.cap}" in vision ${vision.slug} is not one of ${EFFORT_CAPS.join(', ')}`);
     else if (effortRank(vision.cap) < effortRank(level)) {
       level = vision.cap;
       from = `vision ${vision.slug}`;
     }
   }
-  return { level, from, profile, problems };
+  if (floor && effortRank(floor) > effortRank(level)) problems.push(`the level floor, ${floor}, in ${profile} is above the cap, ${level} (${from === 'profile' ? 'set in the profile' : from}): the cap wins; lower the floor or raise the cap`);
+  return { level, from, floor, profile, problems };
 }
 
 /** The one sentence install, upgrade, status and the session hook say about the cap. */
@@ -583,17 +625,29 @@ export function effortCapNotice(cap) {
   const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your profile'
     : cap.from === 'project' ? 'lowered by this project\'s rules/agents.md' : `lowered by ${cap.from}`;
   return `efforts are capped at ${cap.level} (${why}): no agent runs above it on its own. ` +
-    `Change it with effort-cap: low, medium, high, xhigh or max in the frontmatter of ${cap.profile ?? '~/.aep/profile.md'}; a project (rules/agents.md) or a vision can lower it with effort-cap: in its file`;
+    `Change it with cap: { level: low, medium, high, xhigh or max } in the default: block of ${cap.profile ?? '~/.aep/profile.md'}; a project (rules/agents.md) or a vision can lower it with cap: { level: … } in its frontmatter`;
 }
 
 /**
  * The human's model roster, from the profile's frontmatter: `models:`, a list
- * of entries, each a model's `id`, its `provider` (Claude's ids carry it), the
- * `tier`s and `role`s it serves (none: every base role), its `levels:` per role
- * (`any` for the rest, the keys being roles it serves too), `default: true` for
- * the model that serves any role, `use: rare` for a costly model that runs only
- * when one of its `when:` triggers fires, and `good-for`; and `floor:`, the id
- * of the cheapest model anything may run on. A bad entry is ignored and named.
+ * of entries, each a model's `id`; its `provider`, which every entry names (one
+ * that does not is named in `problems`, and a Claude id is still read as
+ * Claude's, so an older roster routes as it did); `tier`, what the model is,
+ * and `fills`, the tiers it serves here (`[tier]` when unsaid; the older
+ * `tier: [fast, strong]` list fills those and is the highest of them); the
+ * `role`s it serves (none: every base role); `levels:` per role (`any` for the
+ * rest, the keys being roles it serves too); `only-when:`, a gate: a costly
+ * model runs only when one of its lines matches the ask, or frontier is asked
+ * for with a reason; `when:`, a hint that breaks ties between peers in one
+ * tier, which `aep route` shows (`good-for` is read too, said beside it); and
+ * `fallback`, a model id or a list tried in order when it cannot run. At the
+ * top, `default:` names the model for anything unmatched and the fallback of
+ * last resort, and `floor:` names a tier: no model whose own tier is below it
+ * runs. Older shapes still read: a model id as the floor, holding as it did;
+ * `default: true` on an entry; `use: rare` with `when:` as its gate. A bad
+ * entry is ignored and named; a tier no model fills, a default or a fallback
+ * outside the roster or below the floor, and a fallback chain that loops are
+ * named too.
  */
 export function modelRoster({ home = aepHome() } = {}) {
   const profile = path.join(home, 'profile.md');
@@ -603,17 +657,23 @@ export function modelRoster({ home = aepHome() } = {}) {
   const problems = (artifact.errors ?? []).filter((error) => /^line \d+/.test(error)).map((error) => `${profile} frontmatter, ${error}`);
   const entries = [];
   const list = (value) => [].concat(value ?? []).map((item) => String(item).trim()).filter(Boolean);
+  const notTiers = (id, key, values) => {
+    const bad = values.filter((tier) => !isModelTier(tier));
+    if (bad.length) problems.push(`model ${id} in ${profile} names ${bad.join(', ')} in ${key}:, not a tier (${MODEL_TIERS.join(', ')})`);
+    return values.filter(isModelTier);
+  };
   for (const [at, raw] of [].concat(fields.models ?? []).entries()) {
     if (!raw || typeof raw !== 'object' || !raw.id) {
       problems.push(`models entry ${at + 1} in ${profile} has no id, so it is ignored`);
       continue;
     }
     const id = String(raw.id).trim();
-    const tiers = list(raw.tiers ?? raw.tier);
-    const bad = tiers.filter((tier) => !isModelTier(tier));
-    if (bad.length) problems.push(`model ${id} in ${profile} names ${bad.join(', ')}, not a tier (${MODEL_TIERS.join(', ')})`);
-    const good = tiers.filter(isModelTier);
-    if (!good.length) {
+    const said = notTiers(id, raw.tiers !== undefined ? 'tiers' : 'tier', list(raw.tiers ?? raw.tier));
+    const filled = raw.fills !== undefined ? notTiers(id, 'fills', list(raw.fills)) : null;
+    // What the model is: one tier, or the highest of an older list.
+    const own = said.length ? said.reduce((top, tier) => (tierRank(tier) > tierRank(top) ? tier : top)) : null;
+    const fills = filled ?? said;
+    if (!own && !fills.length) {
       problems.push(`model ${id} in ${profile} serves no tier, so it is ignored`);
       continue;
     }
@@ -621,6 +681,9 @@ export function modelRoster({ home = aepHome() } = {}) {
       problems.push(`model ${id} is listed twice in ${profile}; the first holds`);
       continue;
     }
+    const tier = own ?? fills.reduce((top, item) => (tierRank(item) > tierRank(top) ? item : top));
+    const above = fills.filter((item) => tierRank(item) > tierRank(tier));
+    if (above.length) problems.push(`model ${id} in ${profile} is ${tier} and fills ${above.join(', ')}, above its own tier: a model choice must never be what fails, so give that tier a stronger model`);
     const levels = {};
     if (raw.levels && typeof raw.levels === 'object' && !Array.isArray(raw.levels)) {
       for (const [role, level] of Object.entries(raw.levels)) {
@@ -629,65 +692,237 @@ export function modelRoster({ home = aepHome() } = {}) {
       }
     } else if (raw.levels !== undefined) problems.push(`model ${id} in ${profile} has levels that are not a map (levels: { builder: high }), so they are ignored`);
     const roles = [...new Set([...list(raw.roles ?? raw.role), ...Object.keys(levels).filter((role) => role !== 'any')])];
+    const provider = raw.provider ? String(raw.provider).trim() : '';
+    if (!provider) problems.push(`model ${id} in ${profile} names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id`);
+    // only-when: is the gate; an older use: rare took when: as its gate.
+    const gated = raw['only-when'] !== undefined;
+    const rare = gated || raw.use === 'rare';
     entries.push({
       id,
-      provider: raw.provider ? String(raw.provider).trim() : (/^claude\b/i.test(id) ? 'claude' : null),
-      tiers: good,
+      provider: provider || (/^claude\b/i.test(id) ? 'claude' : null),
+      tier,
+      tiers: [...new Set(fills)].sort((x, y) => tierRank(x) - tierRank(y)),
       roles,
-      rare: raw.use === 'rare',
-      when: list(raw.when),
+      rare,
+      when: rare ? list(gated ? raw['only-when'] : raw.when) : [],
+      hints: rare && !gated ? [] : list(raw.when),
       levels,
       default: raw.default === 'true' || raw.default === true,
       good_for: raw['good-for'] ? String(raw['good-for']).trim() : '',
+      fallback: list(raw.fallback),
     });
   }
-  let floor = fields.floor ? String(fields.floor).trim() : null;
+  const defaults = rosterDefaults(fields);
+  let floor = defaults.floorTier ? String(defaults.floorTier).trim() : null;
   let floorRank = 0;
-  if (floor) {
+  let floorKind = null;
+  if (floor && isModelTier(floor)) {
+    floorRank = tierRank(floor);
+    floorKind = 'tier';
+  } else if (floor) {
     const entry = entries.find((item) => item.id === floor);
     if (!entry) {
-      problems.push(`floor ${floor} in ${profile} is not a model of the roster, so no floor holds`);
+      problems.push(`floor ${floor} in ${profile} is neither a tier (${MODEL_TIERS.join(', ')}) nor a model of the roster, so no floor holds`);
       floor = null;
-    } else floorRank = Math.min(...entry.tiers.map(tierRank));
+    } else {
+      floorRank = Math.min(...entry.tiers.map(tierRank));
+      floorKind = 'model';
+    }
   }
-  return { entries, floor, floorRank, profile, problems, from: entries.length ? 'profile' : 'none' };
+  // The default: a model id at the top, else an older entry's default: true.
+  let fallbackDefault = defaults.model ? String(defaults.model).trim() : null;
+  if (fallbackDefault) {
+    if (!entries.some((entry) => entry.id === fallbackDefault)) {
+      problems.push(`default ${fallbackDefault} in ${profile} is not a model of the roster, so no default holds`);
+      fallbackDefault = null;
+    }
+    for (const entry of entries) entry.default = entry.id === fallbackDefault;
+    // The default's own level is the one it runs at for a role its levels leave out.
+    const chosen = entries.find((entry) => entry.id === fallbackDefault);
+    if (chosen && effortRank(defaults.modelLevel) >= 0 && !chosen.levels.any) chosen.levels.any = defaults.modelLevel;
+  } else fallbackDefault = entries.find((entry) => entry.default)?.id ?? null;
+  const roster = { entries, floor, floorRank, floorKind, default: fallbackDefault, profile, problems, from: entries.length ? 'profile' : 'none' };
+  if (entries.length) {
+    const chosen = entries.find((entry) => entry.id === fallbackDefault);
+    if (chosen && !floorAllows(roster, chosen, Math.max(...chosen.tiers.map(tierRank)))) problems.push(`default ${chosen.id} in ${profile} is below the floor, ${floor}, so it never runs`);
+    // Every tier is filled by a model the floor lets run.
+    const empty = MODEL_TIERS.filter((tier) => !entries.some((entry) => entry.tiers.includes(tier) && floorAllows(roster, entry, tierRank(tier))));
+    for (const tier of empty) problems.push(`no model in ${profile} fills ${tier}: add ${tier} to a model's fills: (one model may fill several tiers); until then a ${tier} ask runs on the nearest stronger`);
+    for (const entry of entries) {
+      for (const id of entry.fallback) {
+        const next = entries.find((item) => item.id === id);
+        if (!next) problems.push(`model ${entry.id} in ${profile} falls back to ${id}, which is not in the roster, so it is skipped`);
+        else if (!floorAllows(roster, next, Math.max(...next.tiers.map(tierRank)))) problems.push(`model ${entry.id} in ${profile} falls back to ${id}, below the floor, ${floor}, so it is skipped`);
+      }
+    }
+    // A chain that comes back to where it started never settles.
+    const loops = new Set();
+    const walkFrom = (id, trail) => {
+      const entry = entries.find((item) => item.id === id);
+      for (const next of entry?.fallback ?? []) {
+        if (trail.includes(next)) loops.add([...trail.slice(trail.indexOf(next)), next].join(' -> '));
+        else walkFrom(next, [...trail, next]);
+      }
+    };
+    for (const entry of entries) walkFrom(entry.id, [entry.id]);
+    const seen = new Set();
+    for (const loop of loops) {
+      const key = [...new Set(loop.split(' -> '))].sort().join(',');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      problems.push(`the fallbacks in ${profile} loop: ${loop}; give the chain an end`);
+    }
+  }
+  return roster;
 }
 
 /**
- * Which providers this machine can launch, found now and never stored: the
- * runtime's own word (`--reach`, else `AEP_REACH`, a comma list), or else a
- * provider's sign-in on this machine. A provider AEP does not know is taken as
- * reachable, since its launch is the only test there is.
+ * True when the floor lets the entry run at the tier of that rank. A floor
+ * that names a tier keeps out any model whose own tier is below it, whatever
+ * it fills. An older floor that names a model keeps out every tier below the
+ * floor model's lowest, and at a tier it fills, any model listed before it.
+ */
+export function floorAllows(roster, entry, rank) {
+  if (!roster.floor) return true;
+  if (roster.floorKind === 'tier') return tierRank(entry.tier ?? entry.tiers[entry.tiers.length - 1]) >= roster.floorRank;
+  const floorIndex = roster.entries.findIndex((item) => item.id === roster.floor);
+  if (floorIndex < 0) return true;
+  const floorTiers = roster.entries[floorIndex].tiers;
+  return rank >= roster.floorRank && (!floorTiers.includes(MODEL_TIERS[rank]) || roster.entries.indexOf(entry) >= floorIndex);
+}
+
+/**
+ * Which providers this machine can launch, found at each launch with no
+ * setting: the runtime's own word (`--reach`, else `AEP_REACH`, a comma list)
+ * when it gives one; else the runtime this runs in; else a sign-in on this
+ * machine, and then a probe that the provider's CLI can start a model, since a
+ * sign-in without a usable plan launches nothing. A usable answer is cached for
+ * the session (`<home>/cache/reach.json`, keyed by the runtime's session id,
+ * else for an hour); an unusable one never is, so a plan bought mid-session is
+ * picked on the next route. `probe: false` (status, the session hook) reads
+ * the cache and the sign-ins and starts nothing. A provider AEP does not know
+ * is taken as reachable, since its launch is the only test there is.
+ * `signal(provider)` says what decided it.
  */
 const PROVIDER_ALIASES = { anthropic: 'claude', codex: 'openai', gpt: 'openai', gemini: 'google' };
 const SIGN_INS = {
-  claude: { keys: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDECODE'], files: (home, env) => [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')] },
-  openai: { keys: ['OPENAI_API_KEY', 'CODEX_API_KEY'], files: (home, env) => [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'auth.json')] },
-  google: { keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], files: (home) => [path.join(home, '.gemini', 'oauth_creds.json'), path.join(home, '.gemini', 'settings.json')] },
+  claude: {
+    keys: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'],
+    files: (home, env) => [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')],
+    runtime: (env) => Boolean(env.CLAUDECODE),
+    probe: ['claude', ['-p', 'Reply with the single word ok.', '--max-turns', '1']],
+  },
+  openai: {
+    keys: ['OPENAI_API_KEY', 'CODEX_API_KEY'],
+    files: (home, env) => [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'auth.json')],
+    runtime: (env) => Boolean(env.CODEX_THREAD_ID || env.CODEX_SANDBOX),
+    probe: ['codex', ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', 'Reply with the single word ok.']],
+  },
+  google: {
+    keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+    files: (home) => [path.join(home, '.gemini', 'oauth_creds.json'), path.join(home, '.gemini', 'settings.json')],
+    runtime: () => false,
+    probe: ['gemini', ['-p', 'Reply with the single word ok.']],
+  },
 };
+const PROBE_TIMEOUT_MS = 60_000;
+const REACH_TTL_MS = 60 * 60 * 1000;
 const providerKey = (provider) => {
   const name = String(provider ?? '').trim().toLowerCase();
   return PROVIDER_ALIASES[name] ?? name;
 };
-export function providerReach({ list = null, env = process.env, home = os.homedir() } = {}) {
+const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
+
+/**
+ * Whether a provider's CLI starts a model now: run its one-line prompt and
+ * read the exit. The command is fixed, never built from input, so a shell on
+ * Windows (where the CLIs are `.cmd` shims) quotes only constants.
+ */
+export function probeProvider(provider, { env = process.env, cwd = os.tmpdir() } = {}) {
+  const known = SIGN_INS[providerKey(provider)];
+  if (!known) return { ok: true, signal: `no probe for ${provider}; its launch is the test` };
+  const [bin, argv] = known.probe;
+  const windows = process.platform === 'win32';
+  const quoted = (value) => (/[\s"]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const result = windows
+    ? spawnSync([bin, ...argv.map(quoted)].join(' '), { cwd, env, shell: true, encoding: 'utf8', timeout: PROBE_TIMEOUT_MS, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawnSync(bin, argv, { cwd, env, encoding: 'utf8', timeout: PROBE_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
+  const said = `${result.stderr ?? ''}\n${result.stdout ?? ''}`;
+  const missing = result.error?.code === 'ENOENT' || (windows && result.status !== 0 && /is not recognized as an internal or external command/i.test(said));
+  if (missing) return { ok: false, signal: `${bin} is not installed` };
+  if (result.error?.code === 'ETIMEDOUT' || result.signal) return { ok: false, signal: `${bin} did not answer within ${PROBE_TIMEOUT_MS / 1000}s` };
+  if (result.status === 0) return { ok: true, signal: `${bin} started a model` };
+  const line = said.split(/\r?\n/).map((item) => item.trim()).find((item) => item && !/^(?:warning|note)\b/i.test(item)) ?? `exit ${result.status}`;
+  return { ok: false, signal: `${bin} could not start a model: ${line.slice(0, 160)}` };
+}
+
+export function providerReach({ list = null, env = process.env, home = os.homedir(), aep = aepHome(env), probe = true, prober = probeProvider } = {}) {
   const said = typeof list === 'string' && list.trim() ? list : env.AEP_REACH;
   if (typeof said === 'string' && said.trim()) {
     const named = new Set(said.split(',').map(providerKey).filter(Boolean));
-    return { from: list ? '--reach' : 'AEP_REACH', reachable: (provider) => !provider || named.has(providerKey(provider)) };
+    const from = list ? '--reach' : 'AEP_REACH';
+    const reachable = (provider) => !provider || named.has(providerKey(provider));
+    return { from, reachable, signal: (provider) => `${reachable(provider) ? 'named' : 'not named'} by ${from}` };
   }
+  const cacheFile = path.join(aep, 'cache', 'reach.json');
+  const session = sessionOf(env);
+  const readCache = () => {
+    try {
+      const cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+      return cache && typeof cache === 'object' && cache.providers ? cache : { providers: {} };
+    } catch {
+      return { providers: {} };
+    }
+  };
+  const fresh = (hit) => Boolean(hit?.ok) && (session ? hit.session === session : Date.now() - Number(hit.at ?? 0) < REACH_TTL_MS);
+  const remember = (key, answer) => {
+    try {
+      const cache = readCache();
+      cache.providers[key] = { ok: true, signal: answer.signal, session, at: Date.now() };
+      fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+      fs.writeFileSync(cacheFile, `${JSON.stringify(cache, null, 2)}\n`, 'utf8');
+    } catch {
+      // A cache that cannot be written only costs a probe next time.
+    }
+  };
+  const seen = new Map();
+  const decide = (provider) => {
+    const key = providerKey(provider);
+    if (!key) return { ok: true, signal: 'no provider named' };
+    if (seen.has(key)) return seen.get(key);
+    const known = SIGN_INS[key];
+    let answer;
+    if (!known) answer = { ok: true, signal: `no known sign-in for ${provider}; its launch is the test` };
+    else if (known.runtime(env)) answer = { ok: true, signal: 'the runtime this runs in' };
+    else if (!(known.keys.some((name) => Boolean(env[name])) || known.files(home, env).some((file) => fs.existsSync(file)))) answer = { ok: false, signal: 'not signed in on this machine' };
+    else {
+      const hit = readCache().providers[key];
+      if (fresh(hit)) answer = { ok: true, signal: `${hit.signal}, earlier this session` };
+      else if (!probe) answer = { ok: true, signal: 'signed in, not probed yet' };
+      else {
+        const probed = prober(key, { env });
+        answer = probed.ok ? probed : { ok: false, signal: `signed in, but ${probed.signal}` };
+        if (answer.ok) remember(key, answer);
+      }
+    }
+    seen.set(key, answer);
+    return answer;
+  };
   return {
-    from: 'sign-ins',
-    reachable: (provider) => {
-      const known = provider ? SIGN_INS[providerKey(provider)] : null;
-      if (!known) return true;
-      return known.keys.some((key) => Boolean(env[key])) || known.files(home, env).some((file) => fs.existsSync(file));
-    },
+    from: probe ? 'probe' : 'sign-ins',
+    reachable: (provider) => !provider || decide(provider).ok,
+    signal: (provider) => decide(provider).signal,
   };
 }
 
 /** A trigger as said, for matching: lowercase, one space, no closing stop. */
 // Words only: case, spacing and punctuation never decide whether a trigger fires.
 const triggerKey = (value) => String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** True when the ask names one of the entry's `when:` hints whole: it breaks a tie, and gates nothing. */
+export function hintFires(entry, said) {
+  return Boolean(entry.hints?.length) && Boolean(said) && triggerFires({ when: entry.hints }, said);
+}
 
 /**
  * True when `said` names one of the entry's `when:` triggers whole, alone or
@@ -708,43 +943,92 @@ export function triggerFires(entry, said) {
 /**
  * The model for one job, by the profile's mask. A model choice must never be
  * the cause of a failure, so cost comes second: a role never runs below its
- * minimum (`strong` for all but `scout` and `mechanical`), never below the
- * floor, and a costly `use: rare` model runs only when one of its `when:`
- * triggers fires, when frontier itself was asked for, or as the last model
- * that serves. Otherwise the cheapest entry, in tier order then roster order,
- * that serves the tier and the role: one that names the role, then the
- * `default: true` model, then a general one (no roles; every base role and,
- * said, a specialist). The floor is a model: nothing runs at a tier below its
- * own, and at a tier it serves nothing listed before it. Where none serves, the
- * nearest stronger tier runs; where nothing at or above serves, the strongest
- * model there is; `fallback` says which, and why. `reach` says which providers
- * this machine can launch: an unreachable pick falls back up or across, a level
- * higher where it goes across (`raise`), and says so; when nothing is
+ * minimum (`strong` for most, `balanced` for a builder whose spec asks, `fast`
+ * for `scout` and `mechanical`), never below the floor, and a gated model
+ * (`only-when:`, or an older `use: rare`) runs only when one of its lines
+ * matches the ask, when frontier is asked for with a reason, or as the last
+ * model that serves. Otherwise the cheapest entry, in tier order then roster
+ * order, that fills the tier and serves the role: one whose `when:` hint the
+ * ask names, then one that names the role, then the default, then a general
+ * one (no roles; every base role and, said, a specialist). Where none serves,
+ * the nearest stronger tier runs; where nothing at or above serves, the
+ * strongest model there is; `fallback` says which, and why. `reach` says which
+ * providers this machine can launch, and `failed` names models whose launch
+ * failed on access or billing: such a pick runs its own `fallback:` chain,
+ * else a peer in its tier whose `when:` matches, else the default, at the
+ * role's level; with none of those, the nearest that serves, up or across, a
+ * level higher across (`raise`); and says so in `fell_back`. When nothing is
  * reachable the finding is set aside. `avoid` keeps a round off a model and its
  * provider where the roster has another. Never stops: with no roster, or
  * nothing at the role's minimum, `model` is null and the runtime's own runs.
  */
-export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, when = null, reason = null, avoid = null, reach = null } = {}) {
+export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, when = null, reason = null, avoid = null, reach = null, failed = [] } = {}) {
   const trigger = when ?? reason ?? null;
   if (!roster.entries.length) {
     return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes: [], trigger };
   }
-  const live = reach ? roster.entries.filter((entry) => reach.reachable(entry.provider)) : roster.entries;
+  const down = new Set([].concat(failed ?? []).filter(Boolean));
+  // Asked lazily, so a probe runs only for a model routing would launch.
+  const usable = (entry) => !down.has(entry.id) && (!reach || reach.reachable(entry.provider));
+  const why = (entry) => (down.has(entry.id) ? 'its launch failed on access or billing' : `not reachable (${reach.signal ? reach.signal(entry.provider) : reach.from})`);
   const preferred = routeAmong(roster, roster.entries, { role, tier, trigger, avoid, filtered: false });
-  if (!reach || !preferred.entry || live.includes(preferred.entry)) return shapePick(role, preferred, trigger);
-  if (!live.length) {
-    const pick = shapePick(role, preferred, trigger);
-    pick.notes.push(`no model in the roster is reachable from here (${reach.from}), so reachability is set aside`);
+  if (!preferred.entry || usable(preferred.entry)) return shapePick(role, preferred, trigger);
+  const asked = Math.max(tierRank(preferred.tier), tierRank(roleMinimum(role)));
+  const ok = (entry) => usable(entry) && floorAllows(roster, entry, Math.max(...entry.tiers.map(tierRank)));
+  // The stand-in runs at the lowest tier it fills from the role's need, else its highest.
+  const tierFor = (entry) => entry.tiers.find((item) => tierRank(item) >= tierRank(roleMinimum(role))) ?? entry.tiers[entry.tiers.length - 1];
+  let stand = null;
+  let via = null;
+  // The model's own fallback: in order, each one's own after it, never in a loop.
+  const tried = new Set([preferred.entry.id]);
+  const chain = (entry) => {
+    for (const id of entry.fallback ?? []) {
+      if (tried.has(id)) continue;
+      tried.add(id);
+      const next = roster.entries.find((item) => item.id === id);
+      if (!next) continue;
+      if (ok(next) && Math.max(...next.tiers.map(tierRank)) >= tierRank(roleMinimum(role))) return next;
+      const deeper = chain(next);
+      if (deeper) return deeper;
+    }
+    return null;
+  };
+  stand = chain(preferred.entry);
+  if (stand) via = `its fallback, ${stand.id}`;
+  if (!stand) {
+    // A peer in the same tier, only where its gate or hint matches the ask.
+    stand = roster.entries.find((entry) => entry !== preferred.entry && entry.tiers.includes(preferred.tier) && ok(entry)
+      && trigger && (entry.rare ? triggerFires(entry, trigger) : hintFires(entry, trigger))) ?? null;
+    if (stand) via = `${stand.id}, a ${preferred.tier} peer whose when: matches`;
+  }
+  if (!stand) {
+    const fallbackDefault = roster.entries.find((entry) => entry.id === roster.default) ?? null;
+    if (fallbackDefault && fallbackDefault !== preferred.entry && ok(fallbackDefault)) {
+      stand = fallbackDefault;
+      via = `the default, ${stand.id}`;
+    }
+  }
+  if (stand) {
+    const pick = shapePick(role, { entry: stand, tier: tierFor(stand), how: 'fallback', gap: null, notes: [] }, trigger);
+    pick.unreachable = preferred.entry.id;
+    pick.fell_back = { from: preferred.entry.id, to: stand.id, why: why(preferred.entry), via };
     return pick;
   }
-  const fallback = routeAmong(roster, live, { role, tier, trigger, avoid, filtered: true });
-  const pick = shapePick(role, fallback, trigger);
+  const live = roster.entries.filter(usable);
+  if (!live.length) {
+    const pick = shapePick(role, preferred, trigger);
+    pick.notes.push(`no model in the roster is reachable from here (${reach?.from ?? 'launch failures'}), so reachability is set aside`);
+    return pick;
+  }
+  // No fallback and no default that can run: the nearest that serves, across or up.
+  const nearest = routeAmong(roster, live, { role, tier, trigger, avoid, filtered: true });
+  const pick = shapePick(role, nearest, trigger);
   pick.unreachable = preferred.entry.id;
   if (pick.model) {
-    const across = tierRank(fallback.tier) <= tierRank(preferred.tier);
-    if (across) pick.raise = 1;
-    pick.notes.unshift(`${role} ran on ${pick.model.id}: ${preferred.entry.id} is not reachable`);
-  } else pick.notes.unshift(`${preferred.entry.id} is not reachable, and no reachable model serves ${role} at ${preferred.tier}`);
+    if (tierRank(nearest.tier) <= asked) pick.raise = 1;
+    pick.fell_back = { from: preferred.entry.id, to: pick.model.id, why: why(preferred.entry), via: 'the nearest that serves' };
+    pick.notes.unshift(`${role} ran on ${pick.model.id}: ${preferred.entry.id} is ${why(preferred.entry)}`);
+  } else pick.notes.unshift(`${preferred.entry.id} is ${why(preferred.entry)}, and no reachable model serves ${role} at ${preferred.tier}`);
   return pick;
 }
 
@@ -753,6 +1037,7 @@ function shapePick(role, chosen, trigger) {
     id: chosen.entry.id,
     provider: chosen.entry.provider,
     good_for: chosen.entry.good_for,
+    when: chosen.entry.rare ? [] : (chosen.entry.hints ?? []),
     level: chosen.entry.levels?.[role] ?? chosen.entry.levels?.any ?? null,
   } : null;
   const fired = chosen.entry?.rare && chosen.how === 'fired' ? trigger : null;
@@ -767,27 +1052,29 @@ export function roleMinimum(role) {
 function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   const notes = [];
   const base = Object.hasOwn(ROLES, role);
-  const floorIndex = roster.floor ? roster.entries.findIndex((entry) => entry.id === roster.floor) : -1;
-  const floorTiers = floorIndex >= 0 ? roster.entries[floorIndex].tiers : [];
-  // At any tier the floor serves, a model listed before it is cheaper than the
-  // floor the human named, so it does not run there; below the floor's lowest
-  // tier nothing runs.
-  const allowed = (entry, rank) => floorIndex < 0 || (rank >= roster.floorRank && (!floorTiers.includes(MODEL_TIERS[rank]) || roster.entries.indexOf(entry) >= floorIndex));
+  const allowed = (entry, rank) => floorAllows(roster, entry, rank);
+  // A floor that names a model lifts every ask to that model's lowest tier; a
+  // floor that names a tier keeps weaker models out and lifts no ask, since a
+  // model at or above it may fill a lower tier.
+  const floorLift = roster.floor && roster.floorKind !== 'tier' ? roster.floorRank : 0;
   const asked = Math.max(tierRank(tier), 0);
   const least = tierRank(roleMinimum(role));
-  const start = Math.max(asked, roster.floorRank, least);
+  const start = Math.max(asked, floorLift, least);
   const top = (entry) => Math.max(...entry.tiers.map(tierRank));
   const named = (entry) => entry.roles.includes(role);
   const general = (entry) => entry.roles.length === 0;
   const serves = (entry) => named(entry) || entry.default || general(entry);
-  const rareOk = (entry) => !entry.rare || tier === 'frontier' || (Boolean(trigger) && triggerFires(entry, trigger));
+  // A gated model runs when a gate line matches, or frontier is asked for with a reason.
+  const rareOk = (entry) => !entry.rare || (Boolean(trigger) && (tier === 'frontier' || triggerFires(entry, trigger)));
   // A second round may ask for another model, and another provider, for other blind spots.
   const away = (entry) => (!avoid ? 0 : entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
   const order = (entry) => (named(entry) ? 0 : entry.default ? 1 : 2);
+  // Between peers in one tier, the one whose when: the ask names comes first.
+  const fits = (entry) => (hintFires(entry, trigger) ? 0 : 1);
   const how = (entry) => ['named', 'default', 'general'][order(entry)];
   const at = (rank, ok) => {
     const pool = entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[rank]) && allowed(entry, rank) && serves(entry) && ok(entry));
-    pool.sort((x, y) => away(x) - away(y) || order(x) - order(y) || roster.entries.indexOf(x) - roster.entries.indexOf(y));
+    pool.sort((x, y) => away(x) - away(y) || fits(x) - fits(y) || order(x) - order(y) || roster.entries.indexOf(x) - roster.entries.indexOf(y));
     return pool.length ? { entry: pool[0], tier: MODEL_TIERS[rank], how: how(pool[0]) } : null;
   };
   let pick = null;
@@ -812,9 +1099,9 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   }
   const where = filtered ? 'reachable from here' : 'in the profile';
   const lift = start > asked
-    ? (roster.floorRank >= least && roster.floorRank > asked
-      ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start] }
-      : { said: `the ${role}'s minimum (fast is for scouts and mechanical work)`, to: MODEL_TIERS[start] })
+    ? (floorLift >= least && floorLift > asked
+      ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start], floor: true }
+      : { said: `the ${role}'s minimum (fast is only for scouts and mechanical work)`, to: MODEL_TIERS[start] })
     : null;
   // What the asked tier had that the pick passed over, so a message never says
   // nothing serves where a rare use or a second round set it aside.
@@ -836,7 +1123,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
         tier: MODEL_TIERS[start],
         how: 'none',
         notes,
-        gap: `no model ${where} serves ${role} at ${MODEL_TIERS[Math.max(least, roster.floorRank)]} or above: the runtime's own model runs; add one to the roster`,
+        gap: `no model ${where} serves ${role} at ${MODEL_TIERS[Math.max(least, floorLift)]} or above: the runtime's own model runs; add one to the roster`,
       };
     }
     candidates.sort((x, y) => top(y) - top(x) || (serves(x) ? 0 : 1) - (serves(y) ? 0 : 1) || away(x) - away(y));
@@ -848,7 +1135,10 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   } else if (pick.how === 'fired') {
     notes.push(`${pick.entry.id} runs: ${triggerKey(trigger)}`);
   } else if (tierRank(pick.tier) > asked) {
-    if (lift) {
+    if (lift && lift.floor && tierRank(pick.tier) === start) {
+      // The human's own floor doing its work is no gap to bring to them.
+      notes.push(`${lift.said} lifts ${role} from ${MODEL_TIERS[asked]} to ${lift.to}: ${pick.entry.id} runs`);
+    } else if (lift) {
       gap = `${lift.said} lifts ${role} from ${MODEL_TIERS[asked]} to ${lift.to}: ${pick.entry.id}${tierRank(pick.tier) > start ? `, at ${pick.tier}, the nearest that serves,` : ''} runs`;
     } else if (pick.how === 'named') {
       notes.push(`${role} runs on ${pick.entry.id} at ${pick.tier}, as the roster names it`);
@@ -864,7 +1154,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
       ? `the model that names the role ${role} is for rare use (${rareWhy(rareNamed)}): ${pick.entry.id} serves it as a general ${pick.tier} model`
       : `no model ${where} names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
   }
-  if (pick.entry.rare && pick.how !== 'fired' && !(trigger && triggerFires(pick.entry, trigger)) && tier !== 'frontier') notes.push(`${pick.entry.id} is for rare use: it runs because nothing else serves; record why`);
+  if (pick.entry.rare && pick.how !== 'fired' && !(trigger && (triggerFires(pick.entry, trigger) || tier === 'frontier'))) notes.push(`${pick.entry.id} is for rare use: it runs because nothing else serves; record why`);
   if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier} or the fallback: the same model runs this round too`);
   return { ...pick, gap, notes };
 }
@@ -892,13 +1182,19 @@ export function roleTier(role, { spec = null, project = null, builder = null } =
  * `effort:` for a role that takes the effort's, else the roster entry's level
  * for the role (`model`), else the blueprint's.
  */
-export function roleLevel(role, { spec = null, cap = DEFAULT_EFFORT_CAP, model = null } = {}) {
+export function roleLevel(role, { spec = null, cap = DEFAULT_EFFORT_CAP, model = null, floor = null } = {}) {
   const blueprint = ROLES[role] ?? SPECIALIST;
   const own = effortRank(model) >= 0 ? model : null;
   const wanted = blueprint.level === 'effort'
     ? (effortRank(spec) >= 0 ? spec : own ?? 'medium')
     : own ?? blueprint.level;
-  return effortRank(wanted) > effortRank(cap) ? cap : wanted;
+  return levelWithin(wanted, { cap, floor });
+}
+
+/** A level raised to the floor, then lowered to the cap: the cap wins where they cross. */
+export function levelWithin(level, { cap = DEFAULT_EFFORT_CAP, floor = null } = {}) {
+  const raised = effortRank(floor) > effortRank(level) ? floor : level;
+  return effortRank(raised) > effortRank(cap) ? cap : raised;
 }
 
 /** One step up the level scale, never above the cap. */
@@ -932,7 +1228,8 @@ export function homeReport({ env = process.env } = {}) {
   }
   const overrides = [];
   if (env.AEP_HOME) overrides.push('AEP_HOME moves the home');
-  if (cap.from === 'profile' && cap.level !== DEFAULT_EFFORT_CAP) overrides.push(`effort-cap ${cap.level}, from the profile`);
+  if (cap.from === 'profile' && cap.level !== DEFAULT_EFFORT_CAP) overrides.push(`cap ${cap.level}, from the profile`);
+  if (cap.floor) overrides.push(`level floor ${cap.floor}, from the profile`);
   if (roster.entries.length) overrides.push(`a roster of ${roster.entries.length} ${roster.entries.length === 1 ? 'model' : 'models'}${roster.floor ? `, floor ${roster.floor}` : ''}, from the profile`);
   for (const name of ['AEP_DISK_FLOOR', 'AEP_DISK_WARN']) if (env[name]) overrides.push(`${name}=${env[name]}`);
   return {
@@ -1235,6 +1532,9 @@ export function parseFrontmatterBlock(block) {
   let subIndent = 0;
   let subMap = null;
   let subMapIndent = 0;
+  // A top-level key over indented `key: value` lines is a map, as the
+  // profile's `default:` block is written.
+  let topMap = null;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   // A key inside a block map may start with a digit, as a level's role `3d`.
   const SUB_PAIR = /^\s+([A-Za-z0-9][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
@@ -1275,6 +1575,12 @@ export function parseFrontmatterBlock(block) {
       subMap[deep[1]] = scalar(deep[2]);
       continue;
     }
+    const inTop = topMap ? SUB_PAIR.exec(line) : null;
+    if (inTop) {
+      topMap[inTop[1]] = scalar(inTop[2]);
+      continue;
+    }
+    topMap = null;
     const nested = /^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(line);
     const last = pendingKey ? fields[pendingKey][fields[pendingKey].length - 1] : null;
     if (nested && last && typeof last === 'object') {
@@ -1307,6 +1613,13 @@ export function parseFrontmatterBlock(block) {
     const key = pair[1];
     const rest = stripComment(pair[2]).trim();
     if (rest === '') {
+      const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
+      if (SUB_PAIR.test(next) && !/^\s*-\s+/.test(next)) {
+        pendingKey = null;
+        fields[key] = {};
+        topMap = fields[key];
+        continue;
+      }
       // A key with nothing after it opens a block array. If no items follow it
       // stays an empty array, which the contract checks reject where the field
       // is required to have content.
@@ -1318,7 +1631,7 @@ export function parseFrontmatterBlock(block) {
     pendingKey = null;
     fields[key] = rest.startsWith('[') && rest.endsWith(']')
       ? parseInlineArray(rest)
-      : unquote(rest);
+      : rest.startsWith('{') && rest.endsWith('}') ? parseInlineMap(rest) : unquote(rest);
   }
 
   return { fields, errors };
@@ -1411,7 +1724,7 @@ const LOCAL_DATA = [
   /(^|[\s(`'"=:])\/[^\s\/`'"),;]+\/[^\s`'"),;]*/g,
   /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
   /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
-  /(^|[\s(,;])effort-cap\b[^,;]*/gi,
+  /(^|[\s(,;])(?:effort|level)-cap\b[^,;]*/gi,
 ];
 
 /** `value` with one user's local data replaced by `<local>`, and what was taken out. */

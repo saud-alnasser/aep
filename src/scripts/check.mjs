@@ -176,6 +176,15 @@ export function checkModelNames(root, { home } = {}) {
   return hits;
 }
 
+/**
+ * What is wrong with this person's roster, read from the local profile: an
+ * entry with no provider, a tier that is not one, a floor not in it. A warning,
+ * never a failure: the roster is the person's, not the repository's.
+ */
+export function checkRoster({ home } = {}) {
+  return modelRoster(home ? { home } : {}).problems;
+}
+
 // --- reference drift -------------------------------------------------------------
 
 /** `major.minor` of the first version number in a string, or null. */
@@ -489,6 +498,7 @@ export function runChecks(root) {
   const drift = checkReferences(root);
   const drivePage = checkDrive(root);
   const modelNames = checkModelNames(root);
+  const roster = checkRoster();
   const folds = checkFolds(root);
   const neutral = checkRuntimeNeutral(root);
   const failures = [
@@ -505,6 +515,7 @@ export function runChecks(root) {
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
     ...drivePage,
     ...modelNames,
+    ...roster,
   ];
   return {
     ok: failures.length === 0,
