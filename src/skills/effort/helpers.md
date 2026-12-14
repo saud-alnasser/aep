@@ -28,6 +28,10 @@ Do not use a helper:
 
 At most three helpers at once. Fewer, larger slices beat many thin ones.
 
+Each runs at its own reasoning effort, never above the cap: a builder at the
+effort's level, a reviewer at high, a scout at medium. In Claude Code, pass
+`effort` on every dispatch; `[[skills/effort/levels]]` says why and how.
+
 ## Briefing
 
 A helper knows only its brief. Give it, in plain words:

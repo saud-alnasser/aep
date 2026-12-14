@@ -13,7 +13,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/domain]]: the words the problem is described in are doing damage: one word meaning several things, several words for one thing, or a term nobody can define
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent, and briefing one well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
+  - [[skills/effort/levels]]: choosing the reasoning effort a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it
+  - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, before its outcome and checks are written
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
   - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
@@ -25,12 +27,14 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
+- [[skills/reframe]]: the human asks to reframe a vision, a design or a description, or accepts the offer to, when a new vision's problem may have expert words that would change what gets built
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
+  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board after a merge, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
 

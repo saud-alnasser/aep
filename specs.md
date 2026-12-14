@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.3.0
+**Version:** 5.4.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -234,7 +234,8 @@ effort's commander: the effort, launched or taken over, sends it what it needs
 mid-run and carries on; the vision answers from the human's grants in the
 vision file, or asks the human once and records the answer there. Under a grant
 the effort reports once `aep land` has closed it and again once it merged. The
-vision session waits without polling or a heartbeat: it ends its turn and a
+vision session waits without polling, keeping at most one long fallback wake
+(at least 30 minutes apart, only to reconcile): it ends its turn and a
 message wakes it, it begins every turn by reconciling from `aep status`, the
 forge and the threads rather than from the message that woke it, and
 `/aep:vision <slug>` picks it up if a thread dies before reporting. Each
@@ -247,6 +248,24 @@ what it can, batches what only the human can answer, brings the efforts a
 merge touches up to date, and runs until every effort has merged
 (`merge: auto`) or is ready for the human to merge (`merge: human`). It reports
 against the vision's done-checks.
+
+The vision thread runs at medium reasoning effort and starts each effort's
+thread at its spec's level (11.9). A vision file's `product: vision` grants the
+vision thread the product calls inside the vision (what an effort shows, says
+or lets a user do, within its vision and done-checks): it decides them as the
+human would, the effort records each with its reason under `# Decisions`, and
+the next report lists them so the human can reverse any; scope beyond the
+vision and its done-checks stays the human's. `board:` in
+`rules/version-control.md` names the command that builds the project's own
+progress board; after every merge the vision runs `aep board` and publishes the
+result where the vision file says. After a host restart or a usage limit the
+vision reconciles, sends every effort thread that stopped without reporting a
+message to carry on, launches what became ready, and re-arms its fallback wake;
+a usage limit also gets one wake scheduled for its reset where the runtime can.
+Every effort has creative freedom inside its outcome and may propose one thing
+more under `# Proposed`, built so it can be dropped and shown in a demo. Each
+costly step runs once, where it tells most: targeted tests between fixes, one
+full gate on the final head.
 
 Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
@@ -300,8 +319,8 @@ moves only the final status.
 ### 11.2 Effort
 
 One agent carries one effort from request to finished branch. It reads what
-applies, asks only human-column questions up front, writes a spec sized to the
-change, opens the effort, builds, verifies every check with evidence, runs one
+applies, asks only human-column questions up front, sharpens the task (11.10),
+writes a spec sized to the change with its reasoning effort (11.9), opens the effort, builds, verifies every check with evidence, runs one
 review, records its decisions, and closes. There are no ticket files and no
 lanes. Pages under `skills/effort/` cover UI, test-first work, debugging,
 prototyping, domain language, helpers, conflicts and the tracker, and load only
@@ -314,9 +333,12 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `accepted`, `implemented`), `merge:` (`human`, the default, or `auto`),
 `bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
-`release`, `write-outside`), optional `vision:` and `builds-on:`. A vision
+`release`, `write-outside`), `effort:` (`low`, `medium` or `high`; `aep
+check` rejects any other value), optional `vision:` and `builds-on:`. A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
-that names it. A check is a
+that names it, and may carry `product:` (`human`, the default, or `vision`) and
+`effort-cap:` (11.9). An optional `# Proposed` section holds the one extra the
+owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
@@ -329,7 +351,7 @@ remain valid history.
 | reviewer | the built effort needs eyes that did not write it | `reviewer` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
-At most three at once. Never for work a handful of tool calls finishes, to
+At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
 double-check the owner's work, per checklist item, or for design and UI. A
 builder works in the effort's surface on files it owns and does not commit; the
 owner commits.
@@ -340,8 +362,8 @@ One fresh reviewer judges correctness first and standards second, reports every
 finding it believes with a severity (Important, Nit, Pre-existing) and the line
 it opened, and skips what linters enforce. The owner validates each finding:
 fixes the real ones, declines the wrong ones with a reason, and routes
-out-of-scope ones to `# Needs you`. A second round only after a non-trivial fix;
-two at most.
+out-of-scope ones to `# Needs you`. A second fresh reviewer reviews the fixes
+whenever the first round changed anything; two rounds at most.
 
 ### 11.6 UI
 
@@ -370,6 +392,44 @@ the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary; what scripts need rides in an HTML comment block
 in pull request and issue bodies, which `reconcile.mjs` reads (and the folded
 `AEP` block 5.0 wrote).
+
+### 11.9 Reasoning effort
+
+Each effort runs at the reasoning effort its work needs, and never above a cap
+the human can see. A spec's `effort:` is AEP's own scale, `low`, `medium` or
+`high`, filled by whoever drafts the spec from the effort skill's `levels`
+page: high for designing or building a system, tuning a model, migrating data
+or a bug whose cause is unknown; medium for tooling, CI, docs, polish and
+follow-ups; low for mechanical changes. The effort's own session and its
+builders run at that level, a reviewer at high, a scout and the vision thread
+at medium. The same page maps the scale to each tool (Claude Code's `--effort`
+and `/effort`, its Agent tool's `effort` parameter, T3 Code's
+`modelSelection.options.effort`, Codex's `model_reasoning_effort`, and none),
+and is the explicit instruction Claude Code's Agent tool needs before it sets a
+sub-agent's effort. The Claude Code plugin's reviewer and scout carry `effort:`
+in their definitions as a fallback.
+
+The cap is `high` by default. The human's profile sets it either way with
+`effort-cap:` in the frontmatter of `~/.aep/profile.md` (`low`, `medium`,
+`high`, `xhigh` or `max`); a vision lowers it for its efforts with
+`effort-cap:`; the lowest that applies wins, and a value that is not a cap is
+ignored and reported. Install, upgrade, `aep status` and the session hook say
+"efforts are capped at" the level, and how to change it. No agent runs above
+the cap or raises it; raising it is the human's, in so many words. An effort
+that needs more stops and asks. An effort that changes level mid-way records
+the change and why under `# Decisions`, and returns to its spec's level after.
+
+### 11.10 Sharpening and reframing
+
+Spec drafting sharpens the task, adapted from pstack's `sharpen` (MIT, Lauren
+Tan): what a top professional would do beyond the brief, the rawest material to
+start from, the methods they would use, and what would independently show the
+result is right, which shapes the checks. Experiments settle choices; taste
+goes to the human. `/aep:reframe`, adapted from pstack's `reframe` with the
+same credit, is opt-in: offered once for a new vision, it gives 8 to 12 ranked
+expert terms with confirmed links, two or three neighbouring fields, what was
+missed, and a rewrite of the vision's or design's description that replaces it
+only on the human's yes.
 
 ## 12. Knowledge
 
@@ -404,6 +464,7 @@ seeds no reference files.
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
+| `board` | runs `board:` from `rules/version-control.md`, the project's own progress board, in the main checkout |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -506,7 +567,9 @@ merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
 
-**status.** Each active vision also lists its merged efforts (specs on the
+**status.** Each open effort shows its `effort:` level, and one above the cap
+in force is listed as waiting on the human; the board ends by saying where the
+cap is and how to change it (11.9). Each active vision also lists its merged efforts (specs on the
 default branch's remote copy naming it) and its open ones. It sweeps first and
 sets `core.longpaths` on Windows. The board's `disk` gives free space against
 the floor and mark, Windows long paths and `core.longpaths`, what is left under
@@ -515,7 +578,8 @@ project; each effort lists its builder worktrees, and each worktree the disk it
 uses, read within 20 seconds. What needs the human waits on them. The session
 hook reads the same board without sweeping or sizing.
 
-**check.** Frontmatter, `use-when`, links, ownership, index freshness, reference
+**check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
+`effort-cap:` and `product:` values, ownership, index freshness, reference
 version drift, links into retired paths (warnings), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
@@ -557,8 +621,8 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; eleven skills (`vision`, `effort`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`) with their pages; three agents (`reviewer`,
+The payload: `protocol.md`; twelve skills (`vision`, `effort`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
 `scout`, `builder`); eight templates (`spec`, `vision`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
@@ -566,8 +630,8 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 
 | Skill | Pages |
 | --- | --- |
-| vision | `t3code`, `claude-code`, `orchestrating` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start` |
+| vision | `t3code`, `claude-code`, `orchestrating`, `running` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen` |
 | review | `survey` |
 | learn | `product-docs` |
 | manage | `upgrade-4` |
@@ -586,7 +650,8 @@ The Claude Code adapter ships:
 
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
   older release) and `session.mjs`, which adds context: the AEP version, the
-  open efforts and active visions, the human's profile (capped), and the names and
+  open efforts with their levels and active visions, the effort cap, the human's
+  profile (capped), and the names and
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
@@ -646,6 +711,7 @@ touches the repository's, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
+Both end by saying where the effort cap is and how to change it.
 
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and `position/`; removes
@@ -723,6 +789,11 @@ upgrade notes.
 - the guard decides correctly on push, force push, tag push, base-branch push,
   merge, publish, release, ordinary commands, and writes inside and outside the
   project;
+- `check` rejects an `effort:` outside `low`, `medium` and `high`; the cap is
+  high by default, set by the profile, lowered by a vision, the lowest wins and
+  a bad value is ignored and reported; `status`, install, upgrade and the
+  session hook say it; an effort above its cap waits on the human; `board`
+  runs `board:` and says when there is none;
 - `usage` totals a fixture transcript correctly;
 - an upgrade of a 4.x fixture removes, keeps and reports as section 19 says;
 - the release stamps match the content.

@@ -22,11 +22,12 @@ Then ask about the human's column only, in at most two rounds:
 - **Taste**: references, products it should feel like, things to avoid.
 - **Non-negotiables**: stack, constraints, deadlines, what must not change.
 - **Limits**: what is out of scope; what you may push, open as pull requests,
-  or create in the tracker.
+  or create in the tracker; whether the product calls inside it are yours.
 
-Every question carries your recommended answer, so the human can accept in one
-word, through the runtime's question tool when it has one. If the human said
-not to ask, write your assumptions into the vision and proceed.
+Every question carries your recommended answer, asked through the runtime's
+question tool when it has one. If the human said
+not to ask, write your assumptions into the vision and proceed. For a new
+vision, offer `/aep:reframe` once, in one line.
 
 ## 2. Write the vision
 
@@ -35,7 +36,7 @@ when, taste, non-negotiables, and the effort map. One page. It is the brief
 every effort reads, so write it to inspire good work, not to prescribe it:
 outcomes and the feel, never layouts or implementations. It stays in the main
 checkout, so give each effort its absolute path. Offer to commit it to the base
-branch; where other people will work its efforts, recommend it.
+branch, recommended where others will work its efforts.
 
 A standing preference the human states ("never ask me mid-run", "I like dense
 dashboards") goes to the profile (`[[skills/learn]]`), not the vision.
@@ -44,10 +45,9 @@ dashboards") goes to the profile (`[[skills/learn]]`), not the vision.
 
 Cut the vision into efforts, each one pull request that a reviewer can hold in
 their head and that leaves the product working. Prefer fewer, coherent efforts
-to many thin ones; never split one design across efforts. Efforts that would
-change the same files are not parallel: make one depend on the other, or make
-them one effort. Write the map, with each effort's dependencies, into the
-vision's `# Efforts` table.
+to many thin ones; never split one design across efforts. Efforts that change
+the same files are not parallel: chain them, or make them one. Write the map,
+with each effort's dependencies, into the vision's `# Efforts` table.
 
 Where `tracker:` is on and the human allowed it in the interview, project the
 vision as one parent issue with a sub-issue per effort, per
@@ -61,27 +61,30 @@ about which efforts run, is `[[skills/vision/orchestrating]]`; read it now.
 
 For each effort that page finds ready:
 
-1. Write its draft spec at `.aep/scratch/<slug>/spec.md`: outcome, constraints,
-   checks, out of scope, and `vision: <vision>`, whose file grants for it.
+1. Write its draft spec at `.aep/scratch/<slug>/spec.md`, sharpened
+   (`[[skills/effort/sharpen]]`): outcome, constraints, checks, out of scope,
+   `effort:` (`[[skills/effort/levels]]`), and `vision: <vision>`, whose file
+   grants for it.
    Never copy `merge:` or `bypass:` into it, or withdrawing one in the vision
    would not reach it. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
    (add `--on <effort>` to stack on an unmerged dependency, and
    `--number <n> --issue` for its sub-issue). Note `surface` and `branch`.
-3. Start one thread or session for it, in that surface, running `/aep:effort`
-   on it, the way your runtime's page says:
+3. Start one thread or session for it, in that surface, at its level, running
+   `/aep:effort` on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
 
-Launch them at once. Each launch links back to this session and tells the
-effort to report back here as its last action, whatever the outcome. Without a
+Launch them at once, each told to report back here as its last action. Without a
 way to start threads, run them yourself in dependency order, each through
 `[[skills/effort]]`.
 
 ## 5. Collect
 
-End your turn and let each report wake you; never poll or keep a heartbeat.
+End your turn and let each report wake you; never poll, and keep at most one
+long fallback wake. `[[skills/vision/running]]` covers thread levels, product
+calls, the board, and waking up after a restart or a usage limit.
 Begin every turn by reconciling from the state (`aep status`, the forge, the
-threads), whatever woke you: a lost wake then costs nothing. If a thread dies
+threads), whatever woke you, so a lost wake costs nothing. If a thread dies
 before it reports, `/aep:vision <slug>` picks the vision up from its state.
 Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
@@ -113,6 +116,6 @@ yet a vision starts at step 1, with the issue as the brief.
 
 ## The vision is alive
 
-Direction the human adds at any time goes into the vision file and the map, and
-to the affected threads. Feedback on one effort's build goes to its thread,
+New direction from the human goes into the vision file and the map, and to the
+affected threads. Feedback on one effort's build goes to its thread,
 unless the human states it as a standing principle.

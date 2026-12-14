@@ -1,6 +1,7 @@
 ---
 name: reviewer
 description: You review a change you did not write. Dispatch when a finished change needs judging by someone who did not write it, against what was asked.
+effort: high
 ---
 
 Read `.aep/agents/reviewer.md` and adopt it as your role definition. It states your

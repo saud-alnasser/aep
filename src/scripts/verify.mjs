@@ -583,8 +583,8 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll or keep a heartbeat/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
-    'vision.md: no pull request of an effort, no heartbeat, drafts never copy the grants');
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll, and keep at most one\s+long fallback wake/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
+    'vision.md: no pull request of an effort, no polling and one long fallback wake at most, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
   ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
@@ -2333,6 +2333,130 @@ section('guard', async () => {
   ok(quiet.code === 0 && quiet.stdout.trim() === '', 'the guard hook prints nothing for an ordinary command', quiet);
   const garbage = node(path.join(HOOKS, 'guard.mjs'), [], { cwd: repo, input: 'not json' });
   ok(garbage.code === 0 && garbage.stdout.trim() === '', 'the guard hook stays silent on bad input');
+});
+
+section('effort', async () => {
+  // The field: a spec says low, medium or high, and check refuses anything else.
+  const repo = installedRepo('effort-field');
+  const check = () => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  const reindex = () => node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  const spec = (effort) => write(repo, '.aep/efforts/9-levels/spec.md', `---\nstatus: accepted\neffort: ${effort}\n---\n\n# Outcome\n\nLevels.\n\n# Checks\n\n- [ ] one\n`);
+  for (const level of contract.EFFORT_LEVELS) {
+    spec(level);
+    reindex();
+    ok(check().code === 0, `check accepts effort: ${level}`, check().stdout);
+  }
+  for (const bad of ['xhigh', 'max', 'hard', 'High']) {
+    spec(bad);
+    reindex();
+    const result = check();
+    ok(result.code === 1 && new RegExp(`effort is "${bad}"`).test(result.stdout), `check rejects effort: ${bad} on a spec`, result.stdout);
+  }
+  spec('medium');
+  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\n---\n\n# Vision\n\nShip.\n');
+  reindex();
+  const visionCheck = check();
+  ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap and product', visionCheck.stdout);
+  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
+  reindex();
+  ok(check().code === 0, 'check accepts a vision\'s effort-cap: medium and product: vision', check().stdout);
+  fs.rmSync(path.join(repo, '.aep', 'efforts', '9-levels'), { recursive: true });
+  reindex();
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'vision');
+
+  // The cap: high by default, the profile's either way, a vision only lowers
+  // it, the lowest wins, and a bad value never lifts it.
+  const home = tempDir('effort-home');
+  const profile = (text) => write(home, 'profile.md', text);
+  const cap = (vision) => contract.effortCap({ home, vision });
+  eq(cap().level, 'high', 'with no profile the cap is high');
+  eq(cap().from, 'default', 'and it says it is the default');
+  profile('---\neffort-cap: medium\n---\n\n# Profile\n');
+  eq(cap().level, 'medium', 'the profile lowers the cap');
+  profile('---\neffort-cap: max\n---\n\n# Profile\n');
+  eq(cap().level, 'max', 'the profile raises the cap');
+  eq(cap({ slug: 'crunch', cap: 'low' }).level, 'low', 'a vision lowers the cap below the profile\'s');
+  profile('---\neffort-cap: low\n---\n\n# Profile\n');
+  eq(cap({ slug: 'crunch', cap: 'max' }).level, 'low', 'a vision never raises the cap: the lowest wins');
+  profile('---\neffort-cap: ultra\n---\n\n# Profile\n');
+  const bad = cap();
+  ok(bad.level === 'high' && bad.problems.some((p) => p.includes('"ultra"')), 'a cap that is no level leaves the default and is reported', bad);
+  ok(/efforts are capped at high/.test(contract.effortCapNotice(cap())) && /effort-cap:/.test(contract.effortCapNotice(cap())), 'the notice says the cap and how to change it');
+
+  // status says it, shows each effort's level, and holds one above its cap.
+  const env = { ...ENV, AEP_HOME: home };
+  profile('# Profile\n\nNo cap set.\n');
+  draft(repo, 'hard-thing', ['done'], 'effort: high\nvision: crunch\n');
+  draft(repo, 'easy-thing', ['done'], 'effort: medium\n');
+  const opener = (slug) => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['open', slug], { cwd: repo, env });
+  opener('hard-thing');
+  opener('easy-thing');
+  const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
+  ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /effort-cap:/.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
+  ok(/easy-thing.*effort medium/.test(status.stdout), 'aep status shows an effort\'s level', status.stdout);
+  ok(/hard-thing: effort: high is above the cap, medium \(vision crunch\)/.test(status.stdout), 'an effort above its vision\'s cap waits on the human', status.stdout);
+  ok(!/easy-thing: effort/.test(status.stdout), 'an effort within the cap does not wait', status.stdout);
+  const board = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
+  eq([board?.effort_cap?.level, board?.visions?.[0]?.effort_cap], ['high', 'medium'], 'status --json carries the cap and each vision\'s');
+  eq(board?.efforts?.map((e) => [e.effort_level, e.cap]), [['high', 'medium'], ['medium', 'high']], 'status --json carries each effort\'s level and cap');
+
+  // The session hook says it too.
+  const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  ok(/efforts are capped at high/.test(said) && /effort high, capped at medium/.test(said), 'the session hook says the cap and each effort\'s level', said);
+
+  // install and upgrade say it.
+  const fresh = makeRepo('effort-install');
+  const installed = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh], { env });
+  ok(/efforts are capped at high/.test(installed.stdout), 'install says efforts are capped at high', installed.stdout.slice(-600));
+  profile('---\neffort-cap: medium\n---\n');
+  const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env });
+  ok(/efforts are capped at medium \(set in your profile\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
+
+  // board: none, built, and failed.
+  const boardRun = () => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: path.join(repo, '.aep', 'worktrees', '2-easy-thing'), env });
+  let built = boardRun();
+  ok(built.code === 0 && json(built.stdout)?.state === 'none', 'aep board with no board: says aep status is the board', built.stdout);
+  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  fs.writeFileSync(vc, read(vc).replace(/^board: .*$/m, 'board: node -e "require(\'fs\').writeFileSync(\'board.txt\', process.cwd())"'), 'utf8');
+  git(repo, 'commit', '-q', '-am', 'board');
+  built = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: repo, env });
+  ok(built.code === 0 && json(built.stdout)?.state === 'built' && fs.existsSync(path.join(repo, 'board.txt')), 'aep board runs board: in the main checkout', built.stdout);
+  fs.writeFileSync(vc, read(vc).replace(/^board: .*$/m, 'board: node -e "process.exit(3)"'), 'utf8');
+  built = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: repo, env });
+  ok(built.code === 1 && json(built.stdout)?.state === 'failed', 'a failing board command stops with its exit', built.stdout);
+
+  // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
+  const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;
+  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('builder').effort], ['high', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout at medium, its builder at its effort\'s level');
+
+  // The shipped text carries the table, the mapping, the cap and the credits.
+  const levels = read(path.join(SRC, 'skills', 'effort', 'levels.md'));
+  for (const row of ['designing or building a system', 'tuning a model', 'migrating data', 'a bug whose cause is unknown', 'tooling, CI, docs, polish']) ok(levels.includes(row), `the levels page's default table names "${row}"`);
+  for (const tool of ['Claude Code', 'T3 Code', 'Codex', '| none |']) ok(levels.includes(tool), `the levels page maps the scale to ${tool}`);
+  ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort`/.test(levels), 'the levels page is the explicit instruction Claude Code\'s Agent tool needs');
+  ok(/\| a reviewer \| high \|/.test(levels) && /\| a scout \| medium \|/.test(levels) && /\| the vision thread \| medium \|/.test(levels) && /\| a builder \| its effort's level \|/.test(levels), 'the levels page sets each agent\'s level');
+  ok(/Efforts are capped at high/.test(levels) && /stop and ask/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, the stop, and the recorded change and return');
+  for (const [file, skill] of [['skills/effort/sharpen.md', 'sharpen'], ['skills/reframe.md', 'reframe']]) {
+    const text = read(path.join(SRC, ...file.split('/')));
+    ok(text.includes(`\`${skill}\` skill of pstack by Lauren Tan (MIT licence)`) && text.includes('https://github.com/cursor/plugins/tree/main/pstack'), `${file} credits pstack's ${skill}`);
+  }
+  const sharpen = read(path.join(SRC, 'skills', 'effort', 'sharpen.md'));
+  ok(/top professional/.test(sharpen) && /rawest material/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
+  const reframe = read(path.join(SRC, 'skills', 'reframe.md'));
+  ok(/8 to 12 terms, ranked/.test(reframe) && /Neighbouring fields/.test(reframe) && /What was missed/.test(reframe) && /Open every link/.test(reframe) && /only on their\s+yes/.test(reframe), 'reframe ranks terms, confirms links, borrows fields, names the missed, and rewrites only on a yes');
+  const effortSkill = read(path.join(SRC, 'skills', 'effort.md'));
+  ok(effortSkill.includes('[[skills/effort/sharpen]]') && effortSkill.includes('[[skills/effort/levels]]'), 'the effort skill sharpens and sets the level when it drafts');
+  const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
+  ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
+  const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /`aep board`/.test(running) && /## After a restart or a usage limit/.test(running), 'the running page carries product calls, the extra, costly steps, the board and recovery');
+  ok(/modelSelection:\s+\{ instanceId, model, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort');
+  ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort');
+  const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
+  ok(/^effort: medium\s+#/m.test(specTemplate) && /^# Proposed$/m.test(specTemplate) && /creative freedom/.test(specTemplate), 'the spec template carries effort:, creative freedom, and a proposed extra');
+  ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /effort-cap:/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and effort-cap:');
+  ok(/## 4\. A second round over the fixes/.test(read(path.join(SRC, 'skills', 'review.md'))), 'review keeps a second round over the fixes');
 });
 
 section('hooks', () => {

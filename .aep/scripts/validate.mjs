@@ -29,6 +29,9 @@ import {
   RETIRED_PER_CLONE_DIRS,
   SPEC_STATUSES,
   MERGE_MODES,
+  EFFORT_LEVELS,
+  EFFORT_CAPS,
+  PRODUCT_MODES,
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
@@ -156,6 +159,17 @@ function checkArtifact(root, file, out) {
   }
   if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
+  }
+  // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
+  // nothing else, so a typo never reads as a level a tool might take.
+  if (isSpec && fields.effort !== undefined && !EFFORT_LEVELS.includes(fields.effort)) {
+    out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_LEVELS.join(', ')}`);
+  }
+  if (isVision && fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) {
+    out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+  }
+  if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
+    out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);
   }
 
   // A closed effort is settled history: its links describe the release it was

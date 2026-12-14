@@ -8,6 +8,7 @@
 // Anything outside the subset is reported as a parse error, not guessed at.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /**
@@ -70,7 +71,9 @@ export const PROTOCOL_FILES = [
   'skills/effort/domain.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
+  'skills/effort/levels.md',
   'skills/effort/prototype.md',
+  'skills/effort/sharpen.md',
   'skills/effort/start.md',
   'skills/effort/tdd.md',
   'skills/effort/tracker.md',
@@ -82,12 +85,14 @@ export const PROTOCOL_FILES = [
   'skills/learn/product-docs.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
+  'skills/reframe.md',
   'skills/repo.md',
   'skills/review.md',
   'skills/review/survey.md',
   'skills/vision.md',
   'skills/vision/claude-code.md',
   'skills/vision/orchestrating.md',
+  'skills/vision/running.md',
   'skills/vision/t3code.md',
   'skills/write.md',
   'templates/agents.template.md',
@@ -136,11 +141,11 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The eleven skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo'];
+/** The twelve skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
-  vision: ['t3code', 'claude-code', 'orchestrating'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start'],
+  vision: ['t3code', 'claude-code', 'orchestrating', 'running'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'sharpen'],
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],
@@ -150,6 +155,7 @@ export const SKILL_PAGES = {
   labels: [],
   ci: [],
   repo: [],
+  reframe: [],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */
@@ -361,6 +367,62 @@ export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
 /** Who merges an effort: the human, or the effort itself once its checks pass. */
 export const MERGE_MODES = ['human', 'auto'];
 export const VISION_STATUSES = ['active', 'done'];
+/** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
+export const PRODUCT_MODES = ['human', 'vision'];
+
+/**
+ * Reasoning effort. A spec says how hard its work is on AEP's own three-step
+ * scale, and each agent maps that to its tool. A cap may sit above the scale,
+ * at a tool's costlier settings, only because the human raised it.
+ */
+export const EFFORT_LEVELS = ['low', 'medium', 'high'];
+export const EFFORT_CAPS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const DEFAULT_EFFORT_CAP = 'high';
+
+/** The human's AEP home: `$AEP_HOME`, else `~/.aep`. */
+export function aepHome(env = process.env) {
+  return env.AEP_HOME || path.join(os.homedir(), '.aep');
+}
+
+/** The rank of a cap or level, low first; -1 for anything else. */
+export function effortRank(value) {
+  return EFFORT_CAPS.indexOf(value);
+}
+
+/**
+ * The cap in force, and where it came from. The human's profile sets it either
+ * way (`effort-cap:` in `~/.aep/profile.md`), else it is the default; a vision
+ * can only lower it. The lowest that applies wins. A value that is not a cap
+ * is ignored and named in `problems`, so a typo never lifts the ceiling.
+ */
+export function effortCap({ home = aepHome(), vision = null } = {}) {
+  const problems = [];
+  let level = DEFAULT_EFFORT_CAP;
+  let from = 'default';
+  const profile = path.join(home, 'profile.md');
+  const set = fs.existsSync(profile) ? readArtifact(profile).fields['effort-cap'] : undefined;
+  if (set !== undefined) {
+    if (effortRank(set) >= 0) {
+      level = set;
+      from = 'profile';
+    } else problems.push(`effort-cap "${set}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so the default holds`);
+  }
+  if (vision && vision.cap !== undefined) {
+    if (effortRank(vision.cap) < 0) problems.push(`effort-cap "${vision.cap}" in vision ${vision.slug} is not one of ${EFFORT_CAPS.join(', ')}`);
+    else if (effortRank(vision.cap) < effortRank(level)) {
+      level = vision.cap;
+      from = `vision ${vision.slug}`;
+    }
+  }
+  return { level, from, profile, problems };
+}
+
+/** The one sentence install, upgrade, status and the session hook say about the cap. */
+export function effortCapNotice(cap) {
+  const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your profile' : `lowered by ${cap.from}`;
+  return `efforts are capped at ${cap.level} (${why}): no agent runs above it on its own. ` +
+    `Change it with effort-cap: low, medium, high, xhigh or max in the frontmatter of ${cap.profile ?? '~/.aep/profile.md'}; a vision can lower it with effort-cap: in its file`;
+}
 
 /**
  * A reference's own frontmatter, beyond `use-when`.

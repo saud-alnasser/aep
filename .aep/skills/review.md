@@ -17,7 +17,8 @@ from the code under review.
 
 ## 2. Run the reviewer
 
-Start one `[[agents/reviewer]]` with a short brief: the surface path, the diff
+Start one `[[agents/reviewer]]`, at high reasoning effort lowered to the cap
+(`[[skills/effort/levels]]`), with a short brief: the surface path, the diff
 command (`git diff <merge-base>...HEAD` plus `git status`), the spec path, and
 the repository's review rule (`rules/review.md`) if it exists. It reads the rest
 itself. Without sub-agents, do the reviewer's pass yourself in a fresh frame:
@@ -50,11 +51,12 @@ something. Check each finding against the code yourself:
 
 Fix Nits that are cheap and clearly better; leave the rest.
 
-## 4. A second round only when it pays
+## 4. A second round over the fixes
 
-Review again only if a fix was not trivial (it changed behaviour or design,
-not just a line). Give the second reviewer the new range and say what changed.
-Two rounds is the most a change needs.
+Once the first round's fixes are in, review again: a fresh reviewer, at high
+again, over the new range, told what changed and why. A fix can break what the
+first reviewer passed, and the second round is where that shows. Skip it only
+when the first round changed nothing. Two rounds is the most a change needs.
 
 ## Report
 

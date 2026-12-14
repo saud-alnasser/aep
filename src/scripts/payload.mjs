@@ -71,8 +71,8 @@ export const NOTICES = [
   {
     since: '5.0.0',
     check:
-      'AEP 5 replaces the 4.x procedure. Eleven skills (vision, effort, review, learn, handoff, ' +
-      'write, install, manage, labels, ci, repo) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
+      'AEP 5 replaces the 4.x procedure. Its skills (vision, effort, review, learn, handoff, ' +
+      'write, install, manage, labels, ci, repo, and reframe from 5.4) and three agents (reviewer, scout, builder) replace the 4.x ones; policies/ ' +
       'is gone, its rules now in protocol.md. An effort is one spec.md with # Checks and no ' +
       'tickets, plan, log, or lane; efforts already in .aep/efforts/ are kept as they are, as ' +
       'history. aep.mjs keeps status, open, close, and check, and adds usage; start, dispatch, ' +
@@ -81,6 +81,17 @@ export const NOTICES = [
       'to the tool version they were verified against. Links in your own files that point into ' +
       'a retired path are listed above with their successor: repairing them is yours. The ' +
       'manage skill page manage/upgrade-4 walks the rest.',
+  },
+  {
+    since: '5.4.0',
+    check:
+      'Each effort now runs at a reasoning effort its spec names (effort: low, medium or high), ' +
+      'which the agent maps to its own tool, and nothing runs above a cap: high unless ' +
+      'effort-cap: in the frontmatter of ~/.aep/profile.md says otherwise, and lower where a ' +
+      'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
+      'may grant its own product calls with product: vision. Set board: in ' +
+      'rules/version-control.md to the command that builds your own progress board, and ' +
+      'aep board runs it. /aep:reframe is a new, opt-in skill.',
   },
 ];
 

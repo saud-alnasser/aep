@@ -1,5 +1,5 @@
 ---
-merge: ask
+merge: human
 effort: high
 status: accepted
 ---
@@ -115,5 +115,5 @@ What worldline found running a vision with four efforts in parallel:
 # Needs you
 
 - Merge: this changes AEP for every repository, so the merge is yours (`merge:
-  ask`). Ship it after merging with `claude plugin marketplace update
+  human`). Ship it after merging with `claude plugin marketplace update
   aep-marketplace`, `claude plugin update aep@aep-marketplace`, and a restart.

@@ -32,7 +32,9 @@ go. Never ask about steps this skill defines.
 
 ## 2. Spec and open
 
-Write `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`:
+Sharpen the task first (`[[skills/effort/sharpen]]`), then write
+`.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
+`effort:` from `[[skills/effort/levels]]`:
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.
@@ -58,9 +60,8 @@ started you, never by you; where one is set, it holds you to your checks.
 ## 3. Build
 
 Build it. You decide the architecture, structure, naming, design and UI, inside
-the vision's direction and the repository's rules. Match the code around you unless
-you are deliberately improving it, and then improve it properly. Fix root
-causes. Keep the diff about this effort; record an unrelated problem you notice
+the vision's direction and the repository's rules. Match the code around you, or
+improve it properly. Fix root causes. Keep the diff about this effort; record an unrelated problem you notice
 in `# Needs you` instead of fixing it.
 
 Load a page when it applies:
@@ -74,14 +75,16 @@ Load a page when it applies:
 | the words for the problem are muddled | `[[skills/effort/domain]]` |
 | part of the work could run in parallel | `[[skills/effort/helpers]]` |
 | a rebase or merge conflicts | `[[skills/effort/conflicts]]` |
+| the work turns harder or easier than its level | `[[skills/effort/levels]]` |
 
 Commit as you go, in the repository's commit convention. When you had to learn
 how a tool behaves, write it down with `[[skills/learn]]` before you move on.
 
 ## 4. Verify
 
-Run every check against the running system, and tick it with its evidence in
-one line: `- [x] <check>: <command> passed (41 tests)` or a screenshot path.
+Run each costly step once, where it tells most: targeted tests between fixes,
+the full suite once on the final head. Run every check against the running
+system, and tick it with its evidence in one line: `- [x] <check>: <command> passed (41 tests)` or a screenshot path.
 Do not paste output blocks into the spec. A check you cannot meet stays
 unticked with what blocked it under `# Needs you`. A check only the human can
 run (a live server, a device, a licence) goes to `# Needs you` as a step for
@@ -91,8 +94,8 @@ them, not a blocker for you.
 
 Once every check you can run is ticked, run `[[skills/review]]`: one fresh
 reviewer over the whole branch against the spec. Validate each finding yourself;
-fix the real ones, decline the wrong ones with a reason. A second round only if
-a fix was not trivial.
+fix the real ones, decline the wrong ones with a reason. A second round reviews
+the fixes; two at most.
 
 ## 6. Close
 

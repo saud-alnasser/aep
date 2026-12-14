@@ -13,6 +13,7 @@ feature a page. Leave out a section with nothing to say.
 status: draft            # draft; aep open stamps accepted, aep close implemented
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
+effort: medium           # low, medium or high: how hard the work is, from the effort skill's levels page
 merge: human             # human; auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
 allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside
@@ -34,6 +35,11 @@ Hard limits only: compatibility, performance budgets, things that must not chang
 # Out of scope
 What this effort deliberately does not do.
 
+# Proposed
+The one thing more than the brief the owner chose to build, if any: what and
+why, built so it can be dropped, and the demo that shows it (a screenshot, a
+recording, a command to run). The human keeps or drops it.
+
 # Decisions
 The owner's significant choices, one line of why each. Filled while building.
 
@@ -41,5 +47,6 @@ The owner's significant choices, one line of why each. Filled while building.
 What only the human can settle or run. Empty means nothing.
 ```
 
-Write UI checks as outcomes the user sees ("the balance is readable at a glance
+The design inside the outcome is the owner's: creative freedom, not a
+prescription. Write UI checks as outcomes the user sees ("the balance is readable at a glance
 on a 1280x720 screen"), never as pixel sizes or layouts.

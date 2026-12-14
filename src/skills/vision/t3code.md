@@ -5,9 +5,8 @@ use-when: "running /aep:vision under T3 Code, to launch each effort as its own t
 # Vision under T3 Code
 
 **One thread is one effort**: one row, one worktree, one pull request; an effort's helpers
-are its sub-agents, never threads. T3's tools reach the agent as
-`mcp__t3-code__<name>`; if one named here is missing, check what the session
-offers and correct this page.
+are its sub-agents, never threads. If a T3 tool named here is
+missing, check what the session offers and correct this page.
 
 ## Launch one effort
 
@@ -22,12 +21,15 @@ After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
+  modelSelection:    { instanceId, model, options: { effort: <level> } }
   message:           <the launch prompt below>
   delegatedFrom:     { environmentId, threadId, title: "Vision <vision>" }
 ```
 
-Pass `branch`, or T3's pull request features stay off for that thread. Launch
-every ready effort in the same turn.
+Pass `branch`, or T3's pull request features stay off for that thread.
+`<level>` is the spec's `effort:` lowered to the cap; `t3_thread_configure`
+with no arguments gives `instanceId` and `model`. Launch every ready effort in
+the same turn.
 
 ### The launch prompt
 
@@ -61,7 +63,7 @@ draft spec and the vision file. For other providers, drop the word `/goal`.
 
 T3 links a pull request to the thread that creates, watches or merges it, and
 settles that thread when it merges. So the effort's thread does all three, and
-the vision never does any of them for an effort, even to help one along.
+the vision never does any of them for an effort.
 
 ## Collect
 
@@ -80,7 +82,9 @@ thread that failed or stopped mid-run to carry on. Read each new report
 from the grants or by asking the human (`[[skills/vision/orchestrating]]`).
 Answer a thread with `t3_thread_send`, ending with the report-back
 paragraph again; where its worktree is gone, `aep open <effort>` from the main
-checkout first. Name a thread to the human by its `link`.
+checkout first. Name a thread to the human by its `link`. After a restart or a
+usage limit, follow `[[skills/vision/running]]`; T3's `schedule_task` is the
+fallback wake.
 
 ## Continuing an effort elsewhere
 
@@ -91,8 +95,6 @@ worktree.
 ## Things that bite
 
 - `t3_thread_launch` makes a top-level thread: for efforts only.
-- T3 shows diffs for a thread's worktree path, so the effort thread's diff view
-  is the effort's diff.
 - Under Claude Code's sandbox, writes outside the thread's worktree are
   refused; that matters only for the vision thread, which writes the vision
   file and drafts in the main checkout.

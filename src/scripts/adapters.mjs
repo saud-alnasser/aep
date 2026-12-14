@@ -204,11 +204,17 @@ export const TARGETS = {
     shapes: ['plugin', 'repository'],
     path: (kind, wrapped) =>
       (kind === 'skill' ? `skills/${wrapped}/SKILL.md` : `agents/${wrapped}.md`),
+    // Claude Code reads `effort` from an agent's definition, and a dispatch's
+    // own `effort` parameter overrides it. The reviewer and the scout run at a
+    // fixed level, so a dispatch that forgets the parameter still lands there;
+    // a builder runs at its effort's level, which it inherits from the session
+    // that spawned it, so it carries none.
     frontmatter: (kind, wrapped, description, canonical) => (kind === 'skill'
       ? skillFrontmatter(wrapped, description, canonical)
       : [
         `name: ${wrapped}`,
         `description: ${description}`,
+        ...(AGENT_EFFORT[wrapped] ? [`effort: ${AGENT_EFFORT[wrapped]}`] : []),
       ]),
     fallback: (kind, name, shape, canonical) => {
       if (kind !== 'skill') return null;
@@ -293,6 +299,13 @@ export const TARGETS = {
     fallback: (kind, name, shape, canonical) => (kind === 'skill' ? absent(canonical) : null),
   },
 };
+
+/**
+ * The reasoning effort an agent runs at where its role fixes one, as the
+ * effort skill's levels page states it. A runtime that reads a level from an
+ * agent's definition carries it; one that does not, carries nothing.
+ */
+export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
 
 /** The body every skill wrapper shares: the pointer, and nothing of the skill. */
 function pointer(canonical) {

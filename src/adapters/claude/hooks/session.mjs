@@ -1,6 +1,6 @@
 // Orients a session at its start: which AEP release this repository runs, the
-// board of open efforts and active visions, the human's standing profile, and the
-// user-scope references there are to read.
+// board of open efforts and active visions with the effort cap in force, the
+// human's standing profile, and the user-scope references there are to read.
 //
 //   node session.mjs      SessionStart: reads the event on stdin, prints
 //                         { hookSpecificOutput: { additionalContext } }
@@ -88,9 +88,15 @@ function boardLines(board, top) {
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
+    if (effort.effort_level) parts.push(`effort ${effort.effort_level}${effort.cap && effort.cap !== board?.effort_cap?.level ? `, capped at ${effort.cap}` : ''}`);
     if (effort.vision) parts.push(`vision ${effort.vision}`);
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
+  }
+  // The effort cap, said every session so it is never a ceiling nobody saw.
+  if (typeof board?.effort_cap?.notice === 'string') lines.push(`- ${board.effort_cap.notice}`);
+  for (const problem of Array.isArray(board?.effort_cap?.problems) ? board.effort_cap.problems : []) {
+    if (typeof problem === 'string') lines.push(`- effort cap: ${problem}`);
   }
   // The disk, where it needs attention: low space, long paths off, what
   // finished efforts left, drive letters into the project.

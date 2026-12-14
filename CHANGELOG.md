@@ -1,5 +1,87 @@
 # Changelog
 
+## 5.4.0
+
+Each agent runs at the reasoning effort its work needs, under a ceiling the
+human can see. Seen on a vision running four efforts in parallel: usage went
+mostly to threads re-reading long contexts and to redone work. High effort
+paid for itself on system design and hard bugs, and was wasted on relays,
+merges, tooling and docs. Claude Code's Agent tool sets a sub-agent's effort
+only when instructions explicitly ask, so every sub-agent ran at its default.
+
+### Added
+
+- **`effort:` in every spec**, on AEP's own scale: `low`, `medium` or `high`.
+  The effort skill's new `levels` page holds the default table (high for
+  designing or building a system, tuning a model, migrating data, or a bug
+  whose cause is unknown; medium for tooling, CI, docs, polish and
+  follow-ups; low for mechanical changes) and maps the scale to each tool:
+  Claude Code (`--effort`, `/effort`, the Agent tool's `effort` parameter),
+  T3 Code (`modelSelection.options.effort`), Codex
+  (`model_reasoning_effort`), and none. `aep check` rejects any other value.
+- **Every agent at its level.** The effort's own session and its builders run
+  at the spec's level, a reviewer at high, a scout and the vision thread at
+  medium. The levels page is the explicit instruction Claude Code's Agent tool
+  waits for, and the plugin's reviewer and scout carry `effort:` in their
+  definitions. The vision starts each effort's thread at its level.
+- **A visible cap, high by default.** `effort-cap:` in the frontmatter of
+  `~/.aep/profile.md` lowers or raises it (`low` to `max`); a vision lowers it
+  for its efforts with `effort-cap:`; the lowest wins, and a value that is not
+  a cap is ignored and reported. Install, upgrade, `aep status` and the session
+  hook say "efforts are capped at" the level and how to change it. No agent
+  runs above it: an effort that needs more stops and asks, and one that
+  changes level mid-way records why under `# Decisions` and returns after.
+- **Sharpening.** Spec drafting asks what a top professional would do beyond
+  the brief, the rawest material to start from, the methods to use, and what
+  would independently show the result is right, which shapes the checks.
+  Experiments settle choices; taste goes to the human. Adapted from pstack's
+  `sharpen`, by Lauren Tan (MIT).
+- **`/aep:reframe`**, opt-in and offered once for a new vision: ranked expert
+  terms with confirmed links, neighbouring fields, what was missed, and a
+  rewrite of the vision's or design's description, used only on the human's
+  yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+- **What a running vision learned**, in the vision skill's new `running` page:
+  `product: vision` grants the vision thread the product calls inside the
+  vision, each recorded and reversible; every effort may propose one thing
+  more, under `# Proposed`, shown in a demo; each costly step runs once; after
+  a host restart or a usage limit the vision wakes its stopped threads and
+  re-arms one long fallback wake.
+- **`aep board`** runs `board:` from `rules/version-control.md`, the command
+  that builds a project's own progress board, in the main checkout. The vision
+  runs it after every merge and republishes the result where the vision says.
+
+### Changed
+
+- **Review keeps two rounds.** A second fresh reviewer reviews the first
+  round's fixes whenever there were any, not only after a non-trivial one.
+- **Costly steps run once**, where they tell most: targeted tests between
+  fixes, the full suite on the final head.
+- **A vision may keep one long fallback wake**, at least 30 minutes apart and
+  only to reconcile. It still never polls.
+
+### Fixed
+
+- **The 5.0 upgrade notice counted eleven skills.** It now lists them without a
+  count, so a later skill does not make it wrong.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. The upgrade ends by saying where the
+cap is.
+
+- Give each open effort's spec an `effort:` from the levels page. A spec
+  without one still runs.
+- To change the cap, add `effort-cap: <level>` to the frontmatter of
+  `~/.aep/profile.md` (add a `---` block at its top if it has none). To lower
+  it for one vision, add `effort-cap:` to the vision file.
+- To let a vision make its own product calls, add `product: vision` to its
+  frontmatter.
+- A project with its own progress board sets `board:` in
+  `rules/version-control.md` to the command that builds it.
+- A standing preference in the profile that sets reasoning effort or review
+  rounds now has a home in AEP: remove the profile line so the rule is not
+  kept twice.
+
 ## 5.3.0
 
 AEP owns the disk its efforts use. Seen on a Windows machine running a vision

@@ -9,14 +9,14 @@ turn.
 
 ## The launch question
 
-Ask it once, when the map is written, or when a session starts the vision
-later, each part with your recommended answer:
+Ask it once, when the map is written or a later session starts the vision,
+each part with your recommended answer:
 
 - **Launch the ready efforts now?** Recommend yes.
 - **May each effort merge itself once the required checks pass?** Recommend
   yes where a ruleset requires a check on the default branch, else no.
 
-Record the answer as `merge: auto` or `merge: human` in the vision file. On no
+Record it as `merge: auto` or `merge: human` in the vision file. On no
 to launching, stop, and say how to start later: `/aep:vision #<parent issue>`
 or `/aep:vision <slug>`. If the human said not to ask, launch with
 `merge: human` unless they granted more.
@@ -31,12 +31,12 @@ file: granted, tell it to go on; otherwise ask the human once, here, gathering
 what several efforts need, and record the answer.
 
 Grants live in the vision file's frontmatter, in the main checkout, written
-the moment the human gives or withdraws one: `merge: auto`, and
-`bypass: allowed` for merging past the repository's rules ("skip CI when
-needed"). The guard reads them there for every effort of the vision, so no
-effort trusts a relayed message. The other reserved acts are granted by name in
-`allow:` (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
-`write-outside`). Then tell the threads to go on.
+the moment the human gives or withdraws one: `merge: auto`, `bypass: allowed`
+for merging past the repository's rules ("skip CI when needed"), and the other
+reserved acts by name in `allow:` (`force-push`, `push-base`, `push-tags`,
+`publish`, `release`, `write-outside`). The guard reads them there for every
+effort of the vision, so no effort trusts a relayed message. `product: vision`
+grants the product calls inside it. Then tell the threads to go on.
 
 ## Starting or resuming
 

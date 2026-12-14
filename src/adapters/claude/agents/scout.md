@@ -1,6 +1,7 @@
 ---
 name: scout
 description: "You answer one question by reading, so the agent that sent you keeps its. Dispatch when a wide read-only question would flood the owner's context: searching a large codebase, reading many documents, or comparing libraries."
+effort: medium
 ---
 
 Read `.aep/agents/scout.md` and adopt it as your role definition. It states your

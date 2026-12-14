@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, effortCap, effortCapNotice, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -822,6 +822,11 @@ function main() {
   }
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
+  // The ceiling on reasoning effort is said at install and every upgrade, so
+  // the human knows where it is and how to move it.
+  const cap = effortCap();
+  process.stdout.write(`\n${effortCapNotice(cap)}\n`);
+  for (const problem of cap.problems) process.stdout.write(`warning: ${problem}\n`);
   if (!dryRun) {
     writeIndex(aep);
     process.stdout.write('\nwrote .aep/index.md\n');

@@ -13,6 +13,8 @@ status: active           # active, done
 merge: human             # human; auto: every effort merges itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, an effort may merge past the repository's rules when it judges it needed
 allow: []                # acts granted to every effort: force-push, push-base, push-tags, publish, release, write-outside
+product: human           # human; vision: the vision thread makes the product calls inside this vision, recorded and reversible
+# effort-cap: medium     # optional: lowers the cap on reasoning effort for this vision's efforts; it never raises it
 ---
 
 # Vision
@@ -26,7 +28,8 @@ effort against.
 References, products it should feel like, qualities that matter, things to avoid.
 
 # Non-negotiables
-Stack, constraints, deadlines, what must not change, what may be pushed or opened.
+Stack, constraints, deadlines, what must not change, what may be pushed or opened,
+and where the progress board is published, if it is.
 
 # Efforts
 | Effort | Depends on |

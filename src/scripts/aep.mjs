@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
+import { effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -253,11 +253,12 @@ export function readSettings(root) {
   const fields = fs.existsSync(file) ? readArtifact(file).fields : {};
   const tracker = ['github', 'gitlab'].includes(fields.tracker) ? fields.tracker : 'none';
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
+  const board = typeof fields.board === 'string' ? fields.board.trim() : '';
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
   const builders = Number(fields['builder-worktrees']);
   return {
-    tracker, setup, stack, runtimeSetup,
+    tracker, setup, board, stack, runtimeSetup,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -2131,6 +2132,8 @@ function visionsOf(aepDir) {
       status: artifact.fields.status ?? null,
       title: /^#\s+(.+)$/m.exec(artifact.body)?.[1]?.trim() ?? null,
       file: path.join(dir, name),
+      cap: artifact.fields['effort-cap'],
+      product: artifact.fields.product ?? 'human',
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -2158,6 +2161,14 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     const size = treeSize(dir, deadline);
     return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
   };
+  // The cap in force for each effort: the profile's, or the default, lowered
+  // by the vision it names. A vision marked done no longer lowers it.
+  const visions = visionsOf(aepIn(where.main, where));
+  const home = effortCap();
+  const capFor = (slug) => {
+    const vision = visions.find((item) => item.slug === slug);
+    return vision ? effortCap({ vision: { slug: vision.slug, cap: vision.cap } }) : home;
+  };
   const efforts = [];
   for (const effort of [...index.keys()].sort()) {
     let branch;
@@ -2175,6 +2186,11 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     const fields = frontmatterOf(text);
     const checks = checksOf(bodyOf(text));
     const waiting = needsYou(bodyOf(text));
+    const level = fields.effort ?? null;
+    const cap = capFor(fields.vision);
+    if (level && effortRank(level) > effortRank(cap.level)) {
+      waiting.push(`effort: ${level} is above the cap, ${cap.level} (${cap.from}): it stops and asks rather than run above it. Lower its effort:, or raise the cap`);
+    }
     if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
       waiting.push('has changes the base does not carry since its squash merge');
     } else if (fields.status === 'implemented') waiting.push('ready to merge');
@@ -2183,6 +2199,8 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       branch,
       status: fields.status ?? 'unknown',
       vision: fields.vision ?? null,
+      effort_level: level,
+      cap: cap.level,
       surface: holder ? holder.path : null,
       adopted: holder ? !inside(holder.path, worktreesDir(where)) : false,
       ...(holder ? sized(holder.path) : {}),
@@ -2193,7 +2211,11 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       waiting,
     });
   }
-  const visions = visionsOf(aepIn(where.main, where));
+  for (const vision of visions) {
+    const cap = capFor(vision.slug);
+    vision.effort_cap = cap.level;
+    for (const problem of cap.problems) if (!home.problems.includes(problem)) home.problems.push(problem);
+  }
   if (visions.length > 0) {
     const merged = mergedByVision(where);
     for (const vision of visions) {
@@ -2201,7 +2223,8 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       vision.open = efforts.filter((effort) => effort.vision === vision.slug).map((effort) => effort.effort);
     }
   }
-  return { repo: where.main, version, visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
+  const effort_cap = { level: home.level, from: home.from, notice: effortCapNotice(home), problems: home.problems };
+  return { repo: where.main, version, effort_cap, visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
 }
 
 /** The disk part of the board. */
@@ -2287,7 +2310,9 @@ function renderBoard(boards) {
     out.push(`${board.repo}${board.version ? `  (AEP ${board.version})` : ''}`);
     if (board.error) out.push(`  could not read: ${board.error}`);
     for (const vision of board.visions ?? []) {
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'})`);
+      const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
+      const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
@@ -2295,7 +2320,8 @@ function renderBoard(boards) {
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
-      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${effort.vision ? `, vision ${effort.vision}` : ''}`);
+      const level = effort.effort_level ? `, effort ${effort.effort_level}` : '';
+      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${level}${effort.vision ? `, vision ${effort.vision}` : ''}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);
@@ -2313,6 +2339,13 @@ function renderBoard(boards) {
       }
       for (const item of disk.warnings ?? []) waiting.push(`${path.basename(board.repo)}: ${item}`);
     }
+    out.push('');
+  }
+  // The ceiling is said every time, so nobody runs under a cap they never saw.
+  const cap = boards.find((board) => board.effort_cap)?.effort_cap;
+  if (cap) {
+    out.push(cap.notice);
+    for (const problem of cap.problems) waiting.push(problem);
     out.push('');
   }
   out.push(waiting.length ? 'Waiting on you:' : 'Nothing is waiting on you.');
@@ -2348,6 +2381,26 @@ function status(root, args) {
     boards.push(one(locate(root).main));
   }
   return { boards, text: renderBoard(boards) };
+}
+
+/**
+ * The project's own progress board: `board:` in `rules/version-control.md`
+ * names the command that builds it, and this runs it in the main checkout,
+ * which holds the base every merge lands on. A vision runs it after each merge
+ * and publishes what it built where the vision says. With none set, the board
+ * is `aep status`.
+ */
+function board(root) {
+  const where = locate(root);
+  const settings = readSettings(root);
+  if (!settings.board) {
+    return { state: 'none', summary: 'no board: is set in rules/version-control.md, so aep status is the board', next: 'set board: to the command that builds this project\'s progress board, to have aep board run it' };
+  }
+  const result = runSetup(settings.board, where.main);
+  if (!result.ok) {
+    return { state: 'failed', command: settings.board, cwd: where.main, status: result.status, tail: result.tail, stop: `the board command failed (exit ${result.status})`, summary: `stopped: the board command failed (exit ${result.status})` };
+  }
+  return { state: 'built', command: settings.board, cwd: where.main, tail: result.tail, summary: `built the board with ${settings.board}` };
 }
 
 function check(root) {
@@ -2436,6 +2489,7 @@ const COMMANDS = {
   close: swept((root, args) => close(root, args), 'after'),
   land,
   builder,
+  board,
   check,
 };
 
@@ -2495,6 +2549,8 @@ const USAGE = [
   '                                                        merged under a grant, tidied: one step per run',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
+  '  board                                                 run board: from rules/version-control.md, the',
+  '                                                        project\'s own progress board, in the main checkout',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',
