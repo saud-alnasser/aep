@@ -1305,7 +1305,7 @@ function open(root, args) {
     && git(where.repo, ['merge-base', '--is-ancestor', inner.branch, outer.branch], { allowFail: true }) !== null;
   const tips = unmerged.filter((need) => !unmerged.some((other) => contains(other, need)));
   if (tips.length > 0 && !stacking) {
-    throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, not merged. Open ${slug} once ${tips.length > 1 ? 'they merge' : 'it merges'}. ${grantHow}`, { waits_on: tips.map((need) => need.effort) });
+    throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, not merged. Open ${slug} once ${tips.length > 1 ? 'they merge' : 'it merges'}. ${grantHow}, then opens with --on ${tips[tips.length - 1].effort}`, { waits_on: tips.map((need) => need.effort) });
   }
   if (tips.length > 1) {
     throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, none merged. A branch stacks on one effort: open ${slug} once all but one have merged`, { waits_on: tips.map((need) => need.effort) });
@@ -1323,19 +1323,20 @@ function open(root, args) {
   const current = git(where.repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
   const stackOn = !onto && settings.stack && current && current !== effort
     && current !== defaultBase && current !== baseName(defaultBase, where.repo) ? current : null;
-  if (stackOn && !stacking) {
-    throw new Stop(`rules/version-control sets stack: true and the current branch is ${stackOn}, but nothing grants ${slug} stacking. Open it from the default branch. ${grantHow}`, { waits_on: [stackOn] });
+  const below = stackOn ? [...index.keys()].find((name) => {
+    try {
+      return branchFrom(index, name) === stackOn;
+    } catch {
+      return false;
+    }
+  }) : null;
+  // A current branch the default branch already holds is merged work: starting
+  // from it stacks on nothing, so it needs no grant.
+  const merged = stackOn && git(where.repo, ['merge-base', '--is-ancestor', stackOn, defaultBase], { allowFail: true }) !== null;
+  if (stackOn && !stacking && !merged) {
+    throw new Stop(`rules/version-control sets stack: true and the current branch, ${stackOn}, is not merged, but nothing grants ${slug} stacking. Open it from the default branch. ${grantHow}`, { waits_on: below ? [below] : [] });
   }
-  if (stackOn) {
-    const below = [...index.keys()].find((name) => {
-      try {
-        return branchFrom(index, name) === stackOn;
-      } catch {
-        return false;
-      }
-    });
-    if (below && !needs.some((need) => need.effort === below)) needs.push({ effort: below, state: 'open', branch: stackOn });
-  }
+  if (below && !merged && !needs.some((need) => need.effort === below)) needs.push({ effort: below, state: 'open', branch: stackOn });
   const base = onto ? onto.branch : stackOn ?? defaultBase;
   if (!base) throw new Stop('no base to branch from: no default branch was found');
 

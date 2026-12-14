@@ -68,7 +68,7 @@ For each effort that page finds ready:
    (`[[skills/effort/sharpen]]`): outcome, constraints, checks, out of scope,
    `effort:` (`[[skills/effort/levels]]`), and `vision: <vision>`, whose file
    grants for it.
-   Never copy `merge:` or `bypass:` into it, or withdrawing one in the vision
+   Never copy `merge:`, `bypass:` or `allow:` into it, or withdrawing one in the vision
    would not reach it. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
    (add `--number <n> --issue` for its sub-issue; `--on <effort>` stacks on

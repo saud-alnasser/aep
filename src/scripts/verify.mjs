@@ -1053,6 +1053,11 @@ section('resume', () => {
   draft(below, 'named-on', ['it works'], 'allow: [stack]\n');
   r = aep(below, 'open', 'named-on', '--on', '2-further');
   ok(r.code === 0 && r.out.base === '2-further', '--on still decides over stack: true', r.out);
+  // A current branch the default branch already holds stacks on nothing: no grant needed.
+  git(repo, 'merge', '-q', '--no-edit', '1-first');
+  draft(below, 'after-merge');
+  r = aep(below, 'open', 'after-merge');
+  ok(r.code === 0 && r.out.base === '1-first' && !r.out.builds_on.some((need) => need.effort === '1-first'), 'with stack: true, from a merged effort\'s branch, open needs no grant', r.out);
 });
 
 section('merged', () => {
@@ -2477,6 +2482,7 @@ section('guard', async () => {
     const partVision = effortTree('17-partial', 'merge: human\nvision: partial');
     const partSpec = effortTree('18-one', 'merge: human\nallow: "publish"');
     const oddSpec = effortTree('19-odd', 'merge: human\nallow: [frobnicate, merge, bypass]');
+    const blockSpec = effortTree('20-block', 'merge: human\nallow:\n  - publish   # one\n  - "release"\neffort: low');
     const kindCases = [['git push --force', 'force-push'], ['git push origin main', 'push-base'], ['git push --tags', 'push-tags'], ['git push --mirror', 'push-tags (mirror)'],
       ['npm publish', 'publish'], ['gh release create v1.0.0', 'release']];
     const outside = path.join(home, 'aep-verify-elsewhere', 'x.txt');
@@ -2489,6 +2495,7 @@ section('guard', async () => {
     eq([at(partSpec, 'npm publish'), at(partSpec, 'git push --force'), at(partSpec, 'git push --force && npm publish')], ['allow', 'ask', 'ask'],
       'live: in a standalone effort, a kind its spec does not allow is still asked');
     eq([at(oddSpec, 'git push --force'), at(oddSpec, 'gh pr merge 3')], ['ask', 'ask'], 'live: unknown kinds, merge and bypass in allow: grant nothing');
+    eq([at(blockSpec, 'npm publish'), at(blockSpec, 'gh release create v1.0.0'), at(blockSpec, 'git push --force')], ['allow', 'allow', 'ask'], 'live: a block list in allow: grants its kinds, and only those');
     eq([at(repo, 'git push --force'), at(repo, 'npm publish')], ['ask', 'ask'], 'live: the main checkout, no effort, has no allow: grant');
     write(plainTree, '.aep/efforts/11-self/spec.md', specText(`merge: auto\nbypass: allowed\nallow: ${KINDS}`));
     eq(at(plainTree, 'git push --force'), 'ask', 'live: allow: added to the spec but not committed grants nothing');
@@ -2651,6 +2658,26 @@ section('effort', async () => {
     const result = check();
     ok(result.code === 1 && new RegExp(`effort is "${bad}"`).test(result.stdout), `check rejects effort: ${bad} on a spec`, result.stdout);
   }
+  // allow: names known acts, inline, one bare act, or a block list; a misspelt one fails.
+  for (const allow of [`[${contract.ALLOW_KINDS.join(', ')}]`, '[]', 'stack', 'force-push   # one act', '\n  - stack\n  - publish']) {
+    spec(`medium\nallow: ${allow}`);
+    reindex();
+    ok(check().code === 0, `check accepts allow: ${allow.trim()}`, check().stdout);
+  }
+  for (const [allow, bad] of [['[stak]', 'stak'], ['[stack, merge]', 'merge'], ['frobnicate', 'frobnicate']]) {
+    spec(`medium\nallow: ${allow}`);
+    reindex();
+    const result = check();
+    ok(result.code === 1 && new RegExp(`allow names "${bad}", not an act`).test(result.stdout), `check rejects allow: ${allow}`, result.stdout);
+  }
+  write(repo, '.aep/visions/granting.md', '---\nstatus: active\nallow: [stak]\n---\n\n# Vision\n\nShip.\n');
+  reindex();
+  ok(check().code === 1 && /allow names "stak"/.test(check().stdout), 'check rejects an unknown act in a vision\'s allow:', check().stdout);
+  fs.rmSync(path.join(repo, '.aep', 'visions', 'granting.md'));
+  // Every act the guard grants is one check accepts.
+  const guardKinds = /const GRANTABLE = \{([^}]*)\}/.exec(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'guard.mjs')))?.[1] ?? '';
+  const granted = [...guardKinds.matchAll(/'([\w-]+)'/g)].map((match) => match[1]);
+  ok(granted.length > 0 && granted.every((kind) => contract.ALLOW_KINDS.includes(kind)), 'every kind the guard grants is in ALLOW_KINDS', granted);
   spec('medium');
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\nheartbeat: 5m\n---\n\n# Vision\n\nShip.\n');
   reindex();

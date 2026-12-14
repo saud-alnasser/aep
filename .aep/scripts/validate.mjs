@@ -171,10 +171,12 @@ function checkArtifact(root, file, out) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
   }
   // A grant names its act exactly: a misspelt one would grant nothing and say so nowhere.
-  if ((isSpec || isVision) && fields.allow !== undefined) {
-    const kinds = Array.isArray(fields.allow) ? fields.allow.map(String) : null;
-    if (!kinds) out.fail(rel, `allow is a YAML array of acts, from: ${ALLOW_KINDS.join(', ')}`);
-    else for (const kind of kinds.filter((name) => !ALLOW_KINDS.includes(name))) out.fail(rel, `allow names "${kind}", not an act: one of ${ALLOW_KINDS.join(', ')}`);
+  // One bare act (`allow: stack`) reads as a list of one, as the guard and
+  // `aep open` read it.
+  if ((isSpec || isVision) && fields.allow !== undefined && fields.allow !== null && fields.allow !== '') {
+    for (const kind of [].concat(fields.allow).map(String).filter((name) => !ALLOW_KINDS.includes(name))) {
+      out.fail(rel, `allow names "${kind}", not an act: one of ${ALLOW_KINDS.join(', ')}`);
+    }
   }
   // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
   // nothing else, so a typo never reads as a level a tool might take.
