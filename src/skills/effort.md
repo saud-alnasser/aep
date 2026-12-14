@@ -34,7 +34,7 @@ go. Never ask about steps this skill defines.
 
 Sharpen the task first (`[[skills/effort/sharpen]]`), then write
 `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
-`effort:`, and `model:` where it is not strong, from `[[skills/effort/levels]]`:
+`effort:`, and `role:` or `model:` as the table says, from `[[skills/effort/levels]]`:
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.

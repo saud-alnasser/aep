@@ -2,7 +2,8 @@
 merge: human
 effort: high
 build: 3
-stage: review 1/2 (build 3)
+stage: review 2/2 (build 3)
+review: "two rounds over the frozen scope: 8 Important, 10 Nit, all fixed but one Nit, declined"
 status: accepted
 ---
 
@@ -338,6 +339,7 @@ Release
 - Decided on 2026-12-14 by the human, through the vision thread: learning words is not part of AEP's structure and never gets in the way, replacing expert words in contexts and one to three words a spec. `aep word` appends a term to the private `~/.aep/words.md` (date, term, plain meaning, project, source), one line a term, and never fails; nothing reads the file. Removed: the domain page's `The field's words`, sharpening's terms into contexts, the learn table's vocabulary row and reports' required `New word:` lines; a report carries at most one. Reframe stays, and its terms go to the same file. The context template's `## Vocabulary`, older than this effort, stays: it holds the area's domain words, not the human's learning.
 
 - Review round 1 of build 3, the first over the frozen scope (4 Important, 7 Nit), all fixed but one Nit. A trigger fires only whole, alone or inside a longer account, never by a part of it, so `adversarial review` no longer brings the 3d model to an ordinary second round. A quote opens only at the start of a value or an item, so `the human's call` in an inline list no longer glues items together; `stripComment` had the same shape and is fixed with it. A spec's `model: fast` is refused for every role, as the check says, since mechanical work takes fast from its role's blueprint. An unreachable role is named once. Escalating at frontier says there is no tier above; a default model picked above the asked tier is a gap, not a note; the docs say when a lower tier runs; `levels:` also reads as a block map; the route summary says a model is unreachable once. The check naming the worked example's page was corrected to the roster page, where it lives: a correction of where, not of what, so the budget stands. Declined: `aep word` writing `·` in a term as `-`, since the dot separates the file's fields and a term holding one is all but unheard of. The parser change was proven against 1904 frontmatter files in the workspace: no difference from `main`.
+- Review round 2 of build 3, adversarial and with a fresh context (4 Important, 3 Nit), all fixed; the review budget is spent. `aep status` named an unreachable model once per model, so a sibling role dropped out and a role two unreachable models list was named twice: it now names each role once, with the model that role would pick and what runs instead. Four pages still steered mechanical work to a spec's `model: fast`, which `aep check` refuses: the levels table, the effort skill, the home page's example rule and the models page now say `role: mechanical`. A trigger matched on spaces only, so punctuation kept a whole trigger from firing: both sides are now compared word by word. A block-map key starting with a digit (`3d: high`) was not read. Nits: YAML's doubled quote inside single quotes is read as one quote, in `stripComment`, `splitTop` and `unquote` alike (the same shape in three places); an escalation that the roster cannot serve above the current tier says so, rather than claiming it went up; a list inside a block map is an error, not a stray entry; a stale test label. The parser change reads all 1,903 frontmatter files in the workspace exactly as before.
 
 # Needs you
 

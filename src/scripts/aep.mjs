@@ -2311,19 +2311,28 @@ function modelsFor(efforts, project) {
       ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
     };
   });
-  // A preferred model this machine cannot reach is said once, with what runs instead.
-  const unreachable = mapping.filter((item) => item.unreachable)
-    .map((item) => `${item.role} prefers ${item.unreachable}, which is not reachable here: ${item.model ?? 'the runtime\'s own model'} runs instead`);
-  // A model kept for roles no open effort uses yet is said too, with its stand-in.
+  // A preferred model this machine cannot reach is said once per role, with
+  // what runs instead: the open efforts' roles first, then the roles a model
+  // is kept for that no open effort uses yet, each only where that role would
+  // pick it.
+  const misses = mapping.filter((item) => item.unreachable).map((item) => ({ role: item.role, id: item.unreachable, stand: item.model }));
   const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
-  const said = new Set(mapping.map((item) => item.unreachable).filter(Boolean));
   if (reachable.length) {
-    for (const entry of roster.entries.filter((item) => !reachable.includes(item) && item.roles.length && !said.has(item.id))) {
-      const role = entry.roles[0];
-      const stand = routeModel(roster, { role, tier: entry.tiers[0], when: entry.when[0] ?? (entry.rare ? 'asked' : null), reach });
-      unreachable.push(`role ${entry.roles.join(', ')} prefers ${entry.id}, which is not reachable here: ${stand.model?.id ?? 'the runtime\'s own model'} runs instead`);
+    for (const entry of roster.entries.filter((item) => !reachable.includes(item))) {
+      for (const role of entry.roles.filter((name) => !misses.some((miss) => miss.role === name))) {
+        const pick = routeModel(roster, { role, tier: entry.tiers[0], when: entry.when[0] ?? (entry.rare ? 'asked' : null), reach });
+        if (pick.unreachable === entry.id) misses.push({ role, id: entry.id, stand: pick.model?.id ?? null });
+      }
     }
   }
+  const grouped = new Map();
+  for (const miss of misses) {
+    const key = `${miss.id}\n${miss.stand ?? ''}`;
+    const group = grouped.get(key) ?? grouped.set(key, { ...miss, roles: [] }).get(key);
+    if (!group.roles.includes(miss.role)) group.roles.push(miss.role);
+  }
+  const unreachable = [...grouped.values()]
+    .map((group) => `role ${group.roles.join(', ')} prefers ${group.id}, which is not reachable here: ${group.stand ?? 'the runtime\'s own model'} runs instead`);
   const gaps = roster.entries.length ? [...new Set([...mapping.map((item) => item.fallback).filter(Boolean), ...unreachable])] : [];
   return {
     from: roster.from,
@@ -2731,7 +2740,6 @@ function route(root, args) {
   const escalate = flag('escalate');
   const from = tier;
   if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
-  const topped = escalate && tier === from;
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
   const avoid = flag('avoid');
@@ -2741,6 +2749,8 @@ function route(root, args) {
   const trigger = flag('when') ?? flag('reason') ?? escalate;
   const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach });
   let level = wantedLevel ? (effortRank(wantedLevel) > effortRank(cap.level) ? cap.level : wantedLevel) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level });
+  // Escalation tops out where the roster does, not only at the last tier.
+  const topped = escalate && tierRank(pick.tier) <= tierRank(from);
   const notes = [...pick.notes];
   if (pick.raise && !wantedLevel) {
     const raised = levelUp(level, cap.level);
@@ -2750,13 +2760,13 @@ function route(root, args) {
   if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is for scouts and mechanical work`);
   if (escalate) {
     notes.push(topped
-      ? `no tier above ${from} to escalate to: ${escalate}. It runs again on ${from}; if the model is the cause, the roster needs a stronger one`
-      : `escalated from ${from} to ${tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+      ? `${tier === from ? `no tier above ${from}` : `no model in the roster above ${from} for ${role}`} to escalate to: ${escalate}. It runs again on ${pick.tier}; if the model is the cause, the roster needs a stronger one`
+      : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
   }
   if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
   const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; ${topped ? 'rerun at the top tier' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; ${topped ? 'rerun at the top the roster reaches' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
   if (args.flags.log || escalate) {
     logged = path.join(root, 'scratch', effort, 'log.md');
@@ -2773,7 +2783,7 @@ function route(root, args) {
     fallback: pick.fallback,
     ...(pick.trigger ? { trigger: pick.trigger } : {}),
     ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
-    ...(escalate ? { escalated: { from, to: tier, why: escalate } } : {}),
+    ...(escalate ? { escalated: { from, to: pick.tier, why: escalate } } : {}),
     reach: reach.from,
     notes,
     ...(logged ? { logged } : {}),

@@ -22,9 +22,10 @@ human may overrule it.
 | --- | --- | --- |
 | designing or building a system, tuning a model, migrating data, a bug whose cause is unknown | high | strong |
 | tooling, CI, docs, polish, follow-ups, small fixes | medium | strong |
-| mechanical: a rename, a version bump, regenerating what a script writes | low | fast |
+| mechanical: a rename, a version bump, regenerating what a script writes | low | fast, by `role: mechanical` |
 
-A spec without `model:` runs the project's default tier, else strong. Ask for
+A spec without `model:` runs the project's default tier, else strong; `aep
+check` refuses `model: fast`, so mechanical work sets `role: mechanical`. Ask for
 frontier only where strong has failed twice on the same problem, and say so.
 An open spec without `effort:` gets one from the table when next worked.
 

@@ -477,8 +477,8 @@ specialists (`3d`, `ui`, `plan`, `writing`, an open vocabulary the learn
 skill's `models` page documents) run strong at the effort's level. A model
 choice must never be a cause of failure, so cost comes second: only the scout
 and the mechanical role (edits a check verifies) may run on `fast`, every
-other role's minimum is `strong`, and `aep check` refuses a builder's
-`model: fast`. A spec may set `model:` (a tier), `role:` (the builder's
+other role's minimum is `strong`, and `aep check` refuses `model: fast` in a
+spec, a vision or a project rule; mechanical work says `role: mechanical`. A spec may set `model:` (a tier), `role:` (the builder's
 specialty) and `build:` (11.5); `aep check` rejects any other value, and warns
 when a shared file names a model from the human's roster.
 

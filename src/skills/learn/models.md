@@ -47,7 +47,7 @@ than a stronger model would have, so cost comes second, always:
 - `fast` is only for work plainly within its reach: read-only scouting, and
   `mechanical` edits whose result a check verifies. Whatever designs, builds
   logic, debugs, reviews or judges runs on `strong` or above, and `aep check`
-  refuses a builder's `model: fast`. When in doubt, go stronger.
+  refuses `model: fast` in any spec or rule. When in doubt, go stronger.
 - Escalate, never accept. When a fast model's work fails a check, a review
   finding traces to it, or it hedges or gives up, the work is redone, not
   patched, one tier up: `aep route <effort> --role <role> --escalate "<why>"`,

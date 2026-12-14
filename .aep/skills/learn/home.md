@@ -44,13 +44,13 @@ The project's settings are a rule like any other, committed and shared:
 ---
 use-when: "choosing the level or the model tier an agent runs at in this repository"
 effort-cap: medium
-model: fast
+model: frontier
 ---
 
 # Agents
 
-Efforts here are mostly mechanical, so they default to fast and run at most at
-medium. A spec that needs more names it.
+Efforts here tune models, where strong has failed twice, so they default to
+frontier and run at most at medium. A spec that needs more names it.
 ```
 
 ## The runtime's own memory

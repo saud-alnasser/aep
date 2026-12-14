@@ -2721,7 +2721,12 @@ section('effort', async () => {
   eq(contract.parseFrontmatterBlock("when: [the human's call, strong failed twice, a reviewer's finding]\nnote: it's fine # aside").fields, Object.assign(Object.create(null), { when: ["the human's call", 'strong failed twice', "a reviewer's finding"], note: "it's fine" }), 'an apostrophe inside a word is no quote: list items stay apart and a comment still ends the value');
   eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: strong\n    levels:\n      builder: high\n      scout: medium\n    good-for: x\n  - id: b\n    tier: fast').fields.models, [{ id: 'a', tier: 'strong', levels: { builder: 'high', scout: 'medium' }, 'good-for': 'x' }, { id: 'b', tier: 'fast' }], 'levels: reads as a block map too');
   ok(/no model in the profile serves scout at fast: only, the nearest stronger, runs/.test(contract.routeModel(R([E('only', ['strong'], { default: true })]), { role: 'scout', tier: 'fast' }).fallback ?? ''), 'a default model above the asked tier is a gap, said');
-  eq([H({ role: 'builder', tier: 'strong', when: 'strong' }).model.id, contract.routeModel(R([E('pricey', ['strong'], { rare: true, when: ['the boss asks'] }), E('top', ['frontier'])]), { role: 'builder', tier: 'strong', when: 'it felt hard to do' }).model.id], ['claude-opus-5-5', 'top'], 'a trigger fires only whole or by a long start, and one that names no trigger leaves a rare model out');
+  eq([H({ role: 'builder', tier: 'strong', when: 'strong' }).model.id, contract.routeModel(R([E('pricey', ['strong'], { rare: true, when: ['the boss asks'] }), E('top', ['frontier'])]), { role: 'builder', tier: 'strong', when: 'it felt hard to do' }).model.id], ['claude-opus-5-5', 'top'], 'a trigger fires only whole, and one that names no trigger leaves a rare model out');
+  eq([H({ role: 'reviewer', tier: 'strong', when: '(castle) adversarial review of 3d or art work: the towers' }).model.id, H({ role: 'builder', tier: 'strong', when: 'Design arena for a decision hard to reverse (public contract, data at rest, architecture): the save format' }).model.id, H({ role: 'builder', tier: 'strong', when: 'design arena for a decision hard to reverse' }).model.id], ['gpt-6-3-astra', 'claude-fable-5-2', 'claude-opus-5-5'], 'punctuation around or inside a trigger never decides whether it fires');
+  eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: strong\n    levels:\n      3d: high\n      art: medium\n    roles: [3d]').fields.models, [{ id: 'a', tier: 'strong', levels: { '3d': 'high', art: 'medium' }, roles: ['3d'] }], 'a block-map key may start with a digit, as the role 3d');
+  const listInMap = contract.parseFrontmatterBlock('models:\n  - id: a\n    levels:\n      builder: high\n      - stray\n    tier: strong');
+  ok(listInMap.fields.models.length === 1 && listInMap.errors.some((error) => /line 5: a list inside a map is not read/.test(error)), 'a list inside a block map is an error, not a stray entry', listInMap);
+  eq(contract.parseFrontmatterBlock("note: 'it''s # not a comment'\nwhen: ['the human''s call, twice', other]").fields, Object.assign(Object.create(null), { note: "it's # not a comment", when: ["the human's call, twice", 'other'] }), 'a doubled quote inside single quotes is one quote, and the value runs on past it');
   eq([contract.providerReach({ list: 'Anthropic, Codex' }).reachable('claude'), contract.providerReach({ list: 'Anthropic, Codex' }).reachable('openai')], [true, true], 'reach names a provider by any of its names');
   eq([contract.roleLevel('vision', { model: 'medium' }), contract.roleLevel('reviewer', { model: 'xhigh', cap: 'high' }), contract.roleLevel('builder', { spec: 'medium', model: 'high' }), contract.roleLevel('builder', { model: 'high' })], ['medium', 'high', 'medium', 'high'], 'an entry\'s level sets a role\'s, the spec\'s effort wins for the effort\'s own roles, and the cap holds');
   // The routing table: no role that designs, builds, debugs, reviews or judges
@@ -2872,6 +2877,11 @@ section('effort', async () => {
   const topped = json(route('--tier', 'frontier', '--escalate', 'failed again').stdout);
   ok(topped?.tier === 'frontier' && topped?.notes?.some((note) => /no tier above frontier to escalate to: failed again/.test(note)) && !topped?.notes?.some((note) => /escalated from frontier/.test(note)), 'escalating at the top tier says there is none above', topped);
   fs.rmSync(path.dirname(topped.logged), { recursive: true, force: true });
+  profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
+  const roofed = json(route('--role', 'ui', '--escalate', 'failed again').stdout);
+  profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
+  ok(roofed?.tier === 'strong' && roofed?.escalated?.to === 'strong' && roofed?.notes?.some((note) => /no model in the roster above strong for ui to escalate to: failed again\. It runs again on strong/.test(note)) && !roofed?.notes?.some((note) => /escalated from strong/.test(note)), 'escalating where the roster has nothing stronger for the role says so, not that it went up', roofed?.notes);
+  fs.rmSync(path.dirname(roofed.logged), { recursive: true, force: true });
   const mapped = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/role 3d, art prefers gpt-6-3-astra, which is not reachable here: claude-opus-5-5 runs instead/.test(mapped) && /gpt-6-3-astra \(openai\): strong, 3d\/art, rare, not reachable/.test(mapped), 'status names a role whose preferred model is not reachable, and marks it in the roster', mapped);
   const hookMapped = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
@@ -2896,11 +2906,11 @@ section('effort', async () => {
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
   const lifted3d = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['route', 'easy-thing', '--role', '3d', '--when', 'role is 3d or art'], { cwd: repo, env }).stdout);
   ok(lifted3d?.level === 'high' && lifted3d?.notes?.some((note) => /it runs a level higher, high, in place of gpt-6-3-astra/.test(note)) && (lifted3d?.summary.match(/is not reachable/g) ?? []).length === 1, 'across to a reachable model, the job runs a level higher, and says so once', lifted3d);
-  profile('---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n    default: true\n  - id: gpt-ui\n    provider: openai\n    tier: strong\n    roles: [3d]\n---\n');
+  profile('---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n    default: true\n  - id: gpt-ui\n    provider: openai\n    tier: strong\n    roles: [3d, art]\n  - id: gpt-3d\n    provider: openai\n    tier: strong\n    roles: [3d]\n---\n');
   draft(repo, 'paint-thing', ['done'], 'effort: medium\nrole: 3d\n');
   opener('paint-thing');
   const once = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok((once.match(/prefers gpt-ui/g) ?? []).length === 1, 'a role whose preferred model is unreachable is named once', once);
+  ok((once.match(/prefers gpt-ui/g) ?? []).length === 1 && /role 3d, art prefers gpt-ui, which is not reachable here: claude-opus-5-5 runs instead/.test(once) && !/prefers gpt-3d/.test(once), 'each role is named once, with the model it would pick: a role the open effort uses keeps its siblings, and a model no role picks is not named', once);
   profile('# Profile\n\nNo cap set.\n');
 
   // The session hook says it too.

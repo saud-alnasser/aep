@@ -686,7 +686,8 @@ export function providerReach({ list = null, env = process.env, home = os.homedi
 }
 
 /** A trigger as said, for matching: lowercase, one space, no closing stop. */
-const triggerKey = (value) => String(value ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.;:,!\s]+$/, '').trim();
+// Words only: case, spacing and punctuation never decide whether a trigger fires.
+const triggerKey = (value) => String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**
  * True when `said` names one of the entry's `when:` triggers whole, alone or
@@ -1129,9 +1130,8 @@ function unquote(raw) {
   if (value.length >= 2) {
     const first = value[0];
     const last = value[value.length - 1];
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return value.slice(1, -1);
-    }
+    if (first === '"' && last === '"') return value.slice(1, -1);
+    if (first === "'" && last === "'") return value.slice(1, -1).replaceAll("''", "'");
   }
   return value;
 }
@@ -1155,7 +1155,9 @@ export function stripComment(raw) {
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i];
     if (quote) {
-      if (ch === quote) quote = null;
+      // YAML writes a quote inside single quotes doubled: `'it''s'`.
+      if (ch === quote && quote === "'" && raw[i + 1] === "'") i += 1;
+      else if (ch === quote) quote = null;
     } else if ((ch === '"' || ch === "'") && opensQuote(raw, i)) {
       quote = ch;
     } else if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
@@ -1177,7 +1179,8 @@ function splitTop(inner) {
   for (let i = 0; i < inner.length; i += 1) {
     const ch = inner[i];
     if (quote) {
-      if (ch === quote) quote = null;
+      if (ch === quote && quote === "'" && inner[i + 1] === "'") i += 1;
+      else if (ch === quote) quote = null;
     } else if ((ch === '"' || ch === "'") && opensQuote(inner, i)) quote = ch;
     else if ('([{'.includes(ch)) depth += 1;
     else if (')]}'.includes(ch)) depth -= 1;
@@ -1233,6 +1236,8 @@ export function parseFrontmatterBlock(block) {
   let subMap = null;
   let subMapIndent = 0;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
+  // A key inside a block map may start with a digit, as a level's role `3d`.
+  const SUB_PAIR = /^\s+([A-Za-z0-9][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   const scalar = (raw) => {
     const rest = stripComment(raw ?? '').trim();
     if (rest.startsWith('{') && rest.endsWith('}')) return parseInlineMap(rest);
@@ -1246,6 +1251,10 @@ export function parseFrontmatterBlock(block) {
     const item = (pendingKey ? /^\s*-\s+(.*)$/ : /^\s+-\s+(.*)$/).exec(line);
     if (item) {
       const indent = line.length - line.trimStart().length;
+      if (subMap && indent > subMapIndent) {
+        errors.push(`line ${i + 1}: a list inside a map is not read`);
+        continue;
+      }
       if (subList && indent > itemIndent && indent >= subIndent) {
         subList.push(unquote(stripComment(item[1])));
         continue;
@@ -1261,6 +1270,11 @@ export function parseFrontmatterBlock(block) {
       if (pair) itemIndent = indent;
       continue;
     }
+    const deep = subMap ? SUB_PAIR.exec(line) : null;
+    if (deep && line.length - line.trimStart().length > subMapIndent) {
+      subMap[deep[1]] = scalar(deep[2]);
+      continue;
+    }
     const nested = /^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(line);
     const last = pendingKey ? fields[pendingKey][fields[pendingKey].length - 1] : null;
     if (nested && last && typeof last === 'object') {
@@ -1273,11 +1287,7 @@ export function parseFrontmatterBlock(block) {
       const opens = empty && /^\s*-\s+/.test(next) && nextIndent >= keyIndent && nextIndent > itemIndent;
       // An empty value over deeper `key: value` lines opens a map, as a
       // roster entry's `levels:` may be written in block form.
-      const maps = empty && !opens && nextIndent > keyIndent && MAP_PAIR.test(next.trim());
-      if (subMap && keyIndent > subMapIndent) {
-        subMap[nested[1]] = scalar(nested[2]);
-        continue;
-      }
+      const maps = empty && !opens && nextIndent > keyIndent && SUB_PAIR.test(next);
       last[nested[1]] = opens ? [] : maps ? {} : scalar(nested[2]);
       subList = opens ? last[nested[1]] : null;
       subMap = maps ? last[nested[1]] : null;
