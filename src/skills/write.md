@@ -109,7 +109,7 @@ repository whose subject is AEP.
 
 | Text | Remember |
 | --- | --- |
-| report to the human | outcome first, then evidence, then what needs them, then new words; no process narration; mid-task rules |
+| report to the human | the shape of its kind (`[[skills/write/reports]]`); no process narration; mid-task rules |
 | pull request | what changes for the user and why, how it was verified, risk and how to revert; never a file-by-file account; mid-task rules |
 | commit message | the repository's convention; what capability changed and why; mid-task rules |
 | changelog | what a user of the release notices, and what they must do to upgrade |

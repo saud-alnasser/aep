@@ -90,7 +90,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   elsewhere. The text is Markdown: short headings, bold key words, bullet
   lists, a table for a comparison, a fenced code block for a command, path or
   code, an exact name in backticks, a callout for what most needs the human,
-  and long or sensitive detail folded. A secret is named, never shown.
+  and long or sensitive detail folded. A secret is named, never shown. Each
+  kind of report (heartbeat, catch-up, landed, needs you, blocked, plan,
+  explainer) has a signature heading and a fixed section order, filled
+  freely, empty sections dropped: the write skill's new `reports` page.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
   number and attack the premise; an adversarial second review round (after

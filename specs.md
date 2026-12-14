@@ -424,7 +424,10 @@ text elsewhere. A report is formatted as Markdown (short headings, bold key
 words, bullet lists, a table for a comparison, a fenced code block for a
 command, path or code, a callout for what most needs the human, long or
 sensitive detail folded, plain bold where neither renders); a commit message
-is not. A secret is named, never shown, folded or not. Which runtime shows
+is not. A secret is named, never shown, folded or not. Each kind of report
+(heartbeat, catch-up, landed, needs you, blocked, plan, explainer) keeps a
+signature heading and a fixed section order, filled freely, with empty
+sections dropped: the write skill's `reports` page. Which runtime shows
 what is in the write skill, not the protocol. A choice is explained,
 illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary; what scripts need rides in an HTML comment block
@@ -758,7 +761,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen`, `verify` |
 | review | `survey` |
 | learn | `product-docs` |
-| write | `visuals` |
+| write | `visuals`, `reports` |
 | manage | `upgrade-4` |
 
 ## 17. Runtime adapters

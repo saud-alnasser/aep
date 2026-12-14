@@ -52,7 +52,7 @@ catch-up, not a log: what changed since they last looked, in plain words, one
 line an effort; then every decision waiting on them, each with what they need
 to decide it from your message alone (the options, your recommendation and
 why, what each costs), so one reply settles it. Show it as one small visual in the
-chat where the runtime can (`[[skills/write/visuals]]`), and point at the board for
+chat where the runtime can (`[[skills/write/reports]]`), and point at the board for
 the rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.
 
@@ -79,7 +79,7 @@ runtime's page says, and stop it when none runs. On each beat:
    again.
 
 Where something changed, report it with the progress strip
-(`[[skills/write/visuals]]`); then end the turn. Waking a thread is one thing a
+(`[[skills/write/reports]]`); then end the turn. Waking a thread is one thing a
 beat can do, not its purpose: the beat is how the vision keeps watch. Between
 beats, never poll. A restart can stop the timer: re-arm it on your first turn after
 one.
