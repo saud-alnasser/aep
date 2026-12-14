@@ -2316,8 +2316,9 @@ function modelsFor(efforts, project) {
     .map((item) => `${item.role} prefers ${item.unreachable}, which is not reachable here: ${item.model ?? 'the runtime\'s own model'} runs instead`);
   // A model kept for roles no open effort uses yet is said too, with its stand-in.
   const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  const said = new Set(mapping.map((item) => item.unreachable).filter(Boolean));
   if (reachable.length) {
-    for (const entry of roster.entries.filter((item) => !reachable.includes(item) && item.roles.length)) {
+    for (const entry of roster.entries.filter((item) => !reachable.includes(item) && item.roles.length && !said.has(item.id))) {
       const role = entry.roles[0];
       const stand = routeModel(roster, { role, tier: entry.tiers[0], when: entry.when[0] ?? (entry.rare ? 'asked' : null), reach });
       unreachable.push(`role ${entry.roles.join(', ')} prefers ${entry.id}, which is not reachable here: ${stand.model?.id ?? 'the runtime\'s own model'} runs instead`);
@@ -2730,6 +2731,7 @@ function route(root, args) {
   const escalate = flag('escalate');
   const from = tier;
   if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
+  const topped = escalate && tier === from;
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
   const avoid = flag('avoid');
@@ -2746,11 +2748,15 @@ function route(root, args) {
     level = raised;
   }
   if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is for scouts and mechanical work`);
-  if (escalate) notes.push(`escalated from ${from} to ${tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+  if (escalate) {
+    notes.push(topped
+      ? `no tier above ${from} to escalate to: ${escalate}. It runs again on ${from}; if the model is the cause, the roster needs a stronger one`
+      : `escalated from ${from} to ${tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+  }
   if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
   const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; escalated from ${from}: ${escalate}` : ''}${pick.unreachable ? `; ${pick.unreachable} is not reachable` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; ${topped ? 'rerun at the top tier' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
   if (args.flags.log || escalate) {
     logged = path.join(root, 'scratch', effort, 'log.md');

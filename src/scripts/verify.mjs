@@ -2549,7 +2549,8 @@ section('effort', async () => {
   ok(/model is "fast", below a builder's minimum, strong/.test(check().stdout), 'check refuses model: fast for a builder: what builds logic runs on strong or above', check().stdout);
   spec('medium\nmodel: fast\nrole: mechanical');
   reindex();
-  ok(!/9-levels\/spec\.md: model is/.test(check().stdout), 'check accepts model: fast for a mechanical effort', check().stdout);
+  ok(/model is "fast", below a builder's minimum/.test(check().stdout), 'check refuses model: fast even for a mechanical effort, which takes fast from its role', check().stdout);
+  eq(contract.roleTier('mechanical'), 'fast', 'a mechanical effort runs fast by its role, with no model: at all');
   spec('medium\nrole: Big Thing\nbuild: 0');
   reindex();
   ok(/role is "Big Thing"/.test(check().stdout) && /build is "0"/.test(check().stdout), 'check rejects a role that is not one word and a build below 1', check().stdout);
@@ -2714,8 +2715,12 @@ section('effort', async () => {
   const fired3d = H({ role: '3d', tier: 'strong', when: 'role is 3d or art' });
   eq([fired3d.model.id, fired3d.trigger, fired3d.model.level], ['gpt-6-3-astra', 'role is 3d or art', 'high'], 'a trigger that fires runs the rare model, and the trigger is recorded');
   eq([H({ role: 'reviewer', tier: 'strong', when: 'Adversarial review of 3D or art work.' }).model.id, H({ role: 'reviewer', tier: 'strong' }).model.id], ['gpt-6-3-astra', 'claude-opus-5-5'], 'the second round of 3d work runs on the model its trigger names; any other second round on the default, with a fresh context');
-  const twice = H({ role: 'builder', tier: 'strong', when: 'strong failed twice' });
+  const twice = H({ role: 'builder', tier: 'strong', when: 'strong failed twice on the same problem' });
   eq([twice.model.id, twice.tier, H({ role: 'builder', tier: 'strong', when: 'it felt hard' }).model.id, H({ role: 'builder', tier: 'frontier' }).model.id], ['claude-fable-5-2', 'frontier', 'claude-opus-5-5', 'claude-fable-5-2'], 'the frontier model runs only on its own triggers or when frontier is asked for');
+  eq([H({ role: 'reviewer', tier: 'strong', when: 'adversarial review' }).model.id, H({ role: 'builder', tier: 'strong', when: 'design arena' }).model.id, H({ role: 'reviewer', tier: 'strong', when: 'adversarial review of 3d or art work for the castle' }).model.id], ['claude-opus-5-5', 'claude-opus-5-5', 'gpt-6-3-astra'], 'a part of a trigger never fires it; the whole trigger inside a longer account does');
+  eq(contract.parseFrontmatterBlock("when: [the human's call, strong failed twice, a reviewer's finding]\nnote: it's fine # aside").fields, Object.assign(Object.create(null), { when: ["the human's call", 'strong failed twice', "a reviewer's finding"], note: "it's fine" }), 'an apostrophe inside a word is no quote: list items stay apart and a comment still ends the value');
+  eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: strong\n    levels:\n      builder: high\n      scout: medium\n    good-for: x\n  - id: b\n    tier: fast').fields.models, [{ id: 'a', tier: 'strong', levels: { builder: 'high', scout: 'medium' }, 'good-for': 'x' }, { id: 'b', tier: 'fast' }], 'levels: reads as a block map too');
+  ok(/no model in the profile serves scout at fast: only, the nearest stronger, runs/.test(contract.routeModel(R([E('only', ['strong'], { default: true })]), { role: 'scout', tier: 'fast' }).fallback ?? ''), 'a default model above the asked tier is a gap, said');
   eq([H({ role: 'builder', tier: 'strong', when: 'strong' }).model.id, contract.routeModel(R([E('pricey', ['strong'], { rare: true, when: ['the boss asks'] }), E('top', ['frontier'])]), { role: 'builder', tier: 'strong', when: 'it felt hard to do' }).model.id], ['claude-opus-5-5', 'top'], 'a trigger fires only whole or by a long start, and one that names no trigger leaves a rare model out');
   eq([contract.providerReach({ list: 'Anthropic, Codex' }).reachable('claude'), contract.providerReach({ list: 'Anthropic, Codex' }).reachable('openai')], [true, true], 'reach names a provider by any of its names');
   eq([contract.roleLevel('vision', { model: 'medium' }), contract.roleLevel('reviewer', { model: 'xhigh', cap: 'high' }), contract.roleLevel('builder', { spec: 'medium', model: 'high' }), contract.roleLevel('builder', { model: 'high' })], ['medium', 'high', 'medium', 'high'], 'an entry\'s level sets a role\'s, the spec\'s effort wins for the effort\'s own roles, and the cap holds');
@@ -2729,7 +2734,7 @@ section('effort', async () => {
   const noOpenai = contract.providerReach({ list: 'claude' });
   const away3d = H({ role: '3d', tier: 'strong', when: 'role is 3d or art', reach: noOpenai });
   ok(away3d.model.id === 'claude-opus-5-5' && away3d.unreachable === 'gpt-6-3-astra' && away3d.raise === 1 && away3d.notes[0] === '3d ran on claude-opus-5-5: gpt-6-3-astra is not reachable', 'an unreachable model\'s job runs across on a reachable one, a level higher, and says so', away3d);
-  const awayRare = contract.routeModel(R([E('deep', ['strong'], { provider: 'claude' }), E('rare-top', ['frontier'], { provider: 'openai', rare: true, when: ['strong failed twice on the same problem'] })]), { role: 'builder', tier: 'strong', when: 'strong failed twice', reach: noOpenai });
+  const awayRare = contract.routeModel(R([E('deep', ['strong'], { provider: 'claude' }), E('rare-top', ['frontier'], { provider: 'openai', rare: true, when: ['strong failed twice on the same problem'] })]), { role: 'builder', tier: 'strong', when: 'strong failed twice on the same problem', reach: noOpenai });
   ok(awayRare.model.id === 'deep' && awayRare.unreachable === 'rare-top' && awayRare.raise === 1, 'a fired model that cannot be reached gives way to the strongest reachable at the asked tier, a level higher', awayRare);
   const upward = contract.routeModel(R([E('mid', ['strong'], { provider: 'openai' }), E('top', ['frontier'], { provider: 'claude' })]), { role: 'builder', tier: 'strong', reach: noOpenai });
   ok(upward.model.id === 'top' && upward.tier === 'frontier' && !upward.raise, 'with nothing reachable across, the fallback goes up, never down', upward);
@@ -2864,6 +2869,9 @@ section('effort', async () => {
   ok(escalated?.tier === 'strong' && escalated?.escalated?.from === 'fast' && escalated?.logged && read(escalated.logged).includes('escalated from fast: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work a tier up and logs it as a routing bug', escalated);
   fs.rmSync(path.dirname(escalated.logged), { recursive: true, force: true });
   ok(json(route('--tier', 'fast').stdout)?.notes?.some((note) => /a builder runs on strong or above, so --tier fast is not used/.test(note)), 'a parent cannot set a builder to fast');
+  const topped = json(route('--tier', 'frontier', '--escalate', 'failed again').stdout);
+  ok(topped?.tier === 'frontier' && topped?.notes?.some((note) => /no tier above frontier to escalate to: failed again/.test(note)) && !topped?.notes?.some((note) => /escalated from frontier/.test(note)), 'escalating at the top tier says there is none above', topped);
+  fs.rmSync(path.dirname(topped.logged), { recursive: true, force: true });
   const mapped = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/role 3d, art prefers gpt-6-3-astra, which is not reachable here: claude-opus-5-5 runs instead/.test(mapped) && /gpt-6-3-astra \(openai\): strong, 3d\/art, rare, not reachable/.test(mapped), 'status names a role whose preferred model is not reachable, and marks it in the roster', mapped);
   const hookMapped = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
@@ -2887,7 +2895,12 @@ section('effort', async () => {
   git(repo, 'commit', '-q', '-m', 'no agents rule');
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
   const lifted3d = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['route', 'easy-thing', '--role', '3d', '--when', 'role is 3d or art'], { cwd: repo, env }).stdout);
-  ok(lifted3d?.level === 'high' && lifted3d?.notes?.some((note) => /it runs a level higher, high, in place of gpt-6-3-astra/.test(note)), 'across to a reachable model, the job runs a level higher, and says so', lifted3d);
+  ok(lifted3d?.level === 'high' && lifted3d?.notes?.some((note) => /it runs a level higher, high, in place of gpt-6-3-astra/.test(note)) && (lifted3d?.summary.match(/is not reachable/g) ?? []).length === 1, 'across to a reachable model, the job runs a level higher, and says so once', lifted3d);
+  profile('---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n    default: true\n  - id: gpt-ui\n    provider: openai\n    tier: strong\n    roles: [3d]\n---\n');
+  draft(repo, 'paint-thing', ['done'], 'effort: medium\nrole: 3d\n');
+  opener('paint-thing');
+  const once = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok((once.match(/prefers gpt-ui/g) ?? []).length === 1, 'a role whose preferred model is unreachable is named once', once);
   profile('# Profile\n\nNo cap set.\n');
 
   // The session hook says it too.

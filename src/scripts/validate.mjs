@@ -177,11 +177,11 @@ function checkArtifact(root, file, out) {
   // every effort to a new model at once.
   if ((isSpec || isVision) && fields.model !== undefined && !isModelTier(fields.model)) {
     out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; the profile maps tiers to models`);
-  } else if ((isSpec || isVision) && fields.model !== undefined) {
+  } else if ((isSpec || isVision) && fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) {
     // A model choice must never be what fails: whatever designs, builds,
-    // debugs, reviews or judges runs on strong or above.
-    const role = isSpec && isRole(fields.role) ? fields.role : 'builder';
-    if (tierRank(fields.model) < tierRank(roleMinimum(role))) out.fail(rel, `model is "${fields.model}", below a ${role}'s minimum, ${roleMinimum(role)}: fast is only for scouts and mechanical work a check verifies (role: mechanical)`);
+    // debugs, reviews or judges runs on strong or above. Mechanical work takes
+    // fast from its role's blueprint (role: mechanical), so no spec says it.
+    out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work a check verifies, which take it from their role (role: mechanical)`);
   }
   if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
     out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);

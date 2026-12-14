@@ -2,6 +2,7 @@
 merge: human
 effort: high
 build: 3
+stage: review 1/2 (build 3)
 status: accepted
 ---
 
@@ -241,7 +242,7 @@ Models, the home, and any runtime
   entry's `when:` names its triggers, a `use: rare` entry runs only when
   `--when` names one, and the trigger is recorded; `levels:` sets the entry's
   level per role, within the cap; `default: true` marks the model for any role.
-  The human's roster is the worked example on the models page and a test
+  The human's roster is the worked example on the roster page and a test
   fixture.
 - [ ] Reachability is found, never stored: `aep route`, `aep status` and the
   session hook know which providers this machine can launch; an unreachable
@@ -335,6 +336,8 @@ Release
 - Added on 2026-12-14 by the human, through the vision thread: costly models only when necessary and only at what they are best at. An entry's `when:` lists its triggers; a `use: rare` entry runs only when `--when` names one of them (frontier asked for, or `--escalate`, is the trigger it states), and the route records it; a rare entry with no `when:` takes any stated reason, as before, `--reason` being the flag's other name. `levels:` is the entry's level per role, `any` for the rest; the order is the parent's `--level`, then the spec's `effort:` for the roles that take the effort's level, then the entry's, then the blueprint's, all under the cap, since the spec judges the work and the profile the model. An entry serves its `roles:` and its `levels:` keys; `default: true` serves any role, after the entries that name it. The frontmatter parser learned the inline map (`{ a: b }`) the human's roster uses, and an inline list splits only at top-level commas, so a trigger may hold a parenthesis with commas. The second review round runs on the default model with a fresh context, as the human set; `--avoid` stays for asking another model, and a `when:` trigger (adversarial review of 3d or art work) brings the specialist.
 - Added on 2026-12-14 by the human, through the vision thread: models the human cannot reach yet. Reachability is found at each launch, never stored: `--reach` or `AEP_REACH` name the providers the runtime can launch; otherwise a provider is reachable when its sign-in is on this machine (Claude: its config directory or key; OpenAI: Codex's `auth.json` or its key; Google: Gemini's settings or its key), and a provider AEP does not know is taken as reachable, its launch being the test. When nothing in the roster is reachable, the finding is distrusted and set aside, said, so a machine with no sign-ins (CI) routes as before. An unreachable pick falls back up or across, never below the floor or the role's minimum, one level higher where it goes across (within the cap), said as `<role> ran on <model>: <preferred> is not reachable`; a lower tier runs only when nothing at the asked tier or above is reachable, named as a gap. `aep status` and the session hook name each role whose preferred model is unreachable.
 - Decided on 2026-12-14 by the human, through the vision thread: learning words is not part of AEP's structure and never gets in the way, replacing expert words in contexts and one to three words a spec. `aep word` appends a term to the private `~/.aep/words.md` (date, term, plain meaning, project, source), one line a term, and never fails; nothing reads the file. Removed: the domain page's `The field's words`, sharpening's terms into contexts, the learn table's vocabulary row and reports' required `New word:` lines; a report carries at most one. Reframe stays, and its terms go to the same file. The context template's `## Vocabulary`, older than this effort, stays: it holds the area's domain words, not the human's learning.
+
+- Review round 1 of build 3, the first over the frozen scope (4 Important, 7 Nit), all fixed but one Nit. A trigger fires only whole, alone or inside a longer account, never by a part of it, so `adversarial review` no longer brings the 3d model to an ordinary second round. A quote opens only at the start of a value or an item, so `the human's call` in an inline list no longer glues items together; `stripComment` had the same shape and is fixed with it. A spec's `model: fast` is refused for every role, as the check says, since mechanical work takes fast from its role's blueprint. An unreachable role is named once. Escalating at frontier says there is no tier above; a default model picked above the asked tier is a gap, not a note; the docs say when a lower tier runs; `levels:` also reads as a block map; the route summary says a model is unreachable once. The check naming the worked example's page was corrected to the roster page, where it lives: a correction of where, not of what, so the budget stands. Declined: `aep word` writing `·` in a term as `-`, since the dot separates the file's fields and a term holding one is all but unheard of. The parser change was proven against 1904 frontmatter files in the workspace: no difference from `main`.
 
 # Needs you
 

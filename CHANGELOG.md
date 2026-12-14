@@ -138,8 +138,9 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 - **Models you cannot reach yet.** A roster may list one; reachability is
   found at each launch (`--reach`, `AEP_REACH`, or the provider's sign-in on
   this machine), never stored. Its jobs run on the best reachable model, up
-  or across, never down, a level higher across, and the pick says so; `aep
-  status` and the session hook name each such role.
+  or across, a level higher across, lower only when nothing at the asked tier
+  is reachable, and the pick says so; `aep status` and the session hook name
+  each such role once.
   `aep check` rejects a spec naming anything but a tier or role, and warns
   when a shared file names a model from the roster.
 - **`aep route`** picks one agent's model, tier and level: the role's

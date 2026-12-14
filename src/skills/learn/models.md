@@ -41,9 +41,8 @@ never below the role's minimum (a reviewer at least as strong as its builder).
 
 ## No compromise from the model
 
-A model choice must never be the cause of a failure. Redoing work, a missed
-bug or a weak review costs more than the stronger model would have, so cost
-comes second, always:
+A model choice must never be the cause of a failure. Redone work costs more
+than a stronger model would have, so cost comes second, always:
 
 - `fast` is only for work plainly within its reach: read-only scouting, and
   `mechanical` edits whose result a check verifies. Whatever designs, builds
@@ -54,7 +53,8 @@ comes second, always:
   patched, one tier up: `aep route <effort> --role <role> --escalate "<why>"`,
   which logs it. A failure that traces to a model is a routing bug: raise the
   role's tier in the roster.
-- A model this machine cannot reach is replaced up or across, never down.
+- A model this machine cannot reach is replaced up or across; lower only
+  when nothing at the asked tier is reachable, and the pick says so.
 
 ## The roster masks the terms
 
@@ -78,8 +78,7 @@ has none, and from `/aep:manage`:
    levels and what it is good for; costly ones `use: rare` with their `when:`
    triggers; the floor; and the cap. Lead with your recommendation. A
    `good-for` may rest on research: name the sources. Mark which models are
-   reachable now; one that is not stays listed, and its jobs run elsewhere
-   until it is.
+   reachable now; one that is not stays listed.
 3. Ask the human to confirm or edit it, and write it only on their yes.
 
 Later changes come through `/aep:manage` or by hand. `aep status` shows the

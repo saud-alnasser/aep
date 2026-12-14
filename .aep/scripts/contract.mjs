@@ -688,14 +688,19 @@ export function providerReach({ list = null, env = process.env, home = os.homedi
 /** A trigger as said, for matching: lowercase, one space, no closing stop. */
 const triggerKey = (value) => String(value ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.;:,!\s]+$/, '').trim();
 
-/** True when `said` names one of the entry's `when:` triggers, whole or by a start of ten letters or more. */
+/**
+ * True when `said` names one of the entry's `when:` triggers whole, alone or
+ * inside a longer account (`adversarial review of 3d or art work for the
+ * castle`). A part of a trigger never fires it: `adversarial review` drops
+ * the qualifier that made the costly model the right one.
+ */
 export function triggerFires(entry, said) {
   const key = triggerKey(said);
   if (!key) return false;
   if (!entry.when?.length) return true;
   return entry.when.some((trigger) => {
     const own = triggerKey(trigger);
-    return own === key || (key.length >= 10 && own.startsWith(key));
+    return Boolean(own) && (own === key || ` ${key} `.includes(` ${own} `));
   });
 }
 
@@ -844,7 +849,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   } else if (tierRank(pick.tier) > asked) {
     if (lift) {
       gap = `${lift.said} lifts ${role} from ${MODEL_TIERS[asked]} to ${lift.to}: ${pick.entry.id}${tierRank(pick.tier) > start ? `, at ${pick.tier}, the nearest that serves,` : ''} runs`;
-    } else if (pick.how === 'named' || pick.how === 'default') {
+    } else if (pick.how === 'named') {
       notes.push(`${role} runs on ${pick.entry.id} at ${pick.tier}, as the roster names it`);
     } else {
       gap = `no model ${where} serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
@@ -1132,6 +1137,15 @@ function unquote(raw) {
 }
 
 /**
+ * True where a quote at `i` opens a quoted scalar: at the start of a value or
+ * of a list or map item, never inside a word, as in `the human's call`.
+ */
+function opensQuote(text, i) {
+  const before = text.slice(0, i).trimEnd();
+  return before === '' || /[[{,:]$/.test(before);
+}
+
+/**
  * A value with its trailing YAML comment removed: an unquoted `#` that starts
  * the value or follows whitespace. A `#` inside quotes, or inside a word as in
  * `C#`, is part of the value.
@@ -1142,7 +1156,7 @@ export function stripComment(raw) {
     const ch = raw[i];
     if (quote) {
       if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
+    } else if ((ch === '"' || ch === "'") && opensQuote(raw, i)) {
       quote = ch;
     } else if (ch === '#' && (i === 0 || /\s/.test(raw[i - 1]))) {
       return raw.slice(0, i);
@@ -1164,7 +1178,7 @@ function splitTop(inner) {
     const ch = inner[i];
     if (quote) {
       if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") quote = ch;
+    } else if ((ch === '"' || ch === "'") && opensQuote(inner, i)) quote = ch;
     else if ('([{'.includes(ch)) depth += 1;
     else if (')]}'.includes(ch)) depth -= 1;
     else if (ch === ',' && depth === 0) {
@@ -1216,6 +1230,8 @@ export function parseFrontmatterBlock(block) {
   let itemIndent = -1;
   let subList = null;
   let subIndent = 0;
+  let subMap = null;
+  let subMapIndent = 0;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   const scalar = (raw) => {
     const rest = stripComment(raw ?? '').trim();
@@ -1235,6 +1251,7 @@ export function parseFrontmatterBlock(block) {
         continue;
       }
       subList = null;
+      subMap = null;
       if (!pendingKey) {
         errors.push(`line ${i + 1}: list item with no key above it`);
         continue;
@@ -1252,13 +1269,24 @@ export function parseFrontmatterBlock(block) {
       const keyIndent = line.length - line.trimStart().length;
       const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
       const nextIndent = next.length - next.trimStart().length;
-      const opens = stripComment(nested[2] ?? '').trim() === '' && /^\s*-\s+/.test(next) && nextIndent >= keyIndent && nextIndent > itemIndent;
-      last[nested[1]] = opens ? [] : scalar(nested[2]);
+      const empty = stripComment(nested[2] ?? '').trim() === '';
+      const opens = empty && /^\s*-\s+/.test(next) && nextIndent >= keyIndent && nextIndent > itemIndent;
+      // An empty value over deeper `key: value` lines opens a map, as a
+      // roster entry's `levels:` may be written in block form.
+      const maps = empty && !opens && nextIndent > keyIndent && MAP_PAIR.test(next.trim());
+      if (subMap && keyIndent > subMapIndent) {
+        subMap[nested[1]] = scalar(nested[2]);
+        continue;
+      }
+      last[nested[1]] = opens ? [] : maps ? {} : scalar(nested[2]);
       subList = opens ? last[nested[1]] : null;
+      subMap = maps ? last[nested[1]] : null;
+      subMapIndent = keyIndent;
       subIndent = keyIndent;
       continue;
     }
     subList = null;
+    subMap = null;
 
     const pair = /^([A-Za-z][A-Za-z0-9_-]*):(.*)$/.exec(line);
     if (!pair) {
