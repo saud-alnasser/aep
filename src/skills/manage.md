@@ -27,7 +27,8 @@ drafted, shown, and written only on their yes. Where the human asked
 for it merged, its spec says `merge: auto`, the grant the guard reads.
 
 The upgrade leaves every open effort as it is: its spec, branch and worktree
-carry on, and `aep open <effort>` re-enters it. Upgrading to 5.4 asks two more
+carry on, and `aep open <effort>` re-enters it; its worktree keeps the old
+`.aep/` until the upgrade is merged into its branch, as `aep land` does. Upgrading to 5.4 asks two more
 things of the human, and is not finished until both are settled:
 
 - **The model roster.** Where `~/.aep/profile.md` has none, propose one

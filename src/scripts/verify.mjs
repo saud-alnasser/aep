@@ -1650,6 +1650,10 @@ section('land', () => {
   const editsBefore = calls().filter((call) => call[1] === 'edit').length;
   aep(repo, 'land', 'alpha');
   eq(calls().filter((call) => call[1] === 'edit').length, editsBefore, 'landing again with the fold current edits nothing');
+  forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: false, body: 'What changed.\n\n<!--\neffort: .aep/efforts/42-alpha/\n-->\n\nA line a tool added.\n' } });
+  aep(repo, 'land', 'alpha');
+  const movedBody = forgeState().pr.body;
+  ok(movedBody.startsWith('What changed.\n\nA line a tool added.\n\n<details><summary>AEP</summary>') && !/<!--/.test(movedBody) && contract.aepFoldLast(movedBody), 'land takes out a 5.3 comment that is not last, and keeps the line after it', movedBody);
 
   // aep fold writes the fold at the end of a body file, and reads one back.
   const bodyFile = write(tempDir('fold-body'), 'body.md', 'For people.\n');
@@ -2593,6 +2597,8 @@ section('effort', async () => {
   const stretched = contract.routeModel(thin, { role: 'builder', tier: 'strong' });
   ok(stretched.model.id === 'claude-max' && /no model in the profile serves builder at strong: claude-max, the nearest stronger, runs/.test(stretched.fallback) && stretched.notes.some((note) => /rare use: record why it ran/.test(note)), 'a missing tier takes the nearest stronger model, and a rare one asks for its reason', stretched);
   ok(!contract.routeModel(thin, { role: 'builder', tier: 'strong', reason: 'strong is missing' }).notes.length, 'a reason lets a rare model run without a note');
+  const kept = { entries: [{ id: 'pricey', provider: 'x', tiers: ['strong'], roles: [], rare: true, good_for: '' }, { id: 'top', provider: 'x', tiers: ['frontier'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] };
+  eq([contract.routeModel(kept, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(kept, { role: 'builder', tier: 'strong', reason: 'asked by name' }).model.id], ['top', 'pricey'], 'a rare model is passed over without a reason, and runs with one');
   const none = contract.routeModel(contract.modelRoster({ home: tempDir('effort-no-roster-2') }), { role: 'reviewer', tier: 'strong' });
   ok(none.model === null && /\/aep:manage/.test(none.fallback), 'with no roster the runtime\'s own model runs, and a roster is asked for', none);
   eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' })], ['strong', 'frontier', 'fast', 'strong', 'strong', 'fast', 'fast', 'strong', 'frontier'], 'each role\'s tier follows its blueprint, and a reviewer is never below its builder');

@@ -1970,7 +1970,7 @@ function land(root, args) {
   if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
   // The body ends with the fold, written here from the spec, never by hand.
   const body = String(pr.body ?? '');
-  const folded = withFold(body, renderFold(foldValues(where, effort, { bypass: why })));
+  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why })));
   let rewrote = false;
   if (folded.trim() !== body.trim()) {
     rewrote = true;
@@ -2653,14 +2653,14 @@ function fold(root, args) {
   } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
     values = visionFoldValues(where, args.flags.vision);
   } else {
-    throw new Stop('usage: aep fold <effort> [--body <file>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
+    throw new Stop('usage: aep fold <effort> [--body <file>] [--bypass <why>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
   }
   const text = renderFold(values);
   const stripped = Object.values(values).flatMap((value) => stripLocal(String(value ?? '')).taken);
   let written = null;
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
-    fs.writeFileSync(written, withFold(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text), 'utf8');
+    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text), 'utf8');
   }
   return {
     effort: values.effort ?? null,
