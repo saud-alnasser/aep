@@ -37,6 +37,14 @@ grain of its code, and does new UI keep the product's look and feel). It reports
 Each finding cites the file and line it opened, says what is wrong, and why it
 matters. Things a linter, formatter or type checker enforces are skipped.
 
+The first round also maps the change's blast radius: what it could break
+outside the diff, where a search for callers stops (a wire format, a stored
+field, a flag, a library's own behaviour, code a few hops away). It names the
+one fact the change is safe because of and proves it by running real code, a
+script or test that fails loudly if the fact is false, or marks it unproven;
+argument is not proof. Adapted from pstack's `blast-radius` by Lauren Tan (MIT
+licence), https://github.com/cursor/plugins/tree/main/pstack.
+
 ## 3. Validate every finding
 
 The reviewer can be wrong, and a reviewer asked to find problems always finds

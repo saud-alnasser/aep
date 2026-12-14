@@ -39,8 +39,7 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    proved it: the command and its result, the screenshot, or the case traced.
    *Why: a claim of done without evidence is the most expensive kind of wrong.*
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, an irreversible outward act, or work that needs
-   more reasoning effort than the cap allows. Record anything
+   contract or to data at rest, or an irreversible outward act. Record anything
    else in the effort's `# Decisions` or `# Needs you` and keep going. *Why: the
    human gave you the vision so they would not be asked about the steps.*
 
@@ -60,7 +59,8 @@ Ask about the left column up front, and after that only when rule 6 stops you. D
 yourself, and record significant choices with one line of why.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
-unless the human's profile says otherwise or a vision lowers it. Levels, the
+unless the human's profile says otherwise or a vision lowers it. Work that
+needs more runs at the cap and asks the human to raise it; it never waits. Levels, the
 cap and each tool's setting are `[[skills/effort/levels]]`.
 
 ## The loop

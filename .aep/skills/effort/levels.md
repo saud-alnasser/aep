@@ -4,9 +4,9 @@ use-when: "choosing the reasoning effort a spec, a thread or a sub-agent runs at
 
 # Effort levels: as hard as the work, never above the cap
 
-High reasoning effort pays for itself when designing a system or hunting a
-hard bug, and only spends usage on relays, merges, tooling and docs. So each
-effort says how hard it is, and every agent runs at the level its work needs.
+High reasoning effort pays off when designing a system or hunting a hard bug,
+and only spends usage on relays, merges, tooling and docs. So every agent runs
+at the level its work needs.
 
 ## The level a spec names
 
@@ -32,10 +32,9 @@ An open spec without one gets one from the table when next worked.
 | a scout | medium |
 | the vision thread | medium |
 
-Each fixed level is lowered to the cap where the cap is lower. An effort's own
-level is not: `aep open` refuses a spec above the cap, and `aep status` holds
-one the cap later fell below. Either waits for the human to raise the cap or
-lower the spec.
+Each level is lowered to the cap where the cap is lower, an effort's own too:
+`aep open` starts a spec above the cap at the cap, and `aep status` shows the
+ask to raise it.
 
 ## The cap
 
@@ -47,18 +46,21 @@ install and upgrade say where it is.
 
 No agent runs above the cap, and none raises it. Raising it is the human's
 call, made in so many words, and written at once where the binding cap lives:
-the vision's `effort-cap:` when that is the lower one, else the profile. A
-vision's cap only lowers, so writing a raise there above the profile's does
-nothing.
-When the work needs more than the cap allows, stop and ask: say under
-`# Needs you` what needs it and why, and under a vision send that to the vision
-thread. Never exceed it quietly.
+the vision's `effort-cap:` when that is the lower one, else the profile (a
+vision's cap only lowers).
+
+The cap never stops work. When the work needs more than the cap allows, keep
+working at the cap and ask the human to raise it: say under `# Needs you` what
+needs it and why, and in your next report (under a vision, to the vision
+thread). Never pause on the answer, and never exceed the cap. Adapted from
+pstack's `principle-never-block-on-the-human` by Lauren Tan (MIT licence),
+https://github.com/cursor/plugins/tree/main/pstack.
 
 ## Changing level mid-way
 
 When part of the work turns harder (a bug whose cause is unknown) or easier
-(only docs are left), change your level for that part, within the cap. Record
-it under `# Decisions` when you change it, with why, and again when you return
+(only docs are left), change your level for that part, within the cap, without
+asking. Record it under `# Decisions` when you change it, with why, and again when you return
 to the spec's level once that part is done. Leave `effort:` alone for a passing
 change; edit it only when the whole effort was misjudged, and say so there.
 

@@ -9,11 +9,10 @@ use-when: "a vision is running: launching a thread at its level, deciding a prod
 Run the vision thread at medium: it relays, merges and launches. Launch each
 effort's thread at its spec's `effort:` level, the way your runtime's page
 says. Levels, the cap and how each tool sets them are
-`[[skills/effort/levels]]`. A spec above the cap in force is not launched
-(`aep open` refuses it), and an effort that asks mid-run to go above
-the cap waits too: both are the human's to answer, so ask once, here, to raise
-the cap or lower the spec. A raise they give is written where the binding cap
-lives (`[[skills/effort/levels]]`).
+`[[skills/effort/levels]]`. A spec above the cap launches at the cap, and its
+ask to raise it, or one an effort makes mid-run, comes here: put it to the
+human once, and keep going. A raise they give is written where the binding cap
+lives.
 
 ## Product calls
 
@@ -79,7 +78,8 @@ runtime's page says, and stop it when none runs. On each beat:
    again.
 
 Where something changed, report it with the progress strip
-(`[[skills/write/reports]]`); then end the turn. Waking a thread is one thing a
-beat can do, not its purpose: the beat is how the vision keeps watch. Between
-beats, never poll. A restart can stop the timer: re-arm it on your first turn after
-one.
+(`[[skills/write/reports]]`); then end the turn. A beat reads the state as it
+finds it, so one repeated after a restart does nothing twice. Waking a thread
+is one thing a beat can do, not its purpose: the beat is how the vision keeps
+watch. Between beats, never poll. A restart can stop the timer: re-arm it on
+your first turn after one.

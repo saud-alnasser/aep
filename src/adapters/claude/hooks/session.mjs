@@ -93,7 +93,7 @@ function boardLines(board, top) {
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
     if (effort.effort_level) {
       const above = effort.cap && LEVELS.indexOf(effort.effort_level) > LEVELS.indexOf(effort.cap);
-      parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it waits on the human` : ''}`);
+      parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it runs at ${effort.cap} until the human raises the cap` : ''}`);
     }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
     if (effort.next) parts.push(`next: ${effort.next}`);

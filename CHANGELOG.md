@@ -31,10 +31,12 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   for its efforts with `effort-cap:`; the lowest wins, and a value that is not
   a cap is ignored and reported. Install, upgrade, `aep status` and the session
   hook say "efforts are capped at" the level and how to change it. No agent
-  runs above it: `aep open` refuses a spec above the cap, `aep status` holds
-  one the cap fell below later, an effort that needs more stops and asks, and
-  one that changes level mid-way records why under `# Decisions` and returns
-  after. Reviewers, scouts and the vision thread are lowered to the cap.
+  runs above it, and it never stops work: `aep open` starts a spec above the
+  cap at the cap and says to ask for a raise, `aep status` lists that ask as
+  waiting on you, and an effort that needs more keeps working at the cap and
+  asks, never pausing (after pstack's `principle-never-block-on-the-human`).
+  Inside the cap an effort changes level freely, records why under
+  `# Decisions`, and returns after. Every level is lowered to the cap.
 - **Sharpening.** Spec drafting asks what a top professional would do beyond
   the brief, the rawest material to start from, the methods to use, and what
   would independently show the result is right, which shapes the checks.
@@ -101,7 +103,12 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   architecture at high effort (after `exhaust-the-design-space`); a script or
   codemod before repeated work (build the lever); and the learn skill's ladder
   that turns a lesson into a script, check or structure before prose (after
-  `correct`).
+  `correct`). Then five more: the first review round's blast radius, proven
+  by running real code (after `blast-radius`); fixing root causes, where a
+  guard counts only for a legitimate state; subtracting before adding,
+  without sweeping in unrelated cleanup; tests of behaviour, not
+  implementation; and scripts and lifecycle steps that converge when run
+  again (after pstack's principles of those names).
 - **What a running vision learned**, in the vision skill's new `running` page:
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing
@@ -109,8 +116,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 
 ### Changed
 
-- **Rule 6 adds a stop**: work that needs more reasoning effort than the cap
-  allows. The decision table gives the cap to the human.
+- **The decision table gives the cap to the human**, and rule 6 gains no
+  stop for it: work that needs more than the cap runs at the cap and asks.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
   round's fixes whenever there were any, not only after a non-trivial one, and
   tries to break them.

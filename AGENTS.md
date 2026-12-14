@@ -33,3 +33,8 @@ next install overwrites it. `[[contexts/repository]]` has the detail, and
 A change that adds a checkable claim adds its assertion to
 `src/scripts/verify.mjs` in the same pass. `src/stamps.json` is written by
 `release.mjs`; never edit it by hand.
+
+A script that changes state converges when run again: after a crash, a
+restart or a retry it reads what exists and applies only the difference, as
+`aep land` does on every wake and `aep close` does when run twice. A new one
+comes with a test that runs it twice.

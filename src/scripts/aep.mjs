@@ -1240,14 +1240,14 @@ function open(root, args) {
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
 
-  // A spec above the cap in force does not start: raising the cap, or the
-  // spec's level coming down to it, is the human's.
+  // A spec above the cap in force still starts, at the cap: raising the cap is
+  // the human's, and the work never waits on it.
   const visionSlug = args.flags.vision ?? draftFields.vision;
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === visionSlug);
   const cap = effortCap(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {});
-  if (draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)) {
-    throw new Stop(`${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}). It does not start: ask the human to raise the cap, or lower its effort:`, { effort: draftFields.effort, cap: cap.level });
-  }
+  const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
+    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. Ask the human to raise the cap, under # Needs you and in the next report`
+    : null;
 
   // What it builds on decides where it starts. `--on` names it outright; a
   // draft's `builds-on:` stacks only where the repository stacks.
@@ -1302,6 +1302,7 @@ function open(root, args) {
   // Everything else checked: the machine has room for one more worktree's
   // build, or nothing is made.
   const { warnings } = preflight(where, settings, runtime ? runtime.path : worktreesDir(where));
+  if (capAsk) warnings.push(capAsk);
   let surface;
   let branch = effort;
   let adopted = false;
@@ -2207,7 +2208,7 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     const level = fields.effort ?? null;
     const cap = capFor(fields.vision);
     if (level && effortRank(level) > effortRank(cap.level)) {
-      waiting.push(`effort: ${level} is above the cap, ${cap.level} (${cap.from}): it stops and asks rather than run above it. Lower its effort:, or raise the cap`);
+      waiting.push(`effort: ${level} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} until the human raises the cap`);
     }
     if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
       waiting.push('has changes the base does not carry since its squash merge');

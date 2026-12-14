@@ -173,9 +173,9 @@ everything else guidance.
 4. **One effort is one branch, one worktree, one thread, one pull request.**
 5. **Done is evidence.** Every check is ticked with what proved it.
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, an irreversible outward act, or work that needs
-   more reasoning effort than the cap allows (11.9). Everything else is decided
-   and recorded.
+   contract or to data at rest, or an irreversible outward act. Everything
+   else is decided and recorded; work that needs more reasoning effort than the
+   cap runs at the cap and asks for a raise without stopping (11.9).
 
 Shipped agent-facing text uses no all-caps MUST, NEVER, CRITICAL or IMPORTANT,
 and no posture that forbids the agent from deciding. Current models over-apply
@@ -256,8 +256,8 @@ merge touches up to date, and runs until every effort has merged
 against the vision's done-checks.
 
 The vision thread runs at medium reasoning effort and starts each effort's
-thread at its spec's level (11.9); a spec above the cap waits on the human and
-is not launched lower. A vision file's `product: vision` grants the
+thread at its spec's level, or at the cap where the spec is above it, and puts
+the ask to raise the cap to the human (11.9). A vision file's `product: vision` grants the
 vision thread the product calls inside the vision (what an effort shows, says
 or lets a user do, within its vision and done-checks): it decides them as the
 human would, the effort records each with its reason under `# Decisions`, and
@@ -456,12 +456,15 @@ The cap is `high` by default. The human's profile sets it either way with
 `effort-cap:`; the lowest that applies wins, and a value that is not a cap is
 ignored and reported. Install, upgrade, `aep status` and the session hook say
 "efforts are capped at" the level, and how to change it. No agent runs above
-the cap or raises it; raising it is the human's, in so many words. An effort
-that needs more stops and asks, and a spec whose `effort:` is above the cap
-does not start: `aep open` refuses it, and `aep status` holds one the cap fell
-below after it opened, until the human raises the cap or has the spec lowered; the fixed levels (a reviewer, a scout, the vision thread) are lowered
-to the cap. An effort that changes level mid-way records
-the change and why under `# Decisions`, and returns to its spec's level after.
+the cap or raises it; raising it is the human's, in so many words. The cap
+never stops work (after pstack's `principle-never-block-on-the-human`): every
+level, an effort's own included, is lowered to the cap, so `aep open` starts a
+spec above it at the cap and says to ask for a raise, and `aep status` and the
+session hook list that ask as waiting on the human. An effort that needs more
+keeps working at the cap and asks under `# Needs you` and in its next report;
+it never pauses on the answer. Inside the cap an effort changes level freely,
+without asking, records the change and why under `# Decisions`, and returns
+to its spec's level after.
 
 ### 11.10 Sharpening and reframing
 
@@ -532,7 +535,19 @@ different prototypes compared in the demo; repeated or bulk work gets a script
 or codemod before it gets hands (build the lever); and a lesson is encoded as
 high on a ladder as it allows, script, check, structure, rule, then prose
 (after `correct`, encode-lessons-in-structure and no-prose), in the learn
-skill.
+skill. The first review round maps the change's blast radius past the diff and
+proves the one fact its safety rests on by running real code (after
+`blast-radius`); debugging fixes the root cause, where the system first went
+wrong, and counts a guard as a fix only for a legitimate state (after
+`principle-fix-root-causes`); building subtracts first, removing the dead
+code, redundant checks and stale references the change touches, without
+sweeping in unrelated cleanup (after `principle-subtract-before-you-add`); a
+test asserts what callers observe, failing when behaviour breaks and surviving
+an internal refactor (after `principle-test-behavior-not-implementation`); and
+a script or lifecycle step, AEP's own included, converges when run again
+after a crash, restart or retry (after `principle-make-operations-idempotent`):
+`aep land` runs again on every wake, `aep close` run twice reports it already
+closed, and a heartbeat reads the state as it finds it.
 
 ## 12. Knowledge
 
@@ -585,7 +600,8 @@ else `init.defaultBranch`, `main` or `master`, the first that exists.
 **open.** For a new slug: numbers the effort (`--number`, else the next free
 number), refuses a slug whose branch the primary remote (every remote, where
 none is found) already holds where `tracker:` is on, creates branch
-`<number>-<slug>` (refusing a draft whose `effort:` is above the cap in force,
+`<number>-<slug>` (a draft whose `effort:` is above the cap in force still
+opens, with a warning that it runs at the cap and should ask for a raise,
 11.9) with no upstream from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
@@ -680,7 +696,7 @@ changing more than its spec and the index build, else plan) and what its
 JSON carries `stage`, `stage_round`, `stage_index` and `measure`. Progress is
 by stage, not by ticks, because checks often sit at none ticked until late.
 Each open effort shows its `effort:` level, and one above the cap
-in force is listed as waiting on the human; the board ends by saying where the
+in force is listed as running at the cap until the human raises it; the board ends by saying where the
 cap is and how to change it (11.9). Each active vision also lists its merged efforts (specs on the
 default branch's remote copy naming it) and its open ones. It sweeps first and
 sets `core.longpaths` on Windows. The board's `disk` gives free space against
@@ -922,7 +938,8 @@ upgrade notes.
 - `check` rejects an `effort:` outside `low`, `medium` and `high`; the cap is
   high by default, set by the profile, lowered by a vision, the lowest wins and
   a bad value is ignored and reported; `status`, install, upgrade and the
-  session hook say it; an effort above its cap waits on the human;
+  session hook say it; `open` starts an effort above its cap at the cap, and
+  `status` lists the ask to raise it;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
 - `check` warns on a drive page whose covered files changed since its

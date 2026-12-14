@@ -94,9 +94,12 @@ Effort levels and the cap
 - [ ] The cap defaults to high, and the human can see it: install, upgrade,
   `aep status` and the session hook say "efforts are capped at high" and how to
   change it; the profile lowers or raises it, a vision only lowers it, the
-  lowest wins; work that would need more stops and asks.
-- [ ] An effort that changes level mid-way records the change and why in
-  `# Decisions`, and returns to its spec's level afterwards.
+  lowest wins. The cap never stops work: `aep open` starts a spec above it at
+  the cap, and work that needs more keeps going at the cap and asks the human
+  to raise it under `# Needs you` and in the next report, never pausing.
+- [ ] Inside the cap, an effort changes level freely without asking, records
+  the change and why in `# Decisions`, and returns to its spec's level
+  afterwards.
 
 The board
 - [ ] `aep board` writes a self-contained page for any repository: each vision's
@@ -169,6 +172,12 @@ Ways of working
   and only at high effort, two or three prototypes are built and compared in
   the demo before committing to one.
 - [ ] Build the lever: bulk or repeated work gets its script or codemod first.
+- [ ] Five more pstack ideas, credited, in the pages where they apply: the
+  first review round's blast radius, its safety fact proven by running real
+  code; fixing root causes, a guard only for a legitimate state; subtracting
+  before adding, without unrelated cleanup; tests of behaviour, not
+  implementation; and scripts, lifecycle steps and the heartbeat that converge
+  when run again.
 - [ ] Reports are short and straight to the point, and a status, plan,
   comparison or catch-up leads with one small visual in the chat itself where
   the runtime can render one, its key points still said in words beside it (no
@@ -225,6 +234,8 @@ Release
 - Added on 2026-12-14, through the vision thread: progress by stage, not by ticks, because checks often sit at 0/N until late (worldline's 75-technology showed 0/11 in review). The stage is the later of what the record shows and what `stage:` says, so a stale `stage:` never pulls an effort back; the record reads no forge, keeping `aep status` offline, so review rounds and the pull request's state come through `stage:` (`review 2`). A strip fills one segment per stage done, as in the human's example. The strip's rules live on a new `write/visuals` page, with the in-chat visual rules moved there from the write skill, which sat at its word budget.
 - Sharpened on 2026-12-14, through the vision thread: `product.md` is the design document minified, its stable core in about a page: purpose and who it is for, design pillars, core rules, non-goals, and look-and-feel principles. Detail that changes often stays in the design document (worldline's `specs/specs.md`) or the specs, linked from it. Changes are rare and the human's: agents propose them and never edit it silently, and the rule is written into the page itself, which every agent reads, so no skill had to grow. The north star went into `# Product`'s purpose, since the human's list did not name it. Their words: "it is the design document but minified; it has the core things that are less subject to change, making it more stable."
 - Added on 2026-12-14, through the vision thread: each kind of report has a recognizable shape, a signature heading and a fixed section order (heartbeat, catch-up, landed, needs you, blocked, plan, explainer), on a new write page, `reports`, since the write skill was at its word budget; the report row of its table now points there. The agent fills the sections freely and drops empty ones. The heading emoji are signatures, which the page says, so they do not contradict the write skill's rule against decorative emoji. The vision's running page points its heartbeat and catch-up at the patterns. Their words: "each type of report has a way structure ... but not limit the agent, so it is easy to follow and beautiful to look at."
+- Decided on 2026-12-14 by the human, through the vision thread, replacing "work that needs more stops and asks": the cap never stops work. Inside the cap an agent changes level freely, without asking, and records it in `# Decisions`; above it, it keeps working at the cap and asks the human to raise it, under `# Needs you` and in the next report, never pausing. So `aep open` no longer refuses a spec above the cap (round 2's fix): it opens it at the cap with a warning that says to ask, and `aep status` and the session hook list the ask as waiting on the human. Rule 6 loses its fourth stop. This matches pstack's `principle-never-block-on-the-human`, credited on the levels page.
+- Added on 2026-12-14, through the vision thread: five more pstack ideas, each where it acts and credited, no copies and no new commands. Blast radius in review round 1 and the reviewer; fix root causes on the debugging page; subtract before you add in the build step; test behaviour, not implementation, on the tdd page; make operations idempotent on the helpers page (scripts and lifecycle steps), the heartbeat, and for AEP's own scripts in `AGENTS.md` and specs. AEP's scripts already converge where it matters (`aep land` reruns on every wake, `aep close` twice reports it already closed, a second install changes nothing, each tested), so the rule is stated rather than retrofitted.
 - The shouting scan flagged `> [!WARNING]` in the write skill. A word in backticks is shown, not said, the same reason the scan already skips fences, so the scan now skips inline code rather than the skill avoiding the callout names. Fixing it showed a pre-existing bug of the same shape: removing a fence's lines shifted the line number of every later hit. Fences are now blanked, line count kept, and both have tests that fail when the fix is reverted.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 

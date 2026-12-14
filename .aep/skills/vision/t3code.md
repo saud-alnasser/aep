@@ -28,8 +28,8 @@ t3_thread_launch
 ```
 
 Pass `branch`, or T3's pull request features stay off for that thread.
-`<level>` is the spec's `effort:`; one above the cap waits on the human
-instead (`[[skills/effort/levels]]`). Launch every ready effort in the same
+`<level>` is the spec's `effort:`, or the cap where the spec is above it
+(`[[skills/effort/levels]]`). Launch every ready effort in the same
 turn.
 
 ### The launch prompt

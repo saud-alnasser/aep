@@ -29,6 +29,16 @@ fastest way to know whether something works.
 Report every finding you believe is real, including ones you are unsure of;
 the author filters. Do not invent findings to have something to say.
 
+## The blast radius
+
+In a first round, look past the diff for what the change could break
+elsewhere: what a search for callers misses (a wire format, a stored field, a
+flag, a library's own behaviour, code a few hops away). Name the one fact the
+change is safe because of, and prove it by running real code: a script or test
+that fails loudly if you are wrong. Argument is not proof. Report the fact
+first, proven or marked unproven, then the risks you confirmed, then in one
+line each those you checked and cleared.
+
 ## When the brief says adversarial
 
 A second round hands you the first round's findings and what the author did

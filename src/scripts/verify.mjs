@@ -2405,20 +2405,16 @@ section('effort', async () => {
   draft(repo, 'hard-thing', ['done'], 'effort: high\nvision: crunch\n');
   draft(repo, 'easy-thing', ['done'], 'effort: medium\n');
   const opener = (slug) => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['open', slug], { cwd: repo, env });
-  // A spec above the cap does not start; one opened before its vision lowered
-  // the cap waits on the human.
-  const refused = opener('hard-thing');
-  ok(refused.code !== 0 && /hard-thing asks for effort: high, above the cap, medium \(vision crunch\)/.test(json(refused.stdout)?.stop ?? '') && !fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')), 'open refuses a spec above the cap in force, and starts nothing', refused);
-  const crunch = path.join(repo, '.aep', 'visions', 'crunch.md');
-  fs.writeFileSync(crunch, read(crunch).replace('effort-cap: medium', 'effort-cap: high'), 'utf8');
-  opener('hard-thing');
-  fs.writeFileSync(crunch, read(crunch).replace('effort-cap: high', 'effort-cap: medium'), 'utf8');
+  // A spec above the cap still starts, at the cap, and asks the human to raise
+  // it: the cap never stops work.
+  const capped = opener('hard-thing');
+  ok(capped.code === 0 && fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')) && (json(capped.stdout)?.warnings ?? []).some((line) => /hard-thing asks for effort: high, above the cap, medium \(vision crunch\): it runs at medium meanwhile\. Ask the human to raise the cap/.test(line)), 'open starts a spec above the cap at the cap, and says to ask for a raise', capped);
   opener('easy-thing');
   const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
   ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /effort-cap:/.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
   ok(/easy-thing.*effort medium/.test(status.stdout), 'aep status shows an effort\'s level', status.stdout);
   ok(/vision crunch[^\n]*heartbeat every 30m\)/.test(status.stdout), 'aep status shows a vision\'s heartbeat, 30 minutes by default', status.stdout);
-  ok(/hard-thing: effort: high is above the cap, medium \(vision crunch\)/.test(status.stdout), 'an effort above its vision\'s cap waits on the human', status.stdout);
+  ok(/hard-thing: effort: high is above the cap, medium \(vision crunch\): it runs at medium until the human raises the cap/.test(status.stdout), 'an effort above its vision\'s cap runs at the cap and asks the human for a raise', status.stdout);
   ok(!/easy-thing: effort/.test(status.stdout), 'an effort within the cap does not wait', status.stdout);
   const board = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
   eq([board?.effort_cap?.level, board?.visions?.[0]?.effort_cap], ['high', 'medium'], 'status --json carries the cap and each vision\'s');
@@ -2446,7 +2442,7 @@ section('effort', async () => {
   // a profile saved with a byte-order mark still counts.
   profile('---\neffort-cap: low\n---\n');
   let text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/easy-thing: effort: medium is above the cap, low \(profile\)/.test(text), 'an effort above the profile\'s cap waits on the human', text);
+  ok(/easy-thing: effort: medium is above the cap, low \(profile\)/.test(text), 'an effort above the profile\'s cap runs at it and asks for a raise', text);
   profile('\uFEFF---\neffort-cap: medium\n---\n');
   eq(cap().level, 'medium', 'a profile saved with a byte-order mark still sets the cap');
   profile('---\neffort-cap: ultra\n---\n');
@@ -2474,7 +2470,7 @@ section('effort', async () => {
 
   // The session hook says it too.
   const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
-  ok(/efforts are capped at high/.test(said) && /effort high, above its cap, medium: it waits on the human/.test(said) && /easy-thing[^\n]*effort medium(?!,)/.test(said), 'the session hook says the cap, each effort\'s level, and which wait above their cap', said);
+  ok(/efforts are capped at high/.test(said) && /effort high, above its cap, medium: it runs at medium until the human raises the cap/.test(said) && /easy-thing[^\n]*effort medium(?!,)/.test(said), 'the session hook says the cap, each effort\'s level, and which wait above their cap', said);
   ok(said.indexOf('efforts are capped at') < said.indexOf('Open work:'), 'the session hook says the cap ahead of the efforts, where a long board cannot cut it', said);
 
   // install and upgrade say it.
@@ -2502,7 +2498,9 @@ section('effort', async () => {
   for (const tool of ['Claude Code', 'T3 Code', 'Codex', '| none |']) ok(levels.includes(tool), `the levels page maps the scale to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort`/.test(levels), 'the levels page is the explicit instruction Claude Code\'s Agent tool needs');
   ok(/\| a reviewer \| high \|/.test(levels) && /\| a scout \| medium \|/.test(levels) && /\| the vision thread \| medium \|/.test(levels) && /\| a builder \| its effort's level \|/.test(levels), 'the levels page sets each agent\'s level');
-  ok(/Efforts are capped at high/.test(levels) && /stop and ask/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, the stop, and the recorded change and return');
+  ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap, without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
+  const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
+  ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
   for (const [file, skill] of [['skills/effort/sharpen.md', 'sharpen'], ['skills/reframe.md', 'reframe']]) {
     const text = read(path.join(SRC, ...file.split('/')));
     ok(text.includes(`\`${skill}\` skill of pstack by Lauren Tan (MIT licence)`) && text.includes('https://github.com/cursor/plugins/tree/main/pstack'), `${file} credits pstack's ${skill}`);
@@ -2537,7 +2535,11 @@ section('woven', () => {
     ['skills/review.md', /`interrogate`/],
     ['skills/effort/prototype.md', /`exhaust-the-design-space`/],
     ['skills/learn.md', /`correct`/],
-    ['skills/effort/helpers.md', /pstack's principles/],
+    ['skills/effort/helpers.md', /pstack's principles, `principle-make-operations-idempotent`/],
+    ['skills/review.md', /`blast-radius`/],
+    ['skills/effort/debugging.md', /`principle-fix-root-causes`/],
+    ['skills/effort/tdd.md', /`principle-test-behavior-not-implementation`/],
+    ['skills/effort/levels.md', /`principle-never-block-on-the-human`/],
   ];
   for (const [file, name] of credits) {
     const text = src(file);
@@ -2577,6 +2579,12 @@ section('woven', () => {
   const patterns = src('skills/write/reports.md');
   ok(['### 🫀 Heartbeat · HH:MM', '## 👋 While you were away', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && (running.match(/\[\[skills\/write\/reports\]\]/g) ?? []).length === 2, 'the write skill points each report at its pattern, and the heartbeat and catch-up use theirs');
+  const flat = (rel) => src(rel).replace(/\s+/g, ' ');
+  ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
+  ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/debugging.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/debugging.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/debugging.md')), 'debugging fixes the root cause, and a guard only for a legitimate state');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
+  ok(/Judge each test by two edits/.test(flat('skills/effort/tdd.md')) && /it must fail; change only the internals/.test(flat('skills/effort/tdd.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/tdd.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
+  ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/vision/running.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
   ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`html_render`/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');

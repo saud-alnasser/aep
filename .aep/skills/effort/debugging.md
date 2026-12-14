@@ -41,6 +41,16 @@ When two fixes have failed, stop and attack the premise they shared
 
 ## 4. Fix
 
+Fix the fault, not the place it surfaced: trace the symptom to the first place
+the system did something it should not, and fix it there. Ask whether the
+state that triggered it is legitimate. If it is, handle it where the code
+broke; if it should never exist, a guard there hides the bug, so find what
+produced it. A guard, retry, swallowed error or clamped value is a fix only
+for a legitimate state. Fix every place with the same fault, and where the
+cause took a deep dig, propose the cheap, always-on signal that would have
+shown it. Adapted from pstack's `principle-fix-root-causes` by Lauren Tan (MIT
+licence), https://github.com/cursor/plugins/tree/main/pstack.
+
 Write the regression test first where a seam exists, then fix, then re-run the
 original, unminimised scenario. Remove every probe (search the marker) and any
 throwaway harness. The cause goes in the commit message. If the bug exposed a

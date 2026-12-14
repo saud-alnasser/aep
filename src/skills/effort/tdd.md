@@ -24,6 +24,13 @@ regression by undoing the fix once.
 ## Good tests
 
 - Exercise the interface a caller uses, not internals.
+- Judge each test by two edits. Break the behaviour (a wrong value, a skipped
+  or doubled effect), and it must fail; change only the internals, keeping
+  every observable result, and it must still pass. Keep a test that does both;
+  rewrite or delete the rest. Derive the expected value from the requirement,
+  never from the code under test. Adapted from pstack's
+  `principle-test-behavior-not-implementation` by Lauren Tan (MIT licence),
+  https://github.com/cursor/plugins/tree/main/pstack.
 - One reason to fail per test; name it for the case it proves.
 - Mock only what genuinely cannot run in a test: the network, the clock, paid
   services, hardware. Prefer a real database or a fake with the same contract
