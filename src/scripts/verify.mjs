@@ -82,6 +82,7 @@ const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
+const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
 
 // --- harness ------------------------------------------------------------------------
 
@@ -3085,6 +3086,80 @@ section('upgrade', () => {
   const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
   node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo });
   ok(again.code === 0 && git(repo, 'status', '--porcelain') === '', 'a second update changes nothing', git(repo, 'status', '--porcelain'));
+});
+
+// A 5.3 repository with efforts in flight, upgraded to this release: what an
+// open effort holds (its spec, worktree, branch and committed work) survives,
+// and the upgraded scripts carry on with it.
+section('upgrade-5.3', () => {
+  if (spawnSync('git', ['cat-file', '-e', `${RELEASE_5_3}^{commit}`], { cwd: REPO, env: ENV }).status !== 0) {
+    ok(false, `the 5.3 fixture needs commit ${RELEASE_5_3} in this clone's history (fetch with --unshallow)`);
+    return;
+  }
+  const old = tempDir('aep-5.3');
+  untar(execFileSync('git', ['archive', '--format=tar', RELEASE_5_3, 'src'], { cwd: REPO, env: ENV, maxBuffer: 256 * 1024 * 1024 }), old);
+  const repo = makeRepo('upgrade-5.3', { '.gitignore': 'node_modules/\n', 'README.md': '# fixture\n' });
+  const five = node(path.join(old, 'src', 'scripts', 'install.mjs'), ['--into', repo, '--adapters', 'claude']);
+  ok(five.code === 0, 'the 5.3 installer runs', five.stderr);
+  const aep = path.join(repo, '.aep');
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'install aep 5.3');
+  const run53 = aepIn(repo);
+
+  // Two efforts opened by 5.3, one with work committed in its worktree.
+  const opened = {};
+  for (const slug of ['mid-flight', 'just-planned']) {
+    draft(repo, slug, ['it works', 'it is fast']);
+    const r = run53(repo, 'open', slug);
+    ok(r.code === 0 && r.out.surface && fs.existsSync(r.out.surface), `5.3 opens ${slug} in a worktree`, r.out);
+    opened[slug] = r.out;
+  }
+  const flying = opened['mid-flight'];
+  const planned = opened['just-planned'];
+  const specOf = (effort) => path.join(effort.surface, '.aep', 'efforts', effort.effort, 'spec.md');
+  tick(specOf(flying));
+  fs.writeFileSync(specOf(flying), read(specOf(flying)).replace(/^- \[x\] it is fast.*$/m, '- [ ] it is fast'), 'utf8');
+  write(flying.surface, 'src/feature.js', 'export const feature = 1;\n');
+  git(flying.surface, 'add', '-A');
+  git(flying.surface, 'commit', '-q', '-m', 'feat: the feature, half done');
+  const before = Object.fromEntries(Object.values(opened).map((effort) => [effort.effort, {
+    spec: read(specOf(effort)), head: git(repo, 'rev-parse', effort.branch), tree: git(effort.surface, 'rev-parse', 'HEAD'),
+  }]));
+  const worktreesBefore = git(repo, 'worktree', 'list', '--porcelain');
+
+  const up = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+  ok(up.code === 0, 'the update from 5.3 exits 0', up.stderr || up.stdout);
+  ok(/^\s*5\.4\.0$/m.test(up.stdout) && !/^\s*5\.0\.0$/m.test(up.stdout), 'it prints the 5.4.0 notice, and none from before 5.3', up.stdout);
+  ok(read(path.join(aep, 'protocol.md')) === read(path.join(SRC, 'protocol.md')), 'the main checkout\'s protocol is this release\'s');
+  for (const effort of Object.values(opened)) {
+    const was = before[effort.effort];
+    ok(read(specOf(effort)) === was.spec, `${effort.effort}'s spec is untouched`);
+    ok(fs.existsSync(effort.surface) && git(effort.surface, 'rev-parse', 'HEAD') === was.tree && git(effort.surface, 'status', '--porcelain') === '', `${effort.effort}'s worktree is there, at the same commit, clean`, git(effort.surface, 'status', '--porcelain'));
+    eq(git(repo, 'rev-parse', effort.branch), was.head, `${effort.effort}'s branch is where it was`);
+  }
+  eq(git(repo, 'worktree', 'list', '--porcelain'), worktreesBefore, 'git lists the same worktrees');
+  ok(read(path.join(flying.surface, 'src', 'feature.js')) === 'export const feature = 1;\n' && git(repo, 'log', '-1', '--format=%s', flying.branch) === 'feat: the feature, half done', 'the work committed in the worktree is there');
+
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo });
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'chore: upgrade aep to 5.4');
+  const run = aepIn(repo);
+  const status = run(repo, 'status', '--json');
+  const listed = Object.fromEntries((status.out?.boards?.[0]?.efforts ?? []).map((effort) => [effort.effort, effort]));
+  ok(status.code === 0 && listed[flying.effort]?.stage === 'prove' && listed[planned.effort]?.stage === 'plan', 'the upgraded aep status lists both efforts with their stage', status.out?.boards?.[0]?.efforts);
+  const back = run(repo, 'open', flying.effort);
+  ok(back.code === 0 && back.out.opened === 'reentered' && back.out.surface === flying.surface && back.out.effort === flying.effort, 'the upgraded aep open re-enters the existing worktree', back.out);
+  const check = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(check.code === 0, 'aep check passes after the upgrade', check.stdout);
+  const ownCheck = node(path.join(flying.surface, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: flying.surface });
+  ok(ownCheck.code === 0, 'the mid-flight worktree, still on its 5.3 files until its branch takes the base, passes its own check', ownCheck.stdout);
+  const merged = spawnSync('git', ['merge', '--no-edit', '-q', 'main'], { cwd: flying.surface, env: ENV, encoding: 'utf8' });
+  ok(merged.status === 0, 'taking the upgraded base into the mid-flight branch, as land does, merges without a conflict', `${merged.stdout}${merged.stderr}${git(flying.surface, 'status', '--porcelain')}`);
+  ok(read(specOf(flying)) === before[flying.effort].spec && read(path.join(flying.surface, '.aep', 'protocol.md')) === read(path.join(SRC, 'protocol.md')), 'and the worktree then has this release\'s files, its spec as it was');
+  node(path.join(flying.surface, '.aep', 'scripts', 'index.mjs'), [], { cwd: flying.surface });
+  const inTree = node(path.join(flying.surface, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: flying.surface });
+  ok(inTree.code === 0, 'and passes this release\'s check', inTree.stdout);
 });
 
 // The repository kit (section 19.1): plain text checks, since the suite carries
