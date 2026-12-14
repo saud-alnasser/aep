@@ -1669,6 +1669,9 @@ section('land', () => {
   const leakRun = node(script, ['fold', 'alpha', '--bypass', `ran from ${alpha}, see ~/.aep/profile.md`], { cwd: alpha, env: { ...env, AEP_HOME: leakHome } });
   const leakOut = json(leakRun.stdout) ?? {};
   ok(leakRun.code === 0 && !/teal|effort-cap|Profile/i.test(leakOut.fold ?? '') && !(leakOut.fold ?? '').includes(alpha) && !/[A-Za-z]:[\\/]|~[\\/]/.test(leakOut.fold ?? '') && leakOut.stripped?.length === 2, 'aep fold leaves out the profile and every local path, and says what it left out', leakOut);
+  r = aep(repo, 'fold', '--vision', 'ghost');
+  ok(r.code === 1 && /no vision named ghost/.test(r.out.stop ?? ''), 'aep fold --vision refuses a vision the repository does not have', r.out);
+  write(repo, '.aep/visions/v1.md', '---\nstatus: active\n---\n\n# Vision one\n');
   r = aep(repo, 'fold', '--vision', 'v1');
   ok(r.code === 0 && r.out.values?.effort === 'none' && r.out.values?.vision === 'v1' && /visions\/v1\.md/.test(r.out.values?.links ?? ''), 'aep fold --vision writes a parent issue\'s fold', r.out);
 
@@ -2623,6 +2626,28 @@ section('effort', async () => {
   const blockRoster = contract.modelRoster({ home });
   eq([blockRoster.entries.map((entry) => [entry.id, entry.roles.join('/')]), blockRoster.problems], [[['claude-sonnet', 'scout/writing'], ['claude-opus', '']], []], 'a roster entry\'s roles may be a block list');
   eq([contract.parseStage('review 3'), contract.parseStage('review 1/3'), contract.parseStage('review 2/2')?.round, contract.effortStage({ stage: 'review 1/2 (build 3)' }).build], [null, null, 2, 3], 'a third round or another budget is no stage, and (build N) stands in for a missing build:');
+  const E = (id, tiers, more = {}) => ({ id, provider: more.provider ?? null, tiers, roles: more.roles ?? [], rare: Boolean(more.rare), good_for: '' });
+  const R = (entries, floor = null) => ({ entries, floor, floorRank: floor ? Math.min(...entries.find((entry) => entry.id === floor).tiers.map(contract.tierRank)) : 0, problems: [] });
+  const multi = contract.routeModel(R([E('haiku', ['fast', 'strong']), E('sonnet', ['fast', 'strong']), E('opus', ['frontier'])], 'sonnet'), { role: 'builder', tier: 'strong' });
+  eq(multi.model.id, 'sonnet', 'at every tier the floor serves, a model listed before it does not run');
+  const floored = contract.routeModel(R([E('haiku', ['fast']), E('sonnet', ['fast'])], 'sonnet'), { role: 'builder', tier: 'strong' });
+  ok(floored.model.id === 'sonnet' && /serves builder at strong or above: sonnet, at fast, runs instead/.test(floored.fallback), 'the last-resort model is never below the floor', floored);
+  const servesFirst = contract.routeModel(R([E('haiku', ['fast'], { roles: ['scout'] }), E('sonnet', ['fast'])]), { role: 'builder', tier: 'strong' });
+  eq(servesFirst.model.id, 'sonnet', 'the last resort prefers a model that serves the role over one kept for another');
+  const avoided = contract.routeModel(R([E('a', ['fast']), E('b', ['fast'])]), { role: 'reviewer', tier: 'strong', avoid: { id: 'a', provider: null } });
+  ok(avoided.model.id === 'b' && !avoided.notes.length, 'the last resort still keeps a second round off the first round\'s model', avoided);
+  const rareFloor = contract.routeModel(R([E('haiku', ['fast']), E('sonnet', ['fast'], { rare: true }), E('opus', ['strong'])], 'sonnet'), { role: 'builder', tier: 'fast' });
+  ok(rareFloor.model.id === 'opus' && /serves builder at fast without a reason \(a rare model does: pass --reason\)/.test(rareFloor.fallback), 'a gap set by a rare model says so', rareFloor);
+  ok(/the model that names the role ui is for rare use/.test(contract.routeModel(R([E('a', ['strong']), E('b', ['strong'], { roles: ['ui'], rare: true })]), { role: 'ui', tier: 'strong' }).fallback ?? ''), 'a specialist named only by a rare model says so');
+  for (const word of ['sonnet-4-5', 'opus5', 'haiku-4', 'codex-mini']) ok(!contract.isRole(word), `${word} is a model, never a role`);
+  for (const word of ['meta', 'command', 'google', 'physics']) ok(contract.isRole(word), `${word} may be a role`);
+  eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: fast\n    roles:\n      - scout\n   - id: b\n    tier: strong\nfloor: b').fields.models.map((entry) => entry.id), ['a', 'b'], 'an entry indented a space deeper is still its own entry, not a role');
+  write(home, 'profile.md', '---\nmodels:\n  - id:\n    tier: fast\n- id: claude-opus\n  tier: strong\n  provider:\n---\n');
+  const odd = contract.modelRoster({ home });
+  ok(odd.entries.length === 1 && odd.entries[0].id === 'claude-opus' && odd.entries[0].provider === 'claude' && odd.problems.some((p) => /entry 1[^\n]*no id/.test(p)), 'a blank id is no id, and a list at column 0 reads', odd);
+  write(home, 'profile.md', '---\nmodels:\n  - id: claude-opus\n    tier: strong\n  stray words\n---\n');
+  ok(contract.modelRoster({ home }).problems.some((p) => /frontmatter, line \d+/.test(p)), 'a roster line the parser cannot read is said, never taken for no roster');
+  eq(contract.parseStage('review 0'), null, 'round 0 is no round');
   const said0 = contract.rosterText(roster);
   ok(said0.startsWith('claude-haiku (claude): fast; claude-sonnet (claude): fast/strong;') && said0.includes('gpt-x (openai): strong, reviewer') && said0.includes('claude-max (claude): frontier, rare') && said0.endsWith('; floor claude-sonnet'), 'the roster reads as one line', said0);
   profile('# Profile\n');
@@ -2715,7 +2740,7 @@ section('effort', async () => {
   ok(/efforts are capped at medium \(lowered by this project's rules\/agents\.md\)/.test(text), 'status says a project lowered the cap', text);
   ok(/rules\/agents\.md: effort-cap medium, model fast for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model fast/.test(text), 'an effort without model: runs the project\'s default tier', text);
-  ok(/Models, your profile's roster: claude-opus \(claude\): strong\n/.test(text) && /builder fast \u2192 claude-opus; reviewer strong \u2192 claude-opus; scout fast \u2192 claude-opus; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
+  ok(/Models, your profile's roster: claude-opus \(claude\): strong\n/.test(text) && /builder fast \u2192 claude-opus at strong; reviewer strong \u2192 claude-opus; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
   ok(/Waiting on you:[\s\S]*no model in the profile serves builder at fast: claude-opus, the nearest stronger, runs/.test(text) && !/no model roster in your profile/.test(text), 'status lists each gap as waiting on the human', text);
   ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from the profile/.test(text), 'status lists every override in force', text);
   const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
@@ -2749,7 +2774,7 @@ section('effort', async () => {
   ok(/Models, the profile's roster: none in the profile/.test(said) && /aep\.mjs route <effort> --role <role> --log/.test(said) && /models: no model roster in the profile: propose one with \/aep:manage/.test(said), 'the session hook says the roster, how to route each agent, and asks for a roster when there is none', said);
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   const saidGap = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
-  ok(/models: no model in the profile serves scout at fast: claude-opus, the nearest stronger, runs/.test(saidGap) && !/no model roster/.test(saidGap) && /Models in use: [^\n]*scout fast \u2192 claude-opus/.test(saidGap), 'the session hook shows the mapping and names each gap in the roster', saidGap);
+  ok(/models: no model in the profile serves scout at fast: claude-opus, the nearest stronger, runs/.test(saidGap) && !/no model roster/.test(saidGap) && /Models in use: [^\n]*scout fast \u2192 claude-opus at strong/.test(saidGap), 'the session hook shows the mapping and names each gap in the roster', saidGap);
   profile('# Profile\n\nNo cap set.\n');
 
   // install and upgrade say it.
@@ -3235,6 +3260,8 @@ section('reconcile', async () => {
   const taggedOnce = contract.withFold('For people.\n', contract.renderFold(tagged));
   ok(contract.parseFold(taggedOnce).problems.length === 0 && contract.withFold(contract.withFold(taggedOnce, contract.renderFold(tagged)), contract.renderFold(tagged)) === taggedOnce && (taggedOnce.match(/<details>/g) ?? []).length === 1, 'a details tag inside a value cannot end the fold early, and writing it again changes nothing', taggedOnce);
   eq(effortOfBody(`${contract.renderFold({ effort: '5-mid' })}\n\nA note someone added after it.\n`), '5-mid', 'reconcile still finds the effort in a fold that is not last');
+  const personal = 'Fixes the thing.\n\n<!--\neffort: low\nreviewer: please be gentle\n-->\n';
+  ok(contract.withFold(personal, contract.renderFold(values)).startsWith(`${personal.trimEnd()}\n\n<details>`), 'withFold keeps a person\'s comment whose line starts with effort:, and takes only AEP\'s path form');
   eq([effortOfBody(`How the fold looks:\n\n\`\`\`\`md\n${contract.renderFold({ effort: '75-effort-levels' })}\n\`\`\`\`\n\nThanks.\n`), effortOfBody(`~~~\n${contract.renderFold({ effort: '75-effort-levels' })}\n~~~\n\nMore.\n`)], [null, null], 'a fold a person quotes in a fence of their own ties nothing');
   const github = read(path.join(REPO, '.github', 'pull_request_template.md'));
   ok(github.startsWith('<!-- Title: ') && github.endsWith(`${body}\n`), 'this repository\'s own pull request template is the shipped one, its fold included', github.slice(0, 200));

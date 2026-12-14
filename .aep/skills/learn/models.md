@@ -70,7 +70,7 @@ every base role. `provider` is needed where the id does not say it.
 `node .aep/scripts/aep.mjs route <effort> --role <role>` applies the mask:
 the cheapest entry, by tier then by order, that serves the tier and names the
 role, else a general one, never below the floor: nothing runs at a tier below
-the floor's, and at its tier nothing listed before it. A `use: rare` entry runs only
+the floor's, and at a tier it serves nothing listed before it. A `use: rare` entry runs only
 with `--reason`, when frontier was asked for, or when nothing else serves.
 Where nothing serves, the nearest stronger model runs, else the strongest
 there is, and the pick says so. For the adversarial review

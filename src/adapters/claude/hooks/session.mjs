@@ -120,7 +120,7 @@ function capLines(board) {
     lines.push(`Models, the profile's roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
     const gaps = [...(Array.isArray(models.gaps) ? models.gaps : []), ...(Array.isArray(models.problems) ? models.problems : [])];
     const mapping = Array.isArray(models.mapping) ? models.mapping.filter((item) => item && typeof item.role === 'string') : [];
-    if (mapping.length) lines.push(`Models in use: ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}`).join('; ')}.`);
+    if (mapping.length) lines.push(`Models in use: ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}.`);
     if (models.from === 'none') lines.push('models: no model roster in the profile: propose one with /aep:manage from the models this person can reach, and write it only once the human confirms it');
     for (const gap of gaps) if (typeof gap === 'string') lines.push(`models: ${gap}`);
   }

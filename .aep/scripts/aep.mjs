@@ -2450,7 +2450,7 @@ function renderBoard(boards) {
   if (models) {
     out.push(`Models, your profile's roster: ${models.text}`);
     const mapping = boards.length === 1 ? models.mapping : [];
-    if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}`).join('; ')}`);
+    if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
     if (models.from === 'none') waiting.push('no model roster in your profile: propose one with /aep:manage, from the models you can reach, and confirm it');
     for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
   }
@@ -2651,6 +2651,7 @@ function fold(root, args) {
     if (!effort) throw new Stop(`no branch holds an effort named ${first}`);
     values = foldValues(where, effort, { bypass: typeof args.flags.bypass === 'string' ? args.flags.bypass : null });
   } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
+    if (!visionSlugs(where).has(args.flags.vision)) throw new Stop(`no vision named ${args.flags.vision} in ${where.aepRel}/visions/ of the main checkout`);
     values = visionFoldValues(where, args.flags.vision);
   } else {
     throw new Stop('usage: aep fold <effort> [--body <file>] [--bypass <why>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');

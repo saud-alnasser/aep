@@ -400,7 +400,7 @@ export function parseStage(value) {
   const match = /^(plan|build|prove|review|land)(?: (\d+)(?:\/(\d+))?)?(?: \(build (\d+)\))?$/.exec(String(value ?? '').trim());
   if (!match || (match[2] && match[1] !== 'review')) return null;
   // Two rounds are the budget: a third round, or another budget, is no stage.
-  if ((match[2] && Number(match[2]) > REVIEW_ROUNDS) || (match[3] && Number(match[3]) !== REVIEW_ROUNDS) || (match[4] && Number(match[4]) < 1)) return null;
+  if ((match[2] && (Number(match[2]) < 1 || Number(match[2]) > REVIEW_ROUNDS)) || (match[3] && Number(match[3]) !== REVIEW_ROUNDS) || (match[4] && Number(match[4]) < 1)) return null;
   return { stage: match[1], round: match[2] ? Number(match[2]) : null, build: match[4] ? Number(match[4]) : null };
 }
 
@@ -500,7 +500,7 @@ export function isModelTier(value) {
  * Words that name a model family or a provider, never a role: a shared file
  * says what the job is, and the profile alone says which model does it.
  */
-export const MODEL_WORDS = /^(?:claude|gpt|gemini|llama|mistral|grok|deepseek|qwen|phi|o\d)(?:[-.\d]|$)|^(?:anthropic|opus|sonnet|haiku|fable|openai|codex|google|meta|xai|cohere|mixtral|command)$/;
+export const MODEL_WORDS = /^(?:claude|opus|sonnet|haiku|fable|codex|gpt|gemini|llama|mistral|mixtral|grok|deepseek|qwen|phi|o\d)(?:[-.\d]|$)|^(?:anthropic|openai|xai|cohere)$/;
 
 /** True for a role word: lowercase, one word, an open vocabulary, and never a model's or a provider's name. */
 export function isRole(value) {
@@ -587,8 +587,10 @@ export function effortCapNotice(cap) {
  */
 export function modelRoster({ home = aepHome() } = {}) {
   const profile = path.join(home, 'profile.md');
-  const fields = fs.existsSync(profile) ? readArtifact(profile).fields : {};
-  const problems = [];
+  const artifact = fs.existsSync(profile) ? readArtifact(profile) : { fields: {}, errors: [] };
+  const fields = artifact.fields;
+  // A roster the parser could not read is said, never taken for no roster.
+  const problems = (artifact.errors ?? []).filter((error) => /^line \d+/.test(error)).map((error) => `${profile} frontmatter, ${error}`);
   const entries = [];
   const list = (value) => [].concat(value ?? []).map((item) => String(item).trim()).filter(Boolean);
   for (const [at, raw] of [].concat(fields.models ?? []).entries()) {
@@ -651,16 +653,18 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   }
   const base = Object.hasOwn(ROLES, role);
   const floorIndex = roster.floor ? roster.entries.findIndex((entry) => entry.id === roster.floor) : -1;
-  // At the floor's tier, a model listed before the floor is cheaper than the
-  // floor the human named, so it does not run there.
-  const allowed = (entry, rank) => floorIndex < 0 || rank > roster.floorRank || roster.entries.indexOf(entry) >= floorIndex;
+  const floorTiers = floorIndex >= 0 ? roster.entries[floorIndex].tiers : [];
+  // At any tier the floor serves, a model listed before it is cheaper than the
+  // floor the human named, so it does not run there; below the floor's lowest
+  // tier nothing runs.
+  const allowed = (entry, rank) => floorIndex < 0 || (rank >= roster.floorRank && (!floorTiers.includes(MODEL_TIERS[rank]) || roster.entries.indexOf(entry) >= floorIndex));
   const asked = Math.max(tierRank(tier), 0);
   const start = Math.max(asked, roster.floorRank);
   const rareOk = (entry) => !entry.rare || Boolean(reason) || tier === 'frontier';
   const serves = (entry) => entry.roles.includes(role) || entry.roles.length === 0;
   // A second round prefers another model, and another provider, for other blind spots.
-  const away = (entry) => (entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
-  const ranked = (pool) => (avoid ? [...pool].sort((a, b) => away(a[0]) - away(b[0])) : pool);
+  const away = (entry) => (!avoid ? 0 : entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
+  const ranked = (pool) => [...pool].sort((x, y) => away(x[0]) - away(y[0]));
   const at = (rank, ok) => {
     const serving = roster.entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[rank]) && allowed(entry, rank) && ok(entry));
     // Named before general; a second round's avoided model goes last across both,
@@ -675,21 +679,38 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
     pick = at(rank, (entry) => entry.rare);
     if (pick) pick.how = 'rare';
   }
+  // What the asked tier had that the pick passed over, so a message never
+  // says nothing serves where the floor, a rare use or a second round set it aside.
+  const there = roster.entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[asked]) && serves(entry) && allowed(entry, asked));
+  const why = there.length === 0 ? '' : start > asked ? '' : there.every((entry) => entry.rare) ? ' without a reason (a rare model does: pass --reason)' : '';
   let gap = null;
   if (!pick) {
-    // Nothing at or above the tier serves the role: the strongest model there is
-    // runs, and the gap names it, so a weaker or barred model never runs unsaid.
-    const strongest = [...roster.entries].sort((a, b) => Math.max(...b.tiers.map(tierRank)) - Math.max(...a.tiers.map(tierRank)))[0];
-    const top = MODEL_TIERS[Math.max(...strongest.tiers.map(tierRank))];
-    pick = { entry: strongest, tier: top, how: 'any' };
-    gap = `no model in the profile serves ${role} at ${MODEL_TIERS[start]} or above: ${strongest.id}${serves(strongest) ? '' : ` (kept for ${strongest.roles.join(', ')})`}, at ${top}, runs instead; add one to the roster`;
+    // Nothing at or above the tier serves the role: the strongest model the
+    // floor allows runs, one that serves the role first, another than the
+    // avoided one first, and the gap names it, so it never runs unsaid.
+    const top = (entry) => Math.max(...entry.tiers.map(tierRank));
+    const candidates = roster.entries.filter((entry) => allowed(entry, top(entry)));
+    const pool = (candidates.length ? candidates : roster.entries).map((entry) => [entry, serves(entry) ? 0 : 1]);
+    pool.sort((x, y) => top(y[0]) - top(x[0]) || x[1] - y[1] || away(x[0]) - away(y[0]));
+    const strongest = pool[0][0];
+    const runsAt = MODEL_TIERS[top(strongest)];
+    pick = { entry: strongest, tier: runsAt, how: 'any' };
+    const floorSaid = start > asked ? `the floor, ${roster.floor}, lifts ${role} to ${MODEL_TIERS[start]}, and ` : '';
+    gap = `${floorSaid}no model in the profile serves ${role} at ${MODEL_TIERS[start]} or above: ${strongest.id}${serves(strongest) ? '' : ` (kept for ${strongest.roles.join(', ')})`}, at ${runsAt}, runs instead; add one to the roster`;
   } else if (tierRank(pick.tier) > asked) {
-    gap = start > asked && tierRank(pick.tier) === start
-      ? `the floor, ${roster.floor}, lifts ${role} from ${MODEL_TIERS[asked]} to ${pick.tier}: ${pick.entry.id} runs`
-      : `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}: ${pick.entry.id}, the nearest stronger, runs`;
-  } else if (!base && pick.how !== 'named') gap = `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
+    if (start > asked) {
+      gap = `the floor, ${roster.floor}, lifts ${role} from ${MODEL_TIERS[asked]} to ${MODEL_TIERS[start]}: ${pick.entry.id}${tierRank(pick.tier) > start ? `, at ${pick.tier}, the nearest that serves,` : ''} runs`;
+    } else {
+      gap = `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
+    }
+  } else if (!base && pick.how !== 'named') {
+    const rareNamed = roster.entries.some((entry) => entry.rare && entry.roles.includes(role));
+    gap = rareNamed
+      ? `the model that names the role ${role} is for rare use (pass --reason to run it): ${pick.entry.id} serves it as a general ${pick.tier} model`
+      : `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
+  }
   if (pick.entry.rare && !reason && tier !== 'frontier') notes.push(`${pick.entry.id} is for rare use: record why it ran`);
-  if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier}: the same model runs this round too`);
+  if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier} or the fallback: the same model runs this round too`);
   const { id, provider, good_for: goodFor } = pick.entry;
   return { role, tier: pick.tier, model: { id, provider, good_for: goodFor }, fallback: gap, notes };
 }
@@ -993,6 +1014,7 @@ export function parseFrontmatterBlock(block) {
   // deeper than the map's dash.
   let itemIndent = -1;
   let subList = null;
+  let subIndent = 0;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   const scalar = (raw) => {
     const rest = stripComment(raw ?? '').trim();
@@ -1002,10 +1024,11 @@ export function parseFrontmatterBlock(block) {
     const line = lines[i];
     if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
 
-    const item = /^\s+-\s+(.*)$/.exec(line);
+    // A list item may sit at column 0 under its key, as YAML allows.
+    const item = (pendingKey ? /^\s*-\s+(.*)$/ : /^\s+-\s+(.*)$/).exec(line);
     if (item) {
       const indent = line.length - line.trimStart().length;
-      if (subList && indent > itemIndent) {
+      if (subList && indent > itemIndent && indent >= subIndent) {
         subList.push(unquote(stripComment(item[1])));
         continue;
       }
@@ -1022,9 +1045,15 @@ export function parseFrontmatterBlock(block) {
     const nested = /^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(line);
     const last = pendingKey ? fields[pendingKey][fields[pendingKey].length - 1] : null;
     if (nested && last && typeof last === 'object') {
-      const opens = stripComment(nested[2] ?? '').trim() === '';
+      // An empty value opens a list only when deeper items follow; else it is
+      // empty, as before, so a blank `id:` is still no id.
+      const keyIndent = line.length - line.trimStart().length;
+      const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
+      const nextIndent = next.length - next.trimStart().length;
+      const opens = stripComment(nested[2] ?? '').trim() === '' && /^\s*-\s+/.test(next) && nextIndent >= keyIndent && nextIndent > itemIndent;
       last[nested[1]] = opens ? [] : scalar(nested[2]);
       subList = opens ? last[nested[1]] : null;
+      subIndent = keyIndent;
       continue;
     }
     subList = null;
@@ -1208,7 +1237,8 @@ export function withFold(body, fold) {
   const tail = FOLD_TAIL.exec(text);
   if (tail) text = text.slice(0, tail.index);
   const comment = text.lastIndexOf('<!--');
-  if (!tail && comment >= 0 && text.endsWith('-->') && /^\s*effort:/m.test(text.slice(comment))) text = text.slice(0, comment);
+  // Only the comment 5.1 to 5.3 wrote, an effort's path; a person's comment stays.
+  if (!tail && comment >= 0 && text.endsWith('-->') && /^\s*effort:\s*\S*efforts\/[^/\s]+\/?\s*$/m.test(text.slice(comment))) text = text.slice(0, comment);
   text = text.replace(/\s+$/, '');
   return `${text ? `${text}\n\n` : ''}${fold}\n`;
 }

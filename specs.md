@@ -481,7 +481,7 @@ The human's profile masks those terms onto their own models: its frontmatter
 tiers and roles it serves, `good-for:`, and `use: rare` for a costly one that
 runs only with a recorded reason, when frontier is asked for, or as the last
 that serves; `floor:` names the cheapest model the human accepts: nothing runs
-at a tier below its own, and at its tier nothing listed before it.
+at a tier below its lowest, and at a tier it serves nothing listed before it.
 `aep route <effort> --role <role> [--tier] [--level] [--avoid <id>] [--reason]
 [--log]` resolves a launch in a fixed order: the role's blueprint, then the
 caps (the level is lowered to the effort cap; the tier never drops below the
