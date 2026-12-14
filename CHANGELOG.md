@@ -85,7 +85,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   comparison or catch-up leads with one small visual rendered in the chat
   itself where the runtime can (T3 Code's `html_render`), never a separate site
   or a link, and its key points are always said in words beside it; plain text
-  elsewhere.
+  elsewhere. The text is Markdown: short headings, bold key words, bullet
+  lists, and a table for a comparison.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
   number and attack the premise; an adversarial second review round (after

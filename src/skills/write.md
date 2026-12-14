@@ -52,6 +52,10 @@ Simplified Technical English (ASD-STE100), without its word list:
 - a technical name (a command, a file, a term the repository defines) kept
   exactly.
 
+Format a report as Markdown, so it scans beside its visual: a short heading
+for each part, the key words in bold, a bullet list for items, and a table for
+a comparison. A commit message stays plain text.
+
 Read it once as the human would. A sentence they would read twice is rewritten.
 
 ## New words

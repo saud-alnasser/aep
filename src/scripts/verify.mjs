@@ -2568,6 +2568,7 @@ section('woven', () => {
   ok(/## New words/.test(write) && /`New word: <term>/.test(write), 'reports introduce new words');
   const visuals = src('skills/write/visuals.md');
   ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`html_render`/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a comparison/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
   ok(/report it with the progress strip/.test(src('skills/vision/running.md')), 'a heartbeat reports with the strip where something changed');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');

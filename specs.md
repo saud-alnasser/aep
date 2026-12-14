@@ -420,7 +420,8 @@ report of status, a plan, a comparison or a catch-up leads with one small
 visual shown in the chat itself where the runtime can (T3 Code's
 `html_render`), with text beside it that says the key points in words (a
 visual never replaces the text), never a separate site or link; plain
-text elsewhere. Which runtime shows what is in the write skill, not the
+text elsewhere. A report is formatted as Markdown (short headings, bold key
+words, bullet lists, a table for a comparison); a commit message is not. Which runtime shows what is in the write skill, not the
 protocol. A choice is explained, illustrated where
 the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary; what scripts need rides in an HTML comment block
