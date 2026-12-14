@@ -196,6 +196,14 @@ function checkArtifact(root, file, out) {
   if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
     out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);
   }
+  // The review record: `aep review` writes the head a round read and the
+  // rounds spent in the build, two at most; `aep land` refuses past them.
+  if (isSpec && fields.reviewed !== undefined && !(typeof fields.reviewed === 'string' && /^[0-9a-f]{7,40}$/i.test(fields.reviewed))) {
+    out.fail(rel, `reviewed is "${fields.reviewed}": the commit the last review round read, as aep review writes it`);
+  }
+  if (isSpec && fields.rounds !== undefined && !(/^\d+$/.test(String(fields.rounds)) && Number(fields.rounds) <= 2)) {
+    out.fail(rel, `rounds is "${fields.rounds}": the review rounds spent in this build, 0 to 2. A change to the spec itself raises build: and restarts it`);
+  }
   // A spec's build: is raised only when the spec itself changes mid-effort,
   // which buys a fresh pair of review rounds.
   if (isSpec && fields.build !== undefined && !(Number.isInteger(Number(fields.build)) && Number(fields.build) >= 1)) {

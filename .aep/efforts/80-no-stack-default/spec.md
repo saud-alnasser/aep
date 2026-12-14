@@ -4,8 +4,8 @@ effort: medium
 merge: auto
 bypass: allowed
 allow: []
-stage: review 1
-build: 2
+stage: build
+build: 3
 ---
 
 # Outcome
@@ -25,6 +25,26 @@ with a language tag for commands, excerpts, diffs and logs, and inline HTML
 (`<details><summary>`, `<kbd>`, `<sub>`) where Markdown has none. The order
 is a skeleton, not a form: a writer drops a section that does not apply and
 adds one in the same style.
+
+Review rounds stop growing, mechanically: `aep review <effort>` starts each
+round, records `reviewed:` (the head it reads) and `rounds:` in the spec, and
+prints the range: the whole branch only in build 1's first round or where the
+human asks, otherwise the delta since the head last reviewed. It refuses a
+third round in a build, and a raised `build:` whose spec itself did not change.
+`aep land` refuses a spec that records a third round; `aep check` validates
+both fields. A pre-existing finding goes to Needs you or a follow-up, not into
+another round, unless the profile asks to fix its shape now. Rounds never
+stack: a spec change before a build's review starts joins that build, and
+`aep review` refuses a `build:` raised twice with no review between, so at
+most two rounds are owed past the head last reviewed.
+
+The board goes live: `aep board --data <dir>` writes the board's data, the
+project hook's sections included, as small JSON documents and a manifest, with
+no secrets and no local paths; `aep board --live <dir>` writes a static shell
+page that declares the artifact `db` capability, subscribes to those
+documents, and renders the same board `--out` renders, from the same render
+code. The vision skill publishes the shell once and writes the data on each
+merge and heartbeat. `--out` is unchanged.
 
 # Context
 
@@ -51,6 +71,8 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` on build 2: 2178 passed, 1 failed (a launch assertion on the vision skill's new wording, fixed, its section then 30/30); `aep check` 70 artifacts, 0 failures
 
 - [x] A pull request body and an issue body rendered from the templates show the order, the emoji headings, `code` highlights, a fenced code block with a language tag, and a `<details>` block.: `verify.mjs --section reconcile` passed (26, both rendered bodies with every part of the pattern and the fold last); this release's own pull request body follows it
+- [ ] `aep review` reads the whole branch in build 1's first round and only the delta after a rebuild, refuses a third round and a raised `build:` with the spec unchanged; `aep land` refuses a third round's head and goes on after a spec change; `aep check` validates `reviewed:` and `rounds:`; a spec change in build 2 then another in build 3 still owes only 2 rounds past the head last reviewed.
+- [ ] `aep board --data` round-trips: the live shell's render of a fixture's data equals `--out`'s; the manifest and its size limit are tested; the shell never writes to the db.
 
 # Out of scope
 
@@ -94,6 +116,37 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
   `--on`; the vision never copies `allow:` into a draft; this repository's
   rule sentence; a test that the guard's kinds are known to `aep check`; and
   the guard now reads a block list in `allow:`.
+- Build 3: the human added a mechanical review budget to 5.4.3, choosing
+  "Fold into 5.4.3 now" when asked, after noticing: "aep keeps going with
+  reviews … do we need a mechincal change?". The spec changed, so this is
+  build 3, and its rounds review only the delta since the last reviewed head,
+  `fec9c2e`, two at most.
+- Build 2, round 1: 1 Important, 4 Nit, 2 Pre-existing. Fixed: the suite's
+  check above the fold now reads up to the fold, past the evidence block; the
+  refusal for two unmerged tips no longer suggests a second refusal; specs.md,
+  the tracker page and the changelog's upgrade note; the write skill's
+  wording. The pre-existing one of this change's shape is fixed too: under
+  `stack: true` a merged current branch starts from the default branch's tip.
+  The numbering race went to Needs you.
+- `aep review` records a round when it starts, not when the reviewer returns,
+  so a round that dies is still spent: the budget counts reviewers started.
+- A raised `build:` counts as a spec change only where the outcome,
+  constraints, out of scope or the words of a check changed, never a tick or
+  its evidence, so ticking cannot buy rounds.
+- The human also asked that rounds never stack: "also one note say an effort
+  in build 2 working and a change to specs comes and build 3 it should not
+  stack rounds of reviews 4 right ?". `aep review` refuses a `build:` more
+  than one past the build last reviewed.
+- The human added the live board to 5.4.3, choosing "Live data page": "also
+  for the board it should be live updated and maybe a website in claude it
+  gets updated mechancilly or something", and then "alright make the changes
+  on the board in the v5.4.3". It came before build 3's review started, so it
+  joins build 3 (no build 4), and build 3 keeps one delta-only pass from
+  `fec9c2e` of two rounds at most.
 
 # Needs you
 
+- An effort numbered for its future pull request reserves nothing on the
+  forge: this one was opened as 80 while an unrelated issue took #80, and the
+  pull request became #82. Recommend a roadmap issue for `aep open` to
+  reserve or re-check the number; not created, since that is yours to agree.

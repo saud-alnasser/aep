@@ -9,9 +9,12 @@ asked. The author validates what comes back. That is the review.
 
 ## 1. Pin what is reviewed
 
-The subject is the branch against its merge-base with the base branch, plus any
-uncommitted changes in the surface. Prove the range is not empty before going
-on. What was asked comes from the effort's `spec.md`; failing that, the pull
+Under an effort, start each round with `node .aep/scripts/aep.mjs review
+<effort>`, which records it in the spec (`reviewed:`, `rounds:`) and prints
+the range: the whole branch in build 1's first round, else the delta since the
+last round's head, unless the human asks for the whole (`--whole`).
+Elsewhere the subject is the branch against its merge-base, plus any
+uncommitted changes. Prove the range is not empty. What was asked comes from the effort's `spec.md`; failing that, the pull
 request or issue body, or what the human named. Never infer the requirements
 from the code under review.
 
@@ -54,7 +57,7 @@ something. Check each finding against the code yourself:
 | Verdict | Do |
 | --- | --- |
 | real, in scope | fix it |
-| real, out of scope or pre-existing | put it under `# Needs you`, or propose a follow-up effort |
+| real, out of scope or pre-existing | put it under `# Needs you`, or propose a follow-up effort; it never grows a round, unless the profile asks to fix its shape now |
 | wrong | decline it, with one line of why |
 | a matter of taste the human owns | put it under `# Needs you` |
 
@@ -69,12 +72,12 @@ when the first round changed nothing. It runs on the roster's default with a
 fresh context, unless a trigger of the roster brings a specialist, as
 `adversarial review of 3d or art work` does (`[[skills/learn/roster]]`).
 
-Two rounds is a budget, so an effort cannot loop on review forever: fixes
-from findings and every other change spend it, never renew it. Only a change
-to the spec itself mid-effort, a redesign or a new outcome or check, buys a
-fresh pair, since it is a different change to judge: raise the spec's
-`build:` by one, and say under `# Decisions` what in the spec changed. The
-stage then reads `review 1/2 (build 2)`.
+Two rounds per build is a budget, so review cannot loop: `aep review` refuses
+a third, `aep land` a head that records one. Fixes never renew it. A spec
+change (outcome, constraint or check) after the build's review started buys a
+fresh pair: raise `build:` by one, say why under `# Decisions`; the old pass
+ends, its findings carried over. One before then joins the build. Rounds never
+stack: at most two are owed past the head last reviewed.
 
 So freeze the scope before review. Orders that arrive while you build are
 folded into the spec, and built, before the first round starts; the budget

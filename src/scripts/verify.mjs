@@ -1060,6 +1060,80 @@ section('resume', () => {
   ok(r.code === 0 && r.out.base === 'main' && !r.out.builds_on.some((need) => need.effort === '1-first'), 'with stack: true, from a merged effort\'s branch, open needs no grant and starts from the default branch\'s tip', r.out);
 });
 
+section('review', () => {
+  // Two review rounds per build, the first build's first round over the whole
+  // branch and every other over the delta since the last; land refuses a third.
+  const repo = installedRepo('review');
+  const aep = aepIn(repo);
+  draft(repo, 'graded', ['it grades']);
+  let r = aep(repo, 'open', 'graded');
+  const tree = r.out.surface;
+  const spec = path.join(tree, '.aep', 'efforts', r.out.effort, 'spec.md');
+  const work = (name, message) => {
+    write(tree, name, `${name}\n`);
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', message);
+  };
+  const fields = () => contract.parseFrontmatterBlock(/^---\r?\n([\s\S]*?)\r?\n---/.exec(read(spec))[1]).fields;
+  work('one.txt', 'feat: one');
+  tick(spec);
+  git(tree, 'commit', '-q', '-am', 'tick');
+  const fork = git(repo, 'merge-base', 'main', r.out.branch);
+  const first = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.round === 1 && r.out.scope === 'whole' && r.out.from === fork && r.out.to === first, 'build 1\'s first round reviews the whole branch from its base', r.out);
+  ok(fields().reviewed === first && String(fields().rounds) === '1' && git(tree, 'status', '--porcelain') === '', 'and records the head it read and the round, committed', fields());
+  work('two.txt', 'fix: two');
+  const second = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'delta' && r.out.from === first && r.out.to === second && r.out.adversarial === true && r.out.diff === `git diff ${first}..${second}`, 'the second round reviews only the delta since the first, and is the adversarial one', r.out);
+  work('three.txt', 'fix: three');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 1/.test(r.out.stop ?? '') && String(fields().rounds) === '2', 'a third round in the same build is refused, and nothing is recorded', r.out);
+
+  // land refuses a spec that records a third round.
+  fs.writeFileSync(spec, read(spec).replace(/^rounds: .*$/m, 'rounds: 3'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'a third round, by hand');
+  r = aep(tree, 'land', 'graded');
+  ok(r.code === 1 && /rounds: 3 in build 1, past the 2 review rounds/.test(r.out.stop ?? '') && fields().status !== 'implemented', 'land refuses a third round\'s head, before it closes anything', r.out);
+  let check = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: tree });
+  ok(check.code === 1 && /rounds is "3"/.test(check.stdout), 'aep check rejects rounds: past 2', check.stdout);
+  fs.writeFileSync(spec, read(spec).replace(/^rounds: .*$/m, 'rounds: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'back to two');
+
+  // A raised build: buys a fresh pair only where the spec itself changed.
+  fs.writeFileSync(spec, read(spec).replace(/^status: (.*)$/m, 'status: $1\nbuild: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 2, the spec unchanged');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /raised build: to 2, but its outcome, constraints, checks and out of scope read as they did/.test(r.out.stop ?? ''), 'a raised build: with the spec itself unchanged buys no round', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^# Checks\r?\n\r?\n/m, '# Checks\n\n- [x] it also grades twice: verified by the suite\n'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'spec: a new check');
+  // Rounds never stack: a second spec change before build 2's review joins build 2.
+  fs.writeFileSync(spec, read(spec).replace(/^build: 2$/m, 'build: 3').replace(/^# Checks\r?\n\r?\n/m, '# Checks\n\n- [x] it grades thrice: verified by the suite\n'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'spec: build 3, before build 2 was reviewed');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /raised build: from 1 to 3 with no review between them/.test(r.out.stop ?? '') && String(fields().rounds) === '2', 'a spec change in build 2 then another in build 3 never stacks rounds: the build jump is refused', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^build: 3$/m, 'build: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'both changes join build 2');
+  const rebuilt = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.build === 2 && r.out.round === 1 && r.out.scope === 'delta' && r.out.from === second && r.out.to === rebuilt && /review only what changed since/.test(r.out.brief), 'after a spec change, build 2\'s first round reviews only the delta since the head last reviewed', r.out);
+  r = aep(tree, 'review', 'graded', '--whole');
+  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'whole' && r.out.from === fork, '--whole reviews the whole branch where the human asks, and still counts', r.out);
+  const ticked = read(spec);
+  ok(/^- \[x\] it grades/m.test(ticked), 'the spec keeps its ticks');
+  r = aep(tree, 'land', 'graded');
+  ok(r.code === 0 && r.out.state === 'ready', 'land goes on once the rounds are within the build\'s two', r.out);
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'and after both spec changes, only 2 rounds were owed past the head last reviewed, never 4', r.out);
+
+  // aep check: the record's shape.
+  write(repo, '.aep/efforts/9-odd/spec.md', '---\nstatus: accepted\nreviewed: not-a-commit\nrounds: two\n---\n\n# Outcome\n\nx\n\n# Checks\n\n- [ ] one\n');
+  node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  check = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(check.code === 1 && /reviewed is "not-a-commit"/.test(check.stdout) && /rounds is "two"/.test(check.stdout), 'aep check rejects a reviewed: that is not a commit and a rounds: that is not 0 to 2', check.stdout);
+});
+
 section('merged', () => {
   const repo = installedRepo('merged');
   const aep = aepIn(repo);
@@ -3329,7 +3403,7 @@ section('effort', async () => {
   ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /^# cap: \{ level: medium \}/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and cap:');
   const reviewSkill = read(path.join(SRC, 'skills', 'review.md'));
   ok(/## 4\. A second round over the fixes/.test(reviewSkill), 'review keeps a second round over the fixes');
-  ok(/Two rounds is a budget, so an effort cannot loop on review forever/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /Only a change\s+to the spec itself mid-effort/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /review 1\/2 \(build 2\)/.test(reviewSkill), 'the review budget says why, and only a spec change resets it');
+  ok(/Two rounds per build is a budget, so review cannot loop/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome, constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /Rounds never\s+stack/.test(reviewSkill), 'the review budget says why, only a spec change after review started resets it, and rounds never stack');
 });
 
 section('woven', () => {

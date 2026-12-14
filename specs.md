@@ -360,8 +360,9 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
 `release`, `write-outside`, and `stack`; `aep check` rejects any other name),
 `effort:` (`low`, `medium` or `high`; `aep
-check` rejects any other value), optional `vision:` and `builds-on:`, and
-optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
+check` rejects any other value), optional `vision:` and `builds-on:`,
+optional `reviewed:` and `rounds:`, the review record `aep review` writes
+(11.5), and optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
 as `review 2`, or `land`; `aep check` rejects any other value) and `measure:`
 (a measured effort's key number against its target, as `legality 72% -> 95%`). A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
@@ -397,9 +398,22 @@ roster's default with a fresh context, a specialist only where a roster trigger
 brings one. The reviewer runs at least as strong as the builder it reviews. The two rounds are a budget,
 so an effort cannot loop between building and reviewing forever: fixes and
 other changes never reset it. Only a change to the effort's spec mid-effort (a
-redesign, or any change to its outcome or checks) resets it to a fresh pair:
-the spec's `build:` goes up by one, the stage reads `review 1/2 (build 2)`, and
-`# Decisions` records the spec change that caused it. The scope is frozen
+redesign, or any change to its outcome, constraints, checks or out of scope)
+resets it to a fresh pair: the spec's `build:` goes up by one, the stage reads
+`review 1/2 (build 2)`, and `# Decisions` records the spec change that caused
+it. The budget is kept mechanically. `aep review <effort> [--whole]` starts
+each round: it records in the spec `reviewed:`, the head the round reads, and
+`rounds:`, the rounds spent in the build (0 to 2, which `aep check`
+validates), commits them, and prints the range. Build 1's first round reads
+the whole branch from its merge-base; every other round reads only the delta
+since the head last reviewed, unless the human asks for the whole (`--whole`).
+It refuses a third round in a build, and a raised `build:` whose outcome,
+constraints, checks and out of scope read as they did at the head last
+reviewed, and a `build:` raised by more than one with no review between: a
+spec change before a build's review starts joins that build, so rounds never
+stack. `aep land` refuses a spec that records more than two rounds, before
+it closes anything. A pre-existing finding never grows a round: it goes to
+`# Needs you` or a follow-up, unless the profile asks to fix its shape now. The scope is frozen
 before review: orders that arrive during build are folded into the spec and
 built before the first round, and the budget starts at the freeze.
 
@@ -1106,6 +1120,9 @@ upgrade notes.
 - install into a temporary repository validates;
 - `open` creates, re-enters and recreates an effort, and stacks with `--on`
   only under `allow: [stack]`, in the spec or its vision file;
+- `review` reads the whole branch in build 1's first round and the delta
+  after, refuses a third round and a raised `build:` whose spec is unchanged,
+  and `land` refuses a spec that records a third round;
 - a pull request body and an issue body rendered from the templates show the
   known order, the emoji headings, code highlights, a fenced block with a
   language and a `<details>` block, with the fold last;

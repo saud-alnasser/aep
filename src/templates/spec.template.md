@@ -17,6 +17,8 @@ effort: medium           # low, medium or high (xhigh, max under a raised cap): 
 # model: strong          # optional: balanced, strong or frontier, a tier and never a model; without it, the project's default, else strong
 # role: 3d               # optional: a specialist's kind of work (3d, ui, systems, writing); without it, builder
 # build: 2               # raised only when this spec changes mid-effort, which buys a fresh pair of review rounds
+# reviewed: <sha>        # written by aep review: the head the last round read
+# rounds: 1              # written by aep review: rounds spent in this build, 2 at most
 # stage: build           # optional: plan, build, prove, review (review 2) or land, where its record cannot show it
 # measure: legality 72% -> 95%   # optional: a measured effort's key number against its target
 # review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries

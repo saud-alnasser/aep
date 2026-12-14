@@ -94,9 +94,9 @@ measured effort's `measure:` (`legality 72% -> 95%`).
 ## 5. Review
 
 With the whole scope built and every check you can run ticked, run
-`[[skills/review]]`: one fresh reviewer over the whole branch against the spec. Validate each finding yourself;
-fix the real ones, decline the wrong ones with a reason. A second,
-adversarial round reviews the fixes; two at most.
+`[[skills/review]]`, each round started with `aep review <effort>`. Validate
+each finding yourself; fix the real ones, decline the wrong ones with a
+reason. A second, adversarial round reviews the fixes; two per build.
 
 ## 6. Close
 

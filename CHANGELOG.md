@@ -5,7 +5,8 @@
 An effort waits for what it builds on to merge. Work started on an unmerged
 branch can be undone by what review changes there, so stacking is now
 something the human opts into, not AEP's default. Pull request and issue
-bodies follow one known, open-ended pattern.
+bodies follow one known, open-ended pattern, and review rounds stop growing:
+two per build, the later ones over only what changed.
 
 ### Changed
 
@@ -23,6 +24,16 @@ bodies follow one known, open-ended pattern.
 
 ### Added
 
+- **A review budget kept by the scripts.** `aep review <effort>` starts each
+  review round. It records `reviewed:` (the head the round reads) and
+  `rounds:` in the spec and prints the range: the whole branch only in build
+  1's first round, or where the human asks (`--whole`), and otherwise only the
+  delta since the head last reviewed. It refuses a third round in a build, and
+  a raised `build:` whose outcome, constraints, checks and out of scope did
+  not change, and a `build:` raised twice with no review between, so rounds
+  never stack. `aep land` refuses a spec that records a third round, and `aep
+  check` validates both fields. A pre-existing finding goes to Needs you or a
+  follow-up instead of growing a round.
 - **A known pattern for pull request and issue bodies.** Sections come in a
   fixed order, each headed by its emoji: 🎯 Outcome, 🔧 What changed, ✅
   Checks, 🧪 Evidence, ⚠️ Risks / follow-ups and 🔗 Links in a pull request;

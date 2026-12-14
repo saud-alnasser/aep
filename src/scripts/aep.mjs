@@ -8,6 +8,7 @@
 //   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
+//   node .aep/scripts/aep.mjs review <effort> [--whole]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
 //   node .aep/scripts/aep.mjs route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--when <trigger>] [--escalate <why>] [--avoid <model>] [--failed <model>] [--reach <providers>] [--log]
@@ -1955,6 +1956,108 @@ function mergedOutcome(tidied, extra = {}) {
  * not closed (close), push, the pull request (ready), the grant, mergeability,
  * the required checks, a bypass's record, and the merge with the head pinned.
  */
+// --- review -----------------------------------------------------------------------
+
+/** Review rounds a build allows. */
+const REVIEW_ROUNDS = 2;
+
+/**
+ * What a spec asks for, without its records: the outcome, constraints, out of
+ * scope and the words of each check, never a tick, its evidence, the decisions
+ * or the frontmatter. A change here is a change to the spec itself.
+ */
+function specCore(text) {
+  const body = bodyOf(text);
+  const words = (heading) => (section(body, heading) ?? '').replace(/\s+/g, ' ').trim();
+  const checks = (section(body, 'Checks') ?? '').split(/\r?\n/)
+    .filter((line) => /^\s*-\s*\[[ xX]\]/.test(line))
+    .map((line) => line.replace(/^\s*-\s*\[[ xX]\]\s*/, '').replace(/\s*:\s+\S.*$/, '').trim());
+  return JSON.stringify([words('Outcome'), words('Constraints'), words('Out of scope'), checks]);
+}
+
+/**
+ * `aep review <effort> [--whole]`: starts one review round and records it.
+ * Build 1's first round reads the whole branch; every other round reads only
+ * what changed since the head the last round read (`reviewed:`), unless the
+ * human asked for the whole (`--whole`). A build allows two rounds; a raised
+ * `build:` restarts the count only where the spec itself changed. Records
+ * `reviewed:` and `rounds:` in the spec, committed, and prints the range.
+ */
+function review(root, args) {
+  const where = locate(root);
+  const settings = readSettings(root);
+  const [wanted] = args.positional;
+  if (!wanted) throw new Stop('usage: aep review <effort> [--whole]');
+  const index = effortIndex(where);
+  const effort = pickEffort([...index.keys()], wanted);
+  if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
+  const branch = branchFrom(index, effort);
+  const holder = holderOf(where, branch);
+  if (holder && same(holder.path, where.main)) throw heldByMain(where, effort, branch);
+  const tree = holder ? holder.path : reenter(where, settings, effort, branch).surface;
+  const specRel = `${where.aepRel}/efforts/${effort}/spec.md`;
+  if (git(tree, ['status', '--porcelain', '--', '.'])) {
+    throw new Stop(`${tree} has uncommitted changes. Commit them first: a round reviews committed work`);
+  }
+  const head = git(tree, ['rev-parse', 'HEAD']);
+  const text = showAt(where.repo, head, specRel);
+  if (text === null) throw new Stop(`${effort} has no committed spec at ${specRel}`);
+  const fields = frontmatterOf(text);
+  const build = Number(fields.build ?? 1);
+  const last = typeof fields.reviewed === 'string' && /^[0-9a-f]{7,40}$/i.test(fields.reviewed)
+    && git(where.repo, ['merge-base', '--is-ancestor', fields.reviewed, head], { allowFail: true }) !== null ? fields.reviewed : null;
+  const then = last ? showAt(where.repo, last, specRel) : null;
+  const thenBuild = then ? Number(frontmatterOf(then).build ?? 1) : null;
+  let round;
+  if (!last) round = 1;
+  else if (build > thenBuild) {
+    if (build > thenBuild + 1) {
+      throw new Stop(`${effort} raised build: from ${thenBuild} to ${build} with no review between them. A spec change before a build's review starts joins that build, so rounds never stack: set build: ${thenBuild + 1}`, { reviewed: last, build, allowed: thenBuild + 1 });
+    }
+    if (specCore(then) === specCore(text)) {
+      throw new Stop(`${effort} raised build: to ${build}, but its outcome, constraints, checks and out of scope read as they did at ${last.slice(0, 12)}, the head last reviewed. Only a change to the spec itself buys a fresh pair of rounds`, { reviewed: last, build });
+    }
+    round = 1;
+  } else round = Number(fields.rounds ?? 0) + 1;
+  if (round > REVIEW_ROUNDS) {
+    throw new Stop(`${effort} spent its ${REVIEW_ROUNDS} review rounds in build ${build}. Fix what the last round found and land; or, where the spec itself changed, raise build: and review the change`, { rounds: round - 1, build });
+  }
+  if (last && git(where.repo, ['rev-parse', last], { allowFail: true }) === head) {
+    throw new Stop(`nothing changed since ${last.slice(0, 12)}, the head last reviewed`, { reviewed: last });
+  }
+
+  // The range: the whole branch from its base, or the delta since the last round.
+  const whole = Boolean(args.flags.whole) || !last;
+  let from;
+  if (whole) {
+    let base = null;
+    try {
+      base = dependencies(where, index, fields['builds-on'] ?? []).find((need) => need.state === 'open')?.branch ?? null;
+    } catch {
+      base = null;
+    }
+    base ??= fetchedBase(where) ?? resolveBase(where.repo);
+    from = base ? git(where.repo, ['merge-base', base, head], { allowFail: true }) : null;
+    if (!from) throw new Stop(`no merge base between ${effort} and its base, so the whole branch has no range`);
+  } else from = last;
+
+  const file = path.join(aepIn(tree, where), 'efforts', effort, 'spec.md');
+  let next = setField(fs.readFileSync(file, 'utf8'), 'reviewed', head);
+  next = setField(next, 'rounds', String(round));
+  fs.writeFileSync(file, next, 'utf8');
+  git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): review round ${round} of build ${build}`, '--', specRel]);
+  const scope = whole ? 'whole' : 'delta';
+  const diff = whole ? `git diff ${from}...${head}` : `git diff ${from}..${head}`;
+  return {
+    effort, build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
+    adversarial: round === REVIEW_ROUNDS,
+    brief: whole
+      ? `review the whole branch against the spec: ${diff}`
+      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}; the rest was reviewed, so judge it only where this change reaches it`,
+    summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}`,
+  };
+}
+
 function land(root, args) {
   const where = locate(root);
   const settings = readSettings(root);
@@ -1985,6 +2088,13 @@ function land(root, args) {
   const committed = () => frontmatterOf(showAt(where.repo, branch, specRel));
   const out = (state, fields) => ({ effort, state, branch, ...fields });
   const stopped = (reason, next, fields = {}) => out('stopped', { ...fields, stop: reason, summary: `stopped: ${reason}`, next });
+
+  // Two review rounds per build: a third round's head never lands until the
+  // spec itself changes and raises build:, which restarts the count.
+  const spent = Number(committed().rounds ?? 0);
+  if (spent > REVIEW_ROUNDS) {
+    throw new Stop(`${effort} records rounds: ${spent} in build ${Number(committed().build ?? 1)}, past the ${REVIEW_ROUNDS} review rounds a build allows. Land the head the last allowed round reviewed, or change the spec itself, raise build:, and review the change with aep review`, { rounds: spent });
+  }
 
   // Up to date with its base: merged in here, and checked again before landing.
   const updated = bringUpToDate(where, index, effort, branch, committed(), surfaceOf);
@@ -2609,7 +2719,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard'];
+const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3066,6 +3176,7 @@ const COMMANDS = {
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
+  review,
   builder,
   check,
   fold,
@@ -3146,6 +3257,9 @@ const USAGE = [
   '                                                        once merged, delete its branch too',
   '  land <effort> [--bypass <why>]                        up to date, closed, pushed, ready, checks read,',
   '                                                        merged under a grant, tidied: one step per run',
+  '  review <effort> [--whole]                             start a review round and record it: the whole',
+  '                                                        branch in build 1, else the delta since reviewed:;',
+  '                                                        two rounds per build',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
