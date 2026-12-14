@@ -461,8 +461,12 @@ section('check', async () => {
   const result = check.runChecks(path.join(repo, '.aep'));
   ok(!result.failures.some((line) => line.includes('our-deploys.md')), 'check holds a repository note to none of AEP\'s budgets or wording scans', result.failures);
   ok(!result.budgets.some((entry) => entry.file.includes('our-deploys.md')), 'a repository note gets no word budget', result.budgets.filter((entry) => entry.file.includes('our-deploys')));
-  write(repo, '.aep/skills/effort.md', `${read(path.join(repo, '.aep', 'skills', 'effort.md'))}\nYou MUST do it.\n`);
-  ok(check.runChecks(path.join(repo, '.aep')).failures.some((line) => line.includes('skills/effort.md')), 'a shipped skill is still scanned');
+  const scanned = `${read(path.join(repo, '.aep', 'skills', 'effort.md'))}\n\`\`\`\nshown\nlines\n\`\`\`\n\nWrite \`> [!IMPORTANT]\` to call it out.\n\nYou MUST do it.\n`;
+  write(repo, '.aep/skills/effort.md', scanned);
+  const mustAt = scanned.split(/\r?\n/).indexOf('You MUST do it.') + 1;
+  const scanFailures = check.runChecks(path.join(repo, '.aep')).failures;
+  ok(scanFailures.some((line) => line.includes(`skills/effort.md:${mustAt}: all-caps`)), 'a shipped skill is still scanned, and a hit after a fence is reported on its own line', scanFailures);
+  ok(!scanFailures.some((line) => line.includes('[!IMPORTANT]')), 'a capital word shown in inline code is not a shouted rule', scanFailures);
 });
 
 section('links', () => {
@@ -533,7 +537,7 @@ section('register', () => {
     const text = read(path.join(SRC, ...rel.split('/')));
     const hits = [];
     unfenced(text).split(/\r?\n/).forEach((line, i) => {
-      if (caps.test(line) || posture.test(line)) hits.push(`${i + 1}: ${line.trim().slice(0, 80)}`);
+      if (caps.test(contract.outsideCode(line)) || posture.test(line)) hits.push(`${i + 1}: ${line.trim().slice(0, 80)}`);
     });
     ok(hits.length === 0, `${rel}: no all-caps MUST/NEVER/CRITICAL/IMPORTANT, no "you do not decide"`, hits);
     const typo = [];
@@ -544,6 +548,8 @@ section('register', () => {
   }
   ok(caps.test('You MUST do it') && !caps.test('you must do it') && posture.test('You do not decide')
     && typographic.test(`a ${String.fromCharCode(0x2014)} b`) && !typographic.test('a - b "c"'), 'the scanners catch what they look for, and only that');
+  ok(contract.outsideFences('a\n```\nX\n```\nb').split('\n').indexOf('b') === 4 && !contract.outsideFences('a\n```\nX\n```\nb').includes('X')
+    && contract.outsideCode('use `> [!WARNING]` here') === `use ${' '.repeat(14)} here`, 'a fence is blanked with its line count kept, and inline code is blanked with its columns kept');
 });
 
 section('launch', () => {
@@ -2569,6 +2575,7 @@ section('woven', () => {
   const visuals = src('skills/write/visuals.md');
   ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`html_render`/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a comparison/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
+  ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
   ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
   ok(/report it with the progress strip/.test(src('skills/vision/running.md')), 'a heartbeat reports with the strip where something changed');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');

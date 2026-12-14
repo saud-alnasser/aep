@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { isRepositoryNote, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isRepositoryNote, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -41,8 +41,8 @@ const AGENT_FACING = ['skills', 'agents', 'templates'];
 /**
  * Emphatic absolutes. A current model over-applies a shouted rule, and a
  * posture of "you do not decide" is the one AEP 5 replaces, so shipped text
- * states rules plainly with a reason instead. Read outside fences, where text
- * is shown rather than said.
+ * states rules plainly with a reason instead. Read outside fences and inline
+ * code, where text is shown rather than said: `> [!WARNING]` is Markdown.
  */
 export const EMPHATIC = [
   { name: 'all-caps absolute', pattern: /\b(?:MUST|NEVER|CRITICAL|IMPORTANT)\b/ },
@@ -103,20 +103,24 @@ export function checkBudgets(root) {
   return { files, over: files.filter((entry) => entry.over) };
 }
 
-/** Lines of agent-facing text matching any of `rules`, outside fences. */
-function scan(root, rules) {
+/**
+ * Lines of agent-facing text matching any of `rules`, outside fences, and with
+ * `code: false` outside inline code spans too.
+ */
+function scan(root, rules, { code = true } = {}) {
   const hits = [];
   for (const rel of agentFacing(root)) {
     const text = outsideFences(fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8'));
     text.split(/\r?\n/).forEach((content, index) => {
-      for (const { name, pattern } of rules) if (pattern.test(content)) hits.push({ file: rel, line: content.trim().slice(0, 80), wording: name, at: index + 1 });
+      const said = code ? content : outsideCode(content);
+      for (const { name, pattern } of rules) if (pattern.test(said)) hits.push({ file: rel, line: content.trim().slice(0, 80), wording: name, at: index + 1 });
     });
   }
   return hits;
 }
 
 export function checkEmphatic(root) {
-  return scan(root, EMPHATIC);
+  return scan(root, EMPHATIC, { code: false });
 }
 
 export function checkOutsideWrites(root) {

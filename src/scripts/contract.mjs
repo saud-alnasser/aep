@@ -725,10 +725,19 @@ export function readArtifact(file) {
  * is indented to the item's content. Anchored at column zero the strip skipped
  * every one of them, so a path or a field name being *shown* was read as one
  * being written. A tilde fence and four backticks wrapping three are still read
- * as prose, and neither appears in the corpus.
+ * as prose, and neither appears in the corpus. A fence's lines are blanked, not
+ * removed, so a line number read from the result is the file's own.
  */
 export function outsideFences(body) {
-  return body.replace(/^[ 	]*```[\s\S]*?^[ 	]*```/gm, '');
+  return body.replace(/^[ 	]*```[\s\S]*?^[ 	]*```/gm, (fence) => fence.replace(/[^\r\n]/g, ''));
+}
+
+/**
+ * A line with its inline code spans blanked, columns kept: text in backticks is
+ * shown rather than said, as a fence's is.
+ */
+export function outsideCode(line) {
+  return line.replace(/`[^`\r\n]*`/g, (span) => ' '.repeat(span.length));
 }
 
 /**

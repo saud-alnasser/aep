@@ -54,7 +54,11 @@ Simplified Technical English (ASD-STE100), without its word list:
 
 Format a report as Markdown, so it scans beside its visual: a short heading
 for each part, the key words in bold, a bullet list for items, and a table for
-a comparison. A commit message stays plain text.
+a comparison. Put what most needs the human's eye in a callout (`> [!NOTE]`,
+`> [!WARNING]`, `> [!IMPORTANT]`), and fold long or sensitive detail into
+`<details><summary>`; where a runtime renders neither, use plain bold. A
+secret is never shown, folded or not: name it (*the Gemini key in the
+keychain*), never its value. A commit message stays plain text.
 
 Read it once as the human would. A sentence they would read twice is rewritten.
 

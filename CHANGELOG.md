@@ -86,7 +86,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   itself where the runtime can (T3 Code's `html_render`), never a separate site
   or a link, and its key points are always said in words beside it; plain text
   elsewhere. The text is Markdown: short headings, bold key words, bullet
-  lists, and a table for a comparison.
+  lists, a table for a comparison, a callout for what most needs the human,
+  and long or sensitive detail folded. A secret is named, never shown.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
   number and attack the premise; an adversarial second review round (after
@@ -129,6 +130,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   now stamps by position.
 - **The 5.0 upgrade notice counted eleven skills.** It now lists them without a
   count, so a later skill does not make it wrong.
+- **`aep check` reported wrong line numbers after a fenced block**, because it
+  removed the fence's lines before counting. It now blanks them, so every
+  line number is the file's own. Its shouting scan also skips inline code: a
+  capital word in backticks, such as `> [!WARNING]`, is shown, not said.
 
 ### Upgrading
 
