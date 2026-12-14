@@ -41,7 +41,7 @@ only you can answer, once, at the start.
 | 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
 | ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot. |
 | 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits for what it builds on to merge, unless you grant `allow: [stack]`. |
-| 🔀 **Lands clean** | A finished change is rebased on the latest default branch, free of conflicts, and green before it is ready. |
+| 🔀 **Lands clean** | A finished change has the latest default branch merged in, never a rebase, free of conflicts, and green before it is ready. |
 | 🧠 **Learns once** | Tool knowledge is written down pinned to its version, and shared across your projects. |
 | 🧑‍⚖️ **You decide** | Agents never merge, release or publish, unless you grant a merge up front for one change or one vision. |
 
@@ -139,7 +139,7 @@ unmerged branch unless the vision file or the spec says `allow: [stack]`.
 ```
 spec ──▶ build ──▶ verify ──▶ review ──▶ land
                                           │
-          rebase on the latest default ◀──┘
+     merge in the latest default ◀──┘
           branch, resolve conflicts, close, mark ready
                                           │
                        merge granted? ──yes──▶ wait for checks, merge

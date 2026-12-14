@@ -78,7 +78,7 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
 - [x] `aep open --on <unmerged>` without the grant refuses with how to grant it; with `allow: [stack]` in the vision or spec it opens as before.: `node src/scripts/verify.mjs --section open` passed (35 tests: refusal names allow: [stack] and waits_on; spec grant and vision-file grant both open on the dependency's branch; stack: true refuses without the grant)
 - [x] The vision skill's launch and collect steps wait for `builds-on` to merge by default and name the opt-in.: read in `src/skills/vision.md` steps 4.2 and 5, and `skills/vision/orchestrating.md` "Which efforts run"; `verify --section budgets` passed (44)
 - [x] `stack` is a known act in the spec and vision templates and in `aep check`.: `ALLOW_KINDS` in contract.mjs, checked by validate.mjs; `verify --section effort` passed (319: accepts every act, one bare act and a block list, rejects `stak`, `merge` and an unknown act in a vision, and the guard's kinds are all known)
-- [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` on build 2: 2178 passed, 1 failed (a launch assertion on the vision skill's new wording, fixed, its section then 30/30); `aep check` 70 artifacts, 0 failures; on build 3 (fb3e23b) full `verify.mjs` 2240 passed, 0 failed, and `aep check` 0 failures
+- [x] Version 5.4.3 with a changelog entry; verify and `aep check` pass.: `release.mjs 5.4.3`, CHANGELOG 5.4.3; full `verify.mjs` on build 2: 2178 passed, 1 failed (a launch assertion on the vision skill's new wording, fixed, its section then 30/30); `aep check` 70 artifacts, 0 failures; on build 3 (fb3e23b) full `verify.mjs` 2240 passed, 0 failed, and `aep check` 0 failures; after build 3's round 1 fixes, 2248 passed, 0 failed
 
 - [x] A pull request body and an issue body rendered from the templates show the order, the emoji headings, `code` highlights, a fenced code block with a language tag, and a `<details>` block.: `verify.mjs --section reconcile` passed (26, both rendered bodies with every part of the pattern and the fold last); this release's own pull request body follows it
 - [x] `aep review` reads the whole branch in build 1's first round and only the delta after a rebuild, refuses a third round and a raised `build:` with the spec unchanged; `aep land` refuses a third round's head and goes on after a spec change; `aep check` validates `reviewed:` and `rounds:`; a spec change in build 2 then another in build 3 still owes only 2 rounds past the head last reviewed.: `verify --section review` passed (14: whole then delta, a third round refused, land refuses `rounds: 3`, check rejects it, an unchanged spec buys no round, a spec change in build 2 then build 3 refused so only 2 rounds are owed, `--whole`, land ready)
@@ -172,6 +172,17 @@ for everyone, released as 5.4.3. Today `skills/vision.md` step 2 offers
   the runtimes and adapters by name) without a rewrite. `verify --section
   readme` keeps it true: every `aep` command and flag, script, skill and
   adapter it names exists, and `aep board` and `aep check` run.
+- Build 3, round 1 (delta from `fec9c2e`): 3 Important, 5 Nit, all fixed.
+  The delta now leaves out the base merged in since the last round (read
+  against `git merge-tree` of that head and the base); a rebase that drops
+  the reviewed head counts the budget from the commit that recorded it; a
+  failed hook's error passes `stripLocal` in `--data`. The Nits: a retried
+  round with only the record changed is refused; the render code makes
+  numbers numbers and escapes stage names, and the live page passes the whole
+  board through DOMPurify, pinned by integrity, drawing nothing without it;
+  the embed escapes `<!--`; the README no longer says rebase; a check's words
+  are compared by prefix, so a colon in them no longer hides a reword. `--out`
+  writes the same bytes as before the refactor, which the reviewer proved.
 - The live board reads one collection, `board`, with one subscription, so the
   page never re-subscribes when the manifest changes; a document carries the
   build it belongs to, and the page draws only a complete build.

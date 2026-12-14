@@ -1084,6 +1084,8 @@ section('review', () => {
   r = aep(tree, 'review', 'graded');
   ok(r.code === 0 && r.out.round === 1 && r.out.scope === 'whole' && r.out.from === fork && r.out.to === first, 'build 1\'s first round reviews the whole branch from its base', r.out);
   ok(fields().reviewed === first && String(fields().rounds) === '1' && git(tree, 'status', '--porcelain') === '', 'and records the head it read and the round, committed', fields());
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /nothing changed since .*, the head last reviewed, but the review record/.test(r.out.stop ?? '') && String(fields().rounds) === '1', 'a retried round with only the record changed since is refused, and spends nothing', r.out);
   work('two.txt', 'fix: two');
   const second = git(tree, 'rev-parse', 'HEAD');
   r = aep(tree, 'review', 'graded');
@@ -1116,17 +1118,29 @@ section('review', () => {
   ok(r.code === 1 && /raised build: from 1 to 3 with no review between them/.test(r.out.stop ?? '') && String(fields().rounds) === '2', 'a spec change in build 2 then another in build 3 never stacks rounds: the build jump is refused', r.out);
   fs.writeFileSync(spec, read(spec).replace(/^build: 3$/m, 'build: 2'), 'utf8');
   git(tree, 'commit', '-q', '-am', 'both changes join build 2');
+  // The base moves on and is merged in, as AEP brings a branch up to date.
+  write(repo, 'base-moved.txt', 'other work\n');
+  git(repo, 'add', 'base-moved.txt');
+  git(repo, 'commit', '-q', '-m', 'feat: other work on main');
+  git(tree, 'merge', '-q', '--no-ff', '-m', 'merge main', 'main');
   const rebuilt = git(tree, 'rev-parse', 'HEAD');
   r = aep(tree, 'review', 'graded');
   ok(r.code === 0 && r.out.build === 2 && r.out.round === 1 && r.out.scope === 'delta' && r.out.from === second && r.out.to === rebuilt && /review only what changed since/.test(r.out.brief), 'after a spec change, build 2\'s first round reviews only the delta since the head last reviewed', r.out);
+  const delta = git(tree, ...r.out.diff.replace(/^git /, '').split(' '), '--name-only').split(/\r?\n/).filter(Boolean);
+  ok(r.out.base_merged && !delta.includes('base-moved.txt') && delta.some((file) => file.endsWith('spec.md')) && /left out/.test(r.out.brief), 'the delta leaves out the base merged in since, so other work is not reviewed as this change', { delta, diff: r.out.diff });
   r = aep(tree, 'review', 'graded', '--whole');
-  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'whole' && r.out.from === fork, '--whole reviews the whole branch where the human asks, and still counts', r.out);
+  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'whole' && r.out.from === git(repo, 'merge-base', 'main', r.out.to), '--whole reviews the whole branch where the human asks, and still counts', r.out);
   const ticked = read(spec);
   ok(/^- \[x\] it grades/m.test(ticked), 'the spec keeps its ticks');
   r = aep(tree, 'land', 'graded');
   ok(r.code === 0 && r.out.state === 'ready', 'land goes on once the rounds are within the build\'s two', r.out);
   r = aep(tree, 'review', 'graded');
   ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'and after both spec changes, only 2 rounds were owed past the head last reviewed, never 4', r.out);
+  // A rebase drops the reviewed head from the history, and the budget holds.
+  git(tree, 'rebase', '-q', '--force-rebase', git(tree, 'merge-base', 'main', 'HEAD'));
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', fields().reviewed, 'HEAD'], { cwd: tree, env: ENV }).status === 1, 'the rebase dropped the head last reviewed from the branch');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'a rebase that drops the head last reviewed buys no round: the record commit still counts', r.out);
 
   // aep check: the record's shape.
   write(repo, '.aep/efforts/9-odd/spec.md', '---\nstatus: accepted\nreviewed: not-a-commit\nrounds: two\n---\n\n# Outcome\n\nx\n\n# Checks\n\n- [ ] one\n');
@@ -1160,6 +1174,7 @@ section('readme', () => {
   ok(['fills:', 'when:', 'only-when:', 'fallback:', 'default:'].every((field) => readme.includes(`\`${field}`) && read(path.join(SRC, 'scripts', 'contract.mjs')).includes(field.slice(0, -1))) && /`fast` < `balanced` < `strong` < `frontier`/.test(readme), 'the README gives the roster\'s fields and its tiers in order, each one the profile reads');
   ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --data <dir>/.test(readme) && /board --live <dir>/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
   ok(/## 📄 Licence\s+Apache 2\.0\. See \[LICENSE\]\(LICENSE\)/.test(readme) && /Apache License\s+Version 2\.0/.test(read(path.join(REPO, 'LICENSE'))), 'the README\'s licence line is the LICENSE file\'s');
+  ok(!/rebased on|rebase on/i.test(readme) && /merged in, never a rebase/.test(readme) && /never rebase/.test(read(path.join(SRC, 'skills', 'effort', 'landing.md'))), 'the README says a change is brought up to date by a merge, as land does, never a rebase');
   const protocol = read(path.join(SRC, 'protocol.md'));
   ok((protocol.match(/^[1-6]\. \*\*/gm) ?? []).length === 6 && (readme.match(/^[1-6]\. /gm) ?? []).length >= 6, 'the README\'s six rules are the protocol\'s six');
   // The commands that only read or write scratch run.
@@ -4116,6 +4131,21 @@ section('board', async () => {
   ok(!/\.(set|update|delete|add|acquire)\(/.test(shell) && /claude\.use\('db'\)/.test(shell) && /\.onSnapshot\(/.test(shell), 'the live page subscribes to the db and never writes to it');
   ok(/Waiting for the board's data/.test(shell) && /data built/.test(shell) && /cannot be reached yet/.test(shell), 'the live page waits for data, then gives the data\'s base commit and age, and says when it cannot be reached');
   ok(/DOMPurify\.sanitize/.test(shell) && /https:\\\/\\\//.test(shell), 'the live page sanitizes the hook\'s markup and keeps only https links');
+  const hostile = JSON.parse(JSON.stringify(view));
+  hostile.waitingCount = '<img src=x onerror=alert(3)>';
+  hostile.stages = ['plan" onmouseover="alert(4)', ...hostile.stages.slice(1)];
+  if (hostile.board.efforts[0]) hostile.board.efforts[0].checks = { ticked: '<svg onload=alert(5)>', total: 3 };
+  const drawnHostile = drawn.renderBody(hostile);
+  ok(!/<img src=x|onmouseover="alert|<svg onload/.test(drawnHostile), 'values from the db that should be numbers or stage names cannot place markup');
+  ok(/DOMPurify\.sanitize\(renderBody/.test(shell) && /integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"/.test(shell), 'the live page passes the whole board through DOMPurify, loaded with its integrity pinned');
+  const leaky = path.join(repo, '.aep', 'board.mjs');
+  const kept = read(leaky);
+  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed\');\n}\n');
+  const leakDir = tempDir('board-leak');
+  r = aep(repo, 'board', '--data', leakDir);
+  const leaked = fs.readdirSync(leakDir).map((name) => read(path.join(leakDir, name))).join('\n');
+  ok(r.code === 0 && r.out.hook === 'failed' && /hook failed/.test(leaked) && !/someone/.test(leaked) && !leaked.includes(JSON.stringify(repo).slice(1, -1)), 'a failed hook\'s error names no local path in the documents', leaked.slice(leaked.indexOf('hook failed') - 40, leaked.indexOf('hook failed') + 300));
+  fs.writeFileSync(leaky, kept, 'utf8');
   const { documentsOf } = await load(path.join(repo, '.aep', 'scripts', 'board.mjs'));
   const split = documentsOf(view, 2048);
   const small = Object.fromEntries(split.docs);

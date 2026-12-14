@@ -2,8 +2,8 @@
 // nothing and reads nothing, so the same text runs in Node, for `aep board
 // --out`, and in the live page `aep board --live` writes, which embeds this
 // file's source verbatim (less its `export` line) and renders the view it
-// reads from the artifact db. Every value it places is escaped, except a
-// project hook section's `html`, which is the project's own markup.
+// reads from the artifact db. Every value it places is escaped or made a
+// number, except a project hook section's `html`, the project's own markup.
 
 /** A key's own value in a JSON object, never one it inherits. */
 const own = (object, key) => (object && Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined);
@@ -51,7 +51,7 @@ function inline(text) {
 const visionTitle = (vision) => (vision.title && !/^vision$/i.test(vision.title) ? vision.title
   : vision.slug.charAt(0).toUpperCase() + vision.slug.slice(1).replace(/-/g, ' '));
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${Number(n)} ${Number(n) === 1 ? one : many}`;
 
 const longDate = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -74,11 +74,11 @@ const STATE = {
   ready: 'Not started',
 };
 
-const pill = (state, text = STATE[state]) => `<span class="pill s-${state}"><i aria-hidden="true"></i>${escape(text)}</span>`;
+const pill = (state, text = STATE[state]) => `<span class="pill s-${escape(state)}"><i aria-hidden="true"></i>${escape(text)}</span>`;
 
 function checksBar(checks) {
-  const total = checks?.total ?? 0;
-  const ticked = checks?.ticked ?? 0;
+  const total = Number(checks?.total ?? 0);
+  const ticked = Number(checks?.ticked ?? 0);
   if (!total) return '<span class="muted">no checks yet</span>';
   return `<span class="checks"><span class="meter" role="img" aria-label="${ticked} of ${total} checks ticked"><span style="width:${((100 * ticked) / total).toFixed(1)}%"></span></span><span><b>${ticked}</b> of ${plural(total, 'check')}</span></span>`;
 }
@@ -86,22 +86,23 @@ function checksBar(checks) {
 /** Five segments, one per stage: done, the current one, to come; then the stage's name and the effort's key number. */
 function stageBar(effort, stages) {
   if (!effort?.stage) return '';
-  const at = effort.stage_index ?? stages.indexOf(effort.stage);
+  const at = Number(effort.stage_index ?? stages.indexOf(effort.stage));
   const label = effort.stage_label ?? `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`;
-  const segments = stages.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? 'now' : 'todo'}" title="${stage}"></span>`).join('');
+  const segments = stages.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? 'now' : 'todo'}" title="${escape(stage)}"></span>`).join('');
   const measure = effort.measure ? `<span class="measure">${escape(effort.measure)}</span>` : '';
   return `<span class="stage"><span class="stages" role="img" aria-label="stage ${at + 1} of ${stages.length}: ${escape(label)}">${segments}</span><b>${escape(label)}</b>${measure}</span>`;
 }
 
 function renderHeader(data) {
-  const { board, repoName, now, waitingCount, window: win, visions } = data;
+  const { board, repoName, now, window: win, visions } = data;
+  const waitingCount = Number(data.waitingCount);
   const mapTotal = visions.reduce((sum, vision) => sum + vision.rows.length, 0);
   const mapMerged = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'merged').length, 0);
   const tiles = [
     visions.length ? ['map', mapMerged, `of ${mapTotal} mapped ${mapTotal === 1 ? 'effort' : 'efforts'} merged`] : null,
     ['flight', board.efforts.length, `${board.efforts.length === 1 ? 'effort' : 'efforts'} in flight`],
     ['waiting', waitingCount, waitingCount === 1 ? 'thing waits on you' : 'things wait on you'],
-    ['merges', win.count, `${win.count === 1 ? 'effort' : 'efforts'} merged in ${data.windowDays} days`],
+    ['merges', Number(win.count), `${Number(win.count) === 1 ? 'effort' : 'efforts'} merged in ${Number(data.windowDays)} days`],
   ].filter(Boolean);
   const notice = board.effort_cap?.notice ?? '';
   return `<header class="top">
@@ -138,7 +139,7 @@ function renderMaps(data) {
         detail = `${stageBar(row.open, data.stages)}${checksBar(row.open?.checks)}${level}`;
       } else if (row.state === 'blocked') detail = `<span>waits on ${row.waitsOn.map((dep) => `<code>${escape(dep)}</code>`).join(', ')}</span>`;
       else detail = `<span class="muted">${row.deps.length ? 'ready: what it needs has merged' : 'ready: it needs nothing first'}</span>`;
-      return `<li class="row r-${row.state}">${pill(row.state)}<div class="what"><code class="slug">${escape(row.slug ?? '?')}</code><span>${inline(row.outcome)}</span></div><div class="detail">${detail}</div></li>`;
+      return `<li class="row r-${escape(row.state)}">${pill(row.state)}<div class="what"><code class="slug">${escape(row.slug ?? '?')}</code><span>${inline(row.outcome)}</span></div><div class="detail">${detail}</div></li>`;
     }).join('');
     const lowered = vision.effort_cap && data.board.effort_cap && vision.effort_cap !== data.board.effort_cap.level
       ? ` <span class="muted">Its efforts are capped at ${escape(vision.effort_cap)}.</span>` : '';
@@ -164,7 +165,7 @@ function renderMilestones(vision) {
   const rows = ms.rows.map((row) => {
     const cells = ms.head.map((_, i) => `<td>${inline(row.cells[i] ?? '')}</td>`).join('');
     const count = row.efforts.length
-      ? `<span class="checks"><span class="meter" role="img" aria-label="${row.merged} of ${row.efforts.length} merged"><span style="width:${((100 * row.merged) / row.efforts.length).toFixed(1)}%"></span></span><span><b>${row.merged}</b> of ${row.efforts.length} merged</span></span>`
+      ? `<span class="checks"><span class="meter" role="img" aria-label="${Number(row.merged)} of ${row.efforts.length} merged"><span style="width:${((100 * Number(row.merged)) / row.efforts.length).toFixed(1)}%"></span></span><span><b>${Number(row.merged)}</b> of ${row.efforts.length} merged</span></span>`
       : '<span class="muted">names no effort</span>';
     return `<tr>${cells}<td class="msc">${count}</td></tr>`;
   }).join('');
@@ -246,7 +247,8 @@ ${latest ? `<h3 class="sub">Latest merges</h3><ol class="latest">${latest}</ol>`
 }
 
 function renderWaiting(data) {
-  const { groups, waitingCount } = data;
+  const { groups } = data;
+  const waitingCount = Number(data.waitingCount);
   const body = groups.map((group) => `<article class="ask"><h3>${group.code ? `<code>${escape(group.name)}</code>` : escape(group.name)}</h3><ul>${group.items.map((item) => `<li>${inline(item)}</li>`).join('')}</ul></article>`).join('');
   return `<section id="waiting" aria-labelledby="waiting-h">
 <div class="head"><h2 id="waiting-h">${waitingCount ? `Waiting on you: ${waitingCount}` : 'Nothing waits on you'}</h2>

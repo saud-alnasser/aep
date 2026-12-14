@@ -57,6 +57,7 @@
 // waits for the timeout before it takes the answer.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
@@ -420,14 +421,23 @@ export const DOC_LIMIT = 200 * 1024;
  * path and the profile's are taken out of it.
  */
 function shareable(view, repo) {
-  const clean = (value, key) => {
+  const slashed = (p) => [p, p.split(path.sep).join('/'), p.split(path.sep).join('\\\\')];
+  const unplace = (text) => {
+    let out = homeless(text);
+    for (const p of slashed(repo)) out = out.split(p).join('.');
+    for (const p of slashed(os.homedir())) out = out.split(p).join('~');
+    return out;
+  };
+  const clean = (value, key, failed = false) => {
     if (typeof value === 'string') {
-      if (key === 'html') return homeless(value).split(repo).join('.');
+      // A failed hook's section is AEP's own markup around an error message,
+      // which can name any path on the machine.
+      if (key === 'html') return failed ? stripLocal(unplace(value)).text : unplace(value);
       // `~/.aep/profile.md` names no account, so it stays as the page says it.
       return homeless(value).split('~/.aep/profile.md').map((piece) => stripLocal(piece).text).join('~/.aep/profile.md');
     }
     if (Array.isArray(value)) return value.map((item) => clean(item, null));
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k)]));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k, value.failed === true)]));
     return value;
   };
   return clean(view, null);
@@ -492,7 +502,8 @@ function writeData(dir, view) {
 export function renderShell() {
   const source = fs.readFileSync(new URL('./board-render.mjs', import.meta.url), 'utf8')
     .replace(/^export \{[^}]*\};?\s*$/m, '')
-    .replace(/<\/script/gi, '<\\/script');
+    .replace(/<\/script/gi, '<\\/script')
+    .replace(/<!--/g, '<\\!--');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -510,7 +521,7 @@ export function renderShell() {
 <body>
 <p class="live" id="stamp" role="status">Waiting for the board's data. Run <code>node .aep/scripts/aep.mjs board --data &lt;dir&gt;</code> and write its documents to this page's db.</p>
 <div id="board"></div>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js" integrity="sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc" crossorigin="anonymous"></script>
 <script id="aep-render">
 ${source}
 </script>
@@ -525,11 +536,16 @@ const say = (text) => { stamp.textContent = text; };
 // The project's markup through DOMPurify, or as plain text where it is missing.
 const clean = (html) => {
   if (window.DOMPurify) return window.DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'], FORBID_ATTR: ['style'] });
-  return '<p>' + escape(new DOMParser().parseFromString(html, 'text/html').body.textContent || '') + '</p>';
+  return '';
 };
 function show(manifest, view) {
   const safe = { ...view, hook: { sections: (view.hook?.sections ?? []).map((item) => ({ ...item, html: clean(String(item.html ?? '')) })) } };
-  root.innerHTML = renderBody(safe);
+  // The db's data is untrusted: with DOMPurify the whole board passes it; without, nothing draws.
+  if (!window.DOMPurify) {
+    say('The board cannot be drawn safely here: its sanitizer did not load.');
+    return;
+  }
+  root.innerHTML = window.DOMPurify.sanitize(renderBody(safe));
   // Only https links and anchors leave the page.
   for (const a of root.querySelectorAll('a[href]')) if (!/^(https:\\/\\/|#)/i.test(a.getAttribute('href'))) a.removeAttribute('href');
   shown = manifest;

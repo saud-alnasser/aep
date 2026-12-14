@@ -1971,9 +1971,23 @@ function specCore(text) {
   const words = (heading) => (section(body, heading) ?? '').replace(/\s+/g, ' ').trim();
   const checks = (section(body, 'Checks') ?? '').split(/\r?\n/)
     .filter((line) => /^\s*-\s*\[[ xX]\]/.test(line))
-    .map((line) => line.replace(/^\s*-\s*\[[ xX]\]\s*/, '').replace(/\s*:\s+\S.*$/, '').trim());
-  return JSON.stringify([words('Outcome'), words('Constraints'), words('Out of scope'), checks]);
+    .map((line) => line.replace(/^\s*-\s*\[[ xX]\]\s*/, '').trim());
+  return { words: [words('Outcome'), words('Constraints'), words('Out of scope')], checks };
 }
+
+/**
+ * Whether two specs ask for the same thing. A tick appends its evidence to a
+ * check's words, so a check reads as unchanged where one text starts with the
+ * other; any other edit to its words is a change.
+ */
+function sameSpec(a, b) {
+  const [x, y] = [specCore(a), specCore(b)];
+  return JSON.stringify(x.words) === JSON.stringify(y.words) && x.checks.length === y.checks.length
+    && x.checks.every((check, i) => check.startsWith(y.checks[i]) || y.checks[i].startsWith(check));
+}
+
+/** A spec's text without the review record, to tell a record-only commit from work. */
+const unrecorded = (text) => String(text ?? '').replace(/^(reviewed|rounds):.*\r?\n/gm, '');
 
 /**
  * `aep review <effort> [--whole]`: starts one review round and records it.
@@ -2004,17 +2018,22 @@ function review(root, args) {
   if (text === null) throw new Stop(`${effort} has no committed spec at ${specRel}`);
   const fields = frontmatterOf(text);
   const build = Number(fields.build ?? 1);
-  const last = typeof fields.reviewed === 'string' && /^[0-9a-f]{7,40}$/i.test(fields.reviewed)
-    && git(where.repo, ['merge-base', '--is-ancestor', fields.reviewed, head], { allowFail: true }) !== null ? fields.reviewed : null;
-  const then = last ? showAt(where.repo, last, specRel) : null;
+  const recorded = typeof fields.reviewed === 'string' && /^[0-9a-f]{7,40}$/i.test(fields.reviewed) ? fields.reviewed : null;
+  const last = recorded && git(where.repo, ['merge-base', '--is-ancestor', recorded, head], { allowFail: true }) !== null ? recorded : null;
+  // A rebase or squash leaves the reviewed head out of the branch's history;
+  // the commit that recorded it still holds the spec as it was, so the
+  // budget is counted from there and never resets.
+  const recordCommit = recorded && !last
+    ? (git(where.repo, ['log', '-1', '--format=%H', '-S', `reviewed: ${recorded}`, head, '--', specRel], { allowFail: true }) || null) : null;
+  const then = last ? showAt(where.repo, last, specRel) : recordCommit ? showAt(where.repo, recordCommit, specRel) : null;
   const thenBuild = then ? Number(frontmatterOf(then).build ?? 1) : null;
   let round;
-  if (!last) round = 1;
+  if (!then) round = 1;
   else if (build > thenBuild) {
     if (build > thenBuild + 1) {
       throw new Stop(`${effort} raised build: from ${thenBuild} to ${build} with no review between them. A spec change before a build's review starts joins that build, so rounds never stack: set build: ${thenBuild + 1}`, { reviewed: last, build, allowed: thenBuild + 1 });
     }
-    if (specCore(then) === specCore(text)) {
+    if (sameSpec(then, text)) {
       throw new Stop(`${effort} raised build: to ${build}, but its outcome, constraints, checks and out of scope read as they did at ${last.slice(0, 12)}, the head last reviewed. Only a change to the spec itself buys a fresh pair of rounds`, { reviewed: last, build });
     }
     round = 1;
@@ -2022,8 +2041,12 @@ function review(root, args) {
   if (round > REVIEW_ROUNDS) {
     throw new Stop(`${effort} spent its ${REVIEW_ROUNDS} review rounds in build ${build}. Fix what the last round found and land; or, where the spec itself changed, raise build: and review the change`, { rounds: round - 1, build });
   }
-  if (last && git(where.repo, ['rev-parse', last], { allowFail: true }) === head) {
-    throw new Stop(`nothing changed since ${last.slice(0, 12)}, the head last reviewed`, { reviewed: last });
+  // A round asked for whole reads the whole branch, changed since or not.
+  if (last && !args.flags.whole) {
+    const touched = (git(where.repo, ['diff', '--name-only', last, head], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+    if (touched.every((file) => file === specRel) && unrecorded(showAt(where.repo, last, specRel)) === unrecorded(text)) {
+      throw new Stop(`nothing changed since ${last.slice(0, 12)}, the head last reviewed, but the review record`, { reviewed: last });
+    }
   }
 
   // The range: the whole branch from its base, or the delta since the last round.
@@ -2040,6 +2063,19 @@ function review(root, args) {
     from = base ? git(where.repo, ['merge-base', base, head], { allowFail: true }) : null;
     if (!from) throw new Stop(`no merge base between ${effort} and its base, so the whole branch has no range`);
   } else from = last;
+  // The base merged in since the last round is not this change: the delta is
+  // read against the last reviewed head with that base merged into it.
+  let against = from;
+  let merged = null;
+  if (!whole) {
+    const merges = (git(where.repo, ['rev-list', '--first-parent', '--merges', `${last}..${head}`], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
+    merged = merges.length ? git(where.repo, ['rev-parse', `${merges[0]}^2`], { allowFail: true }) : null;
+    if (merged) {
+      const tree = (git(where.repo, ['merge-tree', '--write-tree', last, merged], { allowFail: true }) ?? '').split(/\r?\n/)[0];
+      if (/^[0-9a-f]{40,64}$/.test(tree ?? '')) against = tree;
+      else merged = null;
+    }
+  }
 
   const file = path.join(aepIn(tree, where), 'efforts', effort, 'spec.md');
   let next = setField(fs.readFileSync(file, 'utf8'), 'reviewed', head);
@@ -2047,13 +2083,14 @@ function review(root, args) {
   fs.writeFileSync(file, next, 'utf8');
   git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): review round ${round} of build ${build}`, '--', specRel]);
   const scope = whole ? 'whole' : 'delta';
-  const diff = whole ? `git diff ${from}...${head}` : `git diff ${from}..${head}`;
+  const diff = whole ? `git diff ${from}...${head}` : against !== from ? `git diff ${against} ${head}` : `git diff ${from}..${head}`;
   return {
     effort, build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
+    ...(against !== from ? { base_merged: merged } : {}),
     adversarial: round === REVIEW_ROUNDS,
     brief: whole
       ? `review the whole branch against the spec: ${diff}`
-      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}; the rest was reviewed, so judge it only where this change reaches it`,
+      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}${against !== from ? ` (the base merged in since, ${merged.slice(0, 12)}, is left out)` : ''}; the rest was reviewed, so judge it only where this change reaches it`,
     summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}`,
   };
 }

@@ -412,7 +412,10 @@ It refuses a third round in a build, and a raised `build:` whose outcome,
 constraints, checks and out of scope read as they did at the head last
 reviewed, and a `build:` raised by more than one with no review between: a
 spec change before a build's review starts joins that build, so rounds never
-stack. `aep land` refuses a spec that records more than two rounds, before
+stack. The delta leaves out the base merged in since the last round
+(it is read against that head with the base merged into it); a rebase that
+drops the reviewed head counts the budget from the commit that recorded it;
+and a round with only the record changed since is refused. `aep land` refuses a spec that records more than two rounds, before
 it closes anything. A pre-existing finding never grows a round: it goes to
 `# Needs you` or a follow-up, unless the profile asks to fix its shape now. The scope is frozen
 before review: orders that arrive during build are folded into the spec and

@@ -32,7 +32,8 @@ as a Claude artifact.
   delta since the head last reviewed. It refuses a third round in a build, and
   a raised `build:` whose outcome, constraints, checks and out of scope did
   not change, and a `build:` raised twice with no review between, so rounds
-  never stack. `aep land` refuses a spec that records a third round, and `aep
+  never stack. The delta leaves out the base merged in since, and a rebase
+  never resets the count. `aep land` refuses a spec that records a third round, and `aep
   check` validates both fields. A pre-existing finding goes to Needs you or a
   follow-up instead of growing a round.
 - **A known pattern for pull request and issue bodies.** Sections come in a
