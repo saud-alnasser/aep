@@ -2499,8 +2499,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
     return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
   }
   if (command === 'usage') return usage(rest);
+  if (command === 'board') return boardCommand(rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   try {
     const args = parseArgs(rest);
@@ -2515,6 +2516,18 @@ export async function run(argv, { cwdRoot = null } = {}) {
     }
     throw error;
   }
+}
+
+/**
+ * `board` is `board.mjs`'s, imported only when asked for, like `usage`. Its
+ * `run(root, args)` returns `{ code, output }`.
+ */
+async function boardCommand(argv, cwdRoot) {
+  const args = parseArgs(argv);
+  const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
+  if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
+  const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'board.mjs')).href);
+  return build(root, args);
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -2533,6 +2546,8 @@ const USAGE = [
   '                                                        merged under a grant, tidied: one step per run',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
+  '  board [--out <dir>]                                   write the progress board, a page: the map,',
+  '                                                        milestones, efforts in flight, merges, what waits',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

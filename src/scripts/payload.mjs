@@ -29,6 +29,8 @@ export const PAYLOAD_SCRIPTS = [
   'aep.mjs',
   'disk.mjs',
   'usage.mjs',
+  'board.mjs',
+  'manual.mjs',
 ];
 
 /**

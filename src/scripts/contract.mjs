@@ -47,7 +47,7 @@ export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'v
  */
 export const PER_CLONE_DIRS = ['scratch', 'worktrees'];
 export const PROTOCOL_ROOT_FILES = ['protocol.md'];
-export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md'];
+export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'manual.md', 'board.mjs'];
 
 // generated:protocol-files. Run `node src/scripts/manifest.mjs`
 export const PROTOCOL_FILES = [
