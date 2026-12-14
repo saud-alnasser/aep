@@ -107,8 +107,10 @@ The board
 - [ ] The vision loop rebuilds and republishes the board after every merge.
 
 Seeing the real app
-- [ ] When a vision starts, its map proposes an early iteration-kit effort, from
-  templates by kind of project: game (state edit, time jump and rewind, live
+- [ ] The iteration kit is the project's, one that grows: a vision on a project
+  without one proposes an early effort that starts it, and efforts that build
+  a new system add the tools it needs, never a new kit per vision. Templates by
+  kind of project: game (state edit, time jump and rewind, live
   tuning, inspector, AI and log viewer), web (seed data, state switcher), CLI
   (fixtures, replay).
 - [ ] A project-local drive-the-app page (`skills/effort/drive.md`, from a
@@ -123,8 +125,10 @@ Seeing the real app
 The product and the words
 - [ ] An optional product page (`.aep/product.md`, from a template) is the
   product's own vision for its whole life, above the milestone visions, which
-  link it: what it is, who it is for, its north star and core rules, or a link
-  to the project's own design. Agents read it when it exists; nothing breaks or
+  link it: what it is, who it is for, its north star, core rules, and look and
+  feel (one codified style, or a link to the design system, read before any
+  visual or UI work and held to in review), or a link to the project's own
+  design. Agents read it when it exists; nothing breaks or
   warns without it.
 - [ ] Install, and the upgrade to 5.4, draft `.aep/product.md` from the README,
   visions and any design document (linking a design document, never copying
@@ -159,12 +163,14 @@ Ways of working
 - [ ] Build the lever: bulk or repeated work gets its script or codemod first.
 - [ ] Reports are short and straight to the point, and a status, plan,
   comparison or catch-up leads with one small visual in the chat itself where
-  the runtime can render one (no separate site or link), plain text elsewhere;
+  the runtime can render one, its key points still said in words beside it (no separate site or link), plain text elsewhere;
   the runtime-specific part is outside the protocol.
 - [ ] The vision skill and templates carry what worldline adopted: product
   calls under `product: vision`; creative freedom and one proposed extra shown
-  in a demo; each costly step once with two review rounds kept; restart and
-  usage-limit recovery.
+  in a demo; each costly step once with two review rounds kept; a heartbeat, every
+  30 minutes or as the vision's `heartbeat:` says, on which the vision checks
+  every thread, relays what landed, and nudges any stopped by a restart or a
+  usage limit, armed per runtime as its page says.
 
 Release
 - [ ] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
@@ -182,7 +188,7 @@ Release
 - OpenCode's agent wrappers carry no level: OpenCode routes an unknown agent key silently into provider options, and no option name was verified, so the levels page's "none" row applies there.
 - T3 Code sets a thread's level with `modelSelection.options.effort`, verified with `orchestrator_capabilities` (Claude models offer low to max); Codex with `model_reasoning_effort` from its config reference, `-c` override inferred from the generic flag.
 - Widened on 2026-12-14, through the vision thread: the human first moved `aep board` out to an effort of its own, then reversed that and widened this effort to carry everything, the board included, with pstack's ideas woven into AEP's own workflow so they happen automatically. Their words: "make everything the aep 75 effort ... pstack not hard copy, incorporated into aep workflow, i want it to be automated; for example the reframe, i want to learn as i go the expert words." The Outcome and Checks were rewritten for it; the narrower `board:` command hook built first was replaced by a generic board with a project hook.
-- "Restarts its heartbeat" became one long fallback wake, at least 30 minutes apart and only to reconcile, replacing 5.2's "no heartbeat"; polling stays forbidden. A restart or a usage limit loses wakes, and without one the vision waits on the human.
+- Recovery is a heartbeat, as the human reframed it on 2026-12-14 through the vision thread: a mechanical timer, every 30 minutes unless the vision's `heartbeat:` says otherwise (at least `10m`, or `off`), on which the vision thread checks every thread under it, notes each one's state, relays what landed, and nudges any that stopped after a restart or usage limit; waking is one thing a beat can do, not its purpose. It replaces both 5.2's "no heartbeat" and this effort's earlier "one long fallback wake". The setting lives in the vision file, beside its other grants, and `aep check` validates it; the runtime pages say how to arm it (T3 Code's interval `schedule_task`, Claude Code's `/loop`). Polling a thread between beats stays forbidden.
 - Review keeps two rounds: the second runs whenever the first changed anything, not only after a non-trivial fix, as the human asked; a fix can break what the first reviewer passed.
 - `product: vision` is a vision field the guard does not read: it grants decisions, not an irreversible act. Calls are recorded in the effort's `# Decisions`, as worldline did.
 - Sharpening is an effort page loaded at spec drafting, so it runs on every effort at the cost of four questions; reframe is its own skill, which the vision runs once per new vision (below). Both are adapted, not copied, and credit pstack (MIT, Lauren Tan); the suite pins the credit.
@@ -198,9 +204,10 @@ Release
 - `aep board` writes to `.aep/scratch/board/` (per clone, never committed) or `--out`, and its page loads nothing from the network; "Waiting on you" comes first because it is the part that needs action. Publishing is the vision thread's, wherever the human asked, since the place differs per project.
 - Fixed two pre-existing defects found while building the board: a `# Needs you` bullet wrapped over two lines lost its second line in `aep status` and the board; `board.mjs`'s copy of the base resolution was replaced by exporting `knownBase` from `aep.mjs`.
 - Review round 1 over the widened branch (3 Important, 7 Nit), all fixed: the board's project hook runs in a child process with a hard timeout, so a hook that never settles, holds handles open or exits cannot hang or kill the build; `verified:` on the drive page is a fingerprint of the covered files, not a commit, since landing squash-merges and deletes the branch whose head a commit would name; a spec above the cap waits on the human and is never launched lower, while the fixed levels (reviewer, scout, vision thread) are lowered to the cap; the board's links are allow-listed, `aep board` stops cleanly on a bad flag, and its page shows `~/.aep/profile.md`, not a home path; reframe for a new vision starts from the interview and, when the human said not to ask, rides in the report; text trimmed for word budgets in `t3code.md` and `vision.md` was restored; the changelog lists every visible fix; and the tests now cover hook hangs, empty repositories, link filtering, squash merges, the no-paths drive page and `status --repos`.
-- Added on 2026-12-14, through the vision thread: reports are short and lead with a small visual rendered in the chat where the runtime can, never a separate site. Their words: "i like short responses and feedback text from ai to the point straight to it." The rule is in the write skill, the runtime table (T3 Code's `html_preview` then `html_render`) beside it, and nothing runtime-specific in the protocol.
+- Added on 2026-12-14, through the vision thread: reports are short and lead with a small visual rendered in the chat where the runtime can, never a separate site. Their words: "i like short responses and feedback text from ai to the point straight to it." The rule is in the write skill, the runtime table (T3 Code's `html_preview` then `html_render`) beside it, and nothing runtime-specific in the protocol. Refined the same day: short is not cryptic, and a visual never replaces the text; its key points are said in words beside it. Their words: "not to short alongside visualisation needs to be text".
 - Review round 2, adversarial (1 Important, 6 Nit), all fixed: `aep open` refuses a spec above the cap in force, so the rule is a script rather than prose, and the session hook says an effort above its cap waits; a drive page whose `paths:` cover the page itself leaves itself out of the fingerprint, so setting `verified:` settles; the drive warning no longer claims every covered file changed, and a listing too large to read warns instead of going quiet; a board hook that prints over 64 MB is reported as that, not as a timeout, and the hook comment no longer overpromises about child processes; the chat shows a summary of the board, never the page. The round confirmed the hook's isolation, the fingerprint across CRLF, LFS, sparse checkouts and submodules, and `needsYou()` against all 272 specs in the workspace (no differences).
 - Added on 2026-12-14, through the vision thread: `.aep/product.md` ships in 5.4, drafted at install and at the upgrade for the human to confirm, from the README, visions and any design document, a design document linked and never copied; never written silently. The script cannot judge what a product is, so `install.mjs` prints the reminder while there is none and the install skill and the manage skill's upgrade do the drafting.
+- Added on 2026-12-14, through the vision thread: `product.md` gets `# Look and feel`, the product's one style or a link to its design system, read by the UI page before visual work and held to by the reviewer's standards; no new mechanism. The iteration kit is the project's, one that grows: a vision proposes starting it only where the project has none, and otherwise efforts add the tools their systems need; the drive page is likewise one per project.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 
 # Needs you

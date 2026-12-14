@@ -32,6 +32,7 @@ import {
   EFFORT_LEVELS,
   EFFORT_CAPS,
   PRODUCT_MODES,
+  heartbeatMinutes,
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
@@ -167,6 +168,9 @@ function checkArtifact(root, file, out) {
   }
   if (isVision && fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) {
     out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+  }
+  if (isVision && fields.heartbeat !== undefined && heartbeatMinutes(fields.heartbeat) === null) {
+    out.fail(rel, `heartbeat is "${fields.heartbeat}": a number of minutes or hours, at least 10m (30m, 1h), or off`);
   }
   if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
     out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);

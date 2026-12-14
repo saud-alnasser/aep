@@ -49,8 +49,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   merges over the last 30 days, and what waits on the human. A repository adds
   its own sections with an optional `.aep/board.mjs`. The vision rebuilds it
   after every merge.
-- **The iteration kit.** A new vision proposes an early effort that builds
-  dev-only tools to see a change in seconds (a game's state editor, time jump,
+- **The iteration kit**, one per project, which grows. A vision on a project
+  without one proposes an early effort that starts it, and later efforts add
+  the tools their own systems need, rather than a new kit per vision: dev-only
+  tools to see a change in seconds (a game's state editor, time jump,
   live tuning, inspector and AI viewer; a web app's seed data and state
   switcher; a CLI's fixtures and replay), from the vision skill's new
   `iteration` page.
@@ -61,16 +63,20 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   pstack's `create-verification-skill` and `maintain-verification-skill`.
 - **The product page.** An optional `.aep/product.md`, from the new `product`
   template, is the product's own vision for its whole life, above the
-  milestone visions, which link it. Agents read it when it exists; nothing
+  milestone visions, which link it. Its `# Look and feel` is the product's one
+  style, or a link to its design system: agents read it before visual or UI
+  work, and review holds new UI to it. Agents read it when it exists; nothing
   needs it.
 - **New words.** Sharpening names the one to three expert terms a task turns
   on, with confirmed sources; the lasting ones go into a context's vocabulary;
   a report introduces each on a `New word:` line, so the human learns the
   field's words as the work goes.
 - **Short reports with a visual in the chat.** Reports to the human are short
-  and straight to the point, and a status, plan, comparison or catch-up leads
-  with one small visual rendered in the chat itself where the runtime can (T3
-  Code's `html_render`), never a separate site or a link; plain text elsewhere.
+  and straight to the point, without losing meaning. A status, plan,
+  comparison or catch-up leads with one small visual rendered in the chat
+  itself where the runtime can (T3 Code's `html_render`), never a separate site
+  or a link, and its key points are always said in words beside it; plain text
+  elsewhere.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
   number and attack the premise; an adversarial second review round (after
@@ -82,9 +88,7 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 - **What a running vision learned**, in the vision skill's new `running` page:
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing
-  more, under `# Proposed`, shown in a demo; each costly step runs once; after
-  a host restart or a usage limit the vision wakes its stopped threads and
-  re-arms one long fallback wake.
+  more, under `# Proposed`, shown in a demo; and each costly step runs once.
 
 ### Changed
 
@@ -95,8 +99,12 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   tries to break them.
 - **Costly steps run once**, where they tell most: targeted tests between
   fixes, the full suite on the final head.
-- **A vision may keep one long fallback wake**, at least 30 minutes apart and
-  only to reconcile. It still never polls.
+- **A vision keeps a heartbeat**: a timer, every 30 minutes or as the vision's
+  new `heartbeat:` says (at least `10m`, or `off`), on which the vision thread
+  checks every thread under it, notes each one's state, relays what landed,
+  and nudges any that stopped after a host restart or a usage limit. The
+  T3 Code and Claude Code pages say how to arm it; `aep status` shows it and
+  `aep check` rejects a bad value. It still never polls between beats.
 
 ### Fixed
 

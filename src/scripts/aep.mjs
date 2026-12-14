@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
+import { DEFAULT_HEARTBEAT, effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -2150,6 +2150,7 @@ function visionsOf(aepDir) {
       file: path.join(dir, name),
       cap: artifact.fields['effort-cap'],
       product: artifact.fields.product ?? 'human',
+      heartbeat: artifact.fields.heartbeat ?? DEFAULT_HEARTBEAT,
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -2328,7 +2329,8 @@ function renderBoard(boards) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls})`);
+      const beat = vision.heartbeat === 'off' ? ', no heartbeat' : `, heartbeat every ${vision.heartbeat ?? DEFAULT_HEARTBEAT}`;
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${beat})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);

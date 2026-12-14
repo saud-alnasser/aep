@@ -26,7 +26,7 @@ reread the spec first, then the diff, as if someone else wrote it.
 
 The reviewer judges correctness first (does it do what was asked, and does it
 work) and standards second (does it follow this repository's rules and the
-grain of its code). It reports every finding it believes, each with a severity:
+grain of its code, and does new UI keep the product's look and feel). It reports every finding it believes, each with a severity:
 
 | Severity | Means |
 | --- | --- |

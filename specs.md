@@ -241,9 +241,8 @@ effort's commander: the effort, launched or taken over, sends it what it needs
 mid-run and carries on; the vision answers from the human's grants in the
 vision file, or asks the human once and records the answer there. Under a grant
 the effort reports once `aep land` has closed it and again once it merged. The
-vision session waits without polling, keeping at most one long fallback wake
-(at least 30 minutes apart, only to reconcile): it ends its turn and a
-message wakes it, it begins every turn by reconciling from `aep status`, the
+vision session waits without polling and keeps a heartbeat (below): it ends its
+turn and a message or a beat wakes it, it begins every turn by reconciling from `aep status`, the
 forge and the threads rather than from the message that woke it, and
 `/aep:vision <slug>` picks it up if a thread dies before reporting. Each
 effort owns its pull request: under T3 Code, which links a pull request to the
@@ -263,18 +262,26 @@ vision thread the product calls inside the vision (what an effort shows, says
 or lets a user do, within its vision and done-checks): it decides them as the
 human would, the effort records each with its reason under `# Decisions`, and
 the next report lists them so the human can reverse any; scope beyond the
-vision and its done-checks stays the human's. After a host restart or a usage limit the
-vision reconciles, sends every effort thread that stopped without reporting a
-message to carry on, launches what became ready, and re-arms its fallback wake;
-a usage limit also gets one wake scheduled for its reset where the runtime can.
+vision and its done-checks stays the human's. While efforts run, the vision
+thread keeps a heartbeat: a timer, every 30 minutes or as the vision's
+`heartbeat:` says (at least `10m`, or `off`; `aep check` rejects anything
+else, and `aep status` shows it), on which it checks every thread under the
+vision. Each beat notes every thread's state, relays what landed (reports,
+updates after a merge, the board, newly ready efforts), and nudges any thread
+that stopped without reporting after a host restart or a usage limit. Waking
+is one thing a beat can do, not its purpose. Each runtime page says how to arm
+it (T3 Code's `schedule_task` at an interval, Claude Code's `/loop`); a
+restart can stop it, so the first turn after one re-arms it.
 Every effort has creative freedom inside its outcome and may propose one thing
 more under `# Proposed`, built so it can be dropped and shown in a demo. Each
 costly step runs once, where it tells most: targeted tests between fixes, one
 full gate on the final head.
 
 A new vision runs `/aep:reframe` once, in its interview and before the map
-(11.10), and links `product.md` where it exists (11.12). Unless the
-project has an iteration kit, the map proposes one as an early effort (11.11).
+(11.10), and links `product.md` where it exists (11.12). The iteration kit
+is the project's, one that grows: where there is none, the map proposes an
+early effort that starts it, and otherwise efforts that build a new system add
+the tools it needs (11.11).
 After every merge the vision thread runs `aep board` (13) and republishes the
 page wherever the human asked to see it. When the human comes back, or asks
 where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
@@ -353,7 +360,7 @@ human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
 check` rejects any other value), optional `vision:` and `builds-on:`. A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
 that names it, and may carry `product:` (`human`, the default, or `vision`) and
-`effort-cap:` (11.9). An optional `# Proposed` section holds the one extra the
+`effort-cap:` (11.9), and `heartbeat:` (11.1). An optional `# Proposed` section holds the one extra the
 owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
@@ -385,7 +392,8 @@ most.
 ### 11.6 UI
 
 UI requirements state the user, the job, the feel and the constraints, never
-pixel sizes or layouts. The agent commits to one direction (or offers two or
+pixel sizes or layouts. New UI extends the look and feel of `product.md` where
+there is one (11.12), and review holds it to that. The agent commits to one direction (or offers two or
 three only when the human asked to choose), checks every touched state in the
 running app with screenshots, and never pins layout numbers in tests. Feedback
 on a build stays in its effort unless the human states it as a standing
@@ -407,7 +415,8 @@ first, one word per meaning, short and straight to the point. Structure is
 drawn: a fenced sketch, a table, or a rendered page for anything larger. A
 report of status, a plan, a comparison or a catch-up leads with one small
 visual shown in the chat itself where the runtime can (T3 Code's
-`html_render`), with brief text beside it, never a separate site or link; plain
+`html_render`), with text beside it that says the key points in words (a
+visual never replaces the text), never a separate site or link; plain
 text elsewhere. Which runtime shows what is in the write skill, not the
 protocol. A choice is explained, illustrated where
 the options differ in shape, and recommended. Text read outside `.aep/` never
@@ -469,11 +478,14 @@ files when it was last driven: the first 12 hex characters of sha256 over
 `git -c core.quotePath=true ls-files -s` for them, which a squash merge leaves
 unchanged. `aep check` warns when the fingerprint differs, printing the value
 to set, and the effort that changed them drives the features again and sets it
-(after pstack's `maintain-verification-skill`). The vision proposes an iteration kit as an
-early effort (the vision skill's `iteration` page): dev-only tools that show a
+(after pstack's `maintain-verification-skill`). The project has one iteration kit, which grows,
+and one drive page (the vision skill's `iteration` page): a vision with none
+proposes an early effort that starts it, and an effort that builds a new
+system adds the tools it needs. The kit is dev-only tools that show a
 change in seconds, by kind of project (a game's state editor, time jump and
 rewind, live tuning, inspector, AI and log viewer; a web app's seed data and
-state switcher; a CLI's fixtures and replay), and the drive page. Measured
+state switcher; a CLI's fixtures and replay), and the drive page drives the app
+through it. Measured
 checks explain the number (what limits it, what else it could have measured,
 the spread over repeats), and after two failed fixes the effort attacks the
 premise the fixes shared before a third; both are on the effort skill's
@@ -483,7 +495,9 @@ premise the fixes shared before a third; both are on the effort skill's
 
 `.aep/product.md`, written from the `product` template, is optional: the
 product's own vision for its whole life (what it is, who it is for, its north
-star and core rules), above the milestone visions, which link it. Agents read
+star, core rules, and look and feel: one codified style, or a link to the
+design system, which agents read before visual or UI work and review holds new
+UI to), above the milestone visions, which link it. Agents read
 it when it exists, and nothing checks for it or warns without it; a project
 with its own design document makes it a paragraph and a link. Install and the
 upgrade to 5.4 print a reminder while there is none, and the agent drafts it
@@ -669,7 +683,7 @@ returns another shape, or takes over 20 seconds is reported on the page, and
 the board is still written. The vision thread runs it after every merge.
 
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
-`effort-cap:` and `product:` values, ownership, index freshness, reference
+`effort-cap:`, `product:` and `heartbeat:` values, ownership, index freshness, reference
 version drift, links into retired paths (warnings), a drive page
 (`skills/effort/drive.md`) never verified, whose covered files no longer match
 its `verified:` fingerprint, or whose `paths:` match nothing (warnings, each

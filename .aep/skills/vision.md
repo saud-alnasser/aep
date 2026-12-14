@@ -48,9 +48,9 @@ Cut the vision into efforts, each one pull request that a reviewer can hold in
 their head and that leaves the product working. Prefer fewer, coherent efforts
 to many thin ones; never split one design across efforts. Efforts that change
 the same files are not parallel: chain them, or make them one. Write the map,
-with each effort's dependencies, into the vision's `# Efforts` table. Unless
-the project has one, propose the iteration kit as an early effort
-(`[[skills/vision/iteration]]`).
+with each effort's dependencies, into the vision's `# Efforts` table. Where
+the project has no iteration kit, propose an early effort that starts it; else
+efforts grow it (`[[skills/vision/iteration]]`).
 
 Where `tracker:` is on and the human allowed it in the interview, project the
 vision as one parent issue with a sub-issue per effort, per
@@ -83,10 +83,9 @@ way to start threads, run them yourself in dependency order, each through
 
 ## 5. Collect
 
-End your turn and let each report wake you; never poll, and keep at most one
-long fallback wake. `[[skills/vision/running]]` covers thread levels, product
-calls, the board, catching the human up, new direction, and recovery after a
-restart or a usage limit.
+End your turn and let each report wake you; never poll. A heartbeat checks
+every thread on a timer. `[[skills/vision/running]]` covers it, thread levels,
+product calls, the board, catching the human up, and new direction.
 Begin every turn by reconciling from the state (`aep status`, the forge, the
 threads), whatever woke you, so a lost wake costs nothing. If a thread dies
 before it reports, `/aep:vision <slug>` picks the vision up from its state.

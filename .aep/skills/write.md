@@ -41,7 +41,8 @@ awkward part plainly, use *I* or *we* where it fits.
 Reports, questions, pull request and issue bodies, and commit messages are read
 in the middle of other work, often in a second language. Keep them short and
 straight to the point: the answer first, then only what the reader needs to act;
-no preamble, no restating the question, no padding. They take the core of
+no preamble, no restating the question, no padding. Short is not cryptic:
+keep every point the reader needs, in whole sentences. They take the core of
 Simplified Technical English (ASD-STE100), without its word list:
 
 - one topic per sentence, about 20 words at most;
@@ -71,7 +72,8 @@ anything larger.
 
 A report of status, a plan, a comparison or a catch-up leads with one small
 visual shown in the chat itself, where the runtime can render one there, with
-brief text beside it: never a separate site, a file, or a link to open. Keep it
+text beside it that says the key points in words, since a visual never
+replaces the text: never a separate site, a file, or a link to open. Keep it
 to what fits at a glance. Where the runtime cannot render in the chat, plain
 text and a fenced sketch carry it.
 

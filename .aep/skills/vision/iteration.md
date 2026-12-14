@@ -1,14 +1,17 @@
 ---
-use-when: "mapping a new vision's efforts, to propose the early effort that lets agents change the app and see the result in seconds"
+use-when: "mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds"
 ---
 
 # The iteration kit: see the change in seconds
 
 Agents build better when a change shows up in the running app in seconds,
-not after a full playthrough or a manual setup. So when you map a new vision,
-propose one early effort that builds the kit, before the efforts that need it,
-unless the project already has one. It is a proposal in the map like any
-other: the human may drop it.
+not after a full playthrough or a manual setup. The kit belongs to the project,
+not to a vision: there is one, and it grows. When you map a vision and the
+project has none, propose one early effort that starts it, before the efforts
+that need it; it is a proposal in the map like any other, and the human may
+drop it. When the project has one, start no new kit: each effort that builds
+a new system adds the tools that system needs to the kit, as part of its own
+work.
 
 ## What goes in it, by kind of project
 
@@ -28,7 +31,8 @@ users.
 
 ## The drive page
 
-The same effort writes the project's drive page from
+The effort that starts the kit writes the project's drive page, one for the
+whole project, from
 `[[templates/drive.template]]`: how an agent launches the app, checks it is
 healthy, drives each feature, and captures evidence, using the kit. It runs the
 page end to end once before landing. Every later effort verifies through it

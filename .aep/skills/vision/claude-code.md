@@ -33,7 +33,9 @@ lives in the draft spec and the vision file. Pass `--effort <level>`, the
 spec's `effort:`; a spec above the cap waits on the human instead. Check
 `claude --help` on this machine for the flags that set the permission mode and
 output format, and pass the human's current mode, never a broader one. When a
-usage limit or a restart stops the sessions, follow `[[skills/vision/running]]`. Write
+usage limit or a restart stops the sessions, the heartbeat
+(`[[skills/vision/running]]`) carries them on: arm it in the vision session
+with `/loop <heartbeat> /aep:vision <slug>: heartbeat`. Write
 the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
 surface, because the tidy after a merge removes the surface.
 

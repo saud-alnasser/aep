@@ -11,8 +11,10 @@ safe template.
 
 ## Start from the outcome
 
-Read the vision's direction and taste, the product documents, any references
-the human named, and the existing design system or components. Know who uses
+Read the `# Look and feel` of `.aep/product.md` where there is one: the
+product's one style, which your work extends rather than replaces. Then the
+vision's direction and taste, the product documents, any references the human
+named, and the existing design system or components. Know who uses
 this screen, what they came to do, and what they must never miss.
 
 UI requirements in a spec state the user, the job, the feel and the

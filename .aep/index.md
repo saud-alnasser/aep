@@ -34,7 +34,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
-  - [[skills/vision/iteration]]: mapping a new vision's efforts, to propose the early effort that lets agents change the app and see the result in seconds
+  - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results

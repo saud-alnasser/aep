@@ -26,7 +26,13 @@ The one outcome every milestone moves toward, and how you would see it.
 
 # Core rules
 The few truths every change keeps, one line each, with why.
+
+# Look and feel
+The one style of the whole product: palette, type, spacing, motion, art
+direction, tone of voice. Or: the design system is
+[docs/design-system.md](../docs/design-system.md).
 ```
 
-It guides and does not restrict: no layouts, no steps, no plan. The plan is in
+Agents read `# Look and feel` before any visual or UI work, and review holds
+new UI to it. It guides and does not restrict: no layouts, no steps, no plan. The plan is in
 the visions; the words of the problem are in `contexts/`.

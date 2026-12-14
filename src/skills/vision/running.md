@@ -12,9 +12,8 @@ says. Levels, the cap and how each tool sets them are
 `[[skills/effort/levels]]`. A spec above the cap in force is not launched
 (`aep open` refuses it), and an effort that asks mid-run to go above
 the cap waits too: both are the human's to answer, so ask once, here, to raise
-the cap or lower the spec. A raise they
-give goes to the profile, since a vision can only lower the cap; where this
-vision's own `effort-cap:` is what binds, they may lift or drop it instead.
+the cap or lower the spec. A raise they give is written where the binding cap
+lives (`[[skills/effort/levels]]`).
 
 ## Product calls
 
@@ -35,14 +34,12 @@ Every effort owns its design and may propose one thing more than its brief,
 shown in a demo, which the human keeps or drops. Each costly step runs once, at
 the point it is most effective: targeted tests between fixes, one full gate on
 the final head, one rebless or export just before landing. Review keeps both
-rounds. Hold the efforts to this, and do the same yourself.
+rounds.
 
 ## The board
 
 After every merge, run `node .aep/scripts/aep.mjs board` from the main
-checkout. It writes one self-contained page: each active vision's map and
-milestones, the efforts in flight with their checks, merges over time, and what
-waits on the human. Republish it wherever the human asked to see it (an
+checkout. It writes one self-contained progress page. Republish it wherever the human asked to see it (an
 artifact, a shared page, `--out` into a site); in the chat, show a small summary
 of it (`[[skills/write]]`), never the page itself. A project that wants more on it
 (screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
@@ -65,20 +62,23 @@ New direction from the human goes into the vision file and the map, and to the
 affected threads. Feedback on one effort's build goes to its thread, unless the
 human states it as a standing principle, which goes to the profile.
 
-## After a restart or a usage limit
+## The heartbeat
 
-A host restart, or a usage limit, stops threads mid-run, and their reports and
-your wakes are lost. On your first turn after one:
+While efforts run, the vision keeps a heartbeat: a timer on which you check
+every thread under the vision. It beats every 30 minutes, or as the vision
+file's `heartbeat:` says (`15m`, `1h`, at least `10m`; `off` for none), and
+`aep status` shows it. Arm it when the first effort launches, the way your
+runtime's page says, and stop it when none runs. On each beat:
 
-1. Reconcile from the state, as every turn: `aep status`, the pull requests,
-   each effort thread's status.
-2. Wake every effort thread that stopped without reporting: send it "carry on",
-   ending with the report-back paragraph again.
-3. Launch the efforts that became ready meanwhile, and tidy what merged.
-4. Re-arm your fallback wake, if you keep one.
+1. Note each thread's state (working, waiting on you, reported, stopped), from
+   `aep status`, the pull requests and the runtime's thread list.
+2. Relay what landed: read new reports, bring the efforts a merge touches up to
+   date, rebuild the board, launch what became ready.
+3. Nudge every thread that stopped without reporting, after a host restart or
+   a usage limit: send it "carry on", ending with the report-back paragraph
+   again.
 
-Never poll. Where the runtime offers a scheduled wake, you may keep one long
-fallback wake, at least 30 minutes apart, that only reconciles while efforts
-run; a restart drops it. When a usage limit stops the work, schedule one wake
-for when the limit resets, where the runtime can, so the vision resumes without
-the human.
+Then end the turn. Waking a thread is one thing a beat can do, not its
+purpose: the beat is how the vision keeps watch. Between beats, never poll. A
+restart can stop the timer: re-arm it on your first turn after one. When a
+usage limit stops the work, the first beat after the reset carries it on.

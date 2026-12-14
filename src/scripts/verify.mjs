@@ -583,8 +583,8 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll, and keep at most one\s+long fallback wake/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
-    'vision.md: no pull request of an effort, no polling and one long fallback wake at most, drafts never copy the grants');
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
+    'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
   ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
@@ -2353,10 +2353,11 @@ section('effort', async () => {
     ok(result.code === 1 && new RegExp(`effort is "${bad}"`).test(result.stdout), `check rejects effort: ${bad} on a spec`, result.stdout);
   }
   spec('medium');
-  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\n---\n\n# Vision\n\nShip.\n');
+  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\nheartbeat: 5m\n---\n\n# Vision\n\nShip.\n');
   reindex();
   const visionCheck = check();
-  ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap and product', visionCheck.stdout);
+  ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
+  for (const [beat, minutes] of [['30m', 30], ['1h', 60], ['off', 0], ['soon', null], ['9m', null], ['', null]]) eq(contract.heartbeatMinutes(beat), minutes, `heartbeat: ${beat || '(empty)'} reads as ${minutes}`);
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
   reindex();
   ok(check().code === 0, 'check accepts a vision\'s effort-cap: medium and product: vision', check().stdout);
@@ -2402,6 +2403,7 @@ section('effort', async () => {
   const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
   ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /effort-cap:/.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
   ok(/easy-thing.*effort medium/.test(status.stdout), 'aep status shows an effort\'s level', status.stdout);
+  ok(/vision crunch[^\n]*heartbeat every 30m\)/.test(status.stdout), 'aep status shows a vision\'s heartbeat, 30 minutes by default', status.stdout);
   ok(/hard-thing: effort: high is above the cap, medium \(vision crunch\)/.test(status.stdout), 'an effort above its vision\'s cap waits on the human', status.stdout);
   ok(!/easy-thing: effort/.test(status.stdout), 'an effort within the cap does not wait', status.stdout);
   const board = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
@@ -2483,7 +2485,8 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## After a restart or a usage limit/.test(running), 'the running page carries product calls, the extra, costly steps and recovery');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking a thread is one thing a beat can do, not its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
+  ok(/schedule: \{ type: "interval", everyMs: <heartbeat in ms> \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each runtime page says how to arm the heartbeat');
   ok(/modelSelection:\s+\{ instanceId, model, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
@@ -2522,6 +2525,8 @@ section('woven', () => {
   for (const part of ['## Launch', '## Doctor', '## Drive', '## Evidence', '## Cleanup', '## Features', 'paths:', 'verified:']) ok(drive.includes(part), `the drive template carries ${part}`);
   const product = src('templates/product.template.md');
   ok(/optional/.test(product) && /# North star/.test(product) && /# Core rules/.test(product) && /Visions link it/.test(product), 'the product template is the optional page above the visions');
+  ok(/# Look and feel/.test(product) && /`# Look and feel` of `\.aep\/product\.md`/.test(src('skills/effort/ui.md')) && /`# Look and feel` of `\.aep\/product\.md`/.test(src('agents/reviewer.md')), 'the product\'s look and feel is read before UI work and held to in review');
+  ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
   ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Link a design document rather than copying from it/.test(src('skills/install.md')) && /only on their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
   ok(/5\.4's `\.aep\/product\.md`, is\s+drafted, shown, and written only on their yes/.test(src('skills/manage.md')), 'the upgrade drafts it the same way');
@@ -2536,7 +2541,7 @@ section('woven', () => {
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## New words/.test(write) && /`New word: <term>/.test(write), 'reports introduce new words');
-  ok(/short and\s+straight to the point/.test(write) && /one small\s+visual shown in the chat itself/.test(write) && /never a separate site/.test(write) && /`html_render`/.test(write), 'reports are short and lead with an inline visual where the runtime renders one');
+  ok(/Short is not cryptic/.test(write) && /a visual never\s+replaces the text/.test(write) && /short and\s+straight to the point/.test(write) && /one small\s+visual shown in the chat itself/.test(write) && /never a separate site/.test(write) && /`html_render`/.test(write), 'reports are short and lead with an inline visual where the runtime renders one');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(/## The field's words/.test(src('skills/effort/domain.md')) && /`## Vocabulary`/.test(src('skills/effort/domain.md')), 'expert words go into a context\'s vocabulary');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');

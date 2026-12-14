@@ -22,8 +22,9 @@ fastest way to know whether something works.
    work: edge cases, error paths, concurrency, data, security? Would a user hit a
    defect?
 2. **Standards second.** Does it follow this repository's rules
-   (`.aep/rules/`), its contexts, and the grain of the surrounding code? Skip
-   what a linter, formatter or type checker enforces.
+   (`.aep/rules/`), its contexts, and the grain of the surrounding code? New
+   UI keeps the `# Look and feel` of `.aep/product.md`, where there is one.
+   Skip what a linter, formatter or type checker enforces.
 
 Report every finding you believe is real, including ones you are unsure of;
 the author filters. Do not invent findings to have something to say.

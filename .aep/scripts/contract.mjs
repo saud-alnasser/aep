@@ -374,6 +374,19 @@ export const MERGE_MODES = ['human', 'auto'];
 export const VISION_STATUSES = ['active', 'done'];
 /** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
 export const PRODUCT_MODES = ['human', 'vision'];
+/**
+ * A vision's heartbeat: how often the vision thread checks every thread under
+ * it, `<minutes>m` or `<hours>h`, at least 10 minutes, or `off`. 30 minutes
+ * where unset.
+ */
+export const DEFAULT_HEARTBEAT = '30m';
+export function heartbeatMinutes(value) {
+  if (value === 'off') return 0;
+  const match = /^(\d+)(m|h)$/.exec(String(value ?? ''));
+  if (!match) return null;
+  const minutes = Number(match[1]) * (match[2] === 'h' ? 60 : 1);
+  return minutes >= 10 ? minutes : null;
+}
 
 /**
  * Reasoning effort. A spec says how hard its work is on AEP's own three-step
