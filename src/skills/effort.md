@@ -93,8 +93,8 @@ measured effort's `measure:` (`legality 72% -> 95%`).
 
 ## 5. Review
 
-Once every check you can run is ticked, run `[[skills/review]]`: one fresh
-reviewer over the whole branch against the spec. Validate each finding yourself;
+With the whole scope built and every check you can run ticked, run
+`[[skills/review]]`: one fresh reviewer over the whole branch against the spec. Validate each finding yourself;
 fix the real ones, decline the wrong ones with a reason. A second,
 adversarial round reviews the fixes; two at most.
 
@@ -116,8 +116,8 @@ something genuinely blocked, close with
 ## Report
 
 End with: what changed and why it matters, the evidence, your significant
-decisions, what needs the human, the branch or pull request, and a
-`New word:` line for each expert term the work turned on (`[[skills/write]]`).
+decisions, what needs the human, the branch or pull request, and at most one
+`New word:` line (`[[skills/write]]`).
 Where the message that started you names a thread or session to report to,
 sending the report there is your last action, whatever the outcome. Under a
 grant, report once `land` has closed the effort, and again once it merged.

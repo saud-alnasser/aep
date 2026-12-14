@@ -71,10 +71,9 @@ guesses.
 
 Present the whole result to the human as `[[skills/write]]` says: a rendered
 page when the runtime offers one, else the tables above. On their yes, write
-the rewrite into the vision or the design. Terms the project adopts go into the
-vocabulary of the context they belong to (`[[skills/effort/domain]]`), with
-their confirmed source, so every effort uses the same words; the rest stays in
-the conversation.
+the rewrite into the vision or the design. The terms it teaches go to the
+human's private word list, one `aep word` each (`[[skills/write]]`), not into a
+context or a spec: learning stays on the side.
 
 Adapted from the `reframe` skill of pstack by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.

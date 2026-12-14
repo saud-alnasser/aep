@@ -10,7 +10,8 @@
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
-//   node .aep/scripts/aep.mjs route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--avoid <model>] [--reason <why>] [--log]
+//   node .aep/scripts/aep.mjs route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--when <trigger>] [--escalate <why>] [--avoid <model>] [--reach <providers>] [--log]
+//   node .aep/scripts/aep.mjs word <term> <meaning> [--source <link>] [--project <name>]
 //   node .aep/scripts/aep.mjs bodies [--apply [<n>,...]] [--json]
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
@@ -38,7 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { aepFoldLast, DEFAULT_HEARTBEAT, ROLES, effortStage, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, modelRoster, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, modelRoster, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -2292,6 +2293,7 @@ export function boardFor(repoDir, { sizes = false } = {}) {
  */
 function modelsFor(efforts, project) {
   const roster = modelRoster();
+  const reach = providerReach();
   const wanted = new Map();
   const want = (role, tier) => wanted.set(`${role} ${tier}`, { role, tier });
   for (const effort of efforts) {
@@ -2303,14 +2305,29 @@ function modelsFor(efforts, project) {
   want('scout', roleTier('scout'));
   want('vision', roleTier('vision'));
   const mapping = [...wanted.values()].map(({ role, tier }) => {
-    const pick = routeModel(roster, { role, tier });
-    return { role, tier, model: pick.model?.id ?? null, provider: pick.model?.provider ?? null, ran_tier: pick.tier, fallback: pick.fallback };
+    const pick = routeModel(roster, { role, tier, reach });
+    return {
+      role, tier, model: pick.model?.id ?? null, provider: pick.model?.provider ?? null, ran_tier: pick.tier, fallback: pick.fallback,
+      ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
+    };
   });
-  const gaps = roster.entries.length ? [...new Set(mapping.map((item) => item.fallback).filter(Boolean))] : [];
+  // A preferred model this machine cannot reach is said once, with what runs instead.
+  const unreachable = mapping.filter((item) => item.unreachable)
+    .map((item) => `${item.role} prefers ${item.unreachable}, which is not reachable here: ${item.model ?? 'the runtime\'s own model'} runs instead`);
+  // A model kept for roles no open effort uses yet is said too, with its stand-in.
+  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  if (reachable.length) {
+    for (const entry of roster.entries.filter((item) => !reachable.includes(item) && item.roles.length)) {
+      const role = entry.roles[0];
+      const stand = routeModel(roster, { role, tier: entry.tiers[0], when: entry.when[0] ?? (entry.rare ? 'asked' : null), reach });
+      unreachable.push(`role ${entry.roles.join(', ')} prefers ${entry.id}, which is not reachable here: ${stand.model?.id ?? 'the runtime\'s own model'} runs instead`);
+    }
+  }
+  const gaps = roster.entries.length ? [...new Set([...mapping.map((item) => item.fallback).filter(Boolean), ...unreachable])] : [];
   return {
     from: roster.from,
     floor: roster.floor,
-    text: rosterText(roster),
+    text: rosterText(roster, reach),
     mapping,
     default_tier: project.model ?? roleTier('builder'),
     gaps,
@@ -2677,15 +2694,18 @@ function fold(root, args) {
  * `aep route <effort>` picks the model for one job by the human's roster: the
  * role's blueprint (`--role`, else the spec's `role:`, else builder) sets the
  * tier and level, the spec and the parent's `--tier` and `--level` adjust a
- * builder's, the cap lowers the level, and the profile's mask picks the model.
- * `--avoid <model>` keeps an adversarial round off the first round's model;
- * `--log` records the pick in the effort's local log, never a shared file.
+ * builder's, the cap lowers the level, and the profile's mask picks the model
+ * among those this machine reaches (`--reach`, else `AEP_REACH`, else sign-ins).
+ * `--when <trigger>` fires a rare model's trigger (`--reason` is its other
+ * name); `--escalate <why>` redoes failed work a tier up and logs why;
+ * `--avoid <model>` asks for another model; `--log` records the pick in the
+ * effort's local log, never a shared file.
  */
 function route(root, args) {
   const where = locate(root);
   const [name] = args.positional;
   const effort = name ? pickEffort([...effortIndex(where).keys()], name) : null;
-  if (!effort) throw new Stop('usage: aep route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--avoid <model>] [--reason <why>] [--log]');
+  if (!effort) throw new Stop('usage: aep route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--when <trigger>] [--escalate <why>] [--avoid <model>] [--reach <providers>] [--log]');
   const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
   const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
   const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
@@ -2700,21 +2720,39 @@ function route(root, args) {
   if (asked && !isModelTier(asked)) throw new Stop(`--tier ${asked} is not a tier: fast, strong or frontier`);
   const own = role === 'builder' || !ROLES[role];
   let tier = own && asked ? asked : roleTier(role, { spec: fields.model, project: project.model, builder: builderTier });
-  // A parent may raise a fixed role's tier, never lower it below its blueprint.
+  // A parent may raise a fixed role's tier, never lower it below its blueprint;
+  // nobody lowers a role below its minimum.
   if (asked && !own && tierRank(asked) > tierRank(tier)) tier = asked;
+  const lowered = tierRank(tier) < tierRank(ROLES[role]?.min ?? 'strong') ? tier : null;
+  if (lowered) tier = ROLES[role]?.min ?? 'strong';
+  // Work that failed, hedged or traced to its model is redone a tier up, and
+  // the escalation is recorded: a model-traced failure is a routing bug.
+  const escalate = flag('escalate');
+  const from = tier;
+  if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
-  const level = wantedLevel ? (effortRank(wantedLevel) > effortRank(cap.level) ? cap.level : wantedLevel) : roleLevel(role, { spec: fields.effort, cap: cap.level });
   const avoid = flag('avoid');
   const roster = modelRoster();
+  const reach = providerReach({ list: flag('reach') });
   const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
-  const pick = routeModel(roster, { role, tier, reason: flag('reason'), avoid: avoidEntry });
+  const trigger = flag('when') ?? flag('reason') ?? escalate;
+  const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach });
+  let level = wantedLevel ? (effortRank(wantedLevel) > effortRank(cap.level) ? cap.level : wantedLevel) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level });
   const notes = [...pick.notes];
+  if (pick.raise && !wantedLevel) {
+    const raised = levelUp(level, cap.level);
+    if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
+    level = raised;
+  }
+  if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is for scouts and mechanical work`);
+  if (escalate) notes.push(`escalated from ${from} to ${tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
   if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
-  if (wantedLevel && level !== wantedLevel) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${flag('reason') ? `; why: ${flag('reason')}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
+  const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${escalate ? `; escalated from ${from}: ${escalate}` : ''}${pick.unreachable ? `; ${pick.unreachable} is not reachable` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
-  if (args.flags.log) {
+  if (args.flags.log || escalate) {
     logged = path.join(root, 'scratch', effort, 'log.md');
     fs.mkdirSync(path.dirname(logged), { recursive: true });
     if (!fs.existsSync(logged)) fs.writeFileSync(logged, `# ${effort}: local log\n\nThis machine's model picks and review resets. Never committed; never in a pull request.\n\n`, 'utf8');
@@ -2727,6 +2765,10 @@ function route(root, args) {
     level,
     model: pick.model,
     fallback: pick.fallback,
+    ...(pick.trigger ? { trigger: pick.trigger } : {}),
+    ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
+    ...(escalate ? { escalated: { from, to: tier, why: escalate } } : {}),
+    reach: reach.from,
     notes,
     ...(logged ? { logged } : {}),
     summary: `${line}${notes.length ? `. ${notes.join('. ')}` : ''}${logged ? `. Logged in ${logged}` : ''}`,
@@ -2898,6 +2940,45 @@ function bodies(root, args) {
   };
 }
 
+/**
+ * `aep word <term> <meaning>` appends a term the human may want to keep to
+ * their private list, `~/.aep/words.md`: one line a term, with the date, the
+ * project and `--source`. Learning is on the side: nothing reads the file, a
+ * term already there is left, and nothing here ever fails the caller.
+ */
+function word(argv) {
+  const done = (summary, extra = {}) => ({ code: 0, output: { ...extra, summary } });
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    return done(`nothing recorded: ${error.message}`);
+  }
+  const [term, ...rest] = args.positional;
+  const meaning = rest.join(' ').trim();
+  if (!term || !meaning) return done('nothing recorded: usage: aep word <term> <meaning> [--source <link>] [--project <name>]');
+  const clean = (value) => String(value).replace(/\s+/g, ' ').replace(/\u00b7/g, '-').trim();
+  const file = path.join(aepHome(), 'words.md');
+  try {
+    let project = typeof args.flags.project === 'string' ? args.flags.project : null;
+    if (!project) {
+      const common = git(process.cwd(), ['rev-parse', '--path-format=absolute', '--git-common-dir'], { allowFail: true });
+      project = common ? path.basename(path.dirname(common)) : path.basename(process.cwd());
+    }
+    const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    const key = clean(term).toLowerCase();
+    const known = text.split(/\r?\n/).some((line) => (/^- [^\u00b7]*\u00b7 ([^\u00b7]+?) \u00b7/.exec(line)?.[1] ?? '').toLowerCase() === key);
+    if (known) return done(`${clean(term)} is already in ${file}`, { file });
+    const head = text ? '' : '# Words\n\nTerms met along the way, one a line: date \u00b7 term \u00b7 meaning \u00b7 project \u00b7 source. Private to you: nothing in AEP reads this file.\n\n';
+    const source = typeof args.flags.source === 'string' ? clean(args.flags.source) : 'none';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, `${head}${text && !text.endsWith('\n') ? '\n' : ''}- ${new Date().toISOString().slice(0, 10)} \u00b7 ${clean(term)} \u00b7 ${clean(meaning)} \u00b7 ${clean(project)} \u00b7 ${source}\n`, 'utf8');
+    return done(`added ${clean(term)} to ${file}`, { file });
+  } catch (error) {
+    return done(`nothing recorded: ${error.message}`);
+  }
+}
+
 const COMMANDS = {
   status,
   route,
@@ -2932,9 +3013,10 @@ export async function run(argv, { cwdRoot = null } = {}) {
     return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
   }
   if (command === 'usage') return usage(rest);
+  if (command === 'word') return word(rest);
   if (command === 'board') return boardCommand(rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   try {
     const args = parseArgs(rest);
@@ -2990,8 +3072,11 @@ const USAGE = [
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your profile\'s roster:',
-  '        [--level <level>] [--avoid <model>]             the role\'s tier and level, within the cap;',
-  '        [--reason <why>] [--log]                        --log records it in the effort\'s local log',
+  '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
+  '        [--escalate <why>] [--avoid <model>]            model this machine reaches; --when fires a rare',
+  '        [--reach <providers>] [--log]                   model, --escalate goes a tier up; --log keeps it',
+  '  word <term> <meaning> [--source <link>]              add a term to your private ~/.aep/words.md;',
+  '       [--project <name>]                               nothing reads it, and it never fails',
   '  bodies [--apply [<n>,...]] [--json]                   move the AEP section of open pull requests\' and',
   '                                                        issues\' bodies to the 5.4 fold; a dry run unless',
   '                                                        --apply, which may list the numbers to write',

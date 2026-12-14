@@ -1,18 +1,18 @@
 ---
 merge: human
 effort: high
-build: 2
+build: 3
 status: accepted
 ---
 
 # Outcome
 
 AEP 5.4 makes agents cheaper where the work is easy, deeper where it is hard,
-and teaches the human as it goes, without the human asking for any of it.
+and never weaker than the work needs, without the human asking for any of it.
 Every agent runs at the reasoning effort its work needs, under a cap the human
 can see and change. The workflow itself carries what a strong engineer does
-unprompted: it sharpens each task, names the expert words for it and teaches
-them in every report, reads the product's own vision where one exists,
+unprompted: it sharpens each task, keeps the expert words it meets in the
+human's private list on the side, never in the way, reads the product's own vision where one exists,
 proposes an iteration kit and a drive-the-app page so agents see the real app,
 publishes a progress board after every merge, attacks a failing premise,
 explains every number, reviews adversarially in the second round, and turns
@@ -145,12 +145,14 @@ The product and the words
   visions and any design document (distilling its stable core and linking the
   rest, never copying it) for the human to confirm; nothing writes it
   silently.
-- [ ] Sharpening names one to three expert terms for the work, each with a
-  confirmed source, and the lasting ones go into a context's vocabulary through
-  the domain page. No new spec section, glossary or close step.
-- [ ] Every report to the human introduces its new terms in plain words
-  ("New word: ..."), and a new vision gets the full reframe once, as a step of
-  the interview, not an offer.
+- [ ] Learning words stays out of AEP's structure: `aep word` appends a term to
+  the human's private `~/.aep/words.md`, one line a term (date, term, plain
+  meaning, project, source), deduplicated, and never fails; no spec field,
+  check, gate, stage, context section, review item or fold carries words, and
+  no agent loads the file.
+- [ ] A report carries at most one `New word:` line, only where a term truly
+  helps, never required; a new vision still gets the full reframe once, before
+  its map, not an offer, and the terms it teaches go to the same file.
 - [ ] Spec drafting sharpens the task (what a top professional would do, the
   rawest material, the methods, what would independently show it is right,
   which shapes the checks; experiments settle choices, taste goes to the
@@ -171,7 +173,9 @@ Ways of working
   Adapted from pstack's `interrogate`, credited.
 - [ ] The two review rounds are a budget, with its why in the review skill: fixes
   and other changes never reset it; only a change to the spec mid-effort does,
-  raising `build:` and showing `review 1/2 (build 2)`, the cause recorded.
+  raising `build:` and showing `review 1/2 (build 2)`, the cause recorded. The
+  scope is frozen before review: orders that arrive during build are folded
+  into the spec first, and the budget starts at the freeze.
 - [ ] Design arena: only for a novel UI or architecture call with no precedent,
   and only at high effort, two or three prototypes are built and compared in
   the demo before committing to one.
@@ -221,10 +225,31 @@ Models, the home, and any runtime
 - [ ] The human's profile masks the terms onto their own models (`models:`, each
   with its tiers, roles, `good-for` and `use: rare`, and `floor:`). `aep route`
   resolves a launch in one order (blueprint, caps, mask, runtime), takes the
-  nearest stronger model where a tier is missing and says so, keeps the second
-  review round off the first round's model, and logs the pick locally, never in
-  a pull request. `aep status` and the session hook show the mapping and list
-  each gap, or ask for a roster where there is none.
+  nearest stronger model where a tier is missing and says so, runs the second
+  review round with a fresh context (another model only where asked or a
+  trigger fires), and logs the pick locally, never in a pull request.
+  `aep status` and the session hook show the mapping and list each gap, or ask
+  for a roster where there is none.
+- [ ] No compromise from the model choice, with its why on the models page: a
+  model choice is never a cause of failure, and cost comes second. Only `scout`
+  and `mechanical` (edits a check verifies) may run on `fast`; every role that
+  designs, builds, debugs, reviews or judges resolves to `strong` or above, and
+  `aep check` refuses a spec's `model: fast`. `aep route --escalate` redoes
+  failed, hedged or model-traced work a tier up, recorded as a routing bug. A
+  routing-table test pins both.
+- [ ] Costly models run only when necessary, at what they are best at: an
+  entry's `when:` names its triggers, a `use: rare` entry runs only when
+  `--when` names one, and the trigger is recorded; `levels:` sets the entry's
+  level per role, within the cap; `default: true` marks the model for any role.
+  The human's roster is the worked example on the models page and a test
+  fixture.
+- [ ] Reachability is found, never stored: `aep route`, `aep status` and the
+  session hook know which providers this machine can launch; an unreachable
+  entry stays in the roster, and its job falls back up or across, never below
+  the floor or the role's minimum, a level higher where it goes across, said as
+  `3d ran on <model>: <preferred> is not reachable`; each such role is named
+  once a session; the roster proposal marks what is reachable now and may cite
+  research for `good-for`, its sources named.
 - [ ] Install and `/aep:manage` detect the runtimes and models, propose a
   roster, floor and cap, and write them only once the human confirms; the
   upgrade to 5.4 is not finished until they do.
@@ -252,7 +277,8 @@ Release
   The ship steps are in AEP's own `AGENTS.md`.
 - [ ] `node src/scripts/verify.mjs` passes with tests for every script-backed
   claim above (the field, the cap and its notice, the board and its hook, the
-  drive staleness warning, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures.
+  drive staleness warning, the routing table, triggers, reachability and
+  escalation, `aep word`, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures.
 
 # Decisions
 
@@ -304,6 +330,11 @@ Release
 - Fixed the same shape the bodies builder found: `aep land` and `aep fold --body` added a fold beside a 5.3 comment that was not last in the body; both now take out every AEP marker block outside code, as `aep bodies` does.
 - `merge: ask` is a merge mode again, meaning the same as `human`, since the vision thread and the human write it; it replaces this spec's earlier fix of `ask` to `human`, which the spec keeps. A spec's `effort:` now takes the whole cap scale (`xhigh`, `max`), replacing "a spec says low, medium or high": the cap, not the field, keeps a spec from running there, and `aep open` and `aep status` already say when it is above the cap.
 - Review round 1 of build 2 (5 Important, 8 Nit), all fixed but one part declined. Routing never runs a weaker or barred model unsaid: past the asked tier and above, a rare model that serves comes next, then the strongest model there is, with the gap named. The floor shuts out only what is listed before it at its own tier, so same-tier models after it run (a second round can avoid the floor). A 5.3 comment counts as AEP's only in the shape AEP wrote it (an effort's path, or a vision the repository has), and a layout-1 fold a person quotes in a fence of their own ties nothing, so reconcile, `aep bodies`, `land` and `fold --body` keep a person's look-alike comments byte for byte. `role:` rejects model and provider words. `aep route` refuses a bad `--level` and says when a fixed role ignores one; a floor that lifts a tier is named as the cause; the roster takes block lists; the session hook shows the mapping; a third review round or another budget is no stage, the budget now a check; the specs' floor wording matches the code. Declined: `aep check` warning on `effort: max` under a lower cap, since the cap is each person's and `check` judges what the repository holds; `aep open` and `aep status` say it to the person whose cap it is.
+- Decided on 2026-12-14 by the human, through the vision thread: build everything, then review once, and the rule behind it, freeze the scope before review. Orders that arrive during build are folded into the spec before review starts, and the two-round budget starts at the freeze, so a late order no longer throws away review work; a spec change after the freeze still resets the pair. This effort's rounds so far (round 1 over e4106d9, and rounds 1 and 2 of build 2, whose fixes stay in 2e8976f and 0c76d88) are superseded by this spec change: `build:` is 3, and the two rounds run once, on the frozen scope.
+- Decided on 2026-12-14 by the human, through the vision thread: no compromise on quality from the model choice. A model choice must never be a cause of failure; cost comes second. `fast` serves only the two roles plainly within its reach, `scout` (read-only) and a new base role, `mechanical` (edits a check verifies); every other role has a minimum of `strong`, so a builder, reviewer, vision thread or specialist never resolves to a fast entry, and the last resort never drops below it either: with nothing at strong or above, the runtime's own model runs, said. A spec's `model: fast` fails `aep check` and a project's is ignored with a problem, since a builder builds logic. `aep route --escalate <why>` redoes work one tier up and records the reason in the local log, a failure traced to a model being a routing bug to fix in the roster or the blueprint.
+- Added on 2026-12-14 by the human, through the vision thread: costly models only when necessary and only at what they are best at. An entry's `when:` lists its triggers; a `use: rare` entry runs only when `--when` names one of them (frontier asked for, or `--escalate`, is the trigger it states), and the route records it; a rare entry with no `when:` takes any stated reason, as before, `--reason` being the flag's other name. `levels:` is the entry's level per role, `any` for the rest; the order is the parent's `--level`, then the spec's `effort:` for the roles that take the effort's level, then the entry's, then the blueprint's, all under the cap, since the spec judges the work and the profile the model. An entry serves its `roles:` and its `levels:` keys; `default: true` serves any role, after the entries that name it. The frontmatter parser learned the inline map (`{ a: b }`) the human's roster uses, and an inline list splits only at top-level commas, so a trigger may hold a parenthesis with commas. The second review round runs on the default model with a fresh context, as the human set; `--avoid` stays for asking another model, and a `when:` trigger (adversarial review of 3d or art work) brings the specialist.
+- Added on 2026-12-14 by the human, through the vision thread: models the human cannot reach yet. Reachability is found at each launch, never stored: `--reach` or `AEP_REACH` name the providers the runtime can launch; otherwise a provider is reachable when its sign-in is on this machine (Claude: its config directory or key; OpenAI: Codex's `auth.json` or its key; Google: Gemini's settings or its key), and a provider AEP does not know is taken as reachable, its launch being the test. When nothing in the roster is reachable, the finding is distrusted and set aside, said, so a machine with no sign-ins (CI) routes as before. An unreachable pick falls back up or across, never below the floor or the role's minimum, one level higher where it goes across (within the cap), said as `<role> ran on <model>: <preferred> is not reachable`; a lower tier runs only when nothing at the asked tier or above is reachable, named as a gap. `aep status` and the session hook name each role whose preferred model is unreachable.
+- Decided on 2026-12-14 by the human, through the vision thread: learning words is not part of AEP's structure and never gets in the way, replacing expert words in contexts and one to three words a spec. `aep word` appends a term to the private `~/.aep/words.md` (date, term, plain meaning, project, source), one line a term, and never fails; nothing reads the file. Removed: the domain page's `The field's words`, sharpening's terms into contexts, the learn table's vocabulary row and reports' required `New word:` lines; a report carries at most one. Reframe stays, and its terms go to the same file. The context template's `## Vocabulary`, older than this effort, stays: it holds the area's domain words, not the human's learning.
 
 # Needs you
 
@@ -318,8 +349,10 @@ Release
   frontmatter.
 - Confirm your model roster: after the plugin update, `/aep:manage` proposes
   one in `~/.aep/profile.md` from the models you can reach, and writes it only
-  on your yes. To keep "every sub-agent on Opus", list only Opus, for
-  `fast` and `strong`, before deleting that section of `~/.claude/CLAUDE.md`.
+  on your yes. The vision thread holds yours (Opus the default, Sonnet for
+  scouts and the floor, Fable and Astra rare, with their `when:` triggers);
+  Astra shows as not reachable until you have a GPT subscription, and its jobs
+  run on Opus meanwhile.
 - worldline: run `/aep:manage` there to upgrade, then `aep bodies` (a dry run)
   and approve what `--apply` writes.
 - After the plugin update, the upgrade names the parts of `~/.claude/CLAUDE.md`

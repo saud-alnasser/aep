@@ -20,12 +20,13 @@ next agent will find it without searching.
 | something that must always be done here | `.aep/rules/<name>.md` | everyone on this repository |
 | a standing preference of the human | `~/.aep/profile.md` | every session the human runs |
 | the product's stable core: purpose, pillars, core rules, non-goals, look and feel; the human's to change | `.aep/product.md` (`[[templates/product.template]]`), optional | every vision and effort |
-| an expert term of the problem's field, with its source | the vocabulary of its context | every effort in that area |
+| a word the human learned, with its source | `~/.aep/words.md`, through `aep word` (`[[skills/write]]`) | the human only: no agent loads it |
 | what an effort found out, as evidence | the effort's `evidence/` | that effort's reviewers |
 
 `~/.aep/` means `$AEP_HOME` when it is set; `[[skills/learn/home]]` says what
 it holds and which setting wins; `[[skills/learn/models]]` how the profile's
-model roster masks the repository's tiers and roles. Never write to a runtime's own memory (its
+model roster masks the repository's tiers and roles, and `[[skills/learn/roster]]`
+the roster's shape. Never write to a runtime's own memory (its
 memory files or tool, a global instructions file): no other agent or runtime
 sees it.
 

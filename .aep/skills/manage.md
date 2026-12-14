@@ -32,8 +32,9 @@ carry on, and `aep open <effort>` re-enters it; its worktree keeps the old
 things of the human, and is not finished until both are settled:
 
 - **The model roster.** Where `~/.aep/profile.md` has none, propose one
-  (`[[skills/learn/models]]`): providers, models, the tiers and roles each
-  serves, the floor and the cap. Write it only once they confirm or edit it.
+  (`[[skills/learn/models]]`): providers, models, which are reachable now, the
+  tiers, roles, levels and triggers of each, with the sources behind each
+  `good-for`, the floor and the cap. Write it only once they confirm or edit it.
 - **Open issue and pull request bodies.** `aep bodies` shows, as a dry run,
   the `AEP` fold it would add or rewrite at the end of each body AEP created,
   and touches nothing a person or another tool wrote. Show the human the dry

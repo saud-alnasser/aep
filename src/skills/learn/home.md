@@ -17,12 +17,13 @@ and the references at start.
 | --- | --- | --- |
 | `profile.md`, its body | standing preferences, one line each with the date, in the human's words | an agent, when the human states one (`[[skills/learn]]`) |
 | `profile.md`, `effort-cap:` | the ceiling on reasoning effort, `low` to `max`; `high` without one | the human, or an agent on their word |
-| `profile.md`, `models:` and `floor:` | the model roster: each model this person can reach, the tiers and roles it serves, what it is good for; and the cheapest that may run | the human confirms it; an agent proposes it (`[[skills/learn/models]]`) |
+| `profile.md`, `models:` and `floor:` | the model roster: each model this person lists, the tiers and roles it serves, its levels, when a costly one runs, what it is good for; and the cheapest that may run | the human confirms it; an agent proposes it (`[[skills/learn/roster]]`) |
+| `words.md` | words the human learned along the way, one a line: date, term, meaning, project, source | `aep word`; nothing reads it, and nothing fails without it |
 | `references/<tool>.md` | how a tool behaves anywhere, at a version | an agent (`[[skills/learn]]`) |
 | `references/machine.md` | this machine: paths, shells, environment variables | an agent |
 
 The cap, the roster and the floor sit in the profile's frontmatter; the
-roster's shape is on `[[skills/learn/models]]`. Without a roster each agent
+roster's shape is on `[[skills/learn/roster]]`. Without a roster each agent
 runs on its runtime's own model, and `aep status` asks for one. A value that
 is not a cap, a tier or a model of the roster is ignored, and `aep status`
 names it.

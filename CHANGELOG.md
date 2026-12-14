@@ -81,10 +81,12 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   read `# Look and feel` before visual or UI work, and review holds new UI to
   it. Changes are rare and yours: agents propose them, never edit it
   silently. Nothing needs it.
-- **New words.** Sharpening names the one to three expert terms a task turns
-  on, with confirmed sources; the lasting ones go into a context's vocabulary;
-  a report introduces each on a `New word:` line, so the human learns the
-  field's words as the work goes.
+- **Words on the side.** Learning the field's words is never part of AEP's
+  structure and never gets in the way: `aep word` appends a term to your
+  private `~/.aep/words.md` (date, term, plain meaning, project, source), one
+  line a term, and never fails. Nothing reads the file: no spec, context,
+  check, review or fold carries words. A report may carry one `New word:`
+  line where a term truly helps; reframe's terms go to the same file.
 - **Short reports with a visual in the chat.** Reports to the human are short
   and straight to the point, without losing meaning. A status, plan,
   comparison or catch-up leads with one small visual rendered in the chat
@@ -116,23 +118,40 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   more, under `# Proposed`, shown in a demo; and each costly step runs once.
 - **Tiers, roles and the model roster.** Shared files speak only in general
   terms: a level, a tier (`fast`, `strong` or `frontier`) and a role (builder,
-  reviewer, scout, vision, and specialists such as `3d`, `ui`, `systems` and
-  `writing`). A role is a blueprint with a default tier and level; a reviewer
-  is never weaker than the builder it reviews. Each person's profile masks
-  those terms onto their own models with a `models:` roster (the tiers and
-  roles each serves, what it is good for, `use: rare`) and a `floor:`. The
-  learn skill's new `models` page documents the vocabulary and the masking.
+  reviewer, scout, mechanical, vision, and specialists such as `3d`, `ui`,
+  `plan` and `writing`). A role is a blueprint with a default tier, level and
+  minimum; a reviewer is never weaker than the builder it reviews. Each
+  person's profile masks those terms onto their own models with a `models:`
+  roster (the tiers and roles each serves, its `levels:` per role, `default:
+  true`, `use: rare` with its `when:` triggers, what it is good for) and a
+  `floor:`. The learn skill's new `models` and `roster` pages document the
+  vocabulary, the masking and a worked example.
+- **No compromise from the model.** A model choice must never be a cause of
+  failure; cost comes second. Only scouts and `mechanical` edits a check
+  verifies may run on `fast`; whatever designs, builds, debugs, reviews or
+  judges runs on `strong` or above, and `aep check` refuses a builder's
+  `model: fast`. `aep route --escalate` redoes failed or hedged work a tier
+  up and logs it as a routing bug.
+- **Costly models only when necessary.** A `use: rare` model runs only when
+  `--when` names one of its `when:` triggers (or frontier is asked for), and
+  the trigger is recorded with the pick.
+- **Models you cannot reach yet.** A roster may list one; reachability is
+  found at each launch (`--reach`, `AEP_REACH`, or the provider's sign-in on
+  this machine), never stored. Its jobs run on the best reachable model, up
+  or across, never down, a level higher across, and the pick says so; `aep
+  status` and the session hook name each such role.
   `aep check` rejects a spec naming anything but a tier or role, and warns
   when a shared file names a model from the roster.
 - **`aep route`** picks one agent's model, tier and level: the role's
   blueprint, then the caps and floor, then the roster, then the runtime. A
   tier the roster lacks takes the nearest stronger model and says so; `aep
   status` and the session hook show the mapping and list each gap as waiting
-  on you. `--avoid` puts the second review round on another model or provider;
-  `--log` appends the pick to the effort's scratch log, never a pull request.
+  on you. `--avoid` asks for another model; `--log` appends the pick to the
+  effort's scratch log, never a pull request.
 - **The roster is proposed, never written silently.** Install and
   `/aep:manage` detect the runtimes and models on this machine, propose a
-  roster, floor and cap, and write them once you confirm.
+  roster, floor and cap, marking what is reachable now and naming the sources
+  behind each `good-for`, and write them once you confirm.
 - **`merge: ask`** is accepted, and means the same as `human`.
 - **A project's own agent settings**, in an optional committed
   `.aep/rules/agents.md`: `effort-cap:`, which only lowers the cap, and
@@ -177,11 +196,15 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   `aep bodies` moves the open bodies AEP wrote to the fold, a dry run first,
   changing only their `AEP` section.
 - **Review keeps two rounds, as a budget.** A second fresh reviewer reviews the
-  first round's fixes whenever there were any, on another model or provider
-  where the roster has one, and tries to break them. The two rounds keep an
-  effort from looping forever, so fixes never reset them; only a change to the
-  effort's spec mid-effort resets them to a fresh pair, with `build:` bumped
-  and the cause in `# Decisions`. The stage then reads `review 1/2 (build 2)`.
+  first round's fixes whenever there were any, on the roster's default with a
+  fresh context (a trigger brings a specialist), and tries to break them. The
+  two rounds keep an effort from looping forever, so fixes never reset them;
+  only a change to the effort's spec mid-effort resets them to a fresh pair,
+  with `build:` bumped and the cause in `# Decisions`. The stage then reads
+  `review 1/2 (build 2)`.
+- **Freeze the scope before review.** Orders that arrive during build are
+  folded into the spec and built before the first round; the budget starts at
+  the freeze, so a late order never throws away review work.
 - **Costly steps run once**, where they tell most: targeted tests between
   fixes, the full suite on the final head.
 - **A vision keeps a heartbeat**: a timer, every 30 minutes or as the vision's
@@ -249,7 +272,8 @@ cap is.
 - Confirm the model roster the upgrade proposes. It is written to your
   profile only on your yes; until then `aep status` lists it as waiting.
 - To lower the cap or set a default tier for one repository, commit
-  `.aep/rules/agents.md` with `effort-cap:` or `model:` in its frontmatter.
+  `.aep/rules/agents.md` with `effort-cap:` or `model:` in its frontmatter
+  (`strong` or `frontier`; `fast` is refused).
 
 ## 5.3.0
 

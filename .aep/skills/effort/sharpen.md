@@ -26,12 +26,10 @@ does not share your assumptions, beats one that restates the build.
 
 ## The words
 
-The first question names the field. Write down the one to three expert terms a
-top professional would use for this task, each with a source you opened and
-confirmed, and ask for the work in those words. Where they outlive the effort,
-they go into a context's vocabulary (`[[skills/effort/domain]]`), and your
-report introduces each with a `New word:` line (`[[skills/write]]`). A fix with
-no expert term in it names none.
+The first question names the field: ask for the work in the words a top
+professional would use for it. A term worth the human's while may go in your
+report's one `New word:` line (`[[skills/write]]`); the spec carries no words
+section.
 
 ## Settle choices by experiment
 

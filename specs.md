@@ -391,14 +391,16 @@ finding it believes with a severity (Important, Nit, Pre-existing) and the line
 it opened, and skips what linters enforce. The owner validates each finding:
 fixes the real ones, declines the wrong ones with a reason, and routes
 out-of-scope ones to `# Needs you`. A second fresh reviewer reviews the fixes
-whenever the first round changed anything, adversarially (11.13), on another
-model or provider where the roster has one (`aep route --avoid`). The reviewer
-runs at least as strong as the builder it reviews. The two rounds are a budget,
+whenever the first round changed anything, adversarially (11.13), on the
+roster's default with a fresh context, a specialist only where a roster trigger
+brings one. The reviewer runs at least as strong as the builder it reviews. The two rounds are a budget,
 so an effort cannot loop between building and reviewing forever: fixes and
 other changes never reset it. Only a change to the effort's spec mid-effort (a
 redesign, or any change to its outcome or checks) resets it to a fresh pair:
 the spec's `build:` goes up by one, the stage reads `review 1/2 (build 2)`, and
-`# Decisions` records the spec change that caused it.
+`# Decisions` records the spec change that caused it. The scope is frozen
+before review: orders that arrive during build are folded into the spec and
+built before the first round, and the budget starts at the freeze.
 
 ### 11.6 UI
 
@@ -468,34 +470,51 @@ reviewer and scout carry `effort:` in their definitions as a fallback.
 Shared files speak only in general terms, so a repository reads the same to
 every collaborator on every runtime: a level, a model tier (`fast`, `strong`
 or `frontier`) and a role. A role is a blueprint with a default tier and
-level: a builder runs at the effort's tier and level, a reviewer strong at high
-and never below the builder it reviews, a scout fast at medium, the vision
-thread strong at medium; specialists (`3d`, `ui`, `systems`, `writing`, an open
-vocabulary the learn skill's `models` page documents) run strong at the
-effort's level. A spec may set `model:` (a tier), `role:` (the builder's
+level, and a minimum tier: a builder runs at the effort's tier and level, a
+reviewer strong at high and never below the builder it reviews, a scout and a
+`mechanical` role fast at medium, the vision thread strong at medium;
+specialists (`3d`, `ui`, `plan`, `writing`, an open vocabulary the learn
+skill's `models` page documents) run strong at the effort's level. A model
+choice must never be a cause of failure, so cost comes second: only the scout
+and the mechanical role (edits a check verifies) may run on `fast`, every
+other role's minimum is `strong`, and `aep check` refuses a builder's
+`model: fast`. A spec may set `model:` (a tier), `role:` (the builder's
 specialty) and `build:` (11.5); `aep check` rejects any other value, and warns
 when a shared file names a model from the human's roster.
 
 The human's profile masks those terms onto their own models: its frontmatter
 `models:` lists each model's `id`, `provider` (inferred for Claude's), the
-tiers and roles it serves, `good-for:`, and `use: rare` for a costly one that
-runs only with a recorded reason, when frontier is asked for, or as the last
-that serves; `floor:` names the cheapest model the human accepts: nothing runs
-at a tier below its lowest, and at a tier it serves nothing listed before it.
-`aep route <effort> --role <role> [--tier] [--level] [--avoid <id>] [--reason]
-[--log]` resolves a launch in a fixed order: the role's blueprint, then the
-caps (the level is lowered to the effort cap; the tier never drops below the
-floor or the role's), then the profile's mask, cheapest tier first and a
-named role before a general entry, then the runtime. A tier the roster lacks
+tiers and roles it serves, `levels:` per role (`any` for the rest; its keys
+are roles served), `default: true` for the model that serves any role,
+`good-for:`, and `use: rare` for a costly one that runs only when `--when`
+names one of its `when:` triggers, when frontier is asked for, or as the last
+that serves, the trigger recorded; `floor:` names the cheapest model the human
+accepts: nothing runs at a tier below its lowest, and at a tier it serves
+nothing listed before it. The learn skill's `roster` page holds a worked
+example. `aep route <effort> --role <role> [--tier] [--level] [--when]
+[--escalate] [--avoid <id>] [--reach] [--log]` resolves a launch in a fixed
+order: the role's blueprint, then the caps (the level is lowered to the effort
+cap; the tier never drops below the floor or the role's minimum), then the
+profile's mask, cheapest tier first and a named role before the default and a
+general entry, then the runtime. The level is the parent's, else the spec's
+`effort:` for the effort's own roles, else the entry's, else the blueprint's.
+Reachability is found at each launch, never stored: `--reach` or `AEP_REACH`
+name the providers the runtime launches, else a provider's sign-in on this
+machine counts. An unreachable pick falls back up or across, never below the
+floor or the role's minimum, a level higher across, and says so; when nothing
+is reachable the finding is set aside. `--escalate <why>` redoes failed or
+hedged work a tier up and logs it as a routing bug. A tier the roster lacks
 takes the nearest stronger model and says so; `aep status` and the session
 hook list that gap as waiting on the human, and with no roster at all, ask for
-one. A parent may set a sub-agent's role, and a builder's tier and level,
-within the caps and never below the role's floor. An agent runs on its own
+one, and name each role whose preferred model is not reachable. A parent may
+set a sub-agent's role, and a builder's tier and level, within the caps and
+never below the role's minimum. An agent runs on its own
 provider's model where the roster lets it, launches another through the
 runtime's cross-provider launch (T3 Code's `delegate_task`), and `--log`
 appends each pick to `.aep/scratch/<effort>/log.md`, never a pull request.
 Install and `/aep:manage` detect the runtimes and models present, propose a
-roster, floor and cap, and write it only once the human confirms it.
+roster, floor and cap, marking what is reachable now and naming the sources
+behind each `good-for`, and write it only once the human confirms it.
 
 A repository may commit `.aep/rules/agents.md`, a rule whose frontmatter sets
 `effort-cap:`, which only lowers the cap, and `model:`, its specs' default
@@ -528,8 +547,8 @@ goes to the human. `/aep:reframe`, adapted from pstack's `reframe` with the
 same credit, runs by itself once for every new vision and again only when
 asked: it gives 8 to 12 ranked expert terms with confirmed links, two or three
 neighbouring fields, what was missed, and a rewrite of the vision's or design's
-description that replaces it only on the human's yes; the terms the project
-adopts go into the vocabulary of their context (11.12).
+description that replaces it only on the human's yes; the terms it teaches
+go to the human's private word list (11.12).
 
 ### 11.11 Seeing the real app
 
@@ -569,12 +588,13 @@ it silently. Agents read it when it exists, and nothing checks for it or warns
 without it. Install and the upgrade to 5.4 print a reminder while there is
 none, and the agent drafts it from the README, the visions and any design
 document (its stable core distilled, the rest linked) and writes it only on
-the human's yes. Expert words go
-where AEP already keeps the problem's words: sharpening names the one to three
-an effort turns on, with sources opened and confirmed, and the domain page
-puts the lasting ones in the vocabulary of their context. A report introduces
-each with a line of its own, `New word: <term>, <plain meaning> (<source>)`,
-the first time only. Specs, `aep close` and `aep check` are unchanged by it.
+the human's yes. Learning the field's words is not part of AEP's structure
+and never gets in the way: `aep word <term> <meaning> [--source]` appends one
+line a term (date, term, meaning, project, source) to the human's private
+`~/.aep/words.md`, leaves a term already there, and never fails. Nothing reads
+the file; no spec field, check, gate, stage, context section, review item or
+fold carries words. A report may carry one `New word:` line where a term truly
+helps, never required.
 
 ### 11.13 Ways of working
 
@@ -611,7 +631,7 @@ closed, and a heartbeat reads the state as it finds it.
 | an area of the code | `.aep/contexts/<area>.md` |
 | a standing requirement here | `.aep/rules/<name>.md` |
 | a standing preference of the human | `~/.aep/profile.md` |
-| an expert term of the problem's field | the vocabulary of its context |
+| a word the human learned | `~/.aep/words.md`, through `aep word` |
 | how to drive the running app | `.aep/skills/effort/drive.md` |
 
 Agents write a reference when they had to look something up, with `version:` and
@@ -647,7 +667,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
-| `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--avoid <id>] [--reason <why>] [--log]` | the model, tier and level for one agent, from the roster (11.9) |
+| `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--when <trigger>] [--escalate <why>] [--avoid <id>] [--reach <providers>] [--log]` | the model, tier and level for one agent, from the roster, on a model this machine reaches (11.9) |
+| `word <term> <meaning> [--source <link>] [--project <name>]` | append a term to the human's private `~/.aep/words.md`; never fails (11.12) |
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `check [--root <tree>] [--json]` | validates the tree |
@@ -882,7 +903,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
 | effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
 | review | `survey` |
-| learn | `product-docs`, `home`, `models` |
+| learn | `product-docs`, `home`, `models`, `roster` |
 | write | `visuals`, `reports` |
 | manage | `upgrade-4` |
 

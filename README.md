@@ -215,7 +215,10 @@ The repository names only a tier (`fast`, `strong` or `frontier`) and a role
 it reads the same to everyone. Your profile maps those onto your own models
 with a `models:` roster, which install and `/aep:manage` propose for you to
 confirm; `node .aep/scripts/aep.mjs route <effort> --role reviewer` picks one
-agent's model. A repository can lower the cap or set its default tier in
+agent's model. No job runs on a model weaker than it needs, a costly model
+runs only when one of its triggers fires, and a model you cannot reach yet
+hands its jobs to the best one you can. Words you pick up go to a private
+`~/.aep/words.md` (`aep word`), on the side. A repository can lower the cap or set its default tier in
 `.aep/rules/agents.md`. `aep status` shows the cap, the mapping and any gap;
 the learn skill's `home` page says what `~/.aep/` (or `AEP_HOME`) holds.
 

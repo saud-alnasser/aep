@@ -88,6 +88,7 @@ export const PROTOCOL_FILES = [
   'skills/learn/home.md',
   'skills/learn/models.md',
   'skills/learn/product-docs.md',
+  'skills/learn/roster.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
   'skills/reframe.md',
@@ -157,7 +158,7 @@ export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
-  learn: ['product-docs', 'home', 'models'],
+  learn: ['product-docs', 'home', 'models', 'roster'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
@@ -478,17 +479,21 @@ export const DEFAULT_MODEL_TIER = 'strong';
 export const REVIEW_ROUNDS = 2;
 
 /**
- * A role is a blueprint: its default tier and level. `effort` means the
- * effort's own; a reviewer is never weaker than the builder it reviews. A role
- * not listed is a specialist: strong, at the effort's level.
+ * A role is a blueprint: its default tier and level, and its minimum tier.
+ * `effort` means the effort's own; a reviewer is never weaker than the builder
+ * it reviews. Only read-only scouting and mechanical edits a check verifies may
+ * run on `fast`: whatever designs, builds, debugs, reviews or judges runs on
+ * `strong` or above, since a model choice must never be what fails. A role not
+ * listed is a specialist: strong, at the effort's level.
  */
 export const ROLES = {
-  builder: { tier: 'effort', level: 'effort' },
-  reviewer: { tier: 'strong', level: 'high', atLeast: 'builder' },
-  scout: { tier: 'fast', level: 'medium' },
-  vision: { tier: 'strong', level: 'medium' },
+  builder: { tier: 'effort', level: 'effort', min: 'strong' },
+  reviewer: { tier: 'strong', level: 'high', atLeast: 'builder', min: 'strong' },
+  scout: { tier: 'fast', level: 'medium', min: 'fast' },
+  mechanical: { tier: 'fast', level: 'medium', min: 'fast' },
+  vision: { tier: 'strong', level: 'medium', min: 'strong' },
 };
-export const SPECIALIST = { tier: 'strong', level: 'effort' };
+export const SPECIALIST = { tier: 'strong', level: 'effort', min: 'strong' };
 export const SPECIALIST_EXAMPLES = ['3d', 'ui', 'systems', 'writing', 'data', 'security'];
 
 /** True for a tier: `fast`, `strong` or `frontier`, and nothing that names a model. */
@@ -528,6 +533,9 @@ export function projectAgents(aepRoot) {
   let model = fields.model;
   if (model !== undefined && !isModelTier(model)) {
     problems.push(`model "${model}" in ${PROJECT_RULE} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
+    model = undefined;
+  } else if (model !== undefined && tierRank(model) < tierRank(ROLES.builder.min)) {
+    problems.push(`model "${model}" in ${PROJECT_RULE} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is for scouts and mechanical work`);
     model = undefined;
   }
   return { file, cap: fields['effort-cap'], model, problems };
@@ -581,9 +589,11 @@ export function effortCapNotice(cap) {
 /**
  * The human's model roster, from the profile's frontmatter: `models:`, a list
  * of entries, each a model's `id`, its `provider` (Claude's ids carry it), the
- * `tier`s and `role`s it serves (none: every base role), `use: rare` for a
- * model that needs a recorded reason, and `good-for`; and `floor:`, the id of
- * the cheapest model anything may run on. A bad entry is ignored and named.
+ * `tier`s and `role`s it serves (none: every base role), its `levels:` per role
+ * (`any` for the rest, the keys being roles it serves too), `default: true` for
+ * the model that serves any role, `use: rare` for a costly model that runs only
+ * when one of its `when:` triggers fires, and `good-for`; and `floor:`, the id
+ * of the cheapest model anything may run on. A bad entry is ignored and named.
  */
 export function modelRoster({ home = aepHome() } = {}) {
   const profile = path.join(home, 'profile.md');
@@ -611,12 +621,23 @@ export function modelRoster({ home = aepHome() } = {}) {
       problems.push(`model ${id} is listed twice in ${profile}; the first holds`);
       continue;
     }
+    const levels = {};
+    if (raw.levels && typeof raw.levels === 'object' && !Array.isArray(raw.levels)) {
+      for (const [role, level] of Object.entries(raw.levels)) {
+        if (effortRank(level) >= 0) levels[role] = level;
+        else problems.push(`model ${id} in ${profile} gives ${role} the level "${level}", not one of ${EFFORT_CAPS.join(', ')}, so it is ignored`);
+      }
+    } else if (raw.levels !== undefined) problems.push(`model ${id} in ${profile} has levels that are not a map (levels: { builder: high }), so they are ignored`);
+    const roles = [...new Set([...list(raw.roles ?? raw.role), ...Object.keys(levels).filter((role) => role !== 'any')])];
     entries.push({
       id,
       provider: raw.provider ? String(raw.provider).trim() : (/^claude\b/i.test(id) ? 'claude' : null),
       tiers: good,
-      roles: list(raw.roles ?? raw.role),
+      roles,
       rare: raw.use === 'rare',
+      when: list(raw.when),
+      levels,
+      default: raw.default === 'true' || raw.default === true,
       good_for: raw['good-for'] ? String(raw['good-for']).trim() : '',
     });
   }
@@ -633,24 +654,112 @@ export function modelRoster({ home = aepHome() } = {}) {
 }
 
 /**
- * The model for one job, by the profile's mask: the cheapest roster entry, in
- * tier order then roster order, that serves the tier and the role, never below
- * the floor. A specialist role prefers an entry that names it; a base role
- * takes any entry that names no roles, or names it. The floor is a model:
- * nothing runs at a tier below its own, and at its tier nothing listed before
- * it, the roster's cheaper end. Where none serves, the nearest stronger tier
- * runs; where nothing at or above serves, the strongest model there is runs;
- * `fallback` says which, and why. A `use: rare` entry runs only with a reason,
- * when `frontier` itself was asked for, or as the last model that serves.
- * `avoid` keeps a second review round off the first round's model and provider
- * where the roster has another. Never stops: with no roster, `model` is null
- * and the runtime's own model runs.
+ * Which providers this machine can launch, found now and never stored: the
+ * runtime's own word (`--reach`, else `AEP_REACH`, a comma list), or else a
+ * provider's sign-in on this machine. A provider AEP does not know is taken as
+ * reachable, since its launch is the only test there is.
  */
-export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, reason = null, avoid = null } = {}) {
-  const notes = [];
-  if (!roster.entries.length) {
-    return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes };
+const PROVIDER_ALIASES = { anthropic: 'claude', codex: 'openai', gpt: 'openai', gemini: 'google' };
+const SIGN_INS = {
+  claude: { keys: ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDECODE'], files: (home, env) => [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')] },
+  openai: { keys: ['OPENAI_API_KEY', 'CODEX_API_KEY'], files: (home, env) => [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'auth.json')] },
+  google: { keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], files: (home) => [path.join(home, '.gemini', 'oauth_creds.json'), path.join(home, '.gemini', 'settings.json')] },
+};
+const providerKey = (provider) => {
+  const name = String(provider ?? '').trim().toLowerCase();
+  return PROVIDER_ALIASES[name] ?? name;
+};
+export function providerReach({ list = null, env = process.env, home = os.homedir() } = {}) {
+  const said = typeof list === 'string' && list.trim() ? list : env.AEP_REACH;
+  if (typeof said === 'string' && said.trim()) {
+    const named = new Set(said.split(',').map(providerKey).filter(Boolean));
+    return { from: list ? '--reach' : 'AEP_REACH', reachable: (provider) => !provider || named.has(providerKey(provider)) };
   }
+  return {
+    from: 'sign-ins',
+    reachable: (provider) => {
+      const known = provider ? SIGN_INS[providerKey(provider)] : null;
+      if (!known) return true;
+      return known.keys.some((key) => Boolean(env[key])) || known.files(home, env).some((file) => fs.existsSync(file));
+    },
+  };
+}
+
+/** A trigger as said, for matching: lowercase, one space, no closing stop. */
+const triggerKey = (value) => String(value ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.;:,!\s]+$/, '').trim();
+
+/** True when `said` names one of the entry's `when:` triggers, whole or by a start of ten letters or more. */
+export function triggerFires(entry, said) {
+  const key = triggerKey(said);
+  if (!key) return false;
+  if (!entry.when?.length) return true;
+  return entry.when.some((trigger) => {
+    const own = triggerKey(trigger);
+    return own === key || (key.length >= 10 && own.startsWith(key));
+  });
+}
+
+/**
+ * The model for one job, by the profile's mask. A model choice must never be
+ * the cause of a failure, so cost comes second: a role never runs below its
+ * minimum (`strong` for all but `scout` and `mechanical`), never below the
+ * floor, and a costly `use: rare` model runs only when one of its `when:`
+ * triggers fires, when frontier itself was asked for, or as the last model
+ * that serves. Otherwise the cheapest entry, in tier order then roster order,
+ * that serves the tier and the role: one that names the role, then the
+ * `default: true` model, then a general one (no roles; every base role and,
+ * said, a specialist). The floor is a model: nothing runs at a tier below its
+ * own, and at a tier it serves nothing listed before it. Where none serves, the
+ * nearest stronger tier runs; where nothing at or above serves, the strongest
+ * model there is; `fallback` says which, and why. `reach` says which providers
+ * this machine can launch: an unreachable pick falls back up or across, a level
+ * higher where it goes across (`raise`), and says so; when nothing is
+ * reachable the finding is set aside. `avoid` keeps a round off a model and its
+ * provider where the roster has another. Never stops: with no roster, or
+ * nothing at the role's minimum, `model` is null and the runtime's own runs.
+ */
+export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, when = null, reason = null, avoid = null, reach = null } = {}) {
+  const trigger = when ?? reason ?? null;
+  if (!roster.entries.length) {
+    return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes: [], trigger };
+  }
+  const live = reach ? roster.entries.filter((entry) => reach.reachable(entry.provider)) : roster.entries;
+  const preferred = routeAmong(roster, roster.entries, { role, tier, trigger, avoid, filtered: false });
+  if (!reach || !preferred.entry || live.includes(preferred.entry)) return shapePick(role, preferred, trigger);
+  if (!live.length) {
+    const pick = shapePick(role, preferred, trigger);
+    pick.notes.push(`no model in the roster is reachable from here (${reach.from}), so reachability is set aside`);
+    return pick;
+  }
+  const fallback = routeAmong(roster, live, { role, tier, trigger, avoid, filtered: true });
+  const pick = shapePick(role, fallback, trigger);
+  pick.unreachable = preferred.entry.id;
+  if (pick.model) {
+    const across = tierRank(fallback.tier) <= tierRank(preferred.tier);
+    if (across) pick.raise = 1;
+    pick.notes.unshift(`${role} ran on ${pick.model.id}: ${preferred.entry.id} is not reachable`);
+  } else pick.notes.unshift(`${preferred.entry.id} is not reachable, and no reachable model serves ${role} at ${preferred.tier}`);
+  return pick;
+}
+
+function shapePick(role, chosen, trigger) {
+  const model = chosen.entry ? {
+    id: chosen.entry.id,
+    provider: chosen.entry.provider,
+    good_for: chosen.entry.good_for,
+    level: chosen.entry.levels?.[role] ?? chosen.entry.levels?.any ?? null,
+  } : null;
+  const fired = chosen.entry?.rare && chosen.how === 'fired' ? trigger : null;
+  return { role, tier: chosen.tier, model, fallback: chosen.gap, notes: chosen.notes, trigger: fired ?? (chosen.entry?.rare ? trigger : null) };
+}
+
+/** The role's minimum tier: what designs, builds, debugs, reviews or judges runs on strong or above. */
+export function roleMinimum(role) {
+  return (ROLES[role] ?? SPECIALIST).min;
+}
+
+function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
+  const notes = [];
   const base = Object.hasOwn(ROLES, role);
   const floorIndex = roster.floor ? roster.entries.findIndex((entry) => entry.id === roster.floor) : -1;
   const floorTiers = floorIndex >= 0 ? roster.entries[floorIndex].tiers : [];
@@ -659,66 +768,105 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   // tier nothing runs.
   const allowed = (entry, rank) => floorIndex < 0 || (rank >= roster.floorRank && (!floorTiers.includes(MODEL_TIERS[rank]) || roster.entries.indexOf(entry) >= floorIndex));
   const asked = Math.max(tierRank(tier), 0);
-  const start = Math.max(asked, roster.floorRank);
-  const rareOk = (entry) => !entry.rare || Boolean(reason) || tier === 'frontier';
-  const serves = (entry) => entry.roles.includes(role) || entry.roles.length === 0;
-  // A second round prefers another model, and another provider, for other blind spots.
+  const least = tierRank(roleMinimum(role));
+  const start = Math.max(asked, roster.floorRank, least);
+  const top = (entry) => Math.max(...entry.tiers.map(tierRank));
+  const named = (entry) => entry.roles.includes(role);
+  const general = (entry) => entry.roles.length === 0;
+  const serves = (entry) => named(entry) || entry.default || general(entry);
+  const rareOk = (entry) => !entry.rare || tier === 'frontier' || (Boolean(trigger) && triggerFires(entry, trigger));
+  // A second round may ask for another model, and another provider, for other blind spots.
   const away = (entry) => (!avoid ? 0 : entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
-  const ranked = (pool) => [...pool].sort((x, y) => away(x[0]) - away(y[0]));
+  const order = (entry) => (named(entry) ? 0 : entry.default ? 1 : 2);
+  const how = (entry) => ['named', 'default', 'general'][order(entry)];
   const at = (rank, ok) => {
-    const serving = roster.entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[rank]) && allowed(entry, rank) && ok(entry));
-    // Named before general; a second round's avoided model goes last across both,
-    // so a reviewer named in the roster never shuts out another model.
-    const pool = ranked([...serving.filter((entry) => entry.roles.includes(role)).map((entry) => [entry, 'named']), ...serving.filter((entry) => entry.roles.length === 0).map((entry) => [entry, 'general'])]);
-    return pool.length ? { entry: pool[0][0], tier: MODEL_TIERS[rank], how: pool[0][1] } : null;
+    const pool = entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[rank]) && allowed(entry, rank) && serves(entry) && ok(entry));
+    pool.sort((x, y) => away(x) - away(y) || order(x) - order(y) || roster.entries.indexOf(x) - roster.entries.indexOf(y));
+    return pool.length ? { entry: pool[0], tier: MODEL_TIERS[rank], how: how(pool[0]) } : null;
   };
   let pick = null;
+  // A trigger the human wrote for a rare model asks for that model: it runs,
+  // at its own tier, even for a role it is not listed for, as `adversarial
+  // review of 3d work` brings the 3d model to the reviewer.
+  if (trigger) {
+    for (const entry of entries) {
+      if (!entry.rare || !entry.when?.length || !triggerFires(entry, trigger)) continue;
+      const rank = entry.tiers.map(tierRank).filter((r) => r >= start && allowed(entry, r)).sort((a, b) => a - b)[0];
+      if (rank !== undefined) {
+        pick = { entry, tier: MODEL_TIERS[rank], how: 'fired' };
+        break;
+      }
+    }
+  }
   for (let rank = start; rank < MODEL_TIERS.length && !pick; rank += 1) pick = at(rank, rareOk);
-  // Then a rare model that serves, before anything that does not.
+  // Then a rare model that serves, before anything weaker.
   for (let rank = start; rank < MODEL_TIERS.length && !pick; rank += 1) {
     pick = at(rank, (entry) => entry.rare);
     if (pick) pick.how = 'rare';
   }
-  // What the asked tier had that the pick passed over, so a message never
-  // says nothing serves where the floor, a rare use or a second round set it aside.
-  const there = roster.entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[asked]) && serves(entry) && allowed(entry, asked));
-  const why = there.length === 0 ? '' : start > asked ? '' : there.every((entry) => entry.rare) ? ' without a reason (a rare model does: pass --reason)' : '';
+  const where = filtered ? 'reachable from here' : 'in the profile';
+  const lift = start > asked
+    ? (roster.floorRank >= least && roster.floorRank > asked
+      ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start] }
+      : { said: `the ${role}'s minimum (fast is for scouts and mechanical work)`, to: MODEL_TIERS[start] })
+    : null;
+  // What the asked tier had that the pick passed over, so a message never says
+  // nothing serves where a rare use or a second round set it aside.
+  const there = entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[asked]) && serves(entry) && allowed(entry, asked));
+  const rareWhy = (list) => {
+    const triggers = [...new Set(list.flatMap((entry) => entry.when ?? []))];
+    return triggers.length ? `pass --when with one of its triggers: ${triggers.join('; ')}` : 'pass --when with the reason';
+  };
+  const why = there.length && !lift && there.every((entry) => entry.rare) ? ` without a trigger (a rare model does: ${rareWhy(there)})` : '';
   let gap = null;
   if (!pick) {
     // Nothing at or above the tier serves the role: the strongest model the
-    // floor allows runs, one that serves the role first, another than the
-    // avoided one first, and the gap names it, so it never runs unsaid.
-    const top = (entry) => Math.max(...entry.tiers.map(tierRank));
-    const candidates = roster.entries.filter((entry) => allowed(entry, top(entry)));
-    const pool = (candidates.length ? candidates : roster.entries).map((entry) => [entry, serves(entry) ? 0 : 1]);
-    pool.sort((x, y) => top(y[0]) - top(x[0]) || x[1] - y[1] || away(x[0]) - away(y[0]));
-    const strongest = pool[0][0];
+    // floor allows, never below the role's minimum, runs, one that serves the
+    // role first; the gap names it, so it never runs unsaid.
+    const candidates = entries.filter((entry) => top(entry) >= least && allowed(entry, top(entry)));
+    if (!candidates.length) {
+      return {
+        entry: null,
+        tier: MODEL_TIERS[start],
+        how: 'none',
+        notes,
+        gap: `no model ${where} serves ${role} at ${MODEL_TIERS[Math.max(least, roster.floorRank)]} or above: the runtime's own model runs; add one to the roster`,
+      };
+    }
+    candidates.sort((x, y) => top(y) - top(x) || (serves(x) ? 0 : 1) - (serves(y) ? 0 : 1) || away(x) - away(y));
+    const strongest = candidates[0];
     const runsAt = MODEL_TIERS[top(strongest)];
     pick = { entry: strongest, tier: runsAt, how: 'any' };
-    const floorSaid = start > asked ? `the floor, ${roster.floor}, lifts ${role} to ${MODEL_TIERS[start]}, and ` : '';
-    gap = `${floorSaid}no model in the profile serves ${role} at ${MODEL_TIERS[start]} or above: ${strongest.id}${serves(strongest) ? '' : ` (kept for ${strongest.roles.join(', ')})`}, at ${runsAt}, runs instead; add one to the roster`;
+    const lifted = lift ? `${lift.said} lifts ${role} to ${lift.to}, and ` : '';
+    gap = `${lifted}no model ${where} serves ${role} at ${MODEL_TIERS[start]} or above: ${strongest.id}${serves(strongest) ? '' : ` (kept for ${strongest.roles.join(', ')})`}, at ${runsAt}, runs instead; add one to the roster`;
+  } else if (pick.how === 'fired') {
+    notes.push(`${pick.entry.id} runs: ${triggerKey(trigger)}`);
   } else if (tierRank(pick.tier) > asked) {
-    if (start > asked) {
-      gap = `the floor, ${roster.floor}, lifts ${role} from ${MODEL_TIERS[asked]} to ${MODEL_TIERS[start]}: ${pick.entry.id}${tierRank(pick.tier) > start ? `, at ${pick.tier}, the nearest that serves,` : ''} runs`;
+    if (lift) {
+      gap = `${lift.said} lifts ${role} from ${MODEL_TIERS[asked]} to ${lift.to}: ${pick.entry.id}${tierRank(pick.tier) > start ? `, at ${pick.tier}, the nearest that serves,` : ''} runs`;
+    } else if (pick.how === 'named' || pick.how === 'default') {
+      notes.push(`${role} runs on ${pick.entry.id} at ${pick.tier}, as the roster names it`);
     } else {
-      gap = `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
+      gap = `no model ${where} serves ${role} at ${MODEL_TIERS[asked]}${why}: ${pick.entry.id}, the nearest stronger, runs`;
     }
-  } else if (!base && pick.how !== 'named') {
-    const rareNamed = roster.entries.some((entry) => entry.rare && entry.roles.includes(role));
-    gap = rareNamed
-      ? `the model that names the role ${role} is for rare use (pass --reason to run it): ${pick.entry.id} serves it as a general ${pick.tier} model`
-      : `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
+  } else if (!base && pick.how === 'default') {
+    const rareNamed = entries.filter((entry) => entry.rare && named(entry));
+    if (rareNamed.length) notes.push(`${rareNamed.map((entry) => entry.id).join(', ')} names ${role} and is for rare use: ${rareWhy(rareNamed)}`);
+  } else if (!base && pick.how === 'general') {
+    const rareNamed = entries.filter((entry) => entry.rare && named(entry));
+    gap = rareNamed.length
+      ? `the model that names the role ${role} is for rare use (${rareWhy(rareNamed)}): ${pick.entry.id} serves it as a general ${pick.tier} model`
+      : `no model ${where} names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
   }
-  if (pick.entry.rare && !reason && tier !== 'frontier') notes.push(`${pick.entry.id} is for rare use: record why it ran`);
+  if (pick.entry.rare && pick.how !== 'fired' && !(trigger && triggerFires(pick.entry, trigger)) && tier !== 'frontier') notes.push(`${pick.entry.id} is for rare use: it runs because nothing else serves; record why`);
   if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier} or the fallback: the same model runs this round too`);
-  const { id, provider, good_for: goodFor } = pick.entry;
-  return { role, tier: pick.tier, model: { id, provider, good_for: goodFor }, fallback: gap, notes };
+  return { ...pick, gap, notes };
 }
 
 /**
  * The tier a role runs at for an effort: its blueprint, the effort's own for a
  * builder (the spec's `model:`, else the project's, else strong), and for a
- * reviewer never below the builder it reviews.
+ * reviewer never below the builder it reviews; never below the role's minimum.
  */
 export function roleTier(role, { spec = null, project = null, builder = null } = {}) {
   const effortTier = isModelTier(spec) ? spec : isModelTier(project) ? project : DEFAULT_MODEL_TIER;
@@ -729,20 +877,34 @@ export function roleTier(role, { spec = null, project = null, builder = null } =
     const floor = isModelTier(builder) ? builder : effortTier;
     if (tierRank(floor) > tierRank(tier)) tier = floor;
   }
+  if (tierRank(blueprint.min) > tierRank(tier)) tier = blueprint.min;
   return tier;
 }
 
-/** The level a role runs at for an effort, lowered to the cap. */
-export function roleLevel(role, { spec = null, cap = DEFAULT_EFFORT_CAP } = {}) {
+/**
+ * The level a role runs at for an effort, lowered to the cap: the spec's
+ * `effort:` for a role that takes the effort's, else the roster entry's level
+ * for the role (`model`), else the blueprint's.
+ */
+export function roleLevel(role, { spec = null, cap = DEFAULT_EFFORT_CAP, model = null } = {}) {
   const blueprint = ROLES[role] ?? SPECIALIST;
-  const wanted = blueprint.level === 'effort' ? (effortRank(spec) >= 0 ? spec : 'medium') : blueprint.level;
+  const own = effortRank(model) >= 0 ? model : null;
+  const wanted = blueprint.level === 'effort'
+    ? (effortRank(spec) >= 0 ? spec : own ?? 'medium')
+    : own ?? blueprint.level;
   return effortRank(wanted) > effortRank(cap) ? cap : wanted;
 }
 
-/** One line for the roster: each model with what it serves, and the floor. */
-export function rosterText(roster) {
+/** One step up the level scale, never above the cap. */
+export function levelUp(level, cap = DEFAULT_EFFORT_CAP) {
+  const next = EFFORT_CAPS[Math.min(effortRank(level) + 1, EFFORT_CAPS.length - 1)];
+  return effortRank(next) > effortRank(cap) ? (effortRank(level) > effortRank(cap) ? cap : level) : next;
+}
+
+/** One line for the roster: each model with what it serves, whether this machine reaches it, and the floor. */
+export function rosterText(roster, reach = null) {
   if (!roster.entries.length) return 'none in the profile: each agent runs on its runtime\'s own model';
-  const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.rare ? ', rare' : ''}`;
+  const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.default ? ', default' : ''}${entry.rare ? ', rare' : ''}${reach && !reach.reachable(entry.provider) ? ', not reachable' : ''}`;
   return `${roster.entries.map(one).join('; ')}${roster.floor ? `; floor ${roster.floor}` : ''}`;
 }
 
@@ -989,11 +1151,50 @@ export function stripComment(raw) {
   return raw;
 }
 
+/**
+ * The parts of an inline list or map body, split at commas outside quotes and
+ * brackets, so `a (b, c), d` is two parts; unbalanced text splits at every comma.
+ */
+function splitTop(inner) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if ('([{'.includes(ch)) depth += 1;
+    else if (')]}'.includes(ch)) depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      parts.push(inner.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(inner.slice(start));
+  return depth === 0 && !quote ? parts : inner.split(',');
+}
+
 /** Splits an inline `[a, b, c]` array, tolerating an empty one. */
 function parseInlineArray(raw) {
   const inner = raw.slice(1, -1).trim();
   if (inner === '') return [];
-  return inner.split(',').map(unquote);
+  return splitTop(inner).map(unquote);
+}
+
+/** An inline `{ a: b, c: [d, e] }` map, as a roster entry's `levels:` is written. */
+function parseInlineMap(raw) {
+  const map = {};
+  const inner = raw.slice(1, -1).trim();
+  if (inner === '') return map;
+  for (const part of splitTop(inner)) {
+    const pair = /^\s*([^:]+?)\s*:\s*(.*?)\s*$/.exec(part);
+    if (!pair) continue;
+    const value = pair[2];
+    map[unquote(pair[1])] = value.startsWith('[') && value.endsWith(']') ? parseInlineArray(value) : unquote(value);
+  }
+  return map;
 }
 
 /**
@@ -1018,6 +1219,7 @@ export function parseFrontmatterBlock(block) {
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   const scalar = (raw) => {
     const rest = stripComment(raw ?? '').trim();
+    if (rest.startsWith('{') && rest.endsWith('}')) return parseInlineMap(rest);
     return rest.startsWith('[') && rest.endsWith(']') ? parseInlineArray(rest) : unquote(rest);
   };
   for (let i = 0; i < lines.length; i += 1) {

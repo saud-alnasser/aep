@@ -63,13 +63,13 @@ keychain*), never its value. A commit message stays plain text.
 
 Read it once as the human would. A sentence they would read twice is rewritten.
 
-## New words
+## A new word
 
-The human learns the field's vocabulary as the work goes. A report that uses an
-expert term they may not know introduces it on a line of its own, the first time
-only: `New word: <term>, <what it means, in plain words> (<a source>)`. One to
-three a report, never more; they come from sharpening and the contexts'
-vocabularies (`[[skills/effort/domain]]`).
+Learning words is the human's, on the side, never in the work's way. Where a
+term truly helps, a report may carry one `New word: <term>, <plain meaning>
+(<a source>)` line, never required, appended with `node .aep/scripts/aep.mjs
+word "<term>" "<meaning>" --source <link>` to `~/.aep/words.md`, which
+nothing reads.
 
 ## Show what has shape
 

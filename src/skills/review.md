@@ -65,9 +65,9 @@ Fix Nits that are cheap and clearly better; leave the rest.
 Once the first round's fixes are in, review again: a fresh reviewer, at high
 again, over the new range, told what changed and why. A fix can break what the
 first reviewer passed, and the second round is where that shows. Skip it only
-when the first round changed nothing. Run it on another model, and another
-provider, where the roster has one (`--avoid <first round's model>`): other
-blind spots.
+when the first round changed nothing. It runs on the roster's default with a
+fresh context, unless a trigger of the roster brings a specialist, as
+`adversarial review of 3d or art work` does (`[[skills/learn/roster]]`).
 
 Two rounds is a budget, so an effort cannot loop on review forever: fixes
 from findings and every other change spend it, never renew it. Only a change
@@ -75,6 +75,11 @@ to the spec itself mid-effort, a redesign or a new outcome or check, buys a
 fresh pair, since it is a different change to judge: raise the spec's
 `build:` by one, and say under `# Decisions` what in the spec changed. The
 stage then reads `review 1/2 (build 2)`.
+
+So freeze the scope before review. Orders that arrive while you build are
+folded into the spec, and built, before the first round starts; the budget
+starts at the freeze, so a late order never throws away review work. Review
+only once the whole scope is built and the local checks pass.
 
 The second round is adversarial: brief the reviewer with the first round's
 findings, what you fixed, and what you declined and why, and ask it to break
