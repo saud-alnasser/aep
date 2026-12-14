@@ -19,7 +19,7 @@ next agent will find it without searching.
 | how an area of the code fits together, and where to look | `.aep/contexts/<area>.md` | everyone on this repository |
 | something that must always be done here | `.aep/rules/<name>.md` | everyone on this repository |
 | a standing preference of the human | `~/.aep/profile.md` | every session the human runs |
-| what the product is for its whole life, its north star and core rules | `.aep/product.md` (`[[templates/product.template]]`), optional | every vision and effort |
+| the product's stable core: purpose, pillars, core rules, non-goals, look and feel; the human's to change | `.aep/product.md` (`[[templates/product.template]]`), optional | every vision and effort |
 | an expert term of the problem's field, with its source | the vocabulary of its context | every effort in that area |
 | what an effort found out, as evidence | the effort's `evidence/` | that effort's reviewers |
 

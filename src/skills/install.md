@@ -43,10 +43,11 @@ index. Then:
 2. Fill `contexts/repository.md`: what this repository is, its areas, where to
    start reading. Facts only.
 3. Write `AGENTS.md`'s first line: what this repository is.
-4. Draft `.aep/product.md` from `[[templates/product.template]]`: what the
-   product is for its whole life, from the README, any visions and any design
-   document. Link a design document rather than copying from it. Show the
-   draft to the human and write it only on their yes; on a no, write nothing.
+4. Draft `.aep/product.md` from `[[templates/product.template]]`: the stable
+   core of the product, about a page, from the README, any visions and any
+   design document. Distill a design document's core and link it for the
+   detail; do not copy it. Show the draft to the human and write it only on
+   their yes; on a no, write nothing.
 5. Offer the runtime adapters the repository needs (`--update --adapters
    claude`, `opencode`, or `agents`), saying what each writes; files outside
    `.aep/` are the repository's, so ask. Offer none for a runtime whose plugin

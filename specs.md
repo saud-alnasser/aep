@@ -501,15 +501,17 @@ premise the fixes shared before a third; both are on the effort skill's
 ### 11.12 The product and the words
 
 `.aep/product.md`, written from the `product` template, is optional: the
-product's own vision for its whole life (what it is, who it is for, its north
-star, core rules, and look and feel: one codified style, or a link to the
-design system, which agents read before visual or UI work and review holds new
-UI to), above the milestone visions, which link it. Agents read
-it when it exists, and nothing checks for it or warns without it; a project
-with its own design document makes it a paragraph and a link. Install and the
-upgrade to 5.4 print a reminder while there is none, and the agent drafts it
-from the README, the visions and any design document (linked, never copied)
-and writes it only on the human's yes. Expert words go
+project's design document minified to its stable core, about a page (its
+purpose and who it is for, design pillars, core rules, non-goals, and the
+principles of its look and feel, which agents read before visual or UI work
+and review holds new UI to), above the milestone visions, which link it.
+Detail that changes often stays in the design document or the specs, linked
+from it. Changes are rare and the human's: agents propose them and never edit
+it silently. Agents read it when it exists, and nothing checks for it or warns
+without it. Install and the upgrade to 5.4 print a reminder while there is
+none, and the agent drafts it from the README, the visions and any design
+document (its stable core distilled, the rest linked) and writes it only on
+the human's yes. Expert words go
 where AEP already keeps the problem's words: sharpening names the one to three
 an effort turns on, with sources opened and confirmed, and the domain page
 puts the lasting ones in the vocabulary of their context. A report introduces

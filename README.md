@@ -218,7 +218,8 @@ merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
 Efforts verify through the running app by your project's drive page,
 `.aep/skills/effort/drive.md`, and a new vision proposes an early effort that
 builds the tools to see a change in seconds. An optional `.aep/product.md`
-holds the product's own vision, above the milestone visions.
+is your design document minified to its stable core, about a page above the
+milestone visions; agents propose changes to it, and you make them.
 
 ### Measuring
 

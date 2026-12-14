@@ -130,15 +130,17 @@ Seeing the real app
 
 The product and the words
 - [ ] An optional product page (`.aep/product.md`, from a template) is the
-  product's own vision for its whole life, above the milestone visions, which
-  link it: what it is, who it is for, its north star, core rules, and look and
-  feel (one codified style, or a link to the design system, read before any
-  visual or UI work and held to in review), or a link to the project's own
-  design. Agents read it when it exists; nothing breaks or
-  warns without it.
+  project's design document minified to its stable core, about a page, above
+  the milestone visions, which link it: purpose and who it is for, design
+  pillars, core rules, non-goals, and look-and-feel principles (read before
+  any visual or UI work and held to in review). Detail that changes often
+  stays in the design document or specs, linked from it. Changes are the
+  human's: agents propose them and never edit it silently. Agents read it when
+  it exists; nothing breaks or warns without it.
 - [ ] Install, and the upgrade to 5.4, draft `.aep/product.md` from the README,
-  visions and any design document (linking a design document, never copying
-  it) for the human to confirm; nothing writes it silently.
+  visions and any design document (distilling its stable core and linking the
+  rest, never copying it) for the human to confirm; nothing writes it
+  silently.
 - [ ] Sharpening names one to three expert terms for the work, each with a
   confirmed source, and the lasting ones go into a context's vocabulary through
   the domain page. No new spec section, glossary or close step.
@@ -219,6 +221,7 @@ Release
 - Added on 2026-12-14, through the vision thread: `.aep/product.md` ships in 5.4, drafted at install and at the upgrade for the human to confirm, from the README, visions and any design document, a design document linked and never copied; never written silently. The script cannot judge what a product is, so `install.mjs` prints the reminder while there is none and the install skill and the manage skill's upgrade do the drafting.
 - Added on 2026-12-14, through the vision thread: `product.md` gets `# Look and feel`, the product's one style or a link to its design system, read by the UI page before visual work and held to by the reviewer's standards; no new mechanism. The iteration kit is the project's, one that grows: a vision proposes starting it only where the project has none, and otherwise efforts add the tools their systems need; the drive page is likewise one per project.
 - Added on 2026-12-14, through the vision thread: progress by stage, not by ticks, because checks often sit at 0/N until late (worldline's 75-technology showed 0/11 in review). The stage is the later of what the record shows and what `stage:` says, so a stale `stage:` never pulls an effort back; the record reads no forge, keeping `aep status` offline, so review rounds and the pull request's state come through `stage:` (`review 2`). A strip fills one segment per stage done, as in the human's example. The strip's rules live on a new `write/visuals` page, with the in-chat visual rules moved there from the write skill, which sat at its word budget.
+- Sharpened on 2026-12-14, through the vision thread: `product.md` is the design document minified, its stable core in about a page: purpose and who it is for, design pillars, core rules, non-goals, and look-and-feel principles. Detail that changes often stays in the design document (worldline's `specs/specs.md`) or the specs, linked from it. Changes are rare and the human's: agents propose them and never edit it silently, and the rule is written into the page itself, which every agent reads, so no skill had to grow. The north star went into `# Product`'s purpose, since the human's list did not name it. Their words: "it is the design document but minified; it has the core things that are less subject to change, making it more stable."
 - The shouting scan flagged `> [!WARNING]` in the write skill. A word in backticks is shown, not said, the same reason the scan already skips fences, so the scan now skips inline code rather than the skill avoiding the callout names. Fixing it showed a pre-existing bug of the same shape: removing a fence's lines shifted the line number of every later hit. Fences are now blanked, line count kept, and both have tests that fail when the fix is reverted.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 

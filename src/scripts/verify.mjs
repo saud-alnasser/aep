@@ -2555,11 +2555,12 @@ section('woven', () => {
   const drive = src('templates/drive.template.md');
   for (const part of ['## Launch', '## Doctor', '## Drive', '## Evidence', '## Cleanup', '## Features', 'paths:', 'verified:']) ok(drive.includes(part), `the drive template carries ${part}`);
   const product = src('templates/product.template.md');
-  ok(/optional/.test(product) && /# North star/.test(product) && /# Core rules/.test(product) && /Visions link it/.test(product), 'the product template is the optional page above the visions');
+  ok(/optional/.test(product) && /design document\s+minified to its stable core/.test(product) && /about a\s+page/.test(product) && ['# Product', '# Pillars', '# Core rules', '# Non-goals', '# Look and feel'].every((heading) => product.includes(`\n${heading}\n`)) && /visions link it/.test(product), 'the product template is the design document minified to its stable core, above the visions');
+  ok(/Changes to this page are rare and the human's call: an agent proposes one in\s+its report and never edits the page itself/.test(product) && /it belongs in the design document or a spec, linked from here/.test(product), 'the product page is the human\'s to change, and detail that changes often stays out of it');
   ok(/# Look and feel/.test(product) && /`# Look and feel` of `\.aep\/product\.md`/.test(src('skills/effort/ui.md')) && /`# Look and feel` of `\.aep\/product\.md`/.test(src('agents/reviewer.md')), 'the product\'s look and feel is read before UI work and held to in review');
   ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
-  ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Link a design document rather than copying from it/.test(src('skills/install.md')) && /only on their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
+  ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Distill a design document's core and link it for the\s+detail; do not copy it/.test(src('skills/install.md')) && /only on\s+their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
   ok(/5\.4's `\.aep\/product\.md`, is\s+drafted, shown, and written only on their yes/.test(src('skills/manage.md')), 'the upgrade drafts it the same way');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);

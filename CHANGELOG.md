@@ -71,11 +71,13 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   warns when the paths it covers changed since it was last driven. After
   pstack's `create-verification-skill` and `maintain-verification-skill`.
 - **The product page.** An optional `.aep/product.md`, from the new `product`
-  template, is the product's own vision for its whole life, above the
-  milestone visions, which link it. Its `# Look and feel` is the product's one
-  style, or a link to its design system: agents read it before visual or UI
-  work, and review holds new UI to it. Agents read it when it exists; nothing
-  needs it.
+  template, is the project's design document minified to its stable core, in
+  about a page: purpose and audience, design pillars, core rules, non-goals,
+  and look and feel. It sits above the milestone visions, which link it, and
+  links the design document and specs for detail that changes often. Agents
+  read `# Look and feel` before visual or UI work, and review holds new UI to
+  it. Changes are rare and yours: agents propose them, never edit it
+  silently. Nothing needs it.
 - **New words.** Sharpening names the one to three expert terms a task turns
   on, with confirmed sources; the lasting ones go into a context's vocabulary;
   a report introduces each on a `New word:` line, so the human learns the
@@ -149,8 +151,8 @@ cap is.
 - To let a vision make its own product calls, add `product: vision` to its
   frontmatter.
 - Draft `.aep/product.md` from the new `product` template, from the README,
-  the visions and any design document (link a design document, never copy
-  it). The upgrade prints a reminder while there is none; the agent shows the
+  the visions and any design document (its stable core distilled, the rest
+  linked). The upgrade prints a reminder while there is none; the agent shows the
   draft and writes it only on your yes.
 - A standing preference in the profile that sets reasoning effort or review
   rounds now has a home in AEP: remove the profile line so the rule is not

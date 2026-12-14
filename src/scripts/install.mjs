@@ -830,7 +830,7 @@ function main() {
   // The product page is drafted by the agent for the human to confirm, never
   // written here: only a person can say what the product is.
   if (!fs.existsSync(path.join(aep, 'product.md'))) {
-    process.stdout.write('\nno .aep/product.md: draft one from templates/product.template.md, from the README, the visions and any design document (link a design document, never copy it), and write it only once the human confirms it\n');
+    process.stdout.write('\nno .aep/product.md: draft one from templates/product.template.md, from the README, the visions and any design document (its stable core in about a page, the rest linked, never copied), and write it only once the human confirms it\n');
   }
   if (!dryRun) {
     writeIndex(aep);
