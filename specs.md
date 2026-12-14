@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.4.2
+**Version:** 5.4.3
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -214,8 +214,8 @@ merge itself once the repository's required checks pass (`merge: auto` in the
 vision file, which grants for every effort naming it)? On no to launching it stops, and
 `/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
 resumes one in any session. An effort is ready when every dependency, in the
-map and as a blocked-by issue, has merged (or, under `merge: human`, closed
-and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
+map and as a blocked-by issue, has merged (or, where the vision file grants
+`allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
 request open), and it shares no files with a running effort. For each ready
 effort it drafts the spec, runs
 `aep open` from the main checkout, and starts one thread or session in the
@@ -285,7 +285,8 @@ is the project's, one that grows: where there is none, the map proposes an
 early effort that starts it, and otherwise efforts that build a new system add
 the tools it needs (11.11).
 After every merge the vision thread runs `aep board` (13) and republishes the
-page wherever the human asked to see it. When the human comes back, or asks
+page wherever the human asked to see it, or, for a live board, writes its
+data to the artifact's db. When the human comes back, or asks
 where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
 what changed since they last looked, one plain line an effort, then each
 decision that waits on them, with enough (the options, a recommendation, the
@@ -358,9 +359,11 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `accepted`, `implemented`), `merge:` (`human`, the default, or `auto`),
 `bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
-`release`, `write-outside`), `effort:` (`low`, `medium` or `high`; `aep
-check` rejects any other value), optional `vision:` and `builds-on:`, and
-optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
+`release`, `write-outside`, and `stack`; `aep check` rejects any other name),
+`effort:` (`low`, `medium` or `high`; `aep
+check` rejects any other value), optional `vision:` and `builds-on:`,
+optional `reviewed:` and `rounds:`, the review record `aep review` writes
+(11.5), and optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
 as `review 2`, or `land`; `aep check` rejects any other value) and `measure:`
 (a measured effort's key number against its target, as `legality 72% -> 95%`). A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
@@ -396,9 +399,25 @@ roster's default with a fresh context, a specialist only where a roster trigger
 brings one. The reviewer runs at least as strong as the builder it reviews. The two rounds are a budget,
 so an effort cannot loop between building and reviewing forever: fixes and
 other changes never reset it. Only a change to the effort's spec mid-effort (a
-redesign, or any change to its outcome or checks) resets it to a fresh pair:
-the spec's `build:` goes up by one, the stage reads `review 1/2 (build 2)`, and
-`# Decisions` records the spec change that caused it. The scope is frozen
+redesign, or any change to its outcome, constraints, checks or out of scope)
+resets it to a fresh pair: the spec's `build:` goes up by one, the stage reads
+`review 1/2 (build 2)`, and `# Decisions` records the spec change that caused
+it. The budget is kept mechanically. `aep review <effort> [--whole]` starts
+each round: it records in the spec `reviewed:`, the head the round reads, and
+`rounds:`, the rounds spent in the build (0 to 2, which `aep check`
+validates), commits them, and prints the range. Build 1's first round reads
+the whole branch from its merge-base; every other round reads only the delta
+since the head last reviewed, unless the human asks for the whole (`--whole`).
+It refuses a third round in a build, and a raised `build:` whose outcome,
+constraints, checks and out of scope read as they did at the head last
+reviewed, and a `build:` raised by more than one with no review between: a
+spec change before a build's review starts joins that build, so rounds never
+stack. The delta leaves out the base merged in since the last round
+(it is read against that head with the base merged into it); a rebase that
+drops the reviewed head counts the budget from the commit that recorded it;
+and a round with only the record changed since is refused. `aep land` refuses a spec that records more than two rounds, before
+it closes anything. A pre-existing finding never grows a round: it goes to
+`# Needs you` or a follow-up, unless the profile asks to fix its shape now. The scope is frozen
 before review: orders that arrive during build are folded into the spec and
 built before the first round, and the budget starts at the freeze.
 
@@ -442,8 +461,13 @@ sections dropped: the write skill's `reports` page. Which runtime shows
 what is in the write skill, not the protocol. A choice is explained,
 illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary, except in one place: a pull request or issue body
-is written for people with the full Markdown set, opening with what changed and
-why, then how it was proven, then what needs a person, and ends with one fold,
+is written for people in a known order, each section headed by its emoji (a
+pull request: Outcome, What changed, Checks, Evidence, Risks / follow-ups,
+Links; an issue: What happens, Expected, Seen in, Idea), a skeleton a writer
+drops from and adds to in the same style, with `code` for names, fenced code
+blocks with a language tag for commands, excerpts, diffs and logs, and inline
+HTML (`<details>`, `<kbd>`, `<sub>`) where Markdown has none; `aep check` never
+fails a body for a missing section. It ends with one fold,
 closed by default, `<details><summary>AEP</summary>`, that holds everything
 agents need in one recorded layout (13, `fold`): the effort, its vision, stage,
 checks, grants, any bypass reason, decisions, review and links, which scripts
@@ -699,7 +723,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `check [--root <tree>] [--json]` | validates the tree |
-| `board [--out <dir>]` | writes the progress board, one self-contained page |
+| `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -731,8 +755,13 @@ number already in use, merged efforts included, is refused; with
 `tracker: github`, where the forge answers, the next free number is past its
 highest issue or pull request. A dependency named by `--on` or `builds-on:`
 counts as merged when it merged into the default branch's remote copy, fetched
-first, whatever local branch is left. Stacking on the
-current branch records that effort in `builds-on:`. An effort counts as merged
+first, whatever local branch is left. An effort waits for what it builds on
+to merge: a new effort whose base would be unmerged work, named by `--on` or
+`builds-on:` or taken from the current branch under `stack: true`, opens only
+where `allow: [stack]` stands in its draft spec or in the vision file it names
+(by `--vision` or `vision:`); otherwise `open` refuses, naming what it waits on
+and how the human grants stacking. Re-entering an effort already stacked checks
+nothing. Stacking on the current branch records that effort in `builds-on:`. An effort counts as merged
 when its branch is an ancestor of the base; when the base carries its spec and
 a commit on the base past the merge base, touching that spec, reads as the
 branch's tip in every file the branch's commits touched, or failing that one
@@ -864,6 +893,18 @@ A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
 the board is still written. The vision thread runs it after every merge.
+The board runs live with two more flags. `--data <dir>` writes the same board's
+data, hook sections included, as JSON documents for an artifact's db (one per
+part, each under 200 KiB, a part past it cut into pieces) and a `manifest.json`
+naming them and the build each carries; every string but a hook's markup
+passes `stripLocal`. `--live <dir>` writes a static page that subscribes to
+the `board` collection, waits while the manifest or any document it names is
+missing or from another build, gives the data's base commit and age, and
+draws the view with `board-render.mjs`, the render code `--out` runs, embedded
+verbatim. It never writes, sanitizes the hook's markup, and keeps only https
+links. The vision thread publishes it once as an artifact declared `db`,
+writes the documents on every merge and heartbeat, the manifest last, and
+republishes only when the page changes.
 
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
 `cap:`, `product:` and `heartbeat:` values, ownership, index freshness, reference
@@ -1093,7 +1134,14 @@ upgrade notes.
 - no shipped agent-facing text carries the emphatic absolutes of section 9, an
   em dash, or a curly quote;
 - install into a temporary repository validates;
-- `open` creates, re-enters and recreates an effort, and stacks with `--on`;
+- `open` creates, re-enters and recreates an effort, and stacks with `--on`
+  only under `allow: [stack]`, in the spec or its vision file;
+- `review` reads the whole branch in build 1's first round and the delta
+  after, refuses a third round and a raised `build:` whose spec is unchanged,
+  and `land` refuses a spec that records a third round;
+- a pull request body and an issue body rendered from the templates show the
+  known order, the emoji headings, code highlights, a fenced block with a
+  language and a `<details>` block, with the fold last;
 - `close` refuses an unticked check and a branch behind its base, stops with
   `--stop`, and removes a worktree holding a path longer than 260 characters;
 - `open` and `builder` refuse below the disk floor and warn below the mark;
@@ -1114,6 +1162,9 @@ upgrade notes.
   `status` lists the ask to raise it;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
+- `board --data` and `--live` round-trip: the live page's render of the
+  documents equals `--out`'s page, a part past the size limit reads back
+  whole, no document holds a local path, and the page never writes to the db;
 - `check` warns on a drive page whose covered files changed since its
   `verified:` fingerprint, including across a squash merge, and is silent when
   it is fresh or absent; `close` and spec checks are as

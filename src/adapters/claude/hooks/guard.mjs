@@ -259,7 +259,8 @@ function grantFor(found) {
 }
 
 /**
- * A frontmatter list: `field: [a, b]` inline, or `field: a`, one bare word.
+ * A frontmatter list: `field: [a, b]` inline, `field: a`, one bare word, or
+ * `field:` followed by `- a` lines, as YAML allows and the contract reads.
  * Quotes around an item are dropped; anything else is no list.
  */
 function listIn(text, field) {
@@ -268,6 +269,19 @@ function listIn(text, field) {
   if (!line) return [];
   const value = line[1].replace(/(^|\s)#.*$/, '').trim();
   const unquote = (item) => item.trim().replace(/^(["'])(.*)\1$/, '$2');
+  if (value === '') {
+    const items = [];
+    for (const next of block[1].slice(line.index + line[0].length).split(/\r?\n/).slice(1)) {
+      const item = /^[ \t]*-[ \t]+(.*)$/.exec(next);
+      if (!item) {
+        if (next.trim() === '' || /^[ \t]*#/.test(next)) continue;
+        break;
+      }
+      const name = unquote(item[1].replace(/(^|\s)#.*$/, ''));
+      if (/^[\w-]+$/.test(name)) items.push(name);
+    }
+    return items;
+  }
   if (value.startsWith('[')) {
     const close = value.indexOf(']');
     return close < 0 ? [] : value.slice(1, close).split(',').map(unquote).filter(Boolean);

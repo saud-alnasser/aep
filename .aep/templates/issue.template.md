@@ -43,16 +43,43 @@ except once when a vision adopts it as its parent issue (below): it
 is not kept in step with `spec.md`, which is canonical and lives in the
 repository.
 
-````markdown
-<What is wrong, or what is wanted, in plain words. A few lines.>
+In the same known order as a pull request (`[[templates/pull-request.template]]`):
+each section headed by its emoji, a skeleton to drop from and add to in the
+same style, never a form.
 
-## Done when
+````markdown
+## 🐞 What happens
+
+<What is wrong, in plain words, a few lines; for a wanted change,
+`## ✨ What is wanted`. Each name in `code`.>
+
+```text
+<the error or a short log, as it was seen>
+```
+
+## 🎯 Expected
 
 - <Each outcome that would show it is done, as a plain bullet>
 
-## Notes
+## 📍 Seen in
 
-<Anything that helps whoever picks this up. Omit the heading when empty.>
+<Where: the version, the command, the page; `<kbd>` for a key pressed.>
+
+## 💡 Idea
+
+<A way to fix or build it, if there is one.>
+
+## 📝 Notes
+
+<Anything that helps whoever picks this up.>
+
+<details><summary>🧾 <What the full log shows></summary>
+
+```text
+<a long log, folded>
+```
+
+</details>
 
 <details><summary>AEP</summary>
 
@@ -77,17 +104,18 @@ links: <links>
 - **Bullets, never checkboxes.** Checks are ticked in the effort's `spec.md`
   and shown in the pull request, never in the issue, so the two can never
   disagree.
+- **Omit a section that does not apply**, as `📍 Seen in` for an idea.
 - **A roadmap item's fold is empty** until an effort opens for it: leave it
   out until then.
 - **Never the whole spec.** The spec lives in the repository; the issue says
   what a person needs to decide whether it matters.
 - **A vision's parent issue** uses the same shape: the vision in plain words,
-  `## Done when` from the vision's done-checks, and the fold `aep fold --vision`
+  `## 🎯 Expected` from the vision's done-checks, and the fold `aep fold --vision`
   writes. Its sub-issues are the effort map; do not list them again
   in the body. An issue a vision started from becomes its parent: its body is
   rewritten to this shape once the human agrees, keeping its number, its
-  discussion, and the author's text under `## Notes`.
+  discussion, and the author's text under `## 📝 Notes`.
 - **A vision's sub-issue** is enough to work from alone, by anyone running
-  `/aep:effort #<n>`: the effort's outcome on top, its checks as `## Done when`,
-  its constraints, dependencies and out of scope under `## Notes`; its fold
+  `/aep:effort #<n>`: the effort's outcome on top, its checks as `## 🎯 Expected`,
+  its constraints, dependencies and out of scope under `## 📝 Notes`; its fold
   comes once an effort opens for it.

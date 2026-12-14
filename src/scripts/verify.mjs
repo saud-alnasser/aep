@@ -505,6 +505,7 @@ section('adapters', async () => {
   eq(plugin?.name, 'aep', 'the Claude plugin is named aep');
   const market = json(read(path.join(REPO, '.claude-plugin', 'marketplace.json')));
   eq(market?.plugins?.[0]?.source, './src/adapters/claude', 'the marketplace publishes src/adapters/claude');
+  ok(plugin?.license === 'Apache-2.0' && market?.plugins?.[0]?.license === 'Apache-2.0' && /^\s*Apache License\s+Version 2\.0, January 2004/.test(read(path.join(REPO, 'LICENSE'))), 'AEP is Apache-2.0: the LICENSE file, the plugin and the marketplace say so', { plugin: plugin?.license, market: market?.plugins?.[0]?.license });
 });
 
 section('frontmatter', () => {
@@ -696,7 +697,7 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:` or `bypass:` into it/.test(vision),
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
   ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
@@ -708,7 +709,7 @@ section('launch', () => {
   ok(/aep\.mjs land <effort>/.test(read(path.join(SRC, 'skills', 'effort.md'))), 'effort.md closes through aep land');
   for (const name of ['spec', 'vision']) {
     ok(/^bypass: never\b/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md carries bypass:`);
-    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
+    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside, stack/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
   }
   ok(!/\| State \|/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template keeps no progress column');
 });
@@ -833,18 +834,33 @@ section('open', () => {
   r = aep(repo, 'open', 'csv-export');
   ok(r.code === 0 && r.out.opened === 'recreated' && fs.existsSync(path.join(surface, '.aep', 'efforts', '1-csv-export', 'spec.md')), 'open recreates the worktree from the branch', r.out);
 
-  // --on stacks on an open effort; a draft that builds on one without it waits.
+  // An effort waits for what it builds on to merge: stacking on an open
+  // effort, with --on, is the human's opt-in, allow: [stack].
   write(surface, 'feature.txt', 'from effort 1\n');
   git(surface, 'add', '-A');
   git(surface, 'commit', '-q', '-m', 'work on 1');
   draft(repo, 'csv-import', ['imports a file'], 'builds-on: [1-csv-export]\n');
   r = aep(repo, 'open', 'csv-import');
-  ok(r.code === 1 && fs.existsSync(path.join(repo, '.aep', 'scratch', 'csv-import', 'spec.md')), 'a draft building on an open effort, without --on or stack, waits and keeps the draft', r.out);
+  ok(r.code === 1 && fs.existsSync(path.join(repo, '.aep', 'scratch', 'csv-import', 'spec.md')), 'a draft building on an open effort, without the grant, waits and keeps the draft', r.out);
+  ok(/allow: \[stack\]/.test(r.out.stop ?? '') && r.out.waits_on?.[0] === '1-csv-export', 'and says what it waits on and how stacking is granted', r.out);
+  r = aep(repo, 'open', 'csv-import', '--on', '1-csv-export');
+  ok(r.code === 1 && /not merged/.test(r.out.stop ?? '') && /allow: \[stack\]/.test(r.out.stop ?? '') && !git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').includes('2-csv-import'), 'open --on an unmerged effort, without allow: [stack], refuses and says how to grant it', r.out);
+  draft(repo, 'csv-import', ['imports a file'], 'builds-on: [1-csv-export]\nallow: [stack]\n');
+  r = aep(repo, 'open', 'csv-import');
+  ok(r.code === 1 && /--on 1-csv-export/.test(r.out.stop ?? ''), 'with the grant, a draft that builds on an open effort still stacks only by --on', r.out);
   r = aep(repo, 'open', 'csv-import', '--on', '1-csv-export');
   ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '2-csv-import', '--on opens the stacked effort, numbered next', r.out);
   eq(r.out.base, '1-csv-export', '--on branches from the effort\'s branch');
   ok(fs.existsSync(path.join(r.out.surface, 'feature.txt')), 'the stacked surface carries the work it builds on');
   ok(/builds-on:\s*\[1-csv-export\]/.test(read(path.join(r.out.surface, '.aep', 'efforts', '2-csv-import', 'spec.md'))), 'the stacked spec records builds-on');
+  // The vision file the draft names grants it for every effort of the vision.
+  draft(repo, 'csv-vision', ['works'], 'vision: v-stack\n');
+  r = aep(repo, 'open', 'csv-vision', '--on', '1-csv-export', '--number', '30');
+  ok(r.code === 1 && /vision file v-stack\.md/.test(r.out.stop ?? ''), 'a vision effort without the grant refuses, naming its vision file', r.out);
+  write(repo, '.aep/visions/v-stack.md', '---\nuse-when: "testing"\nstatus: active\nallow: [stack]\n---\n\n# Vision\n');
+  r = aep(repo, 'open', 'csv-vision', '--on', '1-csv-export', '--number', '30');
+  ok(r.code === 0 && r.out.base === '1-csv-export', 'allow: [stack] in the vision file grants stacking', r.out);
+  fs.rmSync(path.join(repo, '.aep', 'visions', 'v-stack.md'));
 
   // --number, --goal, numbering past existing efforts.
   draft(repo, 'numbered');
@@ -1027,14 +1043,164 @@ section('resume', () => {
   git(below, 'commit', '-q', '-m', 'work in 1');
   draft(below, 'stacked');
   r = aep(below, 'open', 'stacked');
+  ok(r.code === 1 && /stack: true/.test(r.out.stop ?? '') && /allow: \[stack\]/.test(r.out.stop ?? ''), 'stack: true alone, on an effort\'s branch, refuses without the grant', r.out);
+  draft(below, 'stacked', ['it works'], 'allow: [stack]\n');
+  r = aep(below, 'open', 'stacked');
   ok(r.code === 0 && r.out.base === '1-first' && fs.existsSync(path.join(r.out.surface, 'below.txt')), 'with stack: true, open branches from the current branch', r.out);
   ok(/builds-on:\s*\[1-first\]/.test(read(path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md'))), 'the stacked spec records the effort it stacks on');
   draft(repo, 'from-main');
   r = aep(repo, 'open', 'from-main');
   ok(r.code === 0 && r.out.base === 'main', 'with stack: true, open from the default branch still starts from it', r.out);
-  draft(below, 'named-on');
+  draft(below, 'named-on', ['it works'], 'allow: [stack]\n');
   r = aep(below, 'open', 'named-on', '--on', '2-further');
   ok(r.code === 0 && r.out.base === '2-further', '--on still decides over stack: true', r.out);
+  // A current branch the default branch already holds stacks on nothing: no grant needed.
+  git(repo, 'merge', '-q', '--no-edit', '1-first');
+  draft(below, 'after-merge');
+  r = aep(below, 'open', 'after-merge');
+  ok(r.code === 0 && r.out.base === 'main' && !r.out.builds_on.some((need) => need.effort === '1-first'), 'with stack: true, from a merged effort\'s branch, open needs no grant and starts from the default branch\'s tip', r.out);
+});
+
+section('review', () => {
+  // Two review rounds per build, the first build's first round over the whole
+  // branch and every other over the delta since the last; land refuses a third.
+  const repo = installedRepo('review');
+  const aep = aepIn(repo);
+  draft(repo, 'graded', ['it grades']);
+  let r = aep(repo, 'open', 'graded');
+  const tree = r.out.surface;
+  const spec = path.join(tree, '.aep', 'efforts', r.out.effort, 'spec.md');
+  const work = (name, message) => {
+    write(tree, name, `${name}\n`);
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', message);
+  };
+  const fields = () => contract.parseFrontmatterBlock(/^---\r?\n([\s\S]*?)\r?\n---/.exec(read(spec))[1]).fields;
+  work('one.txt', 'feat: one');
+  tick(spec);
+  git(tree, 'commit', '-q', '-am', 'tick');
+  const fork = git(repo, 'merge-base', 'main', r.out.branch);
+  const first = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.round === 1 && r.out.scope === 'whole' && r.out.from === fork && r.out.to === first, 'build 1\'s first round reviews the whole branch from its base', r.out);
+  ok(fields().reviewed === first && String(fields().rounds) === '1' && git(tree, 'status', '--porcelain') === '', 'and records the head it read and the round, committed', fields());
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /nothing changed since .*, the head last reviewed, but the review record/.test(r.out.stop ?? '') && String(fields().rounds) === '1', 'a retried round with only the record changed since is refused, and spends nothing', r.out);
+  work('two.txt', 'fix: two');
+  const second = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'delta' && r.out.from === first && r.out.to === second && r.out.adversarial === true && r.out.diff === `git diff ${first}..${second}`, 'the second round reviews only the delta since the first, and is the adversarial one', r.out);
+  work('three.txt', 'fix: three');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 1/.test(r.out.stop ?? '') && String(fields().rounds) === '2', 'a third round in the same build is refused, and nothing is recorded', r.out);
+
+  // land refuses a spec that records a third round.
+  fs.writeFileSync(spec, read(spec).replace(/^rounds: .*$/m, 'rounds: 3'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'a third round, by hand');
+  r = aep(tree, 'land', 'graded');
+  ok(r.code === 1 && /rounds: 3 in build 1, past the 2 review rounds/.test(r.out.stop ?? '') && fields().status !== 'implemented', 'land refuses a third round\'s head, before it closes anything', r.out);
+  let check = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: tree });
+  ok(check.code === 1 && /rounds is "3"/.test(check.stdout), 'aep check rejects rounds: past 2', check.stdout);
+  fs.writeFileSync(spec, read(spec).replace(/^rounds: .*$/m, 'rounds: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'back to two');
+
+  // A raised build: buys a fresh pair only where the spec itself changed.
+  fs.writeFileSync(spec, read(spec).replace(/^status: (.*)$/m, 'status: $1\nbuild: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 2, the spec unchanged');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /raised build: to 2, but its outcome, constraints, checks and out of scope read as they did/.test(r.out.stop ?? ''), 'a raised build: with the spec itself unchanged buys no round', r.out);
+  // New evidence on a ticked check is no change to it; widening its words is.
+  fs.writeFileSync(spec, read(spec).replace(/^- \[x\] it grades: verified by the suite$/m, '- [x] it grades: verified again, by the suite: twice'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 2, new evidence only');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /read as they did/.test(r.out.stop ?? ''), 'new evidence on a ticked check buys no round', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^- \[x\] it grades: verified again, by the suite: twice$/m, '- [x] it grades every answer: verified by the suite'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'spec: a check widened');
+  // Rounds never stack: a second spec change before build 2's review joins build 2.
+  fs.writeFileSync(spec, read(spec).replace(/^build: 2$/m, 'build: 3').replace(/^# Checks\r?\n\r?\n/m, '# Checks\n\n- [x] it grades thrice: verified by the suite\n'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'spec: build 3, before build 2 was reviewed');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /raised build: from 1 to 3 with no review between them/.test(r.out.stop ?? '') && String(fields().rounds) === '2', 'a spec change in build 2 then another in build 3 never stacks rounds: the build jump is refused', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^build: 3$/m, 'build: 2'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'both changes join build 2');
+  // The base moves on and is merged in, as AEP brings a branch up to date.
+  write(repo, 'base-moved.txt', 'other work\n');
+  git(repo, 'add', 'base-moved.txt');
+  git(repo, 'commit', '-q', '-m', 'feat: other work on main');
+  git(tree, 'merge', '-q', '--no-ff', '-m', 'merge main', 'main');
+  // Work merged in from elsewhere (another branch, a pull of this one) is reviewed.
+  git(repo, 'branch', 'side', fork);
+  const side = tempDir('review-side');
+  git(repo, 'worktree', 'add', '-q', side, 'side');
+  write(side, 'side.txt', 'work on the side\n');
+  git(side, 'add', 'side.txt');
+  git(side, 'commit', '-q', '-m', 'feat: side work');
+  git(tree, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+  const rebuilt = git(tree, 'rev-parse', 'HEAD');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 0 && r.out.build === 2 && r.out.round === 1 && r.out.scope === 'delta' && r.out.from === second && r.out.to === rebuilt && /review only what changed since/.test(r.out.brief), 'after a spec change, build 2\'s first round reviews only the delta since the head last reviewed', r.out);
+  const delta = git(tree, ...r.out.diff.replace(/^git /, '').split(' '), '--name-only').split(/\r?\n/).filter(Boolean);
+  ok(r.out.base_merged && !delta.includes('base-moved.txt') && delta.some((file) => file.endsWith('spec.md')) && /left out/.test(r.out.brief), 'the delta leaves out the base merged in since, so other work is not reviewed as this change', { delta, diff: r.out.diff });
+  ok(delta.includes('side.txt'), 'and keeps what was merged in from anywhere but the base', delta);
+  r = aep(tree, 'review', 'graded', '--whole');
+  ok(r.code === 0 && r.out.round === 2 && r.out.scope === 'whole' && r.out.from === git(repo, 'merge-base', 'main', r.out.to), '--whole reviews the whole branch where the human asks, and still counts', r.out);
+  const ticked = read(spec);
+  ok(/^- \[x\] it grades every answer/m.test(ticked), 'the spec keeps its ticks');
+  r = aep(tree, 'land', 'graded');
+  ok(r.code === 0 && r.out.state === 'ready', 'land goes on once the rounds are within the build\'s two', r.out);
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'and after both spec changes, only 2 rounds were owed past the head last reviewed, never 4', r.out);
+  // A rebase drops the reviewed head from the history, and the budget holds.
+  git(tree, 'rebase', '-q', '--force-rebase', git(tree, 'merge-base', 'main', 'HEAD'));
+  ok(spawnSync('git', ['merge-base', '--is-ancestor', fields().reviewed, 'HEAD'], { cwd: tree, env: ENV }).status === 1, 'the rebase dropped the head last reviewed from the branch');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /spent its 2 review rounds in build 2/.test(r.out.stop ?? ''), 'a rebase that drops the head last reviewed buys no round: the record commit still counts', r.out);
+  fs.writeFileSync(spec, read(spec).replace(/^build: 2$/m, 'build: 3'), 'utf8');
+  git(tree, 'commit', '-q', '-am', 'build 3 after the rebase, the spec unchanged');
+  r = aep(tree, 'review', 'graded');
+  ok(r.code === 1 && /read as they did at [0-9a-f]{12}/.test(r.out.stop ?? ''), 'after a rebase, a raised build: with the spec unchanged is refused in words, not a crash', r.out ?? r);
+
+  // aep check: the record's shape.
+  write(repo, '.aep/efforts/9-odd/spec.md', '---\nstatus: accepted\nreviewed: not-a-commit\nrounds: two\n---\n\n# Outcome\n\nx\n\n# Checks\n\n- [ ] one\n');
+  node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  check = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(check.code === 1 && /reviewed is "not-a-commit"/.test(check.stdout) && /rounds is "two"/.test(check.stdout), 'aep check rejects a reviewed: that is not a commit and a rounds: that is not 0 to 2', check.stdout);
+});
+
+section('readme', () => {
+  // The README matches AEP as it ships: every command it shows names a real
+  // command, flag, script, skill and adapter, and the ones that build nothing
+  // run here.
+  const readme = read(path.join(REPO, 'README.md'));
+  const aepSource = read(path.join(SRC, 'scripts', 'aep.mjs'));
+  const expected = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['no-such-command'], { cwd: REPO });
+  const known = (/Expected: ([^"]+?)"/.exec(expected.stdout)?.[1] ?? '').split(/,\s*/).filter(Boolean);
+  const said = [...readme.matchAll(/(?:aep\.mjs|`aep) ([a-z]+)((?: [<[-][^`\n]*)?)/g)];
+  ok(known.length > 10 && said.length >= 5, 'the README shows aep commands, and aep lists its own', { known, said: said.map((m) => m[1]) });
+  for (const [, command, rest] of said) {
+    ok(known.includes(command), `the README's \`aep ${command}\` is a command aep runs`, known);
+    for (const flag of rest.match(/--[a-z-]+/g) ?? []) ok(aepSource.includes(`'${flag}'`) || aepSource.includes(`${flag} `) || read(path.join(SRC, 'scripts', 'board.mjs')).includes(flag), `the README's \`aep ${command} ${flag}\` is a flag it reads`);
+  }
+  for (const [, script] of readme.matchAll(/node (?:<checkout>\/)?src\/scripts\/([\w-]+\.mjs)/g)) ok(fs.existsSync(path.join(SRC, 'scripts', script)), `the README's src/scripts/${script} exists`);
+  for (const flag of /install\.mjs ([^\n]*)/.exec(readme)?.[1].match(/--[a-z-]+/g) ?? []) ok(read(path.join(SRC, 'scripts', 'install.mjs')).includes(`'${flag}'`) || read(path.join(SRC, 'scripts', 'install.mjs')).includes(`${flag} `), `the README's install.mjs ${flag} is a flag it reads`);
+  const skills = [...new Set([...readme.matchAll(/\/aep:([a-z-]+)/g)].map((m) => m[1]))];
+  for (const skill of skills) ok(fs.existsSync(path.join(SRC, 'skills', `${skill}.md`)), `the README's /aep:${skill} is a skill`);
+  const shipped = fs.readdirSync(path.join(SRC, 'skills')).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
+  eq(shipped.filter((skill) => !skills.includes(skill)), [], 'the README names every skill that ships');
+  ok(/Claude Code \(a plugin\), OpenCode \(an adapter\)/.test(readme) && ['claude', 'opencode'].every((name) => fs.existsSync(path.join(SRC, 'adapters', name))) && fs.readdirSync(path.join(SRC, 'adapters')).length === 2, 'the README names the adapters that ship, and only those');
+  ok(contract.ALLOW_KINDS.includes('stack') && /allow: \[stack\]/.test(readme), 'the README says stacking is the allow: [stack] grant, a known act');
+  ok(['fills:', 'when:', 'only-when:', 'fallback:', 'default:'].every((field) => readme.includes(`\`${field}`) && read(path.join(SRC, 'scripts', 'contract.mjs')).includes(field.slice(0, -1))) && /`fast` < `balanced` < `strong` < `frontier`/.test(readme), 'the README gives the roster\'s fields and its tiers in order, each one the profile reads');
+  ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --data <dir>/.test(readme) && /board --live <dir>/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
+  ok(/## 📄 Licence\s+Apache 2\.0\. See \[LICENSE\]\(LICENSE\)/.test(readme) && /Apache License\s+Version 2\.0/.test(read(path.join(REPO, 'LICENSE'))), 'the README\'s licence line is the LICENSE file\'s');
+  ok(!/rebased on|rebase on/i.test(readme) && /merged in, never a rebase/.test(readme) && /never rebase/.test(read(path.join(SRC, 'skills', 'effort', 'landing.md'))), 'the README says a change is brought up to date by a merge, as land does, never a rebase');
+  const protocol = read(path.join(SRC, 'protocol.md'));
+  ok((protocol.match(/^[1-6]\. \*\*/gm) ?? []).length === 6 && (readme.match(/^[1-6]\. /gm) ?? []).length >= 6, 'the README\'s six rules are the protocol\'s six');
+  // The commands that only read or write scratch run.
+  const out = tempDir('readme-board');
+  const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--data', path.join(out, 'data'), '--live', path.join(out, 'live')], { cwd: REPO });
+  ok(board.code === 0 && fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, 'data', 'manifest.json')) && fs.existsSync(path.join(out, 'live', 'index.html')), 'the README\'s aep board, with --out, --data and --live, runs', board.stdout.slice(0, 400));
+  const check = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: REPO });
+  ok(check.code === 0, 'the README\'s aep check runs clean here', check.stdout.slice(-400));
 });
 
 section('merged', () => {
@@ -1236,7 +1402,7 @@ section('merged', () => {
     write(side.out.surface, 'side.txt', 'side\n');
     git(side.out.surface, 'add', '-A');
     git(side.out.surface, 'commit', '-q', '-m', 'work');
-    draft(far, 'next', ['works'], `builds-on: [${dep.out.effort}]\n`);
+    draft(far, 'next', ['works'], `builds-on: [${dep.out.effort}]\nallow: [stack]\n`);
     const next = farAep(far, 'open', 'next', '--on', side.out.effort);
     ok(next.code === 0 && next.out.base === side.out.effort, '--on stacks where the other effort it builds on merged on the remote, its local branch left over', next.out);
     ok(next.code === 0 && next.out.builds_on.some((need) => need.effort === dep.out.effort && need.state === 'merged'), 'and reports that effort merged', next.out);
@@ -2459,6 +2625,7 @@ section('guard', async () => {
     const partVision = effortTree('17-partial', 'merge: human\nvision: partial');
     const partSpec = effortTree('18-one', 'merge: human\nallow: "publish"');
     const oddSpec = effortTree('19-odd', 'merge: human\nallow: [frobnicate, merge, bypass]');
+    const blockSpec = effortTree('20-block', 'merge: human\nallow:\n  - publish   # one\n  - "release"\neffort: low');
     const kindCases = [['git push --force', 'force-push'], ['git push origin main', 'push-base'], ['git push --tags', 'push-tags'], ['git push --mirror', 'push-tags (mirror)'],
       ['npm publish', 'publish'], ['gh release create v1.0.0', 'release']];
     const outside = path.join(home, 'aep-verify-elsewhere', 'x.txt');
@@ -2471,6 +2638,7 @@ section('guard', async () => {
     eq([at(partSpec, 'npm publish'), at(partSpec, 'git push --force'), at(partSpec, 'git push --force && npm publish')], ['allow', 'ask', 'ask'],
       'live: in a standalone effort, a kind its spec does not allow is still asked');
     eq([at(oddSpec, 'git push --force'), at(oddSpec, 'gh pr merge 3')], ['ask', 'ask'], 'live: unknown kinds, merge and bypass in allow: grant nothing');
+    eq([at(blockSpec, 'npm publish'), at(blockSpec, 'gh release create v1.0.0'), at(blockSpec, 'git push --force')], ['allow', 'allow', 'ask'], 'live: a block list in allow: grants its kinds, and only those');
     eq([at(repo, 'git push --force'), at(repo, 'npm publish')], ['ask', 'ask'], 'live: the main checkout, no effort, has no allow: grant');
     write(plainTree, '.aep/efforts/11-self/spec.md', specText(`merge: auto\nbypass: allowed\nallow: ${KINDS}`));
     eq(at(plainTree, 'git push --force'), 'ask', 'live: allow: added to the spec but not committed grants nothing');
@@ -2633,6 +2801,26 @@ section('effort', async () => {
     const result = check();
     ok(result.code === 1 && new RegExp(`effort is "${bad}"`).test(result.stdout), `check rejects effort: ${bad} on a spec`, result.stdout);
   }
+  // allow: names known acts, inline, one bare act, or a block list; a misspelt one fails.
+  for (const allow of [`[${contract.ALLOW_KINDS.join(', ')}]`, '[]', 'stack', 'force-push   # one act', '\n  - stack\n  - publish']) {
+    spec(`medium\nallow: ${allow}`);
+    reindex();
+    ok(check().code === 0, `check accepts allow: ${allow.trim()}`, check().stdout);
+  }
+  for (const [allow, bad] of [['[stak]', 'stak'], ['[stack, merge]', 'merge'], ['frobnicate', 'frobnicate']]) {
+    spec(`medium\nallow: ${allow}`);
+    reindex();
+    const result = check();
+    ok(result.code === 1 && new RegExp(`allow names "${bad}", not an act`).test(result.stdout), `check rejects allow: ${allow}`, result.stdout);
+  }
+  write(repo, '.aep/visions/granting.md', '---\nstatus: active\nallow: [stak]\n---\n\n# Vision\n\nShip.\n');
+  reindex();
+  ok(check().code === 1 && /allow names "stak"/.test(check().stdout), 'check rejects an unknown act in a vision\'s allow:', check().stdout);
+  fs.rmSync(path.join(repo, '.aep', 'visions', 'granting.md'));
+  // Every act the guard grants is one check accepts.
+  const guardKinds = /const GRANTABLE = \{([^}]*)\}/.exec(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'guard.mjs')))?.[1] ?? '';
+  const granted = [...guardKinds.matchAll(/'([\w-]+)'/g)].map((match) => match[1]);
+  ok(granted.length > 0 && granted.every((kind) => contract.ALLOW_KINDS.includes(kind)), 'every kind the guard grants is in ALLOW_KINDS', granted);
   spec('medium');
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\nheartbeat: 5m\n---\n\n# Vision\n\nShip.\n');
   reindex();
@@ -3284,7 +3472,7 @@ section('effort', async () => {
   ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /^# cap: \{ level: medium \}/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and cap:');
   const reviewSkill = read(path.join(SRC, 'skills', 'review.md'));
   ok(/## 4\. A second round over the fixes/.test(reviewSkill), 'review keeps a second round over the fixes');
-  ok(/Two rounds is a budget, so an effort cannot loop on review forever/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /Only a change\s+to the spec itself mid-effort/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /review 1\/2 \(build 2\)/.test(reviewSkill), 'the review budget says why, and only a spec change resets it');
+  ok(/Two rounds per build is a budget, so review cannot loop/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome, constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /Rounds never\s+stack/.test(reviewSkill), 'the review budget says why, only a spec change after review started resets it, and rounds never stack');
 });
 
 section('woven', () => {
@@ -3334,7 +3522,7 @@ section('woven', () => {
   ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
-  ok(/## Catching the human up/.test(running) && /settle\s+it from your message alone/.test(running), 'the running page catches the human up with decidable asks');
+  ok(/## Catching the human up/.test(running) && /so one reply settles it/.test(running), 'the running page catches the human up with decidable asks');
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');
@@ -3673,13 +3861,35 @@ section('reconcile', async () => {
   const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
   const exampleOf = (text) => /^(`{3,})markdown\r?\n([\s\S]*?)\r?\n\1[ \t]*$/m.exec(text)?.[2] ?? '';
   const body = exampleOf(template);
-  const people = body.slice(0, body.indexOf('<details>'));
+  const people = body.slice(0, body.indexOf('<details><summary>AEP'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
-  ok(contract.aepFoldLast(body) && /## What changed[\s\S]*## How it was proven[\s\S]*## Needs you[\s\S]*## Risk[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body opens with what changed, then how it was proven, then what needs a person, and ends with the closed AEP fold', body);
+  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## 🙋 Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
   const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
+  // A body rendered from each template, its fold written by script, shows the
+  // pattern: the order, the emoji, code highlights, a fenced block with a
+  // language, and a details block besides the fold.
+  const issueTemplateText = read(path.join(SRC, 'templates', 'issue.template.md'));
+  const rendered = {
+    'pull request': contract.withFold(body.slice(0, body.indexOf('<details><summary>AEP')), contract.renderFold({ effort: '12-thing', decisions: 1 })),
+    issue: contract.withFold(issueBody.slice(0, issueBody.indexOf('<details><summary>AEP')), contract.renderFold({ effort: '12-thing', decisions: 1 })),
+  };
+  const ORDER = { 'pull request': /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links/, issue: /## 🐞 What happens[\s\S]*## 🎯 Expected[\s\S]*## 📍 Seen in[\s\S]*## 💡 Idea/ };
+  for (const [kind, text] of Object.entries(rendered)) {
+    const people = text.slice(0, text.indexOf('<details><summary>AEP'));
+    const pattern = {
+      order: ORDER[kind].test(people),
+      emoji: (people.match(/^## \p{Extended_Pictographic}/gmu) ?? []).length >= 4,
+      code: /`[^`\n]+`/.test(people.replace(/^```.*$/gm, '')),
+      fence: /^```(bash|yaml|diff|text)$/m.test(people),
+      details: /<details><summary>(?!AEP<)[^\n]*?<\/summary>/.test(text),
+      fold: contract.parseFold(text).problems.length === 0 && contract.aepFoldLast(text),
+    };
+    ok(Object.values(pattern).every(Boolean), `${kind === 'issue' ? 'an' : 'a'} ${kind} body rendered from its template shows the order, emoji headings, code highlights, a fenced block with a language, a details block, and the fold last`, pattern);
+  }
+  ok(/skeleton, not a form/.test(template) && /never a form/.test(issueTemplateText) && /same style/.test(template) && /same\s+style/.test(issueTemplateText), 'both body templates say the order is a skeleton: drop a section, add one in the same style');
   eq([contract.parseFold(body, { values: false }).problems, contract.parseFold(issueBody, { values: false }).problems], [[], []], 'both body templates end with the fold in the recorded layout');
-  ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details>'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
+  ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details><summary>AEP'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
   eq([contract.aepFoldLast('text\n\n<details><summary>AEP</summary>\n\nx\n\n</details>\n'), contract.aepFoldLast('text'), contract.aepFoldLast('<details><summary>AEP</summary>\nx\n</details>\n\nmore'), contract.aepFoldLast('<details open><summary>AEP</summary>\nx\n</details>')], [true, false, false, false], 'the fold must exist, be closed by default, and come last');
   const values = { effort: '12-thing', vision: 'crunch', stage: 'review 2', checks: '3/4', grants: 'merge: auto (spec)', bypass: null, decisions: 2, review: '2 rounds, all fixed', links: 'spec .aep/efforts/12-thing/spec.md' };
   const once = contract.withFold('For people.\n\n<!--\neffort: .aep/efforts/12-thing/\n-->\n', contract.renderFold(values));
@@ -3911,6 +4121,54 @@ section('board', async () => {
   r = aep(repo, 'board');
   let text = read(page);
   ok(r.code === 0 && r.out.hook === 'ok' && text.includes('<p id="hooked">&lt;b&gt; 4 1 1</p>') && text.includes('Ours &lt;i&gt;too&lt;/i&gt;'), 'a project hook\'s section appears, built from the context, its title escaped', r.out);
+
+  // The live board: --data writes the board as db documents, --live the page
+  // that draws them, with the same render code --out uses.
+  const live = tempDir('board-live');
+  const data = tempDir('board-data');
+  r = aep(repo, 'board', '--out', out, '--data', data, '--live', live);
+  ok(r.code === 0 && r.out.data?.documents >= 5 && r.out.live === path.join(live, 'index.html') && fs.existsSync(r.out.live), 'aep board --data and --live write the documents and the live page', r.out);
+  const manifest = JSON.parse(read(path.join(data, 'manifest.json')));
+  const byId = {};
+  for (const part of manifest.parts ?? []) for (const id of part.docs) byId[id] = JSON.parse(read(path.join(data, `${id}.json`)));
+  eq(fs.readdirSync(data).sort(), [...Object.keys(byId).map((id) => `${id}.json`), 'manifest.json'].sort(), 'the manifest names every document --data writes');
+  ok(manifest.collection === 'board' && /^\d+$/.test(manifest.build) && Object.values(byId).every((doc) => doc.build === manifest.build) && manifest.commit && manifest.base, 'the manifest gives the collection, the build every document carries, the base and its commit', manifest);
+  const files = [...fs.readdirSync(data)].map((name) => read(path.join(data, name)));
+  ok(files.every((body) => Buffer.byteLength(body) <= 256 * 1024 && Buffer.byteLength(JSON.stringify(JSON.parse(body))) <= 200 * 1024), 'every document fits under the db\'s size cap');
+  const local = [repo, repo.split(path.sep).join('/'), os.homedir(), os.homedir().split(path.sep).join('/')].map((p) => JSON.stringify(p).slice(1, -1));
+  ok(files.every((body) => local.every((p) => !body.includes(p))), 'no document holds an absolute local path', local);
+  const shell = read(r.out.live);
+  const source = /<script id="aep-render">([\s\S]*?)<\/script>/.exec(shell)?.[1] ?? '';
+  const drawn = new Function(`${source}\nreturn { renderBody, viewFrom };`)();
+  const body = /<body>\n([\s\S]*?)\n<script>/.exec(read(path.join(out, 'index.html')))?.[1];
+  const view = drawn.viewFrom(manifest, byId);
+  ok(view && body && drawn.renderBody(view) === body, 'the live page\'s render of the data is the board --out draws, the hook\'s section included', (() => { const a = view ? drawn.renderBody(view) : ''; let i = 0; while (i < a.length && a[i] === body?.[i]) i += 1; return { at: i, live: a.slice(i - 80, i + 120), out: body?.slice(i - 80, i + 120) }; })());
+  ok(drawn.viewFrom(manifest, { ...byId, efforts: { ...byId.efforts, build: '1' } }) === null && drawn.viewFrom(manifest, { ...byId, hook: undefined }) === null, 'a document missing or from another build draws nothing, so a half-written update never shows');
+  const renderFile = read(path.join(repo, '.aep', 'scripts', 'board-render.mjs'));
+  ok(!/<!--|<\/script/i.test(source), 'the embedded render code holds no <!-- or </script to end its script early');
+  ok(source.trim() === renderFile.replace(/^export \{[^}]*\};?\s*$/m, '').replace(/<\/script/gi, '<\\/script').trim(), 'the live page embeds board-render.mjs verbatim, the render code --out runs');
+  ok(!/\.(set|update|delete|add|acquire)\(/.test(shell) && /claude\.use\('db'\)/.test(shell) && /\.onSnapshot\(/.test(shell), 'the live page subscribes to the db and never writes to it');
+  ok(/Waiting for the board's data/.test(shell) && /data built/.test(shell) && /cannot be reached yet/.test(shell), 'the live page waits for data, then gives the data\'s base commit and age, and says when it cannot be reached');
+  ok(/DOMPurify\.sanitize/.test(shell) && /https:\\\/\\\//.test(shell), 'the live page sanitizes the hook\'s markup and keeps only https links');
+  const hostile = JSON.parse(JSON.stringify(view));
+  hostile.waitingCount = '<img src=x onerror=alert(3)>';
+  hostile.stages = ['plan" onmouseover="alert(4)', ...hostile.stages.slice(1)];
+  if (hostile.board.efforts[0]) hostile.board.efforts[0].checks = { ticked: '<svg onload=alert(5)>', total: 3 };
+  const drawnHostile = drawn.renderBody(hostile);
+  ok(!/<img src=x|onmouseover="alert|<svg onload/.test(drawnHostile), 'values from the db that should be numbers or stage names cannot place markup');
+  ok(/DOMPurify\.sanitize\(renderBody/.test(shell) && /integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"/.test(shell), 'the live page passes the whole board through DOMPurify, loaded with its integrity pinned');
+  const leaky = path.join(repo, '.aep', 'board.mjs');
+  const kept = read(leaky);
+  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed, then open \\\'D:\\\\someone-share\\\\vault.json\\\' and "/srv/someone/vault.json"\');\n}\n');
+  const leakDir = tempDir('board-leak');
+  r = aep(repo, 'board', '--data', leakDir);
+  const leaked = fs.readdirSync(leakDir).map((name) => read(path.join(leakDir, name))).join('\n');
+  ok(r.code === 0 && r.out.hook === 'failed' && /hook failed/.test(leaked) && !/someone/.test(leaked) && !leaked.includes(JSON.stringify(repo).slice(1, -1)), 'a failed hook\'s error names no local path in the documents', leaked.slice(leaked.indexOf('hook failed') - 40, leaked.indexOf('hook failed') + 300));
+  fs.writeFileSync(leaky, kept, 'utf8');
+  const { documentsOf } = await load(path.join(repo, '.aep', 'scripts', 'board.mjs'));
+  const split = documentsOf(view, 2048);
+  const small = Object.fromEntries(split.docs);
+  ok(split.docs.length > manifest.parts.length && split.docs.every(([, doc]) => Buffer.byteLength(JSON.stringify(doc)) <= 2048) && drawn.renderBody(drawn.viewFrom(split.manifest, small)) === body, 'a part past the size limit is cut into documents that read back whole', split.docs.length);
 
   // A hook that throws, or returns the wrong shape, is reported on the page.
   write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'boom <x>\');\n}\n');

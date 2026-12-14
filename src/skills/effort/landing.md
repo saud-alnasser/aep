@@ -16,7 +16,7 @@ file it names in the main checkout; either one grants:
 | --- | --- |
 | `merge: auto` | merging itself once the repository's required checks pass |
 | `bypass: allowed` | with `merge: auto`, merging past the repository's rules (`--admin`) when you judge it needed: checks that cannot run, a gate that only a person can lift. Say why |
-| `allow: [<kinds>]` | the other acts the guard reserves for the human, each named: `force-push`, `push-base`, `push-tags`, `publish`, `release`, `write-outside` |
+| `allow: [<kinds>]` | the other acts the guard reserves for the human, each named: `force-push`, `push-base`, `push-tags`, `publish`, `release`, `write-outside`; and `stack`, opening an effort on another's unmerged branch (`aep open --on`) |
 
 Where the human did not grant it, the guard asks, or in a vision's effort
 refuses. A grant the human gives in this session goes into the spec at once,

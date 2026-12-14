@@ -71,8 +71,8 @@ AEP. A failed tracker write is reported, never continued past.
 ## Closing
 
 After `aep close`, with every Important review finding fixed: rewrite the pull
-request's body from its template (on top, for people: what changed and why, how
-it was proven, what needs them, risk and how to revert; last, the closed `AEP`
+request's body from its template (on top, for people: its known order of
+emoji-headed sections, from the outcome to the links; last, the closed `AEP`
 fold that `aep fold <effort> --body <file>` writes from the spec, never by
 hand), push, and mark it ready. After a stop, write the fold again and leave it
 a draft. Read another's fold with `aep fold read`. Abandoning closes every object with

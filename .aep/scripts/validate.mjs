@@ -29,6 +29,7 @@ import {
   RETIRED_PER_CLONE_DIRS,
   SPEC_STATUSES,
   MERGE_MODES,
+  ALLOW_KINDS,
   EFFORT_LEVELS,
   EFFORT_CAPS,
   MODEL_TIERS,
@@ -169,6 +170,14 @@ function checkArtifact(root, file, out) {
   if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
   }
+  // A grant names its act exactly: a misspelt one would grant nothing and say so nowhere.
+  // One bare act (`allow: stack`) reads as a list of one, as the guard and
+  // `aep open` read it.
+  if ((isSpec || isVision) && fields.allow !== undefined && fields.allow !== null && fields.allow !== '') {
+    for (const kind of [].concat(fields.allow).map(String).filter((name) => !ALLOW_KINDS.includes(name))) {
+      out.fail(rel, `allow names "${kind}", not an act: one of ${ALLOW_KINDS.join(', ')}`);
+    }
+  }
   // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
   // nothing else, so a typo never reads as a level a tool might take.
   if (isSpec && fields.effort !== undefined && !EFFORT_CAPS.includes(fields.effort)) {
@@ -186,6 +195,14 @@ function checkArtifact(root, file, out) {
   }
   if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
     out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);
+  }
+  // The review record: `aep review` writes the head a round read and the
+  // rounds spent in the build, two at most; `aep land` refuses past them.
+  if (isSpec && fields.reviewed !== undefined && !(typeof fields.reviewed === 'string' && /^[0-9a-f]{7,40}$/i.test(fields.reviewed))) {
+    out.fail(rel, `reviewed is "${fields.reviewed}": the commit the last review round read, as aep review writes it`);
+  }
+  if (isSpec && fields.rounds !== undefined && !(/^\d+$/.test(String(fields.rounds)) && Number(fields.rounds) <= 2)) {
+    out.fail(rel, `rounds is "${fields.rounds}": the review rounds spent in this build, 0 to 2. A change to the spec itself raises build: and restarts it`);
   }
   // A spec's build: is raised only when the spec itself changes mid-effort,
   // which buys a fresh pair of review rounds.

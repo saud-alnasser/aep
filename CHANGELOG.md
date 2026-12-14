@@ -1,5 +1,78 @@
 # Changelog
 
+## 5.4.3
+
+An effort waits for what it builds on to merge. Work started on an unmerged
+branch can be undone by what review changes there, so stacking is now
+something the human opts into, not AEP's default. Pull request and issue
+bodies follow one known, open-ended pattern, review rounds stop growing (two
+per build, the later ones over only what changed), and the board can run live
+as a Claude artifact.
+
+### Changed
+
+- **`aep open` refuses to stack without the human's grant.** A new effort
+  whose base would be another effort's unmerged branch, by `--on`, by its
+  draft's `builds-on:`, or by `stack: true` from the current branch, opens
+  only where `allow: [stack]` stands in its draft spec or in the vision file
+  it names. Under `stack: true`, a current branch that has already merged
+  needs no grant, and the effort starts from the default branch's tip. Otherwise it refuses, naming what it waits on and how to grant
+  stacking. An effort already stacked keeps working: re-entering it checks
+  nothing.
+- **The vision launches a dependent effort once its dependency merged.** A
+  closed, unmerged dependency is stacked on only where the vision file grants
+  `allow: [stack]`, whatever its `merge:` says.
+
+### Added
+
+- **A review budget kept by the scripts.** `aep review <effort>` starts each
+  review round. It records `reviewed:` (the head the round reads) and
+  `rounds:` in the spec and prints the range: the whole branch only in build
+  1's first round, or where the human asks (`--whole`), and otherwise only the
+  delta since the head last reviewed. It refuses a third round in a build, and
+  a raised `build:` whose outcome, constraints, checks and out of scope did
+  not change, and a `build:` raised twice with no review between, so rounds
+  never stack. The delta leaves out the base merged in since, and a rebase
+  never resets the count. `aep land` refuses a spec that records a third round, and `aep
+  check` validates both fields. A pre-existing finding goes to Needs you or a
+  follow-up instead of growing a round.
+- **A known pattern for pull request and issue bodies.** Sections come in a
+  fixed order, each headed by its emoji: 🎯 Outcome, 🔧 What changed, ✅
+  Checks, 🧪 Evidence, ⚠️ Risks / follow-ups and 🔗 Links in a pull request;
+  🐞 What happens, 🎯 Expected, 📍 Seen in and 💡 Idea in an issue. Bodies
+  use `code` for names, bold for the key fact, tables and task lists, fenced
+  code blocks with a language tag for commands, excerpts, diffs and logs,
+  and `<details>`, `<kbd>` and `<sub>` where Markdown has none. The order is
+  a skeleton, not a form: drop a section that does not apply, add one in the
+  same style. `aep check` never fails a body for a missing section.
+- **A live board.** `aep board --data <dir>` writes the board's data, the
+  project hook's sections included, as JSON documents for an artifact's db,
+  each under 200 KiB, with a manifest to write last; no absolute path, session
+  id or profile setting is in them. `aep board --live <dir>` writes the page
+  that reads them: it subscribes to the documents, waits while there are none,
+  gives the data's base commit and age, and draws the board with the same
+  render code as `--out`, now in `board-render.mjs`. It never writes to the db;
+  it sanitizes the hook's markup and keeps only https links. The vision skill
+  publishes the page once and writes the data on every merge and beat. `aep
+  board` and `--out` are unchanged.
+- **`stack` is an act `allow:` names**, in the spec and vision templates and
+  the landing page's grants. Like every grant it is read from a file, never
+  from a relayed message.
+- **`aep check` rejects an `allow:` that is not a list of known acts**
+  (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
+  `write-outside`, `stack`), so a misspelt grant no longer grants nothing in
+  silence. One bare act (`allow: stack`) still reads as a list of one. To
+  upgrade, remove or rename any act `aep check` reports, such as
+  `allow: [merge]`: it never granted anything.
+
+- **The Claude plugin and its marketplace entry say `"license":
+  "Apache-2.0"`**, as the repository's `LICENSE` always has.
+
+### Fixed
+
+- **The guard reads a block list in `allow:`** (`allow:` then `- publish`
+  lines), as every other reader of a grant already did.
+
 ## 5.4.2
 
 A roster that names what each model is and what it fills, so one model can

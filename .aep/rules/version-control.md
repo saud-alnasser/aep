@@ -63,8 +63,9 @@ same form, and `📝 pull request title` checks it.
 ## Branches
 
 An effort's branch is named for its directory, `<number>-<slug>`, and is created
-by `aep open` from `main`'s tip. An effort that needs another's unmerged work
-stacks on it with `--on`.
+by `aep open` from `main`'s tip. An effort that needs another's work waits for
+it to merge; it stacks on unmerged work with `--on` only under the human's
+`allow: [stack]`, in its spec or its vision file.
 
 ## Where the closing keyword goes
 
