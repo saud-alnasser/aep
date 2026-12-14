@@ -47,7 +47,7 @@ export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'v
  */
 export const PER_CLONE_DIRS = ['scratch', 'worktrees'];
 export const PROTOCOL_ROOT_FILES = ['protocol.md'];
-export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md'];
+export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', 'board.mjs'];
 
 // generated:protocol-files. Run `node src/scripts/manifest.mjs`
 export const PROTOCOL_FILES = [
@@ -57,6 +57,7 @@ export const PROTOCOL_FILES = [
   'agents/scout.md',
   'protocol.md',
   'scripts/aep.mjs',
+  'scripts/board.mjs',
   'scripts/check.mjs',
   'scripts/contract.mjs',
   'scripts/disk.mjs',
@@ -78,6 +79,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/tdd.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
+  'skills/effort/verify.md',
   'skills/handoff.md',
   'skills/install.md',
   'skills/labels.md',
@@ -91,13 +93,16 @@ export const PROTOCOL_FILES = [
   'skills/review/survey.md',
   'skills/vision.md',
   'skills/vision/claude-code.md',
+  'skills/vision/iteration.md',
   'skills/vision/orchestrating.md',
   'skills/vision/running.md',
   'skills/vision/t3code.md',
   'skills/write.md',
   'templates/agents.template.md',
   'templates/context.template.md',
+  'templates/drive.template.md',
   'templates/issue.template.md',
+  'templates/product.template.md',
   'templates/pull-request.template.md',
   'templates/reference.template.md',
   'templates/rule.template.md',
@@ -144,8 +149,8 @@ export function topDirOf(relative) {
 /** The twelve skills, and the pages each loads when they apply. */
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
-  vision: ['t3code', 'claude-code', 'orchestrating', 'running'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'sharpen'],
+  vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'sharpen', 'verify'],
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],
@@ -161,8 +166,8 @@ export const SKILL_PAGES = {
 /** The three agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'scout', 'builder'];
 
-/** The eight templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents'];
+/** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive'];
 
 /**
  * 4.x protocol paths and what replaced each, as `.aep/`-relative file paths.

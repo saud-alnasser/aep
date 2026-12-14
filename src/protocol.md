@@ -80,7 +80,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 .aep/
   protocol.md  skills/  agents/  templates/  scripts/   AEP's, replaced by upgrades
   rules/  contexts/  references/  visions/  efforts/        the repository's
-  friction.md                                             the repository's
+  friction.md  product.md  board.mjs                      the repository's
   index.md                                                derived; regenerate, never edit
   scratch/  worktrees/                                    per clone, gitignored
 ~/.aep/  profile.md  references/                          the human's, shared by every project
@@ -93,6 +93,7 @@ spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`
 | references | how a tool is used here, pinned to the version it was verified on |
 | visions | a vision, its done-checks, and its map of efforts |
 | efforts | one change: `spec.md`, and `notes/` or `evidence/` when they earn it |
+| product | optional: what the product is for its whole life, above the visions; read it when it exists |
 | profile | the human's standing preferences; read it at session start |
 
 New files copy their shape from `templates/`. Every Markdown file carries

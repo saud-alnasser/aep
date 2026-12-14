@@ -10,7 +10,7 @@ the human can answer, once, up front. Then run.
 
 ## 1. Interview
 
-Read the repository first: `index.md`, the product documents
+Read the repository first: `index.md`, `product.md`, the product documents
 (`[[skills/learn/product-docs]]`), existing visions, open efforts
 (`aep status`), the human's profile, and the issue the vision started from, if
 any. Never ask what they already answer.
@@ -27,7 +27,7 @@ Then ask about the human's column only, in at most two rounds:
 Every question carries your recommended answer, asked through the runtime's
 question tool when it has one. If the human said
 not to ask, write your assumptions into the vision and proceed. For a new
-vision, offer `/aep:reframe` once, in one line.
+vision, run `/aep:reframe` once, before you write it.
 
 ## 2. Write the vision
 
@@ -38,8 +38,9 @@ outcomes and the feel, never layouts or implementations. It stays in the main
 checkout, so give each effort its absolute path. Offer to commit it to the base
 branch, recommended where others will work its efforts.
 
-A standing preference the human states ("never ask me mid-run", "I like dense
-dashboards") goes to the profile (`[[skills/learn]]`), not the vision.
+Where `.aep/product.md` exists, the vision is one milestone of it: link it.
+A standing preference the human states goes to the profile
+(`[[skills/learn]]`), not the vision.
 
 ## 3. Map the efforts
 
@@ -47,7 +48,9 @@ Cut the vision into efforts, each one pull request that a reviewer can hold in
 their head and that leaves the product working. Prefer fewer, coherent efforts
 to many thin ones; never split one design across efforts. Efforts that change
 the same files are not parallel: chain them, or make them one. Write the map,
-with each effort's dependencies, into the vision's `# Efforts` table.
+with each effort's dependencies, into the vision's `# Efforts` table. Unless
+the project has one, propose the iteration kit as an early effort
+(`[[skills/vision/iteration]]`).
 
 Where `tracker:` is on and the human allowed it in the interview, project the
 vision as one parent issue with a sub-issue per effort, per
@@ -82,15 +85,16 @@ way to start threads, run them yourself in dependency order, each through
 
 End your turn and let each report wake you; never poll, and keep at most one
 long fallback wake. `[[skills/vision/running]]` covers thread levels, product
-calls, and waking up after a restart or a usage limit.
+calls, the board, catching the human up, new direction, and recovery after a
+restart or a usage limit.
 Begin every turn by reconciling from the state (`aep status`, the forge, the
 threads), whatever woke you, so a lost wake costs nothing. If a thread dies
 before it reports, `/aep:vision <slug>` picks the vision up from its state.
 Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
-- **Closed or merged**: bring the efforts it touches up to date, and launch
-  every effort it unblocked.
+- **Closed or merged**: bring the efforts it touches up to date, rebuild the
+  board, and launch every effort it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the
@@ -114,8 +118,3 @@ the vision up from its state and carries on from step 4, per
 `[[skills/vision/orchestrating]]`. `/aep:vision #<n>` on an issue that is not
 yet a vision starts at step 1, with the issue as the brief.
 
-## The vision is alive
-
-New direction from the human goes into the vision file and the map, and to the
-affected threads. Feedback on one effort's build goes to its thread,
-unless the human states it as a standing principle.

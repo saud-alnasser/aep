@@ -8,10 +8,12 @@
 // `--root` takes an installed `.aep/` or the distribution's `src/`, which share
 // a layout. Exit 1 on a failure; warnings never fail.
 //
-// Reads files and nothing else: no git, no network.
+// Reads files, and runs git for one thing: whether the drive page's paths
+// changed since the commit it was last verified on. No network.
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isRepositoryNote, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
@@ -324,6 +326,52 @@ export function checkDriveLetters(root) {
   return hits;
 }
 
+// --- the drive page ------------------------------------------------------------------
+
+/** The page that tells agents how to drive the real app: a note beside the effort skill. */
+export const DRIVE_PAGE = 'skills/effort/drive.md';
+
+/**
+ * Whether the drive page has gone stale, as a warning without the file, or
+ * null. `fields` is its frontmatter: `paths:`, the globs it covers relative
+ * to the repository root, and `verified:`, the commit it was last driven on
+ * end to end. `run(args)` runs git at the repository root and returns its
+ * output, or null where it fails, so a root where git cannot run (no git, no
+ * repository) skips the git checks silently.
+ */
+export function driveDrift(fields, run) {
+  const verified = typeof fields?.verified === 'string' ? fields.verified.trim() : '';
+  if (!verified) return 'never verified end to end. Drive it once, all the way through, then set verified: to that commit';
+  if (run(['rev-parse', '--is-inside-work-tree']) === null) return null;
+  const sha = run(['rev-parse', '--verify', '--quiet', `${verified}^{commit}`])?.trim();
+  if (!sha) return `verified: ${verified} is not a commit git can find here. Drive it again and set verified: to the commit you drove it on`;
+  const paths = [].concat(fields.paths ?? []).map((entry) => String(entry).trim().replace(/^\.\//, '')).filter(Boolean);
+  if (paths.length === 0) return 'names no paths:, so check cannot tell when what it drives has changed. List the globs it covers';
+  const diff = run(['diff', '--name-only', '--no-renames', sha, 'HEAD', '--', ...paths.map((glob) => `:(glob)${glob}`)]);
+  const files = (diff ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (files.length === 0) return null;
+  const named = `${files.slice(0, 5).join(', ')}${files.length > 5 ? `, and ${files.length - 5} more` : ''}`;
+  return `${files.length} file${files.length === 1 ? '' : 's'} it covers changed since ${sha.slice(0, 7)}: drive them again, fix the page, and set verified: (${named})`;
+}
+
+/**
+ * Warnings for a drive page gone stale: never verified, verified on a commit
+ * git cannot find, or the paths it covers changed since. Git runs at the
+ * repository root, the parent of `.aep/`; where it cannot run there, the git
+ * checks are skipped without a word.
+ */
+export function checkDrive(root) {
+  const file = path.join(root, ...DRIVE_PAGE.split('/'));
+  if (!fs.existsSync(file)) return [];
+  const repository = path.dirname(root);
+  const run = (args) => {
+    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 16 * 1024 * 1024 });
+    return result.error || result.status !== 0 ? null : result.stdout;
+  };
+  const warning = driveDrift(readArtifact(file).fields, run);
+  return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -333,6 +381,7 @@ export function runChecks(root) {
   const outside = checkOutsideWrites(root);
   const drive = checkDriveLetters(root);
   const drift = checkReferences(root);
+  const drivePage = checkDrive(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
@@ -343,6 +392,7 @@ export function runChecks(root) {
   const warnings = [
     ...validation.warnings,
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
+    ...drivePage,
   ];
   return {
     ok: failures.length === 0,

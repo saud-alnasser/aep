@@ -96,6 +96,8 @@ effort that recorded them is in this repository's history (#67).
   visions/<slug>.md
   efforts/<number>-<slug>/spec.md      plus optional notes/ and evidence/
   friction.md
+  product.md                           the product's own vision, optional
+  board.mjs                            the board's project hook, optional
   index.md                             derived
   scratch/  worktrees/                 per clone, gitignored
 ```
@@ -110,7 +112,7 @@ project on the machine.
 | Owner | Paths | Upgrades |
 | --- | --- | --- |
 | AEP | `protocol.md`, `skills/`, `agents/`, `templates/`, `scripts/`, `.gitignore` | replaced verbatim |
-| the repository | `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md` | never touched |
+| the repository | `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md`, `product.md`, `board.mjs` | never touched |
 | derived | `index.md` | regenerated |
 | the clone | `scratch/`, `worktrees/` | script-managed |
 | the human | `~/.aep/` | never touched by the installer |
@@ -147,6 +149,7 @@ which is a warning naming its successor.
 | vision | a vision, done-checks, taste, non-negotiables, and an effort map | the vision skill |
 | effort | one change: a spec, and its branch | the effort skill |
 | profile | the human's standing preferences | agents, on the human's word |
+| product | optional: the product's own vision, above the milestone visions | the human, or the vision skill with them |
 
 ---
 
@@ -267,6 +270,16 @@ Every effort has creative freedom inside its outcome and may propose one thing
 more under `# Proposed`, built so it can be dropped and shown in a demo. Each
 costly step runs once, where it tells most: targeted tests between fixes, one
 full gate on the final head.
+
+A new vision runs `/aep:reframe` once, in its interview and before the map
+(11.10), and links `product.md` where it exists (11.12). Unless the
+project has an iteration kit, the map proposes one as an early effort (11.11).
+After every merge the vision thread runs `aep board` (13) and republishes the
+page wherever the human asked to see it. When the human comes back, or asks
+where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
+what changed since they last looked, one plain line an effort, then every
+decision waiting on them with what they need to decide it from that message
+alone. New direction goes into the vision file and to the affected threads.
 
 Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
@@ -427,10 +440,57 @@ Tan): what a top professional would do beyond the brief, the rawest material to
 start from, the methods they would use, and what would independently show the
 result is right, which shapes the checks. Experiments settle choices; taste
 goes to the human. `/aep:reframe`, adapted from pstack's `reframe` with the
-same credit, is opt-in: offered once for a new vision, it gives 8 to 12 ranked
-expert terms with confirmed links, two or three neighbouring fields, what was
-missed, and a rewrite of the vision's or design's description that replaces it
-only on the human's yes.
+same credit, runs by itself once for every new vision and again only when
+asked: it gives 8 to 12 ranked expert terms with confirmed links, two or three
+neighbouring fields, what was missed, and a rewrite of the vision's or design's
+description that replaces it only on the human's yes; the terms the project
+adopts go into the vocabulary of their context (11.12).
+
+### 11.11 Seeing the real app
+
+An effort verifies through the running app, by its project's drive page
+(`.aep/skills/effort/drive.md`, written from the `drive` template and adapted
+from pstack's `create-verification-skill`): how to launch the app, check it is
+healthy, drive each feature the way a user does, capture evidence, and clean
+up. The page is the repository's note beside the effort skill. Its `paths:`
+name what it covers and `verified:` the commit it was last driven on; `aep
+check` warns when those paths changed since, and the effort that changed them
+drives the features again and sets `verified:` (after pstack's
+`maintain-verification-skill`). The vision proposes an iteration kit as an
+early effort (the vision skill's `iteration` page): dev-only tools that show a
+change in seconds, by kind of project (a game's state editor, time jump and
+rewind, live tuning, inspector, AI and log viewer; a web app's seed data and
+state switcher; a CLI's fixtures and replay), and the drive page. Measured
+checks explain the number (what limits it, what else it could have measured,
+the spread over repeats), and after two failed fixes the effort attacks the
+premise the fixes shared before a third; both are on the effort skill's
+`verify` page, adapted from pstack's principles.
+
+### 11.12 The product and the words
+
+`.aep/product.md`, written from the `product` template, is optional: the
+product's own vision for its whole life (what it is, who it is for, its north
+star and core rules), above the milestone visions, which link it. Agents read
+it when it exists, and nothing checks for it or warns without it; a project
+with its own design document makes it a paragraph and a link. Expert words go
+where AEP already keeps the problem's words: sharpening names the one to three
+an effort turns on, with sources opened and confirmed, and the domain page
+puts the lasting ones in the vocabulary of their context. A report introduces
+each with a line of its own, `New word: <term>, <plain meaning> (<source>)`,
+the first time only. Specs, `aep close` and `aep check` are unchanged by it.
+
+### 11.13 Ways of working
+
+Adapted from pstack (MIT, Lauren Tan), woven into the skills rather than
+copied: the second review round is adversarial, after `interrogate`, given the
+first round's findings and asked to break each fix and each declined reason;
+a novel UI or architecture in an effort at high effort or above is settled in
+a design arena, after `exhaust-the-design-space`, with two or three genuinely
+different prototypes compared in the demo; repeated or bulk work gets a script
+or codemod before it gets hands (build the lever); and a lesson is encoded as
+high on a ladder as it allows, script, check, structure, rule, then prose
+(after `correct`, encode-lessons-in-structure and no-prose), in the learn
+skill.
 
 ## 12. Knowledge
 
@@ -442,6 +502,8 @@ only on the human's yes.
 | an area of the code | `.aep/contexts/<area>.md` |
 | a standing requirement here | `.aep/rules/<name>.md` |
 | a standing preference of the human | `~/.aep/profile.md` |
+| an expert term of the problem's field | the vocabulary of its context |
+| how to drive the running app | `.aep/skills/effort/drive.md` |
 
 Agents write a reference when they had to look something up, with `version:` and
 `source:`; they prefer docs shipped on disk to copies. `aep check` warns when a
@@ -466,6 +528,7 @@ seeds no reference files.
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `check [--root <tree>] [--json]` | validates the tree |
+| `board [--out <dir>]` | writes the progress board, one self-contained page |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -578,9 +641,21 @@ project; each effort lists its builder worktrees, and each worktree the disk it
 uses, read within 20 seconds. What needs the human waits on them. The session
 hook reads the same board without sweeping or sizing.
 
+**board.** Writes `index.html` to the main checkout's `.aep/scratch/board/`
+(per clone, never committed), or to `--out <dir>`: each active vision's map and
+milestones, the efforts in flight with their checks and levels, the efforts
+merged over the last 30 days, and what waits on the human. It reads files and
+git only, and the page loads nothing: its style and its one script are inline.
+A repository adds sections with `.aep/board.mjs`, its own file, exporting
+`sections(context)` that returns `{ title, html }` items; a hook that throws,
+returns another shape, or takes over 20 seconds is reported on the page, and
+the board is still written. The vision thread runs it after every merge.
+
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
 `effort-cap:` and `product:` values, ownership, index freshness, reference
-version drift, links into retired paths (warnings), word budgets for AEP-owned
+version drift, links into retired paths (warnings), a drive page
+(`skills/effort/drive.md`) whose `paths:` changed since its `verified:` commit
+(a warning), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
 `New-PSDrive -Persist`, `net use` to a letter, `DefineDosDevice`, DOS Devices)
@@ -623,15 +698,15 @@ this section with the reason.
 
 The payload: `protocol.md`; twelve skills (`vision`, `effort`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); eight templates (`spec`, `vision`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`); the runtime scripts; `.gitignore`.
+`scout`, `builder`); ten templates (`spec`, `vision`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 `contexts/repository.md`, the label set, and the forge automation when offered.
 
 | Skill | Pages |
 | --- | --- |
-| vision | `t3code`, `claude-code`, `orchestrating`, `running` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen` |
+| vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen`, `verify` |
 | review | `survey` |
 | learn | `product-docs` |
 | manage | `upgrade-4` |
@@ -649,8 +724,8 @@ agents, and the hooks.
 The Claude Code adapter ships:
 
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
-  older release) and `session.mjs`, which adds context: the AEP version, the
-  open efforts with their levels and active visions, the effort cap, the human's
+  older release) and `session.mjs`, which adds context: the AEP version, a
+  pointer to `product.md` when it exists, the open efforts with their levels and active visions, the effort cap, the human's
   profile (capped), and the names and
   versions of user-scope references. Silent outside an AEP repository.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
@@ -793,6 +868,15 @@ upgrade notes.
   high by default, set by the profile, lowered by a vision, the lowest wins and
   a bad value is ignored and reported; `status`, install, upgrade and the
   session hook say it; an effort above its cap waits on the human;
+- `board` writes a self-contained page from files and git alone, with every
+  section the board names, and a project hook's sections, or its failure, on it;
+- `check` warns on a drive page whose covered paths changed since `verified:`,
+  and is silent when it is fresh or absent; `close` and spec checks are as
+  before;
+- the shipped skills carry the iteration kit, the drive page, the product
+  page, new words, catch-up, the ladder, the premise, the number, the
+  adversarial round, the arena and the lever, each pstack adaptation with its
+  credit;
 - `usage` totals a fixture transcript correctly;
 - an upgrade of a 4.x fixture removes, keeps and reports as section 19 says;
 - the release stamps match the content.
@@ -833,6 +917,14 @@ efforts, high reasoning effort paid for itself on design and hard bugs and was
 spent for nothing on relays, merges and docs. A level per effort puts the cost
 where the difficulty is. A cap the human never saw would be a limit they could
 not reason about, so every place that starts work says where it is.
+
+**Why woven, not copied.** pstack's skills are good ideas behind an opt-in
+command. Nobody remembers to run an opt-in skill at the moment it pays, so
+each idea is placed at the step of the loop where it applies, and runs there
+by itself: sharpening when a spec is drafted, reframing when a vision is new,
+the adversarial round as the second review. Nothing new is required of a
+repository: the product page, the drive page and the board hook are optional,
+and existing visions, efforts and specs work as they did.
 
 **Why measure.** AEP 5 exists because AEP 4 was measured. `aep usage` keeps
 every later release honest.

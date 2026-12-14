@@ -2474,6 +2474,63 @@ section('effort', async () => {
   ok(/## 4\. A second round over the fixes/.test(read(path.join(SRC, 'skills', 'review.md'))), 'review keeps a second round over the fixes');
 });
 
+section('woven', () => {
+  // pstack's ideas run inside the loop, each credited where it is adapted.
+  const src = (rel) => read(path.join(SRC, ...rel.split('/')));
+  const PSTACK = 'https://github.com/cursor/plugins/tree/main/pstack';
+  const credits = [
+    ['skills/effort/verify.md', /`create-verification-skill`/],
+    ['skills/vision/iteration.md', /`create-verification-skill`/],
+    ['skills/vision/running.md', /`ketchup`/],
+    ['skills/review.md', /`interrogate`/],
+    ['skills/effort/prototype.md', /`exhaust-the-design-space`/],
+    ['skills/learn.md', /`correct`/],
+    ['skills/effort/helpers.md', /pstack's principles/],
+  ];
+  for (const [file, name] of credits) {
+    const text = src(file);
+    ok(name.test(text) && text.includes('Lauren Tan (MIT') && text.includes(PSTACK), `${file} credits the pstack idea it adapts`);
+  }
+  ok(/Lauren Tan, under the MIT licence/.test(read(path.join(REPO, 'README.md'))), 'the README credits pstack under its licence');
+
+  const verifyPage = src('skills/effort/verify.md');
+  ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
+  ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
+  ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /`verified:` to your head/.test(verifyPage), 'the verify page writes and keeps the drive page');
+  ok(/attack the premise/.test(src('skills/effort/debugging.md')), 'debugging sends a twice-failed fix to the premise');
+  const effortSkill = src('skills/effort.md');
+  ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` where there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
+  const drive = src('templates/drive.template.md');
+  for (const part of ['## Launch', '## Doctor', '## Drive', '## Evidence', '## Cleanup', '## Features', 'paths:', 'verified:']) ok(drive.includes(part), `the drive template carries ${part}`);
+  const product = src('templates/product.template.md');
+  ok(/optional/.test(product) && /# North star/.test(product) && /# Core rules/.test(product) && /Visions link it/.test(product), 'the product template is the optional page above the visions');
+  ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
+  const iteration = src('skills/vision/iteration.md');
+  for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
+  ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
+  const visionSkill = src('skills/vision.md');
+  ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
+  const running = src('skills/vision/running.md');
+  ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
+  ok(/## Catching the human up/.test(running) && /decide it from your message alone/.test(running), 'the running page catches the human up with decidable asks');
+  ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
+  const write = src('skills/write.md');
+  ok(/## New words/.test(write) && /`New word: <term>/.test(write), 'reports introduce new words');
+  ok(/## The field's words/.test(src('skills/effort/domain.md')) && /`## Vocabulary`/.test(src('skills/effort/domain.md')), 'expert words go into a context\'s vocabulary');
+  ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
+  const learn = src('skills/learn.md');
+  ok(/## Structure over text/.test(learn) && /1\. a script/.test(learn) && /5\. prose/.test(learn), 'the learn skill climbs the ladder');
+  const review = src('skills/review.md');
+  ok(/The second round is adversarial/.test(review) && /## When the brief says adversarial/.test(src('agents/reviewer.md')), 'the second review round tries to break the fixes');
+  const prototype = src('skills/effort/prototype.md');
+  ok(/## The design arena/.test(prototype) && /high effort or above/.test(prototype) && /two or three prototypes/.test(prototype), 'the design arena runs only for novel designs at high effort');
+  ok(/## Build the lever first/.test(src('skills/effort/helpers.md')), 'repeated work gets a script first');
+  for (const stale of ['manual.md', 'manual.template']) {
+    const hits = shippedMarkdown().filter(({ rel }) => read(path.join(SRC, ...rel.split('/'))).includes(stale)).map(({ rel }) => rel);
+    eq(hits, [], `no shipped file names ${stale}`);
+  }
+});
+
 section('hooks', () => {
   const hooks = json(read(path.join(HOOKS, 'hooks.json')))?.hooks ?? {};
   eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart'], 'hooks.json registers SessionStart and PreToolUse only (no Stop, no SessionEnd)');
@@ -2811,6 +2868,173 @@ section('version', () => {
   eq(plugin, protocol, `the plugin manifest declares protocol.md's version (expected to differ until node src/scripts/release.mjs ${protocol} runs)`);
   eq(specs, protocol, 'specs.md declares protocol.md\'s version');
   ok(read(path.join(REPO, 'CHANGELOG.md')).includes(protocol), `CHANGELOG.md has an entry for ${protocol}`);
+});
+
+section('board', async () => {
+  // A vision with a map and milestones, one effort merged, one in flight with
+  // a level, a question waiting, and HTML where a person might type it.
+  const repo = installedRepo('board');
+  const aep = aepIn(repo);
+  write(repo, '.aep/visions/launch.md', [
+    '---', 'status: active', '---', '', '# Vision', '', 'Launch.', '', '# Efforts', '',
+    '| Effort | Depends on |', '| --- | --- |',
+    '| done-thing: the first thing <img src=x onerror=alert(1)> | - |',
+    '| doing-thing: the thing being built | done-thing |',
+    '| later-thing: the thing after it | doing-thing |',
+    '| fresh-thing: a thing nothing holds up | - |',
+    '', '# Milestones', '', '| Milestone | Efforts |', '| --- | --- |',
+    '| M1 the start | done-thing, doing-thing |', '| M2 the rest | later-thing |', '',
+  ].join('\n'));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'vision');
+  draft(repo, 'done-thing', ['it works'], 'vision: launch\neffort: low\n');
+  let r = aep(repo, 'open', 'done-thing');
+  tick(path.join(r.out.surface, '.aep', 'efforts', '1-done-thing', 'spec.md'));
+  aep(repo, 'close', 'done-thing');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'feat: the done thing', '1-done-thing');
+  draft(repo, 'doing-thing', ['one', 'two', 'three'], 'vision: launch\neffort: medium\n');
+  const scratch = path.join(repo, '.aep', 'scratch', 'doing-thing', 'spec.md');
+  fs.writeFileSync(scratch, `${read(scratch)}- Decide <script>alert(2)</script> before the demo\n- Pick the palette for the map,\n  wrapped onto a second line\n`, 'utf8');
+  r = aep(repo, 'open', 'doing-thing');
+  const surface = r.out.surface;
+  const spec = path.join(surface, '.aep', 'efforts', '2-doing-thing', 'spec.md');
+  fs.writeFileSync(spec, read(spec).replace('- [ ] one', '- [x] one: done'), 'utf8');
+
+  // The default path is the main checkout's, even run from a worktree.
+  r = aep(surface, 'board');
+  const page = path.join(repo, '.aep', 'scratch', 'board', 'index.html');
+  ok(r.code === 0 && fs.existsSync(page) && path.resolve(r.out.path) === path.resolve(page), 'aep board writes the page to the main checkout\'s .aep/scratch/board/', r.out);
+  ok(typeof r.out.summary === 'string' && r.out.summary.includes(r.out.path), 'aep board says where the page is', r.out);
+  const html = read(page);
+  const row = (slug) => (html.match(/<li class="row r-\w+">[\s\S]*?<\/li>/g) ?? []).find((item) => item.includes(`>${slug}<`)) ?? '';
+  ok(/r-merged/.test(row('done-thing')) && /Merged/.test(row('done-thing')), 'the map shows a merged effort as merged', row('done-thing'));
+  ok(/r-flight/.test(row('doing-thing')) && /<b>1<\/b> of 3 checks/.test(row('doing-thing')) && /effort medium/.test(row('doing-thing')), 'the map shows an effort in flight with its checks and level', row('doing-thing'));
+  ok(/r-blocked/.test(row('later-thing')) && /waits on <code>doing-thing<\/code>/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as blocked', row('later-thing'));
+  ok(/r-ready/.test(row('fresh-thing')) && /Not started/.test(row('fresh-thing')), 'the map shows an effort with nothing in its way as not started', row('fresh-thing'));
+  const milestones = /<div class="milestones"[\s\S]*?<\/table>/.exec(html)?.[0] ?? '';
+  ok(/M1 the start[\s\S]*?<b>1<\/b> of 2 merged/.test(milestones) && /M2 the rest[\s\S]*?<b>0<\/b> of 1 merged/.test(milestones), 'each milestone shows how many of the efforts it names merged', milestones);
+  const card = /<article class="card">[\s\S]*?2-doing-thing[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
+  ok(/<b>1<\/b> of 3 checks/.test(card) && /effort medium/.test(card) && /launch/.test(card), 'an open effort\'s card shows its checks, level and vision', card);
+  ok(/1 effort merged from /.test(html) && /<title>[^<]*1 effort merged \(1-done-thing\)<\/title>/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
+  ok(/<li>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/li>/.test(html), 'a Needs you item waits on the human, escaped', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 600));
+  ok(/<li>Pick the palette for the map, wrapped onto a second line<\/li>/.test(html), 'a Needs you item wrapped over two lines waits whole', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 800));
+  ok(/Efforts are capped at high \(the default\)/.test(html), 'the page says the effort cap', html.slice(0, 200));
+  ok(!html.includes('<img src=x') && html.includes('&lt;img src=x onerror=alert(1)&gt;') && !html.includes('<script>alert'), 'HTML in a vision or a spec is escaped');
+  const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+  ok(scripts.length === 1 && !/\bsrc=/.test(scripts[0]), 'the page carries one inline script and no script file', scripts);
+  ok(!/<(img|script|iframe|link|source|video|audio|embed|object)\b[^>]*\b(src|href|data)=["']?(https?:)?\/\//i.test(html) && !/url\(\s*["']?(https?:)?\/\//i.test(html) && !/@import/i.test(html), 'the page loads nothing from the network');
+  ok(/<time datetime="\d{4}-\d\d-\d\dT[^"]+Z"[^>]*data-ago>/.test(html), 'the build time is a <time> the page makes relative when read');
+
+  // --out writes elsewhere.
+  const out = tempDir('board-out');
+  r = aep(repo, 'board', '--out', out);
+  ok(r.code === 0 && fs.existsSync(path.join(out, 'index.html')), 'aep board --out writes the page to the directory given', r.out);
+
+  // The project's hook adds a section, and gets the board to build it from.
+  write(repo, '.aep/board.mjs', [
+    'export async function sections(context) {',
+    '  const rows = context.visions[0].rows.length;',
+    '  return [{ title: \'Ours <i>too</i>\', html: `<p id="hooked">${context.escape(\'<b>\')} ${rows} ${context.merges.window.count} ${context.board.efforts.length}</p>` }];',
+    '}', '',
+  ].join('\n'));
+  r = aep(repo, 'board');
+  let text = read(page);
+  ok(r.code === 0 && r.out.hook === 'ok' && text.includes('<p id="hooked">&lt;b&gt; 4 1 1</p>') && text.includes('Ours &lt;i&gt;too&lt;/i&gt;'), 'a project hook\'s section appears, built from the context, its title escaped', r.out);
+
+  // A hook that throws, or returns the wrong shape, is reported on the page.
+  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'boom <x>\');\n}\n');
+  r = aep(repo, 'board');
+  text = read(page);
+  ok(r.code === 0 && r.out.hook === 'failed' && text.includes('the project&#39;s board hook failed: boom &lt;x&gt;') && text.includes('id="flight"'), 'a hook that throws is reported on the page and the board is still written', r.out);
+  write(repo, '.aep/board.mjs', 'export function sections() {\n  return { title: \'no\' };\n}\n');
+  r = aep(repo, 'board');
+  ok(r.code === 0 && /board hook failed: it returned object, not an array/.test(read(page)), 'a hook that returns the wrong shape is reported on the page', r.out);
+});
+
+section('drive', async () => {
+  const repo = installedRepo('drive');
+  const aep = aepIn(repo);
+  const reindex = () => node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  const commitAll = (message) => {
+    git(repo, 'add', '-A');
+    if (git(repo, 'status', '--porcelain')) git(repo, 'commit', '-q', '-m', message);
+  };
+  // What aep check reports, as lines: runChecks is what it prints. Asserted by
+  // line, so a failure elsewhere in the tree does not decide these.
+  const checker = await load(path.join(repo, '.aep', 'scripts', 'check.mjs'));
+  const check = () => {
+    const result = checker.runChecks(path.join(repo, '.aep'));
+    return { ...result, stdout: [...result.failures.map((line) => `fail ${line}`), ...result.warnings.map((line) => `warn ${line}`)].join('\n') };
+  };
+  const failsOn = (result, pattern) => result.failures.some((line) => pattern.test(line));
+  const warnsOn = (result, pattern) => result.warnings.some((line) => pattern.test(line));
+  const DRIVE = /drive\.md/;
+
+  // No drive page: nothing said either way.
+  let r = check();
+  ok(!failsOn(r, DRIVE) && !warnsOn(r, DRIVE), 'with no drive page, check says nothing of one', r.stdout);
+
+  // A drive page: verified, and quiet until what it covers changes.
+  const drive = (front) => {
+    write(repo, '.aep/skills/effort/drive.md', `---\nuse-when: "verifying an effort in the running app: launching it, driving a feature, capturing evidence"\npaths: ["app/**", "bin/*.js"]\n${front}---\n\n# Driving the app\n\nRun it.\n`);
+    reindex();
+    return check();
+  };
+  r = drive('');
+  ok(!failsOn(r, DRIVE) && warnsOn(r, /^skills\/effort\/drive\.md: never verified end to end/), 'a drive page with no verified: warns it was never verified end to end, and does not fail', r.stdout);
+  r = drive('verified: 0123456789abcdef0123456789abcdef01234567\n');
+  ok(warnsOn(r, /^skills\/effort\/drive\.md: verified: 0123456789abcdef0123456789abcdef01234567 is not a commit/), 'a verified: git cannot resolve warns', r.stdout);
+  write(repo, 'app/main.js', 'start\n');
+  commitAll('app');
+  const verified = git(repo, 'rev-parse', 'HEAD');
+  r = drive(`verified: ${verified}\n`);
+  ok(!failsOn(r, DRIVE) && !warnsOn(r, DRIVE), 'a page verified on HEAD is quiet', r.stdout);
+  commitAll('drive page');
+  write(repo, 'docs/other.md', 'elsewhere\n');
+  write(repo, 'bin/deep/tool.js', 'not covered: bin/*.js is one level\n');
+  commitAll('outside');
+  r = check();
+  ok(!warnsOn(r, DRIVE), 'a change outside its paths leaves it quiet', r.stdout);
+  write(repo, 'app/main.js', 'start, changed\n');
+  write(repo, 'app/ui/view.js', 'new\n');
+  write(repo, 'bin/run.js', 'new\n');
+  commitAll('inside');
+  r = check();
+  const stale = r.warnings.find((line) => line.startsWith('skills/effort/drive.md:')) ?? '';
+  ok(stale.startsWith(`skills/effort/drive.md: 3 files it covers changed since ${verified.slice(0, 7)}: drive them again, fix the page, and set verified:`)
+    && ['app/main.js', 'app/ui/view.js', 'bin/run.js'].every((file) => stale.includes(file)) && !stale.includes('bin/deep'), 'a change under its paths warns, with the count, the commit and the files', r.stdout);
+  ok(!failsOn(r, DRIVE), 'and a stale page warns, never fails', r.stdout);
+  const cli = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(cli.stdout.includes(`skills/effort/drive.md: 3 files it covers changed since ${verified.slice(0, 7)}`), 'aep check prints the warning', cli.stdout);
+
+  // No repository around the tree: the git checks are skipped, not failed.
+  const loose = tempDir('drive-loose');
+  fs.cpSync(path.join(repo, '.aep'), path.join(loose, '.aep'), { recursive: true });
+  fs.rmSync(path.join(loose, '.aep', 'worktrees'), { recursive: true, force: true });
+  const looseCheck = await load(path.join(loose, '.aep', 'scripts', 'check.mjs'));
+  const result = looseCheck.runChecks(path.join(loose, '.aep'));
+  ok(!result.warnings.some((line) => DRIVE.test(line)), 'with no git repository the drive check is skipped silently', result.warnings);
+  fs.rmSync(path.join(repo, '.aep', 'skills', 'effort', 'drive.md'));
+  reindex();
+  commitAll('drive page gone');
+
+  // A spec, and close, are what they were: no words read, none reported.
+  write(repo, '.aep/efforts/9-plain/spec.md', '---\nstatus: accepted\n---\n\n# Outcome\n\nPlain.\n\n# Checks\n\n- [ ] one\n');
+  reindex();
+  r = check();
+  ok(!failsOn(r, /9-plain/) && !warnsOn(r, /9-plain/), 'a spec without # Words is checked as before: no finding', r.stdout);
+  fs.rmSync(path.join(repo, '.aep', 'efforts', '9-plain'), { recursive: true });
+  reindex();
+  commitAll('plain spec gone');
+  draft(repo, 'plain-close', ['works']);
+  const opened = aep(repo, 'open', 'plain-close').out;
+  tick(path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md'));
+  r = aep(repo, 'close', 'plain-close');
+  ok(r.code === 0 && r.out.closed === 'clean', 'close still closes', r.out);
+  eq(Object.keys(r.out).filter((key) => ['effort', 'branch', 'closed', 'commit', 'checks', 'words'].includes(key)).sort(), ['branch', 'checks', 'closed', 'commit', 'effort'], 'close reports what it did before, and no words');
+  const committed = git(repo, 'diff-tree', '--no-commit-id', '--name-only', '-r', r.out.commit).split(/\r?\n/);
+  ok(committed.every((file) => file === `.aep/efforts/${opened.effort}/spec.md` || file === '.aep/index.md'), 'the close commit holds the spec and the index, nothing more', committed);
+  ok(!fs.existsSync(path.join(repo, '.aep', 'manual.md')) && !git(repo, 'ls-tree', '-r', '--name-only', opened.branch).includes('manual.md'), 'close makes no manual', opened.branch);
 });
 
 // --- run ------------------------------------------------------------------------------

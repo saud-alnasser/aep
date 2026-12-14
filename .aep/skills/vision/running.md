@@ -1,5 +1,5 @@
 ---
-use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, or recovering after a host restart or a usage limit"
+use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit"
 ---
 
 # Keeping a vision running
@@ -34,6 +34,33 @@ shown in a demo, which the human keeps or drops. Each costly step runs once, at
 the point it is most effective: targeted tests between fixes, one full gate on
 the final head, one rebless or export just before landing. Review keeps both
 rounds. Hold the efforts to this, and do the same yourself.
+
+## The board
+
+After every merge, run `node .aep/scripts/aep.mjs board` from the main
+checkout. It writes one self-contained page: each active vision's map and
+milestones, the efforts in flight with their checks, merges over time, and what
+waits on the human. Republish it wherever the human asked to see it (an
+artifact, a shared page, `--out` into a site); where the runtime renders HTML
+in the chat, show it there when you report. A project that wants more on it
+(screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
+calls for extra sections; AEP never writes that file.
+
+## Catching the human up
+
+When the human comes back after a while, or asks where things are, lead with a
+catch-up, not a log: what changed since they last looked, in plain words, one
+line an effort; then every decision waiting on them, each with what they need
+to decide it from your message alone (the options, your recommendation and
+why, what each costs), so one reply settles it. Point at the board for the
+rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
+https://github.com/cursor/plugins/tree/main/pstack.
+
+## New direction
+
+New direction from the human goes into the vision file and the map, and to the
+affected threads. Feedback on one effort's build goes to its thread, unless the
+human states it as a standing principle, which goes to the profile.
 
 ## After a restart or a usage limit
 

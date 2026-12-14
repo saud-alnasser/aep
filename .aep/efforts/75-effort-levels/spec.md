@@ -11,7 +11,7 @@ and teaches the human as it goes, without the human asking for any of it.
 Every agent runs at the reasoning effort its work needs, under a cap the human
 can see and change. The workflow itself carries what a strong engineer does
 unprompted: it sharpens each task, names the expert words for it and teaches
-them in every report, keeps a short living manual of the product's core,
+them in every report, reads the product's own vision where one exists,
 proposes an iteration kit and a drive-the-app page so agents see the real app,
 publishes a progress board after every merge, attacks a failing premise,
 explains every number, reviews adversarially in the second round, and turns
@@ -120,15 +120,15 @@ Seeing the real app
   and an effort that changes them updates the page. Adapted from
   `maintain-verification-skill`, credited.
 
-The manual and the words
-- [ ] A short, living manual (`.aep/manual.md`, from a template) holds the
-  product's core: what it is, core rules, words, and the decisions that shape
-  it, or points to the project's own design. It guides and does not restrict.
-  Every effort reads it at its start, and one that changes the core updates it.
-  `aep check` warns when it outgrows its length.
-- [ ] Spec drafting names one to three expert terms for the work under
-  `# Words`, each with a confirmed source; `aep check` rejects a term without a
-  link; `aep close` adds new terms to the manual's glossary.
+The product and the words
+- [ ] An optional product page (`.aep/product.md`, from a template) is the
+  product's own vision for its whole life, above the milestone visions, which
+  link it: what it is, who it is for, its north star and core rules, or a link
+  to the project's own design. Agents read it when it exists; nothing breaks or
+  warns without it.
+- [ ] Sharpening names one to three expert terms for the work, each with a
+  confirmed source, and the lasting ones go into a context's vocabulary through
+  the domain page. No new spec section, glossary or close step.
 - [ ] Every report to the human introduces its new terms in plain words
   ("New word: ..."), and a new vision gets the full reframe once, as a step of
   the interview, not an offer.
@@ -164,8 +164,7 @@ Release
   adapters and index regenerated, and the README current.
 - [ ] `node src/scripts/verify.mjs` passes with tests for every script-backed
   claim above (the field, the cap and its notice, the board and its hook, the
-  manual and words checks, the close glossary merge, the drive staleness
-  warning), and `node .aep/scripts/aep.mjs check` reports no failures.
+  drive staleness warning, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures.
 
 # Decisions
 
@@ -179,12 +178,18 @@ Release
 - "Restarts its heartbeat" became one long fallback wake, at least 30 minutes apart and only to reconcile, replacing 5.2's "no heartbeat"; polling stays forbidden. A restart or a usage limit loses wakes, and without one the vision waits on the human.
 - Review keeps two rounds: the second runs whenever the first changed anything, not only after a non-trivial fix, as the human asked; a fix can break what the first reviewer passed.
 - `product: vision` is a vision field the guard does not read: it grants decisions, not an irreversible act. Calls are recorded in the effort's `# Decisions`, as worldline did.
-- Sharpening is an effort page loaded at spec drafting, so it runs on every effort at the cost of four questions; reframe is its own opt-in skill, offered once per new vision. Both are adapted, not copied, and credit pstack (MIT, Lauren Tan); the suite pins the credit.
+- Sharpening is an effort page loaded at spec drafting, so it runs on every effort at the cost of four questions; reframe is its own skill, which the vision runs once per new vision (below). Both are adapted, not copied, and credit pstack (MIT, Lauren Tan); the suite pins the credit.
 - New pages (`effort/levels`, `effort/sharpen`, `vision/running`) instead of growing `effort.md` and `vision.md`, which sat at their 900-word budget; both were trimmed to fit (897 and 899).
 - Fixed this spec's `merge: ask` to `merge: human`: `aep check` failed on it, since `ask` is not a merge mode, and the human merging is what it meant.
 - Fixed the same shape in the 5.0 upgrade notice, which counted "eleven skills": it now lists them without a count.
 - Review round 1 (2 Important, 9 Nit): a raise of the cap goes only to the profile, since a vision can only lower it; the cap rule is stated in the protocol (rule 6's stop list and the decision table), not only in a skill page; the session hook says the cap in its own section ahead of the efforts; `status --repos` reports a bad cap from any repository; Codex's in-session form, unverified, was dropped. Declined: "a sub-agent given no level inherits its spawner's" is in Claude Code's sub-agent docs (Choose an effort level), so it stays.
 - A profile saved with a byte-order mark lost its frontmatter silently; the same shape sat in every frontmatter reader (the contract's, the board's, the guard's, the hooks', the index's), and all now tolerate one.
+- Narrowed on 2026-12-14, through the vision thread: no manual. Their words: "the idea of the manual ... will alter the way aep works, i don't want to do that". The product's core became an optional `.aep/product.md`, the product's own vision above the milestone visions, which link it; nothing checks for it. Expert words go where AEP already keeps the problem's words, a context's vocabulary through the domain page, and reports still teach them on `New word:` lines. The spec `# Words` section, its check, the close glossary merge and the manual's checks were built and then removed; specs, `aep close` and `aep check` behave as before, except the agreed additions (effort levels and the cap, the board, the iteration kit and drive-page warning, reports).
+- Reframe runs by itself once for every new vision, inside the interview and before the map, as the human asked ("for example the reframe ... i want it to be automated"), and again only on request; it still rewrites nothing without a yes.
+- pstack ideas sit at the step where each pays, not behind commands: the verify page (explain the number, attack the premise, the drive page), the second review round's brief (adversarial), the prototype page (design arena, only for a novel design at high effort or above), the helpers page (build the lever), the learn skill (the ladder), the running page (catch-up). Each adapted page credits pstack, and the README credits it under its licence.
+- The drive page lives at `.aep/skills/effort/drive.md`, a repository note beside the effort skill that upgrades already keep, so no new location or ownership rule was needed. The staleness warning needs `paths:` and `verified:` and is silent when the page is absent.
+- `aep board` writes to `.aep/scratch/board/` (per clone, never committed) or `--out`, and its page loads nothing from the network; "Waiting on you" comes first because it is the part that needs action. Publishing is the vision thread's, wherever the human asked, since the place differs per project.
+- Fixed two pre-existing defects found while building the board: a `# Needs you` bullet wrapped over two lines lost its second line in `aep status` and the board; `board.mjs`'s copy of the base resolution was replaced by exporting `knownBase` from `aep.mjs`.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 
 # Needs you

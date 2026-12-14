@@ -15,8 +15,8 @@ vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
 which may match an open issue, or turn out to be a vision rather than one
 effort.
 
-Read `index.md`, the rules, contexts and references that apply, and the code you
-will change. If the effort comes from a vision, read its vision file: the launch
+Read `index.md`, `product.md` where there is one, the rules, contexts and
+references that apply, and the code you will change. If the effort comes from a vision, read its vision file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
@@ -71,9 +71,9 @@ Load a page when it applies:
 | the work has UI | `[[skills/effort/ui]]` |
 | the rules ask for tests first, or a bug needs pinning | `[[skills/effort/tdd]]` |
 | a bug's cause is unknown | `[[skills/effort/debugging]]` |
-| a technical question will not settle on paper | `[[skills/effort/prototype]]` |
+| a technical question will not settle on paper, or the design is novel | `[[skills/effort/prototype]]` |
 | the words for the problem are muddled | `[[skills/effort/domain]]` |
-| part of the work could run in parallel | `[[skills/effort/helpers]]` |
+| part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | a rebase or merge conflicts | `[[skills/effort/conflicts]]` |
 | the work turns harder or easier than its level | `[[skills/effort/levels]]` |
 
@@ -82,20 +82,17 @@ how a tool behaves, write it down with `[[skills/learn]]` before you move on.
 
 ## 4. Verify
 
-Run each costly step once, where it tells most: targeted tests between fixes,
-the full suite once on the final head. Run every check against the running
-system, and tick it with its evidence in one line: `- [x] <check>: <command> passed (41 tests)` or a screenshot path.
-Do not paste output blocks into the spec. A check you cannot meet stays
-unticked with what blocked it under `# Needs you`. A check only the human can
-run (a live server, a device, a licence) goes to `# Needs you` as a step for
-them, not a blocker for you.
+Verify per `[[skills/effort/verify]]`: against the running app, each costly
+step once. Tick each check with its evidence in one line:
+`- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
+cannot meet stays unticked with what blocked it under `# Needs you`.
 
 ## 5. Review
 
 Once every check you can run is ticked, run `[[skills/review]]`: one fresh
 reviewer over the whole branch against the spec. Validate each finding yourself;
-fix the real ones, decline the wrong ones with a reason. A second round reviews
-the fixes; two at most.
+fix the real ones, decline the wrong ones with a reason. A second,
+adversarial round reviews the fixes; two at most.
 
 ## 6. Close
 
@@ -116,8 +113,9 @@ effort merges.
 ## Report
 
 End with: what changed and why it matters, the evidence, your significant
-decisions, what needs the human, and the branch or pull request. Plain and
-short.
+decisions, what needs the human, the branch or pull request, and a
+`New word:` line for each expert term the work turned on (`[[skills/write]]`).
+Plain and short.
 Where the message that started you names a thread or session to report to,
 sending the report there is your last action, whatever the outcome. Under a
 grant, report once `land` has closed the effort, and again once it merged.

@@ -156,6 +156,7 @@ async function main() {
 
   const version = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
   const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
+  if (read(path.join(top, '.aep', 'product.md')) !== null) sections.push('The product\'s own vision is .aep/product.md: read it before a vision or an effort starts.');
 
   const { rows, cap } = await board(top);
   if (cap.length) sections.push(cap.join('\n'));

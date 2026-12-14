@@ -19,7 +19,8 @@ product: human           # human; vision: the vision thread makes the product ca
 
 # Vision
 What this is for and who it is for, in a paragraph. The thing to judge every
-effort against.
+effort against. Where the product has its own vision, which milestone of it
+this is: [the product](../product.md).
 
 # Done when
 - Observable outcomes that mean the vision is met.

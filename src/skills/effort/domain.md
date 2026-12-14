@@ -25,6 +25,16 @@ Requirements built on muddled words look agreed and are not. The tells:
 5. Name code after what things are to the domain, not their technical shape
    (`Orders`, not `OrderRepository`).
 
+## The field's words
+
+The field the problem belongs to usually has sharper words than the request:
+the terms a top professional would use for it (`[[skills/effort/sharpen]]`).
+Name the one to three the work turns on, each with a source you opened that
+uses it your way. Put each in the `## Vocabulary` of the context it belongs to
+(`[[templates/context.template]]`), with its source, so the next effort uses the
+same word; and introduce it in your report with a `New word:` line
+(`[[skills/write]]`), so the human learns the field's words as the work goes.
+
 Use the domain's own words, not better ones you invented. Model only what the
 change needs. Settle terms in the spec first; once a term is stable and outlives
 the effort, move it into a context.

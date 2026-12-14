@@ -199,7 +199,7 @@ comment at the bottom of a pull request or issue body.
 | `/aep:labels` | give the tracker the known label set |
 | `/aep:ci` | the integration check, title lint, label job, labeler, releases, dependency updates, settings |
 | `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
-| `/aep:reframe` | the expert words for what is being built, and a rewritten description (opt-in) |
+| `/aep:reframe` | the expert words for what is being built, and a rewritten description; runs once for every new vision |
 
 ### Reasoning effort
 
@@ -209,6 +209,16 @@ builders at the spec's level, reviewers at high, scouts and the vision thread
 at medium. Nothing runs above a cap, high unless `effort-cap:` in the
 frontmatter of `~/.aep/profile.md` says otherwise; `aep status` says where it
 is.
+
+### Seeing progress and the real app
+
+`node .aep/scripts/aep.mjs board` writes one self-contained page: each
+vision's map and milestones, the efforts in flight with their checks, recent
+merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
+Efforts verify through the running app by your project's drive page,
+`.aep/skills/effort/drive.md`, and a new vision proposes an early effort that
+builds the tools to see a change in seconds. An optional `.aep/product.md`
+holds the product's own vision, above the milestone visions.
 
 ### Measuring
 
@@ -228,6 +238,7 @@ What AEP installs:
   visions/<slug>.md                                 a vision and its effort map
   efforts/<n>-<slug>/spec.md                        one change
   friction.md  index.md
+  product.md  board.mjs                             yours, optional
   scratch/  worktrees/                              local, gitignored
 ~/.aep/  profile.md  references/                    yours, shared by every project
 ```
@@ -269,3 +280,6 @@ Agents working here start at [`AGENTS.md`](AGENTS.md). People start at
 ## 📄 Licence
 
 Apache 2.0. See [LICENSE](LICENSE).
+
+Several skills adapt ideas from [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+by Lauren Tan, under the MIT licence; each adapted page says which.

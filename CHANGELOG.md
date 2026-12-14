@@ -3,7 +3,9 @@
 ## 5.4.0
 
 Each agent runs at the reasoning effort its work needs, under a ceiling the
-human can see. Seen on a vision running four efforts in parallel: usage went
+human can see; a vision's progress is one page; agents see the real app; and
+the good ideas of pstack (MIT, Lauren Tan) run inside the loop by themselves,
+at the step where each pays, rather than as commands to remember. Seen on a vision running four efforts in parallel: usage went
 mostly to threads re-reading long contexts and to redone work. High effort
 paid for itself on system design and hard bugs, and was wasted on relays,
 merges, tooling and docs. Claude Code's Agent tool sets a sub-agent's effort
@@ -36,10 +38,41 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   would independently show the result is right, which shapes the checks.
   Experiments settle choices; taste goes to the human. Adapted from pstack's
   `sharpen`, by Lauren Tan (MIT).
-- **`/aep:reframe`**, opt-in and offered once for a new vision: ranked expert
-  terms with confirmed links, neighbouring fields, what was missed, and a
-  rewrite of the vision's or design's description, used only on the human's
-  yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+- **`/aep:reframe`**, run by itself once for every new vision, and on request:
+  ranked expert terms with confirmed links, neighbouring fields, what was
+  missed, and a rewrite of the vision's or design's description, used only on
+  the human's yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+- **`aep board`** writes one self-contained progress page from files and git:
+  each vision's map and milestones, the efforts in flight with their checks,
+  merges over the last 30 days, and what waits on the human. A repository adds
+  its own sections with an optional `.aep/board.mjs`. The vision rebuilds it
+  after every merge.
+- **The iteration kit.** A new vision proposes an early effort that builds
+  dev-only tools to see a change in seconds (a game's state editor, time jump,
+  live tuning, inspector and AI viewer; a web app's seed data and state
+  switcher; a CLI's fixtures and replay), from the vision skill's new
+  `iteration` page.
+- **The drive page.** Efforts verify through the running app by the project's
+  `.aep/skills/effort/drive.md`, written from the new `drive` template: launch,
+  health check, drive each feature, capture evidence, clean up. `aep check`
+  warns when the paths it covers changed since it was last driven. After
+  pstack's `create-verification-skill` and `maintain-verification-skill`.
+- **The product page.** An optional `.aep/product.md`, from the new `product`
+  template, is the product's own vision for its whole life, above the
+  milestone visions, which link it. Agents read it when it exists; nothing
+  needs it.
+- **New words.** Sharpening names the one to three expert terms a task turns
+  on, with confirmed sources; the lasting ones go into a context's vocabulary;
+  a report introduces each on a `New word:` line, so the human learns the
+  field's words as the work goes.
+- **Ways of working, in the pages where they apply**: a catch-up when the
+  human returns (after pstack's `ketchup`); the `verify` page's explain the
+  number and attack the premise; an adversarial second review round (after
+  `interrogate`); a design arena of two or three prototypes for novel UI or
+  architecture at high effort (after `exhaust-the-design-space`); a script or
+  codemod before repeated work (build the lever); and the learn skill's ladder
+  that turns a lesson into a script, check or structure before prose (after
+  `correct`).
 - **What a running vision learned**, in the vision skill's new `running` page:
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing
@@ -52,7 +85,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 - **Rule 6 adds a stop**: work that needs more reasoning effort than the cap
   allows. The decision table gives the cap to the human.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
-  round's fixes whenever there were any, not only after a non-trivial one.
+  round's fixes whenever there were any, not only after a non-trivial one, and
+  tries to break them.
 - **Costly steps run once**, where they tell most: targeted tests between
   fixes, the full suite on the final head.
 - **A vision may keep one long fallback wake**, at least 30 minutes apart and

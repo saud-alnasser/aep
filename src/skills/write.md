@@ -51,6 +51,14 @@ Simplified Technical English (ASD-STE100), without its word list:
 
 Read it once as the human would. A sentence they would read twice is rewritten.
 
+## New words
+
+The human learns the field's vocabulary as the work goes. A report that uses an
+expert term they may not know introduces it on a line of its own, the first time
+only: `New word: <term>, <what it means, in plain words> (<a source>)`. One to
+three a report, never more; they come from sharpening and the contexts'
+vocabularies (`[[skills/effort/domain]]`).
+
 ## Show what has shape
 
 Draw what is easier seen than read: a flow, a hierarchy, states over time, a
@@ -85,7 +93,7 @@ repository whose subject is AEP.
 
 | Text | Remember |
 | --- | --- |
-| report to the human | outcome first, then evidence, then what needs them; no process narration; mid-task rules |
+| report to the human | outcome first, then evidence, then what needs them, then new words; no process narration; mid-task rules |
 | pull request | what changes for the user and why, how it was verified, risk and how to revert; never a file-by-file account; mid-task rules |
 | commit message | the repository's convention; what capability changed and why; mid-task rules |
 | changelog | what a user of the release notices, and what they must do to upgrade |

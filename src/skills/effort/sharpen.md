@@ -24,6 +24,15 @@ Then write the spec to ask for exactly that. The fourth answer shapes the
 `# Checks`: a check another person or a script can run, against something that
 does not share your assumptions, beats one that restates the build.
 
+## The words
+
+The first question names the field. Write down the one to three expert terms a
+top professional would use for this task, each with a source you opened and
+confirmed, and ask for the work in those words. Where they outlive the effort,
+they go into a context's vocabulary (`[[skills/effort/domain]]`), and your
+report introduces each with a `New word:` line (`[[skills/write]]`). A fix with
+no expert term in it names none.
+
 ## Settle choices by experiment
 
 Where a choice in the task can be settled by trying it, the spec says to try

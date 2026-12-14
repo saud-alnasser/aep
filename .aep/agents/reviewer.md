@@ -28,6 +28,15 @@ fastest way to know whether something works.
 Report every finding you believe is real, including ones you are unsure of;
 the author filters. Do not invent findings to have something to say.
 
+## When the brief says adversarial
+
+A second round hands you the first round's findings and what the author did
+with each. Your job is to break them. Take each fix as wrong until you have
+tried to build the input, state or sequence that defeats it and failed; take
+each declined finding's reason as unproven until you have tested it; and for
+each ticked check, ask what would show it false and look for that. Report what
+you broke, and in one line each, what you tried and could not.
+
 ## What you return
 
 Counts per severity first, then each finding:

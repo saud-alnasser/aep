@@ -1,5 +1,5 @@
 ---
-use-when: "the human asks to reframe a vision, a design or a description, or accepts the offer to, when a new vision's problem may have expert words that would change what gets built"
+use-when: "a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field"
 ---
 
 # /aep:reframe: the expert words for what is being built
@@ -9,9 +9,10 @@ solved it has sharper ones, and an agent asked in those words builds something
 better. This skill teaches the human those words, borrows from neighbouring
 fields, and rewrites the description with them.
 
-It runs only when asked: `/aep:reframe`, or the vision interview's one-line
-offer for a new vision, accepted. It changes nothing the human owns without
-their yes.
+It runs by itself once for every new vision, inside the vision interview and
+before the map, so the map is drawn in the field's words. It runs again only
+when asked: `/aep:reframe`. It changes nothing the human owns without their
+yes.
 
 ## 1. Read the raw material
 
@@ -67,8 +68,9 @@ guesses.
 Present the whole result to the human as `[[skills/write]]` says: a rendered
 page when the runtime offers one, else the tables above. On their yes, write
 the rewrite into the vision or the design. Terms the project adopts go into the
-vocabulary of the context they belong to (`[[skills/learn]]`), so every effort
-uses the same words; the rest stays in the conversation.
+vocabulary of the context they belong to (`[[skills/effort/domain]]`), with
+their confirmed source, so every effort uses the same words; the rest stays in
+the conversation.
 
 Adapted from the `reframe` skill of pstack by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.

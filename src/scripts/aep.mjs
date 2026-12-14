@@ -438,12 +438,16 @@ export function checksOf(body) {
 }
 
 /** The lines under `# Needs you`, without template placeholders. */
+/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
 function needsYou(body) {
-  return (section(body, 'Needs you') ?? '').split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => /^[-*]\s+\S/.test(line))
-    .map((line) => line.replace(/^[-*]\s+/, ''))
-    .filter((line) => !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
+  const items = [];
+  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
+    else if (!line) items.push(null);
+    else if (typeof items.at(-1) === 'string') items[items.length - 1] += ` ${line}`;
+  }
+  return items.filter((line) => line && !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
 }
 
 function readSpec(effortDir) {
@@ -1427,8 +1431,8 @@ function remoteRefExists(where, remote) {
   return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
 }
 
-/** The base as the last fetch saw it: its remote copy where git has one, else the local base. */
-function knownBase(where) {
+/** The base as the last fetch saw it: its remote copy where git has one, else the local base. Reads only `where.repo`. */
+export function knownBase(where) {
   const remote = remoteCopyOf(where);
   return remote && remoteRefExists(where, remote) ? remote : resolveBase(where.repo);
 }

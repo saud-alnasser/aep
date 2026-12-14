@@ -58,6 +58,14 @@ again, over the new range, told what changed and why. A fix can break what the
 first reviewer passed, and the second round is where that shows. Skip it only
 when the first round changed nothing. Two rounds is the most a change needs.
 
+The second round is adversarial: brief the reviewer with the first round's
+findings, what you fixed, and what you declined and why, and ask it to break
+them. It assumes each fix is wrong until it fails to build the case that breaks
+it, tests each declined finding's reason rather than accepting it, and asks of
+every claim in the spec's ticks what would show it false. Adapted from pstack's
+`interrogate` by Lauren Tan (MIT licence),
+https://github.com/cursor/plugins/tree/main/pstack.
+
 ## Report
 
 Lead with the count per severity, then each Important finding and its outcome,

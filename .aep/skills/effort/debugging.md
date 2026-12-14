@@ -36,6 +36,9 @@ before testing any. Test the most likely first, one variable at a time. Prefer a
 debugger to scattered logs; tag every temporary probe with a unique marker so
 you can remove them all.
 
+When two fixes have failed, stop and attack the premise they shared
+(`[[skills/effort/verify]]`) before a third.
+
 ## 4. Fix
 
 Write the regression test first where a seam exists, then fix, then re-run the

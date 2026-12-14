@@ -30,7 +30,6 @@ export const PAYLOAD_SCRIPTS = [
   'disk.mjs',
   'usage.mjs',
   'board.mjs',
-  'manual.mjs',
 ];
 
 /**
@@ -91,8 +90,9 @@ export const NOTICES = [
       'which the agent maps to its own tool, and nothing runs above a cap: high unless ' +
       'effort-cap: in the frontmatter of ~/.aep/profile.md says otherwise, and lower where a ' +
       'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
-      'may grant its own product calls with product: vision. /aep:reframe is a new, ' +
-      'opt-in skill.',
+      'may grant its own product calls with product: vision. New: /aep:reframe, run once for a ' +
+      'new vision; aep board, the progress page; an optional .aep/product.md above the ' +
+      'visions; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through.',
   },
 ];
 

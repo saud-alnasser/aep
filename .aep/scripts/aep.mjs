@@ -401,12 +401,16 @@ function runSetup(command, cwd) {
 // --- effort files -------------------------------------------------------------------
 
 function setField(text, field, value) {
-  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!match) return `---\n${field}: ${value}\n---\n\n${text}`;
-  const block = match[1];
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const rest = text.slice(bom.length);
+  const match = /^---(\r?\n)(?:([\s\S]*?)\r?\n)?---/.exec(rest);
+  if (!match) return `${bom}---\n${field}: ${value}\n---\n\n${rest}`;
+  // Rewritten by position, never by searching for the block's text: an empty
+  // block would match at offset 0, outside the frontmatter.
+  const [whole, eol, block = ''] = match;
   const line = new RegExp(`^${field}:.*$`, 'm');
-  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : `${block}\n${field}: ${value}`;
-  return text.replace(block, next);
+  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
+  return `${bom}---${eol}${next}${eol}---${rest.slice(whole.length)}`;
 }
 
 /** The body of one `# <heading>` section, up to the next top-level heading. */
@@ -434,12 +438,16 @@ export function checksOf(body) {
 }
 
 /** The lines under `# Needs you`, without template placeholders. */
+/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
 function needsYou(body) {
-  return (section(body, 'Needs you') ?? '').split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => /^[-*]\s+\S/.test(line))
-    .map((line) => line.replace(/^[-*]\s+/, ''))
-    .filter((line) => !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
+  const items = [];
+  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
+    else if (!line) items.push(null);
+    else if (typeof items.at(-1) === 'string') items[items.length - 1] += ` ${line}`;
+  }
+  return items.filter((line) => line && !/^(none|nothing|n\/a)\.?$/i.test(line) && !/^<.*>$/.test(line));
 }
 
 function readSpec(effortDir) {
@@ -1423,8 +1431,8 @@ function remoteRefExists(where, remote) {
   return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
 }
 
-/** The base as the last fetch saw it: its remote copy where git has one, else the local base. */
-function knownBase(where) {
+/** The base as the last fetch saw it: its remote copy where git has one, else the local base. Reads only `where.repo`. */
+export function knownBase(where) {
   const remote = remoteCopyOf(where);
   return remote && remoteRefExists(where, remote) ? remote : resolveBase(where.repo);
 }
@@ -2344,7 +2352,8 @@ function renderBoard(boards) {
   const cap = boards.find((board) => board.effort_cap)?.effort_cap;
   if (cap) {
     out.push(cap.notice);
-    const problems = new Set(boards.flatMap((board) => board.effort_cap?.problems ?? []));
+    const problems = new Set(boards.flatMap((board) => (board.effort_cap?.problems ?? [])
+      .map((problem) => (boards.length > 1 && problem.includes(' in vision ') ? `${path.basename(board.repo)}: ${problem}` : problem))));
     for (const problem of problems) waiting.push(problem);
     out.push('');
   }
@@ -2494,8 +2503,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
     return { code: 0, output: { text: USAGE, summary: 'usage' }, help: true };
   }
   if (command === 'usage') return usage(rest);
+  if (command === 'board') return boardCommand(rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   try {
     const args = parseArgs(rest);
@@ -2510,6 +2520,18 @@ export async function run(argv, { cwdRoot = null } = {}) {
     }
     throw error;
   }
+}
+
+/**
+ * `board` is `board.mjs`'s, imported only when asked for, like `usage`. Its
+ * `run(root, args)` returns `{ code, output }`.
+ */
+async function boardCommand(argv, cwdRoot) {
+  const args = parseArgs(argv);
+  const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
+  if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
+  const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'board.mjs')).href);
+  return build(root, args);
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -2528,6 +2550,8 @@ const USAGE = [
   '                                                        merged under a grant, tidied: one step per run',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
+  '  board [--out <dir>]                                   write the progress board, a page: the map,',
+  '                                                        milestones, efforts in flight, merges, what waits',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

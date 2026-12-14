@@ -1,6 +1,6 @@
 ---
 name: aep-reframe
-description: The expert words for what is being built. Use when the human asks to reframe a vision, a design or a description, or accepts the offer to, when a new vision's problem may have expert words that would change what gets built.
+description: The expert words for what is being built. Use when a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field.
 metadata:
   aep: adapter
   canonical: .aep/skills/reframe.md
