@@ -113,6 +113,36 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing
   more, under `# Proposed`, shown in a demo; and each costly step runs once.
+- **Model tiers.** A spec and a role name a tier, never a model: `model: fast`
+  or `strong`, optionally after a provider (`openai/strong`), beside
+  `effort:`. A reviewer is always strong, a scout fast, and fast never reviews
+  or designs. `model-strong:` and `model-fast:` in the profile's frontmatter
+  map each tier to a model per provider; without them Claude's strong is
+  `opus` and its fast `sonnet`. A tier on another provider launches through
+  the runtime's cross-provider launch, or runs on the agent's own provider and
+  says so. Each pick is logged in the effort's `.aep/scratch/<effort>/agents.md`,
+  never in a pull request. `aep check` rejects a spec naming a model.
+- **A project's own agent settings**, in an optional committed
+  `.aep/rules/agents.md`: `effort-cap:`, which only lowers the cap, and
+  `model:`, its specs' default tier. Only the profile raises the cap.
+- **The AEP home in one place**: the learn skill's new `home` page says what
+  `~/.aep/` holds (the profile's preferences, its cap and tier map, the
+  references), that `AEP_HOME` moves it, and which setting wins. `aep status`
+  prints where the home is and every override in force; `--json` carries
+  `home` and `models`.
+- **One page for each runtime's controls**: the effort skill's new `runtimes`
+  page sets a level and a model, shows a visual, arms a timer and waits on
+  checks in each tool, with a fallback for each where a runtime lacks it (a
+  Markdown table or the text strip for a visual, a beat at each turn's start
+  for a timer). `aep check` fails any other core page that names a tool only
+  one runtime has.
+- **The session hook carries what a global instructions file did.** Outside an
+  AEP repository it says what to offer by the tree's layout (`/aep:install`
+  once; `/aep:manage` for 1.x; no automated path for Tenure), and everywhere it
+  shows the profile and references and says where knowledge is written, never
+  a runtime's own memory. The protocol states which instructions win, and an
+  upgrade names each part of a runtime's global instructions file that AEP now
+  carries, for the human to delete.
 
 ### Changed
 
@@ -183,6 +213,12 @@ cap is.
 - A standing preference in the profile that sets reasoning effort or review
   rounds now has a home in AEP: remove the profile line so the rule is not
   kept twice.
+- The upgrade names the parts of `~/.claude/CLAUDE.md` (or Codex's or
+  opencode's global file) that AEP now carries; delete them once the plugin is
+  updated. To keep every agent on one model, set it for both tiers first, as
+  `model-fast: [claude/opus]`: without a map, fast work runs on `sonnet`.
+- To lower the cap or set a default tier for one repository, commit
+  `.aep/rules/agents.md` with `effort-cap:` or `model:` in its frontmatter.
 
 ## 5.3.0
 

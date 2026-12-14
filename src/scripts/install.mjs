@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, effortCap, effortCapNotice, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, projectAgents, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -820,11 +820,19 @@ function main() {
       wrapped(notice.check, '   ');
     }
   }
+  // A global instructions file that kept AEP's cross-project rules before 5.4
+  // now repeats what AEP carries: each part is named, for the human to delete.
+  if (update) {
+    for (const global of carriedGlobals()) {
+      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; you can delete these parts:\n`);
+      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
+    }
+  }
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
   // The ceiling on reasoning effort is said at install and every upgrade, so
   // the human knows where it is and how to move it.
-  const cap = effortCap();
+  const cap = effortCap({ project: projectAgents(aep) });
   process.stdout.write(`\n${effortCapNotice(cap)}\n`);
   for (const problem of cap.problems) process.stdout.write(`warning: ${problem}\n`);
   // The product page is drafted by the agent for the human to confirm, never

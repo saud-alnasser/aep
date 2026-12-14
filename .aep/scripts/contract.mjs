@@ -74,6 +74,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/landing.md',
   'skills/effort/levels.md',
   'skills/effort/prototype.md',
+  'skills/effort/runtimes.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
   'skills/effort/tdd.md',
@@ -84,6 +85,7 @@ export const PROTOCOL_FILES = [
   'skills/install.md',
   'skills/labels.md',
   'skills/learn.md',
+  'skills/learn/home.md',
   'skills/learn/product-docs.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
@@ -152,9 +154,9 @@ export function topDirOf(relative) {
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'sharpen', 'verify'],
+  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
-  learn: ['product-docs'],
+  learn: ['product-docs', 'home'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
@@ -446,13 +448,32 @@ export function effortRank(value) {
 }
 
 /**
- * The cap in force, and where it came from. The human's profile sets it either
- * way (`effort-cap:` in `~/.aep/profile.md`), else it is the default; a vision
- * can only lower it. The lowest that applies wins. A value that is not a cap
- * is ignored and named in `problems`, so a typo never lifts the ceiling.
+ * The project's own agent settings, from the optional `rules/agents.md` under
+ * its `.aep/`: `effort-cap:`, which can only lower the cap, and `model:`, the
+ * tier its specs default to. Being a rule, it tightens and never loosens.
  */
-export function effortCap({ home = aepHome(), vision = null } = {}) {
+export function projectAgents(aepRoot) {
+  const file = aepRoot ? path.join(aepRoot, 'rules', 'agents.md') : null;
   const problems = [];
+  if (!file || !fs.existsSync(file)) return { file: null, cap: undefined, model: undefined, problems };
+  const fields = readArtifact(file).fields;
+  let model = fields.model;
+  if (model !== undefined && !isModelChoice(model)) {
+    problems.push(`model "${model}" in ${file} is not a tier (${MODEL_TIERS.join(' or ')}, or provider/tier), so it is ignored`);
+    model = undefined;
+  }
+  return { file, cap: fields['effort-cap'], model, problems };
+}
+
+/**
+ * The cap in force, and where it came from. The human's profile sets it either
+ * way (`effort-cap:` in `~/.aep/profile.md`), else it is the default; the
+ * project's `rules/agents.md` and a vision can only lower it. The lowest that
+ * applies wins. A value that is not a cap is ignored and named in `problems`,
+ * so a typo never lifts the ceiling, and neither does a project.
+ */
+export function effortCap({ home = aepHome(), project = null, vision = null } = {}) {
+  const problems = [...(project?.problems ?? [])].filter((problem) => problem.includes('effort-cap'));
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
   const profile = path.join(home, 'profile.md');
@@ -462,6 +483,14 @@ export function effortCap({ home = aepHome(), vision = null } = {}) {
       level = set;
       from = 'profile';
     } else problems.push(`effort-cap "${set}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so the default holds`);
+  }
+  if (project && project.cap !== undefined) {
+    if (effortRank(project.cap) < 0) problems.push(`effort-cap "${project.cap}" in ${project.file} is not one of ${EFFORT_CAPS.join(', ')}`);
+    else if (effortRank(project.cap) > effortRank(level)) problems.push(`effort-cap "${project.cap}" in ${project.file} is above the cap, ${level}: only the profile raises it`);
+    else if (effortRank(project.cap) < effortRank(level)) {
+      level = project.cap;
+      from = 'project';
+    }
   }
   if (vision && vision.cap !== undefined) {
     if (effortRank(vision.cap) < 0) problems.push(`effort-cap "${vision.cap}" in vision ${vision.slug} is not one of ${EFFORT_CAPS.join(', ')}`);
@@ -475,9 +504,159 @@ export function effortCap({ home = aepHome(), vision = null } = {}) {
 
 /** The one sentence install, upgrade, status and the session hook say about the cap. */
 export function effortCapNotice(cap) {
-  const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your profile' : `lowered by ${cap.from}`;
+  const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your profile'
+    : cap.from === 'project' ? 'lowered by this project\'s rules/agents.md' : `lowered by ${cap.from}`;
   return `efforts are capped at ${cap.level} (${why}): no agent runs above it on its own. ` +
-    `Change it with effort-cap: low, medium, high, xhigh or max in the frontmatter of ${cap.profile ?? '~/.aep/profile.md'}; a vision can lower it with effort-cap: in its file`;
+    `Change it with effort-cap: low, medium, high, xhigh or max in the frontmatter of ${cap.profile ?? '~/.aep/profile.md'}; a project (rules/agents.md) or a vision can lower it with effort-cap: in its file`;
+}
+
+/**
+ * Model tiers. A spec or a role names a tier, never a model: `strong` for
+ * design, review and hard work, `fast` for mechanical work and scouting. It
+ * may name a provider too, `openai/strong`, to ask for one. The human's profile
+ * maps each tier to a model per provider (`model-strong:` and `model-fast:`,
+ * lists of `provider/model`); Claude's defaults hold where it does not.
+ */
+export const MODEL_TIERS = ['fast', 'strong'];
+export const DEFAULT_MODEL_TIER = 'strong';
+export const DEFAULT_MODELS = { claude: { strong: 'opus', fast: 'sonnet' } };
+const PROVIDER = '[a-z0-9][a-z0-9._-]*';
+
+/** True for `fast`, `strong`, or either after a provider: `openai/strong`. */
+export function isModelChoice(value) {
+  return typeof value === 'string' && new RegExp(`^(?:${PROVIDER}/)?(?:${MODEL_TIERS.join('|')})$`).test(value);
+}
+
+/** The human's tier map: each provider's model for each tier, and where it came from. */
+export function modelMap({ home = aepHome() } = {}) {
+  const profile = path.join(home, 'profile.md');
+  const fields = fs.existsSync(profile) ? readArtifact(profile).fields : {};
+  const map = JSON.parse(JSON.stringify(DEFAULT_MODELS));
+  const problems = [];
+  let from = 'default';
+  for (const tier of MODEL_TIERS) {
+    const value = fields[`model-${tier}`];
+    if (value === undefined) continue;
+    for (const entry of [].concat(value)) {
+      const match = new RegExp(`^(${PROVIDER})/(\\S+)$`).exec(String(entry).trim().toLowerCase());
+      if (!match) {
+        problems.push(`model-${tier} "${entry}" in ${profile} is not provider/model, so it is ignored`);
+        continue;
+      }
+      (map[match[1]] ??= {})[tier] = match[2];
+      from = 'profile';
+    }
+  }
+  return { map, from, profile, problems };
+}
+
+/** One line for the tier map: `claude: strong opus, fast sonnet`. */
+export function modelMapText(models) {
+  return Object.entries(models.map)
+    .map(([provider, tiers]) => `${provider}: ${MODEL_TIERS.slice().reverse().filter((tier) => tiers[tier]).map((tier) => `${tier} ${tiers[tier]}`).join(', ')}`)
+    .join('; ');
+}
+
+/**
+ * The AEP home, as `aep status` and the session hook say it: where it is and
+ * why, what it holds, and every override in force, from the environment, the
+ * profile and the project. Only values are named, never a profile's prose.
+ */
+export function homeReport({ env = process.env, project = null } = {}) {
+  const home = aepHome(env);
+  const cap = effortCap({ home, project });
+  const models = modelMap({ home });
+  let references = 0;
+  try {
+    references = fs.readdirSync(path.join(home, 'references')).filter((name) => name.endsWith('.md')).length;
+  } catch {
+    references = 0;
+  }
+  const overrides = [];
+  if (env.AEP_HOME) overrides.push('AEP_HOME moves the home');
+  if (cap.from === 'profile') overrides.push(`effort-cap ${cap.level}, from the profile`);
+  if (cap.from === 'project') overrides.push(`effort-cap ${cap.level}, from this project's rules/agents.md`);
+  if (models.from === 'profile') overrides.push(`the tier map, from the profile: ${modelMapText(models)}`);
+  if (project?.model) overrides.push(`model ${project.model} for specs without one, from this project's rules/agents.md`);
+  for (const name of ['AEP_DISK_FLOOR', 'AEP_DISK_WARN']) if (env[name]) overrides.push(`${name}=${env[name]}`);
+  return {
+    path: home,
+    from: env.AEP_HOME ? 'AEP_HOME' : 'default',
+    profile: fs.existsSync(path.join(home, 'profile.md')),
+    references,
+    overrides,
+  };
+}
+
+/** The line status prints about the home. */
+export function homeLine(report) {
+  const why = report.from === 'AEP_HOME' ? 'set by AEP_HOME' : 'the default; AEP_HOME moves it';
+  const holds = `${report.profile ? 'a profile' : 'no profile'} and ${report.references} ${report.references === 1 ? 'reference' : 'references'}`;
+  return `AEP home: ${report.path} (${why}), with ${holds}. Overrides in force: ${report.overrides.length ? report.overrides.join('; ') : 'none'}`;
+}
+
+/**
+ * The global instructions files runtimes read in every project, under the
+ * user's home. Before 5.4 a human kept AEP's cross-project rules there; AEP
+ * now carries each, and the upgrade report names the lines that can go.
+ */
+export const GLOBAL_INSTRUCTIONS = [
+  { runtime: 'Claude Code', file: ['.claude', 'CLAUDE.md'] },
+  { runtime: 'Codex', file: ['.codex', 'AGENTS.md'] },
+  { runtime: 'opencode', file: ['.config', 'opencode', 'AGENTS.md'] },
+];
+
+/** What AEP now carries, by the wording that gives it away, and where it lives now. */
+export const CARRIED = [
+  { pattern: /\/aep:install|\/aep:manage|tenure|1\.x layout|AEP 1\.x/i, now: 'which layout a repository has and what to offer: the session hook, in every repository' },
+  { pattern: /(?:~\/\.aep\/|AEP_HOME).*(?:profile|references)|runtime(?:'s)? (?:own )?memory|memory directory/i, now: 'where knowledge is written: the session hook and the learn skill (skills/learn/home)' },
+  { pattern: /sub-?agents?\b.*\b(?:opus|sonnet|haiku|model)\b|model: "?(?:opus|sonnet|haiku)/i, now: 'the model agents run on: model-strong: and model-fast: in ~/.aep/profile.md' },
+  { pattern: /outrank/i, now: 'which instructions win: the protocol\'s Memory section' },
+  { pattern: /plugin marketplace update|plugin update aep/i, now: 'shipping a change to AEP: AEP\'s own AGENTS.md' },
+];
+
+/**
+ * The parts of a global instructions file AEP now carries: each `##` section,
+ * and each line before the first, that matches a carried rule, with its line
+ * range. A part matching nothing is the human's and is never named.
+ */
+export function carriedLines(text) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const parts = [];
+  let start = null;
+  lines.forEach((line, index) => {
+    if (/^##\s/.test(line)) {
+      if (start !== null) parts.push({ from: start, to: index - 1 });
+      start = index;
+    } else if (start === null && line.trim()) parts.push({ from: index, to: index });
+  });
+  if (start !== null) parts.push({ from: start, to: lines.length - 1 });
+  const found = [];
+  for (const part of parts) {
+    let to = part.to;
+    while (to > part.from && !lines[to].trim()) to -= 1;
+    const body = lines.slice(part.from, to + 1).join('\n');
+    const now = [...new Set(CARRIED.filter((rule) => rule.pattern.test(body)).map((rule) => rule.now))];
+    if (now.length) found.push({ lines: part.from === to ? `${part.from + 1}` : `${part.from + 1}-${to + 1}`, heading: /^##\s+(.*)/.exec(lines[part.from])?.[1] ?? null, now });
+  }
+  return found;
+}
+
+/** Each global instructions file under `home` that holds lines AEP carries. */
+export function carriedGlobals(home = os.homedir()) {
+  const out = [];
+  for (const entry of GLOBAL_INSTRUCTIONS) {
+    const file = path.join(home, ...entry.file);
+    let text;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    const parts = carriedLines(text);
+    if (parts.length) out.push({ runtime: entry.runtime, file, parts });
+  }
+  return out;
 }
 
 /**

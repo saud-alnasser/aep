@@ -92,7 +92,11 @@ export const NOTICES = [
       'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
       'may grant its own product calls with product: vision. New: /aep:reframe, run once for a ' +
       'new vision; aep board, the progress page; an optional .aep/product.md above the ' +
-      'visions, which the agent drafts for you to confirm; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through.',
+      'visions, which the agent drafts for you to confirm; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through. ' +
+      'Specs and roles name a model tier, model: fast or strong, never a model; model-strong: and model-fast: in the profile map each tier ' +
+      'to a model per provider. An optional .aep/rules/agents.md can lower the cap and set the default tier for this repository. ' +
+      'The session hook now says what to offer in every repository and where knowledge is written, so a global instructions file ' +
+      'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds.',
   },
 ];
 

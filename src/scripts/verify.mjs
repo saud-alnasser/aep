@@ -474,6 +474,18 @@ section('check', async () => {
   fs.writeFileSync(issueTemplate, read(issueTemplate).replace('\n<details><summary>AEP</summary>\n', '\n<details open><summary>AEP</summary>\n'), 'utf8');
   const foldFailures = check.runChecks(path.join(repo, '.aep')).failures.filter((line) => /fold/.test(line));
   ok(foldFailures.some((line) => line.startsWith('templates/pull-request.template.md:')) && foldFailures.some((line) => line.startsWith('templates/issue.template.md:')), 'aep check fails a body template whose fold is not last, or open by default', foldFailures);
+
+  // The core text names no tool only one runtime has; the runtime pages may.
+  ok(check.checkRuntimeNeutral(SRC).length === 0, 'the shipped protocol, skills, agents and templates name no runtime-only tool outside the runtime pages', check.checkRuntimeNeutral(SRC));
+  const landingPage = path.join(repo, '.aep', 'skills', 'effort', 'landing.md');
+  fs.writeFileSync(landingPage, `${read(landingPage)}\nWait with \`watch_pull_request\`.\n`, 'utf8');
+  const runtimePage = path.join(repo, '.aep', 'skills', 'effort', 'runtimes.md');
+  fs.writeFileSync(runtimePage, `${read(runtimePage)}\nAlso \`html_render\`.\n`, 'utf8');
+  const levelsPage = path.join(repo, '.aep', 'skills', 'effort', 'levels.md');
+  fs.writeFileSync(levelsPage, `${read(levelsPage)}\n\`\`\`\nt3_thread_launch\n\`\`\`\n`, 'utf8');
+  const neutral = check.runChecks(path.join(repo, '.aep')).failures.filter((line) => /only one runtime has/.test(line));
+  ok(neutral.some((line) => line.startsWith('skills/effort/landing.md:') && line.includes('watch_pull_request')) && neutral.some((line) => line.startsWith('skills/effort/levels.md:') && line.includes('t3_thread_launch')), 'aep check fails a core page naming a runtime-only tool, in prose or a fence', neutral);
+  ok(!neutral.some((line) => line.startsWith('skills/effort/runtimes.md')), 'a runtime page may name its tools', neutral);
 });
 
 section('links', () => {
@@ -2398,6 +2410,18 @@ section('effort', async () => {
   reindex();
   const visionCheck = check();
   ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
+  spec('medium\nmodel: opus');
+  reindex();
+  ok(/model is "opus": a spec names a tier, fast or strong/.test(check().stdout), 'check rejects a spec naming a model instead of a tier', check().stdout);
+  spec('medium\nmodel: openai/strong');
+  reindex();
+  ok(!/model is/.test(check().stdout), 'check accepts a tier after a provider, openai/strong', check().stdout);
+  write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: lots\nmodel: sonnet\n---\n\n# Agents\n\nMechanical.\n');
+  reindex();
+  ok(/rules\/agents\.md[^\n]*effort-cap is "lots"/.test(check().stdout) && /rules\/agents\.md[^\n]*model is "sonnet"/.test(check().stdout), 'check rejects a project cap that is no level and a project model that is no tier', check().stdout);
+  fs.rmSync(path.join(repo, '.aep', 'rules', 'agents.md'));
+  for (const good of ['fast', 'strong', 'openai/strong', 'claude/fast']) ok(contract.isModelChoice(good), `${good} is a tier`);
+  for (const badModel of ['opus', 'gpt-5.5', 'claude/opus', 'Strong', '']) ok(!contract.isModelChoice(badModel), `${badModel || '(empty)'} is not a tier`);
   spec('medium\nstage: halfway');
   reindex();
   ok(/stage is "halfway"/.test(check().stdout), 'check rejects a stage outside plan, build, prove, review and land', check().stdout);
@@ -2433,6 +2457,31 @@ section('effort', async () => {
   const bad = cap();
   ok(bad.level === 'high' && bad.problems.some((p) => p.includes('"ultra"')), 'a cap that is no level leaves the default and is reported', bad);
   ok(/efforts are capped at high/.test(contract.effortCapNotice(cap())) && /effort-cap:/.test(contract.effortCapNotice(cap())), 'the notice says the cap and how to change it');
+
+  // A project's rules/agents.md only lowers the cap; only the profile raises it.
+  const projectRoot = tempDir('effort-project');
+  const agentsRule = (fields) => write(projectRoot, 'rules/agents.md', `---\nuse-when: "choosing the level or tier an agent runs at here"\n${fields}---\n\n# Agents\n`);
+  profile('---\neffort-cap: medium\n---\n');
+  agentsRule('effort-cap: low\nmodel: fast\n');
+  let project = contract.projectAgents(projectRoot);
+  eq([project.cap, project.model], ['low', 'fast'], 'the project rule carries a cap and a default tier');
+  eq([contract.effortCap({ home, project }).level, contract.effortCap({ home, project }).from], ['low', 'project'], 'a project lowers the cap below the profile\'s');
+  ok(/lowered by this project's rules\/agents\.md/.test(contract.effortCapNotice(contract.effortCap({ home, project }))), 'the notice names the project rule that lowered it');
+  agentsRule('effort-cap: max\nmodel: opus\n');
+  project = contract.projectAgents(projectRoot);
+  const raised = contract.effortCap({ home, project });
+  ok(raised.level === 'medium' && raised.from === 'profile' && raised.problems.some((p) => /only the profile raises it/.test(p)), 'a project never raises the cap, and says so', raised);
+  ok(project.model === undefined && project.problems.some((p) => /model "opus"/.test(p)), 'a project model that is no tier is ignored and named', project);
+  eq(contract.effortCap({ home, project: contract.projectAgents(tempDir('effort-no-project')) }).from, 'profile', 'without the rule the profile\'s cap holds');
+
+  // The tier map: the profile's provider/model lists, over Claude's defaults.
+  eq(contract.modelMap({ home: tempDir('effort-no-map') }).map, { claude: { strong: 'opus', fast: 'sonnet' } }, 'without a map, Claude\'s strong is opus and its fast sonnet');
+  profile('---\nmodel-strong: [claude/opus, openai/gpt-5.5]\nmodel-fast:\n  - claude/opus\n  - sonnet\n---\n');
+  const tiers = contract.modelMap({ home });
+  eq(tiers.map, { claude: { strong: 'opus', fast: 'opus' }, openai: { strong: 'gpt-5.5' } }, 'the profile maps each tier per provider');
+  ok(tiers.from === 'profile' && tiers.problems.some((p) => p.includes('"sonnet"') && /not provider\/model/.test(p)), 'an entry that is not provider/model is ignored and named', tiers.problems);
+  eq(contract.modelMapText(tiers), 'claude: strong opus, fast opus; openai: strong gpt-5.5', 'the map reads as one line');
+  profile('# Profile\n');
 
   // status says it, shows each effort's level, and holds one above its cap.
   const env = { ...ENV, AEP_HOME: home };
@@ -2503,10 +2552,34 @@ section('effort', async () => {
   ok(/1-hard-thing\s+accepted\s+0\/1 checks, effort high/.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
   fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
 
+  // status says the tier map, the home and every override in force.
+  text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(/Model tiers \(the default\): claude: strong opus, fast sonnet; specs without model: run strong/.test(text), 'status says the default tier map', text);
+  ok(text.includes(`AEP home: ${home} (set by AEP_HOME), with a profile and 0 references. Overrides in force: AEP_HOME moves the home`), 'status says where the home is, why, and what moves it', text);
+  ok(/easy-thing[^\n]*effort medium, model strong/.test(text), 'status shows an effort\'s tier, strong by default', text);
+  write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: medium\nmodel: fast\n---\n\n# Agents\n\nMostly mechanical.\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'agents rule');
+  profile('---\nmodel-fast: [claude/haiku]\n---\n');
+  text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(/efforts are capped at medium \(lowered by this project's rules\/agents\.md\)/.test(text), 'status says a project lowered the cap', text);
+  ok(/easy-thing[^\n]*effort medium, model fast/.test(text), 'an effort without model: runs the project\'s default tier', text);
+  ok(/Model tiers \(from your profile\): claude: strong opus, fast haiku; specs without model: run fast/.test(text), 'status says the profile\'s tier map and the project\'s default tier', text);
+  ok(/Overrides in force: AEP_HOME moves the home; effort-cap medium, from this project's rules\/agents\.md; the tier map, from the profile: claude: strong opus, fast haiku; model fast for specs without one, from this project's rules\/agents\.md/.test(text), 'status lists every override in force', text);
+  const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
+  eq([homeBoard?.home?.path, homeBoard?.home?.from, homeBoard?.models?.default_tier, homeBoard?.models?.map?.claude?.fast], [home, 'AEP_HOME', 'fast', 'haiku'], 'status --json carries the home and the tier map');
+  draft(repo, 'mid-thing', ['done'], 'effort: high\n');
+  const midOpen = opener('mid-thing');
+  ok(midOpen.code === 0 && (json(midOpen.stdout)?.warnings ?? []).some((line) => /mid-thing asks for effort: high, above the cap, medium \(project\)/.test(line)), 'open starts a spec above the project\'s cap at it, and says to ask', midOpen);
+  git(repo, 'rm', '-q', '.aep/rules/agents.md');
+  git(repo, 'commit', '-q', '-m', 'no agents rule');
+  profile('# Profile\n\nNo cap set.\n');
+
   // The session hook says it too.
   const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   ok(/efforts are capped at high/.test(said) && /effort high, above its cap, medium: it runs at medium until the human raises the cap/.test(said) && /easy-thing[^\n]*effort medium(?!,)/.test(said), 'the session hook says the cap, each effort\'s level, and which wait above their cap', said);
   ok(said.indexOf('efforts are capped at') < said.indexOf('Open work:'), 'the session hook says the cap ahead of the efforts, where a long board cannot cut it', said);
+  ok(/Model tiers \(the default\): claude: strong opus, fast sonnet; a spec without model: runs strong\. Pick a tier and a level for each agent/.test(said) && /\.aep\/scratch\/<effort>\/agents\.md/.test(said), 'the session hook says the tier map and where each pick is logged', said);
 
   // install and upgrade say it.
   const fresh = makeRepo('effort-install');
@@ -2515,6 +2588,18 @@ section('effort', async () => {
   profile('---\neffort-cap: medium\n---\n');
   const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env });
   ok(/efforts are capped at medium \(set in your profile\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
+
+  // An upgrade names the parts of a global instructions file AEP now carries,
+  // and never the human's own.
+  const globalText = ['# Global', '', 'A project\'s own instructions outrank this file.', '', 'Prefer tabs.', '', '## AEP', '', 'Offer /aep:install once.', '', '## Sub-agent model', '', 'Every sub-agent runs on Opus: pass model: "opus".', '', '## Mine', '', 'Keep commits small.', ''].join('\n');
+  eq(contract.carriedLines(globalText).map((part) => [part.lines, part.heading]), [['3', null], ['7-9', 'AEP'], ['11-13', 'Sub-agent model']], 'carriedLines finds the precedence line, the layout section and the model section, and nothing of the human\'s');
+  eq(contract.carriedLines('## Shipping\n\nclaude plugin update aep@aep-marketplace\n\n## Memory\n\nWrite to ~/.aep/profile.md, never the memory directory.\n').map((part) => part.now.length), [1, 1], 'it knows the shipping and memory sections too');
+  const userHome = tempDir('effort-user-home');
+  write(userHome, '.claude/CLAUDE.md', globalText);
+  const userEnv = { ...env, HOME: userHome, USERPROFILE: userHome };
+  const named = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env: userEnv });
+  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; you can delete these parts:`) && /line 3: which instructions win/.test(named.stdout) && /lines 7-9 \(## AEP\): which layout a repository has/.test(named.stdout) && /lines 11-13 \(## Sub-agent model\): the model agents run on: model-strong: and model-fast:/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
+  ok(!/repeats what AEP now carries/.test(node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-install-global')], { env: userEnv }).stdout), 'a fresh install says nothing of the global file');
 
   // A spec saved with a byte-order mark and an empty frontmatter is stamped
   // inside its frontmatter, and its level still reads.
@@ -2530,10 +2615,17 @@ section('effort', async () => {
   // The shipped text carries the table, the mapping, the cap and the credits.
   const levels = read(path.join(SRC, 'skills', 'effort', 'levels.md'));
   for (const row of ['designing or building a system', 'tuning a model', 'migrating data', 'a bug whose cause is unknown', 'tooling, CI, docs, polish']) ok(levels.includes(row), `the levels page's default table names "${row}"`);
-  for (const tool of ['Claude Code', 'T3 Code', 'Codex', '| none |']) ok(levels.includes(tool), `the levels page maps the scale to ${tool}`);
-  ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort`/.test(levels), 'the levels page is the explicit instruction Claude Code\'s Agent tool needs');
+  const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
+  for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
+  ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level and `model` at its tier/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
+  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /## A timer/.test(runtimes) && /check at the start of each turn/.test(runtimes) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
+  ok(/\| the work \| Level \| Tier \|/i.test(levels) && /\| a reviewer \| high \| strong, always \|/.test(levels) && /\| a scout \| medium \| fast \|/.test(levels) && /\| the vision thread \| medium \| strong \|/.test(levels) && /Fast never reviews and never designs/.test(levels), 'the levels page gives each kind of work and each agent a tier: a reviewer always strong, fast never reviewing or designing');
+  ok(/`\.aep\/scratch\/<effort>\/agents\.md`/.test(levels) && /the provider and model, and the level/.test(levels) && /never in a pull request/.test(levels), 'the levels page logs every pick locally, never in a pull request');
+  ok(/cross-provider\s+launch/.test(levels) && /run your own\s+provider's model for that tier and say so/.test(levels) && /Never swap silently,\s+and never stop for it/.test(levels), 'the levels page launches another provider where the runtime can, else falls back and says so');
+  ok(/`\.aep\/rules\/agents\.md`/.test(levels) && /which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the profile raise it');
   ok(/\| a reviewer \| high \|/.test(levels) && /\| a scout \| medium \|/.test(levels) && /\| the vision thread \| medium \|/.test(levels) && /\| a builder \| its effort's level \|/.test(levels), 'the levels page sets each agent\'s level');
-  ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap, without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
+  ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
   ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
   for (const [file, skill] of [['skills/effort/sharpen.md', 'sharpen'], ['skills/reframe.md', 'reframe']]) {
@@ -2551,9 +2643,10 @@ section('effort', async () => {
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
   ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking\s+a\s+thread\s+is\s+one\s+thing\s+a\s+beat\s+can\s+do,\s+not\s+its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   ok(/schedule: \{ type: "interval", everyMs: <heartbeat in ms> \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each runtime page says how to arm the heartbeat');
-  ok(/modelSelection:\s+\{ instanceId, model, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort');
-  ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort');
+  ok(/modelSelection:\s+\{ instanceId, model: <tier's model>, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort and its tier\'s model');
+  ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the profile's model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
+  ok(/^# model: strong\s+# optional: fast or strong, a tier and never a model/m.test(specTemplate), 'the spec template offers model:, a tier');
   ok(/^effort: medium\s+#/m.test(specTemplate) && /^# Proposed$/m.test(specTemplate) && /creative freedom/.test(specTemplate), 'the spec template carries effort:, creative freedom, and a proposed extra');
   ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /effort-cap:/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and effort-cap:');
   ok(/## 4\. A second round over the fixes/.test(read(path.join(SRC, 'skills', 'review.md'))), 'review keeps a second round over the fixes');
@@ -2621,7 +2714,7 @@ section('woven', () => {
   ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
   ok(/Judge each test by two edits/.test(flat('skills/effort/tdd.md')) && /it must fail; change only the internals/.test(flat('skills/effort/tdd.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/tdd.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/vision/running.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
-  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`html_render`/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`\[\[skills\/effort\/runtimes\]\]` says how each runtime\s+shows one/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
   ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
@@ -2659,9 +2752,24 @@ section('hooks', () => {
 
   const home = path.join(TMP, 'hook-home');
   const env = { ...ENV, AEP_HOME: home };
+  // Outside an AEP repository the hook says what to offer, by the tree's
+  // layout, and where knowledge goes, so no global instructions file has to.
   const plain = makeRepo('hooks-plain');
-  const silent = node(path.join(HOOKS, 'session.mjs'), [], { cwd: plain, env, input: JSON.stringify({ cwd: plain }) });
-  ok(silent.code === 0 && silent.stdout.trim() === '', 'session.mjs is silent outside an AEP repository', silent);
+  const outside = (cwd) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, env, input: JSON.stringify({ cwd }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  let away = outside(plain);
+  ok(/AEP does not run in this repository\. Offer \/aep:install once; if the human declines, work normally and do not offer it again this session\./.test(away), 'outside AEP the hook offers install once', away);
+  ok(away.includes(`Write standing preferences to ${path.join(home, 'profile.md')}, machine and tool facts to ${path.join(home, 'references')}`) && /never to this runtime's own memory/.test(away), 'and says where knowledge is written, never the runtime\'s memory', away);
+  write(plain, '.claude/decisions/one.md', '# One\n');
+  away = outside(plain);
+  ok(/This repository runs AEP 1\.x \(\.claude\/decisions\)\. Offer \/aep:manage, which upgrades it through 4\.15 first\./.test(away) && !/aep:install/.test(away), 'a 1.x layout gets the manage offer instead', away);
+  write(plain, '.claude/tenure.md', '# Tenure\n');
+  ok(/runs Tenure, not AEP\. AEP has no automated path from it: say so, and let the human decide/.test(outside(plain)), 'a Tenure repository gets no automated path', outside(plain));
+  const broken = makeRepo('hooks-broken');
+  write(broken, '.aep/index.md', '# Index\n');
+  ok(/an \.aep\/ without protocol\.md[\s\S]*Offer \/aep:manage/.test(outside(broken)), 'an .aep/ without its protocol gets the manage offer', outside(broken));
+  const loose = tempDir('hooks-loose');
+  away = outside(loose);
+  ok(!/Offer \/aep/.test(away) && /Write standing preferences/.test(away), 'outside any repository the hook offers nothing and still says where knowledge goes', away);
 
   write(home, 'profile.md', '# Profile\n\nPrefers small pull requests and plain words.\n');
   write(home, 'references/git.md', '---\nuse-when: "using git on this machine"\nversion: 2.47.0\nsource: git --version\n---\n\n# git\n');
@@ -2678,6 +2786,7 @@ section('hooks', () => {
   const version = contract.readArtifact(path.join(SRC, 'protocol.md')).fields.version;
   ok(context.includes(String(version)), 'the session context names the AEP version', context);
   ok(context.includes('Prefers small pull requests and plain words.'), 'the session context carries the profile', context);
+  ok(/never to this runtime's own memory/.test(context), 'the session context says where knowledge is written', context);
   ok(!/product\.md/.test(context), 'the session context names no product page where there is none', context);
   write(repo, '.aep/product.md', '---\nuse-when: "starting a vision or an effort"\n---\n\n# Product\n\nA queue.\n');
   const withProduct = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';

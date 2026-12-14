@@ -35,7 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { DEFAULT_HEARTBEAT, DEFAULT_MODEL_TIER, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, modelMap, modelMapText, projectAgents, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -1245,7 +1245,8 @@ function open(root, args) {
   // the human's, and the work never waits on it.
   const visionSlug = args.flags.vision ?? draftFields.vision;
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === visionSlug);
-  const cap = effortCap(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {});
+  const project = projectAgents(aepIn(where.main, where));
+  const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
   const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
     ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. Ask the human to raise the cap, under # Needs you and in the next report`
     : null;
@@ -2190,10 +2191,11 @@ export function boardFor(repoDir, { sizes = false } = {}) {
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
   const visions = visionsOf(aepIn(where.main, where));
-  const home = effortCap();
+  const project = projectAgents(aepIn(where.main, where));
+  const home = effortCap({ project });
   const capFor = (slug) => {
     const vision = visions.find((item) => item.slug === slug);
-    return vision ? effortCap({ vision: { slug: vision.slug, cap: vision.cap } }) : home;
+    return vision ? effortCap({ project, vision: { slug: vision.slug, cap: vision.cap } }) : home;
   };
   const efforts = [];
   const stageBase = knownBase(where);
@@ -2234,6 +2236,8 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       vision: fields.vision ?? null,
       effort_level: level,
       cap: cap.level,
+      model: fields.model ?? project.model ?? DEFAULT_MODEL_TIER,
+      ...(fields.model ? {} : { model_from: project.model ? 'project' : 'default' }),
       surface: holder ? holder.path : null,
       adopted: holder ? !inside(holder.path, worktreesDir(where)) : false,
       ...(holder ? sized(holder.path) : {}),
@@ -2261,7 +2265,9 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     }
   }
   const effort_cap = { level: home.level, from: home.from, notice: effortCapNotice(home), problems: home.problems };
-  return { repo: where.main, version, effort_cap, visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
+  const tiers = modelMap();
+  const models = { map: tiers.map, from: tiers.from, text: modelMapText(tiers), default_tier: project.model ?? DEFAULT_MODEL_TIER, problems: [...tiers.problems, ...project.problems.filter((problem) => problem.includes('model'))] };
+  return { repo: where.main, version, effort_cap, models, home: homeReport({ project }), visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
 }
 
 /** The disk part of the board. */
@@ -2358,7 +2364,7 @@ function renderBoard(boards) {
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
-      const level = effort.effort_level ? `, effort ${effort.effort_level}` : '';
+      const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}`;
       out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${level}${effort.vision ? `, vision ${effort.vision}` : ''}`);
       if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, index: effort.stage_index })}${effort.measure ? `; ${effort.measure}` : ''}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
@@ -2387,8 +2393,17 @@ function renderBoard(boards) {
     const problems = new Set(boards.flatMap((board) => (board.effort_cap?.problems ?? [])
       .map((problem) => (boards.length > 1 && problem.includes(' in vision ') ? `${path.basename(board.repo)}: ${problem}` : problem))));
     for (const problem of problems) waiting.push(problem);
-    out.push('');
   }
+  // The tier map and the home, said with the cap, so every override in force
+  // is in plain sight.
+  const models = boards.find((board) => board.models)?.models;
+  if (models) {
+    out.push(`Model tiers (${models.from === 'profile' ? 'from your profile' : 'the default'}): ${models.text}; specs without model: run ${models.default_tier}`);
+    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+  }
+  const home = boards.find((board) => board.home)?.home;
+  if (home) out.push(homeLine(home));
+  if (cap || models || home) out.push('');
   out.push(waiting.length ? 'Waiting on you:' : 'Nothing is waiting on you.');
   for (const item of waiting) out.push(`  ${item}`);
   return `${out.join('\n')}\n`;

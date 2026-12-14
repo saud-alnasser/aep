@@ -207,6 +207,28 @@ Ways of working
   every thread, relays what landed, and nudges any stopped by a restart or a
   usage limit, armed per runtime as its page says.
 
+Models, the home, and any runtime
+- [ ] Specs and roles name a model tier, never a model: `model: fast | strong`,
+  optionally after a provider; `aep check` rejects a model's name. A reviewer
+  is always strong, a scout fast, and fast never reviews or designs. The
+  profile's `model-strong:` and `model-fast:` map tiers to models per
+  provider, with Claude's defaults; another provider launches through the
+  runtime's cross-provider launch or falls back, said in the report. Each pick
+  is logged in the effort's `.aep/scratch/<effort>/agents.md`, never in a
+  pull request.
+- [ ] A project's `.aep/rules/agents.md` may lower the cap and set the default
+  tier; only the profile raises the cap, and a bad or higher value is reported.
+- [ ] The human's global instructions file is retired into AEP: the session hook
+  says what to offer by layout and where knowledge goes, in every repository;
+  the protocol states which instructions win; shipping AEP is in its own
+  `AGENTS.md`; the upgrade names each global-file part AEP now carries.
+- [ ] Core pages name no runtime-only tool: each runtime's controls (level,
+  model, visual, timer, checks wait) live on the runtime pages, each with a
+  fallback, and `aep check` fails a core page that names one.
+- [ ] The AEP home is documented in one place (what `~/.aep/` holds, `AEP_HOME`,
+  which setting wins), and `aep status` prints where it is and every
+  override in force.
+
 Release
 - [ ] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
   adapters and index regenerated, and the README current.
@@ -253,6 +275,10 @@ Release
 - Decided on 2026-12-14 by the human, through the vision thread: the fold holds nothing about one user's local setup. Its values already came only from the repository (the spec, the vision file, git), so the cap and the profile never reached it; the free-text values (`bypass`, `review`) could. The writer, `renderFold`, strips local data from every value to `<local>`: drive, network, home and common absolute POSIX paths, `.aep/scratch` and `.aep/worktrees` locations, UUID-shaped thread or session ids, and `effort-cap`. Stripping rather than refusing keeps `aep land` from stopping on a reason someone typed; `aep fold` reports what it left out. Checks stay a count, with their evidence reached through the repository link to the spec.
 - The shouting scan flagged `> [!WARNING]` in the write skill. A word in backticks is shown, not said, the same reason the scan already skips fences, so the scan now skips inline code rather than the skill avoiding the callout names. Fixing it showed a pre-existing bug of the same shape: removing a fence's lines shifted the line number of every later hit. Fences are now blanked, line count kept, and both have tests that fail when the fix is reverted.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
+- Added on 2026-12-14 by the human, through the vision thread: model routing, the global `CLAUDE.md` retired into AEP, a provider- and app-neutral check, and the AEP home in one place. Choices: the tier map lives as two flat keys, `model-strong:` and `model-fast:`, each a list of `provider/model`, because the frontmatter parser is flat and one list per tier reads at a glance; Claude's defaults are opus and sonnet. A spec may write `openai/strong` to ask for a provider, still naming a tier. Default tiers follow the levels table: strong for design, hard bugs, tooling and docs; fast only for mechanical work and scouts. The project setting is a rule, `.aep/rules/agents.md`, since a rule already tightens and never loosens, which is the cap's shape; it is read where the cap is computed, so open, status, install and the hook all see it. The dispatch log is per clone under `.aep/scratch/`, already ignored by git and stripped from the fold.
+- The global file's sections each have a home: the layout table and the memory rule in the session hook, which now speaks outside AEP repositories too (shown the profile and references there as well, so nothing is lost when the file goes); "a project's instructions outrank this file" in the protocol's Memory section; "sub-agents on Opus" in the profile's tier map; shipping AEP in this repository's `AGENTS.md`. The hook is Claude Code's; runtimes without a session hook already get the layout offers from each skill wrapper's fallback lines. The upgrade detects the carried parts by wording, per `##` section and per line before the first, and never names a part it does not recognise.
+- The neutrality check lives in `aep check`, a structural rung rather than prose: three runtime pages may name runtime-only tools (`effort/runtimes`, new, and the vision's `t3code` and `claude-code`). The levels page's tool table, the visuals table and the landing page's checks wait moved to `effort/runtimes`, which freed the levels page for tiers. The tool list is the known runtime-only names (T3 Code's MCP tools, Claude Code's harness tools, `mcp__` names, the Agent tool); naming a runtime itself stays allowed.
+- `aep status` lists only overrides that change something (a cap from the profile or project, the tier map from the profile, the project's default tier, `AEP_HOME`, the disk environment variables), and names values, never the profile's prose. The protocol, at its 1000-word budget, made room by folding the learn pointer into its Memory section and shortening Ownership.
 
 # Needs you
 
@@ -265,3 +291,9 @@ Release
   do it for you.
 - The cap stays at high unless you add `effort-cap:` to the profile's
   frontmatter.
+- To keep "every sub-agent on Opus", add `model-fast: [claude/opus]` to the
+  profile's frontmatter before deleting that section of `~/.claude/CLAUDE.md`:
+  without it, scouts and mechanical work run on `sonnet`.
+- After the plugin update, the upgrade names the parts of `~/.claude/CLAUDE.md`
+  AEP now carries (all five today: the precedence line, `## AEP`, `## Memory`,
+  `## Shipping a change to AEP`, `## Sub-agent model`); delete them then.

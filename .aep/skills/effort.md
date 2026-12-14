@@ -34,7 +34,7 @@ go. Never ask about steps this skill defines.
 
 Sharpen the task first (`[[skills/effort/sharpen]]`), then write
 `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
-`effort:` from `[[skills/effort/levels]]`:
+`effort:`, and `model:` where it is not strong, from `[[skills/effort/levels]]`:
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.
@@ -76,10 +76,11 @@ Load a page when it applies:
 | the words for the problem are muddled | `[[skills/effort/domain]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | a rebase or merge conflicts | `[[skills/effort/conflicts]]` |
-| the work turns harder or easier than its level | `[[skills/effort/levels]]` |
+| the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
+| a level, a model, a visual or a timer, in your runtime | `[[skills/effort/runtimes]]` |
 
-Commit as you go, in the repository's commit convention. When you had to learn
-how a tool behaves, write it down with `[[skills/learn]]` before you move on.
+Commit as you go, in the repository's commit convention; write down what you
+had to learn about a tool with `[[skills/learn]]`.
 
 ## 4. Verify
 
@@ -110,15 +111,13 @@ node .aep/scripts/aep.mjs land <effort>
 It closes the effort first, refusing unticked checks the way `close` does. With
 something genuinely blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
-`--friction "<what got in the way>"` to either. The branch stays until the
-effort merges.
+`--friction "<what got in the way>"` to either.
 
 ## Report
 
 End with: what changed and why it matters, the evidence, your significant
 decisions, what needs the human, the branch or pull request, and a
 `New word:` line for each expert term the work turned on (`[[skills/write]]`).
-Plain and short.
 Where the message that started you names a thread or session to report to,
 sending the report there is your last action, whatever the outcome. Under a
 grant, report once `land` has closed the effort, and again once it merged.

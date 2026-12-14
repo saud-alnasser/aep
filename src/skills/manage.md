@@ -62,8 +62,10 @@ most, and to decide what AEP should stop doing. Weights: input 1, cache write
 ## Import memory
 
 When the human asks, fold runtime memory files (for Claude Code,
-`~/.claude/projects/*/memory/*.md`) into AEP's homes: standing preferences into
-`~/.aep/profile.md`, tool and machine facts into `~/.aep/references/`, project
-decisions into the repository's rules, contexts or visions. Show the plan first;
-move nothing the human did not agree to; leave the originals for the human to
-delete.
+`~/.claude/projects/*/memory/*.md`) and global instructions files (such as
+`~/.claude/CLAUDE.md`) into AEP's homes (`[[skills/learn/home]]`): standing
+preferences into `~/.aep/profile.md`, the model agents run on into its tier
+map, tool and machine facts into `~/.aep/references/`, project decisions into
+the repository's rules, contexts or visions. Show the plan first; move nothing
+the human did not agree to; leave the originals for the human to delete. An
+upgrade names the parts of a global file AEP already carries.

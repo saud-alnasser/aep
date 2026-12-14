@@ -1,0 +1,71 @@
+---
+use-when: "reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the tier map, the references, or where they live"
+---
+
+# The AEP home: what holds in every project
+
+AEP keeps one folder for the human, outside every repository: `~/.aep/`, or
+the folder `AEP_HOME` names when it is set, which moves all of it. Nothing in
+it is committed, and nothing from it goes into a pull request or an issue: the
+fold strips it (`[[templates/pull-request.template]]`). `aep status` prints where
+the home is and every override in force; the session hook shows the profile
+and the references at start.
+
+## What it holds
+
+| Path | Holds | Written by |
+| --- | --- | --- |
+| `profile.md`, its body | standing preferences, one line each with the date, in the human's words | an agent, when the human states one (`[[skills/learn]]`) |
+| `profile.md`, `effort-cap:` | the ceiling on reasoning effort, `low` to `max`; `high` without one | the human, or an agent on their word |
+| `profile.md`, `model-strong:` and `model-fast:` | the tier map: each a list of `provider/model` | the same |
+| `references/<tool>.md` | how a tool behaves anywhere, at a version | an agent (`[[skills/learn]]`) |
+| `references/machine.md` | this machine: paths, shells, environment variables | an agent |
+
+The caps and the map sit in the profile's frontmatter:
+
+```yaml
+---
+effort-cap: high
+model-strong: [claude/opus, openai/gpt-5.5]
+model-fast: [claude/sonnet]
+---
+```
+
+Without a map, Claude's strong is `opus` and its fast is `sonnet`; any other
+provider runs its own default. A value that is not a cap, or not
+`provider/model`, is ignored, and `aep status` names it.
+
+## Which setting wins
+
+| Setting | Order |
+| --- | --- |
+| a preference | the project's own instructions (its `AGENTS.md`, `.aep/rules/`) over the profile, which fills what they leave open |
+| the effort cap | the profile sets it; the project's `.aep/rules/agents.md` and a vision may only lower it; the lowest wins |
+| an effort's tier | its spec's `model:`, else the project's `model:` in `.aep/rules/agents.md`, else `strong` |
+| a role's tier | fixed where `[[skills/effort/levels]]` fixes it: a reviewer is always strong |
+| the model behind a tier | the profile alone |
+
+The project's settings are a rule like any other, committed and shared:
+
+```markdown
+---
+use-when: "choosing the level or the model tier an agent runs at in this repository"
+effort-cap: medium
+model: fast
+---
+
+# Agents
+
+Efforts here are mostly mechanical, so they default to fast and run at most at
+medium. A spec that needs more names it.
+```
+
+## The runtime's own memory
+
+Runtimes keep memory of their own: files under their folder, a memory tool,
+a global instructions file. Do not write there: no other runtime or agent sees
+it. A standing preference goes to the profile, a machine or tool fact to
+`references/`, project knowledge to the repository's `.aep/`. Where a
+runtime's memory or global file already holds such lines, `/aep:manage` folds
+them in, and the upgrade report names the lines AEP now carries, which the
+human can then delete.

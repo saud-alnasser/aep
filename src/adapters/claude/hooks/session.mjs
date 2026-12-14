@@ -7,9 +7,11 @@
 //
 // The board comes from the repository's own installed `.aep/scripts/aep.mjs`
 // (`boardFor`), so the board has one implementation, the one the repository
-// runs. Outside an AEP repository the hook says nothing, and a repository whose
-// `aep.mjs` lacks `boardFor` still gets the version, profile and references.
-// A hook that cannot help stays out of the way: every failure is silence.
+// runs. A repository whose `aep.mjs` lacks `boardFor` still gets the version,
+// profile and references. Outside an AEP repository it says which layout the
+// tree has and what to offer, with the same profile, references and memory
+// rule, so no global instructions file has to. A hook that cannot help stays
+// out of the way: every failure is silence.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -106,12 +108,40 @@ function boardLines(board, top) {
   return lines;
 }
 
-/** The effort cap, said every session so it is never a ceiling nobody saw. */
+/** The effort cap and the tier map, said every session so neither is a ceiling nobody saw. */
 function capLines(board) {
   const cap = board?.effort_cap;
   if (typeof cap?.notice !== 'string') return [];
   const problems = Array.isArray(cap.problems) ? cap.problems.filter((item) => typeof item === 'string') : [];
-  return [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
+  const lines = [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
+  const models = board?.models;
+  if (typeof models?.text === 'string') {
+    lines.push(`Model tiers (${models.from === 'profile' ? 'from the profile' : 'the default'}): ${models.text}; a spec without model: runs ${models.default_tier ?? 'strong'}. Pick a tier and a level for each agent within these, and log each pick in the effort's .aep/scratch/<effort>/agents.md.`);
+    for (const problem of Array.isArray(models.problems) ? models.problems : []) if (typeof problem === 'string') lines.push(`model tiers: ${problem}`);
+  }
+  return lines;
+}
+
+/**
+ * What to offer where AEP does not run: the layout a tree has decides it. The
+ * markers are the ones install refuses to overwrite.
+ */
+function layoutNote(top) {
+  if (fs.existsSync(path.join(top, '.aep'))) return 'This repository has an .aep/ without protocol.md: an older or broken AEP install. Offer /aep:manage, which reads it and upgrades it.';
+  if (fs.existsSync(path.join(top, '.claude', 'tenure.md'))) return 'This repository runs Tenure, not AEP. AEP has no automated path from it: say so, and let the human decide what carries across.';
+  const legacy = [];
+  for (const runtime of ['.claude', '.cursor', '.codex']) {
+    for (const marker of ['protocol.md', 'policies', 'decisions', 'designs']) {
+      if (fs.existsSync(path.join(top, runtime, marker))) legacy.push(`${runtime}/${marker}`);
+    }
+  }
+  if (legacy.length) return `This repository runs AEP 1.x (${legacy.join(', ')}). Offer /aep:manage, which upgrades it through 4.15 first.`;
+  return 'AEP does not run in this repository. Offer /aep:install once; if the human declines, work normally and do not offer it again this session.';
+}
+
+/** Where knowledge goes, for every runtime: never into the runtime's own memory. */
+function memoryNote(home) {
+  return `Write standing preferences to ${path.join(home, 'profile.md')}, machine and tool facts to ${path.join(home, 'references')}, and project knowledge to the repository's .aep/; never to this runtime's own memory, which no other runtime or agent sees.`;
 }
 
 async function board(top) {
@@ -156,9 +186,16 @@ function references(home) {
 async function main() {
   const input = readInput();
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const top = topOf(cwd) ?? path.resolve(cwd);
+  const git = topOf(cwd);
+  const top = git ?? path.resolve(cwd);
   const protocol = read(path.join(top, '.aep', 'protocol.md'));
-  if (protocol === null) return;
+  const home = aepHome();
+  if (protocol === null) {
+    const sections = git ? [layoutNote(top)] : [];
+    standing(sections, home);
+    emit(sections);
+    return;
+  }
 
   const version = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
   const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
@@ -172,12 +209,20 @@ async function main() {
     sections.push(`Open work:\n${text}`);
   }
 
-  const home = aepHome();
-  const standing = profile(home);
-  if (standing) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${standing}`);
+  standing(sections, home);
+  emit(sections);
+}
+
+/** The profile, the references and the memory rule: what holds in every project. */
+function standing(sections, home) {
+  const text = profile(home);
+  if (text) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${text}`);
   const refs = references(home);
   if (refs.length) sections.push(`User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`);
+  sections.push(memoryNote(home));
+}
 
+function emit(sections) {
   let context = sections.join('\n\n');
   if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut)`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }));

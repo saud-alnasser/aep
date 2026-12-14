@@ -45,8 +45,9 @@ Adapted from pstack's principles, `principle-make-operations-idempotent` among
 them, by Lauren Tan (MIT licence), https://github.com/cursor/plugins/tree/main/pstack.
 
 Each runs at its own reasoning effort, never above the cap: a builder at the
-effort's level, a reviewer at high, a scout at medium. In Claude Code, pass
-`effort` on every dispatch; `[[skills/effort/levels]]` says why and how.
+effort's level and tier, a reviewer at high on strong, a scout at medium on
+fast (`[[skills/effort/levels]]`). Pass both on every dispatch
+(`[[skills/effort/runtimes]]`) and log each.
 
 ## Briefing
 

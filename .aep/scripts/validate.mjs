@@ -31,6 +31,8 @@ import {
   MERGE_MODES,
   EFFORT_LEVELS,
   EFFORT_CAPS,
+  MODEL_TIERS,
+  isModelChoice,
   PRODUCT_MODES,
   heartbeatMinutes,
   parseStage,
@@ -167,6 +169,16 @@ function checkArtifact(root, file, out) {
   // nothing else, so a typo never reads as a level a tool might take.
   if (isSpec && fields.effort !== undefined && !EFFORT_LEVELS.includes(fields.effort)) {
     out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_LEVELS.join(', ')}`);
+  }
+  // A spec names a model tier, never a model, so a profile's map can move
+  // every effort to a new model at once.
+  if (isSpec && fields.model !== undefined && !isModelChoice(fields.model)) {
+    out.fail(rel, `model is "${fields.model}": a spec names a tier, ${MODEL_TIERS.join(' or ')}, optionally after a provider (openai/strong), never a model`);
+  }
+  // The project's agent settings: a cap that can only lower, and a default tier.
+  if (rel === 'rules/agents.md') {
+    if (fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
+    if (fields.model !== undefined && !isModelChoice(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(' or ')}, optionally after a provider, never a model`);
   }
   if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
     out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);

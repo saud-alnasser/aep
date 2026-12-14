@@ -269,9 +269,11 @@ else, and `aep status` shows it), on which it checks every thread under the
 vision. Each beat notes every thread's state, relays what landed (reports,
 updates after a merge, the board, newly ready efforts), and nudges any thread
 that stopped without reporting after a host restart or a usage limit. Waking
-is one thing a beat can do, not its purpose. Each runtime page says how to arm
-it (T3 Code's `schedule_task` at an interval, Claude Code's `/loop`); a
-restart can stop it, so the first turn after one re-arms it.
+is one thing a beat can do, not its purpose. The effort skill's `runtimes`
+page says how to arm it (T3 Code's `schedule_task` at an interval, Claude
+Code's `/loop`; without a timer, a beat at the start of each turn once the last
+beat's report is older than the interval); a restart can stop it, so the first
+turn after one re-arms it.
 Every effort has creative freedom inside its outcome and may propose one thing
 more under `# Proposed`, built so it can be dropped and shown in a demo. Each
 costly step runs once, where it tells most: targeted tests between fixes, one
@@ -418,9 +420,10 @@ first, one word per meaning, exact names in backticks, short and straight to
 the point. Structure is drawn: a fenced sketch, a table, or a rendered page
 for anything larger. A report of status, a plan, a comparison or a catch-up
 leads with one small visual shown in the chat itself where the runtime can
-(T3 Code's `html_render`), with text beside it that says the key points in words (a
-visual never replaces the text), never a separate site or link; plain
-text elsewhere. A report is formatted as Markdown (short headings, bold key
+(T3 Code's `html_render`, per the effort skill's `runtimes` page), with text
+beside it that says the key points in words (a visual never replaces the
+text), never a separate site or link; a Markdown table or the text progress
+strip elsewhere. A report is formatted as Markdown (short headings, bold key
 words, bullet lists, a table for a comparison, a fenced code block for a
 command, path or code, a callout for what most needs the human, long or
 sensitive detail folded, plain bold where neither renders); a commit message
@@ -449,17 +452,37 @@ page: high for designing or building a system, tuning a model, migrating data
 or a bug whose cause is unknown; medium for tooling, CI, docs, polish and
 follow-ups; low for mechanical changes. The effort's own session and its
 builders run at that level, a reviewer at high, a scout and the vision thread
-at medium. The same page maps the scale to each tool (Claude Code's `--effort`
-and `/effort`, its Agent tool's `effort` parameter, T3 Code's
-`modelSelection.options.effort`, Codex's `model_reasoning_effort`, and none),
-and is the explicit instruction Claude Code's Agent tool needs before it sets a
-sub-agent's effort. The Claude Code plugin's reviewer and scout carry `effort:`
-in their definitions as a fallback.
+at medium. The effort skill's `runtimes` page maps the scale to each tool
+(Claude Code's `--effort` and `/effort`, its Agent tool's `effort` parameter,
+T3 Code's `modelSelection.options.effort`, Codex's `model_reasoning_effort`,
+and none), and is the explicit instruction Claude Code's Agent tool needs
+before it sets a sub-agent's effort or model. The Claude Code plugin's
+reviewer and scout carry `effort:` in their definitions as a fallback.
+
+A spec and a role also name a model tier, never a model: `model: fast` or
+`strong`, optionally after a provider (`openai/strong`); `aep check` rejects
+anything else on a spec. A spec without one runs the project's default tier,
+else strong. The default table gives design, hard bugs, tooling and docs
+strong, mechanical work fast; a reviewer is always strong, a scout fast, the
+vision thread strong, and fast never reviews or designs. The human's profile
+maps each tier to a model per provider (`model-strong:` and `model-fast:`,
+lists of `provider/model`); without one, Claude's strong is `opus` and its fast
+`sonnet`. An agent runs on its own provider; a tier naming another launches
+through the runtime's cross-provider launch (T3 Code's `delegate_task`), or
+where there is none, runs its own provider's model for the tier and says so.
+Each pick (role, tier, provider, model, level) is logged in the effort's
+`.aep/scratch/<effort>/agents.md`, never in a pull request. `aep status` and
+the session hook state the map and the default tier, and each effort's tier.
+
+A repository may commit `.aep/rules/agents.md`, a rule whose frontmatter sets
+`effort-cap:`, which only lowers the cap, and `model:`, its specs' default
+tier; `aep check` rejects a value that is neither.
 
 The cap is `high` by default. The human's profile sets it either way with
 `effort-cap:` in the frontmatter of `~/.aep/profile.md` (`low`, `medium`,
-`high`, `xhigh` or `max`); a vision lowers it for its efforts with
-`effort-cap:`; the lowest that applies wins, and a value that is not a cap is
+`high`, `xhigh` or `max`); the project's `rules/agents.md` and a vision lower
+it with `effort-cap:`; the lowest that applies wins, only the profile raises
+it, and a value that is not a cap, or a project cap above the profile's, is
 ignored and reported. Install, upgrade, `aep status` and the session hook say
 "efforts are capped at" the level, and how to change it. No agent runs above
 the cap or raises it; raising it is the human's, in so many words. The cap
@@ -571,8 +594,18 @@ closed, and a heartbeat reads the state as it finds it.
 Agents write a reference when they had to look something up, with `version:` and
 `source:`; they prefer docs shipped on disk to copies. `aep check` warns when a
 reference's version differs, at major and minor, from the version the
-repository's manifest declares. Agents do not write runtime memory files. AEP
-seeds no reference files.
+repository's manifest declares. Agents do not write runtime memory files or a
+runtime's global instructions file. AEP seeds no reference files.
+
+The learn skill's `home` page documents the AEP home in one place: `~/.aep/`,
+moved by `AEP_HOME`, holds `profile.md` (preferences in its body; `effort-cap:`
+and the tier map in its frontmatter) and `references/`. For preferences the
+project's own instructions outrank the profile; for the cap the profile sets it
+and the project and a vision may only lower it; the protocol states the same.
+`aep status` prints where the home is, why, what it holds, and every override
+in force (`AEP_HOME`, the profile's cap and tier map, the project's
+`rules/agents.md`, `AEP_DISK_FLOOR` and `AEP_DISK_WARN`); `--json` carries it
+as `home` and the map as `models`.
 
 ---
 
@@ -750,8 +783,16 @@ files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
 `New-PSDrive -Persist`, `net use` to a letter, `DefineDosDevice`, DOS Devices)
 with nothing in it saying not to or to remove one, and a pull request or
-issue body template whose fold is not the recorded layout, last and closed.
-Exits non-zero on errors.
+issue body template whose fold is not the recorded layout, last and closed,
+and any line of the protocol, a skill, an agent or a template, fences and
+code spans included, that names a tool only one runtime has (`html_render`,
+T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
+`watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
+Agent tool) outside the runtime pages: the effort skill's `runtimes` and the
+vision skill's `t3code` and `claude-code`. Those pages hold each runtime's
+level, model, inline visual, timer and checks wait, each with its fallback: a
+Markdown table or the text strip for a visual, a beat at each turn's start
+where there is no timer. Exits non-zero on errors.
 
 **usage.** Reads Claude Code transcripts for the project and its worktrees
 (`~/.claude/projects/<mangled path>/`, sub-agents under `<session>/`). Per
@@ -798,9 +839,9 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen`, `verify` |
+| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
 | review | `survey` |
-| learn | `product-docs` |
+| learn | `product-docs`, `home` |
 | write | `visuals`, `reports` |
 | manage | `upgrade-4` |
 
@@ -820,7 +861,13 @@ The Claude Code adapter ships:
   older release) and `session.mjs`, which adds context: the AEP version, a
   pointer to `product.md` when it exists, the open efforts with their levels and active visions, the effort cap, the human's
   profile (capped), and the names and
-  versions of user-scope references. Silent outside an AEP repository.
+  versions of user-scope references, the tier map, and where knowledge is
+  written (the profile, the home's references, the repository's `.aep/`; never
+  the runtime's own memory). Outside an AEP repository it says what the tree's
+  layout calls for: `/aep:install`, offered once; `/aep:manage` for a 1.x
+  layout or an `.aep/` without its protocol; no automated path for Tenure;
+  with the same profile, references and memory rule, so no global instructions
+  file has to carry AEP's rules. Outside any repository it offers nothing.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
   force-pushing, pushing the base branch, or pushing tags. A merge is allowed
@@ -879,6 +926,11 @@ touches the repository's, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
+An upgrade names each part of a runtime's global instructions file
+(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that repeats what AEP
+now carries (the layout offers, the memory rule, the sub-agent model, the
+precedence line, shipping AEP), with its lines and where it lives now, for the
+human to delete; the human's own parts are never named.
 Both end by saying where the effort cap is and how to change it, and, while
 there is no `.aep/product.md`, that the agent should draft one for the human
 to confirm (11.12).

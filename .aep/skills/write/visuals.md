@@ -8,14 +8,9 @@ A report of status, a plan, a comparison or a catch-up leads with one small
 visual shown in the chat itself, where the runtime can render one there, with
 text beside it that says the key points in words, since a visual never
 replaces the text: never a separate site, a file, or a link to open. Keep it
-to what fits at a glance. Where the runtime cannot render in the chat, plain
-text and a fenced sketch carry it.
-
-| Runtime | A visual in the chat |
-| --- | --- |
-| T3 Code | write the HTML, pass it to `html_preview`, then `html_render` |
-| Claude Code in a terminal | none: plain text |
-| any other | its own inline render, if it has one; else none |
+to what fits at a glance. `[[skills/effort/runtimes]]` says how each runtime
+shows one. Where the runtime cannot render in the chat, a Markdown table or
+the text progress strip below carries it.
 
 ## The progress strip
 

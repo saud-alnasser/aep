@@ -22,14 +22,14 @@ After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 t3_thread_launch
   title:             "<effort>: <one-line outcome>"
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
-  modelSelection:    { instanceId, model, options: { effort: <level> } }
+  modelSelection:    { instanceId, model: <tier's model>, options: { effort: <level> } }
   message:           <the launch prompt below>
   delegatedFrom:     { environmentId, threadId, title: "Vision <vision>" }
 ```
 
 Pass `branch`, or T3's pull request features stay off for that thread.
-`<level>` is the spec's `effort:`, or the cap where the spec is above it
-(`[[skills/effort/levels]]`). Launch every ready effort in the same
+`<level>` is the spec's `effort:`, or the cap where the spec is above it, and
+`<tier's model>` the profile's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
 turn.
 
 ### The launch prompt
@@ -90,8 +90,7 @@ with `enabled: false` when no effort runs.
 
 ## Continuing an effort elsewhere
 
-An effort is its branch and spec: commit first, and `aep open <effort>`
-re-enters it anywhere; in T3, launch it as above.
+Commit, then `aep open <effort>` re-enters it anywhere.
 
 ## Things that bite
 

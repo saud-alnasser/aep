@@ -127,6 +127,30 @@ export function checkOutsideWrites(root) {
   return scan(root, OUTSIDE_WRITES);
 }
 
+/**
+ * The pages allowed to name one runtime's tools. Every other skill, agent,
+ * template and the protocol says what to do in words any runtime can follow,
+ * so AEP runs the same under any provider or app; a runtime's tools, and what
+ * to do where one is missing, live here.
+ */
+export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md'];
+
+/** Tool names only one runtime has: its MCP tools, its harness's own, and their raw prefix. */
+export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool)\b/;
+
+/** Lines outside the runtime pages that name a runtime-only tool, fences and code spans included. */
+export function checkRuntimeNeutral(root) {
+  const hits = [];
+  for (const rel of agentFacing(root)) {
+    if (RUNTIME_PAGES.includes(rel)) continue;
+    fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8').split(/\r?\n/).forEach((content, index) => {
+      const match = RUNTIME_TOOLS.exec(content);
+      if (match) hits.push({ file: rel, at: index + 1, tool: match[0], line: content.trim().slice(0, 80) });
+    });
+  }
+  return hits;
+}
+
 // --- reference drift -------------------------------------------------------------
 
 /** `major.minor` of the first version number in a string, or null. */
@@ -440,6 +464,7 @@ export function runChecks(root) {
   const drift = checkReferences(root);
   const drivePage = checkDrive(root);
   const folds = checkFolds(root);
+  const neutral = checkRuntimeNeutral(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
@@ -447,6 +472,7 @@ export function runChecks(root) {
     ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
     ...folds,
+    ...neutral.map((hit) => `${hit.file}:${hit.at}: names ${hit.tool}, which only one runtime has; say it in words any runtime can follow, and put the tool in ${RUNTIME_PAGES[0]}: ${hit.line}`),
   ];
   const warnings = [
     ...validation.warnings,

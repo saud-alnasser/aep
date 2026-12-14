@@ -13,8 +13,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/domain]]: the words the problem is described in are doing damage: one word meaning several things, several words for one thing, or a term nobody can define
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
-  - [[skills/effort/levels]]: choosing the reasoning effort a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
+  - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it, or a novel UI or architecture needs its alternatives compared
+  - [[skills/effort/runtimes]]: setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, before its outcome and checks are written
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
@@ -25,6 +26,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
+  - [[skills/learn/home]]: reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the tier map, the references, or where they live
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5

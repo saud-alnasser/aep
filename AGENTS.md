@@ -38,3 +38,17 @@ A script that changes state converges when run again: after a crash, a
 restart or a retry it reads what exists and applies only the difference, as
 `aep land` does on every wake and `aep close` does when run twice. A new one
 comes with a test that runs it twice.
+
+## Shipping a change to AEP
+
+A merged change reaches the human's other repositories only through the plugin
+installed at user scope (`aep@aep-marketplace`, from this checkout). After the
+merge, in this checkout on the default branch:
+
+```
+claude plugin marketplace update aep-marketplace
+claude plugin update aep@aep-marketplace
+```
+
+Then restart the runtime, so new sessions load the new release. Each other
+repository picks it up with `/aep:manage`.

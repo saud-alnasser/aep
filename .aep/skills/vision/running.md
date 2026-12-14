@@ -7,8 +7,8 @@ use-when: "a vision is running: launching a thread at its level, deciding a prod
 ## Each thread at its level
 
 Run the vision thread at medium: it relays, merges and launches. Launch each
-effort's thread at its spec's `effort:` level, the way your runtime's page
-says. Levels, the cap and how each tool sets them are
+effort's thread at its spec's `effort:` level and `model:` tier, the way your
+runtime's page says. Levels, tiers and the cap are
 `[[skills/effort/levels]]`. A spec above the cap launches at the cap, and its
 ask to raise it, or one an effort makes mid-run, comes here: put it to the
 human once, and keep going. A raise they give is written where the binding cap
@@ -66,8 +66,9 @@ human states it as a standing principle, which goes to the profile.
 While efforts run, the vision keeps a heartbeat: a timer on which you check
 every thread under the vision. It beats every 30 minutes, or as the vision
 file's `heartbeat:` says (`15m`, `1h`, at least `10m`; `off` for none), and
-`aep status` shows it. Arm it when the first effort launches, the way your
-runtime's page says, and stop it when none runs. On each beat:
+`aep status` shows it. Arm it when the first effort launches, the way
+`[[skills/effort/runtimes]]` says (without a timer, at each turn's start), and
+stop it when none runs. On each beat:
 
 1. Note each thread's state (working, waiting on you, reported, stopped), from
    `aep status`, the pull requests and the runtime's thread list.
