@@ -4,6 +4,7 @@ effort: medium
 merge: auto
 bypass: never
 allow: []
+review: 2 rounds; round 1 3 Important (2 fixed, 1 by removing open-time stamping), round 2 1 Important fixed and 1 pre-existing fixed; Nits fixed where cheap
 ---
 
 # Outcome
@@ -36,11 +37,11 @@ the forge; then stamp `implemented` and clean up as usual.
 
 # Checks
 
-- [ ] A test squash-merges a branch whose spec says `accepted`, then runs
-  `aep close`: it closes as merged, removes worktree and branch.
-- [ ] A branch with unmerged changes still refuses, as before.
-- [ ] Main's 75-effort-levels spec reads `status: implemented`.
-- [ ] Version 5.4.1 with a changelog entry; verify and `aep check` pass.
+- [x] A test squash-merges a branch whose spec says `accepted`, then runs
+  `aep close`: it closes as merged, removes worktree and branch: `verify.mjs --section merged` "early" fixture passed (fails on 5.4.0's code), plus a later stamp and a late deletion.
+- [x] A branch with unmerged changes still refuses, as before: the "unmerged" fixture refuses with "is behind main", and the "late" and "dropped" fixtures keep their branch and worktree.
+- [x] Main's 75-effort-levels spec reads `status: implemented`: stamped in this branch (`.aep/efforts/75-effort-levels/spec.md`); true on main once #77 merges.
+- [x] Version 5.4.1 with a changelog entry; verify and `aep check` pass: full `verify.mjs` 2079 passed, 0 failed; `aep check` 0 failures.
 
 # Decisions
 
