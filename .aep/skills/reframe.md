@@ -24,15 +24,15 @@ included.
 
 ## 2. Name the problem
 
-If the description could name more than one problem, first list the two or
-three it could be, each with the one term that names it and the sign that would
-tell it apart from the others. Then pick the most likely and say why. Teach the
-words for that one.
+When the description fits more than one problem, set out the likely
+candidates first, two or three, naming each with its term and the clue you
+could observe that separates it from the rest. Choose the likeliest, say why,
+and teach its words.
 
 ## 3. The terms
 
-Give 8 to 12 terms, ranked by how much each would change what gets built. For
-each:
+List 8 to 12 terms, ordered by how far each would shift the thing you build.
+For each:
 
 | Term | Means | Names this part of the description | Used this way by | Lets you ask for |
 | --- | --- | --- | --- | --- |
@@ -40,9 +40,9 @@ each:
 
 ## 4. Neighbouring fields
 
-Pick two or three fields that solved the same shape of problem under other
-names. For each, say what carries over, where the analogy breaks, and which
-terms come back from it into section 3.
+Pick two or three other disciplines that met this problem in another guise.
+For each, say what transfers, where the comparison fails, and which of its
+terms join section 3.
 
 ## 5. What was missed
 

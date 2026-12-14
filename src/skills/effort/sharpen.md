@@ -11,8 +11,8 @@ in `notes/` when they take more:
 
 1. **What would a top professional in this field do here** that the request
    does not ask for? The care they would take, the case they would not skip.
-2. **What is the rawest material** they would start from, instead of what has
-   already been digested: the source over its summary, the data over the
+2. **What is the least processed source** to begin from, rather than someone's
+   digest of it: the source over its summary, the data over the
    dashboard, the failing run over the report of it, the standard over a blog
    post about it.
 3. **Which methods and tools** would they use, by name?

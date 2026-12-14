@@ -287,9 +287,9 @@ the tools it needs (11.11).
 After every merge the vision thread runs `aep board` (13) and republishes the
 page wherever the human asked to see it. When the human comes back, or asks
 where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
-what changed since they last looked, one plain line an effort, then every
-decision waiting on them with what they need to decide it from that message
-alone. New direction goes into the vision file and to the affected threads.
+what changed since they last looked, one plain line an effort, then each
+decision that waits on them, with enough (the options, a recommendation, the
+costs) to settle it from that message alone. New direction goes into the vision file and to the affected threads.
 
 Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
@@ -540,7 +540,7 @@ to its spec's level after.
 ### 11.10 Sharpening and reframing
 
 Spec drafting sharpens the task, adapted from pstack's `sharpen` (MIT, Lauren
-Tan): what a top professional would do beyond the brief, the rawest material to
+Tan): what a top professional would do beyond the brief, the least processed source to
 start from, the methods they would use, and what would independently show the
 result is right, which shapes the checks. Experiments settle choices; taste
 goes to the human. `/aep:reframe`, adapted from pstack's `reframe` with the

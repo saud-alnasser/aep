@@ -19,7 +19,7 @@ verified:                # left empty until driven; aep check then prints the va
 # Driving <app>
 
 ## Launch
-The exact command that starts the app for verification, from an empty data
+The one command that brings the app up for checking, from an empty data
 directory (migrations, seed data), and the sign that it is ready to use, not
 just answering. How to run two side by side, or why not.
 

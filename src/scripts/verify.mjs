@@ -2983,9 +2983,9 @@ section('effort', async () => {
     ok(text.includes(`\`${skill}\` skill of pstack by Lauren Tan (MIT licence)`) && text.includes('https://github.com/cursor/plugins/tree/main/pstack'), `${file} credits pstack's ${skill}`);
   }
   const sharpen = read(path.join(SRC, 'skills', 'effort', 'sharpen.md'));
-  ok(/top professional/.test(sharpen) && /rawest material/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
+  ok(/top professional/.test(sharpen) && /least processed source/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
   const reframe = read(path.join(SRC, 'skills', 'reframe.md'));
-  ok(/8 to 12 terms, ranked/.test(reframe) && /Neighbouring fields/.test(reframe) && /What was missed/.test(reframe) && /Open every link/.test(reframe) && /only on their\s+yes/.test(reframe), 'reframe ranks terms, confirms links, borrows fields, names the missed, and rewrites only on a yes');
+  ok(/8 to 12 terms, ordered/.test(reframe) && /Neighbouring fields/.test(reframe) && /What was missed/.test(reframe) && /Open every link/.test(reframe) && /only on their\s+yes/.test(reframe), 'reframe ranks terms, confirms links, borrows fields, names the missed, and rewrites only on a yes');
   const effortSkill = read(path.join(SRC, 'skills', 'effort.md'));
   ok(effortSkill.includes('[[skills/effort/sharpen]]') && effortSkill.includes('[[skills/effort/levels]]'), 'the effort skill sharpens and sets the level when it drafts');
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
@@ -3051,7 +3051,7 @@ section('woven', () => {
   ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
-  ok(/## Catching the human up/.test(running) && /decide it from your message alone/.test(running), 'the running page catches the human up with decidable asks');
+  ok(/## Catching the human up/.test(running) && /settle\s+it from your message alone/.test(running), 'the running page catches the human up with decidable asks');
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');

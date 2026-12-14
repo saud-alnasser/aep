@@ -24,8 +24,8 @@ regression by undoing the fix once.
 ## Good tests
 
 - Exercise the interface a caller uses, not internals.
-- Judge each test by two edits. Break the behaviour (a wrong value, a skipped
-  or doubled effect), and it must fail; change only the internals, keeping
+- Judge each test by two edits. Break the behaviour (return a wrong value,
+  or drop or repeat a side effect), and it must fail; change only the internals, keeping
   every observable result, and it must still pass. Keep a test that does both;
   rewrite or delete the rest. Derive the expected value from the requirement,
   never from the code under test. Adapted from pstack's

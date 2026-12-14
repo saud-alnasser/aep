@@ -48,8 +48,8 @@ calls for extra sections; AEP never writes that file.
 
 When the human comes back after a while, or asks where things are, lead with a
 catch-up, not a log: what changed since they last looked, in plain words, one
-line an effort; then every decision waiting on them, each with what they need
-to decide it from your message alone (the options, your recommendation and
+line an effort; then each decision that waits on them, with enough to settle
+it from your message alone (the options, your recommendation and
 why, what each costs), so one reply settles it. Show it as one small visual in the
 chat where the runtime can (`[[skills/write/reports]]`), and point at the board for
 the rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
