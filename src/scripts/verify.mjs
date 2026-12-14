@@ -1503,7 +1503,8 @@ section('remotes', async () => {
 
 /**
  * A fake `gh`, run as `AEP_GH`: its state is a JSON file naming the bare
- * remote, the branch, the pull request and its required checks. It logs every
+ * remote, the branch, the pull request and its required checks, and the open
+ * pull requests and issues `pr list` and `issue list` answer with. It logs every
  * call beside the state, and merges as GitHub squashes: in a clone of the
  * remote, pushed to main.
  */
@@ -1522,6 +1523,14 @@ const pr = state.pr;
 if (args[0] === 'api') {
   if (state.highest == null) fail('error connecting to api.github.com');
   process.stdout.write(state.highest + '\\n');
+} else if (args[1] === 'list') {
+  process.stdout.write(JSON.stringify((args[0] === 'pr' ? state.prs : state.issues) ?? []));
+} else if (args[1] === 'edit' && (args[0] === 'issue' || state.prs)) {
+  const item = ((args[0] === 'pr' ? state.prs : state.issues) ?? []).find((one) => String(one.number) === args[2]);
+  if (!item) fail('could not find ' + args[0] + ' #' + args[2]);
+  const from = args[args.indexOf('--body-file') + 1];
+  item.body = from === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(from, 'utf8');
+  save();
 } else if (args[1] === 'view') {
   if (!pr) fail('no pull requests found for branch "' + args[2] + '"');
   process.stdout.write(JSON.stringify({ number: pr.number, url: 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
@@ -1766,6 +1775,62 @@ section('land', () => {
   ok(JSON.stringify(v1?.merged) === '["42-alpha"]' && JSON.stringify(v1?.open) === JSON.stringify([delta.effort]), 'status lists each vision\'s merged and open efforts', v1);
   const board = node(script, ['status'], { cwd: repo, env }).stdout;
   ok(board.includes('merged 42-alpha') && board.includes(`open ${delta.effort}`), 'and the board shows them under the vision', board);
+
+  // aep bodies moves the AEP section of each open body AEP wrote to the 5.4
+  // fold, and nothing else: a dry run shows it, --apply writes all or a list.
+  const deltaSpec = path.join(delta.surface, '.aep', 'efforts', delta.effort, 'spec.md');
+  fs.writeFileSync(deltaSpec, read(deltaSpec).replace(/^status: /m, 'review: round 1 clean, notes in C:\\Users\\someone\\notes.md and /home/someone/notes.md\nstatus: '), 'utf8');
+  const people = 'What changed, for people.  \n\n- [x] edited by hand after it was opened\n\n```\n<!--\neffort: .aep/efforts/3-quoted/\n-->\n```\n\n';
+  const legacyBlock = '<!--\neffort: .aep/efforts/1-offline/\nspec: .aep/efforts/1-offline/spec.md\nstatus: in-progress\nissue: none\nchecks: 0/1\n-->';
+  const legacy = `${people}${legacyBlock}\n\nGenerated with a runtime.\n`;
+  const fiveOhPeople = 'Delta, for people.\r\nA line a person added later.';
+  const fiveOh = `${fiveOhPeople}\r\n\r\n<details><summary>AEP</summary>\n\neffort: .aep/efforts/${delta.effort}/\nspec: .aep/efforts/${delta.effort}/spec.md\nstatus: in-review\n</details>\n`;
+  const plain = 'A person\'s pull request, with no AEP marker.\n';
+  const visionIssue = 'Vision one, in plain words.\n\n## Done when\n\n- it ships\n\n<!--\nvision: .aep/visions/v1.md\n-->\n';
+  const goneIssue = 'An effort no branch holds.\n\n<!--\neffort: .aep/efforts/99-gone/\npr: #99\n-->\n';
+  const strayIssue = 'Filed by a person, quoting effort: .aep/efforts/1-offline/ in prose.\n\n<!-- a note to self -->\n';
+  forgeIs({
+    prs: [{ number: 60, headRefName: '1-offline', title: 'offline', body: legacy }, { number: 61, headRefName: delta.effort, title: 'delta', body: fiveOh }, { number: 62, headRefName: 'person', title: 'person', body: plain }],
+    issues: [{ number: 63, title: 'v1', body: visionIssue }, { number: 64, title: 'gone', body: goneIssue }, { number: 65, title: 'stray', body: strayIssue }],
+  });
+  const edits = () => calls().filter((call) => call[1] === 'edit');
+  const editsAtStart = edits().length;
+  const itemBody = (list, number) => list.find((item) => item.number === number)?.body ?? '';
+  const dry = node(script, ['bodies'], { cwd: repo, env });
+  const dryLines = dry.stdout.split('\n');
+  const after60 = dryLines.indexOf('#60 pr 1-offline: would rewrite');
+  ok(dry.code === 0 && after60 >= 0 && dryLines.includes(`#61 pr ${delta.effort}: would rewrite`) && dryLines.includes('#63 issue vision v1: would rewrite')
+    && dryLines.includes('#62 pr: skipped (not AEP\'s: no effort or vision marker)') && dryLines.includes('#65 issue: skipped (not AEP\'s: no effort or vision marker)')
+    && dryLines.some((line) => line.startsWith('#64 issue 99-gone: skipped (no local branch holds 99-gone')), 'aep bodies prints a line per open item: would rewrite, or skipped and why', dry.stdout);
+  ok(dryLines[after60 + 1] === '  before:' && dryLines[after60 + 2] === '    <!--' && dryLines[after60 + 3] === '    effort: .aep/efforts/1-offline/' && dryLines.includes('  after:') && dryLines.includes('    <details><summary>AEP</summary>') && !dry.stdout.includes('edited by hand'), 'the dry run shows each one\'s old AEP section and its new fold, and nothing of the people\'s part', dry.stdout);
+  ok(edits().length === editsAtStart && itemBody(forgeState().prs, 60) === legacy && itemBody(forgeState().issues, 63) === visionIssue, 'a dry run writes nothing', calls());
+  r = aep(repo, 'bodies', '--json');
+  const planned = Object.fromEntries((r.out.items ?? []).map((item) => [item.number, item]));
+  ok(r.code === 0 && /^dry run: 3 would be rewritten, 0 unchanged, 3 skipped/.test(r.out.summary ?? '') && planned[60]?.before === legacyBlock && contract.parseFold(planned[60]?.body ?? '').fold?.effort === '1-offline' && planned[62]?.body === undefined, 'with --json it carries each before, after and new body', r.out);
+  r = aep(repo, 'bodies', '--apply', '62');
+  ok(r.code === 1 && /#62.*would not rewrite; nothing was written/.test(r.out.stop ?? '') && edits().length === editsAtStart, '--apply naming a body it would not rewrite stops and writes nothing', r.out);
+  r = aep(repo, 'bodies', '--apply', '#63', '--json');
+  ok(r.code === 0 && r.out.summary === 'rewrote 1, 0 unchanged, 3 skipped, 2 not in --apply' && edits().length === editsAtStart + 1 && edits().at(-1).join(' ') === 'issue edit 63 --body-file -', '--apply <list> writes only the numbers listed, through gh from standard input', edits());
+  const visionFold = contract.parseFold(itemBody(forgeState().issues, 63)).fold;
+  ok(visionFold?.effort === 'none' && visionFold?.vision === 'v1' && /visions\/v1\.md/.test(visionFold?.links ?? '') && itemBody(forgeState().issues, 63) === `Vision one, in plain words.\n\n## Done when\n\n- it ships\n\n${contract.renderFold(visionFold)}\n`, 'a vision issue\'s comment becomes the fold aep fold --vision writes', itemBody(forgeState().issues, 63));
+  ok(itemBody(forgeState().prs, 60) === legacy && itemBody(forgeState().prs, 61) === fiveOh, 'and the bodies not listed are untouched');
+  r = aep(repo, 'bodies', '--apply');
+  const after = forgeState();
+  ok(r.code === 0 && String(r.out).includes('rewrote 2, 1 unchanged, 3 skipped') && edits().length === editsAtStart + 3 && ['pr edit 60 --body-file -', 'pr edit 61 --body-file -'].every((call) => edits().some((one) => one.join(' ') === call)), 'a bare --apply writes every changed body', edits());
+  const offlineFold = contract.parseFold(itemBody(after.prs, 60)).fold;
+  ok(offlineFold?.effort === '1-offline' && itemBody(after.prs, 60) === `${people}Generated with a runtime.\n\n${contract.renderFold(offlineFold)}\n`, 'a 5.1 comment body gets a layout-1 fold naming its effort, last; the comment goes, and the people\'s part, edits and a quoted block included, is kept byte for byte', itemBody(after.prs, 60));
+  const deltaFold = contract.parseFold(itemBody(after.prs, 61)).fold;
+  ok(deltaFold?.effort === delta.effort && deltaFold?.vision === 'v1' && itemBody(after.prs, 61) === `${fiveOhPeople}\n\n${contract.renderFold(deltaFold)}\n`, 'a 5.0 fold body likewise: its old fold replaced, the people\'s part kept byte for byte', itemBody(after.prs, 61));
+  ok(deltaFold?.review === 'round 1 clean, notes in <local> and <local>' && !/someone|[A-Za-z]:[\\/]|\/home\//.test(itemBody(after.prs, 61)), 'a local path in the spec\'s review: never reaches the written body', deltaFold);
+  ok(itemBody(after.prs, 62) === plain && itemBody(after.issues, 64) === goneIssue && itemBody(after.issues, 65) === strayIssue, 'a body that is not AEP\'s, and one naming an effort no branch holds, are left as they were');
+  r = aep(repo, 'bodies', '--apply', '--json');
+  ok(r.code === 0 && r.out.summary === 'rewrote 0, 3 unchanged, 3 skipped' && edits().length === editsAtStart + 3, 'a second --apply finds nothing to change and edits nothing', r.out);
+  for (const tracker of ['gitlab', 'none']) {
+    fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, `tracker: ${tracker}`), 'utf8');
+    r = aep(repo, 'bodies');
+    ok(r.code === 1 && new RegExp(`tracker is ${tracker}`).test(r.out.stop ?? '') && /by hand: aep fold <effort> --body <file>/.test(r.out.stop ?? '') && edits().length === editsAtStart + 3, `with tracker: ${tracker}, aep bodies stops and names the manual path`, r.out);
+  }
+  git(repo, 'checkout', '--', '.aep/rules/version-control.md');
 });
 
 section('guard', async () => {

@@ -174,6 +174,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   records the outcome of its review rounds for the fold. The fold carries only
   what the repository holds: no local paths, thread ids or profile settings,
   which the writer replaces with `<local>`.
+  `aep bodies` moves the open bodies AEP wrote to the fold, a dry run first,
+  changing only their `AEP` section.
 - **Review keeps two rounds, as a budget.** A second fresh reviewer reviews the
   first round's fixes whenever there were any, on another model or provider
   where the roster has one, and tries to break them. The two rounds keep an
@@ -229,6 +231,11 @@ cap is.
   frontmatter.
 - If the repository's `.github/pull_request_template.md` came from AEP's
   template, rewrite it from the new one, its `AEP` fold last.
+- Move the open pull requests' and issues' bodies to the fold: run
+  `node .aep/scripts/aep.mjs bodies`, read the dry run (each body's old `AEP`
+  section and its new fold), then `--apply`, or `--apply <n>,...` for only
+  those you approve. It touches only bodies AEP wrote, and in them only the
+  `AEP` section.
 - Draft `.aep/product.md` from the new `product` template, from the README,
   the visions and any design document (its stable core distilled, the rest
   linked). The upgrade prints a reminder while there is none; the agent shows the

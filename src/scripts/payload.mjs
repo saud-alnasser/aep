@@ -97,7 +97,8 @@ export const NOTICES = [
       'and floor:, which the agent proposes for you to confirm (skills/learn/models); aep route picks each agent\'s model. Two review rounds are a budget ' +
       'that only a spec change resets. An optional .aep/rules/agents.md can lower the cap and set the default tier for this repository. ' +
       'The session hook now says what to offer in every repository and where knowledge is written, so a global instructions file ' +
-      'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds.',
+      'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds. ' +
+      'Pull request and issue bodies end with one closed AEP fold: node .aep/scripts/aep.mjs bodies shows what it would change in the open ones AEP wrote, and --apply writes it.',
   },
 ];
 

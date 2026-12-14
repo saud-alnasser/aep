@@ -11,20 +11,22 @@
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
 //   node .aep/scripts/aep.mjs route <effort> [--role <role>] [--tier <tier>] [--level <level>] [--avoid <model>] [--reason <why>] [--log]
+//   node .aep/scripts/aep.mjs bodies [--apply [<n>,...]] [--json]
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
 //
 // open, close and land print one JSON object carrying a `summary`; status
-// prints a board, or JSON with --json; check prints a report; usage is
-// `usage.mjs`'s. Every command is safe to run twice: a step already taken is
-// reported, not taken again.
+// prints a board and bodies a line per item, each JSON with --json; check
+// prints a report; usage is `usage.mjs`'s. Every command is safe to run
+// twice: a step already taken is reported, not taken again.
 //
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
-// `gh`, through `forge()` alone: `land` drives a GitHub pull request, and
-// `open` asks it for the highest issue number, and on Windows `subst` and
-// `reg`, through `disk.mjs` alone. Elsewhere, where the tracker is on, it lists
-// the forge steps for the run to take.
+// `gh`, through `forge()` alone: `land` drives a GitHub pull request,
+// `bodies` rewrites the open bodies, and `open` asks it for the highest issue
+// number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
+// Elsewhere, where the tracker is on, it lists the forge steps for the run to
+// take.
 //
 // A worktree costs disk, so AEP owns its lifetime: `open` and `builder` check
 // free space before making one, `close` and `land` remove it with the drive
@@ -36,8 +38,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_HEARTBEAT, ROLES, effortStage, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, modelRoster, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { aepFoldLast, DEFAULT_HEARTBEAT, ROLES, effortStage, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, modelRoster, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
+import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, longPathsEnabled,
@@ -2523,6 +2526,8 @@ async function usage(argv) {
 // --- entry -----------------------------------------------------------------------------
 
 const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard'];
+/** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
+const OPTIONAL_VALUE_FLAGS = ['apply'];
 
 export function parseArgs(argv) {
   const positional = [];
@@ -2538,6 +2543,9 @@ export function parseArgs(argv) {
     let value;
     if (eq !== -1) value = arg.slice(eq + 1);
     else if (BOOLEAN_FLAGS.includes(name)) value = true;
+    else if (OPTIONAL_VALUE_FLAGS.includes(name)) {
+      value = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[(i += 1)];
+    }
     else {
       // A value flag given last, or followed by another flag, has no value.
       // Reading it as absent would turn `close x --stop` into a clean close.
@@ -2585,8 +2593,8 @@ function decisionCount(body) {
 }
 
 /** The fold's values for an effort, read from its spec and branch: layout 1. */
-function foldValues(where, effort, { bypass = null } = {}) {
-  const branch = branchFrom(effortIndex(where), effort);
+function foldValues(where, effort, { bypass = null, index = effortIndex(where) } = {}) {
+  const branch = branchFrom(index, effort);
   const text = specText(where, effort, branch);
   if (!text) throw new Stop(`no spec for ${effort} on ${branch}`);
   const fields = frontmatterOf(text);
@@ -2617,6 +2625,11 @@ function foldValues(where, effort, { bypass = null } = {}) {
   };
 }
 
+/** The fold's values for a vision's parent issue. */
+function visionFoldValues(where, vision) {
+  return { vision, decisions: 0, links: `vision ${where.aepRel}/visions/${vision}.md` };
+}
+
 /**
  * `aep fold <effort> [--body <file>]` writes the fold that ends a pull request
  * or issue body, from the effort's spec; `aep fold --vision <slug>` writes a
@@ -2638,7 +2651,7 @@ function fold(root, args) {
     if (!effort) throw new Stop(`no branch holds an effort named ${first}`);
     values = foldValues(where, effort, { bypass: typeof args.flags.bypass === 'string' ? args.flags.bypass : null });
   } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
-    values = { vision: args.flags.vision, decisions: 0, links: `vision ${where.aepRel}/visions/${args.flags.vision}.md` };
+    values = visionFoldValues(where, args.flags.vision);
   } else {
     throw new Stop('usage: aep fold <effort> [--body <file>] | aep fold --vision <slug> [--body <file>] | aep fold read [<file>|-]');
   }
@@ -2717,6 +2730,157 @@ function route(root, args) {
   };
 }
 
+// --- bodies on the forge ----------------------------------------------------------------
+
+/** `body` with its fenced and inline code blanked, offsets kept: a marker quoted there is shown, not written. */
+function codeBlanked(body) {
+  const blank = (match) => match.replace(/[^\r\n]/g, ' ');
+  return body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, blank).replace(/`[^`\n]*`/g, blank);
+}
+
+/**
+ * The AEP marker blocks in a body outside code, in order, wherever they sit:
+ * the bare HTML comment of 5.1 to 5.3, and the `AEP` fold of 5.0 or layout 1.
+ * Either counts only with an `effort:` or `vision:` line, so a comment a person
+ * left is not one. A fold's own fence is read from the body itself.
+ */
+function markerBlocks(body) {
+  const blocks = [];
+  for (const match of codeBlanked(body).matchAll(/<!--([\s\S]*?)-->|<details>\s*<summary>AEP<\/summary>[\s\S]*?<\/details>/g)) {
+    const text = match[1] ?? body.slice(match.index, match.index + match[0].length);
+    if (/^\s*(?:effort|vision):/m.test(text)) blocks.push({ start: match.index, end: match.index + match[0].length, text });
+  }
+  return blocks;
+}
+
+/** The vision a body's fold names, else its last marker block, as `vision: <slug>` or `vision: .aep/visions/<slug>.md`. */
+function visionOfBody(body) {
+  const { fold } = parseFold(body);
+  if (fold) return fold.vision === 'none' ? null : fold.vision;
+  for (const block of markerBlocks(body).reverse()) {
+    const line = /^\s*vision:\s*(?:\S*\/)?([^/\s]+?)(?:\.md)?\s*$/m.exec(block.text);
+    if (line) return line[1];
+  }
+  return null;
+}
+
+/**
+ * `body` with its AEP section replaced by `fold`, which goes last: each marker
+ * block is taken out with the blank lines after it, then `withFold` ends the
+ * body with the fold. Every other byte is the body's own.
+ */
+function rewrittenBody(body, fold) {
+  let rest = body;
+  for (const block of markerBlocks(body).reverse()) rest = rest.slice(0, block.start) + rest.slice(block.end).replace(/^\s+/, '');
+  return withFold(rest, fold);
+}
+
+/**
+ * What `aep bodies` does with one open pull request or issue: the AEP section it
+ * has (`before`), the fold it gets (`after`) and the new body, or why it is left.
+ * Only a body AEP wrote is a candidate, known by its own marker: a label proves
+ * nothing, since the label job labels a person's pull request too.
+ */
+function bodyPlan(where, index, kind, item) {
+  const body = String(item.body ?? '');
+  const base = { number: item.number, kind, title: item.title ?? null };
+  const { fold: current, problems } = parseFold(body);
+  if (!current && aepFoldLast(body) && /^```aep/m.test(body)) return { ...base, action: 'skipped', reason: `its AEP fold is malformed: ${problems.join('; ')}` };
+  const effort = effortOfBody(body);
+  const vision = effort ? null : visionOfBody(body);
+  if (!effort && !vision) return { ...base, action: 'skipped', reason: 'not AEP\'s: no effort or vision marker' };
+  const named = { ...base, name: effort ?? `vision ${vision}`, ...(effort ? { effort } : { vision }) };
+  let values;
+  if (effort) {
+    if (!index.has(effort)) return { ...named, action: 'skipped', reason: `no local branch holds ${effort} open: fetch its branch, or close the ${kind === 'pr' ? 'pull request' : 'issue'}` };
+    try {
+      values = foldValues(where, effort, { bypass: current && current.bypass !== 'none' ? current.bypass : null, index });
+    } catch (error) {
+      if (error instanceof Stop) return { ...named, action: 'skipped', reason: error.message };
+      throw error;
+    }
+  } else {
+    if (!VISION_SLUG.test(vision)) return { ...named, action: 'skipped', reason: `vision: "${vision}" is not a vision's name` };
+    values = visionFoldValues(where, vision);
+  }
+  const after = renderFold(values);
+  const next = rewrittenBody(body, after);
+  if (next.trim() === body.trim()) return { ...named, action: 'unchanged' };
+  const before = markerBlocks(body).map((block) => body.slice(block.start, block.end)).join('\n\n');
+  return { ...named, action: 'rewrite', before, after, body: next };
+}
+
+/** The numbers `--apply` names, `12,15` or `#12,#15`: null for every changed body. */
+function approved(value) {
+  if (value === true || value === undefined) return null;
+  const numbers = String(value).split(/[,\s]+/).filter(Boolean).map((part) => part.replace(/^#/, ''));
+  if (!numbers.length || numbers.some((part) => !/^\d+$/.test(part))) throw new Stop(`--apply takes pull request and issue numbers, as 12,15; got "${value}"`);
+  return new Set(numbers.map(Number));
+}
+
+/** A block of text indented under an item's line. */
+function indented(label, text) {
+  return [`  ${label}:`, ...String(text).split(/\r?\n/).map((line) => `    ${line}`)];
+}
+
+/**
+ * `aep bodies [--apply [<n>,...]] [--json]` moves the AEP section of each open
+ * pull request's and issue's body to the 5.4 fold. Only bodies AEP wrote are
+ * touched, and in them only the AEP section: the old marker goes, the fold
+ * `aep fold` writes ends the body, and every other byte stays. A dry run shows
+ * each one's before and after; `--apply` writes them all, or only the numbers
+ * it lists. Run again, it finds nothing to change.
+ */
+function bodies(root, args) {
+  const where = locate(root);
+  const { tracker } = readSettings(root);
+  const byHand = `end each open body with the fold by hand: aep fold <effort> --body <file>, or --vision <slug> for a vision's issue`;
+  if (tracker !== 'github') {
+    throw new Stop(`aep bodies reads GitHub alone, and the tracker is ${tracker}. ${tracker === 'none' ? 'With tracker: none AEP wrote no bodies, so any written by hand move over by hand' : 'Move the open merge requests and issues over by hand'}: ${byHand}`);
+  }
+  const apply = args.flags.apply !== undefined;
+  const only = approved(args.flags.apply);
+  const listed = [];
+  for (const [kind, fields] of [['pr', 'number,body,headRefName,title'], ['issue', 'number,body,title']]) {
+    const list = forge(where.repo, [kind, 'list', '--state', 'open', '--limit', '1000', '--json', fields]);
+    if (list.missing) throw new Stop(`gh is not installed, so the open bodies cannot be read: install gh, or ${byHand}`);
+    if (!list.ok) throw new Stop(`gh ${kind} list failed: ${lastLines(list.stderr || list.stdout || list.error)}`);
+    const items = parseJson(list.stdout);
+    if (!Array.isArray(items)) throw new Stop(`gh ${kind} list did not answer with a list: ${lastLines(list.stdout)}`);
+    listed.push(...items.map((item) => [kind, item]));
+  }
+  const index = effortIndex(where);
+  const items = listed.map(([kind, item]) => bodyPlan(where, index, kind, item));
+  const unknown = only ? [...only].filter((number) => !items.some((item) => item.number === number && item.action === 'rewrite')) : [];
+  if (unknown.length) throw new Stop(`--apply names ${unknown.map((number) => `#${number}`).join(', ')}, which aep bodies would not rewrite; nothing was written. Run it without --apply to see the list`, { unknown });
+  for (const item of items) {
+    if (!apply || item.action !== 'rewrite') continue;
+    if (only && !only.has(item.number)) {
+      item.action = 'unlisted';
+      continue;
+    }
+    const edit = forge(where.repo, [item.kind, 'edit', String(item.number), '--body-file', '-'], { input: item.body });
+    if (edit.ok) item.action = 'rewrote';
+    else Object.assign(item, { action: 'failed', reason: `gh ${item.kind} edit failed: ${lastLines(edit.stderr || edit.stdout || edit.error)}` });
+  }
+  const said = { rewrite: 'would rewrite', rewrote: 'rewrote', unlisted: 'would rewrite, not in --apply', unchanged: 'unchanged', skipped: 'skipped', failed: 'failed' };
+  const lines = items.flatMap((item) => [
+    `#${item.number} ${item.kind}${item.name ? ` ${item.name}` : ''}: ${said[item.action]}${item.reason ? ` (${item.reason})` : ''}`,
+    ...(item.action === 'rewrite' ? [...indented('before', item.before), ...indented('after', item.after)] : []),
+  ]);
+  const count = (action) => items.filter((item) => item.action === action).length;
+  const failed = count('failed');
+  const summary = apply
+    ? `rewrote ${count('rewrote')}, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('unlisted') ? `, ${count('unlisted')} not in --apply` : ''}${failed ? `, ${failed} failed` : ''}`
+    : `dry run: ${count('rewrite')} would be rewritten, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('rewrite') ? '; aep bodies --apply writes them, --apply <n>,... only those' : ''}`;
+  return {
+    items: args.flags.json === true ? items : items.map(({ body: _body, ...rest }) => rest),
+    text: `${[...lines, summary].join('\n')}\n`,
+    ...(failed ? { stop: `${failed} body edit(s) failed; fix what gh names, then run aep bodies --apply again` } : {}),
+    summary,
+  };
+}
+
 const COMMANDS = {
   status,
   route,
@@ -2726,6 +2890,7 @@ const COMMANDS = {
   builder,
   check,
   fold,
+  bodies,
 };
 
 /**
@@ -2810,6 +2975,9 @@ const USAGE = [
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your profile\'s roster:',
   '        [--level <level>] [--avoid <model>]             the role\'s tier and level, within the cap;',
   '        [--reason <why>] [--log]                        --log records it in the effort\'s local log',
+  '  bodies [--apply [<n>,...]] [--json]                   move the AEP section of open pull requests\' and',
+  '                                                        issues\' bodies to the 5.4 fold; a dry run unless',
+  '                                                        --apply, which may list the numbers to write',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',
@@ -2822,7 +2990,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || ((argv[0] === 'status' || argv[0] === 'check') && !argv.includes('--json') && text);
+      || (['status', 'check', 'bodies'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

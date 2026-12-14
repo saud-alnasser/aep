@@ -647,6 +647,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--avoid <id>] [--reason <why>] [--log]` | the model, tier and level for one agent, from the roster (11.9) |
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
+| `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `board [--out <dir>]` | writes the progress board, one self-contained page |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
@@ -767,6 +768,20 @@ layout number. It holds only what the repository holds, true for every
 collaborator: the writer replaces an absolute, drive, network or home path, a
 scratch or worktree location, a thread or session id, or a profile cap with
 `<local>`, and reports what it left out.
+
+**bodies.** Moves the open pull requests and issues (GitHub, `gh pr list` and
+`gh issue list`) to the fold, for an upgrade from 5.3 or earlier. A body is a
+candidate only by AEP's own marker: an `effort:` `reconcile.mjs` reads, or a
+`vision:`; any other is skipped as not AEP's, and one naming an effort no local
+branch holds is skipped too. Only the `AEP` section changes: the old fold or
+bare comment goes with the blank lines after it, the fold `fold` writes ends
+the body, and every other byte stays. A dry run unless `--apply`: a line per
+item (`would rewrite`, `unchanged`, `skipped` and why), the old section and the
+new fold under each one to rewrite, and each new body with `--json`.
+`--apply` writes each changed body with `gh pr edit` or `gh issue edit
+--body-file -`; `--apply 12,15` writes only those, and stops, writing nothing,
+where one is not to be rewritten. Run again, it changes nothing. With another
+tracker it stops and names the manual path.
 
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
@@ -1055,6 +1070,10 @@ upgrade notes.
   request's body, `check` fails a body template whose fold is not that layout,
   last and closed, and `reconcile` reads the effort from the fold or from a
   bare comment;
+- `bodies` gives a 5.1 comment or 5.0 fold body the layout-1 fold, every other
+  byte kept, leaves a body without AEP's marker alone, writes nothing on a dry
+  run, only the numbers `--apply` lists, and nothing on a second run, and no
+  local path reaches what it writes;
 - the shipped skills carry the iteration kit, the drive page, the product
   page, new words, catch-up, the ladder, the premise, the number, the
   adversarial round, the arena and the lever, each pstack adaptation with its
