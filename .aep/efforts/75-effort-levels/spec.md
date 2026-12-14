@@ -105,6 +105,12 @@ The board
 - [ ] A project hook, `.aep/board.mjs`, adds the project's own sections; its
   failure is reported on the page and never stops the build.
 - [ ] The vision loop rebuilds and republishes the board after every merge.
+- [ ] Each open effort has a stage (plan, build, prove, review, land), derived
+  from its record where it can be, else from its `stage:`, with an optional
+  `measure:` against its target; `aep status --json` carries both, the board
+  draws a stage bar per effort in flight and the vision's merged-of-all bar,
+  and a heartbeat report shows the strip only when something changed, inline
+  where the runtime renders, as text (`75-technology ■■■□□ review 1`) elsewhere.
 
 Seeing the real app
 - [ ] The iteration kit is the project's, one that grows: a vision on a project
@@ -208,6 +214,7 @@ Release
 - Review round 2, adversarial (1 Important, 6 Nit), all fixed: `aep open` refuses a spec above the cap in force, so the rule is a script rather than prose, and the session hook says an effort above its cap waits; a drive page whose `paths:` cover the page itself leaves itself out of the fingerprint, so setting `verified:` settles; the drive warning no longer claims every covered file changed, and a listing too large to read warns instead of going quiet; a board hook that prints over 64 MB is reported as that, not as a timeout, and the hook comment no longer overpromises about child processes; the chat shows a summary of the board, never the page. The round confirmed the hook's isolation, the fingerprint across CRLF, LFS, sparse checkouts and submodules, and `needsYou()` against all 272 specs in the workspace (no differences).
 - Added on 2026-12-14, through the vision thread: `.aep/product.md` ships in 5.4, drafted at install and at the upgrade for the human to confirm, from the README, visions and any design document, a design document linked and never copied; never written silently. The script cannot judge what a product is, so `install.mjs` prints the reminder while there is none and the install skill and the manage skill's upgrade do the drafting.
 - Added on 2026-12-14, through the vision thread: `product.md` gets `# Look and feel`, the product's one style or a link to its design system, read by the UI page before visual work and held to by the reviewer's standards; no new mechanism. The iteration kit is the project's, one that grows: a vision proposes starting it only where the project has none, and otherwise efforts add the tools their systems need; the drive page is likewise one per project.
+- Added on 2026-12-14, through the vision thread: progress by stage, not by ticks, because checks often sit at 0/N until late (worldline's 75-technology showed 0/11 in review). The stage is the later of what the record shows and what `stage:` says, so a stale `stage:` never pulls an effort back; the record reads no forge, keeping `aep status` offline, so review rounds and the pull request's state come through `stage:` (`review 2`). A strip fills one segment per stage done, as in the human's example. The strip's rules live on a new `write/visuals` page, with the in-chat visual rules moved there from the write skill, which sat at its word budget.
 - The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
 
 # Needs you

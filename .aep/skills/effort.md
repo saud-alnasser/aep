@@ -85,7 +85,9 @@ how a tool behaves, write it down with `[[skills/learn]]` before you move on.
 Verify per `[[skills/effort/verify]]`: against the running app, each costly
 step once. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
-cannot meet stays unticked with what blocked it under `# Needs you`.
+cannot meet stays unticked with what blocked it under `# Needs you`. Keep the
+spec's `stage:` current where ticks cannot show it (`review 2`), and a
+measured effort's `measure:` (`legality 72% -> 95%`).
 
 ## 5. Review
 

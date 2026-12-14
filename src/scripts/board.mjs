@@ -51,7 +51,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { aepHome, effortRank } from './contract.mjs';
+import { STAGES, aepHome, effortRank } from './contract.mjs';
 
 const WINDOW_DAYS = 30;
 const HOOK_TIMEOUT = 20000;
@@ -400,6 +400,16 @@ function checksBar(checks) {
   return `<span class="checks"><span class="meter" role="img" aria-label="${ticked} of ${total} checks ticked"><span style="width:${((100 * ticked) / total).toFixed(1)}%"></span></span><span><b>${ticked}</b> of ${plural(total, 'check')}</span></span>`;
 }
 
+/** Five segments, one per stage: done, the current one, to come; then the stage's name and the effort's key number. */
+function stageBar(effort) {
+  if (!effort?.stage) return '';
+  const at = effort.stage_index ?? STAGES.indexOf(effort.stage);
+  const label = `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`;
+  const segments = STAGES.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? 'now' : 'todo'}" title="${stage}"></span>`).join('');
+  const measure = effort.measure ? `<span class="measure">${escape(effort.measure)}</span>` : '';
+  return `<span class="stage"><span class="stages" role="img" aria-label="stage ${at + 1} of ${STAGES.length}: ${escape(label)}">${segments}</span><b>${escape(label)}</b>${measure}</span>`;
+}
+
 function renderHeader(data) {
   const { board, repoName, now, waitingCount, window: win, visions } = data;
   const mapTotal = visions.reduce((sum, vision) => sum + vision.rows.length, 0);
@@ -442,7 +452,7 @@ function renderMaps(data) {
       }
       else if (row.state === 'flight') {
         const level = row.open?.effort_level ? `<span class="level">effort ${escape(row.open.effort_level)}</span>` : '';
-        detail = `${checksBar(row.open?.checks)}${level}`;
+        detail = `${stageBar(row.open)}${checksBar(row.open?.checks)}${level}`;
       } else if (row.state === 'blocked') detail = `<span>waits on ${row.waitsOn.map((dep) => `<code>${escape(dep)}</code>`).join(', ')}</span>`;
       else detail = `<span class="muted">${row.deps.length ? 'ready: what it needs has merged' : 'ready: it needs nothing first'}</span>`;
       return `<li class="row r-${row.state}">${pill(row.state)}<div class="what"><code class="slug">${escape(row.slug ?? '?')}</code><span>${inline(row.outcome)}</span></div><div class="detail">${detail}</div></li>`;
@@ -493,14 +503,14 @@ function renderFlight(data) {
     return `<article class="card">
 <header><h3><code>${escape(effort.effort)}</code></h3><span class="status${ready ? ' good' : ''}">${escape(ready ? 'ready to merge' : effort.status)}</span></header>
 ${outcome ? `<p>${inline(outcome)}</p>` : ''}
-<div class="facts">${checksBar(effort.checks)}${level}</div>
+<div class="facts">${stageBar(effort)}${checksBar(effort.checks)}${level}</div>
 <p class="meta">${effort.vision ? `vision <b>${escape(effort.vision)}</b>` : 'beside any vision'}${effort.branch && effort.branch !== effort.effort ? ` <span class="dotsep">·</span> branch <code>${escape(effort.branch)}</code>` : ''}${waits ? ` <span class="dotsep">·</span> <a href="#waiting">${plural(waits, 'thing')} for you</a>` : ''}</p>
 ${last ? `<p class="meta last">last: <code>${escape(last.split(' ')[0])}</code> ${escape(last.split(' ').slice(1).join(' '))}${at ? `, ${when(at)}` : ''}</p>` : ''}
 </article>`;
   });
   return `<section id="flight" aria-labelledby="flight-h">
 <div class="head"><h2 id="flight-h">${board.efforts.length ? `${plural(board.efforts.length, 'effort')} in flight` : 'Nothing in flight'}</h2>
-<p>Each open effort, with its checks ticked and the reasoning effort it runs at.</p></div>
+<p>Each open effort: its stage (plan, build, prove, review, land), its checks ticked, and the reasoning effort it runs at.</p></div>
 ${cards.length ? `<div class="cards">${cards.join('')}</div>` : '<p class="empty">No effort is open.</p>'}
 </section>`;
 }
@@ -618,6 +628,12 @@ h3.sub,h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:va
 .vision+.vision{margin-top:var(--g5)}
 .vhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--g2) var(--g4)}
 .vhead p{color:var(--text-2);font-size:.9rem}
+.stage{display:inline-flex;align-items:center;gap:var(--g2);font-size:.85rem}
+.stages{display:inline-flex;gap:2px}
+.stages span{width:.9rem;height:.5rem;border-radius:2px;box-shadow:inset 0 0 0 1px var(--rule)}
+.stages .done{background:var(--ink);box-shadow:none}
+.stages .now{background:var(--act);box-shadow:none}
+.measure{color:var(--text-2);font-variant-numeric:tabular-nums}
 .track{display:flex;gap:2px;height:.5rem}
 .track span{border-radius:3px}
 .legend{display:flex;flex-wrap:wrap;gap:var(--g2) var(--g4);font-size:.85rem;color:var(--text-2)}

@@ -98,6 +98,7 @@ export const PROTOCOL_FILES = [
   'skills/vision/running.md',
   'skills/vision/t3code.md',
   'skills/write.md',
+  'skills/write/visuals.md',
   'templates/agents.template.md',
   'templates/context.template.md',
   'templates/drive.template.md',
@@ -154,7 +155,7 @@ export const SKILL_PAGES = {
   review: ['survey'],
   learn: ['product-docs'],
   handoff: [],
-  write: [],
+  write: ['visuals'],
   install: [],
   manage: ['upgrade-4'],
   labels: [],
@@ -380,6 +381,42 @@ export const PRODUCT_MODES = ['human', 'vision'];
  * where unset.
  */
 export const DEFAULT_HEARTBEAT = '30m';
+
+/**
+ * The stages an open effort moves through, in order. Progress is shown by
+ * stage, not by ticks: checks often sit at 0 of N until late.
+ */
+export const STAGES = ['plan', 'build', 'prove', 'review', 'land'];
+
+/** A spec's `stage:` as the effort writes it: a stage, and for review an optional round (`review 2`). Null when it is neither. */
+export function parseStage(value) {
+  const match = /^(plan|build|prove|review|land)(?: (\d+))?$/.exec(String(value ?? '').trim());
+  if (!match || (match[2] && match[1] !== 'review')) return null;
+  return { stage: match[1], round: match[2] ? Number(match[2]) : null };
+}
+
+/**
+ * The stage an open effort is in: the later of what its record shows and what
+ * its `stage:` says. Its record: closed (`implemented`) is land; every check
+ * ticked is review; some ticked is prove; a commit past the one that opened it
+ * is build; else plan. Returns `{ stage, round, index }`.
+ */
+export function effortStage({ status = null, ticked = 0, total = 0, commits = 0, stage = null } = {}) {
+  let derived = 'plan';
+  if (commits > 0) derived = 'build';
+  if (ticked > 0) derived = 'prove';
+  if (total > 0 && ticked === total) derived = 'review';
+  if (status === 'implemented') derived = 'land';
+  const said = parseStage(stage);
+  const pick = said && STAGES.indexOf(said.stage) >= STAGES.indexOf(derived) ? said : { stage: derived, round: null };
+  return { ...pick, index: STAGES.indexOf(pick.stage) };
+}
+
+/** A text strip for a stage: one filled segment per stage done, as `■■■□□ review 1`. */
+export function stageStrip({ stage, round = null, index }) {
+  return `${STAGES.map((_, at) => (at < index ? '\u25a0' : '\u25a1')).join('')} ${stage}${round ? ` ${round}` : ''}`;
+}
+
 export function heartbeatMinutes(value) {
   if (value === 'off') return 0;
   const match = /^(\d+)(m|h)$/.exec(String(value ?? ''));

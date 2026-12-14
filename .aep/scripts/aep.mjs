@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DEFAULT_HEARTBEAT, effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
+import { DEFAULT_HEARTBEAT, effortStage, stageStrip, effortCap, effortCapNotice, effortRank, parseFrontmatterBlock, readArtifact, resolveAepRoot } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
@@ -2187,6 +2187,7 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     return vision ? effortCap({ vision: { slug: vision.slug, cap: vision.cap } }) : home;
   };
   const efforts = [];
+  const stageBase = knownBase(where);
   for (const effort of [...index.keys()].sort()) {
     let branch;
     try {
@@ -2211,6 +2212,12 @@ export function boardFor(repoDir, { sizes = false } = {}) {
     if ((index.get(effort) ?? []).some((holder) => holder.branch === branch && holder.late)) {
       waiting.push('has changes the base does not carry since its squash merge');
     } else if (fields.status === 'implemented') waiting.push('ready to merge');
+    // Its stage, from its record and its own stage:. Work past opening is a
+    // commit that changes more than the effort's own spec and the index.
+    const built = stageBase
+      ? Number(git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
+      : 0;
+    const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage });
     efforts.push({
       effort,
       branch,
@@ -2223,6 +2230,10 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       ...(holder ? sized(holder.path) : {}),
       builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...sized(tree.path) })),
       checks: { ticked: checks.ticked, total: checks.total },
+      stage: stage.stage,
+      ...(stage.round ? { stage_round: stage.round } : {}),
+      stage_index: stage.index,
+      ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
       waiting,
@@ -2340,6 +2351,7 @@ function renderBoard(boards) {
       const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
       const level = effort.effort_level ? `, effort ${effort.effort_level}` : '';
       out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${level}${effort.vision ? `, vision ${effort.vision}` : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, index: effort.stage_index })}${effort.measure ? `; ${effort.measure}` : ''}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);

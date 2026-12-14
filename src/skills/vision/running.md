@@ -41,7 +41,7 @@ rounds.
 After every merge, run `node .aep/scripts/aep.mjs board` from the main
 checkout. It writes one self-contained progress page. Republish it wherever the human asked to see it (an
 artifact, a shared page, `--out` into a site); in the chat, show a small summary
-of it (`[[skills/write]]`), never the page itself. A project that wants more on it
+of it (`[[skills/write/visuals]]`), never the page itself. A project that wants more on it
 (screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
 calls for extra sections; AEP never writes that file.
 
@@ -52,7 +52,7 @@ catch-up, not a log: what changed since they last looked, in plain words, one
 line an effort; then every decision waiting on them, each with what they need
 to decide it from your message alone (the options, your recommendation and
 why, what each costs), so one reply settles it. Show it as one small visual in the
-chat where the runtime can (`[[skills/write]]`), and point at the board for
+chat where the runtime can (`[[skills/write/visuals]]`), and point at the board for
 the rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.
 
@@ -78,7 +78,8 @@ runtime's page says, and stop it when none runs. On each beat:
    a usage limit: send it "carry on", ending with the report-back paragraph
    again.
 
-Then end the turn. Waking a thread is one thing a beat can do, not its
-purpose: the beat is how the vision keeps watch. Between beats, never poll. A
-restart can stop the timer: re-arm it on your first turn after one. When a
-usage limit stops the work, the first beat after the reset carries it on.
+Where something changed, report it with the progress strip
+(`[[skills/write/visuals]]`); then end the turn. Waking a thread is one thing a
+beat can do, not its purpose: the beat is how the vision keeps watch. Between
+beats, never poll. A restart can stop the timer: re-arm it on your first turn after
+one.

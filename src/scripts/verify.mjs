@@ -2357,6 +2357,14 @@ section('effort', async () => {
   reindex();
   const visionCheck = check();
   ok(visionCheck.code === 1 && /effort-cap is "lots"/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
+  spec('medium\nstage: halfway');
+  reindex();
+  ok(/stage is "halfway"/.test(check().stdout), 'check rejects a stage outside plan, build, prove, review and land', check().stdout);
+  spec('medium\nstage: review 2');
+  reindex();
+  ok(!/stage is/.test(check().stdout), 'check accepts stage: review 2', check().stdout);
+  spec('medium');
+  reindex();
   for (const [beat, minutes] of [['30m', 30], ['1h', 60], ['off', 0], ['soon', null], ['9m', null], ['', null]]) eq(contract.heartbeatMinutes(beat), minutes, `heartbeat: ${beat || '(empty)'} reads as ${minutes}`);
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
   reindex();
@@ -2409,6 +2417,23 @@ section('effort', async () => {
   const board = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
   eq([board?.effort_cap?.level, board?.visions?.[0]?.effort_cap], ['high', 'medium'], 'status --json carries the cap and each vision\'s');
   eq(board?.efforts?.map((e) => [e.effort_level, e.cap]), [['high', 'medium'], ['medium', 'high']], 'status --json carries each effort\'s level and cap');
+
+  // Each effort's stage: the later of its record and its stage:.
+  const stageOf = (fields) => { const s = contract.effortStage(fields); return `${s.stage}${s.round ? ` ${s.round}` : ''}`; };
+  eq([stageOf({}), stageOf({ commits: 2 }), stageOf({ commits: 2, ticked: 1, total: 3 }), stageOf({ ticked: 3, total: 3 }), stageOf({ status: 'implemented', ticked: 3, total: 3 })], ['plan', 'build', 'prove', 'review', 'land'], 'the stage follows the record: plan, build, prove, review, land');
+  eq([stageOf({ ticked: 0, total: 11, stage: 'review 1' }), stageOf({ ticked: 3, total: 3, stage: 'build' }), stageOf({ stage: 'soon' })], ['review 1', 'review', 'plan'], 'stage: moves an effort on, never back, and a bad one is ignored');
+  eq([contract.stageStrip(contract.effortStage({ stage: 'review 1' })), contract.stageStrip(contract.effortStage({}))], ['\u25a0\u25a0\u25a0\u25a1\u25a1 review 1', '\u25a1\u25a1\u25a1\u25a1\u25a1 plan'], 'the strip fills one segment per stage done');
+  eq(board?.efforts?.map((e) => [e.stage, e.stage_index]), [['plan', 0], ['plan', 0]], 'status --json carries each effort\'s stage: just opened is plan');
+  const hardSurface = board?.efforts?.find((e) => e.effort === '1-hard-thing')?.surface;
+  write(hardSurface, 'src/work.js', 'work\n');
+  git(hardSurface, 'add', '-A');
+  git(hardSurface, 'commit', '-q', '-m', 'work');
+  const hardSpec = path.join(hardSurface, '.aep', 'efforts', '1-hard-thing', 'spec.md');
+  fs.writeFileSync(hardSpec, read(hardSpec).replace('effort: high', 'effort: high\nmeasure: legality 72% -> 95%'), 'utf8');
+  const staged = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0]?.efforts?.find((e) => e.effort === '1-hard-thing');
+  eq([staged?.stage, staged?.measure], ['build', 'legality 72% -> 95%'], 'a commit past opening is build, and measure: rides with it');
+  const strip = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(/\u25a0\u25a1\u25a1\u25a1\u25a1 build; legality 72% -> 95%/.test(strip), 'aep status prints the stage strip and the measure', strip);
 
   // A cap the profile alone sets holds an effort above it; a bad value is
   // reported where the human reads; a vision marked done no longer lowers it;
@@ -2485,7 +2510,7 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking a thread is one thing a beat can do, not its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking\s+a\s+thread\s+is\s+one\s+thing\s+a\s+beat\s+can\s+do,\s+not\s+its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   ok(/schedule: \{ type: "interval", everyMs: <heartbeat in ms> \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each runtime page says how to arm the heartbeat');
   ok(/modelSelection:\s+\{ instanceId, model, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort');
@@ -2541,7 +2566,10 @@ section('woven', () => {
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## New words/.test(write) && /`New word: <term>/.test(write), 'reports introduce new words');
-  ok(/Short is not cryptic/.test(write) && /a visual never\s+replaces the text/.test(write) && /short and\s+straight to the point/.test(write) && /one small\s+visual shown in the chat itself/.test(write) && /never a separate site/.test(write) && /`html_render`/.test(write), 'reports are short and lead with an inline visual where the runtime renders one');
+  const visuals = src('skills/write/visuals.md');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`html_render`/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
+  ok(/report it with the progress strip/.test(src('skills/vision/running.md')), 'a heartbeat reports with the strip where something changed');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(/## The field's words/.test(src('skills/effort/domain.md')) && /`## Vocabulary`/.test(src('skills/effort/domain.md')), 'expert words go into a context\'s vocabulary');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -2947,6 +2975,7 @@ section('board', async () => {
   ok(/M1 the start[\s\S]*?<b>1<\/b> of 2 merged/.test(milestones) && /M2 the rest[\s\S]*?<b>0<\/b> of 1 merged/.test(milestones), 'each milestone shows how many of the efforts it names merged', milestones);
   const card = /<article class="card">[\s\S]*?2-doing-thing[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
   ok(/<b>1<\/b> of 3 checks/.test(card) && /effort medium/.test(card) && /launch/.test(card), 'an open effort\'s card shows its checks, level and vision', card);
+  ok(/class="stages" role="img" aria-label="stage \d of 5: (plan|build|prove|review|land)/.test(card) && /class="now"/.test(card), 'an open effort\'s card shows its stage bar, the stage it is at marked', card);
   ok(/1 effort merged from /.test(html) && /<title>[^<]*1 effort merged \(1-done-thing\)<\/title>/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
   ok(/<li>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/li>/.test(html), 'a Needs you item waits on the human, escaped', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 600));
   ok(/<li>Pick the palette for the map, wrapped onto a second line<\/li>/.test(html), 'a Needs you item wrapped over two lines waits whole', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 800));

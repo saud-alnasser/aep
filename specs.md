@@ -357,7 +357,10 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
 `release`, `write-outside`), `effort:` (`low`, `medium` or `high`; `aep
-check` rejects any other value), optional `vision:` and `builds-on:`. A vision
+check` rejects any other value), optional `vision:` and `builds-on:`, and
+optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
+as `review 2`, or `land`; `aep check` rejects any other value) and `measure:`
+(a measured effort's key number against its target, as `legality 72% -> 95%`). A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
 that names it, and may carry `product:` (`human`, the default, or `vision`) and
 `effort-cap:` (11.9), and `heartbeat:` (11.1). An optional `# Proposed` section holds the one extra the
@@ -661,7 +664,13 @@ merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
 
-**status.** Each open effort shows its `effort:` level, and one above the cap
+**status.** Each open effort shows its stage, the later of what its record
+shows (closed is land, every check ticked review, some ticked prove, a commit
+changing more than its spec and the index build, else plan) and what its
+`stage:` says, as a text strip (`■■■□□ review 1`) with its `measure:`; the
+JSON carries `stage`, `stage_round`, `stage_index` and `measure`. Progress is
+by stage, not by ticks, because checks often sit at none ticked until late.
+Each open effort shows its `effort:` level, and one above the cap
 in force is listed as waiting on the human; the board ends by saying where the
 cap is and how to change it (11.9). Each active vision also lists its merged efforts (specs on the
 default branch's remote copy naming it) and its open ones. It sweeps first and
@@ -677,6 +686,8 @@ hook reads the same board without sweeping or sizing.
 milestones, the efforts in flight with their checks and levels, the efforts
 merged over the last 30 days, and what waits on the human. It reads files and
 git only, and the page loads nothing: its style and its one script are inline.
+Each effort in flight carries a five-segment stage bar and its `measure:`
+beside its checks, and each vision a bar of its efforts merged of all.
 A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
@@ -741,6 +752,7 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `sharpen`, `verify` |
 | review | `survey` |
 | learn | `product-docs` |
+| write | `visuals` |
 | manage | `upgrade-4` |
 
 ## 17. Runtime adapters

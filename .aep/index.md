@@ -39,6 +39,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
+  - [[skills/write/visuals]]: reporting status, a plan, a comparison, a catch-up or a vision's heartbeat to the human, where a small visual in the chat would say it faster
 
 ## Agents
 

@@ -44,8 +44,17 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   ranked expert terms with confirmed links, neighbouring fields, what was
   missed, and a rewrite of the vision's or design's description, used only on
   the human's yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+- **Progress by stage.** Each open effort is in one of five stages, plan,
+  build, prove, review or land, derived from what AEP records (closed, checks
+  ticked, work committed) or from the spec's new `stage:`, and a measured
+  effort can name its key number with `measure:` (`legality 72% -> 95%`).
+  `aep status` prints a stage strip per effort and `--json` carries it; the
+  board draws a stage bar beside each effort's checks; and a vision's heartbeat
+  report, when something changed, shows one row per running effort and a bar
+  of the vision's efforts merged of all. Checks often sit at none ticked until
+  late, so ticks alone undersold progress.
 - **`aep board`** writes one self-contained progress page from files and git:
-  each vision's map and milestones, the efforts in flight with their checks,
+  each vision's map and milestones, the efforts in flight with their stages and checks,
   merges over the last 30 days, and what waits on the human. A repository adds
   its own sections with an optional `.aep/board.mjs`. The vision rebuilds it
   after every merge.

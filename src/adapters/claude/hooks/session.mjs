@@ -89,6 +89,7 @@ function boardLines(board, top) {
     const surface = effort.surface && !path.isAbsolute(effort.surface) && board.repo ? path.join(board.repo, effort.surface) : effort.surface;
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
+    if (effort.stage) parts.push(`stage ${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}${effort.measure ? ` (${effort.measure})` : ''}`);
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
     if (effort.effort_level) {
       const above = effort.cap && LEVELS.indexOf(effort.effort_level) > LEVELS.indexOf(effort.cap);

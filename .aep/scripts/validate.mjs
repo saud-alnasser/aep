@@ -33,6 +33,8 @@ import {
   EFFORT_CAPS,
   PRODUCT_MODES,
   heartbeatMinutes,
+  parseStage,
+  STAGES,
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
@@ -165,6 +167,9 @@ function checkArtifact(root, file, out) {
   // nothing else, so a typo never reads as a level a tool might take.
   if (isSpec && fields.effort !== undefined && !EFFORT_LEVELS.includes(fields.effort)) {
     out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_LEVELS.join(', ')}`);
+  }
+  if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
+    out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);
   }
   if (isVision && fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) {
     out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
