@@ -71,8 +71,9 @@ For each effort that page finds ready:
    Never copy `merge:` or `bypass:` into it, or withdrawing one in the vision
    would not reach it. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
-   (add `--on <effort>` to stack on an unmerged dependency, and
-   `--number <n> --issue` for its sub-issue). Note `surface` and `branch`.
+   (add `--number <n> --issue` for its sub-issue; `--on <effort>` stacks on
+   an unmerged dependency only under the vision's `allow: [stack]`). Note
+   `surface` and `branch`.
 3. Start one thread or session for it, in that surface, at its level, running
    `/aep:effort` on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
@@ -92,8 +93,8 @@ before it reports, `/aep:vision <slug>` picks the vision up from its state.
 Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
-- **Closed or merged**: bring the efforts it touches up to date, rebuild the
-  board, and launch every effort it unblocked.
+- **Merged**, or closed under `allow: [stack]`: bring the efforts it touches
+  up to date, rebuild the board, and launch every effort it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the

@@ -34,8 +34,8 @@ Grants live in the vision file's frontmatter, in the main checkout, written
 the moment the human gives or withdraws one: `merge: auto`, `bypass: allowed`
 for merging past the repository's rules ("skip CI when needed"), and the other
 reserved acts by name in `allow:` (`force-push`, `push-base`, `push-tags`,
-`publish`, `release`, `write-outside`). The guard reads them there for every
-effort of the vision, so no effort trusts a relayed message. `product: vision`
+`publish`, `release`, `write-outside`, `stack`). AEP reads them there for
+every effort of the vision, so no effort trusts a relayed message. `product: vision`
 grants the product calls inside it. Then tell the threads to go on.
 
 ## Starting or resuming
@@ -68,7 +68,8 @@ An effort is ready to launch when:
 
 - Every dependency has merged: those in the map, and every blocked-by issue on
   its sub-issue (`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`).
-  Under `merge: human`, a closed, unmerged one can be stacked on with `--on`.
+  Only the vision file's `allow: [stack]` lets it stack on a closed, unmerged
+  one (`--on`).
 - Nobody else has claimed it (its sub-issue assigned to someone else, or a pull
   request open that is not yours). One of yours whose thread died is relaunched.
 - It shares no files with a running effort.
@@ -81,7 +82,7 @@ what waits, and on what.
 
 When a pull request merges, tidy it (`aep close <effort>`), then have every
 unmerged effort that depends on it or shares its area land again, which brings
-it up to date. Under `merge: auto`, dependents launch only after their
+it up to date. Without `allow: [stack]`, dependents launch only after their
 dependency merged, so nothing merges out of order.
 
 ## Progress is derived

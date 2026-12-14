@@ -1292,14 +1292,21 @@ function open(root, args) {
     ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. Ask the human to raise the cap, under # Needs you and in the next report`
     : null;
 
-  // What it builds on decides where it starts. `--on` names it outright; a
-  // draft's `builds-on:` stacks only where the repository stacks.
+  // What it builds on decides where it starts. An effort waits for what it
+  // builds on to merge: stacking on unmerged work, by `--on`, by the draft's
+  // `builds-on:`, or by `stack: true` from the current branch, is the human's
+  // opt-in, `allow: [stack]` in the draft spec or in the vision file it names.
+  const stacking = grantsFor(where, { ...draftFields, ...(visionSlug ? { vision: visionSlug } : {}) }).stack;
+  const grantHow = `To stack on unmerged work, the human grants it with allow: [stack] in ${slug}'s spec${visionSlug ? ` or in the vision file ${visionSlug}.md` : ' or in its vision file'}`;
   const named = [...(args.flags.on ? [args.flags.on] : []), ...[].concat(draftFields['builds-on'] ?? []).map(String)];
   const needs = dependencies(where, index, [...new Set(named)]);
   const unmerged = needs.filter((need) => need.state === 'open');
   const contains = (outer, inner) => outer.branch !== inner.branch
     && git(where.repo, ['merge-base', '--is-ancestor', inner.branch, outer.branch], { allowFail: true }) !== null;
   const tips = unmerged.filter((need) => !unmerged.some((other) => contains(other, need)));
+  if (tips.length > 0 && !stacking) {
+    throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, not merged. Open ${slug} once ${tips.length > 1 ? 'they merge' : 'it merges'}. ${grantHow}`, { waits_on: tips.map((need) => need.effort) });
+  }
   if (tips.length > 1) {
     throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, none merged. A branch stacks on one effort: open ${slug} once all but one have merged`, { waits_on: tips.map((need) => need.effort) });
   }
@@ -1308,13 +1315,17 @@ function open(root, args) {
     throw new Stop(`${slug} builds on ${onto.effort}, which has not merged, and rules/version-control does not set stack: true. Pass --on ${onto.effort} to stack on it, or open ${slug} once it merges`, { waits_on: [onto.effort] });
   }
   // With `stack: true` a new effort starts from the current branch, where that
-  // is not the default branch. What the effort builds on, named by `--on` or
-  // the draft, still decides first. An open effort the current branch holds is
-  // recorded as built on, as `--on` records it.
+  // is not the default branch, and the human granted stacking. What the effort
+  // builds on, named by `--on` or the draft, still decides first. An open
+  // effort the current branch holds is recorded as built on, as `--on`
+  // records it.
   const defaultBase = resolveBase(where.repo);
   const current = git(where.repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
   const stackOn = !onto && settings.stack && current && current !== effort
     && current !== defaultBase && current !== baseName(defaultBase, where.repo) ? current : null;
+  if (stackOn && !stacking) {
+    throw new Stop(`rules/version-control sets stack: true and the current branch is ${stackOn}, but nothing grants ${slug} stacking. Open it from the default branch. ${grantHow}`, { waits_on: [stackOn] });
+  }
   if (stackOn) {
     const below = [...index.keys()].find((name) => {
       try {
@@ -1797,12 +1808,17 @@ export const VISION_SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const EFFORT_SPEC = /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/;
 
 /**
- * What one effort spec grants: `merge: auto` and `bypass: allowed`, in the spec
- * itself or in the vision file it names, read on disk in the main checkout.
- * Each answer names where it came from, or is null.
+ * What one effort spec grants: `merge: auto`, `bypass: allowed` and `allow:
+ * [stack]`, in the spec itself or in the vision file it names, read on disk in
+ * the main checkout. Each answer names where it came from, or is null.
  */
 function grantsFor(where, fields) {
-  const grant = { merge: fields.merge === 'auto' ? 'spec' : null, bypass: fields.bypass === 'allowed' ? 'spec' : null };
+  const allows = (own) => [].concat(own.allow ?? []).map(String).includes('stack');
+  const grant = {
+    merge: fields.merge === 'auto' ? 'spec' : null,
+    bypass: fields.bypass === 'allowed' ? 'spec' : null,
+    stack: allows(fields) ? 'spec' : null,
+  };
   const vision = typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
   const file = vision ? path.join(aepIn(where.main, where), 'visions', `${vision}.md`) : null;
   if (file && fs.existsSync(file)) {
@@ -1814,6 +1830,7 @@ function grantsFor(where, fields) {
     }
     if (!grant.merge && own.merge === 'auto') grant.merge = `vision ${vision}`;
     if (!grant.bypass && own.bypass === 'allowed') grant.bypass = `vision ${vision}`;
+    if (!grant.stack && allows(own)) grant.stack = `vision ${vision}`;
   }
   return grant;
 }

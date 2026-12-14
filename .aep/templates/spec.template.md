@@ -22,7 +22,7 @@ effort: medium           # low, medium or high (xhigh, max under a raised cap): 
 # review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries
 merge: human             # human (or ask, the same); auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
-allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside
+allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside, stack
 ---
 
 # Outcome

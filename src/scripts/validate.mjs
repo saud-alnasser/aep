@@ -29,6 +29,7 @@ import {
   RETIRED_PER_CLONE_DIRS,
   SPEC_STATUSES,
   MERGE_MODES,
+  ALLOW_KINDS,
   EFFORT_LEVELS,
   EFFORT_CAPS,
   MODEL_TIERS,
@@ -168,6 +169,12 @@ function checkArtifact(root, file, out) {
   }
   if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
+  }
+  // A grant names its act exactly: a misspelt one would grant nothing and say so nowhere.
+  if ((isSpec || isVision) && fields.allow !== undefined) {
+    const kinds = Array.isArray(fields.allow) ? fields.allow.map(String) : null;
+    if (!kinds) out.fail(rel, `allow is a YAML array of acts, from: ${ALLOW_KINDS.join(', ')}`);
+    else for (const kind of kinds.filter((name) => !ALLOW_KINDS.includes(name))) out.fail(rel, `allow names "${kind}", not an act: one of ${ALLOW_KINDS.join(', ')}`);
   }
   // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
   // nothing else, so a typo never reads as a level a tool might take.

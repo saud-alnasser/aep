@@ -382,6 +382,12 @@ export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
  * the effort asks, the human merges), or the effort itself once its checks pass.
  */
 export const MERGE_MODES = ['human', 'ask', 'auto'];
+
+/**
+ * The acts an `allow:` list grants by name: those the guard reserves for the
+ * human, and `stack`, which lets `aep open` start an effort on unmerged work.
+ */
+export const ALLOW_KINDS = ['force-push', 'push-base', 'push-tags', 'publish', 'release', 'write-outside', 'stack'];
 export const VISION_STATUSES = ['active', 'done'];
 /** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
 export const PRODUCT_MODES = ['human', 'vision'];

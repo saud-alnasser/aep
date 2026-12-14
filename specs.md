@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.4.2
+**Version:** 5.4.3
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -214,8 +214,8 @@ merge itself once the repository's required checks pass (`merge: auto` in the
 vision file, which grants for every effort naming it)? On no to launching it stops, and
 `/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
 resumes one in any session. An effort is ready when every dependency, in the
-map and as a blocked-by issue, has merged (or, under `merge: human`, closed
-and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
+map and as a blocked-by issue, has merged (or, where the vision file grants
+`allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
 request open), and it shares no files with a running effort. For each ready
 effort it drafts the spec, runs
 `aep open` from the main checkout, and starts one thread or session in the
@@ -358,7 +358,8 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `accepted`, `implemented`), `merge:` (`human`, the default, or `auto`),
 `bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
-`release`, `write-outside`), `effort:` (`low`, `medium` or `high`; `aep
+`release`, `write-outside`, and `stack`; `aep check` rejects any other name),
+`effort:` (`low`, `medium` or `high`; `aep
 check` rejects any other value), optional `vision:` and `builds-on:`, and
 optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
 as `review 2`, or `land`; `aep check` rejects any other value) and `measure:`
@@ -731,8 +732,13 @@ number already in use, merged efforts included, is refused; with
 `tracker: github`, where the forge answers, the next free number is past its
 highest issue or pull request. A dependency named by `--on` or `builds-on:`
 counts as merged when it merged into the default branch's remote copy, fetched
-first, whatever local branch is left. Stacking on the
-current branch records that effort in `builds-on:`. An effort counts as merged
+first, whatever local branch is left. An effort waits for what it builds on
+to merge: a new effort whose base would be unmerged work, named by `--on` or
+`builds-on:` or taken from the current branch under `stack: true`, opens only
+where `allow: [stack]` stands in its draft spec or in the vision file it names
+(by `--vision` or `vision:`); otherwise `open` refuses, naming what it waits on
+and how the human grants stacking. Re-entering an effort already stacked checks
+nothing. Stacking on the current branch records that effort in `builds-on:`. An effort counts as merged
 when its branch is an ancestor of the base; when the base carries its spec and
 a commit on the base past the merge base, touching that spec, reads as the
 branch's tip in every file the branch's commits touched, or failing that one
@@ -1093,7 +1099,8 @@ upgrade notes.
 - no shipped agent-facing text carries the emphatic absolutes of section 9, an
   em dash, or a curly quote;
 - install into a temporary repository validates;
-- `open` creates, re-enters and recreates an effort, and stacks with `--on`;
+- `open` creates, re-enters and recreates an effort, and stacks with `--on`
+  only under `allow: [stack]`, in the spec or its vision file;
 - `close` refuses an unticked check and a branch behind its base, stops with
   `--stop`, and removes a worktree holding a path longer than 260 characters;
 - `open` and `builder` refuse below the disk floor and warn below the mark;

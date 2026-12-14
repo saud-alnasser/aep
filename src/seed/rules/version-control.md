@@ -7,7 +7,8 @@ setup: ""
 # In a worktree a runtime created: auto skips setup where the runtime declares
 # its own; aep always runs it; runtime leaves it to the runtime.
 runtime-setup: auto
-# true where changes are stacked: a new effort branches from the current branch.
+# true where changes are stacked: a new effort branches from the current branch,
+# where the effort's spec or vision grants allow: [stack].
 stack: false
 # The branch merges land on. Empty: the remote's default branch, then main or
 # master. The guard asks before any push to it.
@@ -54,9 +55,11 @@ never a file-by-file account. Never `--no-verify`; a failing hook is a finding.
 ## Branches
 
 An effort's branch is named for its directory, `<number>-<slug>`, and is created
-by `aep open`. With `stack: false`, it starts from the default branch's tip; an
-effort that needs another's unmerged work stacks on it with `--on`. With
-`stack: true`, it starts from the current branch.
+by `aep open`. With `stack: false`, it starts from the default branch's tip.
+With `stack: true`, it starts from the current branch. An effort that needs
+another's work waits for it to merge: stacking on unmerged work, with `--on`
+or `stack: true`, needs the human's `allow: [stack]` in the effort's spec or
+its vision file.
 
 ## Where the closing keyword goes
 

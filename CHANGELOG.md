@@ -1,5 +1,34 @@
 # Changelog
 
+## 5.4.3
+
+An effort waits for what it builds on to merge. Work started on an unmerged
+branch can be undone by what review changes there, so stacking is now
+something the human opts into, not AEP's default.
+
+### Changed
+
+- **`aep open` refuses to stack without the human's grant.** A new effort
+  whose base would be another effort's unmerged branch, by `--on`, by its
+  draft's `builds-on:`, or by `stack: true` from the current branch, opens
+  only where `allow: [stack]` stands in its draft spec or in the vision file
+  it names. Otherwise it refuses, naming what it waits on and how to grant
+  stacking. An effort already stacked keeps working: re-entering it checks
+  nothing.
+- **The vision launches a dependent effort once its dependency merged.** A
+  closed, unmerged dependency is stacked on only where the vision file grants
+  `allow: [stack]`, whatever its `merge:` says.
+
+### Added
+
+- **`stack` is an act `allow:` names**, in the spec and vision templates and
+  the landing page's grants. Like every grant it is read from a file, never
+  from a relayed message.
+- **`aep check` rejects an `allow:` that is not a list of known acts**
+  (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
+  `write-outside`, `stack`), so a misspelt grant no longer grants nothing in
+  silence.
+
 ## 5.4.2
 
 A roster that names what each model is and what it fills, so one model can

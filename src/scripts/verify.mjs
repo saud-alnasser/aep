@@ -708,7 +708,7 @@ section('launch', () => {
   ok(/aep\.mjs land <effort>/.test(read(path.join(SRC, 'skills', 'effort.md'))), 'effort.md closes through aep land');
   for (const name of ['spec', 'vision']) {
     ok(/^bypass: never\b/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md carries bypass:`);
-    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
+    ok(/^allow: \[\]\s+#.*force-push, push-base, push-tags, publish, release, write-outside, stack/m.test(read(path.join(SRC, 'templates', `${name}.template.md`))), `templates/${name}.template.md names every allow: kind`);
   }
   ok(!/\| State \|/.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template keeps no progress column');
 });
@@ -833,18 +833,33 @@ section('open', () => {
   r = aep(repo, 'open', 'csv-export');
   ok(r.code === 0 && r.out.opened === 'recreated' && fs.existsSync(path.join(surface, '.aep', 'efforts', '1-csv-export', 'spec.md')), 'open recreates the worktree from the branch', r.out);
 
-  // --on stacks on an open effort; a draft that builds on one without it waits.
+  // An effort waits for what it builds on to merge: stacking on an open
+  // effort, with --on, is the human's opt-in, allow: [stack].
   write(surface, 'feature.txt', 'from effort 1\n');
   git(surface, 'add', '-A');
   git(surface, 'commit', '-q', '-m', 'work on 1');
   draft(repo, 'csv-import', ['imports a file'], 'builds-on: [1-csv-export]\n');
   r = aep(repo, 'open', 'csv-import');
-  ok(r.code === 1 && fs.existsSync(path.join(repo, '.aep', 'scratch', 'csv-import', 'spec.md')), 'a draft building on an open effort, without --on or stack, waits and keeps the draft', r.out);
+  ok(r.code === 1 && fs.existsSync(path.join(repo, '.aep', 'scratch', 'csv-import', 'spec.md')), 'a draft building on an open effort, without the grant, waits and keeps the draft', r.out);
+  ok(/allow: \[stack\]/.test(r.out.stop ?? '') && r.out.waits_on?.[0] === '1-csv-export', 'and says what it waits on and how stacking is granted', r.out);
+  r = aep(repo, 'open', 'csv-import', '--on', '1-csv-export');
+  ok(r.code === 1 && /not merged/.test(r.out.stop ?? '') && /allow: \[stack\]/.test(r.out.stop ?? '') && !git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').includes('2-csv-import'), 'open --on an unmerged effort, without allow: [stack], refuses and says how to grant it', r.out);
+  draft(repo, 'csv-import', ['imports a file'], 'builds-on: [1-csv-export]\nallow: [stack]\n');
+  r = aep(repo, 'open', 'csv-import');
+  ok(r.code === 1 && /--on 1-csv-export/.test(r.out.stop ?? ''), 'with the grant, a draft that builds on an open effort still stacks only by --on', r.out);
   r = aep(repo, 'open', 'csv-import', '--on', '1-csv-export');
   ok(r.code === 0 && r.out.opened === 'created' && r.out.effort === '2-csv-import', '--on opens the stacked effort, numbered next', r.out);
   eq(r.out.base, '1-csv-export', '--on branches from the effort\'s branch');
   ok(fs.existsSync(path.join(r.out.surface, 'feature.txt')), 'the stacked surface carries the work it builds on');
   ok(/builds-on:\s*\[1-csv-export\]/.test(read(path.join(r.out.surface, '.aep', 'efforts', '2-csv-import', 'spec.md'))), 'the stacked spec records builds-on');
+  // The vision file the draft names grants it for every effort of the vision.
+  draft(repo, 'csv-vision', ['works'], 'vision: v-stack\n');
+  r = aep(repo, 'open', 'csv-vision', '--on', '1-csv-export', '--number', '30');
+  ok(r.code === 1 && /vision file v-stack\.md/.test(r.out.stop ?? ''), 'a vision effort without the grant refuses, naming its vision file', r.out);
+  write(repo, '.aep/visions/v-stack.md', '---\nuse-when: "testing"\nstatus: active\nallow: [stack]\n---\n\n# Vision\n');
+  r = aep(repo, 'open', 'csv-vision', '--on', '1-csv-export', '--number', '30');
+  ok(r.code === 0 && r.out.base === '1-csv-export', 'allow: [stack] in the vision file grants stacking', r.out);
+  fs.rmSync(path.join(repo, '.aep', 'visions', 'v-stack.md'));
 
   // --number, --goal, numbering past existing efforts.
   draft(repo, 'numbered');
@@ -1027,12 +1042,15 @@ section('resume', () => {
   git(below, 'commit', '-q', '-m', 'work in 1');
   draft(below, 'stacked');
   r = aep(below, 'open', 'stacked');
+  ok(r.code === 1 && /stack: true/.test(r.out.stop ?? '') && /allow: \[stack\]/.test(r.out.stop ?? ''), 'stack: true alone, on an effort\'s branch, refuses without the grant', r.out);
+  draft(below, 'stacked', ['it works'], 'allow: [stack]\n');
+  r = aep(below, 'open', 'stacked');
   ok(r.code === 0 && r.out.base === '1-first' && fs.existsSync(path.join(r.out.surface, 'below.txt')), 'with stack: true, open branches from the current branch', r.out);
   ok(/builds-on:\s*\[1-first\]/.test(read(path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md'))), 'the stacked spec records the effort it stacks on');
   draft(repo, 'from-main');
   r = aep(repo, 'open', 'from-main');
   ok(r.code === 0 && r.out.base === 'main', 'with stack: true, open from the default branch still starts from it', r.out);
-  draft(below, 'named-on');
+  draft(below, 'named-on', ['it works'], 'allow: [stack]\n');
   r = aep(below, 'open', 'named-on', '--on', '2-further');
   ok(r.code === 0 && r.out.base === '2-further', '--on still decides over stack: true', r.out);
 });
@@ -1236,7 +1254,7 @@ section('merged', () => {
     write(side.out.surface, 'side.txt', 'side\n');
     git(side.out.surface, 'add', '-A');
     git(side.out.surface, 'commit', '-q', '-m', 'work');
-    draft(far, 'next', ['works'], `builds-on: [${dep.out.effort}]\n`);
+    draft(far, 'next', ['works'], `builds-on: [${dep.out.effort}]\nallow: [stack]\n`);
     const next = farAep(far, 'open', 'next', '--on', side.out.effort);
     ok(next.code === 0 && next.out.base === side.out.effort, '--on stacks where the other effort it builds on merged on the remote, its local branch left over', next.out);
     ok(next.code === 0 && next.out.builds_on.some((need) => need.effort === dep.out.effort && need.state === 'merged'), 'and reports that effort merged', next.out);
