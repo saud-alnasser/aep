@@ -870,16 +870,19 @@ const PROBE_RUNNER = [
   'const [file, args, shell, ms] = JSON.parse(process.argv[1]);',
   "let stdout = ''; let stderr = '';",
   "const child = spawn(file, args, { shell, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });",
-  "child.stdout.on('data', (d) => { stdout += d; }); child.stderr.on('data', (d) => { stderr += d; });",
+  // Only the first lines matter, so a CLI that prints a great deal is cut short.
+  "const keep = (text, d) => (text.length < 65536 ? text + d : text);",
+  "child.stdout.on('data', (d) => { stdout = keep(stdout, d); }); child.stderr.on('data', (d) => { stderr = keep(stderr, d); });",
   'const done = (answer) => { process.stdout.write(JSON.stringify({ stdout, stderr, ...answer })); process.exit(0); };',
   'const kill = () => { if (process.platform === \'win32\') spawnSync(\'taskkill\', [\'/T\', \'/F\', \'/PID\', String(child.pid)], { windowsHide: true, stdio: \'ignore\' }); else { try { process.kill(-child.pid, \'SIGKILL\'); } catch {} } };',
   "const timer = setTimeout(() => { kill(); done({ timedOut: true }); }, ms);",
   "child.on('error', (error) => { clearTimeout(timer); done({ error: error.code ?? String(error) }); });",
-  "child.on('close', (status) => { clearTimeout(timer); done({ status }); });",
+  // The exit is the answer: a child the CLI left holding its output only gets a moment to flush.
+  "child.on('exit', (status) => { clearTimeout(timer); let settled = false; const end = () => { if (!settled) { settled = true; done({ status }); } }; child.on('close', end); setTimeout(end, 1000); });",
 ].join('\n');
 
 function probeTree([file, args, shell], { cwd, env, ms }) {
-  const run = spawnSync(process.execPath, ['-e', PROBE_RUNNER, JSON.stringify([file, args, shell, ms])], { cwd, env, encoding: 'utf8', timeout: ms + 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const run = spawnSync(process.execPath, ['-e', PROBE_RUNNER, JSON.stringify([file, args, shell, ms])], { cwd, env, encoding: 'utf8', timeout: ms + 15000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let answer = null;
   try {
     answer = JSON.parse(run.stdout);
@@ -1021,7 +1024,7 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   const ok = (entry) => usable(entry) && floorAllows(roster, entry, topOf(entry)) && topOf(entry) >= least
     && (!entry.roles.length || entry.roles.includes(role) || entry.default);
   // The stand-in runs at the asked tier where it fills it, else the lowest it fills above, else its highest.
-  const tierFor = (entry) => entry.tiers.find((item) => tierRank(item) >= asked) ?? entry.tiers[entry.tiers.length - 1];
+  const tierFor = (entry) => entry.tiers.find((item) => tierRank(item) >= asked && floorAllows(roster, entry, tierRank(item))) ?? entry.tiers[entry.tiers.length - 1];
   let stand = null;
   let via = null;
   // The model's own fallback: in order, each one's own after it, never in a loop.
@@ -1057,21 +1060,33 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
     const pick = shapePick(role, { entry: stand, tier: tierFor(stand), how: 'fallback', gap: null, notes: [] }, trigger);
     pick.unreachable = preferred.entry.id;
     pick.fell_back = { from: preferred.entry.id, to: stand.id, why: why(preferred.entry), via };
+    if (avoid && stand.id === avoid.id) pick.notes.push(`no second model can run for ${role}: the same model runs this round too`);
     return pick;
   }
   const live = roster.entries.filter(usable);
+  // The runtime's own model, said and logged, where no model in the roster may stand in.
+  const own = (said) => ({
+    role, tier, model: null, notes: [], trigger, unreachable: preferred.entry.id,
+    fallback: `${said}: the runtime's own model runs`,
+    fell_back: { from: preferred.entry.id, to: null, why: why(preferred.entry), via: 'the runtime\'s own model' },
+  });
   if (!live.length) {
     if (down.size) {
-      // Every model was set aside by a failed launch: relaunching one would
-      // fail the same way, so the runtime's own model runs.
-      return { role, tier, model: null, fallback: `every model in the roster failed its launch (${[...down].join(', ')}): the runtime's own model runs`, notes: [], trigger, unreachable: preferred.entry.id };
+      // Nothing can run, and relaunching a failed model would fail the same way.
+      const failedIds = roster.entries.filter((entry) => down.has(entry.id)).map((entry) => entry.id);
+      const away = roster.entries.filter((entry) => !down.has(entry.id)).map((entry) => entry.id);
+      return own(`no model in the roster can run (launch failed: ${failedIds.join(', ') || 'none'}${away.length ? `; not reachable: ${away.join(', ')}` : ''})`);
     }
     const pick = shapePick(role, preferred, trigger);
     pick.notes.push(`no model in the roster is reachable from here (${reach?.from ?? 'launch failures'}), so reachability is set aside`);
     return pick;
   }
-  // No fallback and no default that can run: the nearest that serves, across or up.
-  const nearest = routeAmong(roster, live, { role, tier, trigger, avoid, filtered: true });
+  // No fallback and no default that can run: the nearest that serves, across
+  // or up, never a model the roster keeps for other roles, unless its gate fires.
+  const takes = (entry) => !entry.roles.length || entry.roles.includes(role) || entry.default || (entry.rare && trigger && triggerFires(entry, trigger));
+  const serving = live.filter(takes);
+  if (!serving.length) return own(`${preferred.entry.id} ${whyClause(preferred.entry)}, and every model that can run is kept for other roles (${live.map((entry) => entry.id).join(', ')})`);
+  const nearest = routeAmong(roster, serving, { role, tier, trigger, avoid, filtered: true });
   const pick = shapePick(role, nearest, trigger);
   pick.unreachable = preferred.entry.id;
   if (pick.model) {
@@ -1194,7 +1209,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
       notes.push(`${role} runs on ${pick.entry.id} at ${pick.tier}, as the roster names it`);
     } else {
       const keptFor = entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[asked]) && allowed(entry, asked) && entry.roles.length && !serves(entry));
-      if (keptFor.length && !there.length) {
+      if (keptFor.length && !there.length && tierRank(pick.tier) === asked + 1 && !pick.entry.rare) {
         // The roster fills the tier but keeps it for other roles: a stronger
         // model runs by the human's own choice, which is no gap.
         notes.push(`${MODEL_TIERS[asked]} is kept for ${[...new Set(keptFor.flatMap((entry) => entry.roles))].join(', ')} in the roster: ${role} runs on ${pick.entry.id} at ${pick.tier}`);
@@ -1592,6 +1607,7 @@ export function parseFrontmatterBlock(block) {
   let topMap = null;
   let topIndent = null;
   let topSub = null;
+  let topSubIndent = null;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   // A key inside a block map may start with a digit, as a level's role `3d`.
   const SUB_PAIR = /^\s+([A-Za-z0-9][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
@@ -1639,8 +1655,13 @@ export function parseFrontmatterBlock(block) {
       const indent = line.length - line.trimStart().length;
       topIndent ??= indent;
       if (indent > topIndent) {
-        if (topSub) topSub[inTop[1]] = scalar(inTop[2]);
-        else errors.push(`line ${i + 1}: ${JSON.stringify(line.trim())} is indented under a key that already has a value, or deeper than this subset reads`);
+        topSubIndent ??= indent;
+        if (topSub && indent === topSubIndent) {
+          const blank = stripComment(inTop[2] ?? '').trim() === '';
+          const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
+          if (blank && next.length - next.trimStart().length > indent) errors.push(`line ${i + 1}: ${JSON.stringify(line.trim())} opens a map deeper than this subset reads`);
+          topSub[inTop[1]] = scalar(inTop[2]);
+        } else errors.push(`line ${i + 1}: ${JSON.stringify(line.trim())} is indented under a key that already has a value, or deeper than this subset reads`);
         continue;
       }
       if (indent < topIndent) {
@@ -1651,6 +1672,7 @@ export function parseFrontmatterBlock(block) {
       const next = lines.slice(i + 1).find((ahead) => ahead.trim() !== '' && !ahead.trimStart().startsWith('#')) ?? '';
       const deeper = empty && SUB_PAIR.test(next) && next.length - next.trimStart().length > indent;
       topSub = deeper ? (topMap[inTop[1]] = {}) : null;
+      topSubIndent = null;
       if (!deeper) topMap[inTop[1]] = scalar(inTop[2]);
       continue;
     }
@@ -1801,7 +1823,7 @@ const LOCAL_DATA = [
   /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
   /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
   /(^|[\s(,;])(?:effort|level)-cap\b[^,;]*/gi,
-  /(^|[\s(,;])cap:\s*\{[^}]*\}[^,;]*/gi,
+  /(^|[\s(,;])cap:\s*\{[^}]*\}\s*,?\s*from the profile\b/gi,
   /(^|[\s(,;])(?:level floor|cap) [a-z]+, from the profile\b/gi,
 ];
 

@@ -1,10 +1,10 @@
 ---
 status: accepted
-stage: review 2
+stage: land
 effort: high
 merge: auto
 bypass: allowed
-review: round 1, 5 Important and 8 Nit; 5 Important and 6 Nit fixed, 2 Nit declined
+review: 2 rounds; round 1, 5 Important and 8 Nit, 11 fixed, 2 declined; round 2, 3 Important and 6 Nit, all fixed
 allow: []
 ---
 
@@ -74,7 +74,7 @@ now; its rules are under `# Decisions`.
   role's level. The route says so and logs it: verify effort section passed (fallback chain, gate-matched peer, default, at the role level; --failed; route logs it).
 - [x] Docs, templates and the upgrade's roster proposal show four tiers, the
   new shape, and the human's roster as the worked example: verify payload and effort sections passed (docs, templates, upgrade proposal, worked example parsed and equal to the fixture).
-- [x] Version 5.4.2 with a changelog entry; verify and `aep check` pass: node src/scripts/verify.mjs passed (2144 tests, 0 failed); aep check passed (69 artifacts, 0 warnings).
+- [x] Version 5.4.2 with a changelog entry; verify and `aep check` pass: node src/scripts/verify.mjs passed (2152 tests, 0 failed); aep check passed (69 artifacts, 0 warnings).
 
 # Out of scope
 
@@ -138,6 +138,17 @@ now; its rules are under `# Decisions`.
   nothing serves at the minimum, which is what the human must fix; and
   probing in `aep status`, which must never start a model. The routing page
   now says status shows a sign-in only.
+- **Review round 2 (adversarial).** Fixed: the last stand-in step never
+  runs a model kept for other roles unless its gate fires, else the runtime's
+  own model runs, said and logged; the kept-tier note holds only one tier up
+  on an ungated model, else it is a gap; nesting deeper than one level under
+  `default:` is an error; the probe answers at the CLI's exit, keeps only the
+  first 64 KiB of output and has room for more; the no-model-can-run message
+  names what failed and what is unreachable; a stand-in honours a model-id
+  floor at the tier it runs; a stand-in that is the avoided model says so;
+  only the profile's cap is stripped from a fold; the models page names
+  strong for review, judging and the vision. A child a CLI leaves behind
+  after exiting is its own, and the probe no longer waits on it.
 
 # Needs you
 

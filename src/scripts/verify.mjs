@@ -2906,7 +2906,20 @@ section('effort', async () => {
   ok(keptBalanced.model.id === 'claude-opus-5-5' && keptBalanced.tier === 'strong' && !keptBalanced.fallback && keptBalanced.notes.some((note) => /balanced is kept for scout, mechanical in the roster: builder runs on claude-opus-5-5 at strong/.test(note)), 'a balanced tier the roster keeps for scouts sends a balanced builder to strong with a note, not a gap', keptBalanced);
   // Every model's launch failed: the runtime's own runs, not a model that just failed.
   const allDown = N({ role: 'builder', tier: 'strong', failed: now.entries.map((entry) => entry.id) });
-  ok(allDown.model === null && /every model in the roster failed its launch/.test(allDown.fallback), 'with every launch failed, the runtime\'s own model runs', allDown);
+  ok(allDown.model === null && /no model in the roster can run \(launch failed: /.test(allDown.fallback), 'with every launch failed, the runtime\'s own model runs', allDown);
+  // A builder pushed past a kept tier onto a gated model is a gap, never only a note.
+  profile('---\nmodels:\n  - id: s\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n    roles: [scout, mechanical]\n  - id: o\n    provider: anthropic\n    tier: strong\n    roles: [vision, reviewer]\n  - id: f\n    provider: anthropic\n    tier: frontier\n    only-when: [strong failed twice]\n---\n');
+  const pushedUp = contract.routeModel(contract.modelRoster({ home }), { role: 'builder', tier: 'strong' });
+  profile(ROSTER_542);
+  ok(pushedUp.model?.id === 'f' && Boolean(pushedUp.fallback), 'a builder sent past a kept tier to a gated model is reported as a gap', pushedUp);
+  // Only another provider can run: a model kept for 3d and art never scouts or builds.
+  const onlyOpenai = { from: 'test', reachable: (provider) => provider === 'openai', signal: () => 'test' };
+  const openaiScout = N({ role: 'scout', tier: 'fast', reach: onlyOpenai });
+  ok(openaiScout.model === null && /kept for other roles/.test(openaiScout.fallback) && openaiScout.fell_back?.via === 'the runtime\'s own model', 'a model kept for other roles never stands in: the runtime\'s own runs, said and logged', openaiScout);
+  const openai3d = N({ role: 'reviewer', tier: 'strong', when: 'adversarial review of 3d or art work', reach: onlyOpenai });
+  eq(openai3d.model?.id, 'gpt-6-3-astra', 'a gated model whose gate fires still stands in for the role the gate names', openai3d);
+  const typoFailed = N({ role: 'builder', tier: 'strong', failed: ['typo-model', 'claude-opus-5-5'], reach: { from: 'test', reachable: () => false, signal: () => 'test' } });
+  ok(typoFailed.model === null && /launch failed: claude-opus-5-5; not reachable: /.test(typoFailed.fallback) && !/typo-model/.test(typoFailed.fallback) && typoFailed.fell_back, 'with nothing able to run, the route names what failed and what is unreachable, and logs it', typoFailed);
   // A stand-in never runs below the role's minimum, nor for a role its roles: leave out.
   profile('---\ndefault:\n  model: { id: mid, level: medium }\nmodels:\n  - id: mid\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n  - id: big\n    provider: anthropic\n    tier: frontier\n    fills: [strong, frontier]\n    fallback: narrow\n  - id: narrow\n    provider: anthropic\n    tier: strong\n    roles: [art]\n---\n');
   const weakDefault = contract.modelRoster({ home });
@@ -2966,6 +2979,10 @@ section('effort', async () => {
   eq([nestedDefault.errors, nestedDefault.fields.default], [[], { model: { id: 'a', level: 'high' }, floor: { tier: 'strong', level: 'high' }, cap: { level: 'medium' } }], 'the default: block reads in block form too, one level deep');
   const badNest = contract.parseFrontmatterBlock('default:\n  floor: strong\n    level: high\n');
   ok(badNest.errors.length === 1 && /indented under a key that already has a value/.test(badNest.errors[0]), 'a line nested under a key with a value is a parse error, never guessed at', badNest);
+  for (const deep of ['default:\n  floor:\n    tier:\n      deep: strong\n    level: high\n', 'default:\n  floor:\n    tier:\n      name: balanced\n']) {
+    ok(contract.parseFrontmatterBlock(deep).errors.length > 0, 'nesting deeper than one level under default: is a parse error, never flattened', contract.parseFrontmatterBlock(deep));
+  }
+  eq(contract.stripLocal('the vision sets cap: { level: medium } for this milestone').text, 'the vision sets cap: { level: medium } for this milestone', 'a committed cap stays in a fold; only the profile\'s is taken out');
   profile('---\ncap: { level: low }\n---\n');
   eq(contract.effortCap({ home }).level, 'low', 'a top-level cap: in the profile reads, as a vision writes it');
   eq(contract.stripLocal('high; cap: { level: medium } from the profile; level floor medium, from the profile').taken.length, 2, 'a fold never carries the profile\'s cap or level floor in the new spelling');
@@ -3003,6 +3020,16 @@ section('effort', async () => {
   }
   if (alive) process.kill(sleeper);
   ok(!hung.ok && hung.signal === 'gemini did not answer within 3s' && !alive, 'a probe that times out kills the CLI and what it started', { hung, alive });
+  // A CLI that answers and exits, leaving a child holding its output, still answers.
+  fs.rmSync(path.join(fakeBin, 'pid'), { force: true });
+  if (process.platform === 'win32') write(fakeBin, 'gemini.cmd', '@echo off\r\nstart "" /b node "%~dp0sleep.js"\r\necho ok\r\nexit /b 0\r\n');
+  else write(fakeBin, 'gemini', '#!/bin/sh\nnode "$(dirname "$0")/sleep.js" &\necho ok\nexit 0\n');
+  const lingering = contract.probeProvider('google', { env: { ...probeEnv, AEP_PROBE_TIMEOUT_MS: '8000' } });
+  for (let wait = 0; wait < 50 && !fs.existsSync(path.join(fakeBin, 'pid')); wait += 1) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  try {
+    process.kill(Number(fs.readFileSync(path.join(fakeBin, 'pid'), 'utf8')));
+  } catch {}
+  ok(lingering.ok && lingering.signal === 'gemini started a model', 'a CLI that exits 0 is answered at its exit, whatever it left running', lingering);
   profile('# Profile\n');
 
   // status says it, shows each effort's level, and holds one above its cap.

@@ -47,8 +47,8 @@ than a stronger model would have, so cost comes second, always:
 - `fast` is only for work plainly within its reach: read-only scouting, and
   `mechanical` edits whose result a check verifies; `aep check` refuses
   `model: fast` in any spec or rule. A builder runs `balanced` only where its
-  spec asks, for work a check verifies end to end. Whatever designs, debugs,
-  reviews or judges runs on `strong` or above. When in doubt, go stronger.
+  spec asks, for work a check verifies end to end. Whatever reviews or judges,
+  and the vision, runs on `strong` or above. When in doubt, go stronger.
 - Escalate, never accept. When a fast model's work fails a check, a review
   finding traces to it, or it hedges or gives up, the work is redone, not
   patched, one tier up: `aep route <effort> --role <role> --escalate "<why>"`,

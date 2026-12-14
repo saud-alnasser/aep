@@ -48,7 +48,8 @@ order, never below the floor or the role's minimum:
    the ask;
 3. `default.model`;
 4. with none of those able to run, the nearest model that serves, up or
-   across, a level higher where it goes across.
+   across, a level higher where it goes across; never one kept for other
+   roles unless its gate fires. With none, the runtime's own model runs.
 
 The first three run at the role's level. The route says which and why
 (`fell back from gpt-6-3-astra (not reachable (…)) to its fallback,
