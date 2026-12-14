@@ -49,13 +49,13 @@ Simplified Technical English (ASD-STE100), without its word list:
 - active voice, with the actor named: *the check failed*, *I merged it*;
 - the plain word first (*before*, not *prior to*; *start*, not *commence*), and
   the same word for the same thing every time;
-- a technical name (a command, a file, a term the repository defines) kept
-  exactly.
+- an exact name (a file, a command, a setting, a term to notice) kept exactly
+  and marked in backticks: `product.md`, `aep board`, `effort: high`.
 
 Format a report as Markdown, so it scans beside its visual: a short heading
 for each part, the key words in bold, a bullet list for items, a table for a
-comparison, and a fenced code block for a command, path or code to copy. Put
-what most needs the human's eye in a callout (`> [!NOTE]`, `> [!WARNING]`,
+comparison, and a fenced code block for a command, path or code to copy. Call
+out what most needs the human's eye (`> [!NOTE]`, `> [!WARNING]`,
 `> [!IMPORTANT]`), and fold long or sensitive detail into
 `<details><summary>`; where a runtime renders neither, use plain bold. A
 secret is never shown, folded or not: name it (*the Gemini key in the

@@ -414,11 +414,11 @@ written back into a document's vision.
 Text the human reads mid-task (reports, questions, pull request and issue
 bodies, commit messages) takes the core of ASD-STE100 without its word list:
 one topic per sentence, active voice with the actor named, the plain word
-first, one word per meaning, short and straight to the point. Structure is
-drawn: a fenced sketch, a table, or a rendered page for anything larger. A
-report of status, a plan, a comparison or a catch-up leads with one small
-visual shown in the chat itself where the runtime can (T3 Code's
-`html_render`), with text beside it that says the key points in words (a
+first, one word per meaning, exact names in backticks, short and straight to
+the point. Structure is drawn: a fenced sketch, a table, or a rendered page
+for anything larger. A report of status, a plan, a comparison or a catch-up
+leads with one small visual shown in the chat itself where the runtime can
+(T3 Code's `html_render`), with text beside it that says the key points in words (a
 visual never replaces the text), never a separate site or link; plain
 text elsewhere. A report is formatted as Markdown (short headings, bold key
 words, bullet lists, a table for a comparison, a fenced code block for a

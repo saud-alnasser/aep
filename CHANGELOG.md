@@ -87,7 +87,7 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   or a link, and its key points are always said in words beside it; plain text
   elsewhere. The text is Markdown: short headings, bold key words, bullet
   lists, a table for a comparison, a fenced code block for a command, path or
-  code, a callout for what most needs the human,
+  code, an exact name in backticks, a callout for what most needs the human,
   and long or sensitive detail folded. A secret is named, never shown.
 - **Ways of working, in the pages where they apply**: a catch-up when the
   human returns (after pstack's `ketchup`); the `verify` page's explain the
