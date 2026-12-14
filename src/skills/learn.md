@@ -24,7 +24,8 @@ next agent will find it without searching.
 | what an effort found out, as evidence | the effort's `evidence/` | that effort's reviewers |
 
 `~/.aep/` means `$AEP_HOME` when it is set; `[[skills/learn/home]]` says what
-it holds and which setting wins. Never write to a runtime's own memory (its
+it holds and which setting wins; `[[skills/learn/models]]` how the profile's
+model roster masks the repository's tiers and roles. Never write to a runtime's own memory (its
 memory files or tool, a global instructions file): no other agent or runtime
 sees it.
 

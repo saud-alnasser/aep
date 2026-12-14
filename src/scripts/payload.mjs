@@ -86,15 +86,16 @@ export const NOTICES = [
   {
     since: '5.4.0',
     check:
-      'Each effort now runs at a reasoning effort its spec names (effort: low, medium or high), ' +
+      'Each effort now runs at a reasoning effort its spec names (effort: low to max), ' +
       'which the agent maps to its own tool, and nothing runs above a cap: high unless ' +
       'effort-cap: in the frontmatter of ~/.aep/profile.md says otherwise, and lower where a ' +
       'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
       'may grant its own product calls with product: vision. New: /aep:reframe, run once for a ' +
       'new vision; aep board, the progress page; an optional .aep/product.md above the ' +
       'visions, which the agent drafts for you to confirm; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through. ' +
-      'Specs and roles name a model tier, model: fast or strong, never a model; model-strong: and model-fast: in the profile map each tier ' +
-      'to a model per provider. An optional .aep/rules/agents.md can lower the cap and set the default tier for this repository. ' +
+      'Shared files name a tier (fast, strong or frontier) and a role, never a model; your profile masks them onto your models with a models: roster ' +
+      'and floor:, which the agent proposes for you to confirm (skills/learn/models); aep route picks each agent\'s model. Two review rounds are a budget ' +
+      'that only a spec change resets. An optional .aep/rules/agents.md can lower the cap and set the default tier for this repository. ' +
       'The session hook now says what to offer in every repository and where knowledge is written, so a global instructions file ' +
       'no longer needs AEP rules: the parts this upgrade names can be deleted. skills/learn/home says what ~/.aep/ holds.',
   },

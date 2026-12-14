@@ -17,8 +17,9 @@ from the code under review.
 
 ## 2. Run the reviewer
 
-Start one `[[agents/reviewer]]`, at high reasoning effort lowered to the cap
-(`[[skills/effort/levels]]`), with a short brief: the surface path, the diff
+Start one `[[agents/reviewer]]`, at high reasoning effort lowered to the cap,
+on a model at least as strong as the builder's (`aep route <effort> --role
+reviewer`, `[[skills/learn/models]]`), with a short brief: the surface path, the diff
 command (`git diff <merge-base>...HEAD` plus `git status`), the spec path, and
 the repository's review rule (`rules/review.md`) if it exists. It reads the rest
 itself. Without sub-agents, do the reviewer's pass yourself in a fresh frame:
@@ -64,7 +65,16 @@ Fix Nits that are cheap and clearly better; leave the rest.
 Once the first round's fixes are in, review again: a fresh reviewer, at high
 again, over the new range, told what changed and why. A fix can break what the
 first reviewer passed, and the second round is where that shows. Skip it only
-when the first round changed nothing. Two rounds is the most a change needs.
+when the first round changed nothing. Run it on another model, and another
+provider, where the roster has one (`--avoid <first round's model>`): other
+blind spots.
+
+Two rounds is a budget, so an effort cannot loop on review forever: fixes
+from findings and every other change spend it, never renew it. Only a change
+to the spec itself mid-effort, a redesign or a new outcome or check, buys a
+fresh pair, since it is a different change to judge: raise the spec's
+`build:` by one, and say under `# Decisions` what in the spec changed. The
+stage then reads `review 1/2 (build 2)`.
 
 The second round is adversarial: brief the reviewer with the first round's
 findings, what you fixed, and what you declined and why, and ask it to break

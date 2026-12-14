@@ -404,7 +404,7 @@ function checksBar(checks) {
 function stageBar(effort) {
   if (!effort?.stage) return '';
   const at = effort.stage_index ?? STAGES.indexOf(effort.stage);
-  const label = `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`;
+  const label = effort.stage_label ?? `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`;
   const segments = STAGES.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? 'now' : 'todo'}" title="${stage}"></span>`).join('');
   const measure = effort.measure ? `<span class="measure">${escape(effort.measure)}</span>` : '';
   return `<span class="stage"><span class="stages" role="img" aria-label="stage ${at + 1} of ${STAGES.length}: ${escape(label)}">${segments}</span><b>${escape(label)}</b>${measure}</span>`;

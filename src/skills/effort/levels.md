@@ -10,10 +10,13 @@ docs. So every agent runs at the level and tier its work needs.
 
 ## What a spec names
 
-A spec carries `effort: low`, `medium` or `high` in its frontmatter, and may
-carry `model: fast` or `strong`: AEP's own scales, never a tool's setting or a
-model's name. Whoever drafts the spec fills them from this table; the human
-may overrule it.
+A spec carries `effort:` in its frontmatter, `low`, `medium` or `high` (and
+`xhigh` or `max` only where a raised cap allows), and may carry `model:`,
+`fast`, `strong` or `frontier`, and `role:`, the kind of work, where it is a
+specialist's (`3d`, `ui`). These are general terms, never a tool's setting or
+a model's name: `[[skills/learn/models]]` says why, and how each person's
+profile maps them. Whoever drafts the spec fills them from this table; the
+human may overrule it.
 
 | The work | Level | Tier |
 | --- | --- | --- |
@@ -21,38 +24,23 @@ may overrule it.
 | tooling, CI, docs, polish, follow-ups, small fixes | medium | strong |
 | mechanical: a rename, a version bump, regenerating what a script writes | low | fast |
 
-A spec without `model:` runs the project's default tier, else strong. An open
-spec without `effort:` gets one from the table when next worked.
+A spec without `model:` runs the project's default tier, else strong. Ask for
+frontier only where strong has failed twice on the same problem, and say so.
+An open spec without `effort:` gets one from the table when next worked.
 
 ## Who runs at what
 
-| Agent | Level | Tier |
-| --- | --- | --- |
-| the effort's own session or thread | its spec's level | its spec's tier |
-| a builder | its effort's level | its effort's tier |
-| a reviewer | high | strong, always |
-| a scout | medium | fast |
-| the vision thread | medium | strong |
+Each role is a blueprint with a default tier and level
+(`[[skills/learn/models]]`): a builder at its effort's, a reviewer at high on
+strong and never below the builder it reviews, a scout at medium on fast, the
+vision thread at medium on strong. Fast never reviews and never designs: a
+fast effort that turns up design work switches to strong for it.
 
-Fast never reviews and never designs: a fast effort that turns up design work
-switches to strong for it. Each level is lowered to the cap where the cap is
-lower, an effort's own too: `aep open` starts a spec above the cap at the cap,
-and `aep status` shows the ask to raise it.
-
-Within these, pick each agent's tier and level for its job, and log every
-dispatch as one line in the effort's `.aep/scratch/<effort>/agents.md`: the
-role, the tier, the provider and model, and the level. The log stays on this
-machine; never in a pull request.
-
-## The tier map
-
-The human's profile maps each tier to a model per provider
-(`[[skills/learn/home]]`); Claude's strong is `opus` and its fast `sonnet`
-without one. Run on your own provider. A spec or the project may name another,
-as `model: openai/strong`: launch it through the runtime's cross-provider
-launch (`[[skills/effort/runtimes]]`), or where there is none, run your own
-provider's model for that tier and say so in the report. Never swap silently,
-and never stop for it.
+Launch every agent the same way: its role's blueprint, then the caps, then the
+profile's mask (`aep route`, which picks the model and logs it), then the
+runtime (`[[skills/effort/runtimes]]`). Each level is lowered to the cap where
+the cap is lower, an effort's own too: `aep open` starts a spec above the cap
+at the cap, and `aep status` shows the ask to raise it.
 
 ## The cap
 

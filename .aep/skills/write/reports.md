@@ -20,9 +20,11 @@ decoration; add no others.
 | Plan or proposal | `## 🧭 Plan · <name>` | the goal; the steps or slices; costs and risks; the decision asked |
 | Explainer | `## 📖 <topic>` | the short answer first; the visual; the detail, folded |
 
-`HH:MM` is the local time of the beat. Write each with the Markdown of
+`HH:MM` is the local time of the beat. Every kind ends with its `New word:`
+lines, after its last section, where the work turned on a new term. Write each with the Markdown of
 `[[skills/write]]`: headings, bold key words, lists, tables, callouts, folds,
 fenced code and exact names in backticks. Lead with a visual where the runtime
-renders one in the chat (`[[skills/write/visuals]]`), and keep it short. A
+renders one in the chat (`[[skills/write/visuals]]`), else a Markdown table or
+the text strip, and keep it short. A
 report that fits no pattern borrows the nearest one's habits: the answer
 first, what needs the human in a callout, long detail folded.

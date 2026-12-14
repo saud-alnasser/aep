@@ -13,7 +13,8 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 
 ### Added
 
-- **`effort:` in every spec**, on AEP's own scale: `low`, `medium` or `high`.
+- **`effort:` in every spec**, on AEP's own scale: `low`, `medium`, `high`,
+  `xhigh` or `max`.
   The effort skill's new `levels` page holds the default table (high for
   designing or building a system, tuning a model, migrating data, or a bug
   whose cause is unknown; medium for tooling, CI, docs, polish and
@@ -113,23 +114,34 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing
   more, under `# Proposed`, shown in a demo; and each costly step runs once.
-- **Model tiers.** A spec and a role name a tier, never a model: `model: fast`
-  or `strong`, optionally after a provider (`openai/strong`), beside
-  `effort:`. A reviewer is always strong, a scout fast, and fast never reviews
-  or designs. `model-strong:` and `model-fast:` in the profile's frontmatter
-  map each tier to a model per provider; without them Claude's strong is
-  `opus` and its fast `sonnet`. A tier on another provider launches through
-  the runtime's cross-provider launch, or runs on the agent's own provider and
-  says so. Each pick is logged in the effort's `.aep/scratch/<effort>/agents.md`,
-  never in a pull request. `aep check` rejects a spec naming a model.
+- **Tiers, roles and the model roster.** Shared files speak only in general
+  terms: a level, a tier (`fast`, `strong` or `frontier`) and a role (builder,
+  reviewer, scout, vision, and specialists such as `3d`, `ui`, `systems` and
+  `writing`). A role is a blueprint with a default tier and level; a reviewer
+  is never weaker than the builder it reviews. Each person's profile masks
+  those terms onto their own models with a `models:` roster (the tiers and
+  roles each serves, what it is good for, `use: rare`) and a `floor:`. The
+  learn skill's new `models` page documents the vocabulary and the masking.
+  `aep check` rejects a spec naming anything but a tier or role, and warns
+  when a shared file names a model from the roster.
+- **`aep route`** picks one agent's model, tier and level: the role's
+  blueprint, then the caps and floor, then the roster, then the runtime. A
+  tier the roster lacks takes the nearest stronger model and says so; `aep
+  status` and the session hook show the mapping and list each gap as waiting
+  on you. `--avoid` puts the second review round on another model or provider;
+  `--log` appends the pick to the effort's scratch log, never a pull request.
+- **The roster is proposed, never written silently.** Install and
+  `/aep:manage` detect the runtimes and models on this machine, propose a
+  roster, floor and cap, and write them once you confirm.
+- **`merge: ask`** is accepted, and means the same as `human`.
 - **A project's own agent settings**, in an optional committed
   `.aep/rules/agents.md`: `effort-cap:`, which only lowers the cap, and
   `model:`, its specs' default tier. Only the profile raises the cap.
 - **The AEP home in one place**: the learn skill's new `home` page says what
-  `~/.aep/` holds (the profile's preferences, its cap and tier map, the
+  `~/.aep/` holds (the profile's preferences, its cap, floor and roster, the
   references), that `AEP_HOME` moves it, and which setting wins. `aep status`
   prints where the home is and every override in force; `--json` carries
-  `home` and `models`.
+  `home`, `project` and `models`.
 - **One page for each runtime's controls**: the effort skill's new `runtimes`
   page sets a level and a model, shows a visual, arms a timer and waits on
   checks in each tool, with a fallback for each where a runtime lacks it (a
@@ -162,9 +174,12 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   records the outcome of its review rounds for the fold. The fold carries only
   what the repository holds: no local paths, thread ids or profile settings,
   which the writer replaces with `<local>`.
-- **Review keeps two rounds.** A second fresh reviewer reviews the first
-  round's fixes whenever there were any, not only after a non-trivial one, and
-  tries to break them.
+- **Review keeps two rounds, as a budget.** A second fresh reviewer reviews the
+  first round's fixes whenever there were any, on another model or provider
+  where the roster has one, and tries to break them. The two rounds keep an
+  effort from looping forever, so fixes never reset them; only a change to the
+  effort's spec mid-effort resets them to a fresh pair, with `build:` bumped
+  and the cause in `# Decisions`. The stage then reads `review 1/2 (build 2)`.
 - **Costly steps run once**, where they tell most: targeted tests between
   fixes, the full suite on the final head.
 - **A vision keeps a heartbeat**: a timer, every 30 minutes or as the vision's
@@ -176,6 +191,14 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 
 ### Fixed
 
+- **The fold could not be broken or leak.** A `<details>` tag in a decision or
+  link no longer ends the fold early, and the writer now also replaces
+  `file:` URLs, `~user` paths, `/c/Users`-style and other absolute POSIX
+  paths. `aep land` that rewrote a body waits a turn before merging, so checks
+  run on the body people see, and `reconcile` finds the effort in a fold that
+  is not last.
+- **The shipped pull request template matched AEP's own.** This repository's
+  `.github/pull_request_template.md` had kept the 5.3 comment.
 - **A file saved with a byte-order mark kept its frontmatter.** Every reader
   (check, the board, the guard, the session hook) ignored the frontmatter of a
   file an editor saved as UTF-8 with a BOM, so a profile's cap, a spec's status
@@ -215,8 +238,9 @@ cap is.
   kept twice.
 - The upgrade names the parts of `~/.claude/CLAUDE.md` (or Codex's or
   opencode's global file) that AEP now carries; delete them once the plugin is
-  updated. To keep every agent on one model, set it for both tiers first, as
-  `model-fast: [claude/opus]`: without a map, fast work runs on `sonnet`.
+  updated.
+- Confirm the model roster the upgrade proposes. It is written to your
+  profile only on your yes; until then `aep status` lists it as waiting.
 - To lower the cap or set a default tier for one repository, commit
   `.aep/rules/agents.md` with `effort-cap:` or `model:` in its frontmatter.
 

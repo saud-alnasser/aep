@@ -27,8 +27,8 @@ Where only the launcher can, the launcher does: the vision, or the human.
 
 ## Model
 
-The tier (`[[skills/effort/levels]]`) becomes a model through the profile's
-tier map; pass that model.
+Pass the model `aep route` picked from the profile's roster
+(`[[skills/learn/models]]`).
 
 | Tool | Set it |
 | --- | --- |
@@ -39,14 +39,21 @@ tier map; pass that model.
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
 | none | the runtime's own model |
 
-Without a cross-provider launch, run the tier on your own provider and say so.
+Without a cross-provider launch, run the tier on your own provider and name
+the model that ran in the report.
+
+To propose a roster, ask each runtime what it offers: T3 Code's
+`orchestrator_capabilities` lists its providers and their models; Claude Code
+takes `opus`, `sonnet`, `haiku` or `fable`, or a full model id, and `/model`
+lists them; for Codex, check `codex --help` on this machine for how it lists
+its models.
 
 ### Claude Code sub-agents
 
 Claude Code's Agent tool sets a sub-agent's effort only when instructions
 explicitly ask for it, and this is that instruction: on every dispatch of an
-AEP agent, pass `effort` at its level and `model` at its tier, each from
-`[[skills/effort/levels]]`, the level lowered to the cap. A sub-agent given
+AEP agent, pass `effort` at its level, lowered to the cap
+(`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
 none runs at the effort and model of the agent that spawned it, unless its
 definition sets one; the plugin's reviewer and scout carry their levels, so a
 dispatch that forgets still lands at high and medium, and only the parameter

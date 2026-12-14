@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { isRepositoryNote, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -136,7 +136,7 @@ export function checkOutsideWrites(root) {
 export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md'];
 
 /** Tool names only one runtime has: its MCP tools, its harness's own, and their raw prefix. */
-export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool)\b/;
+export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
 
 /** Lines outside the runtime pages that name a runtime-only tool, fences and code spans included. */
 export function checkRuntimeNeutral(root) {
@@ -146,6 +146,31 @@ export function checkRuntimeNeutral(root) {
     fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8').split(/\r?\n/).forEach((content, index) => {
       const match = RUNTIME_TOOLS.exec(content);
       if (match) hits.push({ file: rel, at: index + 1, tool: match[0], line: content.trim().slice(0, 80) });
+    });
+  }
+  return hits;
+}
+
+/**
+ * Where a shared file names a model from this person's roster. The
+ * repository speaks in roles, tiers and levels so that each person's profile
+ * maps them to their own models; a model's id in a vision, spec, rule, context
+ * or the product page pins everyone to one person's choice. Read from the
+ * local profile, so a machine without a roster finds nothing.
+ */
+export function checkModelNames(root, { home } = {}) {
+  const ids = modelRoster(home ? { home } : {}).entries.map((entry) => entry.id).filter((id) => id.length >= 4);
+  if (!ids.length) return [];
+  const escaped = ids.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const pattern = new RegExp(`(?<![\\w.-])(?:${escaped.join('|')})(?![\\w-])`, 'i');
+  const hits = [];
+  const shared = ['visions', 'efforts', 'rules', 'contexts'];
+  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md')]
+    .filter((file) => file.endsWith('.md') && fs.existsSync(file));
+  for (const file of files) {
+    fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
+      const match = pattern.exec(line);
+      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your profile; shared files speak in roles, tiers and levels, which each person's profile maps to their own models`);
     });
   }
   return hits;
@@ -463,6 +488,7 @@ export function runChecks(root) {
   const drive = checkDriveLetters(root);
   const drift = checkReferences(root);
   const drivePage = checkDrive(root);
+  const modelNames = checkModelNames(root);
   const folds = checkFolds(root);
   const neutral = checkRuntimeNeutral(root);
   const failures = [
@@ -478,6 +504,7 @@ export function runChecks(root) {
     ...validation.warnings,
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
     ...drivePage,
+    ...modelNames,
   ];
   return {
     ok: failures.length === 0,

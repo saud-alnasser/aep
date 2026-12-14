@@ -26,22 +26,17 @@ To revert: <how to undo it, or why it cannot be undone.>
 
 <details><summary>AEP</summary>
 
-<!--
-effort: .aep/efforts/<effort>/
-spec: .aep/efforts/<effort>/spec.md
-status: <the status label's value>
-issue: <#n, or none>
+```aep
+fold: 1
+effort: <effort>
+vision: <vision>
+stage: <stage>
 checks: <ticked>/<total>
--->
-
-**Checks**
-
-- [x] <check>: <its evidence>
-
-**Decisions**: <the significant choices and why, from the spec>
-
-**Review**: <each round's findings by severity, and what became of them>
-
-**Grants and bypasses**: <the grant used, and any bypass with its reason>
+grants: <grants>
+bypass: <reason>
+decisions: <count>
+review: <outcome>
+links: <links>
+```
 
 </details>

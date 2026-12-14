@@ -53,7 +53,7 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
 | what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
-| the cap on reasoning effort, the models behind each tier | each agent's level and tier, within the cap |
+| the cap on reasoning effort, the model roster | each agent's level, tier and role, within the cap |
 
 Ask about the left column up front, and after that only when rule 6 stops you. Decide the right column
 yourself, and record significant choices with one line of why.

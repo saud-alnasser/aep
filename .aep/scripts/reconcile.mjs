@@ -182,6 +182,13 @@ export function parseObservation(raw) {
 export function effortOfBody(body) {
   const { fold } = parseFold(body);
   if (fold) return fold.effort === 'none' ? null : fold.effort;
+  // A layout-1 block that is no longer last (a footer appended after it) or
+  // not whole still names its effort: the last such block's effort: line.
+  const blocks1 = [...String(body ?? '').matchAll(/^```aep[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm)];
+  for (const block of blocks1.reverse()) {
+    const line = /^effort: ([A-Za-z0-9][\w.-]*)[ \t]*$/m.exec(block[1]);
+    if (line) return line[1] === 'none' ? null : line[1];
+  }
   const text = String(body ?? '')
     .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, '')
     .replace(/`[^`\n]*`/g, '');

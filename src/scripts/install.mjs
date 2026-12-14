@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, projectAgents, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -835,9 +835,18 @@ function main() {
   const cap = effortCap({ project: projectAgents(aep) });
   process.stdout.write(`\n${effortCapNotice(cap)}\n`);
   for (const problem of cap.problems) process.stdout.write(`warning: ${problem}\n`);
+  // The model roster is the person's, one per machine: until there is one, say
+  // so, and the install or manage skill proposes it for the human to confirm.
+  const roster = modelRoster();
+  if (!roster.entries.length) {
+    process.stdout.write(`\nno model roster in ${roster.profile}: propose one from the runtimes and models this person can reach (skills/learn/models), with a floor and the cap, and write it only once the human confirms it. Until then each agent runs on its runtime's own model\n`);
+  }
+  for (const problem of roster.problems) process.stdout.write(`warning: ${problem}\n`);
   // The product page is drafted by the agent for the human to confirm, never
   // written here: only a person can say what the product is.
-  if (!fs.existsSync(path.join(aep, 'product.md'))) {
+  // Asked once: at a fresh install, or the upgrade that crosses into 5.4.
+  const crossing = !update || !declared || precedes(declared, '5.4.0');
+  if (crossing && !fs.existsSync(path.join(aep, 'product.md'))) {
     process.stdout.write('\nno .aep/product.md: draft one from templates/product.template.md, from the README, the visions and any design document (its stable core in about a page, the rest linked, never copied), and write it only once the human confirms it\n');
   }
   if (!dryRun) {

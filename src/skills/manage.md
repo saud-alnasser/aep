@@ -24,7 +24,25 @@ changelog's upgrade notes for every release in between, apply what they ask of
 the repository's own files, run `aep check`, and land it. A note that asks for
 a file only the human can vouch for, such as 5.4's `.aep/product.md`, is
 drafted, shown, and written only on their yes. Where the human asked
-for it merged, its spec says `merge: auto`, the grant the guard reads. From
+for it merged, its spec says `merge: auto`, the grant the guard reads.
+
+The upgrade leaves every open effort as it is: its spec, branch and worktree
+carry on, and `aep open <effort>` re-enters it. Upgrading to 5.4 asks two more
+things of the human, and is not finished until both are settled:
+
+- **The model roster.** Where `~/.aep/profile.md` has none, propose one
+  (`[[skills/learn/models]]`): providers, models, the tiers and roles each
+  serves, the floor and the cap. Write it only once they confirm or edit it.
+- **Open issue and pull request bodies.** `aep bodies` shows, as a dry run,
+  the `AEP` fold it would add or rewrite at the end of each body AEP created,
+  and touches nothing a person or another tool wrote. Show the human the dry
+  run, then `aep bodies --apply` (or only the numbers they approve). Ask
+  separately whether they also want AEP's bodies rewritten in the new style
+  for people (`[[templates/pull-request.template]]`); rewrite only those they
+  approve, showing each before and after.
+
+AEP's own repository ships a release to every other one as its `AGENTS.md`
+says: merge, update the plugin, restart. From
 4.x, which has no `aep open`, install into the repository itself, follow
 `[[skills/manage/upgrade-4]]`, and commit the upgrade as one change.
 

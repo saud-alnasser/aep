@@ -32,7 +32,8 @@ import {
   EFFORT_LEVELS,
   EFFORT_CAPS,
   MODEL_TIERS,
-  isModelChoice,
+  isModelTier,
+  isRole,
   PRODUCT_MODES,
   heartbeatMinutes,
   parseStage,
@@ -167,18 +168,26 @@ function checkArtifact(root, file, out) {
   }
   // How hard an effort is, on AEP's scale: a spec says low, medium or high, and
   // nothing else, so a typo never reads as a level a tool might take.
-  if (isSpec && fields.effort !== undefined && !EFFORT_LEVELS.includes(fields.effort)) {
-    out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_LEVELS.join(', ')}`);
+  if (isSpec && fields.effort !== undefined && !EFFORT_CAPS.includes(fields.effort)) {
+    out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_CAPS.join(', ')}`);
   }
   // A spec names a model tier, never a model, so a profile's map can move
   // every effort to a new model at once.
-  if (isSpec && fields.model !== undefined && !isModelChoice(fields.model)) {
-    out.fail(rel, `model is "${fields.model}": a spec names a tier, ${MODEL_TIERS.join(' or ')}, optionally after a provider (openai/strong), never a model`);
+  if ((isSpec || isVision) && fields.model !== undefined && !isModelTier(fields.model)) {
+    out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; the profile maps tiers to models`);
+  }
+  if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
+    out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui)`);
+  }
+  // A spec's build: is raised only when the spec itself changes mid-effort,
+  // which buys a fresh pair of review rounds.
+  if (isSpec && fields.build !== undefined && !(Number.isInteger(Number(fields.build)) && Number(fields.build) >= 1)) {
+    out.fail(rel, `build is "${fields.build}": a whole number from 1, raised only when the spec changes mid-effort`);
   }
   // The project's agent settings: a cap that can only lower, and a default tier.
   if (rel === 'rules/agents.md') {
     if (fields['effort-cap'] !== undefined && !EFFORT_CAPS.includes(fields['effort-cap'])) out.fail(rel, `effort-cap is "${fields['effort-cap']}", one of: ${EFFORT_CAPS.join(', ')}`);
-    if (fields.model !== undefined && !isModelChoice(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(' or ')}, optionally after a provider, never a model`);
+    if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
   }
   if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
     out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);

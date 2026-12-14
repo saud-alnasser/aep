@@ -201,14 +201,23 @@ in one closed fold at the bottom of a pull request or issue body.
 | `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
 | `/aep:reframe` | the expert words for what is being built, and a rewritten description; runs once for every new vision |
 
-### Reasoning effort
+### Reasoning effort and models
 
-Each effort's spec says how hard the work is, `effort: low`, `medium` or
-`high`, and every agent runs at the level its work needs: the effort and its
-builders at the spec's level, reviewers at high, scouts and the vision thread
-at medium. Nothing runs above a cap, high unless `effort-cap:` in the
-frontmatter of `~/.aep/profile.md` says otherwise; `aep status` says where it
-is.
+Each effort's spec says how hard the work is, `effort: low` to `max`, and
+every agent runs at the level its work needs: the effort and its builders at
+the spec's level, reviewers at high, scouts and the vision thread at medium.
+Nothing runs above a cap, high unless `effort-cap:` in the frontmatter of
+`~/.aep/profile.md` says otherwise. The cap never stops work: an effort that
+needs more carries on at the cap and asks.
+
+The repository names only a tier (`fast`, `strong` or `frontier`) and a role
+(builder, reviewer, scout, or a specialist such as `ui`), never a model, so
+it reads the same to everyone. Your profile maps those onto your own models
+with a `models:` roster, which install and `/aep:manage` propose for you to
+confirm; `node .aep/scripts/aep.mjs route <effort> --role reviewer` picks one
+agent's model. A repository can lower the cap or set its default tier in
+`.aep/rules/agents.md`. `aep status` shows the cap, the mapping and any gap;
+the learn skill's `home` page says what `~/.aep/` (or `AEP_HOME`) holds.
 
 ### Seeing progress and the real app
 

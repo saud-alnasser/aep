@@ -1,5 +1,5 @@
 ---
-use-when: "reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the tier map, the references, or where they live"
+use-when: "reading or changing what AEP keeps for the human across projects: the profile, the effort cap, the model roster and floor, the references, or where they live"
 ---
 
 # The AEP home: what holds in every project
@@ -17,23 +17,15 @@ and the references at start.
 | --- | --- | --- |
 | `profile.md`, its body | standing preferences, one line each with the date, in the human's words | an agent, when the human states one (`[[skills/learn]]`) |
 | `profile.md`, `effort-cap:` | the ceiling on reasoning effort, `low` to `max`; `high` without one | the human, or an agent on their word |
-| `profile.md`, `model-strong:` and `model-fast:` | the tier map: each a list of `provider/model` | the same |
+| `profile.md`, `models:` and `floor:` | the model roster: each model this person can reach, the tiers and roles it serves, what it is good for; and the cheapest that may run | the human confirms it; an agent proposes it (`[[skills/learn/models]]`) |
 | `references/<tool>.md` | how a tool behaves anywhere, at a version | an agent (`[[skills/learn]]`) |
 | `references/machine.md` | this machine: paths, shells, environment variables | an agent |
 
-The caps and the map sit in the profile's frontmatter:
-
-```yaml
----
-effort-cap: high
-model-strong: [claude/opus, openai/gpt-5.5]
-model-fast: [claude/sonnet]
----
-```
-
-Without a map, Claude's strong is `opus` and its fast is `sonnet`; any other
-provider runs its own default. A value that is not a cap, or not
-`provider/model`, is ignored, and `aep status` names it.
+The cap, the roster and the floor sit in the profile's frontmatter; the
+roster's shape is on `[[skills/learn/models]]`. Without a roster each agent
+runs on its runtime's own model, and `aep status` asks for one. A value that
+is not a cap, a tier or a model of the roster is ignored, and `aep status`
+names it.
 
 ## Which setting wins
 
@@ -42,8 +34,8 @@ provider runs its own default. A value that is not a cap, or not
 | a preference | the project's own instructions (its `AGENTS.md`, `.aep/rules/`) over the profile, which fills what they leave open |
 | the effort cap | the profile sets it; the project's `.aep/rules/agents.md` and a vision may only lower it; the lowest wins |
 | an effort's tier | its spec's `model:`, else the project's `model:` in `.aep/rules/agents.md`, else `strong` |
-| a role's tier | fixed where `[[skills/effort/levels]]` fixes it: a reviewer is always strong |
-| the model behind a tier | the profile alone |
+| a role's tier | its blueprint (`[[skills/learn/models]]`): a reviewer is never below its builder |
+| the model behind a role and tier | the profile's roster alone; nothing shared names a model |
 
 The project's settings are a rule like any other, committed and shared:
 

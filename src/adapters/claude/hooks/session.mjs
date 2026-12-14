@@ -91,7 +91,8 @@ function boardLines(board, top) {
     const surface = effort.surface && !path.isAbsolute(effort.surface) && board.repo ? path.join(board.repo, effort.surface) : effort.surface;
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
-    if (effort.stage) parts.push(`stage ${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}${effort.measure ? ` (${effort.measure})` : ''}`);
+    if (effort.stage) parts.push(`stage ${typeof effort.stage_label === 'string' ? effort.stage_label : `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`}${effort.measure ? ` (${effort.measure})` : ''}`);
+    if (typeof effort.model === 'string') parts.push(`tier ${effort.model}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`);
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
     if (effort.effort_level) {
       const above = effort.cap && LEVELS.indexOf(effort.effort_level) > LEVELS.indexOf(effort.cap);
@@ -108,7 +109,7 @@ function boardLines(board, top) {
   return lines;
 }
 
-/** The effort cap and the tier map, said every session so neither is a ceiling nobody saw. */
+/** The effort cap and the model roster, said every session so neither is a ceiling nobody saw. */
 function capLines(board) {
   const cap = board?.effort_cap;
   if (typeof cap?.notice !== 'string') return [];
@@ -116,8 +117,10 @@ function capLines(board) {
   const lines = [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
   const models = board?.models;
   if (typeof models?.text === 'string') {
-    lines.push(`Model tiers (${models.from === 'profile' ? 'from the profile' : 'the default'}): ${models.text}; a spec without model: runs ${models.default_tier ?? 'strong'}. Pick a tier and a level for each agent within these, and log each pick in the effort's .aep/scratch/<effort>/agents.md.`);
-    for (const problem of Array.isArray(models.problems) ? models.problems : []) if (typeof problem === 'string') lines.push(`model tiers: ${problem}`);
+    lines.push(`Models, the profile's roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
+    const gaps = [...(Array.isArray(models.gaps) ? models.gaps : []), ...(Array.isArray(models.problems) ? models.problems : [])];
+    if (models.from === 'none') lines.push('models: no model roster in the profile: propose one with /aep:manage from the models this person can reach, and write it only once the human confirms it');
+    for (const gap of gaps) if (typeof gap === 'string') lines.push(`models: ${gap}`);
   }
   return lines;
 }
@@ -127,7 +130,8 @@ function capLines(board) {
  * markers are the ones install refuses to overwrite.
  */
 function layoutNote(top) {
-  if (fs.existsSync(path.join(top, '.aep'))) return 'This repository has an .aep/ without protocol.md: an older or broken AEP install. Offer /aep:manage, which reads it and upgrades it.';
+  // A home-directory repository holds the AEP home itself, which is no install.
+  if (fs.existsSync(path.join(top, '.aep')) && !same(path.join(top, '.aep'), aepHome())) return 'This repository has an .aep/ without protocol.md: an older or broken AEP install. Offer /aep:manage, which reads it and upgrades it.';
   if (fs.existsSync(path.join(top, '.claude', 'tenure.md'))) return 'This repository runs Tenure, not AEP. AEP has no automated path from it: say so, and let the human decide what carries across.';
   const legacy = [];
   for (const runtime of ['.claude', '.cursor', '.codex']) {

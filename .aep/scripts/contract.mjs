@@ -86,6 +86,7 @@ export const PROTOCOL_FILES = [
   'skills/labels.md',
   'skills/learn.md',
   'skills/learn/home.md',
+  'skills/learn/models.md',
   'skills/learn/product-docs.md',
   'skills/manage.md',
   'skills/manage/upgrade-4.md',
@@ -156,7 +157,7 @@ export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
-  learn: ['product-docs', 'home'],
+  learn: ['product-docs', 'home', 'models'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
@@ -373,8 +374,11 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 
 /** Legal `status` values, by what declares them. */
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
-/** Who merges an effort: the human, or the effort itself once its checks pass. */
-export const MERGE_MODES = ['human', 'auto'];
+/**
+ * Who merges an effort: the human (`ask` is the same, in the human's own word:
+ * the effort asks, the human merges), or the effort itself once its checks pass.
+ */
+export const MERGE_MODES = ['human', 'ask', 'auto'];
 export const VISION_STATUSES = ['active', 'done'];
 /** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
 export const PRODUCT_MODES = ['human', 'vision'];
@@ -393,18 +397,19 @@ export const STAGES = ['plan', 'build', 'prove', 'review', 'land'];
 
 /** A spec's `stage:` as the effort writes it: a stage, and for review an optional round (`review 2`). Null when it is neither. */
 export function parseStage(value) {
-  const match = /^(plan|build|prove|review|land)(?: (\d+))?$/.exec(String(value ?? '').trim());
+  const match = /^(plan|build|prove|review|land)(?: (\d+)(?:\/(\d+))?)?(?: \(build (\d+)\))?$/.exec(String(value ?? '').trim());
   if (!match || (match[2] && match[1] !== 'review')) return null;
-  return { stage: match[1], round: match[2] ? Number(match[2]) : null };
+  return { stage: match[1], round: match[2] ? Number(match[2]) : null, build: match[4] ? Number(match[4]) : null };
 }
 
 /**
  * The stage an open effort is in: the later of what its record shows and what
  * its `stage:` says. Its record: closed (`implemented`) is land; every check
  * ticked is review; some ticked is prove; a commit past the one that opened it
- * is build; else plan. Returns `{ stage, round, index }`.
+ * is build; else plan. `build` is the spec's `build:`, which only a change to
+ * the spec raises. Returns `{ stage, round, build, index }`.
  */
-export function effortStage({ status = null, ticked = 0, total = 0, commits = 0, stage = null } = {}) {
+export function effortStage({ status = null, ticked = 0, total = 0, commits = 0, stage = null, build = null } = {}) {
   let derived = 'plan';
   if (commits > 0) derived = 'build';
   if (ticked > 0) derived = 'prove';
@@ -412,12 +417,21 @@ export function effortStage({ status = null, ticked = 0, total = 0, commits = 0,
   if (status === 'implemented') derived = 'land';
   const said = parseStage(stage);
   const pick = said && STAGES.indexOf(said.stage) >= STAGES.indexOf(derived) ? said : { stage: derived, round: null };
-  return { ...pick, index: STAGES.indexOf(pick.stage) };
+  const number = Number(build);
+  return { stage: pick.stage, round: pick.round ?? null, build: Number.isInteger(number) && number > 1 ? number : null, index: STAGES.indexOf(pick.stage) };
 }
 
-/** A text strip for a stage: one filled segment per stage done, as `■■■□□ review 1`. */
-export function stageStrip({ stage, round = null, index }) {
-  return `${STAGES.map((_, at) => (at < index ? '\u25a0' : '\u25a1')).join('')} ${stage}${round ? ` ${round}` : ''}`;
+/**
+ * A stage in words: a review shows its round against the budget of two,
+ * `review 1/2`, and a spec changed mid-effort shows its build, `(build 2)`.
+ */
+export function stageLabel({ stage, round = null, build = null }) {
+  return `${stage}${round ? ` ${round}/${REVIEW_ROUNDS}` : ''}${build > 1 ? ` (build ${build})` : ''}`;
+}
+
+/** A text strip for a stage: one filled segment per stage done, as `■■■□□ review 1/2`. */
+export function stageStrip({ stage, round = null, build = null, index }) {
+  return `${STAGES.map((_, at) => (at < index ? '\u25a0' : '\u25a1')).join('')} ${stageLabel({ stage, round, build })}`;
 }
 
 export function heartbeatMinutes(value) {
@@ -448,9 +462,54 @@ export function effortRank(value) {
 }
 
 /**
+ * Model tiers and roles. The repository speaks in general terms only: a level
+ * (`effort:`), a tier (`model:`, `fast`, `strong` or `frontier`, cheapest
+ * first) and a role, the kind of work (`builder`, `reviewer`, `scout`, or a
+ * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
+ * is named in a shared file: each person's profile masks the terms onto the
+ * models they can reach, so two people on one repository run their own
+ * models from the same spec.
+ */
+export const MODEL_TIERS = ['fast', 'strong', 'frontier'];
+export const DEFAULT_MODEL_TIER = 'strong';
+export const REVIEW_ROUNDS = 2;
+
+/**
+ * A role is a blueprint: its default tier and level. `effort` means the
+ * effort's own; a reviewer is never weaker than the builder it reviews. A role
+ * not listed is a specialist: strong, at the effort's level.
+ */
+export const ROLES = {
+  builder: { tier: 'effort', level: 'effort' },
+  reviewer: { tier: 'strong', level: 'high', atLeast: 'builder' },
+  scout: { tier: 'fast', level: 'medium' },
+  vision: { tier: 'strong', level: 'medium' },
+};
+export const SPECIALIST = { tier: 'strong', level: 'effort' };
+export const SPECIALIST_EXAMPLES = ['3d', 'ui', 'systems', 'writing', 'data', 'security'];
+
+/** True for a tier: `fast`, `strong` or `frontier`, and nothing that names a model. */
+export function isModelTier(value) {
+  return MODEL_TIERS.includes(value);
+}
+
+/** True for a role word: lowercase, one word, an open vocabulary. */
+export function isRole(value) {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value);
+}
+
+/** The rank of a tier, cheapest first; -1 for anything else. */
+export function tierRank(value) {
+  return MODEL_TIERS.indexOf(value);
+}
+
+const PROJECT_RULE = '.aep/rules/agents.md';
+
+/**
  * The project's own agent settings, from the optional `rules/agents.md` under
  * its `.aep/`: `effort-cap:`, which can only lower the cap, and `model:`, the
  * tier its specs default to. Being a rule, it tightens and never loosens.
+ * Problems name the file by its repository path, never an absolute one.
  */
 export function projectAgents(aepRoot) {
   const file = aepRoot ? path.join(aepRoot, 'rules', 'agents.md') : null;
@@ -458,8 +517,8 @@ export function projectAgents(aepRoot) {
   if (!file || !fs.existsSync(file)) return { file: null, cap: undefined, model: undefined, problems };
   const fields = readArtifact(file).fields;
   let model = fields.model;
-  if (model !== undefined && !isModelChoice(model)) {
-    problems.push(`model "${model}" in ${file} is not a tier (${MODEL_TIERS.join(' or ')}, or provider/tier), so it is ignored`);
+  if (model !== undefined && !isModelTier(model)) {
+    problems.push(`model "${model}" in ${PROJECT_RULE} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
     model = undefined;
   }
   return { file, cap: fields['effort-cap'], model, problems };
@@ -473,7 +532,7 @@ export function projectAgents(aepRoot) {
  * so a typo never lifts the ceiling, and neither does a project.
  */
 export function effortCap({ home = aepHome(), project = null, vision = null } = {}) {
-  const problems = [...(project?.problems ?? [])].filter((problem) => problem.includes('effort-cap'));
+  const problems = [];
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
   const profile = path.join(home, 'profile.md');
@@ -485,8 +544,8 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
     } else problems.push(`effort-cap "${set}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so the default holds`);
   }
   if (project && project.cap !== undefined) {
-    if (effortRank(project.cap) < 0) problems.push(`effort-cap "${project.cap}" in ${project.file} is not one of ${EFFORT_CAPS.join(', ')}`);
-    else if (effortRank(project.cap) > effortRank(level)) problems.push(`effort-cap "${project.cap}" in ${project.file} is above the cap, ${level}: only the profile raises it`);
+    if (effortRank(project.cap) < 0) problems.push(`effort-cap "${project.cap}" in ${PROJECT_RULE} is not one of ${EFFORT_CAPS.join(', ')}`);
+    else if (effortRank(project.cap) > effortRank(level)) problems.push(`effort-cap "${project.cap}" in ${PROJECT_RULE} is above the cap, ${level}: only the profile raises it`);
     else if (effortRank(project.cap) < effortRank(level)) {
       level = project.cap;
       from = 'project';
@@ -511,61 +570,152 @@ export function effortCapNotice(cap) {
 }
 
 /**
- * Model tiers. A spec or a role names a tier, never a model: `strong` for
- * design, review and hard work, `fast` for mechanical work and scouting. It
- * may name a provider too, `openai/strong`, to ask for one. The human's profile
- * maps each tier to a model per provider (`model-strong:` and `model-fast:`,
- * lists of `provider/model`); Claude's defaults hold where it does not.
+ * The human's model roster, from the profile's frontmatter: `models:`, a list
+ * of entries, each a model's `id`, its `provider` (Claude's ids carry it), the
+ * `tier`s and `role`s it serves (none: every base role), `use: rare` for a
+ * model that needs a recorded reason, and `good-for`; and `floor:`, the id of
+ * the cheapest model anything may run on. A bad entry is ignored and named.
  */
-export const MODEL_TIERS = ['fast', 'strong'];
-export const DEFAULT_MODEL_TIER = 'strong';
-export const DEFAULT_MODELS = { claude: { strong: 'opus', fast: 'sonnet' } };
-const PROVIDER = '[a-z0-9][a-z0-9._-]*';
-
-/** True for `fast`, `strong`, or either after a provider: `openai/strong`. */
-export function isModelChoice(value) {
-  return typeof value === 'string' && new RegExp(`^(?:${PROVIDER}/)?(?:${MODEL_TIERS.join('|')})$`).test(value);
-}
-
-/** The human's tier map: each provider's model for each tier, and where it came from. */
-export function modelMap({ home = aepHome() } = {}) {
+export function modelRoster({ home = aepHome() } = {}) {
   const profile = path.join(home, 'profile.md');
   const fields = fs.existsSync(profile) ? readArtifact(profile).fields : {};
-  const map = JSON.parse(JSON.stringify(DEFAULT_MODELS));
   const problems = [];
-  let from = 'default';
-  for (const tier of MODEL_TIERS) {
-    const value = fields[`model-${tier}`];
-    if (value === undefined) continue;
-    for (const entry of [].concat(value)) {
-      const match = new RegExp(`^(${PROVIDER})/(\\S+)$`).exec(String(entry).trim().toLowerCase());
-      if (!match) {
-        problems.push(`model-${tier} "${entry}" in ${profile} is not provider/model, so it is ignored`);
-        continue;
-      }
-      (map[match[1]] ??= {})[tier] = match[2];
-      from = 'profile';
+  const entries = [];
+  const list = (value) => [].concat(value ?? []).map((item) => String(item).trim()).filter(Boolean);
+  for (const [at, raw] of [].concat(fields.models ?? []).entries()) {
+    if (!raw || typeof raw !== 'object' || !raw.id) {
+      problems.push(`models entry ${at + 1} in ${profile} has no id, so it is ignored`);
+      continue;
     }
+    const id = String(raw.id).trim();
+    const tiers = list(raw.tiers ?? raw.tier);
+    const bad = tiers.filter((tier) => !isModelTier(tier));
+    if (bad.length) problems.push(`model ${id} in ${profile} names ${bad.join(', ')}, not a tier (${MODEL_TIERS.join(', ')})`);
+    const good = tiers.filter(isModelTier);
+    if (!good.length) {
+      problems.push(`model ${id} in ${profile} serves no tier, so it is ignored`);
+      continue;
+    }
+    if (entries.some((entry) => entry.id === id)) {
+      problems.push(`model ${id} is listed twice in ${profile}; the first holds`);
+      continue;
+    }
+    entries.push({
+      id,
+      provider: raw.provider ? String(raw.provider).trim() : (/^claude\b/i.test(id) ? 'claude' : null),
+      tiers: good,
+      roles: list(raw.roles ?? raw.role),
+      rare: raw.use === 'rare',
+      good_for: raw['good-for'] ? String(raw['good-for']).trim() : '',
+    });
   }
-  return { map, from, profile, problems };
+  let floor = fields.floor ? String(fields.floor).trim() : null;
+  let floorRank = 0;
+  if (floor) {
+    const entry = entries.find((item) => item.id === floor);
+    if (!entry) {
+      problems.push(`floor ${floor} in ${profile} is not a model of the roster, so no floor holds`);
+      floor = null;
+    } else floorRank = Math.min(...entry.tiers.map(tierRank));
+  }
+  return { entries, floor, floorRank, profile, problems, from: entries.length ? 'profile' : 'none' };
 }
 
-/** One line for the tier map: `claude: strong opus, fast sonnet`. */
-export function modelMapText(models) {
-  return Object.entries(models.map)
-    .map(([provider, tiers]) => `${provider}: ${MODEL_TIERS.slice().reverse().filter((tier) => tiers[tier]).map((tier) => `${tier} ${tiers[tier]}`).join(', ')}`)
-    .join('; ');
+/**
+ * The model for one job, by the profile's mask: the cheapest roster entry, in
+ * tier order then roster order, that serves the tier and the role, never below
+ * the floor. A specialist role prefers an entry that names it; a base role
+ * takes any entry that names no roles, or names it. Where none serves, the
+ * nearest stronger tier runs, and `fallback` says so. A `use: rare` entry runs
+ * only with a reason, or when `frontier` itself was asked for. `avoid` keeps a
+ * second review round off the first round's model and provider where the
+ * roster has another. Never stops: with no roster, `model` is null and the
+ * runtime's own model runs.
+ */
+export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, reason = null, avoid = null } = {}) {
+  const notes = [];
+  if (!roster.entries.length) {
+    return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes };
+  }
+  const base = Object.hasOwn(ROLES, role);
+  // Below the floor: a model that serves nothing above the floor's tier, other
+  // than the floor itself. The human named the cheapest model they accept.
+  const belowFloor = (entry) => Boolean(roster.floor) && entry.id !== roster.floor && Math.max(...entry.tiers.map(tierRank)) <= roster.floorRank;
+  const asked = Math.max(tierRank(tier), 0);
+  const rareOk = (entry) => !entry.rare || Boolean(reason) || tier === 'frontier';
+  // A second round prefers another model, and another provider, for other blind spots.
+  const away = (entry) => (entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
+  const order = (pool) => (avoid ? [...pool].sort((a, b) => away(a) - away(b)) : pool);
+  let pick = null;
+  let gap = null;
+  for (let rank = Math.max(asked, roster.floorRank); rank < MODEL_TIERS.length && !pick; rank += 1) {
+    const at = MODEL_TIERS[rank];
+    const serving = roster.entries.filter((entry) => entry.tiers.includes(at) && !belowFloor(entry));
+    const named = serving.filter((entry) => entry.roles.includes(role));
+    const general = serving.filter((entry) => entry.roles.length === 0);
+    // Named before general; a second round's avoided model goes last across both,
+    // so a reviewer named in the roster never shuts out another model.
+    const pool = [...named.map((entry) => [entry, 'named']), ...general.map((entry) => [entry, 'general'])].filter(([entry]) => rareOk(entry));
+    const ranked = avoid ? [...pool].sort((a, b) => away(a[0]) - away(b[0])) : pool;
+    if (ranked.length) pick = { entry: ranked[0][0], tier: at, how: ranked[0][1] };
+    if (!pick) {
+      const rare = order([...named, ...general].filter((entry) => entry.rare));
+      if (rare.length && rank === MODEL_TIERS.length - 1) pick = { entry: rare[0], tier: at, how: 'rare' };
+    }
+  }
+  if (!pick) {
+    const last = roster.entries.filter((entry) => !belowFloor(entry)).at(-1) ?? roster.entries[roster.entries.length - 1];
+    pick = { entry: last, tier: last.tiers[last.tiers.length - 1], how: 'any' };
+  }
+  if (tierRank(pick.tier) > asked) gap = `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}: ${pick.entry.id}, the nearest stronger, runs`;
+  else if (!base && pick.how !== 'named') gap = `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
+  if (pick.how === 'rare' || (pick.entry.rare && !reason && tier !== 'frontier')) notes.push(`${pick.entry.id} is for rare use: record why it ran`);
+  if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier}: the same model runs this round too`);
+  const { id, provider, good_for: goodFor } = pick.entry;
+  return { role, tier: pick.tier, model: { id, provider, good_for: goodFor }, fallback: gap, notes };
+}
+
+/**
+ * The tier a role runs at for an effort: its blueprint, the effort's own for a
+ * builder (the spec's `model:`, else the project's, else strong), and for a
+ * reviewer never below the builder it reviews.
+ */
+export function roleTier(role, { spec = null, project = null, builder = null } = {}) {
+  const effortTier = isModelTier(spec) ? spec : isModelTier(project) ? project : DEFAULT_MODEL_TIER;
+  const blueprint = ROLES[role] ?? SPECIALIST;
+  let tier = blueprint.tier === 'effort' ? effortTier : blueprint.tier;
+  if (!ROLES[role] && isModelTier(spec)) tier = spec;
+  if (blueprint.atLeast) {
+    const floor = isModelTier(builder) ? builder : effortTier;
+    if (tierRank(floor) > tierRank(tier)) tier = floor;
+  }
+  return tier;
+}
+
+/** The level a role runs at for an effort, lowered to the cap. */
+export function roleLevel(role, { spec = null, cap = DEFAULT_EFFORT_CAP } = {}) {
+  const blueprint = ROLES[role] ?? SPECIALIST;
+  const wanted = blueprint.level === 'effort' ? (effortRank(spec) >= 0 ? spec : 'medium') : blueprint.level;
+  return effortRank(wanted) > effortRank(cap) ? cap : wanted;
+}
+
+/** One line for the roster: each model with what it serves, and the floor. */
+export function rosterText(roster) {
+  if (!roster.entries.length) return 'none in the profile: each agent runs on its runtime\'s own model';
+  const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.rare ? ', rare' : ''}`;
+  return `${roster.entries.map(one).join('; ')}${roster.floor ? `; floor ${roster.floor}` : ''}`;
 }
 
 /**
  * The AEP home, as `aep status` and the session hook say it: where it is and
- * why, what it holds, and every override in force, from the environment, the
- * profile and the project. Only values are named, never a profile's prose.
+ * why, what it holds, and every override in force, from the environment and
+ * the profile; a project's own settings are the repository's and said with it.
+ * Only values that change something are named, never a profile's prose.
  */
-export function homeReport({ env = process.env, project = null } = {}) {
+export function homeReport({ env = process.env } = {}) {
   const home = aepHome(env);
-  const cap = effortCap({ home, project });
-  const models = modelMap({ home });
+  const cap = effortCap({ home });
+  const roster = modelRoster({ home });
   let references = 0;
   try {
     references = fs.readdirSync(path.join(home, 'references')).filter((name) => name.endsWith('.md')).length;
@@ -574,10 +724,8 @@ export function homeReport({ env = process.env, project = null } = {}) {
   }
   const overrides = [];
   if (env.AEP_HOME) overrides.push('AEP_HOME moves the home');
-  if (cap.from === 'profile') overrides.push(`effort-cap ${cap.level}, from the profile`);
-  if (cap.from === 'project') overrides.push(`effort-cap ${cap.level}, from this project's rules/agents.md`);
-  if (models.from === 'profile') overrides.push(`the tier map, from the profile: ${modelMapText(models)}`);
-  if (project?.model) overrides.push(`model ${project.model} for specs without one, from this project's rules/agents.md`);
+  if (cap.from === 'profile' && cap.level !== DEFAULT_EFFORT_CAP) overrides.push(`effort-cap ${cap.level}, from the profile`);
+  if (roster.entries.length) overrides.push(`a roster of ${roster.entries.length} ${roster.entries.length === 1 ? 'model' : 'models'}${roster.floor ? `, floor ${roster.floor}` : ''}, from the profile`);
   for (const name of ['AEP_DISK_FLOOR', 'AEP_DISK_WARN']) if (env[name]) overrides.push(`${name}=${env[name]}`);
   return {
     path: home,
@@ -608,11 +756,11 @@ export const GLOBAL_INSTRUCTIONS = [
 
 /** What AEP now carries, by the wording that gives it away, and where it lives now. */
 export const CARRIED = [
-  { pattern: /\/aep:install|\/aep:manage|tenure|1\.x layout|AEP 1\.x/i, now: 'which layout a repository has and what to offer: the session hook, in every repository' },
-  { pattern: /(?:~\/\.aep\/|AEP_HOME).*(?:profile|references)|runtime(?:'s)? (?:own )?memory|memory directory/i, now: 'where knowledge is written: the session hook and the learn skill (skills/learn/home)' },
-  { pattern: /sub-?agents?\b.*\b(?:opus|sonnet|haiku|model)\b|model: "?(?:opus|sonnet|haiku)/i, now: 'the model agents run on: model-strong: and model-fast: in ~/.aep/profile.md' },
-  { pattern: /outrank/i, now: 'which instructions win: the protocol\'s Memory section' },
-  { pattern: /plugin marketplace update|plugin update aep/i, now: 'shipping a change to AEP: AEP\'s own AGENTS.md' },
+  { pattern: /\/aep:(?:install|manage)\b|\.claude\/tenure\.md/i, now: 'which layout a repository has and what to offer: the session hook, in every repository' },
+  { pattern: /(?:~\/\.aep\/|AEP_HOME)\S*\s*(?:\S+\s+){0,6}?(?:profile|references)|~\/\.aep\/(?:profile|references)/i, now: 'where knowledge is written: the session hook and the learn skill (skills/learn/home)' },
+  { pattern: /sub-?agents?\b[^\n]*\b(?:opus|sonnet|haiku|fable)\b|model: "?(?:opus|sonnet|haiku|fable)\b/i, now: 'the model agents run on: the model roster (models:) in ~/.aep/profile.md' },
+  { pattern: /outranks? this file|own instructions outrank/i, now: 'which instructions win: the protocol\'s Memory section' },
+  { pattern: /plugin marketplace update aep|plugin update aep@/i, now: 'shipping a change to AEP: AEP\'s own AGENTS.md' },
 ];
 
 /**
@@ -820,6 +968,13 @@ export function parseFrontmatterBlock(block) {
   const lines = block.split(/\r?\n/);
 
   let pendingKey = null;
+  // A list item may be a map, `- id: x` with its keys indented beneath it, as
+  // the profile's model roster is; the last such map takes those keys.
+  const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
+  const scalar = (raw) => {
+    const rest = stripComment(raw ?? '').trim();
+    return rest.startsWith('[') && rest.endsWith(']') ? parseInlineArray(rest) : unquote(rest);
+  };
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
@@ -830,7 +985,14 @@ export function parseFrontmatterBlock(block) {
         errors.push(`line ${i + 1}: list item with no key above it`);
         continue;
       }
-      fields[pendingKey].push(unquote(stripComment(item[1])));
+      const pair = /^["']/.test(item[1]) ? null : MAP_PAIR.exec(item[1]);
+      fields[pendingKey].push(pair ? { [pair[1]]: scalar(pair[2]) } : unquote(stripComment(item[1])));
+      continue;
+    }
+    const nested = /^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(line);
+    const last = pendingKey ? fields[pendingKey][fields[pendingKey].length - 1] : null;
+    if (nested && last && typeof last === 'object') {
+      last[nested[1]] = scalar(nested[2]);
       continue;
     }
 
@@ -938,10 +1100,13 @@ export function aepFoldLast(body) {
  * location; a runtime thread or session id; and a cap from the profile.
  */
 const LOCAL_DATA = [
-  /(^|[\s(`'"=])[A-Za-z]:[\\/][^\s`'"),;]*/g,
-  /(^|[\s(`'"=])\\\\[^\s`'"),;]+/g,
-  /(^|[\s(`'"=])~[\\/][^\s`'"),;]*/g,
-  /(^|[\s(`'"=])\/(?:Users|home|root|tmp|var|private|mnt|opt|etc|Volumes)\/[^\s`'"),;]*/g,
+  /(^|[\s(`'"=])file:\/\/[^\s`'"),;]*/gi,
+  /(^|[\s(`'"=:])[A-Za-z]:[\\/][^\s`'"),;]*/g,
+  /(^|[\s(`'"=:])\\\\[^\s`'"),;]+/g,
+  /(^|[\s(`'"=:])~[\w.-]*[\\/][^\s`'"),;]*/g,
+  // Any absolute POSIX path of two segments or more: /Users, /home, Git Bash's
+  // /c/..., a container's /workspaces/... alike. Repository paths are relative.
+  /(^|[\s(`'"=:])\/[^\s\/`'"),;]+\/[^\s`'"),;]*/g,
   /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
   /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
   /(^|[\s(,;])effort-cap\b[^,;]*/gi,
@@ -965,7 +1130,10 @@ export function stripLocal(value) {
  * `none`, and local data is stripped (`stripLocal`) from every value.
  */
 export function renderFold(values = {}) {
-  const one = (value) => stripLocal(String(value ?? '').replace(/\s+/g, ' ').trim()).text || 'none';
+  // A tag a fold reader keys on cannot sit in a value, or the fold would not
+  // read back and a second write would add a fold instead of replacing it.
+  const one = (value) => stripLocal(String(value ?? '').replace(/\s+/g, ' ').trim()).text
+    .replace(/<(\/?)(details|summary)\b/gi, '\u2039$1$2') || 'none';
   const lines = FOLD_KEYS.map((key) => `${key}: ${key === 'fold' ? FOLD_LAYOUT : one(values[key])}`);
   return `<details><summary>AEP</summary>\n\n\`\`\`aep\n${lines.join('\n')}\n\`\`\`\n\n</details>`;
 }
