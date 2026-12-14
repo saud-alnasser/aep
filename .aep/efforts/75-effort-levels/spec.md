@@ -1,6 +1,7 @@
 ---
 merge: human
 effort: high
+build: 2
 status: accepted
 ---
 
@@ -80,8 +81,8 @@ What worldline found running a vision with four efforts in parallel:
 # Checks
 
 Effort levels and the cap
-- [ ] A spec may carry `effort: low | medium | high`; `aep check` rejects any
-  other value; `aep status` shows each open effort's level and the cap in force.
+- [ ] A spec may carry `effort:` from `low` to `max` (above `high` only where a
+  raised cap allows); `aep check` rejects any other value; `aep status` shows each open effort's level and the cap in force.
 - [ ] The effort skill holds the default table (high for designing or building a
   system, tuning a model, migrating data or an unexplained bug; medium for
   tooling, CI, docs, polish and follow-ups) and the per-tool mapping (Claude,
@@ -168,6 +169,9 @@ Ways of working
   rules out measuring the wrong thing.
 - [ ] The second review round is adversarial: it tries to break the change.
   Adapted from pstack's `interrogate`, credited.
+- [ ] The two review rounds are a budget, with its why in the review skill: fixes
+  and other changes never reset it; only a change to the spec mid-effort does,
+  raising `build:` and showing `review 1/2 (build 2)`, the cause recorded.
 - [ ] Design arena: only for a novel UI or architecture call with no precedent,
   and only at high effort, two or three prototypes are built and compared in
   the demo before committing to one.
@@ -208,14 +212,22 @@ Ways of working
   usage limit, armed per runtime as its page says.
 
 Models, the home, and any runtime
-- [ ] Specs and roles name a model tier, never a model: `model: fast | strong`,
-  optionally after a provider; `aep check` rejects a model's name. A reviewer
-  is always strong, a scout fast, and fast never reviews or designs. The
-  profile's `model-strong:` and `model-fast:` map tiers to models per
-  provider, with Claude's defaults; another provider launches through the
-  runtime's cross-provider launch or falls back, said in the report. Each pick
-  is logged in the effort's `.aep/scratch/<effort>/agents.md`, never in a
-  pull request.
+- [ ] Shared files speak only in general terms: a spec's `model:` is a tier
+  (`fast | strong | frontier`) and its `role:` a role word; `aep check` rejects
+  a model's or a provider's name there, and warns where a shared file names a
+  model from the human's roster. A role is a blueprint with a default tier and
+  level, a reviewer never below its builder; the vocabulary and the masking are
+  documented in one page, `skills/learn/models`.
+- [ ] The human's profile masks the terms onto their own models (`models:`, each
+  with its tiers, roles, `good-for` and `use: rare`, and `floor:`). `aep route`
+  resolves a launch in one order (blueprint, caps, mask, runtime), takes the
+  nearest stronger model where a tier is missing and says so, keeps the second
+  review round off the first round's model, and logs the pick locally, never in
+  a pull request. `aep status` and the session hook show the mapping and list
+  each gap, or ask for a roster where there is none.
+- [ ] Install and `/aep:manage` detect the runtimes and models, propose a
+  roster, floor and cap, and write them only once the human confirms; the
+  upgrade to 5.4 is not finished until they do.
 - [ ] A project's `.aep/rules/agents.md` may lower the cap and set the default
   tier; only the profile raises the cap, and a bad or higher value is reported.
 - [ ] The human's global instructions file is retired into AEP: the session hook
@@ -232,6 +244,12 @@ Models, the home, and any runtime
 Release
 - [ ] Released as 5.4.0: changelog with upgrade notes, versions, manifest,
   adapters and index regenerated, and the README current.
+- [ ] A 5.3.0 repository upgrades cleanly, its open efforts keeping their specs
+  and worktrees. `aep bodies` moves open pull request and issue bodies to the
+  fold: a dry run first, each item's before and after; only bodies AEP wrote,
+  and only their AEP section; `--apply` for all or the numbers approved; the
+  human part rewritten only when the human asks; a second run changes nothing.
+  The ship steps are in AEP's own `AGENTS.md`.
 - [ ] `node src/scripts/verify.mjs` passes with tests for every script-backed
   claim above (the field, the cap and its notice, the board and its hook, the
   drive staleness warning, and specs and close unchanged), and `node .aep/scripts/aep.mjs check` reports no failures.
@@ -278,7 +296,12 @@ Release
 - Added on 2026-12-14 by the human, through the vision thread: model routing, the global `CLAUDE.md` retired into AEP, a provider- and app-neutral check, and the AEP home in one place. Choices: the tier map lives as two flat keys, `model-strong:` and `model-fast:`, each a list of `provider/model`, because the frontmatter parser is flat and one list per tier reads at a glance; Claude's defaults are opus and sonnet. A spec may write `openai/strong` to ask for a provider, still naming a tier. Default tiers follow the levels table: strong for design, hard bugs, tooling and docs; fast only for mechanical work and scouts. The project setting is a rule, `.aep/rules/agents.md`, since a rule already tightens and never loosens, which is the cap's shape; it is read where the cap is computed, so open, status, install and the hook all see it. The dispatch log is per clone under `.aep/scratch/`, already ignored by git and stripped from the fold.
 - The global file's sections each have a home: the layout table and the memory rule in the session hook, which now speaks outside AEP repositories too (shown the profile and references there as well, so nothing is lost when the file goes); "a project's instructions outrank this file" in the protocol's Memory section; "sub-agents on Opus" in the profile's tier map; shipping AEP in this repository's `AGENTS.md`. The hook is Claude Code's; runtimes without a session hook already get the layout offers from each skill wrapper's fallback lines. The upgrade detects the carried parts by wording, per `##` section and per line before the first, and never names a part it does not recognise.
 - The neutrality check lives in `aep check`, a structural rung rather than prose: three runtime pages may name runtime-only tools (`effort/runtimes`, new, and the vision's `t3code` and `claude-code`). The levels page's tool table, the visuals table and the landing page's checks wait moved to `effort/runtimes`, which freed the levels page for tiers. The tool list is the known runtime-only names (T3 Code's MCP tools, Claude Code's harness tools, `mcp__` names, the Agent tool); naming a runtime itself stays allowed.
-- `aep status` lists only overrides that change something (a cap from the profile or project, the tier map from the profile, the project's default tier, `AEP_HOME`, the disk environment variables), and names values, never the profile's prose. The protocol, at its 1000-word budget, made room by folding the learn pointer into its Memory section and shortening Ownership.
+- `aep status` lists only overrides that change something (a cap from the profile, the roster, `AEP_HOME`, the disk environment variables), and names values, never the profile's prose; a repository's own `rules/agents.md` is shown with that repository. The protocol, at its 1000-word budget, made room by folding the learn pointer into its Memory section and shortening Ownership.
+- Redesigned on 2026-12-14 by the human, through the vision thread, replacing the tier map above (`model-strong:`, `model-fast:`, `openai/strong`, the `agents.md` log): the repository speaks only in general terms (a level, a tier, a role), and each person's profile masks them onto their own models with a roster. Their direction: shared files name no model or provider, so a repository reads the same to every collaborator; a role is a blueprint; the parent sets a sub-agent's role, and a builder's tier and level, within the caps and never below the role's floor; the roster is proposed and confirmed, never written silently. Choices: `frontier` is a third tier, for what strong failed twice, so the costliest models are asked for by need, not by name. Roster entries are maps under `models:` (the frontmatter parser learned list items that are maps); `tier`/`roles` take one value or a list; an entry without roles serves every base role, so a short roster works. Routing picks the cheapest entry, by tier then roster order, a named role before a general entry; `use: rare` needs a reason unless frontier was asked. The floor names a model: nothing that serves only the floor's tier or below runs, other than the floor itself, so a cheaper model the human keeps listed cannot slip under it. The log is `.aep/scratch/<effort>/log.md`, written only by `aep route --log`.
+- The review rounds are a budget, as the human clarified through the vision thread: two rounds keep an effort from looping between build and review; fixes and other changes never reset them; only a change to the spec mid-effort resets them to a fresh pair, raising `build:`, recorded with its cause. This effort's own checks changed for the roster after round 1 over e4106d9, so `build:` is 2 and it gets a fresh pair.
+- Review round 1 over e4106d9 (5 Important, 11 Nit), all fixed or overtaken by the redesign: a `<details>` or `<summary>` tag in a fold value is escaped so it cannot end the fold early; the writer also strips `file:` URLs, `~user` paths and every absolute POSIX path, keeping URLs and repository paths; this repository's `.github/pull_request_template.md` is the shipped one; the board names a project rule by its repository path; `aep land` that rewrote a body waits a pass before merging, so a fresh check run triggered by the edit is not raced; `reconcile` finds a fold that is not last; the carried-lines patterns no longer name a human's own `## Testing` or `## Git`; the session hook does not mistake a home-directory `.aep/` (the AEP home) for a broken install; the product reminder prints only on a fresh install or an upgrade from below 5.4; `--repos` shows each repository's own rule and the mapping only for one repository; the fold usage names `--bypass`.
+- Added on 2026-12-14 by the human, through the vision thread, with worldline halted until 5.4 ships: the upgrade path. A 5.3.0 fixture with open efforts upgrades with their specs, branches and worktrees intact (a worktree keeps the old `.aep/` until the upgrade is merged into its branch, as `aep land` does, which the manage skill now says). `aep bodies` migrates open bodies, corrected by the human: by default only the AEP section changes and every other byte stays; only bodies AEP wrote, known by AEP's own marker, since the label job labels people's pull requests too; a rewrite of the human part is opt-in, shown per item first; idempotent, with tests. Built by a builder on Opus in its own worktree and cherry-picked.
+- Fixed the same shape the bodies builder found: `aep land` and `aep fold --body` added a fold beside a 5.3 comment that was not last in the body; both now take out every AEP marker block outside code, as `aep bodies` does.
 
 # Needs you
 
@@ -291,9 +314,12 @@ Release
   do it for you.
 - The cap stays at high unless you add `effort-cap:` to the profile's
   frontmatter.
-- To keep "every sub-agent on Opus", add `model-fast: [claude/opus]` to the
-  profile's frontmatter before deleting that section of `~/.claude/CLAUDE.md`:
-  without it, scouts and mechanical work run on `sonnet`.
+- Confirm your model roster: after the plugin update, `/aep:manage` proposes
+  one in `~/.aep/profile.md` from the models you can reach, and writes it only
+  on your yes. To keep "every sub-agent on Opus", list only Opus, for
+  `fast` and `strong`, before deleting that section of `~/.claude/CLAUDE.md`.
+- worldline: run `/aep:manage` there to upgrade, then `aep bodies` (a dry run)
+  and approve what `--apply` writes.
 - After the plugin update, the upgrade names the parts of `~/.claude/CLAUDE.md`
   AEP now carries (all five today: the precedence line, `## AEP`, `## Memory`,
   `## Shipping a change to AEP`, `## Sub-agent model`); delete them then.
