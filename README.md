@@ -199,6 +199,16 @@ comment at the bottom of a pull request or issue body.
 | `/aep:labels` | give the tracker the known label set |
 | `/aep:ci` | the integration check, title lint, label job, labeler, releases, dependency updates, settings |
 | `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
+| `/aep:reframe` | the expert words for what is being built, and a rewritten description (opt-in) |
+
+### Reasoning effort
+
+Each effort's spec says how hard the work is, `effort: low`, `medium` or
+`high`, and every agent runs at the level its work needs: the effort and its
+builders at the spec's level, reviewers at high, scouts and the vision thread
+at medium. Nothing runs above a cap, high unless `effort-cap:` in the
+frontmatter of `~/.aep/profile.md` says otherwise; `aep status` says where it
+is.
 
 ### Measuring
 

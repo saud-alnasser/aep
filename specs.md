@@ -170,8 +170,9 @@ everything else guidance.
 4. **One effort is one branch, one worktree, one thread, one pull request.**
 5. **Done is evidence.** Every check is ticked with what proved it.
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, or an irreversible outward act. Everything else
-   is decided and recorded.
+   contract or to data at rest, an irreversible outward act, or work that needs
+   more reasoning effort than the cap allows (11.9). Everything else is decided
+   and recorded.
 
 Shipped agent-facing text uses no all-caps MUST, NEVER, CRITICAL or IMPORTANT,
 and no posture that forbids the agent from deciding. Current models over-apply
@@ -184,9 +185,11 @@ emphatic rules; the reason does the work emphasis used to.
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
 | what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
+| the cap on reasoning effort | each effort's level, within the cap |
 
 The agent asks about the left column up front and only then, and records its
-significant right-column choices in the effort's `# Decisions`.
+significant right-column choices in the effort's `# Decisions`. No agent runs
+above the effort cap or raises it (11.9).
 
 ## 11. The loop
 
@@ -255,10 +258,7 @@ vision thread the product calls inside the vision (what an effort shows, says
 or lets a user do, within its vision and done-checks): it decides them as the
 human would, the effort records each with its reason under `# Decisions`, and
 the next report lists them so the human can reverse any; scope beyond the
-vision and its done-checks stays the human's. `board:` in
-`rules/version-control.md` names the command that builds the project's own
-progress board; after every merge the vision runs `aep board` and publishes the
-result where the vision file says. After a host restart or a usage limit the
+vision and its done-checks stays the human's. After a host restart or a usage limit the
 vision reconciles, sends every effort thread that stopped without reporting a
 message to carry on, launches what became ready, and re-arms its fallback wake;
 a usage limit also gets one wake scheduled for its reset where the runtime can.
@@ -464,7 +464,6 @@ seeds no reference files.
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
-| `board` | runs `board:` from `rules/version-control.md`, the project's own progress board, in the main checkout |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -792,8 +791,7 @@ upgrade notes.
 - `check` rejects an `effort:` outside `low`, `medium` and `high`; the cap is
   high by default, set by the profile, lowered by a vision, the lowest wins and
   a bad value is ignored and reported; `status`, install, upgrade and the
-  session hook say it; an effort above its cap waits on the human; `board`
-  runs `board:` and says when there is none;
+  session hook say it; an effort above its cap waits on the human;
 - `usage` totals a fixture transcript correctly;
 - an upgrade of a 4.x fixture removes, keeps and reports as section 19 says;
 - the release stamps match the content.
@@ -828,6 +826,12 @@ could see.
 
 **Why hooks.** A rule that must not bend is better enforced than repeated. An
 `ask` keeps the human in charge without blocking work they already allowed.
+
+**Why a visible cap on effort.** Measured on a vision of four parallel
+efforts, high reasoning effort paid for itself on design and hard bugs and was
+spent for nothing on relays, merges and docs. A level per effort puts the cost
+where the difficulty is. A cap the human never saw would be a limit they could
+not reason about, so every place that starts work says where it is.
 
 **Why measure.** AEP 5 exists because AEP 4 was measured. `aep usage` keeps
 every later release honest.

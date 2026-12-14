@@ -1,5 +1,5 @@
 ---
-use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board after a merge, or recovering after a host restart or a usage limit"
+use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, or recovering after a host restart or a usage limit"
 ---
 
 # Keeping a vision running
@@ -10,8 +10,9 @@ Run the vision thread at medium: it relays, merges and launches. Launch each
 effort's thread at its spec's `effort:` level, lowered to the cap in force
 (`aep status` prints it), the way your runtime's page says. Levels, the cap
 and how each tool sets them are `[[skills/effort/levels]]`. An effort that asks
-to go above the cap is the human's to answer: ask once, here, and write a raise
-they give to the profile or the vision file.
+to go above the cap is the human's to answer: ask once, here. A raise they
+give goes to the profile, since a vision can only lower the cap; where this
+vision's own `effort-cap:` is what binds, they may lift or drop it instead.
 
 ## Product calls
 
@@ -32,16 +33,7 @@ Every effort owns its design and may propose one thing more than its brief,
 shown in a demo, which the human keeps or drops. Each costly step runs once, at
 the point it is most effective: targeted tests between fixes, one full gate on
 the final head, one rebless or export just before landing. Review keeps both
-rounds. Hold the efforts to this, and do the same yourself: rebuild the board
-once per merge, not once per report.
-
-## The board
-
-When the project builds its own progress board, `board:` in
-`rules/version-control.md` names the command, and `aep board` runs it in the
-main checkout. After every merge, run it, and publish the result again where
-the vision file says the board is published. Without `board:`, `aep status` is
-the board.
+rounds. Hold the efforts to this, and do the same yourself.
 
 ## After a restart or a usage limit
 

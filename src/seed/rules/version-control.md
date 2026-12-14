@@ -7,9 +7,6 @@ setup: ""
 # In a worktree a runtime created: auto skips setup where the runtime declares
 # its own; aep always runs it; runtime leaves it to the runtime.
 runtime-setup: auto
-# The command that builds this project's own progress board, run by aep board
-# in the main checkout after each merge, e.g. pnpm progress. Empty: aep status.
-board: ""
 # true where changes are stacked: a new effort branches from the current branch.
 stack: false
 # The branch merges land on. Empty: the remote's default branch, then main or

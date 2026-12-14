@@ -638,6 +638,9 @@ export function readArtifact(file) {
     return { fields: {}, errors: [`unreadable: ${error.message}`], body: '', hasFrontmatter: false };
   }
 
+  // An editor that saves UTF-8 with a byte-order mark (PowerShell 5's
+  // Set-Content, some Windows editors) must not hide the frontmatter.
+  text = text.replace(/^\uFEFF/, '');
   const match = FRONTMATTER.exec(text);
   if (!match) {
     return { fields: {}, errors: [], body: text, hasFrontmatter: false };

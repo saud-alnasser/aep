@@ -2401,9 +2401,30 @@ section('effort', async () => {
   eq([board?.effort_cap?.level, board?.visions?.[0]?.effort_cap], ['high', 'medium'], 'status --json carries the cap and each vision\'s');
   eq(board?.efforts?.map((e) => [e.effort_level, e.cap]), [['high', 'medium'], ['medium', 'high']], 'status --json carries each effort\'s level and cap');
 
+  // A cap the profile alone sets holds an effort above it; a bad value is
+  // reported where the human reads; a vision marked done no longer lowers it;
+  // a profile saved with a byte-order mark still counts.
+  profile('---\neffort-cap: low\n---\n');
+  let text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(/easy-thing: effort: medium is above the cap, low \(profile\)/.test(text), 'an effort above the profile\'s cap waits on the human', text);
+  profile('﻿---\neffort-cap: medium\n---\n');
+  eq(cap().level, 'medium', 'a profile saved with a byte-order mark still sets the cap');
+  profile('---\neffort-cap: ultra\n---\n');
+  text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(/Waiting on you:[\s\S]*effort-cap "ultra"/.test(text) && /efforts are capped at high \(the default\)/.test(text), 'status reports a bad cap and keeps the default', text);
+  const reported = node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-bad-cap')], { env });
+  ok(/warning: effort-cap "ultra"/.test(reported.stdout), 'install reports a bad cap', reported.stdout.slice(-600));
+  profile('# Profile\n\nNo cap set.\n');
+  const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
+  fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
+  text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
+  ok(!/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
+  fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
+
   // The session hook says it too.
   const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   ok(/efforts are capped at high/.test(said) && /effort high, capped at medium/.test(said), 'the session hook says the cap and each effort\'s level', said);
+  ok(said.indexOf('efforts are capped at') < said.indexOf('Open work:'), 'the session hook says the cap ahead of the efforts, where a long board cannot cut it', said);
 
   // install and upgrade say it.
   const fresh = makeRepo('effort-install');
@@ -2412,19 +2433,6 @@ section('effort', async () => {
   profile('---\neffort-cap: medium\n---\n');
   const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env });
   ok(/efforts are capped at medium \(set in your profile\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
-
-  // board: none, built, and failed.
-  const boardRun = () => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: path.join(repo, '.aep', 'worktrees', '2-easy-thing'), env });
-  let built = boardRun();
-  ok(built.code === 0 && json(built.stdout)?.state === 'none', 'aep board with no board: says aep status is the board', built.stdout);
-  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
-  fs.writeFileSync(vc, read(vc).replace(/^board: .*$/m, 'board: node -e "require(\'fs\').writeFileSync(\'board.txt\', process.cwd())"'), 'utf8');
-  git(repo, 'commit', '-q', '-am', 'board');
-  built = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: repo, env });
-  ok(built.code === 0 && json(built.stdout)?.state === 'built' && fs.existsSync(path.join(repo, 'board.txt')), 'aep board runs board: in the main checkout', built.stdout);
-  fs.writeFileSync(vc, read(vc).replace(/^board: .*$/m, 'board: node -e "process.exit(3)"'), 'utf8');
-  built = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['board'], { cwd: repo, env });
-  ok(built.code === 1 && json(built.stdout)?.state === 'failed', 'a failing board command stops with its exit', built.stdout);
 
   // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
   const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;
@@ -2450,7 +2458,7 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /`aep board`/.test(running) && /## After a restart or a usage limit/.test(running), 'the running page carries product calls, the extra, costly steps, the board and recovery');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Review keeps both\s+rounds/.test(running) && /## After a restart or a usage limit/.test(running), 'the running page carries product calls, the extra, costly steps and recovery');
   ok(/modelSelection:\s+\{ instanceId, model, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));

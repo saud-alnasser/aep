@@ -44,7 +44,8 @@ with `effort-cap:` in the frontmatter of `~/.aep/profile.md` (`low`, `medium`,
 install and upgrade say where it is.
 
 No agent runs above the cap, and none raises it. Raising it is the human's
-call, made in so many words, and written to the profile or the vision at once.
+call, made in so many words, and written to the profile at once; a vision's
+`effort-cap:` only lowers, so a raise there does nothing.
 When the work needs more than the cap allows, stop and ask: say under
 `# Needs you` what needs it and why, and under a vision send that to the vision
 thread. Never exceed it quietly.
@@ -67,7 +68,7 @@ AEP's `low`, `medium` and `high` are the same words in Claude and Codex.
 | Claude Code, a session | `claude --effort <level>` at launch; in a session, the `/effort` slider (`s` applies it to this session only) |
 | Claude Code, a sub-agent | the Agent tool's `effort` parameter (below) |
 | T3 Code, a thread | at launch, `modelSelection: { instanceId, model, options: { effort } }` on `t3_thread_launch`, read from `t3_thread_configure` with no arguments; later, `t3_thread_configure` with the same, which also sets your own thread |
-| Codex | `model_reasoning_effort` in `config.toml`, `codex -c model_reasoning_effort=<level>` at launch, or `/model --reasoning=<level>` in a session |
+| Codex | `model_reasoning_effort` in `config.toml`, or `codex -c model_reasoning_effort=<level>` at launch |
 | none | nothing to set: work to the level's depth, and say in the report that the tool could not be set |
 
 Where you can set your own session, set it to the spec's level when you start.

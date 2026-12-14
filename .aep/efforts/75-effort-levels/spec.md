@@ -104,7 +104,8 @@ What worldline found running a vision with four efforts in parallel:
   - creative freedom and one proposed extra, shown in a demo, in the spec
     template;
   - each costly step once, with two review rounds kept;
-  - `aep board`, or a documented hook for a project's own board;
+  - ~~`aep board`, or a documented hook for a project's own board;~~ moved
+    out of this effort by the human on 2026-12-14 (see # Decisions);
   - restart and usage-limit recovery in the vision loop.
 - [ ] Released as the next minor version: changelog with upgrade notes,
   versions, manifest, adapters and index regenerated.
@@ -112,8 +113,34 @@ What worldline found running a vision with four efforts in parallel:
   its notice and the check, and `node .aep/scripts/aep.mjs check` reports no
   failures.
 
+# Decisions
+
+- The cap is `effort-cap:` in the frontmatter of `~/.aep/profile.md`, the same key a vision uses: the profile reaches every tool, where `CLAUDE.md` reaches only Claude, and one key name means one thing to learn.
+- Two scales: a spec says `low`, `medium` or `high` (how hard the work is); a cap may also be `xhigh` or `max`, so the human can open a tool's costlier settings without any spec asking for them by default.
+- A cap value that is not a level is ignored and reported, never read as a raise, so a typo cannot lift the ceiling.
+- Claude Code: the plugin's reviewer and scout carry `effort:` in their definitions as a fallback, and the builder carries none, because the docs say a sub-agent given no level inherits the spawning agent's, which is the effort's own. The levels page is the explicit instruction the Agent tool's `effort` parameter waits for. Verified against code.claude.com/docs (sub-agents, model-config, skills).
+- OpenCode's agent wrappers carry no level: OpenCode routes an unknown agent key silently into provider options, and no option name was verified, so the levels page's "none" row applies there.
+- T3 Code sets a thread's level with `modelSelection.options.effort`, verified with `orchestrator_capabilities` (Claude models offer low to max); Codex with `model_reasoning_effort` from its config reference, `-c` override inferred from the generic flag.
+- `aep board` and the board hook left this effort mid-build: the human moved them, through the vision thread on 2026-12-14, to an AEP effort of their own after this one merges. The command, the `board:` setting, its tests and its text were taken out; nothing here refers to a board.
+- "Restarts its heartbeat" became one long fallback wake, at least 30 minutes apart and only to reconcile, replacing 5.2's "no heartbeat"; polling stays forbidden. A restart or a usage limit loses wakes, and without one the vision waits on the human.
+- Review keeps two rounds: the second runs whenever the first changed anything, not only after a non-trivial fix, as the human asked; a fix can break what the first reviewer passed.
+- `product: vision` is a vision field the guard does not read: it grants decisions, not an irreversible act. Calls are recorded in the effort's `# Decisions`, as worldline did.
+- Sharpening is an effort page loaded at spec drafting, so it runs on every effort at the cost of four questions; reframe is its own opt-in skill, offered once per new vision. Both are adapted, not copied, and credit pstack (MIT, Lauren Tan); the suite pins the credit.
+- New pages (`effort/levels`, `effort/sharpen`, `vision/running`) instead of growing `effort.md` and `vision.md`, which sat at their 900-word budget; both were trimmed to fit (897 and 899).
+- Fixed this spec's `merge: ask` to `merge: human`: `aep check` failed on it, since `ask` is not a merge mode, and the human merging is what it meant.
+- Fixed the same shape in the 5.0 upgrade notice, which counted "eleven skills": it now lists them without a count.
+- Review round 1 (2 Important, 9 Nit): a raise of the cap goes only to the profile, since a vision can only lower it; the cap rule is stated in the protocol (rule 6's stop list and the decision table), not only in a skill page; the session hook says the cap in its own section ahead of the efforts; `status --repos` reports a bad cap from any repository; Codex's in-session form, unverified, was dropped. Declined: "a sub-agent given no level inherits its spawner's" is in Claude Code's sub-agent docs (Choose an effort level), so it stays.
+- A profile saved with a byte-order mark lost its frontmatter silently; the same shape sat in every frontmatter reader (the contract's, the board's, the guard's, the hooks', the index's), and all now tolerate one.
+- The profile lines this release absorbs are not removed in this effort: removing them before the merge and plugin update would leave every session without the rule.
+
 # Needs you
 
 - Merge: this changes AEP for every repository, so the merge is yours (`merge:
   human`). Ship it after merging with `claude plugin marketplace update
   aep-marketplace`, `claude plugin update aep@aep-marketplace`, and a restart.
+- After the plugin update, remove the two 2026-12-14 lines from
+  `~/.aep/profile.md` that AEP now carries (thread effort levels; each costly
+  step once with two reviews), so each rule has one home. The vision thread can
+  do it for you.
+- The cap stays at high unless you add `effort-cap:` to the profile's
+  frontmatter.

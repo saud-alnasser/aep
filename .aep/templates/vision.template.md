@@ -28,8 +28,7 @@ effort against.
 References, products it should feel like, qualities that matter, things to avoid.
 
 # Non-negotiables
-Stack, constraints, deadlines, what must not change, what may be pushed or opened,
-and where the progress board is published, if it is.
+Stack, constraints, deadlines, what must not change, what may be pushed or opened.
 
 # Efforts
 | Effort | Depends on |

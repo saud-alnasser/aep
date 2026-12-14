@@ -48,7 +48,7 @@ function read(file) {
 }
 
 function frontmatterField(text, field) {
-  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   if (!block) return null;
   const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\r\\n#]*?)["']?[ \\t]*(#.*)?$`, 'm').exec(block[1]);
   return line && line[1] ? line[1] : null;
@@ -93,11 +93,6 @@ function boardLines(board, top) {
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
   }
-  // The effort cap, said every session so it is never a ceiling nobody saw.
-  if (typeof board?.effort_cap?.notice === 'string') lines.push(`- ${board.effort_cap.notice}`);
-  for (const problem of Array.isArray(board?.effort_cap?.problems) ? board.effort_cap.problems : []) {
-    if (typeof problem === 'string') lines.push(`- effort cap: ${problem}`);
-  }
   // The disk, where it needs attention: low space, long paths off, what
   // finished efforts left, drive letters into the project.
   const warnings = Array.isArray(board?.disk?.warnings) ? board.disk.warnings : [];
@@ -105,15 +100,24 @@ function boardLines(board, top) {
   return lines;
 }
 
+/** The effort cap, said every session so it is never a ceiling nobody saw. */
+function capLines(board) {
+  const cap = board?.effort_cap;
+  if (typeof cap?.notice !== 'string') return [];
+  const problems = Array.isArray(cap.problems) ? cap.problems.filter((item) => typeof item === 'string') : [];
+  return [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
+}
+
 async function board(top) {
   const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
-  if (!fs.existsSync(script)) return [];
+  if (!fs.existsSync(script)) return { rows: [], cap: [] };
   try {
     const aep = await import(pathToFileURL(script).href);
-    if (typeof aep.boardFor !== 'function') return [];
-    return boardLines(await aep.boardFor(top), top);
+    if (typeof aep.boardFor !== 'function') return { rows: [], cap: [] };
+    const read = await aep.boardFor(top);
+    return { rows: boardLines(read, top), cap: capLines(read) };
   } catch {
-    return [];
+    return { rows: [], cap: [] };
   }
 }
 
@@ -153,7 +157,8 @@ async function main() {
   const version = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');
   const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
 
-  const rows = await board(top);
+  const { rows, cap } = await board(top);
+  if (cap.length) sections.push(cap.join('\n'));
   if (rows.length) {
     let text = rows.join('\n');
     if (text.length > BOARD_LIMIT) text = `${text.slice(0, BOARD_LIMIT)}\n(cut; node .aep/scripts/aep.mjs status shows the rest)`;

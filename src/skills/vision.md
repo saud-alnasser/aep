@@ -82,7 +82,7 @@ way to start threads, run them yourself in dependency order, each through
 
 End your turn and let each report wake you; never poll, and keep at most one
 long fallback wake. `[[skills/vision/running]]` covers thread levels, product
-calls, the board, and waking up after a restart or a usage limit.
+calls, and waking up after a restart or a usage limit.
 Begin every turn by reconciling from the state (`aep status`, the forge, the
 threads), whatever woke you, so a lost wake costs nothing. If a thread dies
 before it reports, `/aep:vision <slug>` picks the vision up from its state.

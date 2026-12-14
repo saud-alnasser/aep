@@ -46,12 +46,11 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   more, under `# Proposed`, shown in a demo; each costly step runs once; after
   a host restart or a usage limit the vision wakes its stopped threads and
   re-arms one long fallback wake.
-- **`aep board`** runs `board:` from `rules/version-control.md`, the command
-  that builds a project's own progress board, in the main checkout. The vision
-  runs it after every merge and republishes the result where the vision says.
 
 ### Changed
 
+- **Rule 6 adds a stop**: work that needs more reasoning effort than the cap
+  allows. The decision table gives the cap to the human.
 - **Review keeps two rounds.** A second fresh reviewer reviews the first
   round's fixes whenever there were any, not only after a non-trivial one.
 - **Costly steps run once**, where they tell most: targeted tests between
@@ -61,6 +60,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 
 ### Fixed
 
+- **A file saved with a byte-order mark kept its frontmatter.** Every reader
+  (check, the board, the guard, the session hook) ignored the frontmatter of a
+  file an editor saved as UTF-8 with a BOM, so a profile's cap, a spec's status
+  or a grant was silently lost.
 - **The 5.0 upgrade notice counted eleven skills.** It now lists them without a
   count, so a later skill does not make it wrong.
 
@@ -76,8 +79,6 @@ cap is.
   it for one vision, add `effort-cap:` to the vision file.
 - To let a vision make its own product calls, add `product: vision` to its
   frontmatter.
-- A project with its own progress board sets `board:` in
-  `rules/version-control.md` to the command that builds it.
 - A standing preference in the profile that sets reasoning effort or review
   rounds now has a home in AEP: remove the profile line so the rule is not
   kept twice.

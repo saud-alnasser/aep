@@ -253,12 +253,11 @@ export function readSettings(root) {
   const fields = fs.existsSync(file) ? readArtifact(file).fields : {};
   const tracker = ['github', 'gitlab'].includes(fields.tracker) ? fields.tracker : 'none';
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
-  const board = typeof fields.board === 'string' ? fields.board.trim() : '';
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
   const builders = Number(fields['builder-worktrees']);
   return {
-    tracker, setup, board, stack, runtimeSetup,
+    tracker, setup, stack, runtimeSetup,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -402,7 +401,7 @@ function runSetup(command, cwd) {
 // --- effort files -------------------------------------------------------------------
 
 function setField(text, field, value) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!match) return `---\n${field}: ${value}\n---\n\n${text}`;
   const block = match[1];
   const line = new RegExp(`^${field}:.*$`, 'm');
@@ -2113,12 +2112,12 @@ function showAt(repo, ref, file) {
 }
 
 function frontmatterOf(text) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   return match ? parseFrontmatterBlock(match[1]).fields : {};
 }
 
 function bodyOf(text) {
-  return String(text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+  return String(text ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
 /** Active visions, from the main checkout's `visions/`. */
@@ -2345,7 +2344,8 @@ function renderBoard(boards) {
   const cap = boards.find((board) => board.effort_cap)?.effort_cap;
   if (cap) {
     out.push(cap.notice);
-    for (const problem of cap.problems) waiting.push(problem);
+    const problems = new Set(boards.flatMap((board) => board.effort_cap?.problems ?? []));
+    for (const problem of problems) waiting.push(problem);
     out.push('');
   }
   out.push(waiting.length ? 'Waiting on you:' : 'Nothing is waiting on you.');
@@ -2381,26 +2381,6 @@ function status(root, args) {
     boards.push(one(locate(root).main));
   }
   return { boards, text: renderBoard(boards) };
-}
-
-/**
- * The project's own progress board: `board:` in `rules/version-control.md`
- * names the command that builds it, and this runs it in the main checkout,
- * which holds the base every merge lands on. A vision runs it after each merge
- * and publishes what it built where the vision says. With none set, the board
- * is `aep status`.
- */
-function board(root) {
-  const where = locate(root);
-  const settings = readSettings(root);
-  if (!settings.board) {
-    return { state: 'none', summary: 'no board: is set in rules/version-control.md, so aep status is the board', next: 'set board: to the command that builds this project\'s progress board, to have aep board run it' };
-  }
-  const result = runSetup(settings.board, where.main);
-  if (!result.ok) {
-    return { state: 'failed', command: settings.board, cwd: where.main, status: result.status, tail: result.tail, stop: `the board command failed (exit ${result.status})`, summary: `stopped: the board command failed (exit ${result.status})` };
-  }
-  return { state: 'built', command: settings.board, cwd: where.main, tail: result.tail, summary: `built the board with ${settings.board}` };
 }
 
 function check(root) {
@@ -2489,7 +2469,6 @@ const COMMANDS = {
   close: swept((root, args) => close(root, args), 'after'),
   land,
   builder,
-  board,
   check,
 };
 
@@ -2549,8 +2528,6 @@ const USAGE = [
   '                                                        merged under a grant, tidied: one step per run',
   '  builder <effort> [--release <name|all> [--discard]]  an isolated worktree for one builder, capped by',
   '                                                        builder-worktrees; --release removes it',
-  '  board                                                 run board: from rules/version-control.md, the',
-  '                                                        project\'s own progress board, in the main checkout',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

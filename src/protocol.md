@@ -39,7 +39,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    proved it: the command and its result, the screenshot, or the case traced.
    *Why: a claim of done without evidence is the most expensive kind of wrong.*
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, or an irreversible outward act. Record anything
+   contract or to data at rest, an irreversible outward act, or work that needs
+   more reasoning effort than the cap allows. Record anything
    else in the effort's `# Decisions` or `# Needs you` and keep going. *Why: the
    human gave you the vision so they would not be asked about the steps.*
 
@@ -53,9 +54,14 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
 | what done means for the vision | how to build and test it, in what order |
 | merging and releasing | whether a helper is worth its cost |
+| the cap on reasoning effort | each effort's level, within the cap |
 
 Ask about the left column up front and only then. Decide the right column
 yourself, and record significant choices with one line of why.
+
+No agent runs above the effort cap or raises it: efforts are capped at high
+unless the human's profile says otherwise or a vision lowers it. Levels, the
+cap and each tool's setting are `[[skills/effort/levels]]`.
 
 ## The loop
 

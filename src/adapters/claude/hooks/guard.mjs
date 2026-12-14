@@ -124,7 +124,7 @@ function frontmatterField(file, field) {
 
 function fieldIn(text, field) {
   if (!text) return null;
-  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!block) return null;
   const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\s#]+)["']?`, 'm').exec(block[1]);
   return line ? line[1] : null;
@@ -263,7 +263,7 @@ function grantFor(found) {
  * Quotes around an item are dropped; anything else is no list.
  */
 function listIn(text, field) {
-  const block = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   const line = block && new RegExp(`^${field}:[ \\t]*(.*)$`, 'm').exec(block[1]);
   if (!line) return [];
   const value = line[1].replace(/(^|\s)#.*$/, '').trim();

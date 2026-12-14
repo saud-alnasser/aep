@@ -89,9 +89,8 @@ export const NOTICES = [
       'which the agent maps to its own tool, and nothing runs above a cap: high unless ' +
       'effort-cap: in the frontmatter of ~/.aep/profile.md says otherwise, and lower where a ' +
       'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
-      'may grant its own product calls with product: vision. Set board: in ' +
-      'rules/version-control.md to the command that builds your own progress board, and ' +
-      'aep board runs it. /aep:reframe is a new, opt-in skill.',
+      'may grant its own product calls with product: vision. /aep:reframe is a new, ' +
+      'opt-in skill.',
   },
 ];
 
