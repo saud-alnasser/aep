@@ -69,10 +69,11 @@ every base role. `provider` is needed where the id does not say it.
 
 `node .aep/scripts/aep.mjs route <effort> --role <role>` applies the mask:
 the cheapest entry, by tier then by order, that serves the tier and names the
-role, else a general one, never below the floor: no model that serves nothing
-above the floor's tier runs, other than the floor itself. A `use: rare` entry runs only
-with `--reason`, or when frontier was asked for. Where nothing serves, the
-nearest stronger model runs and the pick says so. For the adversarial review
+role, else a general one, never below the floor: nothing runs at a tier below
+the floor's, and at its tier nothing listed before it. A `use: rare` entry runs only
+with `--reason`, when frontier was asked for, or when nothing else serves.
+Where nothing serves, the nearest stronger model runs, else the strongest
+there is, and the pick says so. For the adversarial review
 round pass `--avoid <first round's model>`: another model, and another provider
 where the roster has one, brings other blind spots. `--log` records the pick in
 the effort's local log, `.aep/scratch/<effort>/log.md`; picks never reach a

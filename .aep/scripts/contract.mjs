@@ -399,6 +399,8 @@ export const STAGES = ['plan', 'build', 'prove', 'review', 'land'];
 export function parseStage(value) {
   const match = /^(plan|build|prove|review|land)(?: (\d+)(?:\/(\d+))?)?(?: \(build (\d+)\))?$/.exec(String(value ?? '').trim());
   if (!match || (match[2] && match[1] !== 'review')) return null;
+  // Two rounds are the budget: a third round, or another budget, is no stage.
+  if ((match[2] && Number(match[2]) > REVIEW_ROUNDS) || (match[3] && Number(match[3]) !== REVIEW_ROUNDS) || (match[4] && Number(match[4]) < 1)) return null;
   return { stage: match[1], round: match[2] ? Number(match[2]) : null, build: match[4] ? Number(match[4]) : null };
 }
 
@@ -417,7 +419,8 @@ export function effortStage({ status = null, ticked = 0, total = 0, commits = 0,
   if (status === 'implemented') derived = 'land';
   const said = parseStage(stage);
   const pick = said && STAGES.indexOf(said.stage) >= STAGES.indexOf(derived) ? said : { stage: derived, round: null };
-  const number = Number(build);
+  // `build:` is the record; a stage that says `(build N)` stands in where it is missing.
+  const number = Number(build ?? said?.build);
   return { stage: pick.stage, round: pick.round ?? null, build: Number.isInteger(number) && number > 1 ? number : null, index: STAGES.indexOf(pick.stage) };
 }
 
@@ -493,9 +496,15 @@ export function isModelTier(value) {
   return MODEL_TIERS.includes(value);
 }
 
-/** True for a role word: lowercase, one word, an open vocabulary. */
+/**
+ * Words that name a model family or a provider, never a role: a shared file
+ * says what the job is, and the profile alone says which model does it.
+ */
+export const MODEL_WORDS = /^(?:claude|gpt|gemini|llama|mistral|grok|deepseek|qwen|phi|o\d)(?:[-.\d]|$)|^(?:anthropic|opus|sonnet|haiku|fable|openai|codex|google|meta|xai|cohere|mixtral|command)$/;
+
+/** True for a role word: lowercase, one word, an open vocabulary, and never a model's or a provider's name. */
 export function isRole(value) {
-  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value);
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(value) && !MODEL_WORDS.test(value);
 }
 
 /** The rank of a tier, cheapest first; -1 for anything else. */
@@ -625,12 +634,15 @@ export function modelRoster({ home = aepHome() } = {}) {
  * The model for one job, by the profile's mask: the cheapest roster entry, in
  * tier order then roster order, that serves the tier and the role, never below
  * the floor. A specialist role prefers an entry that names it; a base role
- * takes any entry that names no roles, or names it. Where none serves, the
- * nearest stronger tier runs, and `fallback` says so. A `use: rare` entry runs
- * only with a reason, or when `frontier` itself was asked for. `avoid` keeps a
- * second review round off the first round's model and provider where the
- * roster has another. Never stops: with no roster, `model` is null and the
- * runtime's own model runs.
+ * takes any entry that names no roles, or names it. The floor is a model:
+ * nothing runs at a tier below its own, and at its tier nothing listed before
+ * it, the roster's cheaper end. Where none serves, the nearest stronger tier
+ * runs; where nothing at or above serves, the strongest model there is runs;
+ * `fallback` says which, and why. A `use: rare` entry runs only with a reason,
+ * when `frontier` itself was asked for, or as the last model that serves.
+ * `avoid` keeps a second review round off the first round's model and provider
+ * where the roster has another. Never stops: with no roster, `model` is null
+ * and the runtime's own model runs.
  */
 export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, reason = null, avoid = null } = {}) {
   const notes = [];
@@ -638,38 +650,45 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
     return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes };
   }
   const base = Object.hasOwn(ROLES, role);
-  // Below the floor: a model that serves nothing above the floor's tier, other
-  // than the floor itself. The human named the cheapest model they accept.
-  const belowFloor = (entry) => Boolean(roster.floor) && entry.id !== roster.floor && Math.max(...entry.tiers.map(tierRank)) <= roster.floorRank;
+  const floorIndex = roster.floor ? roster.entries.findIndex((entry) => entry.id === roster.floor) : -1;
+  // At the floor's tier, a model listed before the floor is cheaper than the
+  // floor the human named, so it does not run there.
+  const allowed = (entry, rank) => floorIndex < 0 || rank > roster.floorRank || roster.entries.indexOf(entry) >= floorIndex;
   const asked = Math.max(tierRank(tier), 0);
+  const start = Math.max(asked, roster.floorRank);
   const rareOk = (entry) => !entry.rare || Boolean(reason) || tier === 'frontier';
+  const serves = (entry) => entry.roles.includes(role) || entry.roles.length === 0;
   // A second round prefers another model, and another provider, for other blind spots.
   const away = (entry) => (entry.id === avoid.id ? 2 : avoid.provider && entry.provider === avoid.provider ? 1 : 0);
-  const order = (pool) => (avoid ? [...pool].sort((a, b) => away(a) - away(b)) : pool);
-  let pick = null;
-  let gap = null;
-  for (let rank = Math.max(asked, roster.floorRank); rank < MODEL_TIERS.length && !pick; rank += 1) {
-    const at = MODEL_TIERS[rank];
-    const serving = roster.entries.filter((entry) => entry.tiers.includes(at) && !belowFloor(entry));
-    const named = serving.filter((entry) => entry.roles.includes(role));
-    const general = serving.filter((entry) => entry.roles.length === 0);
+  const ranked = (pool) => (avoid ? [...pool].sort((a, b) => away(a[0]) - away(b[0])) : pool);
+  const at = (rank, ok) => {
+    const serving = roster.entries.filter((entry) => entry.tiers.includes(MODEL_TIERS[rank]) && allowed(entry, rank) && ok(entry));
     // Named before general; a second round's avoided model goes last across both,
     // so a reviewer named in the roster never shuts out another model.
-    const pool = [...named.map((entry) => [entry, 'named']), ...general.map((entry) => [entry, 'general'])].filter(([entry]) => rareOk(entry));
-    const ranked = avoid ? [...pool].sort((a, b) => away(a[0]) - away(b[0])) : pool;
-    if (ranked.length) pick = { entry: ranked[0][0], tier: at, how: ranked[0][1] };
-    if (!pick) {
-      const rare = order([...named, ...general].filter((entry) => entry.rare));
-      if (rare.length && rank === MODEL_TIERS.length - 1) pick = { entry: rare[0], tier: at, how: 'rare' };
-    }
+    const pool = ranked([...serving.filter((entry) => entry.roles.includes(role)).map((entry) => [entry, 'named']), ...serving.filter((entry) => entry.roles.length === 0).map((entry) => [entry, 'general'])]);
+    return pool.length ? { entry: pool[0][0], tier: MODEL_TIERS[rank], how: pool[0][1] } : null;
+  };
+  let pick = null;
+  for (let rank = start; rank < MODEL_TIERS.length && !pick; rank += 1) pick = at(rank, rareOk);
+  // Then a rare model that serves, before anything that does not.
+  for (let rank = start; rank < MODEL_TIERS.length && !pick; rank += 1) {
+    pick = at(rank, (entry) => entry.rare);
+    if (pick) pick.how = 'rare';
   }
+  let gap = null;
   if (!pick) {
-    const last = roster.entries.filter((entry) => !belowFloor(entry)).at(-1) ?? roster.entries[roster.entries.length - 1];
-    pick = { entry: last, tier: last.tiers[last.tiers.length - 1], how: 'any' };
-  }
-  if (tierRank(pick.tier) > asked) gap = `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}: ${pick.entry.id}, the nearest stronger, runs`;
-  else if (!base && pick.how !== 'named') gap = `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
-  if (pick.how === 'rare' || (pick.entry.rare && !reason && tier !== 'frontier')) notes.push(`${pick.entry.id} is for rare use: record why it ran`);
+    // Nothing at or above the tier serves the role: the strongest model there is
+    // runs, and the gap names it, so a weaker or barred model never runs unsaid.
+    const strongest = [...roster.entries].sort((a, b) => Math.max(...b.tiers.map(tierRank)) - Math.max(...a.tiers.map(tierRank)))[0];
+    const top = MODEL_TIERS[Math.max(...strongest.tiers.map(tierRank))];
+    pick = { entry: strongest, tier: top, how: 'any' };
+    gap = `no model in the profile serves ${role} at ${MODEL_TIERS[start]} or above: ${strongest.id}${serves(strongest) ? '' : ` (kept for ${strongest.roles.join(', ')})`}, at ${top}, runs instead; add one to the roster`;
+  } else if (tierRank(pick.tier) > asked) {
+    gap = start > asked && tierRank(pick.tier) === start
+      ? `the floor, ${roster.floor}, lifts ${role} from ${MODEL_TIERS[asked]} to ${pick.tier}: ${pick.entry.id} runs`
+      : `no model in the profile serves ${role} at ${MODEL_TIERS[asked]}: ${pick.entry.id}, the nearest stronger, runs`;
+  } else if (!base && pick.how !== 'named') gap = `no model in the profile names the role ${role}: ${pick.entry.id} serves it as a general ${pick.tier} model`;
+  if (pick.entry.rare && !reason && tier !== 'frontier') notes.push(`${pick.entry.id} is for rare use: record why it ran`);
   if (avoid && pick.entry.id === avoid.id) notes.push(`no second model serves ${role} at ${pick.tier}: the same model runs this round too`);
   const { id, provider, good_for: goodFor } = pick.entry;
   return { role, tier: pick.tier, model: { id, provider, good_for: goodFor }, fallback: gap, notes };
@@ -969,7 +988,11 @@ export function parseFrontmatterBlock(block) {
 
   let pendingKey = null;
   // A list item may be a map, `- id: x` with its keys indented beneath it, as
-  // the profile's model roster is; the last such map takes those keys.
+  // the profile's model roster is; the last such map takes those keys. A key of
+  // that map with nothing after it opens its own list, its items indented
+  // deeper than the map's dash.
+  let itemIndent = -1;
+  let subList = null;
   const MAP_PAIR = /^([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/;
   const scalar = (raw) => {
     const rest = stripComment(raw ?? '').trim();
@@ -981,20 +1004,30 @@ export function parseFrontmatterBlock(block) {
 
     const item = /^\s+-\s+(.*)$/.exec(line);
     if (item) {
+      const indent = line.length - line.trimStart().length;
+      if (subList && indent > itemIndent) {
+        subList.push(unquote(stripComment(item[1])));
+        continue;
+      }
+      subList = null;
       if (!pendingKey) {
         errors.push(`line ${i + 1}: list item with no key above it`);
         continue;
       }
       const pair = /^["']/.test(item[1]) ? null : MAP_PAIR.exec(item[1]);
       fields[pendingKey].push(pair ? { [pair[1]]: scalar(pair[2]) } : unquote(stripComment(item[1])));
+      if (pair) itemIndent = indent;
       continue;
     }
     const nested = /^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$/.exec(line);
     const last = pendingKey ? fields[pendingKey][fields[pendingKey].length - 1] : null;
     if (nested && last && typeof last === 'object') {
-      last[nested[1]] = scalar(nested[2]);
+      const opens = stripComment(nested[2] ?? '').trim() === '';
+      last[nested[1]] = opens ? [] : scalar(nested[2]);
+      subList = opens ? last[nested[1]] : null;
       continue;
     }
+    subList = null;
 
     const pair = /^([A-Za-z][A-Za-z0-9_-]*):(.*)$/.exec(line);
     if (!pair) {

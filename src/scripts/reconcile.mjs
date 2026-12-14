@@ -182,11 +182,15 @@ export function parseObservation(raw) {
 export function effortOfBody(body) {
   const { fold } = parseFold(body);
   if (fold) return fold.effort === 'none' ? null : fold.effort;
-  // A layout-1 block that is no longer last (a footer appended after it) or
-  // not whole still names its effort: the last such block's effort: line.
-  const blocks1 = [...String(body ?? '').matchAll(/^```aep[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm)];
-  for (const block of blocks1.reverse()) {
-    const line = /^effort: ([A-Za-z0-9][\w.-]*)[ \t]*$/m.exec(block[1]);
+  // A layout-1 fold that is no longer last (a footer appended after it) or
+  // not whole still names its effort: the last such fold's effort: line. Only
+  // a fold outside code counts: a person quoting the layout in a fence of
+  // their own is set aside, its blanked lines keeping the offsets.
+  const outside = String(body ?? '').replace(/^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^\1[^\n]*$/gm, (match, _fence, lang) => (/^aep\s*$/.test(lang) ? match : match.replace(/[^\r\n]/g, ' ')));
+  const folds1 = [...outside.matchAll(/<details>\s*<summary>AEP<\/summary>([\s\S]*?)<\/details>/g)];
+  for (const found of folds1.reverse()) {
+    const block = /^```aep[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/m.exec(found[1]);
+    const line = block && /^fold: \d+[ \t]*$/m.test(block[1]) ? /^effort: ([A-Za-z0-9][\w.-]*)[ \t]*$/m.exec(block[1]) : null;
     if (line) return line[1] === 'none' ? null : line[1];
   }
   const text = String(body ?? '')

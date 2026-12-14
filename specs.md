@@ -478,8 +478,10 @@ when a shared file names a model from the human's roster.
 
 The human's profile masks those terms onto their own models: its frontmatter
 `models:` lists each model's `id`, `provider` (inferred for Claude's), the
-tiers and roles it serves, `good-for:`, and `use: rare` for one kept for when
-it is asked for by name; `floor:` is the weakest tier any agent may run.
+tiers and roles it serves, `good-for:`, and `use: rare` for a costly one that
+runs only with a recorded reason, when frontier is asked for, or as the last
+that serves; `floor:` names the cheapest model the human accepts: nothing runs
+at a tier below its own, and at its tier nothing listed before it.
 `aep route <effort> --role <role> [--tier] [--level] [--avoid <id>] [--reason]
 [--log]` resolves a launch in a fixed order: the role's blueprint, then the
 caps (the level is lowered to the effort cap; the tier never drops below the

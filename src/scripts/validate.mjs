@@ -177,7 +177,7 @@ function checkArtifact(root, file, out) {
     out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; the profile maps tiers to models`);
   }
   if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
-    out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui)`);
+    out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);
   }
   // A spec's build: is raised only when the spec itself changes mid-effort,
   // which buys a fresh pair of review rounds.

@@ -1970,7 +1970,7 @@ function land(root, args) {
   if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
   // The body ends with the fold, written here from the spec, never by hand.
   const body = String(pr.body ?? '');
-  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why })));
+  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why })), visionSlugs(where));
   let rewrote = false;
   if (folded.trim() !== body.trim()) {
     rewrote = true;
@@ -2660,7 +2660,7 @@ function fold(root, args) {
   let written = null;
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
-    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text), 'utf8');
+    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text, visionSlugs(where)), 'utf8');
   }
   return {
     effort: values.effort ?? null,
@@ -2701,13 +2701,15 @@ function route(root, args) {
   let tier = own && asked ? asked : roleTier(role, { spec: fields.model, project: project.model, builder: builderTier });
   // A parent may raise a fixed role's tier, never lower it below its blueprint.
   if (asked && !own && tierRank(asked) > tierRank(tier)) tier = asked;
-  const wantedLevel = flag('level') && (role === 'builder' || !ROLES[role]) ? flag('level') : null;
+  if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
+  const wantedLevel = flag('level') && own ? flag('level') : null;
   const level = wantedLevel ? (effortRank(wantedLevel) > effortRank(cap.level) ? cap.level : wantedLevel) : roleLevel(role, { spec: fields.effort, cap: cap.level });
   const avoid = flag('avoid');
   const roster = modelRoster();
   const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
   const pick = routeModel(roster, { role, tier, reason: flag('reason'), avoid: avoidEntry });
   const notes = [...pick.notes];
+  if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
   const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${flag('reason') ? `; why: ${flag('reason')}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
@@ -2738,27 +2740,40 @@ function codeBlanked(body) {
   return body.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, blank).replace(/`[^`\n]*`/g, blank);
 }
 
+/** The 5.1 to 5.3 comment's markers, as AEP wrote them: an effort's path, or a vision by slug or path. */
+const EFFORT_MARK = /^\s*effort:\s*\S*efforts\/[^/\s]+\/?\s*$/m;
+const VISION_MARK = /^\s*vision:\s*(?:\S*\/)?([^/\s]+?)(?:\.md)?\s*$/m;
+
+/** The visions this repository has, by slug: a `vision:` marker counts only for one of them. */
+function visionSlugs(where) {
+  return new Set(visionsOf(aepIn(where.main, where)).map((vision) => vision.slug));
+}
+
 /**
  * The AEP marker blocks in a body outside code, in order, wherever they sit:
  * the bare HTML comment of 5.1 to 5.3, and the `AEP` fold of 5.0 or layout 1.
- * Either counts only with an `effort:` or `vision:` line, so a comment a person
- * left is not one. A fold's own fence is read from the body itself.
+ * A comment counts only in the shape AEP wrote it, an effort's path or a vision
+ * this repository has (`visions`), so a comment a person left (`effort: medium,
+ * I think`) is never taken. A fold's own fence is read from the body itself.
  */
-function markerBlocks(body) {
+function markerBlocks(body, visions) {
   const blocks = [];
   for (const match of codeBlanked(body).matchAll(/<!--([\s\S]*?)-->|<details>\s*<summary>AEP<\/summary>[\s\S]*?<\/details>/g)) {
-    const text = match[1] ?? body.slice(match.index, match.index + match[0].length);
-    if (/^\s*(?:effort|vision):/m.test(text)) blocks.push({ start: match.index, end: match.index + match[0].length, text });
+    const comment = match[1] !== undefined;
+    const text = comment ? match[1] : body.slice(match.index, match.index + match[0].length);
+    const vision = VISION_MARK.exec(text)?.[1];
+    const ours = comment ? EFFORT_MARK.test(text) || Boolean(vision && visions.has(vision)) : /^\s*(?:effort|vision):/m.test(text);
+    if (ours) blocks.push({ start: match.index, end: match.index + match[0].length, text });
   }
   return blocks;
 }
 
 /** The vision a body's fold names, else its last marker block, as `vision: <slug>` or `vision: .aep/visions/<slug>.md`. */
-function visionOfBody(body) {
+function visionOfBody(body, visions) {
   const { fold } = parseFold(body);
   if (fold) return fold.vision === 'none' ? null : fold.vision;
-  for (const block of markerBlocks(body).reverse()) {
-    const line = /^\s*vision:\s*(?:\S*\/)?([^/\s]+?)(?:\.md)?\s*$/m.exec(block.text);
+  for (const block of markerBlocks(body, visions).reverse()) {
+    const line = VISION_MARK.exec(block.text);
     if (line) return line[1];
   }
   return null;
@@ -2769,9 +2784,9 @@ function visionOfBody(body) {
  * block is taken out with the blank lines after it, then `withFold` ends the
  * body with the fold. Every other byte is the body's own.
  */
-function rewrittenBody(body, fold) {
+function rewrittenBody(body, fold, visions) {
   let rest = body;
-  for (const block of markerBlocks(body).reverse()) rest = rest.slice(0, block.start) + rest.slice(block.end).replace(/^\s+/, '');
+  for (const block of markerBlocks(body, visions).reverse()) rest = rest.slice(0, block.start) + rest.slice(block.end).replace(/^\s+/, '');
   return withFold(rest, fold);
 }
 
@@ -2781,13 +2796,13 @@ function rewrittenBody(body, fold) {
  * Only a body AEP wrote is a candidate, known by its own marker: a label proves
  * nothing, since the label job labels a person's pull request too.
  */
-function bodyPlan(where, index, kind, item) {
+function bodyPlan(where, index, visions, kind, item) {
   const body = String(item.body ?? '');
   const base = { number: item.number, kind, title: item.title ?? null };
   const { fold: current, problems } = parseFold(body);
   if (!current && aepFoldLast(body) && /^```aep/m.test(body)) return { ...base, action: 'skipped', reason: `its AEP fold is malformed: ${problems.join('; ')}` };
   const effort = effortOfBody(body);
-  const vision = effort ? null : visionOfBody(body);
+  const vision = effort ? null : visionOfBody(body, visions);
   if (!effort && !vision) return { ...base, action: 'skipped', reason: 'not AEP\'s: no effort or vision marker' };
   const named = { ...base, name: effort ?? `vision ${vision}`, ...(effort ? { effort } : { vision }) };
   let values;
@@ -2800,13 +2815,13 @@ function bodyPlan(where, index, kind, item) {
       throw error;
     }
   } else {
-    if (!VISION_SLUG.test(vision)) return { ...named, action: 'skipped', reason: `vision: "${vision}" is not a vision's name` };
+    if (!VISION_SLUG.test(vision) || !visions.has(vision)) return { ...named, action: 'skipped', reason: `vision: "${vision}" names no vision of this repository` };
     values = visionFoldValues(where, vision);
   }
   const after = renderFold(values);
-  const next = rewrittenBody(body, after);
+  const next = rewrittenBody(body, after, visions);
   if (next.trim() === body.trim()) return { ...named, action: 'unchanged' };
-  const before = markerBlocks(body).map((block) => body.slice(block.start, block.end)).join('\n\n');
+  const before = markerBlocks(body, visions).map((block) => body.slice(block.start, block.end)).join('\n\n');
   return { ...named, action: 'rewrite', before, after, body: next };
 }
 
@@ -2850,7 +2865,8 @@ function bodies(root, args) {
     listed.push(...items.map((item) => [kind, item]));
   }
   const index = effortIndex(where);
-  const items = listed.map(([kind, item]) => bodyPlan(where, index, kind, item));
+  const visions = visionSlugs(where);
+  const items = listed.map(([kind, item]) => bodyPlan(where, index, visions, kind, item));
   const unknown = only ? [...only].filter((number) => !items.some((item) => item.number === number && item.action === 'rewrite')) : [];
   if (unknown.length) throw new Stop(`--apply names ${unknown.map((number) => `#${number}`).join(', ')}, which aep bodies would not rewrite; nothing was written. Run it without --apply to see the list`, { unknown });
   for (const item of items) {
