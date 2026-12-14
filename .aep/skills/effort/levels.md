@@ -33,9 +33,9 @@ An open spec without one gets one from the table when next worked.
 | the vision thread | medium |
 
 Each fixed level is lowered to the cap where the cap is lower. An effort's own
-level is not: a spec whose `effort:` is above the cap does not start, and
-`aep status` lists it as waiting on the human, who raises the cap or has the
-spec lowered to it.
+level is not: `aep open` refuses a spec above the cap, and `aep status` holds
+one the cap later fell below. Either waits for the human to raise the cap or
+lower the spec.
 
 ## The cap
 

@@ -2390,7 +2390,14 @@ section('effort', async () => {
   draft(repo, 'hard-thing', ['done'], 'effort: high\nvision: crunch\n');
   draft(repo, 'easy-thing', ['done'], 'effort: medium\n');
   const opener = (slug) => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['open', slug], { cwd: repo, env });
+  // A spec above the cap does not start; one opened before its vision lowered
+  // the cap waits on the human.
+  const refused = opener('hard-thing');
+  ok(refused.code !== 0 && /hard-thing asks for effort: high, above the cap, medium \(vision crunch\)/.test(json(refused.stdout)?.stop ?? '') && !fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')), 'open refuses a spec above the cap in force, and starts nothing', refused);
+  const crunch = path.join(repo, '.aep', 'visions', 'crunch.md');
+  fs.writeFileSync(crunch, read(crunch).replace('effort-cap: medium', 'effort-cap: high'), 'utf8');
   opener('hard-thing');
+  fs.writeFileSync(crunch, read(crunch).replace('effort-cap: high', 'effort-cap: medium'), 'utf8');
   opener('easy-thing');
   const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
   ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /effort-cap:/.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
@@ -2429,7 +2436,7 @@ section('effort', async () => {
 
   // The session hook says it too.
   const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
-  ok(/efforts are capped at high/.test(said) && /effort high, capped at medium/.test(said), 'the session hook says the cap and each effort\'s level', said);
+  ok(/efforts are capped at high/.test(said) && /effort high, above its cap, medium: it waits on the human/.test(said) && /easy-thing[^\n]*effort medium(?!,)/.test(said), 'the session hook says the cap, each effort\'s level, and which wait above their cap', said);
   ok(said.indexOf('efforts are capped at') < said.indexOf('Open work:'), 'the session hook says the cap ahead of the efforts, where a long board cannot cut it', said);
 
   // install and upgrade say it.
@@ -2977,6 +2984,7 @@ section('board', async () => {
     ['never settles in sections()', 'export function sections() {\n  return new Promise(() => {});\n}\n', /board hook failed: it ended with exit code \d+ before returning its sections/],
     ['keeps a timer alive without answering', 'export async function sections() {\n  await new Promise((done) => setTimeout(done, 60000));\n  return [];\n}\n', /board hook failed: it took longer than 3 seconds/],
     ['calls process.exit', 'export function sections() {\n  process.exit(0);\n}\n', /board hook failed: it ended with exit code 0 before returning its sections/],
+    ['prints more than 64 MB', 'process.stdout.write(\'x\'.repeat(65 * 1024 * 1024));\nexport function sections() {\n  return [];\n}\n', /board hook failed: it printed more than 64 MB/],
   ];
   for (const [what, source, said] of cases) {
     const result = hooked(source);
@@ -3101,7 +3109,7 @@ section('drive', async () => {
   commitAll('inside');
   r = check();
   const second = printed(r);
-  ok(!failsOn(r, DRIVE) && said(r) === `skills/effort/drive.md: the 3 files it covers changed since it was verified: drive them again, fix the page, then set verified: ${second}`
+  ok(!failsOn(r, DRIVE) && said(r) === `skills/effort/drive.md: files it covers changed since it was verified (it covers 3): drive them again, fix the page, then set verified: ${second}`
     && second && second !== first, 'a change under its paths warns, with the count and the new value to set', r.stdout);
   const cli = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
   ok(cli.stdout.includes(`set verified: ${second}`), 'aep check prints the warning', cli.stdout);
@@ -3115,6 +3123,19 @@ section('drive', async () => {
   git(repo, 'branch', '-q', '-D', 'feature');
   r = check();
   ok(!warnsOn(r, DRIVE) && (await fingerprintHere(repo)) === second, 'after a squash merge, with the branch deleted, the same value holds and the page is quiet', r.stdout);
+
+  // A page whose paths cover itself settles: setting verified: is not a change.
+  const SELF = 'paths: ["**"]\n';
+  drive('', SELF);
+  commitAll('covers itself');
+  const own = printed(check());
+  drive(`verified: ${own}\n`, SELF);
+  commitAll('verified itself');
+  r = check();
+  ok(own && !warnsOn(r, DRIVE), 'a page whose paths cover the page itself is quiet once its printed value is set', r.stdout);
+  ok(/covers more files than check can fingerprint/.test(checker.driveDrift({ paths: ['**'] }, () => false) ?? ''), 'a listing too large to read warns rather than going quiet');
+  drive(`verified: ${second}\n`);
+  commitAll('back to the app paths');
 
   // No repository around the tree: the git checks are skipped, not failed.
   const loose = tempDir('drive-loose');

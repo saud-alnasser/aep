@@ -21,6 +21,8 @@ import { pathToFileURL } from 'node:url';
 const CONTEXT_LIMIT = 9500;
 const PROFILE_LIMIT = 3000;
 const BOARD_LIMIT = 4000;
+// AEP's reasoning-effort scale, lowest first, as contract.mjs has it (this hook imports nothing but Node).
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 function readInput() {
   try {
@@ -88,7 +90,10 @@ function boardLines(board, top) {
     if (surface) parts.push(same(surface, top) ? 'surface: this session\'s directory' : `surface ${surface}`);
     const checks = effort.checks;
     if (checks && typeof checks === 'object' && checks.total) parts.push(`checks ${checks.ticked ?? checks.done ?? 0}/${checks.total} ticked`);
-    if (effort.effort_level) parts.push(`effort ${effort.effort_level}${effort.cap && effort.cap !== board?.effort_cap?.level ? `, capped at ${effort.cap}` : ''}`);
+    if (effort.effort_level) {
+      const above = effort.cap && LEVELS.indexOf(effort.effort_level) > LEVELS.indexOf(effort.cap);
+      parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it waits on the human` : ''}`);
+    }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);

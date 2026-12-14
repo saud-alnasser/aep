@@ -439,8 +439,8 @@ ignored and reported. Install, upgrade, `aep status` and the session hook say
 "efforts are capped at" the level, and how to change it. No agent runs above
 the cap or raises it; raising it is the human's, in so many words. An effort
 that needs more stops and asks, and a spec whose `effort:` is above the cap
-does not start: it waits on the human, who raises the cap or has the spec
-lowered; the fixed levels (a reviewer, a scout, the vision thread) are lowered
+does not start: `aep open` refuses it, and `aep status` holds one the cap fell
+below after it opened, until the human raises the cap or has the spec lowered; the fixed levels (a reviewer, a scout, the vision thread) are lowered
 to the cap. An effort that changes level mid-way records
 the change and why under `# Decisions`, and returns to its spec's level after.
 
@@ -556,7 +556,8 @@ else `init.defaultBranch`, `main` or `master`, the first that exists.
 **open.** For a new slug: numbers the effort (`--number`, else the next free
 number), refuses a slug whose branch the primary remote (every remote, where
 none is found) already holds where `tracker:` is on, creates branch
-`<number>-<slug>` with no upstream from the base (the default branch, the
+`<number>-<slug>` (refusing a draft whose `effort:` is above the cap in force,
+11.9) with no upstream from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
 in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the

@@ -31,8 +31,10 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   for its efforts with `effort-cap:`; the lowest wins, and a value that is not
   a cap is ignored and reported. Install, upgrade, `aep status` and the session
   hook say "efforts are capped at" the level and how to change it. No agent
-  runs above it: an effort that needs more stops and asks, and one that
-  changes level mid-way records why under `# Decisions` and returns after.
+  runs above it: `aep open` refuses a spec above the cap, `aep status` holds
+  one the cap fell below later, an effort that needs more stops and asks, and
+  one that changes level mid-way records why under `# Decisions` and returns
+  after. Reviewers, scouts and the vision thread are lowered to the cap.
 - **Sharpening.** Spec drafting asks what a top professional would do beyond
   the brief, the rawest material to start from, the methods to use, and what
   would independently show the result is right, which shapes the checks.

@@ -42,8 +42,10 @@
 // `context` arrives as JSON (`escape` is the runner's own) and the answer
 // must be JSON too. A hook that throws, returns another shape, exits before it
 // answers, or takes longer than 20 seconds (it is then killed) is reported on
-// the page as a section of its own, and the board is still written. What a
-// hook leaves running after it answers is ended with its process.
+// the page as a section of its own, and the board is still written. Timers and
+// servers a hook leaves running end with its process once it answers; a child
+// process it starts that holds the output open is not, and the build then
+// waits for the timeout before it takes the answer.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -309,6 +311,7 @@ function hookSections(file, context) {
   }
   if (answer?.error !== undefined) return failed(String(answer.error));
   if (!answer || !('result' in answer)) {
+    if (child.error?.code === 'ENOBUFS') return failed('it printed more than 64 MB, so its answer could not be read');
     if (child.error?.code === 'ETIMEDOUT' || (child.signal && !child.status)) return failed(`it took longer than ${Math.round(timeout / 100) / 10} seconds`);
     const said = String(child.stderr ?? '').trim().split(/\r?\n/).filter(Boolean).at(-1);
     return failed(`it ended with exit code ${child.status ?? 'none'} before returning its sections${said ? `: ${said}` : ''}`);

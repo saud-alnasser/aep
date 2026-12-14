@@ -1240,6 +1240,15 @@ function open(root, args) {
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
 
+  // A spec above the cap in force does not start: raising the cap, or the
+  // spec's level coming down to it, is the human's.
+  const visionSlug = args.flags.vision ?? draftFields.vision;
+  const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === visionSlug);
+  const cap = effortCap(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {});
+  if (draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)) {
+    throw new Stop(`${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}). It does not start: ask the human to raise the cap, or lower its effort:`, { effort: draftFields.effort, cap: cap.level });
+  }
+
   // What it builds on decides where it starts. `--on` names it outright; a
   // draft's `builds-on:` stacks only where the repository stacks.
   const named = [...(args.flags.on ? [args.flags.on] : []), ...[].concat(draftFields['builds-on'] ?? []).map(String)];

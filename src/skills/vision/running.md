@@ -9,8 +9,8 @@ use-when: "a vision is running: launching a thread at its level, deciding a prod
 Run the vision thread at medium: it relays, merges and launches. Launch each
 effort's thread at its spec's `effort:` level, the way your runtime's page
 says. Levels, the cap and how each tool sets them are
-`[[skills/effort/levels]]`. A spec above the cap in force (`aep status` lists
-it as waiting) is not launched, and an effort that asks mid-run to go above
+`[[skills/effort/levels]]`. A spec above the cap in force is not launched
+(`aep open` refuses it), and an effort that asks mid-run to go above
 the cap waits too: both are the human's to answer, so ask once, here, to raise
 the cap or lower the spec. A raise they
 give goes to the profile, since a vision can only lower the cap; where this
@@ -43,8 +43,8 @@ After every merge, run `node .aep/scripts/aep.mjs board` from the main
 checkout. It writes one self-contained page: each active vision's map and
 milestones, the efforts in flight with their checks, merges over time, and what
 waits on the human. Republish it wherever the human asked to see it (an
-artifact, a shared page, `--out` into a site); where the runtime renders HTML
-in the chat, show it there when you report. A project that wants more on it
+artifact, a shared page, `--out` into a site); in the chat, show a small summary
+of it (`[[skills/write]]`), never the page itself. A project that wants more on it
 (screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
 calls for extra sections; AEP never writes that file.
 

@@ -338,9 +338,13 @@ export function drivePaths(fields) {
   return [].concat(fields?.paths ?? []).map((entry) => String(entry).trim().replace(/^\.\//, '')).filter(Boolean);
 }
 
-/** The git command whose output a fingerprint is taken over, run at the repository root. */
-export function fingerprintCommand(paths) {
-  return ['-c', 'core.quotePath=true', 'ls-files', '-s', '--', ...paths.map((glob) => `:(glob)${glob}`)];
+/**
+ * The git command whose output a fingerprint is taken over, run at the
+ * repository root. The drive page itself is left out, so setting its
+ * `verified:` never changes what it fingerprints.
+ */
+export function fingerprintCommand(paths, page = null) {
+  return ['-c', 'core.quotePath=true', 'ls-files', '-s', '--', ...paths.map((glob) => `:(glob)${glob}`), ...(page ? [`:(exclude,literal)${page}`] : [])];
 }
 
 /**
@@ -368,17 +372,18 @@ export function driveFingerprint(lsFiles) {
  * run (no git, no repository) is skipped without a word. Each warning carries
  * the value to set.
  */
-export function driveDrift(fields, run) {
+export function driveDrift(fields, run, page = null) {
   const paths = drivePaths(fields);
   if (paths.length === 0) return 'names no paths:, so check cannot tell when what it drives has changed. List the globs it covers';
-  const listed = run(fingerprintCommand(paths));
+  const listed = run(fingerprintCommand(paths, page));
+  if (listed === false) return `paths: covers more files than check can fingerprint (${paths.join(', ')}). Narrow the globs to what the page drives`;
   if (listed === null || listed === undefined) return null;
   const { fingerprint, files } = driveFingerprint(listed);
   if (files === 0) return `paths: matches no file in this repository (${paths.join(', ')}). The globs are relative to the repository root; fix them`;
   const verified = typeof fields?.verified === 'string' ? fields.verified.trim().toLowerCase() : '';
   if (!verified) return `never verified end to end: drive it once, then set verified: ${fingerprint}`;
   if (verified === fingerprint) return null;
-  return `the ${files} file${files === 1 ? '' : 's'} it covers changed since it was verified: drive them again, fix the page, then set verified: ${fingerprint}`;
+  return `files it covers changed since it was verified (it covers ${files}): drive them again, fix the page, then set verified: ${fingerprint}`;
 }
 
 /**
@@ -391,10 +396,12 @@ export function checkDrive(root) {
   if (!fs.existsSync(file)) return [];
   const repository = path.dirname(root);
   const run = (args) => {
-    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 16 * 1024 * 1024 });
+    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+    if (result.error?.code === 'ENOBUFS') return false;
     return result.error || result.status !== 0 ? null : result.stdout;
   };
-  const warning = driveDrift(readArtifact(file).fields, run);
+  const page = path.relative(repository, file).split(path.sep).join('/');
+  const warning = driveDrift(readArtifact(file).fields, run, page);
   return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
 }
 
