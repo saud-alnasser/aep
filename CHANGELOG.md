@@ -13,7 +13,8 @@ bodies follow one known, open-ended pattern.
   whose base would be another effort's unmerged branch, by `--on`, by its
   draft's `builds-on:`, or by `stack: true` from the current branch, opens
   only where `allow: [stack]` stands in its draft spec or in the vision file
-  it names. Otherwise it refuses, naming what it waits on and how to grant
+  it names. Under `stack: true`, a current branch that has already merged
+  needs no grant, and the effort starts from the default branch's tip. Otherwise it refuses, naming what it waits on and how to grant
   stacking. An effort already stacked keeps working: re-entering it checks
   nothing.
 - **The vision launches a dependent effort once its dependency merged.** A
@@ -37,7 +38,9 @@ bodies follow one known, open-ended pattern.
 - **`aep check` rejects an `allow:` that is not a list of known acts**
   (`force-push`, `push-base`, `push-tags`, `publish`, `release`,
   `write-outside`, `stack`), so a misspelt grant no longer grants nothing in
-  silence. One bare act (`allow: stack`) still reads as a list of one.
+  silence. One bare act (`allow: stack`) still reads as a list of one. To
+  upgrade, remove or rename any act `aep check` reports, such as
+  `allow: [merge]`: it never granted anything.
 
 ### Fixed
 

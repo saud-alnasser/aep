@@ -443,8 +443,13 @@ sections dropped: the write skill's `reports` page. Which runtime shows
 what is in the write skill, not the protocol. A choice is explained,
 illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary, except in one place: a pull request or issue body
-is written for people with the full Markdown set, opening with what changed and
-why, then how it was proven, then what needs a person, and ends with one fold,
+is written for people in a known order, each section headed by its emoji (a
+pull request: Outcome, What changed, Checks, Evidence, Risks / follow-ups,
+Links; an issue: What happens, Expected, Seen in, Idea), a skeleton a writer
+drops from and adds to in the same style, with `code` for names, fenced code
+blocks with a language tag for commands, excerpts, diffs and logs, and inline
+HTML (`<details>`, `<kbd>`, `<sub>`) where Markdown has none; `aep check` never
+fails a body for a missing section. It ends with one fold,
 closed by default, `<details><summary>AEP</summary>`, that holds everything
 agents need in one recorded layout (13, `fold`): the effort, its vision, stage,
 checks, grants, any bypass reason, decisions, review and links, which scripts
@@ -1101,6 +1106,9 @@ upgrade notes.
 - install into a temporary repository validates;
 - `open` creates, re-enters and recreates an effort, and stacks with `--on`
   only under `allow: [stack]`, in the spec or its vision file;
+- a pull request body and an issue body rendered from the templates show the
+  known order, the emoji headings, code highlights, a fenced block with a
+  language and a `<details>` block, with the fold last;
 - `close` refuses an unticked check and a branch behind its base, stops with
   `--stop`, and removes a worktree holding a path longer than 260 characters;
 - `open` and `builder` refuse below the disk floor and warn below the mark;

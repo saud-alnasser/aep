@@ -30,9 +30,9 @@ Fix these when you see them:
 - *serves as* and *stands as* for *is*; *not just X but Y*;
 - ideas forced into threes; synonyms rotated for variety;
 - vague attribution (*experts say*) and lists of sources that establish nothing;
-- em dashes, curly quotes, and decorative emoji (a body's section markers are not
-  decoration). A script checks these in
-  shipped text; use commas, colons, parentheses or a new sentence.
+- em dashes, curly quotes, and decorative emoji (a body's section markers are
+  not decoration). A script checks dashes and quotes; use commas, colons,
+  parentheses or a new sentence.
 
 Removing patterns is half the job. Give it a voice: vary the rhythm, say the
 awkward part plainly, use *I* or *we* where it fits.

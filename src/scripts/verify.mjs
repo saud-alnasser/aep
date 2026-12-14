@@ -1057,7 +1057,7 @@ section('resume', () => {
   git(repo, 'merge', '-q', '--no-edit', '1-first');
   draft(below, 'after-merge');
   r = aep(below, 'open', 'after-merge');
-  ok(r.code === 0 && r.out.base === '1-first' && !r.out.builds_on.some((need) => need.effort === '1-first'), 'with stack: true, from a merged effort\'s branch, open needs no grant', r.out);
+  ok(r.code === 0 && r.out.base === 'main' && !r.out.builds_on.some((need) => need.effort === '1-first'), 'with stack: true, from a merged effort\'s branch, open needs no grant and starts from the default branch\'s tip', r.out);
 });
 
 section('merged', () => {
@@ -3718,7 +3718,7 @@ section('reconcile', async () => {
   const template = read(path.join(SRC, 'templates', 'pull-request.template.md'));
   const exampleOf = (text) => /^(`{3,})markdown\r?\n([\s\S]*?)\r?\n\1[ \t]*$/m.exec(text)?.[2] ?? '';
   const body = exampleOf(template);
-  const people = body.slice(0, body.indexOf('<details>'));
+  const people = body.slice(0, body.indexOf('<details><summary>AEP'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
   ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## 🙋 Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
@@ -3746,7 +3746,7 @@ section('reconcile', async () => {
   }
   ok(/skeleton, not a form/.test(template) && /never a form/.test(issueTemplateText) && /same style/.test(template) && /same\s+style/.test(issueTemplateText), 'both body templates say the order is a skeleton: drop a section, add one in the same style');
   eq([contract.parseFold(body, { values: false }).problems, contract.parseFold(issueBody, { values: false }).problems], [[], []], 'both body templates end with the fold in the recorded layout');
-  ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details>'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
+  ok(contract.aepFoldLast(issueBody) && !/\bAEP\b|effort:/.test(issueBody.slice(0, issueBody.indexOf('<details><summary>AEP'))), 'the issue body ends with the closed AEP fold, and nothing agent-only sits above it', issueBody);
   eq([contract.aepFoldLast('text\n\n<details><summary>AEP</summary>\n\nx\n\n</details>\n'), contract.aepFoldLast('text'), contract.aepFoldLast('<details><summary>AEP</summary>\nx\n</details>\n\nmore'), contract.aepFoldLast('<details open><summary>AEP</summary>\nx\n</details>')], [true, false, false, false], 'the fold must exist, be closed by default, and come last');
   const values = { effort: '12-thing', vision: 'crunch', stage: 'review 2', checks: '3/4', grants: 'merge: auto (spec)', bypass: null, decisions: 2, review: '2 rounds, all fixed', links: 'spec .aep/efforts/12-thing/spec.md' };
   const once = contract.withFold('For people.\n\n<!--\neffort: .aep/efforts/12-thing/\n-->\n', contract.renderFold(values));
