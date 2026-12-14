@@ -124,6 +124,10 @@ cap is.
   it for one vision, add `effort-cap:` to the vision file.
 - To let a vision make its own product calls, add `product: vision` to its
   frontmatter.
+- Draft `.aep/product.md` from the new `product` template, from the README,
+  the visions and any design document (link a design document, never copy
+  it). The upgrade prints a reminder while there is none; the agent shows the
+  draft and writes it only on your yes.
 - A standing preference in the profile that sets reasoning effort or review
   rounds now has a home in AEP: remove the profile line so the rule is not
   kept twice.

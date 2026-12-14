@@ -2419,8 +2419,13 @@ section('effort', async () => {
   profile('---\neffort-cap: ultra\n---\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/Waiting on you:[\s\S]*effort-cap "ultra"/.test(text) && /efforts are capped at high \(the default\)/.test(text), 'status reports a bad cap and keeps the default', text);
-  const reported = node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-bad-cap')], { env });
+  const bare = makeRepo('effort-bad-cap');
+  const reported = node(path.join(SCRIPTS, 'install.mjs'), ['--into', bare], { env });
   ok(/warning: effort-cap "ultra"/.test(reported.stdout), 'install reports a bad cap', reported.stdout.slice(-600));
+  ok(/no \.aep\/product\.md: draft one from templates\/product\.template\.md[\s\S]*only once the human confirms it/.test(reported.stdout) && !fs.existsSync(path.join(bare, '.aep', 'product.md')), 'install asks for a product page drafted for the human to confirm, and writes none itself', reported.stdout.slice(-600));
+  write(bare, '.aep/product.md', '---\nuse-when: "starting a vision or an effort"\n---\n\n# Product\n\nA queue.\n');
+  const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', bare, '--update'], { env });
+  ok(again.code === 0 && !/no \.aep\/product\.md/.test(again.stdout) && read(path.join(bare, '.aep', 'product.md')).includes('A queue.'), 'an upgrade with a product page leaves it and says nothing of it', again.stdout.slice(-600));
   const fleet = tempDir('effort-fleet');
   git(fleet, 'clone', '-q', repo, 'one');
   git(fleet, 'clone', '-q', repo, 'two');
@@ -2518,6 +2523,8 @@ section('woven', () => {
   const product = src('templates/product.template.md');
   ok(/optional/.test(product) && /# North star/.test(product) && /# Core rules/.test(product) && /Visions link it/.test(product), 'the product template is the optional page above the visions');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
+  ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Link a design document rather than copying from it/.test(src('skills/install.md')) && /only on their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
+  ok(/5\.4's `\.aep\/product\.md`, is\s+drafted, shown, and written only on their yes/.test(src('skills/manage.md')), 'the upgrade drafts it the same way');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');

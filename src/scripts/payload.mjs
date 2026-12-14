@@ -92,7 +92,7 @@ export const NOTICES = [
       'vision sets effort-cap:. Specs without effort: still run; give open ones a level. A vision ' +
       'may grant its own product calls with product: vision. New: /aep:reframe, run once for a ' +
       'new vision; aep board, the progress page; an optional .aep/product.md above the ' +
-      'visions; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through.',
+      'visions, which the agent drafts for you to confirm; and an optional drive page, .aep/skills/effort/drive.md, that efforts verify through.',
   },
 ];
 

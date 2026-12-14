@@ -485,7 +485,10 @@ premise the fixes shared before a third; both are on the effort skill's
 product's own vision for its whole life (what it is, who it is for, its north
 star and core rules), above the milestone visions, which link it. Agents read
 it when it exists, and nothing checks for it or warns without it; a project
-with its own design document makes it a paragraph and a link. Expert words go
+with its own design document makes it a paragraph and a link. Install and the
+upgrade to 5.4 print a reminder while there is none, and the agent drafts it
+from the README, the visions and any design document (linked, never copied)
+and writes it only on the human's yes. Expert words go
 where AEP already keeps the problem's words: sharpening names the one to three
 an effort turns on, with sources opened and confirmed, and the domain page
 puts the lasting ones in the vocabulary of their context. A report introduces
@@ -801,7 +804,9 @@ touches the repository's, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
-Both end by saying where the effort cap is and how to change it.
+Both end by saying where the effort cap is and how to change it, and, while
+there is no `.aep/product.md`, that the agent should draft one for the human
+to confirm (11.12).
 
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and `position/`; removes

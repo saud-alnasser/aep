@@ -7,6 +7,8 @@ use-when: "writing the product's own vision, the optional page above the milesto
 Copy to `.aep/product.md`. It is optional: one page that says what the app or
 game is for its whole life, above the visions, each of which is one milestone
 of it. Visions link it, and agents read it when it exists; nothing needs it.
+Install and the upgrade to 5.4 draft it for the human, who confirms it before
+it is written.
 Where the project already keeps its design in a document of its own, this page
 is a paragraph and a link to it.
 
