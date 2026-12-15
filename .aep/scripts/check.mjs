@@ -515,6 +515,7 @@ export function checkOutsideDeclared(root) {
         const missing = ['path', 'owner', 'cleanup'].filter((key) => typeof item[key] !== 'string' || !item[key].trim());
         if (missing.length) hits.push(`${rel}: outside: entry ${at + 1} has no ${missing.join(', ')}: each folder written outside the checkout names its path, its owner and its cleanup`);
         else if (!ABSOLUTE.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} has the relative path ${item.path.trim()}: give the absolute path`);
+        else if (/^(?:[A-Za-z]:)?[\\/]*$/.test(item.path.trim()) || /(^|[\\/])\.\.([\\/]|$)/.test(item.path)) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a drive root, or a path through .., is never one build's folder`);
       });
     }
   }

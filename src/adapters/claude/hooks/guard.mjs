@@ -392,13 +392,16 @@ export function resolveContext(context = {}) {
   if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
-  // The folders outside the checkout the main checkout's rule declares.
+  // The folders outside the checkout the rule declares, as merged: read from
+  // the primary remote's copy of the base, never the working copy an agent can
+  // edit. A folder too wide to be one build's (a root, one holding the home
+  // folder, the AEP home or a checkout) declares nothing.
   if (out.outside === undefined) {
-    let text = '';
-    try {
-      text = fs.readFileSync(path.join(out.mainRoot, '.aep', 'rules', 'version-control.md'), 'utf8');
-    } catch {}
-    out.outside = outsideIn(text);
+    const remote = out.base && primaryRemote(out.mainRoot, out.base);
+    const text = remote ? git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/rules/version-control.md`]) : null;
+    const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
+    out.outside = outsideIn(text ?? '').map((dir) => path.resolve(dir))
+      .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
   }
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);

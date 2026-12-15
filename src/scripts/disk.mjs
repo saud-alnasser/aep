@@ -34,8 +34,12 @@ function windowsTool(program, args) {
   return { ok: result.status === 0, stdout: String(result.stdout ?? ''), stderr: String(result.stderr ?? '') };
 }
 
+/** Windows and macOS compare paths without case; Linux does not. */
+const CASELESS = process.platform === 'win32' || process.platform === 'darwin';
+
 function key(value) {
-  return path.resolve(value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const at = path.resolve(value).replace(/\\/g, '/').replace(/\/+$/, '');
+  return CASELESS ? at.toLowerCase() : at;
 }
 
 /** True when `child` is `parent` or anywhere under it. */
@@ -115,6 +119,12 @@ export function longForm(target) {
   const absolute = path.resolve(target);
   if (process.platform !== 'win32' || absolute.startsWith('\\\\?\\')) return absolute;
   return absolute.startsWith('\\\\') ? `\\\\?\\UNC\\${absolute.slice(2)}` : `\\\\?\\${absolute}`;
+}
+
+/** A path without its extended-length prefix: `\\?\C:\x` is `C:\x`, `\\?\UNC\host\share` is `\\host\share`. */
+export function shortForm(target) {
+  if (target.startsWith('\\\\?\\UNC\\')) return `\\\\${target.slice(8)}`;
+  return target.startsWith('\\\\?\\') ? target.slice(4) : target;
 }
 
 const RETRY = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EMFILE', 'ENFILE']);
@@ -319,7 +329,7 @@ export function reachOf(dir, { deadline = Infinity } = {}) {
       const full = path.join(at, entry.name);
       if (entry.isSymbolicLink()) {
         try {
-          add(fs.realpathSync.native(longForm(full)).replace(/^\\\\\?\\/, ''), path.relative(root, full).split(path.sep).join('/'));
+          add(shortForm(fs.realpathSync.native(longForm(full))), path.relative(root, full).split(path.sep).join('/'));
         } catch {
           // A dangling link reaches nothing.
         }
@@ -408,6 +418,8 @@ export function judgeTarget(target, tree, { checkouts = [], reached = [], fence 
     if (within(actual(place), at)) return no(`it ${same(actual(place), at) ? 'is' : 'holds'} ${place}`);
   }
   if (fs.existsSync(path.join(at, '.git'))) return no('it holds a .git, so it is a checkout');
+  const clone = checkoutAbove(at);
+  if (clone) return no(`it lies in the checkout ${clone}`);
   const shared = reached.find((other) => within(actual(other), at));
   if (shared) return no(`another live checkout reaches ${same(shared, at) ? 'it' : shared}`);
   if (proven) return { owned: true, reason: 'judged this worktree\'s when its removal began' };
@@ -423,20 +435,38 @@ function same(a, b) {
   return key(a) === key(b);
 }
 
+/** The nearest folder above `at` holding a `.git`, or null: a checkout it lies in. */
+function checkoutAbove(at) {
+  for (let up = path.dirname(at); path.dirname(up) !== up; up = path.dirname(up)) {
+    if (fs.existsSync(path.join(up, '.git'))) return up;
+  }
+  return null;
+}
+
 // --- trimming Cargo's output ----------------------------------------------------------
 //
 // Cargo never deletes what it superseded: each change to a crate leaves the
 // old executable, library and debug file beside the new one in `deps`, and
 // each incremental cache it stops using stays. A running effort's target grows
-// without bound, so AEP trims it: never the newest copy of a name, never
-// anything newer than the cut-off, never a profile a build wrote to just now.
-// A copy trimmed that was still in use costs a rebuild of that unit, no more.
+// without bound, so AEP trims it: only executables and their debug files,
+// never a library, never the newest copy of a name, never anything newer than
+// the cut-off, never a profile a build wrote to just now. An executable
+// trimmed that was still current (a lib's and a bin's tests share a name) is
+// linked again on the next build, and nothing that depends on it is rebuilt.
 
 /** A profile a build wrote to within this long is left alone: one may be running. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
 
 /** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
 const HASHED = /^(.+)-[0-9a-f]{16}((?:\.[A-Za-z0-9]+)?)$/;
+
+/**
+ * What a trim may take from `deps`: executables (test and bench binaries
+ * among them) and their debug files, which nothing links against. Libraries
+ * (`.rlib`, `.rmeta`, `.dll`, `.so`, `.dylib`) are never trimmed: two that
+ * share a name are often both current, as two versions of one crate are.
+ */
+const TRIMMED = new Set(['', '.exe', '.pdb', '.dwp']);
 
 function mtime(at) {
   try {
@@ -470,9 +500,10 @@ export function cargoProfiles(target) {
 
 /**
  * Trims what Cargo superseded in the target at `target`: in each profile's
- * `deps`, every copy of a name but the newest, and in `incremental`, every
- * cache, where it was last written before `hours` ago. A profile written to in
- * the last ten minutes is skipped. Returns `{ bytes, files, skipped }`, where
+ * `deps`, every copy of an executable or its debug file but the newest of its
+ * name, and in `incremental`, every cache, where it was last written before
+ * `hours` ago. A profile anything in it was written to in the last ten minutes
+ * is skipped. Returns `{ bytes, files, skipped }`, where
  * `skipped` names each profile left for a build running there. `dryRun` only
  * counts.
  */
@@ -481,28 +512,36 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   if (!(hours > 0)) return out;
   const cutoff = now - hours * 3600 * 1000;
   for (const profile of cargoProfiles(target)) {
-    const recent = Math.max(...['.', 'deps', '.fingerprint', 'build', 'incremental'].map((name) => mtime(path.join(profile, name))));
+    // A build writes into deps and incremental as it goes: the newest of
+    // them, and of the profile's folders, says whether one may be running.
+    const listed = (dir) => {
+      try {
+        return fs.readdirSync(longForm(dir), { withFileTypes: true }).map((entry) => {
+          const file = path.join(dir, entry.name);
+          let stats = null;
+          try {
+            stats = fs.statSync(longForm(file));
+          } catch {
+            // Gone since it was listed.
+          }
+          return { entry, file, stats };
+        }).filter((item) => item.stats);
+      } catch {
+        return [];
+      }
+    };
+    const deps = listed(path.join(profile, 'deps'));
+    const caches = listed(path.join(profile, 'incremental')).filter((item) => item.entry.isDirectory());
+    const recent = Math.max(0, ...['.', 'deps', '.fingerprint', 'build', 'incremental'].map((name) => mtime(path.join(profile, name))),
+      ...[...deps, ...caches].map((item) => item.stats.mtimeMs));
     if (now - recent < TRIM_QUIET_MS) {
       out.skipped.push(profile);
       continue;
     }
-    let entries = [];
-    try {
-      entries = fs.readdirSync(longForm(path.join(profile, 'deps')), { withFileTypes: true });
-    } catch {
-      // No deps after all.
-    }
     const groups = new Map();
-    for (const entry of entries) {
+    for (const { entry, file, stats } of deps) {
       const match = entry.isFile() ? HASHED.exec(entry.name) : null;
-      if (!match) continue;
-      const file = path.join(profile, 'deps', entry.name);
-      let stats;
-      try {
-        stats = fs.statSync(longForm(file));
-      } catch {
-        continue;
-      }
+      if (!match || !TRIMMED.has(match[2].toLowerCase())) continue;
       const name = `${match[1]}${match[2]}`;
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
@@ -521,15 +560,8 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
         }
       }
     }
-    let caches = [];
-    try {
-      caches = fs.readdirSync(longForm(path.join(profile, 'incremental')), { withFileTypes: true }).filter((entry) => entry.isDirectory());
-    } catch {
-      // No incremental caches.
-    }
-    for (const cache of caches) {
-      const dir = path.join(profile, 'incremental', cache.name);
-      if (mtime(dir) >= cutoff) continue;
+    for (const { file: dir, stats } of caches) {
+      if (stats.mtimeMs >= cutoff) continue;
       const size = treeSize(dir).bytes;
       if (dryRun || clearTree(dir).removed) {
         out.bytes += size;

@@ -17,31 +17,36 @@ owner and a cleanup.
   enters one) and Cargo's `build.target-dir`. After the worktree goes, it
   deletes each target that an owner file, a `CACHEDIR.TAG` or the worktree's
   name marks as the worktree's own. It never deletes a drive root, a live
-  checkout or a folder around one, the home folder, the AEP home, a `.git`
-  folder, a target another live checkout reaches, or one whose owner file names
-  someone else, and it says why it kept each. A removal cut short is recorded
-  and finished by the next `status`.
+  checkout or a folder around one, the home folder, the AEP home, a checkout or
+  anything inside one, a target another live checkout reaches, or one whose
+  owner file names someone else, and it says why it kept each. A removal cut
+  short is recorded and finished by the next `status`, which judges each
+  target again by its marks.
 - **`outside:` in `rules/version-control.md`.** Each folder the project
   writes outside the checkout, with its `path`, its `owner` and the
   `cleanup` command that frees it. After a command removes worktrees, each
   cleanup runs once in the main checkout, with the removed paths in
-  `AEP_REMOVED`; a failure is reported. The guard lets writes into a declared
-  folder through, and `aep check` fails an entry missing any of the three.
+  `AEP_REMOVED`; a failure is reported. The guard lets writes into a folder
+  declared on the base's remote copy through, never one only in the working
+  copy, and `aep check` fails an entry missing any of the three, or naming a
+  drive root.
 - **Rule 3 says it plainly.** Make no folder at a drive root or anywhere else
   outside the checkout, its worktrees, the AEP home and the temp dir, unless
   `outside:` declares it.
 - **`status` trims Cargo output during an effort.** Cargo never deletes the
   executables, libraries and debug files it superseded, nor old incremental
-  caches. Each sweep (`status`, `open`, `close`) removes, in every open
-  effort's target, every copy of a name in `deps` but the newest, and every
-  incremental cache, last written over `trim-after` hours ago (default 6,
-  0 never). It never touches a profile a build wrote to in the last ten
-  minutes, and reports what it freed.
+  caches. Each sweep (`status`, `open`, `close`) removes, in the target of
+  each of AEP's worktrees that is provably its own, every copy of a test or
+  other executable, and of its debug file, but the newest of its name, and
+  every incremental cache, last written over `trim-after` hours ago (default
+  6, 0 never). Libraries are never trimmed. It never touches a profile a build
+  wrote to in the last ten minutes, and reports what it freed.
 - **`status` finds what closed efforts left.** It remembers what each worktree
   reaches, in `.aep/worktrees/.reach.json`, and deletes what a worktree removed
-  by other means left. A folder beside a known target named for a gone
-  effort is deleted when its owner file names that worktree, and otherwise
-  reported; `status --clear` deletes it.
+  by other means left. A folder beside a target it owns, or in a declared
+  folder, is deleted when its owner file names a gone worktree of the
+  repository; one only named for one of its efforts is reported, and
+  `status --clear` deletes it.
 - **`status` warns of undeclared writes outside.** It names the folders
   worktrees reach that no `outside:` entry declares and, on Windows, the
   folders at the drive root holding a folder named for one of the

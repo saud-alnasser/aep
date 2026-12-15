@@ -773,12 +773,22 @@ function removingFile(where) {
 }
 
 function readRemoving(where) {
+  let list;
   try {
-    const list = JSON.parse(fs.readFileSync(removingFile(where), 'utf8'));
-    return Array.isArray(list) ? list.filter((item) => item && typeof item.path === 'string') : [];
+    list = JSON.parse(fs.readFileSync(removingFile(where), 'utf8'));
   } catch {
     return [];
   }
+  if (!Array.isArray(list)) return [];
+  // A record names a worktree: under .aep/worktrees/, or one git still lists.
+  // Anything else is no removal of AEP's, and is never acted on.
+  let listed = null;
+  return list.filter((item) => {
+    if (!item || typeof item.path !== 'string' || !path.isAbsolute(item.path)) return false;
+    if (inside(item.path, worktreesDir(where)) && !same(item.path, worktreesDir(where))) return true;
+    listed ??= worktreeList(where.repo).filter((tree) => !same(tree.path, where.main)).map((tree) => tree.path);
+    return listed.some((dir) => same(dir, item.path));
+  });
 }
 
 function writeRemoving(where, list) {
@@ -905,9 +915,13 @@ function reachKey(data, tree) {
   return Object.keys(data).find((item) => same(item, tree)) ?? tree;
 }
 
-/** Records what the worktree at `dir` reaches now; `targets` where already read. */
+/**
+ * Records what the worktree at `dir` reaches now; `targets` where already
+ * read. Only AEP's own worktrees, under `.aep/worktrees/`: a checkout the
+ * human made and removes is theirs, and so is what it reached.
+ */
 function rememberReach(where, dir, targets = reachOf(dir).targets.map((item) => item.path)) {
-  if (same(dir, where.main)) return;
+  if (same(dir, where.main) || !inside(dir, worktreesDir(where))) return;
   const before = reachedBefore(where, dir);
   if (before.length === targets.length && before.every((item) => targets.some((other) => same(other, item)))) return;
   updateReach(where, (data) => {
@@ -932,14 +946,23 @@ function liveReach(where, except = [], trees = worktreeList(where.repo)) {
   const deadline = Date.now() + 15000;
   const checkouts = trees.filter((tree) => !tree.prunable && fs.existsSync(tree.path) && !except.some((dir) => same(dir, tree.path)))
     .map((tree) => tree.path);
-  const reached = [];
+  const byTree = [];
   let complete = true;
   for (const dir of checkouts) {
     const found = reachOf(dir, { deadline });
-    reached.push(...found.targets.map((item) => item.path));
+    byTree.push({ path: dir, targets: found.targets });
     if (found.partial) complete = false;
   }
-  return { checkouts, reached, complete };
+  return { checkouts, reached: byTree.flatMap((item) => item.targets.map((one) => one.path)), byTree, complete };
+}
+
+/** `live` as seen from the checkout at `tree`: the others, and what they reach. */
+function othersThan(live, tree) {
+  const byTree = live.byTree.filter((item) => !same(item.path, tree));
+  return {
+    checkouts: live.checkouts.filter((dir) => !same(dir, tree)),
+    reached: byTree.flatMap((item) => item.targets.map((one) => one.path)), byTree, complete: live.complete,
+  };
 }
 
 /** What AEP never deletes: anything in or around the AEP home, the user's home or anything holding it. */
@@ -952,18 +975,34 @@ function protectedDirs() {
  * with it and those kept, each kept one with why. `live` is `liveReach` without
  * `tree`.
  */
-function judgeReach(tree, targets, live, { proven = false } = {}) {
+function judgeReach(tree, targets, live) {
   const owned = [];
   const kept = [];
   for (const target of targets) {
     if (!fs.existsSync(target)) continue;
     const verdict = live.complete
-      ? judgeTarget(target, tree, { checkouts: live.checkouts, reached: live.reached, ...protectedDirs(), proven })
-      : { owned: false, reason: 'the other checkouts could not all be read in time, so another may use it' };
+      ? judgeTarget(target, tree, { checkouts: live.checkouts, reached: live.reached, ...protectedDirs() })
+      : { owned: false, retry: true, reason: 'the other checkouts could not all be read in time, so another may use it; a later aep status judges it again' };
     if (verdict.owned) owned.push(target);
-    else kept.push({ path: target, reason: verdict.reason });
+    else kept.push({ path: target, reason: verdict.reason, ...(verdict.retry ? { retry: true } : {}) });
   }
   return { owned, kept };
+}
+
+/**
+ * The names of this repository's efforts and worktrees, lowercase: its effort
+ * folders, its local branches, and the worktrees the registry knows. A folder
+ * outside named otherwise is never taken for one of its efforts'.
+ */
+function effortNames(where) {
+  let folders = [];
+  try {
+    folders = fs.readdirSync(path.join(aepIn(where.main, where), 'efforts'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  } catch {
+    // No efforts yet.
+  }
+  const known = [...folders, ...localBranches(where), ...Object.keys(readReach(where)).map((dir) => path.basename(dir))];
+  return new Set(known.filter((name) => EFFORT_DIR.test(name)).map((name) => name.toLowerCase()));
 }
 
 const EFFORT_DIR = /^\d+-[a-z0-9][a-z0-9-]*(\.b\d+)?$/i;
@@ -978,7 +1017,8 @@ const EFFORT_DIR = /^\d+-[a-z0-9][a-z0-9-]*(\.b\d+)?$/i;
  */
 function leftBehind(where, trees, live) {
   const listed = trees.filter((tree) => !tree.prunable).map((tree) => tree.path);
-  const gone = (tree) => !listed.some((dir) => same(dir, tree)) && !fs.existsSync(tree);
+  const mine = (tree) => inside(tree, worktreesDir(where)) && !same(tree, worktreesDir(where));
+  const gone = (tree) => mine(tree) && !listed.some((dir) => same(dir, tree)) && !fs.existsSync(tree);
   const registry = readReach(where);
   const auto = [];
   const offer = [];
@@ -999,21 +1039,36 @@ function leftBehind(where, trees, live) {
     if (!gone(tree)) continue;
     for (const target of [].concat(targets)) if (typeof target === 'string') consider(target, tree, true);
   }
-  const parents = [...Object.values(registry).flat(), ...live.reached].filter((item) => typeof item === 'string')
-    .map((item) => path.dirname(item)).filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
+  // Siblings are looked for only where build output provably goes: beside a
+  // target a worktree of AEP's owns by its marks, and in the folders outside:
+  // declares. Never at a drive root, in the home folder or above it, or in a
+  // checkout; and only under this repository's own effort names.
+  const efforts = effortNames(where);
+  const ownedBy = [...Object.entries(registry), ...live.byTree.map((item) => [item.path, item.targets.map((one) => one.path)])]
+    .filter(([tree]) => mine(tree))
+    .flatMap(([tree, targets]) => [].concat(targets).filter((target) => typeof target === 'string' && fs.existsSync(target)
+      && judgeTarget(target, tree, { ...othersThan(live, tree), ...protectedDirs() }).owned));
+  const declared = readSettings(aepIn(where.main, where)).outside.map((item) => item.path).filter((dir) => dir && path.isAbsolute(dir) && fs.existsSync(dir));
+  const parents = [...ownedBy.map((item) => path.dirname(item)), ...declared]
+    .filter((item, at, list) => list.findIndex((other) => same(other, item)) === at)
+    .filter((parent) => path.dirname(path.resolve(parent)) !== path.resolve(parent) && !inside(os.homedir(), parent)
+      && ![where.main, ...live.checkouts].some((dir) => inside(parent, dir) || inside(dir, parent)));
   for (const parent of parents) {
     let names = [];
     try {
-      names = fs.readdirSync(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && EFFORT_DIR.test(entry.name)).map((entry) => entry.name);
+      names = fs.readdirSync(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
     } catch {
       continue;
     }
     for (const name of names) {
       const target = path.join(parent, name);
       const owner = marksOf(target).owner;
-      // An owner file decides whose it is; one outside this repository's worktrees is not ours to judge.
+      // An owner file decides whose it is; without one, only a name of this
+      // repository's efforts makes it a candidate. One whose owner is not a
+      // worktree of this repository is not ours to judge.
+      if (!owner && !efforts.has(name.toLowerCase().replace(/\.b\d+$/, ''))) continue;
       const tree = owner ?? path.join(worktreesDir(where), name);
-      if (!inside(tree, worktreesDir(where)) || !gone(tree)) continue;
+      if (!gone(tree)) continue;
       consider(target, tree, false);
     }
   }
@@ -1021,18 +1076,22 @@ function leftBehind(where, trees, live) {
 }
 
 /**
- * Trims the Cargo output of every live worktree but the main checkout, in it
- * (a real `target/`) or reached from it, per `trim-after`. Returns what each
+ * Trims the Cargo output of each of AEP's worktrees, in it (a real `target/`)
+ * or reached from it where provably its own, per `trim-after`. Returns what each
  * trim freed, `{ tree, target, bytes, files }`, and notes it.
  */
-function trimEfforts(where, trees) {
+function trimEfforts(where, trees, live) {
   const hours = readSettings(aepIn(where.main, where)).trimAfter;
   const out = [];
-  if (!(hours > 0)) return out;
+  if (!(hours > 0) || !live.complete) return out;
   for (const tree of trees) {
-    if (tree.prunable || same(tree.path, where.main) || !fs.existsSync(tree.path)) continue;
+    if (tree.prunable || !inside(tree.path, worktreesDir(where)) || !fs.existsSync(tree.path)) continue;
     const own = path.join(tree.path, 'target');
-    const targets = [...(isRealDir(own) ? [own] : []), ...reachOf(tree.path).targets.map((item) => item.path)];
+    // What it reaches is trimmed only where it is provably the worktree's own.
+    const reached = live.byTree.find((item) => same(item.path, tree.path))?.targets ?? [];
+    const owned = reached.map((item) => item.path)
+      .filter((target) => judgeTarget(target, tree.path, { ...othersThan(live, tree.path), ...protectedDirs() }).owned);
+    const targets = [...(isRealDir(own) ? [own] : []), ...owned];
     for (const target of targets) {
       const trimmed = trimCargo(target, { hours });
       if (trimmed.bytes === 0) continue;
@@ -1072,15 +1131,34 @@ function clearLeftBehind(where, items) {
   return freed;
 }
 
-/** Deletes each folder of `owned`; returns what stayed, as `{ path, left, first, code }`. */
+/**
+ * Deletes each folder of `owned`, its marks (`CACHEDIR.TAG` and dot-files at
+ * its top) last, so a deletion cut short still shows whose it is when a later
+ * run judges it again. Returns what stayed, as `{ path, left, first, code }`.
+ */
 function clearOwned(owned) {
   const left = [];
   for (const target of owned) {
-    const result = clearTree(target);
+    let entries = [];
+    try {
+      entries = fs.readdirSync(target, { withFileTypes: true });
+    } catch {
+      // Gone, or unreadable: clearTree says which.
+    }
+    const marks = (entry) => entry.isFile() && (entry.name === 'CACHEDIR.TAG' || entry.name.startsWith('.'));
+    let first = null;
+    for (const entry of entries.filter((item) => !marks(item))) {
+      const result = clearTree(path.join(target, entry.name));
+      if (!result.removed) first ??= result;
+    }
+    const result = first ? { removed: false, left: first.left, first: first.first, code: first.code } : clearTree(target);
     if (!result.removed) left.push({ path: target, left: result.left, first: result.first, code: result.code });
   }
   return left;
 }
+
+/** How long one cleanup may run before it is stopped and reported. */
+const CLEANUP_MS = 10 * 60 * 1000;
 
 /** The worktrees this run removed, per repository, for the cleanups its `outside:` declares. */
 const removals = new Map();
@@ -1107,10 +1185,12 @@ function afterRemovals() {
     const commands = [...new Set(readSettings(aepIn(where.main, where)).outside.map((item) => item.cleanup).filter(Boolean))];
     for (const command of commands) {
       const result = spawnSync(command, {
-        cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+        cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: CLEANUP_MS,
         env: { ...process.env, AEP_REMOVED: paths.join(path.delimiter), AEP_REPO: where.main },
       });
-      const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
+      const tail = result.error?.code === 'ETIMEDOUT'
+        ? `stopped after ${CLEANUP_MS / 60000} minutes`
+        : `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
       cleanup.push({ repo: where.main, command, ok: result.status === 0, status: result.status, removed: paths, tail });
     }
   }
@@ -1120,7 +1200,7 @@ function afterRemovals() {
 
 /** One line for the cleanups a command ran. */
 function cleanupLine(runs) {
-  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (exit ${item.status}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
+  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (${item.status === null ? "stopped" : `exit ${item.status}`}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
 }
 
 /**
@@ -1137,29 +1217,33 @@ function retireTree(where, tree) {
   const seen = fs.existsSync(tree.path) ? reachOf(tree.path).targets.map((item) => item.path) : [];
   const known = [...seen, ...reachedBefore(where, tree.path)].filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
   const judged = judgeReach(tree.path, known, liveReach(where, [tree.path]));
+  // A target not judged for want of time is judged again by a later sweep.
+  const retry = judged.kept.filter((item) => item.retry).map((item) => item.path);
   const record = {
     path: tree.path, branch: tree.branch ?? null, head: tree.head ?? null, since: tree.since ?? new Date().toISOString().slice(0, 10),
-    ...(judged.owned.length ? { reach: judged.owned } : {}),
+    ...(judged.owned.length || retry.length ? { reach: [...judged.owned, ...retry] } : {}),
   };
   noteRemoving(where, record);
   git(where.main, ['worktree', 'unlock', tree.path], { allowFail: true });
   const result = clearTree(tree.path);
   git(where.main, ['worktree', 'prune'], { allowFail: true });
   const reachLeft = clearOwned(judged.owned);
-  if (result.removed && reachLeft.length === 0) dropRemoving(where, tree.path);
+  const pendingReach = [...reachLeft.map((item) => item.path), ...retry];
+  if (result.removed && pendingReach.length === 0) dropRemoving(where, tree.path);
   else {
     noteRemoving(where, {
-      ...record, ...(reachLeft.length ? { reach: reachLeft.map((item) => item.path) } : { reach: undefined }),
+      ...record, ...(pendingReach.length ? { reach: pendingReach } : { reach: undefined }),
       ...(result.removed ? {} : { left: result.left, first: result.first }),
     });
   }
   if (result.removed) updateReach(where, (data) => delete data[reachKey(data, tree.path)]);
   const freed = judged.owned.filter((item) => !reachLeft.some((left) => same(left.path, item)));
+  // A cleanup runs only where something went: the worktree, or its build output.
   noteRemoval(where, tree.path, [
     freed.length ? `deleted its build output at ${freed.join(', ')}` : null,
     ...reachLeft.map((item) => unfinished(item.path, item)),
     ...judged.kept.map((item) => `kept ${item.path}, which it reaches: ${item.reason}`),
-  ].filter(Boolean));
+  ].filter(Boolean), { removed: result.removed || freed.length > 0 });
   return { ...result, letters, freed, ...(reachLeft.length ? { reach_left: reachLeft } : {}), ...(judged.kept.length ? { reach_kept: judged.kept } : {}) };
 }
 
@@ -1251,10 +1335,12 @@ export function sweep(where) {
       if (!fs.existsSync(record.path)) {
         // The worktree went; build output judged its own may still be there.
         const reach = Array.isArray(record.reach) ? record.reach.filter((item) => typeof item === 'string' && fs.existsSync(item)) : [];
-        const judged = judgeReach(record.path, reach, liveReach(where, [record.path], trees), { proven: true });
+        // Judged again by its marks, which a deletion cut short leaves last.
+        const judged = judgeReach(record.path, reach, liveReach(where, [record.path], trees));
         const left = clearOwned(judged.owned);
-        if (left.length === 0) dropRemoving(where, record.path);
-        else noteRemoving(where, { ...record, reach: left.map((item) => item.path) });
+        const retry = judged.kept.filter((item) => item.retry).map((item) => item.path);
+        if (left.length === 0 && retry.length === 0) dropRemoving(where, record.path);
+        else noteRemoving(where, { ...record, reach: [...left.map((item) => item.path), ...retry] });
         if (judged.owned.length) {
           noteRemoval(where, record.path, [
             judged.owned.length > left.length ? `deleted the rest of its build output at ${judged.owned.filter((item) => !left.some((one) => same(one.path, item))).join(', ')}` : null,
@@ -1333,10 +1419,11 @@ export function sweep(where) {
 
     // Build output that worktrees gone by other means left, where provably theirs.
     trees = worktreeList(where.repo);
-    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, liveReach(where, [], trees)).auto));
+    const live = liveReach(where, [], trees);
+    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, live).auto));
 
     // A running effort's Cargo output, kept bounded.
-    out.trimmed = trimEfforts(where, trees);
+    out.trimmed = trimEfforts(where, trees, live);
   } catch (error) {
     out.error = error.message;
   }
@@ -3024,7 +3111,7 @@ function outsideUndeclared(where, settings, index, efforts) {
       if (!declaredOutside(settings, item.path) && !reached.has(norm(item.path))) reached.set(norm(item.path), { path: item.path, via: item.via });
     }
   }
-  const names = new Set([...index.keys(), ...index.merged, ...Object.keys(readReach(where)).map((dir) => path.basename(dir))].map((name) => String(name).toLowerCase()));
+  const names = new Set([...effortNames(where), ...[...index.keys()].map((name) => name.toLowerCase())]);
   const keep = [where.main, worktreesDir(where), os.homedir(), os.tmpdir(), aepHome(), ...settings.outside.map((item) => item.path).filter((dir) => dir && path.isAbsolute(dir))];
   const reach = [...reached.values()];
   const made = scanRoots(where, efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])]).flatMap((tree) => (tree.reach ?? []).map((item) => item.path)))
@@ -3711,7 +3798,12 @@ export async function run(argv, { cwdRoot = null } = {}) {
     if (error instanceof Stop) {
       return { code: 1, output: withRemovals({ stop: error.message, ...error.extra, summary: `stopped: ${error.message}` }) };
     }
-    removals.clear();
+    // Worktrees removed before the failure still get their cleanups.
+    try {
+      afterRemovals();
+    } catch {
+      removals.clear();
+    }
     throw error;
   }
 }

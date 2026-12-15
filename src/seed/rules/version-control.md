@@ -25,7 +25,8 @@ builder-worktrees: 1
 # Windows long paths are off. AEP never maps a drive letter instead.
 long-paths: warn
 # Hours before aep status and close trim what Cargo superseded in an open
-# effort's target: older copies in deps and stale incremental caches. 0 never.
+# effort's target: older copies of executables and their debug files in deps,
+# and stale incremental caches. Libraries are never trimmed. 0 never.
 trim-after: 6
 # Every folder outside the checkout the project writes, such as a build's
 # target-dir or a cache: its path, what writes it, and the command that frees

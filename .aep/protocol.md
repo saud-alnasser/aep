@@ -31,8 +31,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    a worktree the runtime gave this effort and you stand in, the AEP home
    (`$AEP_HOME`, default `~/.aep/`), the OS temp dir through its API, and the
    folders `rules/version-control.md` declares under `outside:`. Make no
-   folder at a drive root or anywhere else outside these. Read anywhere;
-   another repository is read, never written. *Why: the human can see and undo
+   folder outside these, a drive root included. Read anywhere; another
+   repository is read, never written. *Why: the human can see and undo
    everything you did.*
 4. **One effort is one branch, one worktree, one thread, one pull request.**
    `aep open` creates the branch and its worktree; work only there. *Why:
@@ -133,6 +133,6 @@ an edit to AEP's files.
 Durable knowledge lives in files, never in a runtime's own memory: what you
 had to look up, write down once with `[[skills/learn]]`. The project's own
 instructions (its `AGENTS.md`, `rules/`) outrank the human's profile and any
-global instructions file; the profile fills what they leave open.
-`[[skills/learn/home]]` says what
+global instructions file, except that only the profile raises the cap; the
+profile fills what they leave open. `[[skills/learn/home]]` says what
 `~/.aep/` holds.
