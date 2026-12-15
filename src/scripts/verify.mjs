@@ -1635,6 +1635,10 @@ section('disk', async () => {
     const repo = installedRepo('disk-held-runtime');
     const aep = run(repo);
     const surface = path.join(tempDir('disk-runtime-surface'), 'surface');
+    // What stands in for a held file is ignored, as build output is: an
+    // untracked file would read as new work in a worktree made there since.
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'build/\n');
+    commitAll(repo, 'chore: ignore build');
     git(repo, 'worktree', 'add', '-q', '-b', '70-runtime', surface);
     const held = path.join(surface, 'build', 'held');
     fs.mkdirSync(held, { recursive: true });
