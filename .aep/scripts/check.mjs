@@ -487,6 +487,41 @@ export function checkFolds(root) {
   return hits;
 }
 
+// --- folders written outside the checkout ------------------------------------------
+
+/** An absolute path on Windows or elsewhere, so a check run anywhere reads the same. */
+const ABSOLUTE = /^(?:[A-Za-z]:[\\/]|[\\/])/;
+
+/**
+ * The version-control rule's `outside:` entries, each a folder outside the
+ * checkout the project writes: an absolute `path`, the `owner` that writes
+ * it, and the `cleanup` that frees it after worktrees go. One missing any of
+ * them fails, and so does a `trim-after` that is not a number of hours.
+ */
+export function checkOutsideDeclared(root) {
+  const rel = 'rules/version-control.md';
+  const file = path.join(root, ...rel.split('/'));
+  if (!fs.existsSync(file)) return [];
+  const fields = readArtifact(file).fields;
+  const hits = [];
+  if (fields.outside !== undefined) {
+    if (!Array.isArray(fields.outside)) hits.push(`${rel}: outside: is a list of entries, each with path, owner and cleanup`);
+    else {
+      fields.outside.forEach((item, at) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          hits.push(`${rel}: outside: entry ${at + 1} is not a map of path, owner and cleanup, each on its own line`);
+          return;
+        }
+        const missing = ['path', 'owner', 'cleanup'].filter((key) => typeof item[key] !== 'string' || !item[key].trim());
+        if (missing.length) hits.push(`${rel}: outside: entry ${at + 1} has no ${missing.join(', ')}: each folder written outside the checkout names its path, its owner and its cleanup`);
+        else if (!ABSOLUTE.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} has the relative path ${item.path.trim()}: give the absolute path`);
+      });
+    }
+  }
+  if (fields['trim-after'] !== undefined && !(Number(fields['trim-after']) >= 0)) hits.push(`${rel}: trim-after is ${fields['trim-after']}: give the hours before superseded build output is trimmed, or 0 for never`);
+  return hits;
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -501,6 +536,7 @@ export function runChecks(root) {
   const roster = checkRoster();
   const folds = checkFolds(root);
   const neutral = checkRuntimeNeutral(root);
+  const declared = checkOutsideDeclared(root);
   const failures = [
     ...validation.failures,
     ...budgets.over.map((entry) => `${entry.file}: ${entry.words} words, over the ${entry.kind} budget of ${entry.limit}`),
@@ -508,6 +544,7 @@ export function runChecks(root) {
     ...outside.map((hit) => `${hit.file}:${hit.at}: wording that writes outside the project (${hit.wording}): ${hit.line}`),
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
     ...folds,
+    ...declared,
     ...neutral.map((hit) => `${hit.file}:${hit.at}: names ${hit.tool}, which only one runtime has; say it in words any runtime can follow, and put the tool in ${RUNTIME_PAGES[0]}: ${hit.line}`),
   ];
   const warnings = [

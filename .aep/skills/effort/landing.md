@@ -73,7 +73,9 @@ grants, the vision records in its file, and the same step goes through.
 Whoever merged it, as soon as you learn it merged, run `aep close <effort>`
 from the main checkout. It removes the effort's worktree and its builder
 worktrees, releases any drive letter into them, deletes its local branch, and
-fast-forwards the default branch. It keeps a worktree with uncommitted
+fast-forwards the default branch. It also deletes the build output the
+worktree reached outside itself, where it is provably the worktree's own, and
+runs the cleanups `outside:` declares. It keeps a worktree with uncommitted
 changes, or one a shell still stands in, and says so. What a process still
 holds is recorded, and the next `aep status`, `open` or `close` finishes it.
 

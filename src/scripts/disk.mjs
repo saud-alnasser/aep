@@ -540,23 +540,22 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   return out;
 }
 
-// --- folders tools made at a drive root -------------------------------------------
+// --- folders made at a drive root for a repository's efforts ------------------------
 
-/** What a build tool or a checkout leaves in a folder it made. */
-const TOOL_MARKS = new Set(['.git', 'Cargo.toml', 'package.json', 'CACHEDIR.TAG', '.rustc_info.json', '.fingerprint', 'node_modules', 'CMakeCache.txt', 'go.mod', 'pyproject.toml', '.venv']);
-/** A drive root's own folders, never a tool's leftovers. */
+/** A drive root's own folders, never a build's. */
 const SYSTEM_DIRS = new Set(['windows', 'program files', 'program files (x86)', 'programdata', 'users', 'documents and settings', 'system volume information', 'recovery', 'perflogs', 'boot', 'efi', 'config.msi', 'msocache', 'onedrivetemp', 'intel', 'amd', 'nvidia', 'drivers', 'inetpub', 'xboxgames']);
 const SCAN_DEPTH = 3;
 const SCAN_ENTRIES = 64;
 
 /**
- * The folders at the top of `root` that look made by agents or tooling: made
- * at or after `since` (ms), not a system folder, not one that is or holds a
- * path in `keep`, and holding within three levels a checkout, a build tool's
- * files, or a folder named in `names` (the repository's efforts). Reads at
- * most 64 entries a folder, within `deadline`. Returns `{ path, mark }`.
+ * The folders at the top of `root` made for a repository's efforts: not a
+ * system folder, not one that is or holds a path in `keep`, and holding within
+ * three levels a folder named in `names` (its efforts and worktrees) or an
+ * owner file naming a path in `owners` (its checkouts). Another project's
+ * folders, and the human's own, carry neither. Reads at most 64 entries a
+ * folder, within `deadline`. Returns `{ path, mark }`, the mark being what tied it.
  */
-export function madeByTools(root, { since = 0, keep = [], names = new Set(), deadline = Infinity } = {}) {
+export function madeFor(root, { keep = [], names = new Set(), owners = [], deadline = Infinity } = {}) {
   let entries = [];
   try {
     entries = fs.readdirSync(root, { withFileTypes: true });
@@ -572,9 +571,10 @@ export function madeByTools(root, { since = 0, keep = [], names = new Set(), dea
     } catch {
       return null;
     }
-    for (const entry of list) {
-      if (TOOL_MARKS.has(entry.name) || (entry.isDirectory() && names.has(entry.name.toLowerCase()))) return path.join(dir, entry.name);
-    }
+    const named = list.find((entry) => entry.isDirectory() && names.has(entry.name.toLowerCase()));
+    if (named) return path.join(dir, named.name);
+    const owner = list.some((entry) => entry.isFile() && entry.name.startsWith('.')) ? marksOf(dir).owner : null;
+    if (owner && owners.some((place) => within(owner, place))) return dir;
     if (depth >= SCAN_DEPTH) return null;
     for (const entry of list) {
       if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
@@ -588,20 +588,11 @@ export function madeByTools(root, { since = 0, keep = [], names = new Set(), dea
     if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('$') || entry.name.startsWith('.') || SYSTEM_DIRS.has(entry.name.toLowerCase())) continue;
     const at = path.join(root, entry.name);
     if (kept(at)) continue;
-    let made = 0;
-    try {
-      const stat = fs.statSync(at);
-      made = stat.birthtimeMs || stat.mtimeMs;
-    } catch {
-      continue;
-    }
-    if (made < since) continue;
     const mark = markIn(at, 1);
     if (mark) out.push({ path: at, mark });
   }
   return out;
 }
-
 
 // --- drive letters ----------------------------------------------------------------------
 

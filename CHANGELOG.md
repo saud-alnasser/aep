@@ -1,5 +1,84 @@
 # Changelog
 
+## 5.5.0
+
+Closing an effort frees its disk, wherever the build put it. A worktree that
+builds outside itself, through a junction, a symlink or Cargo's
+`build.target-dir`, used to leave that output behind on every close: one
+project lost 240 GB in eight hours. Close now deletes what is provably the
+worktree's own, `status` counts it and trims what a running build superseded,
+and every folder a project writes outside its checkout is declared, with an
+owner and a cleanup.
+
+### Added
+
+- **Close deletes the build output a worktree reaches outside itself.** Before
+  removing a worktree, AEP finds where it builds: links (a walk that never
+  enters one) and Cargo's `build.target-dir`. After the worktree goes, it
+  deletes each target that an owner file, a `CACHEDIR.TAG` or the worktree's
+  name marks as the worktree's own. It never deletes a drive root, a live
+  checkout or a folder around one, the home folder, the AEP home, a `.git`
+  folder, a target another live checkout reaches, or one whose owner file names
+  someone else, and it says why it kept each. A removal cut short is recorded
+  and finished by the next `status`.
+- **`outside:` in `rules/version-control.md`.** Each folder the project
+  writes outside the checkout, with its `path`, its `owner` and the
+  `cleanup` command that frees it. After a command removes worktrees, each
+  cleanup runs once in the main checkout, with the removed paths in
+  `AEP_REMOVED`; a failure is reported. The guard lets writes into a declared
+  folder through, and `aep check` fails an entry missing any of the three.
+- **Rule 3 says it plainly.** Make no folder at a drive root or anywhere else
+  outside the checkout, its worktrees, the AEP home and the temp dir, unless
+  `outside:` declares it.
+- **`status` trims Cargo output during an effort.** Cargo never deletes the
+  executables, libraries and debug files it superseded, nor old incremental
+  caches. Each sweep (`status`, `open`, `close`) removes, in every open
+  effort's target, every copy of a name in `deps` but the newest, and every
+  incremental cache, last written over `trim-after` hours ago (default 6,
+  0 never). It never touches a profile a build wrote to in the last ten
+  minutes, and reports what it freed.
+- **`status` finds what closed efforts left.** It remembers what each worktree
+  reaches, in `.aep/worktrees/.reach.json`, and deletes what a worktree removed
+  by other means left. A folder beside a known target named for a gone
+  effort is deleted when its owner file names that worktree, and otherwise
+  reported; `status --clear` deletes it.
+- **`status` warns of undeclared writes outside.** It names the folders
+  worktrees reach that no `outside:` entry declares and, on Windows, the
+  folders at the drive root holding a folder named for one of the
+  repository's efforts or an owner file naming one of its worktrees.
+
+### Changed
+
+- **Disk sizes follow links.** A worktree's size counts what it reaches
+  outside itself, once, each folder named (`146 GB; 145.4 GB of it in
+  D:\build\x, through target`). Sizing gets 90 seconds, 25 at most for one
+  folder, and a size cut short says "at least".
+- **Below `disk-warn`, the warning names what uses the most**: the three
+  largest worktrees or leftovers. The session board, which does not size,
+  points to `aep status`.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade.
+
+- Run `node .aep/scripts/aep.mjs status`. Where it names folders written
+  outside the checkout, add an `outside:` entry for each to the frontmatter of
+  `.aep/rules/version-control.md`, one key per line:
+
+  ```yaml
+  outside:
+    - path: D:/build
+      owner: tools/cargo/target.mjs
+      cleanup: node tools/cargo/clean-stale.mjs
+  ```
+
+  A build tool that writes outside should leave an owner file (`.worktree`
+  holding the worktree's absolute path) or a `CACHEDIR.TAG` in each target,
+  so close can tell it is the worktree's; one named for the worktree also counts.
+- To trim less often, or never, set `trim-after:` (hours; 0 turns it off).
+- Once a release carrying this runs in a project, any stopgap that cleans its
+  build output by hand can go.
+
 ## 5.4.3
 
 An effort waits for what it builds on to merge. Work started on an unmerged

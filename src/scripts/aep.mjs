@@ -51,7 +51,7 @@ import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
-  gb as gbOf, madeByTools, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
+  gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
 } from './disk.mjs';
 
 // --- git ----------------------------------------------------------------------
@@ -2984,7 +2984,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     leftovers.length > offered.length ? `${leftovers.length - offered.length} folder${leftovers.length - offered.length > 1 ? 's' : ''} belong${leftovers.length - offered.length > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
     undeclared.reach.length ? `${undeclared.reach.length} folder${undeclared.reach.length > 1 ? 's' : ''} outside the checkout that worktrees build into ${undeclared.reach.length > 1 ? 'are' : 'is'} not declared: ${listed(undeclared.reach.map((item) => item.path))}. Declare each under outside: in rules/version-control.md, with an owner and a cleanup` : null,
-    undeclared.made.length ? `${listed(undeclared.made.map((item) => item.path))} at the drive root look${undeclared.made.length > 1 ? '' : 's'} made by agents or tooling, and no outside: entry declares ${undeclared.made.length > 1 ? 'them' : 'it'}: declare ${undeclared.made.length > 1 ? 'each' : 'it'} in rules/version-control.md with an owner and a cleanup, or remove ${undeclared.made.length > 1 ? 'them' : 'it'}` : null,
+    undeclared.made.length ? `${listed(undeclared.made.map((item) => item.path))} at the drive root hold${undeclared.made.length > 1 ? '' : 's'} build output of this repository's efforts, and no outside: entry declares ${undeclared.made.length > 1 ? 'them' : 'it'}: declare ${undeclared.made.length > 1 ? 'each' : 'it'} in rules/version-control.md with an owner and a cleanup, or remove ${undeclared.made.length > 1 ? 'them' : 'it'}` : null,
     letters.length ? `drive letter${letters.length > 1 ? 's' : ''} ${letters.map((item) => item.letter).join(', ')} map${letters.length > 1 ? '' : 's'} into this project: AEP maps none, and close, land and status release them` : null,
   ].filter(Boolean);
   return {
@@ -3014,8 +3014,8 @@ function scanRoots(where, reach) {
 /**
  * What the project writes outside its checkout without declaring it: the
  * folders its worktrees reach that no `outside:` entry covers, and the
- * folders at a drive root made since AEP came to the checkout that hold a
- * checkout, a build tool's files or a folder named for one of its efforts.
+ * folders at a drive root holding a folder named for one of its efforts or
+ * worktrees, or an owner file naming one of its checkouts.
  */
 function outsideUndeclared(where, settings, index, efforts) {
   const reached = new Map();
@@ -3024,16 +3024,11 @@ function outsideUndeclared(where, settings, index, efforts) {
       if (!declaredOutside(settings, item.path) && !reached.has(norm(item.path))) reached.set(norm(item.path), { path: item.path, via: item.via });
     }
   }
-  let since = 0;
-  try {
-    const stat = fs.statSync(aepIn(where.main, where));
-    since = stat.birthtimeMs || stat.mtimeMs;
-  } catch {}
   const names = new Set([...index.keys(), ...index.merged, ...Object.keys(readReach(where)).map((dir) => path.basename(dir))].map((name) => String(name).toLowerCase()));
   const keep = [where.main, worktreesDir(where), os.homedir(), os.tmpdir(), aepHome(), ...settings.outside.map((item) => item.path).filter((dir) => dir && path.isAbsolute(dir))];
   const reach = [...reached.values()];
   const made = scanRoots(where, efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])]).flatMap((tree) => (tree.reach ?? []).map((item) => item.path)))
-    .flatMap((root) => madeByTools(root, { since, keep, names, deadline: Date.now() + 5000 }))
+    .flatMap((root) => madeFor(root, { keep, names, owners: [where.main, worktreesDir(where)], deadline: Date.now() + 5000 }))
     .filter((item) => !declaredOutside(settings, item.path) && !reach.some((one) => inside(one.path, item.path)));
   return { reach, made };
 }
@@ -3064,7 +3059,7 @@ function sizeAmount(item) {
   return `${item.size_partial ? 'at least ' : ''}${amount}`;
 }
 
-/** ` (146 GB, 145.4 GB of it in C:\wl\t\x, through target)`: a size, and where outside the worktree it sits. */
+/** ` (146 GB, 145.4 GB of it in D:\build\x, through target)`: a size, and where outside the worktree it sits. */
 function sizeText(item) {
   if (item.size_bytes === undefined) return '';
   const reach = (item.reach ?? []).filter((one) => one.size_bytes !== undefined)

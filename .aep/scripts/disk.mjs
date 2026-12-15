@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 export const GB = 1024 ** 3;
 
 /** The defaults for the settings `rules/version-control.md` may give. */
-export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn' };
+export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
 export const LONG_PATHS_COMMAND = 'New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force';
@@ -240,6 +240,358 @@ export function treeSize(dir, deadline = Infinity) {
     }
   }
   return { bytes, gb: gb(bytes), partial };
+}
+
+// --- what a tree reaches outside itself -------------------------------------------------
+
+/** The first line of a cache folder's `CACHEDIR.TAG`, per the Cache Directory Tagging Specification. */
+export const CACHEDIR_SIGNATURE = 'Signature: 8a477f597d28d172789f06886806bc55';
+
+/** How deep the walk for links goes, and the folders it never enters. */
+const REACH_DEPTH = 6;
+const REACH_SKIP = new Set(['.git', 'node_modules']);
+
+/** The `build.target-dir` a Cargo config's text sets, or null. */
+export function cargoTargetDir(text) {
+  let inBuild = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    const table = /^\[([^\]]+)\]$/.exec(line);
+    if (table) {
+      inBuild = table[1].trim() === 'build';
+      continue;
+    }
+    const set = /^(build\.)?target-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
+    if (set && (inBuild || set[1])) {
+      if (set[2] !== undefined) return set[2];
+      try {
+        return JSON.parse(`"${set[3]}"`);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function isDir(at) {
+  try {
+    return fs.statSync(longForm(at)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The folders outside `dir` that it reaches: through a link (a symlink or a
+ * junction) a few levels down, and through Cargo's `build.target-dir` in its
+ * own `.cargo/`. The walk enters no link, no `.git` or `node_modules`, no
+ * cache-tagged folder and no nested checkout. A link to a file is not a
+ * folder it reaches. Returns `{ targets: [{ path, via }], partial }`, `via`
+ * being where in `dir` the reach starts.
+ */
+export function reachOf(dir, { deadline = Infinity } = {}) {
+  const root = path.resolve(dir);
+  const home = actual(root);
+  const found = new Map();
+  const add = (target, via) => {
+    const real = actual(target);
+    if (within(real, home) || !isDir(real)) return;
+    if (!found.has(key(real))) found.set(key(real), { path: real, via });
+  };
+  let partial = false;
+  const stack = [[root, 0]];
+  while (stack.length > 0) {
+    if (Date.now() > deadline) {
+      partial = true;
+      break;
+    }
+    const [at, depth] = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(longForm(at), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    // A nested checkout is judged as its own; a cache folder holds no link of ours.
+    if (depth > 0 && entries.some((entry) => entry.name === '.git' || entry.name === 'CACHEDIR.TAG')) continue;
+    for (const entry of entries) {
+      const full = path.join(at, entry.name);
+      if (entry.isSymbolicLink()) {
+        try {
+          add(fs.realpathSync.native(longForm(full)).replace(/^\\\\\?\\/, ''), path.relative(root, full).split(path.sep).join('/'));
+        } catch {
+          // A dangling link reaches nothing.
+        }
+      } else if (entry.isDirectory() && !REACH_SKIP.has(entry.name) && depth + 1 < REACH_DEPTH) {
+        stack.push([full, depth + 1]);
+      }
+    }
+  }
+  // Cargo reads `.cargo/config` before `.cargo/config.toml` where both are there.
+  for (const name of ['config', 'config.toml']) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, '.cargo', name), 'utf8');
+    } catch {
+      continue;
+    }
+    const set = cargoTargetDir(text);
+    if (set) add(path.resolve(root, set), `.cargo/${name}`);
+    break;
+  }
+  return { targets: [...found.values()], partial };
+}
+
+/**
+ * What a folder says about whose it is: `owner`, the checkout a small dot-file
+ * at its top names as one absolute path (as a build tool that redirects a
+ * worktree's output may write), and `cache`, whether it carries a
+ * `CACHEDIR.TAG`.
+ */
+export function marksOf(dir) {
+  let owner = null;
+  let cache = false;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(longForm(dir), { withFileTypes: true });
+  } catch {
+    return { owner, cache };
+  }
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = path.join(dir, entry.name);
+    if (entry.name === 'CACHEDIR.TAG') {
+      try {
+        cache = fs.readFileSync(longForm(file), 'utf8').startsWith(CACHEDIR_SIGNATURE);
+      } catch {
+        // Unreadable is untagged.
+      }
+      continue;
+    }
+    if (owner || !entry.name.startsWith('.')) continue;
+    try {
+      if (fs.statSync(longForm(file)).size > 1024) continue;
+      const text = fs.readFileSync(longForm(file), 'utf8').trim();
+      // A whole absolute path: on Windows a drive or a share, never a bare `\x`.
+      const whole = process.platform === 'win32' ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(text) : path.isAbsolute(text);
+      if (!/[\r\n]/.test(text) && whole) owner = text;
+    } catch {
+      // Unreadable names no owner.
+    }
+  }
+  return { owner, cache };
+}
+
+/**
+ * Whether `target`, which the worktree at `tree` reaches, may be deleted with
+ * it, as `{ owned, reason }`. `checkouts` are the repository's other live
+ * checkouts and `reached` what they reach; `fence` lists folders never to
+ * delete in or around, `protect` folders never to delete or hold. Never a
+ * root, never anything holding or inside a checkout or a fenced folder, never a
+ * protected folder or anything holding one, never a folder with a `.git`, never one
+ * another checkout reaches or that holds what one reaches. Then `proven`
+ * (AEP judged it owned before) suffices; otherwise it must be marked as this
+ * worktree's: an owner file naming it, a cache tag, or its name.
+ */
+export function judgeTarget(target, tree, { checkouts = [], reached = [], fence = [], protect = [], proven = false } = {}) {
+  const at = actual(target);
+  const no = (reason) => ({ owned: false, reason });
+  if (path.parse(at).root === at || path.dirname(at) === at) return no('it is a drive root');
+  for (const place of [tree, ...checkouts]) {
+    if (within(at, place) || within(place, at) || within(at, actual(place)) || within(actual(place), at)) return no(`it ${within(at, actual(place)) ? 'lies in' : 'holds'} the checkout ${place}`);
+  }
+  for (const place of fence.filter(Boolean)) {
+    if (within(at, actual(place)) || within(actual(place), at)) return no(`it ${within(at, actual(place)) ? 'lies in' : 'holds'} ${place}`);
+  }
+  for (const place of protect.filter(Boolean)) {
+    if (within(actual(place), at)) return no(`it ${same(actual(place), at) ? 'is' : 'holds'} ${place}`);
+  }
+  if (fs.existsSync(path.join(at, '.git'))) return no('it holds a .git, so it is a checkout');
+  const shared = reached.find((other) => within(actual(other), at));
+  if (shared) return no(`another live checkout reaches ${same(shared, at) ? 'it' : shared}`);
+  if (proven) return { owned: true, reason: 'judged this worktree\'s when its removal began' };
+  const marks = marksOf(at);
+  if (marks.owner && !same(marks.owner, tree)) return no(`its owner file names ${marks.owner}`);
+  if (marks.owner) return { owned: true, reason: 'its owner file names this worktree' };
+  if (marks.cache) return { owned: true, reason: 'it carries a CACHEDIR.TAG' };
+  if (path.basename(at).toLowerCase() === path.basename(path.resolve(tree)).toLowerCase()) return { owned: true, reason: 'it is named for this worktree' };
+  return no('nothing marks it as this worktree\'s build output (an owner file naming the worktree, a CACHEDIR.TAG, or the worktree\'s name)');
+}
+
+function same(a, b) {
+  return key(a) === key(b);
+}
+
+// --- trimming Cargo's output ----------------------------------------------------------
+//
+// Cargo never deletes what it superseded: each change to a crate leaves the
+// old executable, library and debug file beside the new one in `deps`, and
+// each incremental cache it stops using stays. A running effort's target grows
+// without bound, so AEP trims it: never the newest copy of a name, never
+// anything newer than the cut-off, never a profile a build wrote to just now.
+// A copy trimmed that was still in use costs a rebuild of that unit, no more.
+
+/** A profile a build wrote to within this long is left alone: one may be running. */
+export const TRIM_QUIET_MS = 10 * 60 * 1000;
+
+/** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
+const HASHED = /^(.+)-[0-9a-f]{16}((?:\.[A-Za-z0-9]+)?)$/;
+
+function mtime(at) {
+  try {
+    return fs.statSync(longForm(at)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+/** The profile folders of a Cargo target (holding `deps` and `.fingerprint`), at its top or under a target triple. */
+export function cargoProfiles(target) {
+  const out = [];
+  const look = (dir, depth) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(longForm(dir), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const names = new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
+    if (names.has('deps') && names.has('.fingerprint')) {
+      out.push(dir);
+      return;
+    }
+    if (depth >= 2) return;
+    for (const name of names) if (!name.startsWith('.') && !['build', 'incremental', 'examples'].includes(name)) look(path.join(dir, name), depth + 1);
+  };
+  look(path.resolve(target), 0);
+  return out;
+}
+
+/**
+ * Trims what Cargo superseded in the target at `target`: in each profile's
+ * `deps`, every copy of a name but the newest, and in `incremental`, every
+ * cache, where it was last written before `hours` ago. A profile written to in
+ * the last ten minutes is skipped. Returns `{ bytes, files, skipped }`, where
+ * `skipped` names each profile left for a build running there. `dryRun` only
+ * counts.
+ */
+export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
+  const out = { bytes: 0, files: 0, skipped: [] };
+  if (!(hours > 0)) return out;
+  const cutoff = now - hours * 3600 * 1000;
+  for (const profile of cargoProfiles(target)) {
+    const recent = Math.max(...['.', 'deps', '.fingerprint', 'build', 'incremental'].map((name) => mtime(path.join(profile, name))));
+    if (now - recent < TRIM_QUIET_MS) {
+      out.skipped.push(profile);
+      continue;
+    }
+    let entries = [];
+    try {
+      entries = fs.readdirSync(longForm(path.join(profile, 'deps')), { withFileTypes: true });
+    } catch {
+      // No deps after all.
+    }
+    const groups = new Map();
+    for (const entry of entries) {
+      const match = entry.isFile() ? HASHED.exec(entry.name) : null;
+      if (!match) continue;
+      const file = path.join(profile, 'deps', entry.name);
+      let stats;
+      try {
+        stats = fs.statSync(longForm(file));
+      } catch {
+        continue;
+      }
+      const name = `${match[1]}${match[2]}`;
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
+    }
+    for (const copies of groups.values()) {
+      if (copies.length < 2) continue;
+      copies.sort((a, b) => b.when - a.when);
+      for (const copy of copies.slice(1)) {
+        if (copy.when >= cutoff) continue;
+        try {
+          if (!dryRun) fs.unlinkSync(longForm(copy.file));
+          out.bytes += copy.size;
+          out.files += 1;
+        } catch {
+          // Held by a process, or gone: the next trim takes it.
+        }
+      }
+    }
+    let caches = [];
+    try {
+      caches = fs.readdirSync(longForm(path.join(profile, 'incremental')), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    } catch {
+      // No incremental caches.
+    }
+    for (const cache of caches) {
+      const dir = path.join(profile, 'incremental', cache.name);
+      if (mtime(dir) >= cutoff) continue;
+      const size = treeSize(dir).bytes;
+      if (dryRun || clearTree(dir).removed) {
+        out.bytes += size;
+        out.files += 1;
+      }
+    }
+  }
+  return out;
+}
+
+// --- folders made at a drive root for a repository's efforts ------------------------
+
+/** A drive root's own folders, never a build's. */
+const SYSTEM_DIRS = new Set(['windows', 'program files', 'program files (x86)', 'programdata', 'users', 'documents and settings', 'system volume information', 'recovery', 'perflogs', 'boot', 'efi', 'config.msi', 'msocache', 'onedrivetemp', 'intel', 'amd', 'nvidia', 'drivers', 'inetpub', 'xboxgames']);
+const SCAN_DEPTH = 3;
+const SCAN_ENTRIES = 64;
+
+/**
+ * The folders at the top of `root` made for a repository's efforts: not a
+ * system folder, not one that is or holds a path in `keep`, and holding within
+ * three levels a folder named in `names` (its efforts and worktrees) or an
+ * owner file naming a path in `owners` (its checkouts). Another project's
+ * folders, and the human's own, carry neither. Reads at most 64 entries a
+ * folder, within `deadline`. Returns `{ path, mark }`, the mark being what tied it.
+ */
+export function madeFor(root, { keep = [], names = new Set(), owners = [], deadline = Infinity } = {}) {
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const kept = (at) => keep.some((item) => within(item, at));
+  const markIn = (dir, depth) => {
+    if (Date.now() > deadline) return null;
+    let list = [];
+    try {
+      list = fs.readdirSync(dir, { withFileTypes: true }).slice(0, SCAN_ENTRIES);
+    } catch {
+      return null;
+    }
+    const named = list.find((entry) => entry.isDirectory() && names.has(entry.name.toLowerCase()));
+    if (named) return path.join(dir, named.name);
+    const owner = list.some((entry) => entry.isFile() && entry.name.startsWith('.')) ? marksOf(dir).owner : null;
+    if (owner && owners.some((place) => within(owner, place))) return dir;
+    if (depth >= SCAN_DEPTH) return null;
+    for (const entry of list) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const found = markIn(path.join(dir, entry.name), depth + 1);
+      if (found) return found;
+    }
+    return null;
+  };
+  const out = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('$') || entry.name.startsWith('.') || SYSTEM_DIRS.has(entry.name.toLowerCase())) continue;
+    const at = path.join(root, entry.name);
+    if (kept(at)) continue;
+    const mark = markIn(at, 1);
+    if (mark) out.push({ path: at, mark });
+  }
+  return out;
 }
 
 // --- drive letters ----------------------------------------------------------------------

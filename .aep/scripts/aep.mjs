@@ -4,7 +4,7 @@
 // step out of a surface before removing it, every surface AEP makes under the
 // main checkout's `.aep/worktrees/`.
 //
-//   node .aep/scripts/aep.mjs status [--json] [--repos <dir>]
+//   node .aep/scripts/aep.mjs status [--json] [--repos <dir>] [--clear]
 //   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
@@ -24,6 +24,8 @@
 //
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
+// and each `cleanup` its `outside:` declares, run in the main checkout after
+// worktrees go,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
 // number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
@@ -32,11 +34,14 @@
 //
 // A worktree costs disk, so AEP owns its lifetime: `open` and `builder` check
 // free space before making one, `close` and `land` remove it with the drive
-// letters into it, and `status`, `open` and `close` sweep what an earlier run
-// could not remove.
+// letters into it and the build output it reached outside itself, and
+// `status`, `open` and `close` sweep what an earlier run could not remove.
+// After a command removed worktrees, the cleanups the repository declares for
+// the folders it writes outside the checkout run once in the main checkout.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -45,8 +50,8 @@ import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
-  DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, longPathsEnabled,
-  releaseLettersInto, treeSize, unmapped, windowsLike,
+  DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
+  gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
 } from './disk.mjs';
 
 // --- git ----------------------------------------------------------------------
@@ -250,7 +255,9 @@ export function effortOf(relative, prefix) {
 export const RUNTIME_SETUP_MODES = ['auto', 'aep', 'runtime'];
 
 /**
- * `tracker`, `setup`, `stack`, `runtimeSetup`, `disk` (the floor and warning
+ * `tracker`, `setup`, `outside` (the folders outside the checkout the
+ * project writes, each `{ path, owner, cleanup }`), `trimAfter` (hours before
+ * superseded Cargo output is trimmed; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
  * mark in GB), `builders` (isolated builder worktrees per effort) and
  * `longPaths` (`warn` or `required`), read from the frontmatter of the
  * repository's version-control rule.
@@ -260,11 +267,16 @@ export function readSettings(root) {
   const fields = fs.existsSync(file) ? readArtifact(file).fields : {};
   const tracker = ['github', 'gitlab'].includes(fields.tracker) ? fields.tracker : 'none';
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const outside = (Array.isArray(fields.outside) ? fields.outside : []).filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup) }));
+  const trimAfter = Number(fields['trim-after']);
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
   const builders = Number(fields['builder-worktrees']);
   return {
-    tracker, setup, stack, runtimeSetup,
+    tracker, setup, outside, stack, runtimeSetup,
+    trimAfter: fields['trim-after'] !== undefined && Number.isFinite(trimAfter) && trimAfter >= 0 ? trimAfter : DEFAULTS.trimAfter,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -395,6 +407,8 @@ function warm(where, settings, surface, { whenChanged = false, runtime = false }
   }
   const outcome = runSetup(settings.setup, surface);
   if (outcome.ok) write({});
+  // Setup is where a build tool points the worktree outside itself.
+  rememberReach(where, surface);
   return { ran: true, command: settings.setup, ...outcome };
 }
 
@@ -847,25 +861,306 @@ function dropRemoving(where, dir) {
   });
 }
 
+// --- build output outside a worktree ---------------------------------------------
+//
+// A worktree may build outside itself: a junction or symlink to a short
+// folder, or Cargo's `build.target-dir`. That output is the worktree's to
+// free, so it is counted with it, deleted with it where it is provably its
+// own, and remembered in `.aep/worktrees/.reach.json`, so what a worktree
+// removed by other means left is still found.
+
+function reachFile(where) {
+  return path.join(worktreesDir(where), '.reach.json');
+}
+
+/** What each worktree was last seen to reach, as `{ <worktree>: [<folder>, ...] }`. */
+function readReach(where) {
+  try {
+    const data = JSON.parse(fs.readFileSync(reachFile(where), 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Rewrites the registry through `change(data)`, under the lock. */
+function updateReach(where, change) {
+  withLock(where, () => {
+    const data = readReach(where);
+    change(data);
+    const file = reachFile(where);
+    for (const [tree, list] of Object.entries(data)) if (!Array.isArray(list) || list.length === 0) delete data[tree];
+    if (Object.keys(data).length === 0) {
+      fs.rmSync(file, { force: true });
+      return;
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const temp = `${file}.${process.pid}`;
+    fs.writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    fs.renameSync(temp, file);
+  });
+}
+
+function reachKey(data, tree) {
+  return Object.keys(data).find((item) => same(item, tree)) ?? tree;
+}
+
+/** Records what the worktree at `dir` reaches now; `targets` where already read. */
+function rememberReach(where, dir, targets = reachOf(dir).targets.map((item) => item.path)) {
+  if (same(dir, where.main)) return;
+  const before = reachedBefore(where, dir);
+  if (before.length === targets.length && before.every((item) => targets.some((other) => same(other, item)))) return;
+  updateReach(where, (data) => {
+    const at = reachKey(data, dir);
+    if (targets.length) data[at] = targets;
+    else delete data[at];
+  });
+}
+
+/** The registry's folders for `tree`. */
+function reachedBefore(where, tree) {
+  const data = readReach(where);
+  return data[reachKey(data, tree)] ?? [];
+}
+
+/**
+ * The repository's live checkouts other than `except`, and every folder they
+ * reach. `complete` is false where a walk ran out of time: then nothing they
+ * might reach is known to be free.
+ */
+function liveReach(where, except = [], trees = worktreeList(where.repo)) {
+  const deadline = Date.now() + 15000;
+  const checkouts = trees.filter((tree) => !tree.prunable && fs.existsSync(tree.path) && !except.some((dir) => same(dir, tree.path)))
+    .map((tree) => tree.path);
+  const reached = [];
+  let complete = true;
+  for (const dir of checkouts) {
+    const found = reachOf(dir, { deadline });
+    reached.push(...found.targets.map((item) => item.path));
+    if (found.partial) complete = false;
+  }
+  return { checkouts, reached, complete };
+}
+
+/** What AEP never deletes: anything in or around the AEP home, the user's home or anything holding it. */
+function protectedDirs() {
+  return { fence: [aepHome()], protect: [os.homedir()] };
+}
+
+/**
+ * Splits `targets`, which the worktree at `tree` reaches, into those to delete
+ * with it and those kept, each kept one with why. `live` is `liveReach` without
+ * `tree`.
+ */
+function judgeReach(tree, targets, live, { proven = false } = {}) {
+  const owned = [];
+  const kept = [];
+  for (const target of targets) {
+    if (!fs.existsSync(target)) continue;
+    const verdict = live.complete
+      ? judgeTarget(target, tree, { checkouts: live.checkouts, reached: live.reached, ...protectedDirs(), proven })
+      : { owned: false, reason: 'the other checkouts could not all be read in time, so another may use it' };
+    if (verdict.owned) owned.push(target);
+    else kept.push({ path: target, reason: verdict.reason });
+  }
+  return { owned, kept };
+}
+
+const EFFORT_DIR = /^\d+-[a-z0-9][a-z0-9-]*(\.b\d+)?$/i;
+
+/**
+ * Build output that worktrees now gone left outside them: what the registry
+ * says a gone worktree reached, and folders beside any known target named for
+ * a worktree of this repository that is gone. Each passes `judgeTarget`'s
+ * safety. `auto` is provably a gone worktree's (the registry saw it reach it
+ * and its marks agree, or its owner file names it), and the sweep deletes it;
+ * `offer` is only likely one's, deleted by `aep status --clear`.
+ */
+function leftBehind(where, trees, live) {
+  const listed = trees.filter((tree) => !tree.prunable).map((tree) => tree.path);
+  const gone = (tree) => !listed.some((dir) => same(dir, tree)) && !fs.existsSync(tree);
+  const registry = readReach(where);
+  const auto = [];
+  const offer = [];
+  const seen = new Set();
+  const consider = (target, tree, known) => {
+    if (seen.has(norm(target)) || !fs.existsSync(target)) return;
+    seen.add(norm(target));
+    const safe = judgeTarget(target, tree, { checkouts: live.checkouts, reached: live.reached, ...protectedDirs(), proven: true });
+    if (!safe.owned) return;
+    const marks = judgeTarget(target, tree, { checkouts: live.checkouts, reached: live.reached, ...protectedDirs() });
+    const owner = marksOf(target).owner;
+    const item = { path: target, tree };
+    if ((known && marks.owned) || (owner && same(owner, tree))) auto.push({ ...item, reason: `build output of ${path.basename(tree)}, whose worktree is gone: ${marks.reason}` });
+    else offer.push({ ...item, reason: `likely build output of ${path.basename(tree)}, whose worktree is gone; nothing proves it: aep status --clear removes it` });
+  };
+  if (!live.complete) return { auto, offer };
+  for (const [tree, targets] of Object.entries(registry)) {
+    if (!gone(tree)) continue;
+    for (const target of [].concat(targets)) if (typeof target === 'string') consider(target, tree, true);
+  }
+  const parents = [...Object.values(registry).flat(), ...live.reached].filter((item) => typeof item === 'string')
+    .map((item) => path.dirname(item)).filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
+  for (const parent of parents) {
+    let names = [];
+    try {
+      names = fs.readdirSync(parent, { withFileTypes: true }).filter((entry) => entry.isDirectory() && EFFORT_DIR.test(entry.name)).map((entry) => entry.name);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const target = path.join(parent, name);
+      const owner = marksOf(target).owner;
+      // An owner file decides whose it is; one outside this repository's worktrees is not ours to judge.
+      const tree = owner ?? path.join(worktreesDir(where), name);
+      if (!inside(tree, worktreesDir(where)) || !gone(tree)) continue;
+      consider(target, tree, false);
+    }
+  }
+  return { auto, offer };
+}
+
+/**
+ * Trims the Cargo output of every live worktree but the main checkout, in it
+ * (a real `target/`) or reached from it, per `trim-after`. Returns what each
+ * trim freed, `{ tree, target, bytes, files }`, and notes it.
+ */
+function trimEfforts(where, trees) {
+  const hours = readSettings(aepIn(where.main, where)).trimAfter;
+  const out = [];
+  if (!(hours > 0)) return out;
+  for (const tree of trees) {
+    if (tree.prunable || same(tree.path, where.main) || !fs.existsSync(tree.path)) continue;
+    const own = path.join(tree.path, 'target');
+    const targets = [...(isRealDir(own) ? [own] : []), ...reachOf(tree.path).targets.map((item) => item.path)];
+    for (const target of targets) {
+      const trimmed = trimCargo(target, { hours });
+      if (trimmed.bytes === 0) continue;
+      out.push({ tree: tree.path, target, bytes: trimmed.bytes, files: trimmed.files });
+      noteRemoval(where, tree.path, [`trimmed ${sizeAmount({ size_bytes: trimmed.bytes, size_gb: gbOf(trimmed.bytes) })} of superseded Cargo output in ${target}`], { removed: false });
+    }
+  }
+  return out;
+}
+
+function isRealDir(at) {
+  try {
+    return fs.lstatSync(at).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Deletes what `leftBehind` found, and forgets the gone worktrees the
+ * registry holds nothing of any more. Returns the folders deleted.
+ */
+function clearLeftBehind(where, items) {
+  const freed = [];
+  for (const item of items) {
+    const left = clearOwned([item.path]);
+    if (left.length === 0) freed.push(item.path);
+    noteRemoval(where, item.tree, [left.length ? unfinished(item.path, left[0]) : `deleted ${item.path}, ${item.reason}`], { removed: left.length === 0 });
+  }
+  const listed = worktreeList(where.repo).filter((tree) => !tree.prunable).map((tree) => tree.path);
+  updateReach(where, (data) => {
+    for (const tree of Object.keys(data)) {
+      if (listed.some((dir) => same(dir, tree)) || fs.existsSync(tree)) continue;
+      data[tree] = [].concat(data[tree]).filter((target) => typeof target === 'string' && fs.existsSync(target));
+    }
+  });
+  return freed;
+}
+
+/** Deletes each folder of `owned`; returns what stayed, as `{ path, left, first, code }`. */
+function clearOwned(owned) {
+  const left = [];
+  for (const target of owned) {
+    const result = clearTree(target);
+    if (!result.removed) left.push({ path: target, left: result.left, first: result.first, code: result.code });
+  }
+  return left;
+}
+
+/** The worktrees this run removed, per repository, for the cleanups its `outside:` declares. */
+const removals = new Map();
+
+/** Notes what a removal at `dir` did; `removed` false where it freed nothing yet, which runs no cleanup. */
+function noteRemoval(where, dir, notes = [], { removed = true } = {}) {
+  const list = removals.get(where.main) ?? removals.set(where.main, { where, paths: [], notes: [] }).get(where.main);
+  if (removed && !list.paths.some((item) => same(item, dir))) list.paths.push(dir);
+  list.notes.push(...notes.map((note) => `${path.basename(dir)}: ${note}`));
+}
+
+/**
+ * Runs each `cleanup` the repository's `outside:` declares, once, in its main
+ * checkout, for every repository a command removed worktrees from, with their
+ * paths in `AEP_REMOVED`. A failure is reported, never thrown: the worktrees
+ * are gone.
+ */
+function afterRemovals() {
+  const cleanup = [];
+  const notes = [];
+  for (const { where, paths, notes: said } of removals.values()) {
+    notes.push(...said);
+    if (paths.length === 0) continue;
+    const commands = [...new Set(readSettings(aepIn(where.main, where)).outside.map((item) => item.cleanup).filter(Boolean))];
+    for (const command of commands) {
+      const result = spawnSync(command, {
+        cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+        env: { ...process.env, AEP_REMOVED: paths.join(path.delimiter), AEP_REPO: where.main },
+      });
+      const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
+      cleanup.push({ repo: where.main, command, ok: result.status === 0, status: result.status, removed: paths, tail });
+    }
+  }
+  removals.clear();
+  return { cleanup, notes };
+}
+
+/** One line for the cleanups a command ran. */
+function cleanupLine(runs) {
+  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (exit ${item.status}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
+}
+
 /**
  * Removes one worktree of AEP's whatever holds it: the drive letters into it
  * first, then every file it can delete (long paths, read-only files and links
- * included), then git's record of it. What a process still holds stays
- * recorded, and a later `status`, `open` or `close` finishes it. The caller has
- * already judged that nothing in it is lost.
+ * included, a link removed and never entered), then git's record of it, then
+ * the build output it reached outside itself that is provably its own. What a
+ * process still holds stays recorded, and a later `status`, `open` or `close`
+ * finishes it. The caller has already judged that nothing in it is lost.
  */
 function retireTree(where, tree) {
   const letters = releaseLettersInto([tree.path]).released.map((item) => item.letter);
+  // What it reaches is read before its links go, with what earlier runs knew.
+  const seen = fs.existsSync(tree.path) ? reachOf(tree.path).targets.map((item) => item.path) : [];
+  const known = [...seen, ...reachedBefore(where, tree.path)].filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
+  const judged = judgeReach(tree.path, known, liveReach(where, [tree.path]));
   const record = {
     path: tree.path, branch: tree.branch ?? null, head: tree.head ?? null, since: tree.since ?? new Date().toISOString().slice(0, 10),
+    ...(judged.owned.length ? { reach: judged.owned } : {}),
   };
   noteRemoving(where, record);
   git(where.main, ['worktree', 'unlock', tree.path], { allowFail: true });
   const result = clearTree(tree.path);
   git(where.main, ['worktree', 'prune'], { allowFail: true });
-  if (result.removed) dropRemoving(where, tree.path);
-  else noteRemoving(where, { ...record, left: result.left, first: result.first });
-  return { ...result, letters };
+  const reachLeft = clearOwned(judged.owned);
+  if (result.removed && reachLeft.length === 0) dropRemoving(where, tree.path);
+  else {
+    noteRemoving(where, {
+      ...record, ...(reachLeft.length ? { reach: reachLeft.map((item) => item.path) } : { reach: undefined }),
+      ...(result.removed ? {} : { left: result.left, first: result.first }),
+    });
+  }
+  if (result.removed) updateReach(where, (data) => delete data[reachKey(data, tree.path)]);
+  const freed = judged.owned.filter((item) => !reachLeft.some((left) => same(left.path, item)));
+  noteRemoval(where, tree.path, [
+    freed.length ? `deleted its build output at ${freed.join(', ')}` : null,
+    ...reachLeft.map((item) => unfinished(item.path, item)),
+    ...judged.kept.map((item) => `kept ${item.path}, which it reaches: ${item.reason}`),
+  ].filter(Boolean));
+  return { ...result, letters, freed, ...(reachLeft.length ? { reach_left: reachLeft } : {}), ...(judged.kept.length ? { reach_kept: judged.kept } : {}) };
 }
 
 /** What a removal that could not finish says, and what finishes it. */
@@ -949,12 +1244,24 @@ function retireBuilders(where, effort, surface, onto, { discard = false, only = 
  * reported, never thrown: the command that swept still runs.
  */
 export function sweep(where) {
-  const out = { removed: [], pending: [], kept: [], letters: [], tidied: [] };
+  const out = { removed: [], pending: [], kept: [], letters: [], tidied: [], freed: [], trimmed: [] };
   try {
     let trees = worktreeList(where.repo);
     for (const record of readRemoving(where)) {
       if (!fs.existsSync(record.path)) {
-        dropRemoving(where, record.path);
+        // The worktree went; build output judged its own may still be there.
+        const reach = Array.isArray(record.reach) ? record.reach.filter((item) => typeof item === 'string' && fs.existsSync(item)) : [];
+        const judged = judgeReach(record.path, reach, liveReach(where, [record.path], trees), { proven: true });
+        const left = clearOwned(judged.owned);
+        if (left.length === 0) dropRemoving(where, record.path);
+        else noteRemoving(where, { ...record, reach: left.map((item) => item.path) });
+        if (judged.owned.length) {
+          noteRemoval(where, record.path, [
+            judged.owned.length > left.length ? `deleted the rest of its build output at ${judged.owned.filter((item) => !left.some((one) => same(one.path, item))).join(', ')}` : null,
+            ...left.map((item) => unfinished(item.path, item)),
+          ].filter(Boolean), { removed: left.length < judged.owned.length });
+          out.freed.push(...judged.owned.filter((item) => !left.some((one) => same(one.path, item))));
+        }
         continue;
       }
       const tree = trees.find((entry) => same(entry.path, record.path));
@@ -1023,6 +1330,13 @@ export function sweep(where) {
       const gone = new Set(stale.map((item) => item.target));
       out.letters.push(...releaseLettersInto([...gone]).released.map((item) => item.letter));
     }
+
+    // Build output that worktrees gone by other means left, where provably theirs.
+    trees = worktreeList(where.repo);
+    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, liveReach(where, [], trees)).auto));
+
+    // A running effort's Cargo output, kept bounded.
+    out.trimmed = trimEfforts(where, trees);
   } catch (error) {
     out.error = error.message;
   }
@@ -2407,12 +2721,17 @@ function visionsOf(aepDir) {
   }).filter((vision) => vision.status !== 'done');
 }
 
+/** How long `status` spends sizing, in all and on one folder. */
+const SIZE_BUDGET_MS = 90000;
+const SIZE_ITEM_MS = 25000;
+
 /**
  * The board: active visions and open efforts, with where each effort is worked
  * and how far its checks are, and the disk: free space against the floor, what
  * finished efforts left on it, and the drive letters into the project. Read by
  * `status` and by the session hook, so it changes nothing; `sizes` adds the
- * disk each worktree uses, read within a time budget.
+ * disk each worktree uses, with what it reaches outside itself, and what
+ * closed efforts left there, read within a time budget.
  *
  * A spec is read from the surface where one holds the branch, so a tick not yet
  * committed still counts, and from the branch otherwise.
@@ -2424,11 +2743,23 @@ export function boardFor(repoDir, { sizes = false } = {}) {
   const trees = worktreeList(where.repo);
   const index = effortIndex(where);
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
-  const deadline = Date.now() + 20000;
+  // Sizing a large build folder takes tens of seconds: each folder gets a
+  // share of the budget, and one cut short says "at least".
+  const deadline = Date.now() + SIZE_BUDGET_MS;
   const sized = (dir) => {
     if (!sizes || !fs.existsSync(dir)) return {};
-    const size = treeSize(dir, deadline);
+    const size = treeSize(dir, Math.min(deadline, Date.now() + SIZE_ITEM_MS));
     return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
+  };
+  // A worktree's size counts what it reaches outside itself, each folder named.
+  const footprint = (dir) => {
+    const own = sized(dir);
+    if (own.size_bytes === undefined) return own;
+    const reach = reachOf(dir).targets.map((item) => ({ path: item.path, via: item.via, ...sized(item.path) }));
+    if (reach.length === 0) return own;
+    const bytes = own.size_bytes + reach.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+    const partial = own.size_partial || reach.some((item) => item.size_partial);
+    return { size_bytes: bytes, size_gb: gbOf(bytes), ...(partial ? { size_partial: true } : {}), reach };
   };
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
@@ -2483,8 +2814,8 @@ export function boardFor(repoDir, { sizes = false } = {}) {
       ...(fields.model ? {} : { model_from: project.model ? 'project' : 'default' }),
       surface: holder ? holder.path : null,
       adopted: holder ? !inside(holder.path, worktreesDir(where)) : false,
-      ...(holder ? sized(holder.path) : {}),
-      builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...sized(tree.path) })),
+      ...(holder ? footprint(holder.path) : {}),
+      builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...footprint(tree.path) })),
       checks: { ticked: checks.ticked, total: checks.total },
       stage: stage.stage,
       ...(stage.round ? { stage_round: stage.round } : {}),
@@ -2513,7 +2844,7 @@ export function boardFor(repoDir, { sizes = false } = {}) {
   return {
     repo: where.main, version, effort_cap, models: modelsFor(efforts, project), home: homeReport(),
     ...(project.file ? { project: { cap: project.cap ?? null, model: project.model ?? null } } : {}),
-    visions, efforts, disk: diskOf(where, settings, trees, index, sized) };
+    visions, efforts, disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
 }
 
 /**
@@ -2576,19 +2907,50 @@ function modelsFor(efforts, project) {
   };
 }
 
-/** The disk part of the board. */
-function diskOf(where, settings, trees, index, sized) {
+/** ` (12.5 GB)` for sized items, the total of their sizes; empty where none is sized. */
+function amountOf(items) {
+  const sizedItems = items.filter((item) => item.size_bytes !== undefined);
+  if (sizedItems.length === 0) return '';
+  const bytes = sizedItems.reduce((sum, item) => sum + item.size_bytes, 0);
+  return sizeText({ size_bytes: bytes, size_gb: gbOf(bytes), size_partial: sizedItems.some((item) => item.size_partial) });
+}
+
+/** The worktrees and leftovers using the most disk, largest first, as the end of a warning. */
+function culprits(efforts, leftovers) {
+  const users = [
+    ...efforts.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: item.effort, ...item })),
+    ...efforts.flatMap((item) => item.builders ?? []).filter((item) => item.size_bytes !== undefined).map((item) => ({ name: path.basename(item.path), ...item })),
+    ...leftovers.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `left on disk ${item.path}`, ...item })),
+  ].filter((item) => item.size_bytes > 0).sort((a, b) => b.size_bytes - a.size_bytes).slice(0, 3);
+  if (users.length === 0) return '';
+  return `. Using the most: ${users.map((item) => `${item.name}${sizeText(item)}`).join(', ')}`;
+}
+
+/**
+ * The disk part of the board. With `sizes`, it also finds the build output
+ * closed efforts left outside their worktrees, and below the warning mark
+ * names what uses the most.
+ */
+function diskOf(where, settings, trees, index, sized, { sizes = false, efforts = [] } = {}) {
   const dir = worktreesDir(where);
   const gate = diskGate(dir, settings.disk);
   const leftovers = [];
   const seen = new Set();
-  const add = (at, reason) => {
+  const add = (at, reason, extra = {}) => {
     if (seen.has(norm(at))) return;
     seen.add(norm(at));
-    leftovers.push({ path: at, reason, ...sized(at) });
+    leftovers.push({ path: at, reason, ...extra, ...sized(at) });
   };
   for (const record of readRemoving(where)) {
     if (fs.existsSync(record.path)) add(record.path, `its removal is unfinished: ${record.first ?? 'a file'} is held by a process`);
+    for (const target of [].concat(record.reach ?? [])) {
+      if (typeof target === 'string' && fs.existsSync(target)) add(target, `build output of ${path.basename(record.path)}, whose removal is unfinished: aep status finishes it once nothing holds it`);
+    }
+  }
+  if (sizes) {
+    const found = leftBehind(where, trees, liveReach(where, [], trees));
+    for (const item of found.auto) add(item.path, `${item.reason}; aep status removes it once nothing holds it`);
+    for (const item of found.offer) add(item.path, item.reason, { clear: true });
   }
   for (const tree of trees) {
     if (!inside(tree.path, dir)) continue;
@@ -2614,16 +2976,61 @@ function diskOf(where, settings, trees, index, sized) {
   const long = windowsLike()
     ? { registry: longPathsEnabled(), git: git(where.main, ['config', '--type=bool', 'core.longpaths'], { allowFail: true }) === 'true' }
     : null;
+  const offered = leftovers.filter((item) => item.clear);
+  const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
-    gate.level !== 'ok' ? gate.message : null,
+    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
-    leftovers.length ? `${leftovers.length} folder${leftovers.length > 1 ? 's' : ''} under .aep/worktrees/ belong to no open effort: aep status removes what it can` : null,
+    leftovers.length > offered.length ? `${leftovers.length - offered.length} folder${leftovers.length - offered.length > 1 ? 's' : ''} belong${leftovers.length - offered.length > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
+    offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
+    undeclared.reach.length ? `${undeclared.reach.length} folder${undeclared.reach.length > 1 ? 's' : ''} outside the checkout that worktrees build into ${undeclared.reach.length > 1 ? 'are' : 'is'} not declared: ${listed(undeclared.reach.map((item) => item.path))}. Declare each under outside: in rules/version-control.md, with an owner and a cleanup` : null,
+    undeclared.made.length ? `${listed(undeclared.made.map((item) => item.path))} at the drive root hold${undeclared.made.length > 1 ? '' : 's'} build output of this repository's efforts, and no outside: entry declares ${undeclared.made.length > 1 ? 'them' : 'it'}: declare ${undeclared.made.length > 1 ? 'each' : 'it'} in rules/version-control.md with an owner and a cleanup, or remove ${undeclared.made.length > 1 ? 'them' : 'it'}` : null,
     letters.length ? `drive letter${letters.length > 1 ? 's' : ''} ${letters.map((item) => item.letter).join(', ')} map${letters.length > 1 ? '' : 's'} into this project: AEP maps none, and close, land and status release them` : null,
   ].filter(Boolean);
   return {
     free_gb: gate.free_gb, floor_gb: gate.floor_gb, warn_gb: gate.warn_gb, level: gate.level,
     ...(long ? { long_paths: long } : {}), leftovers, letters, warnings,
+    ...(sizes ? { undeclared } : {}),
   };
+}
+
+/** Up to three paths, then how many more. */
+function listed(paths) {
+  return `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? `, and ${paths.length - 3} more` : ''}`;
+}
+
+/** Whether `dir` lies in a folder the repository's `outside:` declares. */
+function declaredOutside(settings, dir) {
+  return settings.outside.some((item) => item.path && path.isAbsolute(item.path) && (inside(dir, item.path) || inside(actual(dir), actual(item.path))));
+}
+
+/** Where to look for folders tools made: `AEP_SCAN_ROOT` (a path list), or on Windows the drive roots of the checkout and of what its worktrees reach. */
+function scanRoots(where, reach) {
+  if (process.env.AEP_SCAN_ROOT !== undefined) return process.env.AEP_SCAN_ROOT.split(path.delimiter).filter(Boolean);
+  if (process.platform !== 'win32') return [];
+  return [...new Map([where.main, ...reach].map((dir) => path.parse(path.resolve(dir)).root).map((root) => [root.toLowerCase(), root])).values()];
+}
+
+/**
+ * What the project writes outside its checkout without declaring it: the
+ * folders its worktrees reach that no `outside:` entry covers, and the
+ * folders at a drive root holding a folder named for one of its efforts or
+ * worktrees, or an owner file naming one of its checkouts.
+ */
+function outsideUndeclared(where, settings, index, efforts) {
+  const reached = new Map();
+  for (const tree of efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])])) {
+    for (const item of tree.reach ?? []) {
+      if (!declaredOutside(settings, item.path) && !reached.has(norm(item.path))) reached.set(norm(item.path), { path: item.path, via: item.via });
+    }
+  }
+  const names = new Set([...index.keys(), ...index.merged, ...Object.keys(readReach(where)).map((dir) => path.basename(dir))].map((name) => String(name).toLowerCase()));
+  const keep = [where.main, worktreesDir(where), os.homedir(), os.tmpdir(), aepHome(), ...settings.outside.map((item) => item.path).filter((dir) => dir && path.isAbsolute(dir))];
+  const reach = [...reached.values()];
+  const made = scanRoots(where, efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])]).flatMap((tree) => (tree.reach ?? []).map((item) => item.path)))
+    .flatMap((root) => madeFor(root, { keep, names, owners: [where.main, worktreesDir(where)], deadline: Date.now() + 5000 }))
+    .filter((item) => !declaredOutside(settings, item.path) && !reach.some((one) => inside(one.path, item.path)));
+  return { reach, made };
 }
 
 /**
@@ -2646,10 +3053,18 @@ function mergedByVision(where) {
   return byVision;
 }
 
+function sizeAmount(item) {
+  const amount = item.size_bytes < 1024 ** 2 ? `${Math.max(1, Math.round(item.size_bytes / 1024))} KB`
+    : item.size_bytes < 1024 ** 3 ? `${Math.round(item.size_bytes / 1024 ** 2)} MB` : `${item.size_gb} GB`;
+  return `${item.size_partial ? 'at least ' : ''}${amount}`;
+}
+
+/** ` (146 GB, 145.4 GB of it in D:\build\x, through target)`: a size, and where outside the worktree it sits. */
 function sizeText(item) {
   if (item.size_bytes === undefined) return '';
-  const amount = item.size_bytes < 1024 ** 3 ? `${Math.round(item.size_bytes / 1024 ** 2)} MB` : `${item.size_gb} GB`;
-  return ` (${item.size_partial ? 'at least ' : ''}${amount})`;
+  const reach = (item.reach ?? []).filter((one) => one.size_bytes !== undefined)
+    .map((one) => `${sizeAmount(one)} of it in ${one.path}, through ${one.via}`);
+  return ` (${[sizeAmount(item), ...reach].join('; ')})`;
 }
 
 function renderBoard(boards) {
@@ -2730,8 +3145,18 @@ function status(root, args) {
   const one = (repo) => {
     const where = locate(path.join(repo, '.aep'));
     const swept = sweep(where);
+    if (args.flags.clear) {
+      const trees = worktreeList(where.repo);
+      const found = leftBehind(where, trees, liveReach(where, [], trees));
+      swept.freed.push(...clearLeftBehind(where, [...found.auto, ...found.offer]));
+    }
     longPathsFor(where);
-    return { ...boardFor(where.main, { sizes: true }), swept };
+    const board = boardFor(where.main, { sizes: true });
+    // What each worktree reaches is remembered, so it is found again if the worktree goes by other means.
+    for (const item of board.efforts.flatMap((effort) => [{ path: effort.surface, ...effort }, ...(effort.builders ?? [])])) {
+      if (item.path && item.size_bytes !== undefined) rememberReach(where, item.path, (item.reach ?? []).map((one) => one.path));
+    }
+    return { ...board, swept };
   };
   if (args.flags.repos) {
     const dir = path.resolve(args.flags.repos);
@@ -2783,7 +3208,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole'];
+const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole', 'clear'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3274,19 +3699,36 @@ export async function run(argv, { cwdRoot = null } = {}) {
   if (!COMMANDS[command]) {
     return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
+  removals.clear();
   try {
     const args = parseArgs(rest);
     const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
     if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
-    const output = COMMANDS[command](root, args);
+    const output = withRemovals(COMMANDS[command](root, args));
     const code = output.stop ? 1 : command === 'check' && !output.ok ? 1 : 0;
     return { code, output };
   } catch (error) {
     if (error instanceof Stop) {
-      return { code: 1, output: { stop: error.message, ...error.extra, summary: `stopped: ${error.message}` } };
+      return { code: 1, output: withRemovals({ stop: error.message, ...error.extra, summary: `stopped: ${error.message}` }) };
     }
+    removals.clear();
     throw error;
   }
+}
+
+/**
+ * A command's output with what its worktree removals did outside the
+ * worktrees: the build output deleted or kept, and the cleanups the
+ * repository's `outside:` declares, run once now that the removals are done.
+ */
+function withRemovals(output) {
+  const { cleanup, notes } = afterRemovals();
+  if (cleanup.length === 0 && notes.length === 0) return output;
+  const lines = [...notes, ...(cleanup.length ? [cleanupLine(cleanup)] : [])];
+  const next = { ...output, ...(notes.length ? { build_output: notes } : {}), ...(cleanup.length ? { cleanup } : {}) };
+  if (typeof next.text === 'string') next.text = `${next.text}${lines.map((line) => `${line}\n`).join('')}`;
+  else next.summary = `${next.summary}; ${lines.join('; ')}`;
+  return next;
 }
 
 /**
@@ -3313,8 +3755,9 @@ const HELP = ['help', '--help', '-h'];
 const USAGE = [
   'usage: node .aep/scripts/aep.mjs <command> [flags]',
   '',
-  '  status [--json] [--repos <dir>]                       the board: visions, open efforts and the disk;',
-  '                                                        sweeps what finished efforts left first',
+  '  status [--json] [--repos <dir>] [--clear]             the board: visions, open efforts and the disk;',
+  '                                                        sweeps what finished efforts left first; --clear',
+  '                                                        also removes build output only likely theirs',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',

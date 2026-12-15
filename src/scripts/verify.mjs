@@ -1810,12 +1810,16 @@ section('disk', async () => {
     ok(text.includes(`of it in ${real(sizingTarget)}, through target`), 'and the board says where outside the worktree its size sits', text);
     ok(json(read(path.join(repo, '.aep', 'worktrees', '.reach.json')))?.[sizing.surface]?.some((item) => same(item, real(sizingTarget))), 'status remembers what each worktree reaches', read(path.join(repo, '.aep', 'worktrees', '.reach.json')));
     ok(listed?.disk?.warnings?.some((line) => /2 folders outside the checkout that worktrees build into are not declared: /.test(line) && line.includes(real(sizingTarget)) && /Declare each under outside:/.test(line)), 'status warns of folders worktrees build into that no outside: entry declares', listed?.disk?.warnings);
-    // Folders at a drive root: ones tools made since AEP came are named; the
-    // system's, plain ones and declared ones are not.
+    // Folders at a drive root made for this repository's efforts are named:
+    // one holding a folder named for an effort, or an owner file naming one of
+    // its worktrees. Another project's build output, the system's folders and
+    // declared ones are not.
     const scan = tempDir('disk-scan-root');
-    write(scan, `wl/t/${staying.effort}/debug/x.bin`, 'x');
+    write(scan, `builds/t/${staying.effort}/debug/x.bin`, 'x');
+    write(scan, 'deep/a/b/.worktree', `${path.join(repo, '.aep', 'worktrees', '40-gone').replace(/\\/g, '/')}\n`);
+    write(scan, 'theirs/t/12-their-effort/.worktree', `${path.join(out, 'other-repo', '.aep', 'worktrees', '12-their-effort')}\n`);
     write(scan, 'tool/proj/Cargo.toml', '[package]\n');
-    write(scan, 'deep/a/b/.rustc_info.json', '{}');
+    write(scan, 'tool/proj/target/.rustc_info.json', '{}');
     write(scan, 'photos/2020/a.jpg', 'jpg');
     write(scan, 'Windows/System32/x/package.json', '{}');
     write(scan, '$Recycle.Bin/s/node_modules/x', 'x');
@@ -1823,8 +1827,8 @@ section('disk', async () => {
     declareOutside(repo, [{ path: path.join(scan, 'decl'), owner: 'tools/decl.mjs', cleanup: 'node tools/decl.mjs' }, { path: real(out), owner: 'tools/target.mjs', cleanup: 'node tools/target.mjs' }]);
     const scanned = run(repo, { AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999', AEP_SCAN_ROOT: scan })(repo, 'status', '--json').out?.boards?.[0];
     const made = (scanned?.disk?.undeclared?.made ?? []).map((item) => path.basename(item.path)).sort();
-    eq(made, ['deep', 'tool', 'wl'], 'status names folders at a drive root holding a build tool\'s files, a checkout or a folder named for an effort', scanned?.disk?.undeclared);
-    ok(scanned?.disk?.warnings?.some((line) => /at the drive root look made by agents or tooling, and no outside: entry declares them/.test(line)), 'with a warning that says to declare or remove them', scanned?.disk?.warnings);
+    eq(made, ['builds', 'deep'], 'status names folders at a drive root holding a folder named for an effort or an owner file naming a worktree, and no other project\'s', scanned?.disk?.undeclared);
+    ok(scanned?.disk?.warnings?.some((line) => /at the drive root hold build output of this repository's efforts, and no outside: entry declares them: declare each/.test(line)), 'with a warning that says to declare or remove them', scanned?.disk?.warnings);
     ok((scanned?.disk?.undeclared?.reach ?? []).length === 0 && !scanned?.disk?.warnings?.some((line) => /build into/.test(line)), 'and once outside: declares what the worktrees reach, that warning goes', scanned?.disk);
     const { boardFor } = await load(path.join(repo, '.aep', 'scripts', 'aep.mjs'));
     const before = process.env.AEP_DISK_WARN;
@@ -1929,6 +1933,22 @@ section('disk', async () => {
     const result = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update'], { cwd: repo });
     ok(result.code === 0 && /swept: removed 1 worktree/.test(result.stdout) && !fs.existsSync(stale.surface), 'install --update sweeps the worktrees finished efforts left', result.stdout.slice(-600));
     ok(/core\.longpaths/.test(result.stdout) && git(repo, 'config', '--local', '--get', 'core.longpaths') === 'true', 'and on Windows sets core.longpaths, saying so', result.stdout.slice(-600));
+  }
+
+  // aep check fails an outside: entry without a path, an owner or a cleanup.
+  {
+    const repo = installedRepo('disk-outside-check');
+    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const clean = read(vc);
+    const withOutside = (lines) => fs.writeFileSync(vc, clean.replace(/\n---\n/, `\n${lines}---\n`), 'utf8');
+    withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
+    let r = run(repo)(repo, 'check');
+    ok(r.code === 0 && !/outside:/.test(r.out), 'a full outside: entry passes the check', r.out);
+    withOutside('outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\ntrim-after: soon\n');
+    r = run(repo)(repo, 'check');
+    ok(r.code === 1 && /outside: entry 1 has the relative path build\/targets/.test(r.out), 'a relative path fails it', r.out);
+    ok(/outside: entry 2 has no cleanup/.test(r.out) && /outside: entry 3 is not a map/.test(r.out), 'so does an entry without its cleanup, and one written on one line', r.out);
+    ok(/trim-after is soon/.test(r.out), 'and a trim-after that is not a number of hours', r.out);
   }
 
   // aep check fails on an instruction to map a drive letter.
