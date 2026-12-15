@@ -291,6 +291,26 @@ function listIn(text, field) {
 }
 
 /**
+ * The folders outside the checkout the project declares it writes: the
+ * absolute `path:` of each entry of the `outside:` list, as the
+ * version-control rule writes it (`- path: X` with `owner:` and `cleanup:`
+ * beside it). A relative path declares nothing.
+ */
+function outsideIn(text) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const line = block && /^outside:[ \t]*(?:#.*)?$/m.exec(block[1]);
+  if (!line) return [];
+  const paths = [];
+  for (const next of block[1].slice(line.index + line[0].length).split(/\r?\n/).slice(1)) {
+    if (next.trim() === '' || /^[ \t]*#/.test(next)) continue;
+    if (!/^[ \t]/.test(next)) break;
+    const item = /^[ \t]*(?:-[ \t]+)?path:[ \t]*(["']?)(.+?)\1[ \t]*(?:[ \t]#.*)?$/.exec(next);
+    if (item && /^(?:[A-Za-z]:[\\/]|[\\/])/.test(item[2])) paths.push(item[2]);
+  }
+  return paths;
+}
+
+/**
  * The effort checked out in `where`: its spec as committed at HEAD, at
  * `.aep/efforts/<branch>/spec.md`, else the effort specs the branch adds
  * against the primary remote's copy of the base. Returns `{ vision, allow }`:
@@ -372,6 +392,14 @@ export function resolveContext(context = {}) {
   if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
+  // The folders outside the checkout the main checkout's rule declares.
+  if (out.outside === undefined) {
+    let text = '';
+    try {
+      text = fs.readFileSync(path.join(out.mainRoot, '.aep', 'rules', 'version-control.md'), 'utf8');
+    } catch {}
+    out.outside = outsideIn(text);
+  }
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   }
@@ -1408,7 +1436,8 @@ function checkWrite(target, context) {
   // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
-  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
+  // A folder the version-control rule declares under outside: is the project's to write.
+  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat(), ...[context.outside ?? []].flat()].filter(Boolean).map(canonical);
   return allowed.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
 }
 

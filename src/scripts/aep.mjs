@@ -24,7 +24,8 @@
 //
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
-// and `teardown:`, run in the main checkout after worktrees go, likewise,
+// and each `cleanup` its `outside:` declares, run in the main checkout after
+// worktrees go,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
 // number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
@@ -35,8 +36,8 @@
 // free space before making one, `close` and `land` remove it with the drive
 // letters into it and the build output it reached outside itself, and
 // `status`, `open` and `close` sweep what an earlier run could not remove.
-// After a command removed worktrees, the repository's own `teardown:` runs
-// once in the main checkout.
+// After a command removed worktrees, the cleanups the repository declares for
+// the folders it writes outside the checkout run once in the main checkout.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -50,7 +51,7 @@ import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
-  gb as gbOf, marksOf, reachOf, releaseLettersInto, treeSize, unmapped, windowsLike,
+  gb as gbOf, madeByTools, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
 } from './disk.mjs';
 
 // --- git ----------------------------------------------------------------------
@@ -254,8 +255,9 @@ export function effortOf(relative, prefix) {
 export const RUNTIME_SETUP_MODES = ['auto', 'aep', 'runtime'];
 
 /**
- * `tracker`, `setup`, `teardown` (run in the main checkout after AEP removes
- * worktrees), `stack`, `runtimeSetup`, `disk` (the floor and warning
+ * `tracker`, `setup`, `outside` (the folders outside the checkout the
+ * project writes, each `{ path, owner, cleanup }`), `trimAfter` (hours before
+ * superseded Cargo output is trimmed; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
  * mark in GB), `builders` (isolated builder worktrees per effort) and
  * `longPaths` (`warn` or `required`), read from the frontmatter of the
  * repository's version-control rule.
@@ -265,12 +267,16 @@ export function readSettings(root) {
   const fields = fs.existsSync(file) ? readArtifact(file).fields : {};
   const tracker = ['github', 'gitlab'].includes(fields.tracker) ? fields.tracker : 'none';
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
-  const teardown = typeof fields.teardown === 'string' ? fields.teardown.trim() : '';
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const outside = (Array.isArray(fields.outside) ? fields.outside : []).filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup) }));
+  const trimAfter = Number(fields['trim-after']);
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
   const builders = Number(fields['builder-worktrees']);
   return {
-    tracker, setup, teardown, stack, runtimeSetup,
+    tracker, setup, outside, stack, runtimeSetup,
+    trimAfter: fields['trim-after'] !== undefined && Number.isFinite(trimAfter) && trimAfter >= 0 ? trimAfter : DEFAULTS.trimAfter,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -1015,6 +1021,37 @@ function leftBehind(where, trees, live) {
 }
 
 /**
+ * Trims the Cargo output of every live worktree but the main checkout, in it
+ * (a real `target/`) or reached from it, per `trim-after`. Returns what each
+ * trim freed, `{ tree, target, bytes, files }`, and notes it.
+ */
+function trimEfforts(where, trees) {
+  const hours = readSettings(aepIn(where.main, where)).trimAfter;
+  const out = [];
+  if (!(hours > 0)) return out;
+  for (const tree of trees) {
+    if (tree.prunable || same(tree.path, where.main) || !fs.existsSync(tree.path)) continue;
+    const own = path.join(tree.path, 'target');
+    const targets = [...(isRealDir(own) ? [own] : []), ...reachOf(tree.path).targets.map((item) => item.path)];
+    for (const target of targets) {
+      const trimmed = trimCargo(target, { hours });
+      if (trimmed.bytes === 0) continue;
+      out.push({ tree: tree.path, target, bytes: trimmed.bytes, files: trimmed.files });
+      noteRemoval(where, tree.path, [`trimmed ${sizeAmount({ size_bytes: trimmed.bytes, size_gb: gbOf(trimmed.bytes) })} of superseded Cargo output in ${target}`], { removed: false });
+    }
+  }
+  return out;
+}
+
+function isRealDir(at) {
+  try {
+    return fs.lstatSync(at).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Deletes what `leftBehind` found, and forgets the gone worktrees the
  * registry holds nothing of any more. Returns the folders deleted.
  */
@@ -1045,10 +1082,10 @@ function clearOwned(owned) {
   return left;
 }
 
-/** The worktrees this run removed, per repository, for its `teardown:`. */
+/** The worktrees this run removed, per repository, for the cleanups its `outside:` declares. */
 const removals = new Map();
 
-/** Notes what a removal at `dir` did; `removed` false where it freed nothing yet, which runs no teardown. */
+/** Notes what a removal at `dir` did; `removed` false where it freed nothing yet, which runs no cleanup. */
 function noteRemoval(where, dir, notes = [], { removed = true } = {}) {
   const list = removals.get(where.main) ?? removals.set(where.main, { where, paths: [], notes: [] }).get(where.main);
   if (removed && !list.paths.some((item) => same(item, dir))) list.paths.push(dir);
@@ -1056,31 +1093,34 @@ function noteRemoval(where, dir, notes = [], { removed = true } = {}) {
 }
 
 /**
- * Runs the repository's `teardown:` once in its main checkout for every
- * repository a command removed worktrees from, with their paths in
- * `AEP_REMOVED`. Its failure is reported, never thrown: the worktrees are gone.
+ * Runs each `cleanup` the repository's `outside:` declares, once, in its main
+ * checkout, for every repository a command removed worktrees from, with their
+ * paths in `AEP_REMOVED`. A failure is reported, never thrown: the worktrees
+ * are gone.
  */
 function afterRemovals() {
-  const teardown = [];
+  const cleanup = [];
   const notes = [];
   for (const { where, paths, notes: said } of removals.values()) {
     notes.push(...said);
-    const settings = readSettings(aepIn(where.main, where));
-    if (!settings.teardown || paths.length === 0) continue;
-    const result = spawnSync(settings.teardown, {
-      cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-      env: { ...process.env, AEP_REMOVED: paths.join(path.delimiter), AEP_REPO: where.main },
-    });
-    const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
-    teardown.push({ repo: where.main, command: settings.teardown, ok: result.status === 0, status: result.status, removed: paths, tail });
+    if (paths.length === 0) continue;
+    const commands = [...new Set(readSettings(aepIn(where.main, where)).outside.map((item) => item.cleanup).filter(Boolean))];
+    for (const command of commands) {
+      const result = spawnSync(command, {
+        cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+        env: { ...process.env, AEP_REMOVED: paths.join(path.delimiter), AEP_REPO: where.main },
+      });
+      const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
+      cleanup.push({ repo: where.main, command, ok: result.status === 0, status: result.status, removed: paths, tail });
+    }
   }
   removals.clear();
-  return { teardown, notes };
+  return { cleanup, notes };
 }
 
-/** One line for the teardowns a command ran. */
-function teardownLine(runs) {
-  return runs.map((item) => `ran teardown "${item.command}"${item.ok ? '' : ` and it failed (exit ${item.status}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
+/** One line for the cleanups a command ran. */
+function cleanupLine(runs) {
+  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (exit ${item.status}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
 }
 
 /**
@@ -1204,7 +1244,7 @@ function retireBuilders(where, effort, surface, onto, { discard = false, only = 
  * reported, never thrown: the command that swept still runs.
  */
 export function sweep(where) {
-  const out = { removed: [], pending: [], kept: [], letters: [], tidied: [], freed: [] };
+  const out = { removed: [], pending: [], kept: [], letters: [], tidied: [], freed: [], trimmed: [] };
   try {
     let trees = worktreeList(where.repo);
     for (const record of readRemoving(where)) {
@@ -1294,6 +1334,9 @@ export function sweep(where) {
     // Build output that worktrees gone by other means left, where provably theirs.
     trees = worktreeList(where.repo);
     out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, liveReach(where, [], trees)).auto));
+
+    // A running effort's Cargo output, kept bounded.
+    out.trimmed = trimEfforts(where, trees);
   } catch (error) {
     out.error = error.message;
   }
@@ -2934,17 +2977,65 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     ? { registry: longPathsEnabled(), git: git(where.main, ['config', '--type=bool', 'core.longpaths'], { allowFail: true }) === 'true' }
     : null;
   const offered = leftovers.filter((item) => item.clear);
+  const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
     gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
     leftovers.length > offered.length ? `${leftovers.length - offered.length} folder${leftovers.length - offered.length > 1 ? 's' : ''} belong${leftovers.length - offered.length > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
+    undeclared.reach.length ? `${undeclared.reach.length} folder${undeclared.reach.length > 1 ? 's' : ''} outside the checkout that worktrees build into ${undeclared.reach.length > 1 ? 'are' : 'is'} not declared: ${listed(undeclared.reach.map((item) => item.path))}. Declare each under outside: in rules/version-control.md, with an owner and a cleanup` : null,
+    undeclared.made.length ? `${listed(undeclared.made.map((item) => item.path))} at the drive root look${undeclared.made.length > 1 ? '' : 's'} made by agents or tooling, and no outside: entry declares ${undeclared.made.length > 1 ? 'them' : 'it'}: declare ${undeclared.made.length > 1 ? 'each' : 'it'} in rules/version-control.md with an owner and a cleanup, or remove ${undeclared.made.length > 1 ? 'them' : 'it'}` : null,
     letters.length ? `drive letter${letters.length > 1 ? 's' : ''} ${letters.map((item) => item.letter).join(', ')} map${letters.length > 1 ? '' : 's'} into this project: AEP maps none, and close, land and status release them` : null,
   ].filter(Boolean);
   return {
     free_gb: gate.free_gb, floor_gb: gate.floor_gb, warn_gb: gate.warn_gb, level: gate.level,
     ...(long ? { long_paths: long } : {}), leftovers, letters, warnings,
+    ...(sizes ? { undeclared } : {}),
   };
+}
+
+/** Up to three paths, then how many more. */
+function listed(paths) {
+  return `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? `, and ${paths.length - 3} more` : ''}`;
+}
+
+/** Whether `dir` lies in a folder the repository's `outside:` declares. */
+function declaredOutside(settings, dir) {
+  return settings.outside.some((item) => item.path && path.isAbsolute(item.path) && (inside(dir, item.path) || inside(actual(dir), actual(item.path))));
+}
+
+/** Where to look for folders tools made: `AEP_SCAN_ROOT` (a path list), or on Windows the drive roots of the checkout and of what its worktrees reach. */
+function scanRoots(where, reach) {
+  if (process.env.AEP_SCAN_ROOT !== undefined) return process.env.AEP_SCAN_ROOT.split(path.delimiter).filter(Boolean);
+  if (process.platform !== 'win32') return [];
+  return [...new Map([where.main, ...reach].map((dir) => path.parse(path.resolve(dir)).root).map((root) => [root.toLowerCase(), root])).values()];
+}
+
+/**
+ * What the project writes outside its checkout without declaring it: the
+ * folders its worktrees reach that no `outside:` entry covers, and the
+ * folders at a drive root made since AEP came to the checkout that hold a
+ * checkout, a build tool's files or a folder named for one of its efforts.
+ */
+function outsideUndeclared(where, settings, index, efforts) {
+  const reached = new Map();
+  for (const tree of efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])])) {
+    for (const item of tree.reach ?? []) {
+      if (!declaredOutside(settings, item.path) && !reached.has(norm(item.path))) reached.set(norm(item.path), { path: item.path, via: item.via });
+    }
+  }
+  let since = 0;
+  try {
+    const stat = fs.statSync(aepIn(where.main, where));
+    since = stat.birthtimeMs || stat.mtimeMs;
+  } catch {}
+  const names = new Set([...index.keys(), ...index.merged, ...Object.keys(readReach(where)).map((dir) => path.basename(dir))].map((name) => String(name).toLowerCase()));
+  const keep = [where.main, worktreesDir(where), os.homedir(), os.tmpdir(), aepHome(), ...settings.outside.map((item) => item.path).filter((dir) => dir && path.isAbsolute(dir))];
+  const reach = [...reached.values()];
+  const made = scanRoots(where, efforts.flatMap((effort) => [effort, ...(effort.builders ?? [])]).flatMap((tree) => (tree.reach ?? []).map((item) => item.path)))
+    .flatMap((root) => madeByTools(root, { since, keep, names, deadline: Date.now() + 5000 }))
+    .filter((item) => !declaredOutside(settings, item.path) && !reach.some((one) => inside(one.path, item.path)));
+  return { reach, made };
 }
 
 /**
@@ -2968,7 +3059,8 @@ function mergedByVision(where) {
 }
 
 function sizeAmount(item) {
-  const amount = item.size_bytes < 1024 ** 3 ? `${Math.round(item.size_bytes / 1024 ** 2)} MB` : `${item.size_gb} GB`;
+  const amount = item.size_bytes < 1024 ** 2 ? `${Math.max(1, Math.round(item.size_bytes / 1024))} KB`
+    : item.size_bytes < 1024 ** 3 ? `${Math.round(item.size_bytes / 1024 ** 2)} MB` : `${item.size_gb} GB`;
   return `${item.size_partial ? 'at least ' : ''}${amount}`;
 }
 
@@ -3631,14 +3723,14 @@ export async function run(argv, { cwdRoot = null } = {}) {
 
 /**
  * A command's output with what its worktree removals did outside the
- * worktrees: the build output deleted or kept, and the repository's
- * `teardown:`, run once now that the removals are done.
+ * worktrees: the build output deleted or kept, and the cleanups the
+ * repository's `outside:` declares, run once now that the removals are done.
  */
 function withRemovals(output) {
-  const { teardown, notes } = afterRemovals();
-  if (teardown.length === 0 && notes.length === 0) return output;
-  const lines = [...notes, ...(teardown.length ? [teardownLine(teardown)] : [])];
-  const next = { ...output, ...(notes.length ? { build_output: notes } : {}), ...(teardown.length ? { teardown } : {}) };
+  const { cleanup, notes } = afterRemovals();
+  if (cleanup.length === 0 && notes.length === 0) return output;
+  const lines = [...notes, ...(cleanup.length ? [cleanupLine(cleanup)] : [])];
+  const next = { ...output, ...(notes.length ? { build_output: notes } : {}), ...(cleanup.length ? { cleanup } : {}) };
   if (typeof next.text === 'string') next.text = `${next.text}${lines.map((line) => `${line}\n`).join('')}`;
   else next.summary = `${next.summary}; ${lines.join('; ')}`;
   return next;

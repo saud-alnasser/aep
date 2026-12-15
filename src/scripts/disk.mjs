@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 export const GB = 1024 ** 3;
 
 /** The defaults for the settings `rules/version-control.md` may give. */
-export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn' };
+export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
 export const LONG_PATHS_COMMAND = 'New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force';
@@ -422,6 +422,186 @@ export function judgeTarget(target, tree, { checkouts = [], reached = [], fence 
 function same(a, b) {
   return key(a) === key(b);
 }
+
+// --- trimming Cargo's output ----------------------------------------------------------
+//
+// Cargo never deletes what it superseded: each change to a crate leaves the
+// old executable, library and debug file beside the new one in `deps`, and
+// each incremental cache it stops using stays. A running effort's target grows
+// without bound, so AEP trims it: never the newest copy of a name, never
+// anything newer than the cut-off, never a profile a build wrote to just now.
+// A copy trimmed that was still in use costs a rebuild of that unit, no more.
+
+/** A profile a build wrote to within this long is left alone: one may be running. */
+export const TRIM_QUIET_MS = 10 * 60 * 1000;
+
+/** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
+const HASHED = /^(.+)-[0-9a-f]{16}((?:\.[A-Za-z0-9]+)?)$/;
+
+function mtime(at) {
+  try {
+    return fs.statSync(longForm(at)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+/** The profile folders of a Cargo target (holding `deps` and `.fingerprint`), at its top or under a target triple. */
+export function cargoProfiles(target) {
+  const out = [];
+  const look = (dir, depth) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(longForm(dir), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const names = new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
+    if (names.has('deps') && names.has('.fingerprint')) {
+      out.push(dir);
+      return;
+    }
+    if (depth >= 2) return;
+    for (const name of names) if (!name.startsWith('.') && !['build', 'incremental', 'examples'].includes(name)) look(path.join(dir, name), depth + 1);
+  };
+  look(path.resolve(target), 0);
+  return out;
+}
+
+/**
+ * Trims what Cargo superseded in the target at `target`: in each profile's
+ * `deps`, every copy of a name but the newest, and in `incremental`, every
+ * cache, where it was last written before `hours` ago. A profile written to in
+ * the last ten minutes is skipped. Returns `{ bytes, files, skipped }`, where
+ * `skipped` names each profile left for a build running there. `dryRun` only
+ * counts.
+ */
+export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
+  const out = { bytes: 0, files: 0, skipped: [] };
+  if (!(hours > 0)) return out;
+  const cutoff = now - hours * 3600 * 1000;
+  for (const profile of cargoProfiles(target)) {
+    const recent = Math.max(...['.', 'deps', '.fingerprint', 'build', 'incremental'].map((name) => mtime(path.join(profile, name))));
+    if (now - recent < TRIM_QUIET_MS) {
+      out.skipped.push(profile);
+      continue;
+    }
+    let entries = [];
+    try {
+      entries = fs.readdirSync(longForm(path.join(profile, 'deps')), { withFileTypes: true });
+    } catch {
+      // No deps after all.
+    }
+    const groups = new Map();
+    for (const entry of entries) {
+      const match = entry.isFile() ? HASHED.exec(entry.name) : null;
+      if (!match) continue;
+      const file = path.join(profile, 'deps', entry.name);
+      let stats;
+      try {
+        stats = fs.statSync(longForm(file));
+      } catch {
+        continue;
+      }
+      const name = `${match[1]}${match[2]}`;
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
+    }
+    for (const copies of groups.values()) {
+      if (copies.length < 2) continue;
+      copies.sort((a, b) => b.when - a.when);
+      for (const copy of copies.slice(1)) {
+        if (copy.when >= cutoff) continue;
+        try {
+          if (!dryRun) fs.unlinkSync(longForm(copy.file));
+          out.bytes += copy.size;
+          out.files += 1;
+        } catch {
+          // Held by a process, or gone: the next trim takes it.
+        }
+      }
+    }
+    let caches = [];
+    try {
+      caches = fs.readdirSync(longForm(path.join(profile, 'incremental')), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    } catch {
+      // No incremental caches.
+    }
+    for (const cache of caches) {
+      const dir = path.join(profile, 'incremental', cache.name);
+      if (mtime(dir) >= cutoff) continue;
+      const size = treeSize(dir).bytes;
+      if (dryRun || clearTree(dir).removed) {
+        out.bytes += size;
+        out.files += 1;
+      }
+    }
+  }
+  return out;
+}
+
+// --- folders tools made at a drive root -------------------------------------------
+
+/** What a build tool or a checkout leaves in a folder it made. */
+const TOOL_MARKS = new Set(['.git', 'Cargo.toml', 'package.json', 'CACHEDIR.TAG', '.rustc_info.json', '.fingerprint', 'node_modules', 'CMakeCache.txt', 'go.mod', 'pyproject.toml', '.venv']);
+/** A drive root's own folders, never a tool's leftovers. */
+const SYSTEM_DIRS = new Set(['windows', 'program files', 'program files (x86)', 'programdata', 'users', 'documents and settings', 'system volume information', 'recovery', 'perflogs', 'boot', 'efi', 'config.msi', 'msocache', 'onedrivetemp', 'intel', 'amd', 'nvidia', 'drivers', 'inetpub', 'xboxgames']);
+const SCAN_DEPTH = 3;
+const SCAN_ENTRIES = 64;
+
+/**
+ * The folders at the top of `root` that look made by agents or tooling: made
+ * at or after `since` (ms), not a system folder, not one that is or holds a
+ * path in `keep`, and holding within three levels a checkout, a build tool's
+ * files, or a folder named in `names` (the repository's efforts). Reads at
+ * most 64 entries a folder, within `deadline`. Returns `{ path, mark }`.
+ */
+export function madeByTools(root, { since = 0, keep = [], names = new Set(), deadline = Infinity } = {}) {
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const kept = (at) => keep.some((item) => within(item, at));
+  const markIn = (dir, depth) => {
+    if (Date.now() > deadline) return null;
+    let list = [];
+    try {
+      list = fs.readdirSync(dir, { withFileTypes: true }).slice(0, SCAN_ENTRIES);
+    } catch {
+      return null;
+    }
+    for (const entry of list) {
+      if (TOOL_MARKS.has(entry.name) || (entry.isDirectory() && names.has(entry.name.toLowerCase()))) return path.join(dir, entry.name);
+    }
+    if (depth >= SCAN_DEPTH) return null;
+    for (const entry of list) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const found = markIn(path.join(dir, entry.name), depth + 1);
+      if (found) return found;
+    }
+    return null;
+  };
+  const out = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('$') || entry.name.startsWith('.') || SYSTEM_DIRS.has(entry.name.toLowerCase())) continue;
+    const at = path.join(root, entry.name);
+    if (kept(at)) continue;
+    let made = 0;
+    try {
+      const stat = fs.statSync(at);
+      made = stat.birthtimeMs || stat.mtimeMs;
+    } catch {
+      continue;
+    }
+    if (made < since) continue;
+    const mark = markIn(at, 1);
+    if (mark) out.push({ path: at, mark });
+  }
+  return out;
+}
+
 
 // --- drive letters ----------------------------------------------------------------------
 
