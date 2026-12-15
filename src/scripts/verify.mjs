@@ -1648,6 +1648,189 @@ section('disk', async () => {
     ok(fs.existsSync(path.join(running.surface, 'wip.txt')) && branches(repo).includes(running.effort), 'and never touches an open effort\'s worktree', branches(repo));
   }
 
+  // Build output a worktree reaches outside itself: a junction on Windows (a
+  // directory symlink elsewhere), or Cargo's build.target-dir. Close deletes
+  // what is provably the worktree's own and nothing anyone else may use.
+  const linkDir = (target, at) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at, process.platform === 'win32' ? 'junction' : 'dir');
+  };
+  const real = (dir) => fs.realpathSync.native(dir);
+  const same = (a, b) => typeof a === 'string' && typeof b === 'string' && path.resolve(a).replace(/\\/g, '/').toLowerCase() === path.resolve(b).replace(/\\/g, '/').toLowerCase();
+  const CACHE_TAG = 'Signature: 8a477f597d28d172789f06886806bc55\n# a cache\n';
+  const teardownScript = [
+    "const fs = require('node:fs');",
+    "fs.appendFileSync('teardown.log', JSON.stringify({ cwd: process.cwd(), removed: process.env.AEP_REMOVED }) + '\\n');",
+    "if (fs.existsSync('fail-teardown')) { console.error('teardown broke'); process.exit(3); }",
+  ].join('\n');
+  const teardownRuns = (repo) => (fs.existsSync(path.join(repo, 'teardown.log')) ? read(path.join(repo, 'teardown.log')).trim().split('\n').filter(Boolean).map((line) => json(line)) : []);
+  {
+    const repo = installedRepo('disk-reach');
+    write(repo, 'teardown.cjs', `${teardownScript}\n`);
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'target\nbuild/\n.cargo/\nlinks/\nteardown.log\nfail-teardown\n');
+    commitAll(repo, 'chore: a teardown and ignored build links');
+    setting(repo, 'teardown', 'node teardown.cjs');
+    const aep = run(repo);
+    draft(repo, 'built');
+    const opened = aep(repo, 'open', 'built').out;
+    const surface = opened.surface;
+    const out = tempDir('disk-reach-out');
+    // Owned: named for the worktree, through `target`.
+    const named = path.join(out, opened.effort);
+    write(named, 'release/app.bin', 'x'.repeat(8192));
+    linkDir(named, path.join(surface, 'target'));
+    // Owned: cache-tagged, through a link two levels down.
+    const tagged = path.join(out, 'cache');
+    write(tagged, 'CACHEDIR.TAG', CACHE_TAG);
+    write(tagged, 'obj.o', 'o');
+    linkDir(tagged, path.join(surface, 'build', 'cache'));
+    // Owned: Cargo's build.target-dir, its owner file naming the worktree.
+    const cargo = path.join(out, 'cargo-target');
+    write(cargo, '.worktree', `${surface}\n`);
+    write(cargo, 'debug/dep.rlib', 'r');
+    write(surface, '.cargo/config.toml', `[build]\ntarget-dir = '${cargo.replace(/\\/g, '/')}'\n`);
+    // Kept: another live checkout reaches it too.
+    const shared = path.join(out, 'shared');
+    write(shared, 'CACHEDIR.TAG', CACHE_TAG);
+    linkDir(shared, path.join(surface, 'links', 'shared'));
+    linkDir(shared, path.join(repo, 'links', 'shared'));
+    // Kept: its owner file gives it to another checkout, though it is cache-tagged.
+    const theirs = path.join(out, 'theirs');
+    write(theirs, 'CACHEDIR.TAG', CACHE_TAG);
+    write(theirs, '.worktree', `${path.join(out, 'another-checkout')}\n`);
+    linkDir(theirs, path.join(surface, 'links', 'theirs'));
+    // Kept: nothing marks it.
+    const plain = path.join(out, 'plain');
+    write(plain, 'data.txt', 'someone\'s\n');
+    linkDir(plain, path.join(surface, 'links', 'plain'));
+    // Kept: a checkout of something else.
+    const other = path.join(out, opened.effort.replace(/^\d+/, '900'));
+    write(other, '.git/HEAD', 'ref: refs/heads/main\n');
+    write(other, 'CACHEDIR.TAG', CACHE_TAG);
+    linkDir(other, path.join(surface, 'links', 'other'));
+    // Kept: a folder holding the main checkout.
+    linkDir(path.dirname(repo), path.join(surface, 'links', 'up'));
+    // Kept: a linked file, never a folder it reaches.
+    const file = path.join(out, 'secret.env');
+    write(out, 'secret.env', 'TOKEN=1\n');
+    let fileLinked = true;
+    try {
+      fs.symlinkSync(file, path.join(surface, 'links', 'secret.env'), 'file');
+    } catch {
+      fileLinked = false; // Windows without the symlink privilege.
+    }
+    tick(path.join(surface, '.aep', 'efforts', opened.effort, 'spec.md'));
+    const r = aep(repo, 'close', opened.effort);
+    ok(r.code === 0 && r.out.removed === true && !fs.existsSync(surface), 'close removes a worktree that reaches folders outside itself', r.out);
+    ok(!fs.existsSync(named) && !fs.existsSync(tagged) && !fs.existsSync(cargo), 'and deletes the build output it owns: named for it, cache-tagged, or Cargo\'s target-dir whose owner file names it', listFiles(out));
+    ok(r.out.build_output?.some((line) => line.includes('deleted its build output')) && /deleted its build output/.test(r.out.summary ?? ''), 'saying so in its output and summary', r.out);
+    ok(fs.existsSync(path.join(shared, 'CACHEDIR.TAG')) && r.out.build_output?.some((line) => line.includes(real(shared)) && /another live checkout reaches it/.test(line)), 'it keeps a folder another live checkout reaches', r.out.build_output);
+    ok(fs.existsSync(path.join(theirs, '.worktree')) && r.out.build_output?.some((line) => line.includes(real(theirs)) && /owner file names/.test(line)), 'and one whose owner file names another checkout', r.out.build_output);
+    ok(fs.existsSync(path.join(plain, 'data.txt')) && r.out.build_output?.some((line) => line.includes(real(plain)) && /nothing marks it/.test(line)), 'and one nothing marks as its own', r.out.build_output);
+    ok(fs.existsSync(path.join(other, '.git', 'HEAD')) && r.out.build_output?.some((line) => line.includes(real(other)) && /\.git/.test(line)), 'and a checkout of something else', r.out.build_output);
+    ok(fs.existsSync(path.join(repo, 'teardown.cjs')) && r.out.build_output?.some((line) => /holds the checkout/.test(line)), 'and a folder holding the main checkout, never entering the link to it', r.out.build_output);
+    ok(!fileLinked || fs.existsSync(file), 'a linked file outside is never deleted');
+    let runs = teardownRuns(repo);
+    ok(runs.length === 1 && same(runs[0].cwd, repo) && runs[0].removed?.split(path.delimiter).some((item) => same(item, surface)), 'teardown: runs once, in the main checkout, with the removed worktree in AEP_REMOVED', runs);
+    ok(r.out.teardown?.[0]?.ok === true && /ran teardown "node teardown\.cjs"/.test(r.out.summary ?? ''), 'and close reports it', r.out.teardown);
+    aep(repo, 'status', '--json');
+    eq(teardownRuns(repo).length, 1, 'a command that removes no worktree runs no teardown');
+
+    // A worktree whose build output is held: the rest goes, the record keeps
+    // the folder, and a later status finishes it. Teardown failing is reported.
+    draft(repo, 'heldout');
+    const second = aep(repo, 'open', 'heldout').out;
+    const heldTarget = path.join(out, second.effort);
+    const pin = path.join(heldTarget, 'debug', 'pinned');
+    fs.mkdirSync(pin, { recursive: true });
+    write(heldTarget, 'debug/big.bin', 'y'.repeat(4096));
+    linkDir(heldTarget, path.join(second.surface, 'target'));
+    tick(path.join(second.surface, '.aep', 'efforts', second.effort, 'spec.md'));
+    let holder = null;
+    if (process.platform === 'win32') {
+      holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: pin, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    } else {
+      write(pin, 'stuck.txt', 'held\n');
+      fs.chmodSync(pin, 0o555);
+    }
+    write(repo, 'fail-teardown', '1\n');
+    const closed = aep(repo, 'close', second.effort);
+    const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    ok(closed.code === 0 && closed.out.removed === true && fs.existsSync(pin) && !fs.existsSync(path.join(heldTarget, 'debug', 'big.bin')), 'a held folder in the build output stays; the rest of it goes', closed.out);
+    ok(json(fs.existsSync(record) ? read(record) : 'null')?.some((item) => item.reach?.some((target) => same(target, heldTarget))), 'the unfinished deletion is recorded', fs.existsSync(record) ? read(record) : 'no record');
+    ok(closed.out.teardown?.[0]?.ok === false && /failed \(exit 3\): teardown broke/.test(closed.out.summary ?? ''), 'a failing teardown is reported, not thrown', closed.out);
+    fs.rmSync(path.join(repo, 'fail-teardown'));
+    let board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.disk?.leftovers?.some((item) => same(item.path, heldTarget) && /removal is unfinished/.test(item.reason)), 'while held, status lists it as left on disk', board?.disk?.leftovers);
+    if (holder) {
+      holder.kill();
+      await new Promise((resolve) => holder.on('exit', resolve));
+    } else fs.chmodSync(pin, 0o755);
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(!fs.existsSync(heldTarget) && !fs.existsSync(record), 'once released, status finishes it and drops the record', board?.swept);
+    runs = teardownRuns(repo);
+    ok(runs.length === 3 && runs[2].removed?.split(path.delimiter).some((item) => same(item, second.surface)), 'and finishing it runs teardown: again', runs);
+  }
+
+  // Status: sizes that follow links, the culprits below the mark, and what
+  // closed efforts left, remembered or found beside a known target.
+  {
+    const repo = installedRepo('disk-reach-status');
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'target\n');
+    commitAll(repo, 'chore: ignore target');
+    const aep = run(repo, { AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999' });
+    const out = tempDir('disk-reach-status-out');
+    draft(repo, 'sizing');
+    const sizing = aep(repo, 'open', 'sizing').out;
+    const sizingTarget = path.join(out, sizing.effort);
+    write(sizingTarget, 'release/app.bin', 'z'.repeat(3 * 1024 * 1024));
+    linkDir(sizingTarget, path.join(sizing.surface, 'target'));
+    draft(repo, 'staying');
+    const staying = aep(repo, 'open', 'staying').out;
+    const stayingTarget = path.join(out, staying.effort);
+    write(stayingTarget, 'debug/lib.rlib', 'l'.repeat(1024 * 1024));
+    linkDir(stayingTarget, path.join(staying.surface, 'target'));
+    let listed = aep(repo, 'status', '--json').out?.boards?.[0];
+    const effort = listed?.efforts?.find((item) => item.effort === sizing.effort);
+    ok(effort?.size_bytes >= 3 * 1024 * 1024 && effort.reach?.length === 1 && same(effort.reach[0].path, real(sizingTarget)) && effort.reach[0].via === 'target' && effort.reach[0].size_bytes >= 3 * 1024 * 1024, 'status counts what a worktree reaches in its size, naming each folder', effort);
+    ok(effort?.size_bytes < effort?.reach?.[0]?.size_bytes + 2 * 1024 * 1024, 'and counts the linked folder once', effort);
+    const warning = listed?.disk?.warnings?.find((line) => /below disk-warn/.test(line)) ?? '';
+    ok(/Using the most: /.test(warning) && warning.indexOf(sizing.effort) > -1 && warning.indexOf(sizing.effort) < warning.indexOf(staying.effort), 'below disk-warn, status names what uses the most, largest first', warning);
+    const text = aep(repo, 'status').out;
+    ok(text.includes(`of it in ${real(sizingTarget)}, through target`), 'and the board says where outside the worktree its size sits', text);
+    ok(json(read(path.join(repo, '.aep', 'worktrees', '.reach.json')))?.[sizing.surface]?.some((item) => same(item, real(sizingTarget))), 'status remembers what each worktree reaches', read(path.join(repo, '.aep', 'worktrees', '.reach.json')));
+    const { boardFor } = await load(path.join(repo, '.aep', 'scripts', 'aep.mjs'));
+    const before = process.env.AEP_DISK_WARN;
+    process.env.AEP_DISK_WARN = '999999';
+    const quick = boardFor(repo);
+    if (before === undefined) delete process.env.AEP_DISK_WARN;
+    else process.env.AEP_DISK_WARN = before;
+    ok(quick.disk.warnings.some((line) => /below disk-warn/.test(line) && /aep status names what uses it/.test(line)), 'the session board, which does not size, points to aep status', quick.disk.warnings);
+
+    // The worktree goes by other means; its link first, so nothing follows it.
+    fs.rmSync(path.join(sizing.surface, 'target'), { recursive: false, force: true });
+    git(repo, 'worktree', 'remove', '--force', sizing.surface);
+    const owned = path.join(out, '77-old-effort');
+    write(owned, '.worktree', `${path.join(repo, '.aep', 'worktrees', '77-old-effort')}\n`);
+    write(owned, 'debug/x.bin', 'x');
+    const likely = path.join(out, '78-unmarked');
+    write(likely, 'debug/y.bin', 'y');
+    const foreign = path.join(out, '79-foreign');
+    write(foreign, '.worktree', `${path.join(out, 'elsewhere', '79-foreign')}\n`);
+    const unrelated = path.join(out, 'notes');
+    write(unrelated, 'a.txt', 'a');
+    listed = aep(repo, 'status', '--json').out;
+    const swept = listed?.boards?.[0];
+    ok(!fs.existsSync(sizingTarget), 'status deletes what a worktree removed by other means left, from what it remembered', swept?.swept);
+    ok(!fs.existsSync(owned) && listed?.build_output?.some((line) => line.includes(owned) || line.includes(real(out))), 'and a folder beside a known one whose owner file names a gone worktree of this repository', listed?.build_output);
+    ok(fs.existsSync(likely) && swept?.disk?.leftovers?.some((item) => same(item.path, real(likely)) && item.clear && /aep status --clear/.test(item.reason)), 'a folder only named for a gone worktree is reported, not deleted', swept?.disk?.leftovers);
+    ok(swept?.disk?.warnings?.some((line) => /left by closed efforts' builds: aep status --clear/.test(line)), 'with a warning that says what clears it', swept?.disk?.warnings);
+    ok(fs.existsSync(foreign) && fs.existsSync(unrelated) && fs.existsSync(stayingTarget), 'another repository\'s, an unrelated folder and a live worktree\'s target are left alone', listFiles(out));
+    aep(repo, 'status', '--clear', '--json');
+    ok(!fs.existsSync(likely) && fs.existsSync(foreign) && fs.existsSync(unrelated) && fs.existsSync(path.join(stayingTarget, 'debug', 'lib.rlib')), 'status --clear removes it, and still nothing else', listFiles(out));
+  }
+
   // An upgrade sweeps a repository that ran without any of this.
   {
     const repo = installedRepo('disk-upgrade');

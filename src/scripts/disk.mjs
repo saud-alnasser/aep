@@ -242,6 +242,187 @@ export function treeSize(dir, deadline = Infinity) {
   return { bytes, gb: gb(bytes), partial };
 }
 
+// --- what a tree reaches outside itself -------------------------------------------------
+
+/** The first line of a cache folder's `CACHEDIR.TAG`, per the Cache Directory Tagging Specification. */
+export const CACHEDIR_SIGNATURE = 'Signature: 8a477f597d28d172789f06886806bc55';
+
+/** How deep the walk for links goes, and the folders it never enters. */
+const REACH_DEPTH = 6;
+const REACH_SKIP = new Set(['.git', 'node_modules']);
+
+/** The `build.target-dir` a Cargo config's text sets, or null. */
+export function cargoTargetDir(text) {
+  let inBuild = false;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    const table = /^\[([^\]]+)\]$/.exec(line);
+    if (table) {
+      inBuild = table[1].trim() === 'build';
+      continue;
+    }
+    const set = /^(build\.)?target-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
+    if (set && (inBuild || set[1])) {
+      if (set[2] !== undefined) return set[2];
+      try {
+        return JSON.parse(`"${set[3]}"`);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function isDir(at) {
+  try {
+    return fs.statSync(longForm(at)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The folders outside `dir` that it reaches: through a link (a symlink or a
+ * junction) a few levels down, and through Cargo's `build.target-dir` in its
+ * own `.cargo/`. The walk enters no link, no `.git` or `node_modules`, no
+ * cache-tagged folder and no nested checkout. A link to a file is not a
+ * folder it reaches. Returns `{ targets: [{ path, via }], partial }`, `via`
+ * being where in `dir` the reach starts.
+ */
+export function reachOf(dir, { deadline = Infinity } = {}) {
+  const root = path.resolve(dir);
+  const home = actual(root);
+  const found = new Map();
+  const add = (target, via) => {
+    const real = actual(target);
+    if (within(real, home) || !isDir(real)) return;
+    if (!found.has(key(real))) found.set(key(real), { path: real, via });
+  };
+  let partial = false;
+  const stack = [[root, 0]];
+  while (stack.length > 0) {
+    if (Date.now() > deadline) {
+      partial = true;
+      break;
+    }
+    const [at, depth] = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(longForm(at), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    // A nested checkout is judged as its own; a cache folder holds no link of ours.
+    if (depth > 0 && entries.some((entry) => entry.name === '.git' || entry.name === 'CACHEDIR.TAG')) continue;
+    for (const entry of entries) {
+      const full = path.join(at, entry.name);
+      if (entry.isSymbolicLink()) {
+        try {
+          add(fs.realpathSync.native(longForm(full)).replace(/^\\\\\?\\/, ''), path.relative(root, full).split(path.sep).join('/'));
+        } catch {
+          // A dangling link reaches nothing.
+        }
+      } else if (entry.isDirectory() && !REACH_SKIP.has(entry.name) && depth + 1 < REACH_DEPTH) {
+        stack.push([full, depth + 1]);
+      }
+    }
+  }
+  // Cargo reads `.cargo/config` before `.cargo/config.toml` where both are there.
+  for (const name of ['config', 'config.toml']) {
+    let text;
+    try {
+      text = fs.readFileSync(path.join(root, '.cargo', name), 'utf8');
+    } catch {
+      continue;
+    }
+    const set = cargoTargetDir(text);
+    if (set) add(path.resolve(root, set), `.cargo/${name}`);
+    break;
+  }
+  return { targets: [...found.values()], partial };
+}
+
+/**
+ * What a folder says about whose it is: `owner`, the checkout a small dot-file
+ * at its top names as one absolute path (as a build tool that redirects a
+ * worktree's output may write), and `cache`, whether it carries a
+ * `CACHEDIR.TAG`.
+ */
+export function marksOf(dir) {
+  let owner = null;
+  let cache = false;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(longForm(dir), { withFileTypes: true });
+  } catch {
+    return { owner, cache };
+  }
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const file = path.join(dir, entry.name);
+    if (entry.name === 'CACHEDIR.TAG') {
+      try {
+        cache = fs.readFileSync(longForm(file), 'utf8').startsWith(CACHEDIR_SIGNATURE);
+      } catch {
+        // Unreadable is untagged.
+      }
+      continue;
+    }
+    if (owner || !entry.name.startsWith('.')) continue;
+    try {
+      if (fs.statSync(longForm(file)).size > 1024) continue;
+      const text = fs.readFileSync(longForm(file), 'utf8').trim();
+      // A whole absolute path: on Windows a drive or a share, never a bare `\x`.
+      const whole = process.platform === 'win32' ? /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(text) : path.isAbsolute(text);
+      if (!/[\r\n]/.test(text) && whole) owner = text;
+    } catch {
+      // Unreadable names no owner.
+    }
+  }
+  return { owner, cache };
+}
+
+/**
+ * Whether `target`, which the worktree at `tree` reaches, may be deleted with
+ * it, as `{ owned, reason }`. `checkouts` are the repository's other live
+ * checkouts and `reached` what they reach; `fence` lists folders never to
+ * delete in or around, `protect` folders never to delete or hold. Never a
+ * root, never anything holding or inside a checkout or a fenced folder, never a
+ * protected folder or anything holding one, never a folder with a `.git`, never one
+ * another checkout reaches or that holds what one reaches. Then `proven`
+ * (AEP judged it owned before) suffices; otherwise it must be marked as this
+ * worktree's: an owner file naming it, a cache tag, or its name.
+ */
+export function judgeTarget(target, tree, { checkouts = [], reached = [], fence = [], protect = [], proven = false } = {}) {
+  const at = actual(target);
+  const no = (reason) => ({ owned: false, reason });
+  if (path.parse(at).root === at || path.dirname(at) === at) return no('it is a drive root');
+  for (const place of [tree, ...checkouts]) {
+    if (within(at, place) || within(place, at) || within(at, actual(place)) || within(actual(place), at)) return no(`it ${within(at, actual(place)) ? 'lies in' : 'holds'} the checkout ${place}`);
+  }
+  for (const place of fence.filter(Boolean)) {
+    if (within(at, actual(place)) || within(actual(place), at)) return no(`it ${within(at, actual(place)) ? 'lies in' : 'holds'} ${place}`);
+  }
+  for (const place of protect.filter(Boolean)) {
+    if (within(actual(place), at)) return no(`it ${same(actual(place), at) ? 'is' : 'holds'} ${place}`);
+  }
+  if (fs.existsSync(path.join(at, '.git'))) return no('it holds a .git, so it is a checkout');
+  const shared = reached.find((other) => within(actual(other), at));
+  if (shared) return no(`another live checkout reaches ${same(shared, at) ? 'it' : shared}`);
+  if (proven) return { owned: true, reason: 'judged this worktree\'s when its removal began' };
+  const marks = marksOf(at);
+  if (marks.owner && !same(marks.owner, tree)) return no(`its owner file names ${marks.owner}`);
+  if (marks.owner) return { owned: true, reason: 'its owner file names this worktree' };
+  if (marks.cache) return { owned: true, reason: 'it carries a CACHEDIR.TAG' };
+  if (path.basename(at).toLowerCase() === path.basename(path.resolve(tree)).toLowerCase()) return { owned: true, reason: 'it is named for this worktree' };
+  return no('nothing marks it as this worktree\'s build output (an owner file naming the worktree, a CACHEDIR.TAG, or the worktree\'s name)');
+}
+
+function same(a, b) {
+  return key(a) === key(b);
+}
+
 // --- drive letters ----------------------------------------------------------------------
 
 let lettersCache = null;
