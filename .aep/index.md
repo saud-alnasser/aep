@@ -84,4 +84,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/85-build-output-cleanup/spec]] (accepted)
 - 9 implemented, under efforts/
