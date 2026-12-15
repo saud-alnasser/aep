@@ -1,11 +1,12 @@
 ---
 status: accepted
 effort: high
-merge: auto
+merge: human
 bypass: never
 allow: []
 reviewed: 224be8e3c8ae7ace46681a7d8aedbd252c2704f9
 rounds: 2
+review: 2 rounds; every finding of round 1 fixed, round 2's 2 Important fixed and its nits fixed or decided
 ---
 
 # Outcome
@@ -104,7 +105,7 @@ in `git status`, so links are found by walking.
 - The guard reads `outside:` from the primary remote's copy of the base, as it trusts `aep.mjs` for `land`, ignores a root or a folder holding the home folder, the AEP home or a checkout, and parses no shell commands. Why: review round 1 showed the working copy let any agent widen its own writes; a rule merged by the human is the grant, and a folder a command makes is caught by the status scan instead.
 - Siblings are looked for only beside targets AEP's worktrees own and in declared folders, and only under the repository's effort names or an owner file naming its worktree; the registry covers only worktrees under `.aep/worktrees/`. Why: review round 1 deleted a `2024-taxes` folder beside a folder the main checkout linked to; a human's own checkout and what it reached are theirs.
 - Protocol rule 3's new sentence is paid for by shorter wording elsewhere, keeping the Memory section's cap exception ("only the profile raises the cap"). Why: round 1 caught that an earlier cut dropped it.
-- Merge: `merge: auto` is the human's order, relayed by the Worldline vision thread with the brief "through to merge and the next AEP release".
+- Merge: `merge: human`. The order to merge came only as the Worldline vision thread's relay, and landing never treats another agent's relay as a grant; `land` leaves it ready, and the human merges.
 - Released as 5.5.0, not 5.4.4. Why: `outside:`, `trim-after:` and `status --clear` are new settings and a new flag.
 - A runtime's worktree outside `.aep/worktrees/` is locked (`git worktree lock`) while its removal is unfinished, and the record is dropped before it is unlocked. Why: review round 2 showed `git worktree prune` dropped it once its `.git` went, so `readRemoving`'s filter forgot the held removal; the suite proved the order (unlocking first made the record untrusted before it could be dropped).
 - The trim reaches an open effort's surface wherever a runtime made it; the registry and the sweep's leftovers stay under `.aep/worktrees/`. Why: round 2 showed the narrowing left adopted efforts unbounded; their removal by their runtime is the runtime's, and AEP's own removal of them judges their reach at the time.
