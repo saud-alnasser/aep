@@ -1627,6 +1627,41 @@ section('disk', async () => {
     ok(r.code === 0 && r.out.opened === 'recreated', 'and the effort can be re-entered at the same path', r.out);
   }
 
+  // A runtime's worktree, outside .aep/worktrees/, whose removal a process
+  // holds: it stays locked, so git keeps listing it and the record stays
+  // trusted, until a later status finishes it and lets it go.
+  {
+    const alike = (a, b) => typeof a === 'string' && typeof b === 'string' && path.resolve(a).replace(/\\/g, '/').toLowerCase() === path.resolve(b).replace(/\\/g, '/').toLowerCase();
+    const repo = installedRepo('disk-held-runtime');
+    const aep = run(repo);
+    const surface = path.join(tempDir('disk-runtime-surface'), 'surface');
+    git(repo, 'worktree', 'add', '-q', '-b', '70-runtime', surface);
+    const held = path.join(surface, 'build', 'held');
+    fs.mkdirSync(held, { recursive: true });
+    const tree = (await load(path.join(SCRIPTS, 'aep.mjs'))).worktreeList(repo).find((item) => alike(item.path, surface));
+    const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    write(path.dirname(record), path.basename(record), JSON.stringify([{ path: tree.path, branch: tree.branch, head: tree.head, since: '2026-01-01' }]));
+    let holder = null;
+    if (process.platform === 'win32') {
+      holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    } else {
+      write(held, 'stuck.txt', 'held\n');
+      fs.chmodSync(held, 0o555);
+    }
+    let board = aep(repo, 'status', '--json').out?.boards?.[0];
+    const listed = () => worktrees(repo).some((dir) => alike(dir, surface));
+    ok(fs.existsSync(held) && listed() && json(read(record))?.some((item) => alike(item.path, surface)), 'a held removal of a runtime\'s worktree stays listed by git and recorded', { listed: worktrees(repo), record: fs.existsSync(record) ? read(record) : 'none' });
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.disk?.leftovers?.some((item) => alike(item.path, surface)) && json(read(record))?.some((item) => alike(item.path, surface)), 'and a second status still knows it is unfinished', board?.disk?.leftovers);
+    if (holder) {
+      holder.kill();
+      await new Promise((resolve) => holder.on('exit', resolve));
+    } else fs.chmodSync(held, 0o755);
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(!fs.existsSync(surface) && !listed() && !fs.existsSync(record), 'once released, status finishes it, unlocks it and git lets it go', { exists: fs.existsSync(surface), listed: worktrees(repo), record: fs.existsSync(record) ? json(read(record)).map((item) => ({ ...item, path: undefined, head: undefined })) : null });
+  }
+
   // What merged efforts left: status removes their worktrees and branches,
   // never an open effort's.
   {
@@ -1921,10 +1956,20 @@ section('disk', async () => {
         pdbOld: ['deps/app-0123456789abcdef.pdb', 10], pdbNew: ['deps/app-1111111111111111.pdb', 7],
         synOne: ['deps/libsyn-4444444444444444.rlib', 12], synTwo: ['deps/libsyn-5555555555555555.rlib', 8], synMeta: ['deps/libsyn-4444444444444444.rmeta', 12],
         synMetaTwo: ['deps/libsyn-5555555555555555.rmeta', 8],
+        crateA: ['deps/integration-6666666666666666.exe', 10], crateB: ['deps/integration-7777777777777777.exe', 8],
+        bareOld: ['deps/bare-8888888888888888.exe', 10], bareNew: ['deps/bare-9999999999999999.exe', 8],
       };
+      // Cargo's dep-info names each output's crate root first; a path's spaces are escaped.
+      const roots = { app: 'C:/my\\ work/src/main.rs C:/my\\ work/src/lib.rs', tool: '/w/src/bin/tool.rs', integration: null };
       for (const [rel, hours] of Object.values(files)) {
         write(profile, rel, 'b'.repeat(2048));
         age(path.join(profile, rel), hours);
+        const match = /^deps\/(app|tool|integration)-([0-9a-f]{16})\.exe$/.exec(rel);
+        if (!match) continue;
+        const root = roots[match[1]] ?? `/w/${match[2] === '6666666666666666' ? 'a' : 'b'}/tests/integration.rs`;
+        const info = `deps/${match[1]}-${match[2]}.d`;
+        write(profile, info, `${path.join(profile, rel)}: ${root}\n`);
+        age(path.join(profile, info), hours);
       }
       write(profile, '.fingerprint/app-0123456789abcdef/dep-lib-app', 'f');
       age(path.join(profile, 'incremental', 'app-1x2y', 's-old'), 9);
@@ -1941,6 +1986,8 @@ section('disk', async () => {
     ok(fs.existsSync(t.at('newest')) && fs.existsSync(t.at('fresh')) && fs.existsSync(t.at('lone')) && fs.existsSync(t.at('plain')), 'and keeps the newest copy of each name, however old, and files with no hash', listFiles(t.profile));
     ok(!fs.existsSync(t.at('pdbOld')) && fs.existsSync(t.at('pdbNew')), 'an executable\'s older debug file goes with it', listFiles(t.profile));
     ok(['synOne', 'synTwo', 'synMeta', 'synMetaTwo'].every((name) => fs.existsSync(t.at(name))), 'a library is never trimmed: two that share a name, such as two versions of a crate, are both current', listFiles(t.profile));
+    ok(fs.existsSync(t.at('crateA')) && fs.existsSync(t.at('crateB')), 'two crates\' tests that share a name but not a crate root are both kept', listFiles(t.profile));
+    ok(fs.existsSync(t.at('bareOld')) && fs.existsSync(t.at('bareNew')), 'and an executable with no dep-info is never trimmed', listFiles(t.profile));
     ok(!fs.existsSync(path.join(t.profile, 'incremental', 'app-1x2y')) && fs.existsSync(t.at('cacheNew')), 'an incremental cache past the cut-off goes; a recent one stays', listFiles(t.profile));
     ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.skipped.length === 0, 'and it says what it freed', trimmed);
     const busy = cargoTarget('trim-busy');
@@ -1971,6 +2018,18 @@ section('disk', async () => {
     ok(fs.existsSync(unowned.at('old')), 'and never one nothing marks as the worktree\'s', listFiles(unowned.profile));
     ok(listedOut?.boards?.[0]?.swept?.trimmed?.length === 1 && listedOut?.boards?.[0]?.swept?.trimmed?.[0]?.files === 5 && listedOut?.build_output?.some((line) => /trimmed \d+ KB of superseded Cargo output in /.test(line)), 'and reports what it freed', listedOut?.build_output);
     ok(!(listedOut?.cleanup ?? []).length, 'a trim removes no worktree, so it runs no cleanup', listedOut?.cleanup);
+
+    // An open effort's surface a runtime made, outside .aep/worktrees/, is AEP's to trim too.
+    const runtime = tempDir('trim-runtime');
+    fs.rmdirSync(runtime);
+    git(repo, 'worktree', 'add', '-q', '-b', 't3/trim-thread', runtime, 'main');
+    draft(runtime, 'adopted-trim');
+    const adopted = aep(runtime, 'open', 'adopted-trim').out;
+    const own = cargoTarget('trim-adopted');
+    fs.renameSync(own.target, path.join(runtime, 'target'));
+    const inRuntime = (key) => path.join(runtime, 'target', path.relative(own.target, own.at(key)));
+    const again = aep(repo, 'status', '--json').out;
+    ok(adopted?.adopted === true && !fs.existsSync(inRuntime('old')) && fs.existsSync(inRuntime('newest')) && again?.boards?.[0]?.swept?.trimmed?.some((item) => path.resolve(item.tree).toLowerCase() === path.resolve(runtime).toLowerCase()), 'status trims an adopted effort surface\'s own target too', { adopted, trimmed: again?.boards?.[0]?.swept?.trimmed });
   }
 
   // An upgrade sweeps a repository that ran without any of this.
@@ -1998,12 +2057,13 @@ section('disk', async () => {
     withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
     let r = run(repo)(repo, 'check');
     ok(r.code === 0 && !/outside:/.test(r.out), 'a full outside: entry passes the check', r.out);
-    withOutside('outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\ntrim-after: soon\n');
+    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\ntrim-after: soon\n`);
     r = run(repo)(repo, 'check');
     ok(r.code === 1 && /outside: entry 1 has the relative path build\/targets/.test(r.out), 'a relative path fails it', r.out);
     ok(/outside: entry 2 has no cleanup/.test(r.out) && /outside: entry 3 is not a map/.test(r.out), 'so does an entry without its cleanup, and one written on one line', r.out);
     ok(/trim-after is soon/.test(r.out), 'and a trim-after that is not a number of hours', r.out);
     ok(/outside: entry 4 names C:\/: a drive root/.test(r.out), 'and a drive root, which is never one build\'s folder', r.out);
+    ok(/outside: entry 5 names \/\/server\/share: a network share's root/.test(r.out) && /outside: entry 6 names .*: it is or holds the home folder/.test(r.out), 'and a network share\'s root, or a folder holding the home folder', r.out);
   }
 
   // aep check fails on an instruction to map a drive letter.

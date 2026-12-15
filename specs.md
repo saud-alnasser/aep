@@ -808,23 +808,26 @@ each target it keeps and why. The removal record carries the owned targets, and
 those not judged because the other checkouts could not all be read in time, so
 the next sweep judges them again by their marks and finishes the removal. A
 record naming no worktree under `.aep/worktrees/` and none git lists is never
-acted on. `status` remembers what each of AEP's worktrees reaches in
+acted on; a runtime's worktree elsewhere stays locked while its removal is
+unfinished, so git keeps listing it, and is unlocked when it finishes. `status` remembers what each of AEP's worktrees reaches in
 `.aep/worktrees/.reach.json`; a sweep deletes what gone ones left there. It
 also looks beside each target a worktree of AEP's owns, and in each folder
 `outside:` declares (never a drive root, the home folder or one holding it, or
 a checkout): a folder there whose owner file names a gone worktree of this
-repository is deleted; one only named for one of its efforts (its effort
-folders, branches and registry) is reported, and `status --clear` deletes it.
+repository is deleted; one only named for one of its efforts that is not open
+(its effort folders, the branches holding their own spec, and the registry)
+is reported, and `status --clear` deletes it.
 
 A project declares each folder it writes outside the checkout under `outside:`
 in `rules/version-control.md`: an absolute `path`, the `owner` that writes it,
 and the `cleanup` command that frees it. After a command removes worktrees,
 each distinct cleanup runs once in the main checkout, with the removed paths
 in `AEP_REMOVED` (joined by the path delimiter) and the main checkout in
-`AEP_REPO`, only where a worktree or its build output went; a failure, or a run
-past ten minutes, is reported, never thrown, and a command that fails still
-runs them. `check` fails an entry without all three, with a relative path, a
-drive root or `..`. The guard lets writes into a declared folder through,
+`AEP_REPO`, only where a worktree or its build output went; a failure, or a
+cleanup still running after ten minutes (AEP stops waiting, not the command),
+is reported, never thrown, and a command that fails still runs them. `check`
+fails an entry without all three, with a relative path, a drive root, a
+network share's root, a folder that is or holds the home folder, or `..`. The guard lets writes into a declared folder through,
 reading `outside:` from the primary remote's copy of the base, never the
 working copy, and ignoring a root or a folder holding the home folder, the AEP
 home or a checkout. `status` warns of folders worktrees reach that no
@@ -836,11 +839,13 @@ the AEP home or a declared path. Another project's folders carry no such tie,
 so they are never named.
 
 **Trimming.** Cargo never deletes what it superseded. Each sweep, and so
-`status` and `close`, trims the Cargo target of each of AEP's worktrees, inside
-it or reached from it where provably its own: in each profile (a folder holding
+`status` and `close`, trims the Cargo target of each of AEP's worktrees and
+of each open effort's surface a runtime made, inside it or reached from it
+where provably its own: in each profile (a folder holding
 `deps` and `.fingerprint`), every copy of an executable or its debug file
 (`.exe`, `.pdb`, `.dwp`, or no extension) in `deps` but the newest of its
-name, with the 16-hex-digit hash taken out, and every `incremental` cache, last
+name, with the 16-hex-digit hash taken out, and its crate root, which its
+dep-info (`.d`) names first (one with none is kept), and every `incremental` cache, last
 written more than `trim-after` hours ago (default 6; 0 never). Libraries are
 never trimmed: two sharing a name are often both current. A profile where
 anything in `deps` or `incremental`, or one of its folders, was written in the

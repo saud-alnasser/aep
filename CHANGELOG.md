@@ -21,23 +21,25 @@ owner and a cleanup.
   anything inside one, a target another live checkout reaches, or one whose
   owner file names someone else, and it says why it kept each. A removal cut
   short is recorded and finished by the next `status`, which judges each
-  target again by its marks.
+  target again by its marks; a runtime's worktree stays locked till then.
 - **`outside:` in `rules/version-control.md`.** Each folder the project
   writes outside the checkout, with its `path`, its `owner` and the
   `cleanup` command that frees it. After a command removes worktrees, each
   cleanup runs once in the main checkout, with the removed paths in
-  `AEP_REMOVED`; a failure is reported. The guard lets writes into a folder
+  `AEP_REMOVED`; a failure, or one still running after ten minutes, is
+  reported. The guard lets writes into a folder
   declared on the base's remote copy through, never one only in the working
   copy, and `aep check` fails an entry missing any of the three, or naming a
-  drive root.
+  drive root, a share's root or a folder holding the home folder.
 - **Rule 3 says it plainly.** Make no folder at a drive root or anywhere else
   outside the checkout, its worktrees, the AEP home and the temp dir, unless
   `outside:` declares it.
 - **`status` trims Cargo output during an effort.** Cargo never deletes the
   executables, libraries and debug files it superseded, nor old incremental
   caches. Each sweep (`status`, `open`, `close`) removes, in the target of
-  each of AEP's worktrees that is provably its own, every copy of a test or
-  other executable, and of its debug file, but the newest of its name, and
+  each of AEP's worktrees and open efforts' surfaces that is provably its
+  own, every copy of a test or other executable, and of its debug file, but
+  the newest of its name and crate root, and
   every incremental cache, last written over `trim-after` hours ago (default
   6, 0 never). Libraries are never trimmed. It never touches a profile a build
   wrote to in the last ten minutes, and reports what it freed.
@@ -45,7 +47,7 @@ owner and a cleanup.
   reaches, in `.aep/worktrees/.reach.json`, and deletes what a worktree removed
   by other means left. A folder beside a target it owns, or in a declared
   folder, is deleted when its owner file names a gone worktree of the
-  repository; one only named for one of its efforts is reported, and
+  repository; one only named for one of its efforts not open is reported, and
   `status --clear` deletes it.
 - **`status` warns of undeclared writes outside.** It names the folders
   worktrees reach that no `outside:` entry declares and, on Windows, the

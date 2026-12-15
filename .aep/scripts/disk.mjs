@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 
 export const GB = 1024 ** 3;
 
@@ -427,7 +428,7 @@ export function judgeTarget(target, tree, { checkouts = [], reached = [], fence 
   if (marks.owner && !same(marks.owner, tree)) return no(`its owner file names ${marks.owner}`);
   if (marks.owner) return { owned: true, reason: 'its owner file names this worktree' };
   if (marks.cache) return { owned: true, reason: 'it carries a CACHEDIR.TAG' };
-  if (path.basename(at).toLowerCase() === path.basename(path.resolve(tree)).toLowerCase()) return { owned: true, reason: 'it is named for this worktree' };
+  if (same(path.basename(at), path.basename(path.resolve(tree)))) return { owned: true, reason: 'it is named for this worktree' };
   return no('nothing marks it as this worktree\'s build output (an owner file naming the worktree, a CACHEDIR.TAG, or the worktree\'s name)');
 }
 
@@ -435,12 +436,17 @@ function same(a, b) {
   return key(a) === key(b);
 }
 
-/** The nearest folder above `at` holding a `.git`, or null: a checkout it lies in. */
+/**
+ * The nearest folder above `at` holding a `.git`, the drive root included, or
+ * null: a checkout it lies in. A home folder kept in git (its dotfiles) is not
+ * a checkout a build writes into, and is passed over.
+ */
 function checkoutAbove(at) {
-  for (let up = path.dirname(at); path.dirname(up) !== up; up = path.dirname(up)) {
-    if (fs.existsSync(path.join(up, '.git'))) return up;
+  const home = key(os.homedir());
+  for (let up = path.dirname(path.resolve(at)); ; up = path.dirname(up)) {
+    if (key(up) !== home && fs.existsSync(path.join(up, '.git'))) return up;
+    if (path.dirname(up) === up) return null;
   }
-  return null;
 }
 
 // --- trimming Cargo's output ----------------------------------------------------------
@@ -450,9 +456,10 @@ function checkoutAbove(at) {
 // each incremental cache it stops using stays. A running effort's target grows
 // without bound, so AEP trims it: only executables and their debug files,
 // never a library, never the newest copy of a name, never anything newer than
-// the cut-off, never a profile a build wrote to just now. An executable
-// trimmed that was still current (a lib's and a bin's tests share a name) is
-// linked again on the next build, and nothing that depends on it is rebuilt.
+// the cut-off, never a profile a build wrote to just now. Copies are one
+// executable's only where their dep-info (`<name>-<hash>.d`) names the same
+// crate root: two crates' `tests/integration.rs` share a name, not a root,
+// and both stay. One without dep-info is never trimmed.
 
 /** A profile a build wrote to within this long is left alone: one may be running. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
@@ -501,7 +508,7 @@ export function cargoProfiles(target) {
 /**
  * Trims what Cargo superseded in the target at `target`: in each profile's
  * `deps`, every copy of an executable or its debug file but the newest of its
- * name, and in `incremental`, every cache, where it was last written before
+ * name and crate root, and in `incremental`, every cache, where it was last written before
  * `hours` ago. A profile anything in it was written to in the last ten minutes
  * is skipped. Returns `{ bytes, files, skipped }`, where
  * `skipped` names each profile left for a build running there. `dryRun` only
@@ -532,8 +539,10 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     };
     const deps = listed(path.join(profile, 'deps'));
     const caches = listed(path.join(profile, 'incremental')).filter((item) => item.entry.isDirectory());
-    const recent = Math.max(0, ...['.', 'deps', '.fingerprint', 'build', 'incremental'].map((name) => mtime(path.join(profile, name))),
-      ...[...deps, ...caches].map((item) => item.stats.mtimeMs));
+    // A loop, not a spread: a large deps folder holds more entries than a call takes arguments.
+    let recent = 0;
+    for (const name of ['.', 'deps', '.fingerprint', 'build', 'incremental']) recent = Math.max(recent, mtime(path.join(profile, name)));
+    for (const item of [...deps, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
     if (now - recent < TRIM_QUIET_MS) {
       out.skipped.push(profile);
       continue;
@@ -542,7 +551,9 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     for (const { entry, file, stats } of deps) {
       const match = entry.isFile() ? HASHED.exec(entry.name) : null;
       if (!match || !TRIMMED.has(match[2].toLowerCase())) continue;
-      const name = `${match[1]}${match[2]}`;
+      const root = crateRoot(path.join(path.dirname(file), `${entry.name.slice(0, entry.name.length - match[2].length)}.d`));
+      if (!root) continue;
+      const name = `${match[1]}${match[2]}\0${root}`;
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
     }
@@ -570,6 +581,22 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     }
   }
   return out;
+}
+
+/**
+ * The crate root a Cargo dep-info file names: the first dependency after its
+ * output path, spaces escaped as `\ `. Null where it cannot be read.
+ */
+function crateRoot(file) {
+  let line;
+  try {
+    line = fs.readFileSync(longForm(file), 'utf8').split(/\r?\n/, 1)[0];
+  } catch {
+    return null;
+  }
+  const at = line.indexOf(': ');
+  const first = at < 0 ? null : /^\s*((?:\\ |[^\s])+)/.exec(line.slice(at + 2));
+  return first ? key(first[1].replace(/\\ /g, ' ')) : null;
 }
 
 // --- folders made at a drive root for a repository's efforts ------------------------

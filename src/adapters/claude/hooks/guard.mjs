@@ -395,13 +395,20 @@ export function resolveContext(context = {}) {
   // The folders outside the checkout the rule declares, as merged: read from
   // the primary remote's copy of the base, never the working copy an agent can
   // edit. A folder too wide to be one build's (a root, one holding the home
-  // folder, the AEP home or a checkout) declares nothing.
+  // folder, the AEP home or a checkout) declares nothing. Read only when a
+  // write nothing else allows asks for it: it costs a git call.
   if (out.outside === undefined) {
-    const remote = out.base && primaryRemote(out.mainRoot, out.base);
-    const text = remote ? git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/rules/version-control.md`]) : null;
-    const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
-    out.outside = outsideIn(text ?? '').map((dir) => path.resolve(dir))
-      .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
+    // A function, so copies of the context share one read, made at most once.
+    let declared;
+    out.outside = () => {
+      if (declared) return declared;
+      const remote = out.base && primaryRemote(out.mainRoot, out.base);
+      const text = remote ? git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/rules/version-control.md`]) : null;
+      const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
+      declared = outsideIn(text ?? '').map((dir) => path.resolve(dir))
+        .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
+      return declared;
+    };
   }
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
@@ -1439,9 +1446,12 @@ function checkWrite(target, context) {
   // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
+  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
+  if (allowed.some((root) => inside(absolute, root))) return null;
   // A folder the version-control rule declares under outside: is the project's to write.
-  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat(), ...[context.outside ?? []].flat()].filter(Boolean).map(canonical);
-  return allowed.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
+  const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
+  const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
+  return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
 }
 
 // --- decision -------------------------------------------------------------------

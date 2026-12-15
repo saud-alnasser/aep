@@ -15,6 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
@@ -492,6 +493,17 @@ export function checkFolds(root) {
 /** An absolute path on Windows or elsewhere, so a check run anywhere reads the same. */
 const ABSOLUTE = /^(?:[A-Za-z]:[\\/]|[\\/])/;
 
+/** Whether `dir` is the home folder or a folder above it. */
+function holdsHome(dir) {
+  const fold = (at) => {
+    const out = path.resolve(at).replace(/\\/g, '/').replace(/\/+$/, '');
+    return process.platform === 'win32' || process.platform === 'darwin' ? out.toLowerCase() : out;
+  };
+  const home = fold(os.homedir());
+  const at = fold(dir);
+  return home === at || home.startsWith(`${at}/`);
+}
+
 /**
  * The version-control rule's `outside:` entries, each a folder outside the
  * checkout the project writes: an absolute `path`, the `owner` that writes
@@ -516,6 +528,8 @@ export function checkOutsideDeclared(root) {
         if (missing.length) hits.push(`${rel}: outside: entry ${at + 1} has no ${missing.join(', ')}: each folder written outside the checkout names its path, its owner and its cleanup`);
         else if (!ABSOLUTE.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} has the relative path ${item.path.trim()}: give the absolute path`);
         else if (/^(?:[A-Za-z]:)?[\\/]*$/.test(item.path.trim()) || /(^|[\\/])\.\.([\\/]|$)/.test(item.path)) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a drive root, or a path through .., is never one build's folder`);
+        else if (/^[\\/]{2}[^\\/]+[\\/]+[^\\/]+[\\/]*$/.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a network share's root is never one build's folder`);
+        else if (holdsHome(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: it is or holds the home folder, never one build's folder`);
       });
     }
   }

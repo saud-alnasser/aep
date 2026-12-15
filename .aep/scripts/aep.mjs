@@ -81,8 +81,12 @@ function git(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = 
   }
 }
 
+/** Windows and macOS compare paths without case; Linux does not. */
+const CASELESS = process.platform === 'win32' || process.platform === 'darwin';
+
 function norm(value) {
-  return path.resolve(value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const at = path.resolve(value).replace(/\\/g, '/').replace(/\/+$/, '');
+  return CASELESS ? at.toLowerCase() : at;
 }
 
 function same(a, b) {
@@ -1001,7 +1005,10 @@ function effortNames(where) {
   } catch {
     // No efforts yet.
   }
-  const known = [...folders, ...localBranches(where), ...Object.keys(readReach(where)).map((dir) => path.basename(dir))];
+  // A branch counts only where it holds its effort's spec: an issue's branch
+  // is named `<number>-<title>` too, and is no effort.
+  const branches = localBranches(where).filter((name) => EFFORT_DIR.test(name) && specOn(where, name, name));
+  const known = [...folders, ...branches, ...Object.keys(readReach(where)).map((dir) => path.basename(dir))];
   return new Set(known.filter((name) => EFFORT_DIR.test(name)).map((name) => name.toLowerCase()));
 }
 
@@ -1009,13 +1016,14 @@ const EFFORT_DIR = /^\d+-[a-z0-9][a-z0-9-]*(\.b\d+)?$/i;
 
 /**
  * Build output that worktrees now gone left outside them: what the registry
- * says a gone worktree reached, and folders beside any known target named for
- * a worktree of this repository that is gone. Each passes `judgeTarget`'s
- * safety. `auto` is provably a gone worktree's (the registry saw it reach it
+ * says a gone worktree of `.aep/worktrees/` reached, and, beside a target one
+ * of them owns or in a folder `outside:` declares, a folder whose owner file
+ * names such a worktree, or named for one of the repository's efforts that is
+ * not open (`open`, the effort index). Each passes `judgeTarget`'s safety. `auto` is provably a gone worktree's (the registry saw it reach it
  * and its marks agree, or its owner file names it), and the sweep deletes it;
  * `offer` is only likely one's, deleted by `aep status --clear`.
  */
-function leftBehind(where, trees, live) {
+function leftBehind(where, trees, live, open = effortIndex(where)) {
   const listed = trees.filter((tree) => !tree.prunable).map((tree) => tree.path);
   const mine = (tree) => inside(tree, worktreesDir(where)) && !same(tree, worktreesDir(where));
   const gone = (tree) => mine(tree) && !listed.some((dir) => same(dir, tree)) && !fs.existsSync(tree);
@@ -1066,7 +1074,11 @@ function leftBehind(where, trees, live) {
       // An owner file decides whose it is; without one, only a name of this
       // repository's efforts makes it a candidate. One whose owner is not a
       // worktree of this repository is not ours to judge.
-      if (!owner && !efforts.has(name.toLowerCase().replace(/\.b\d+$/, ''))) continue;
+      const effort = name.replace(/\.b\d+$/, '');
+      if (!owner && !efforts.has(effort.toLowerCase())) continue;
+      // An open effort's surface may be a runtime's, anywhere: what it builds
+      // into is never another's leftover by its name alone.
+      if (!owner && [...open.keys()].some((item) => item.toLowerCase() === effort.toLowerCase())) continue;
       const tree = owner ?? path.join(worktreesDir(where), name);
       if (!gone(tree)) continue;
       consider(target, tree, false);
@@ -1077,15 +1089,19 @@ function leftBehind(where, trees, live) {
 
 /**
  * Trims the Cargo output of each of AEP's worktrees, in it (a real `target/`)
- * or reached from it where provably its own, per `trim-after`. Returns what each
- * trim freed, `{ tree, target, bytes, files }`, and notes it.
+ * or reached from it where provably its own, per `trim-after`. AEP's are those
+ * under `.aep/worktrees/` and an open effort's surface wherever a runtime made
+ * it (`open`, the effort index). Returns what each trim freed,
+ * `{ tree, target, bytes, files }`, and notes it.
  */
-function trimEfforts(where, trees, live) {
+function trimEfforts(where, trees, live, open = effortIndex(where)) {
   const hours = readSettings(aepIn(where.main, where)).trimAfter;
   const out = [];
   if (!(hours > 0) || !live.complete) return out;
+  const efforts = new Set([...open.values()].flat().map((holder) => holder.branch));
   for (const tree of trees) {
-    if (tree.prunable || !inside(tree.path, worktreesDir(where)) || !fs.existsSync(tree.path)) continue;
+    const aeps = inside(tree.path, worktreesDir(where)) || (tree.branch && efforts.has(tree.branch));
+    if (tree.prunable || !aeps || same(tree.path, where.main) || !fs.existsSync(tree.path)) continue;
     const own = path.join(tree.path, 'target');
     // What it reaches is trimmed only where it is provably the worktree's own.
     const reached = live.byTree.find((item) => same(item.path, tree.path))?.targets ?? [];
@@ -1157,7 +1173,7 @@ function clearOwned(owned) {
   return left;
 }
 
-/** How long one cleanup may run before it is stopped and reported. */
+/** How long AEP waits for one cleanup before it reports it and goes on; the command itself may run on. */
 const CLEANUP_MS = 10 * 60 * 1000;
 
 /** The worktrees this run removed, per repository, for the cleanups its `outside:` declares. */
@@ -1189,7 +1205,7 @@ function afterRemovals() {
         env: { ...process.env, AEP_REMOVED: paths.join(path.delimiter), AEP_REPO: where.main },
       });
       const tail = result.error?.code === 'ETIMEDOUT'
-        ? `stopped after ${CLEANUP_MS / 60000} minutes`
+        ? `still running after ${CLEANUP_MS / 60000} minutes, and AEP stopped waiting for it`
         : `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
       cleanup.push({ repo: where.main, command, ok: result.status === 0, status: result.status, removed: paths, tail });
     }
@@ -1200,7 +1216,7 @@ function afterRemovals() {
 
 /** One line for the cleanups a command ran. */
 function cleanupLine(runs) {
-  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (${item.status === null ? "stopped" : `exit ${item.status}`}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
+  return runs.map((item) => `ran cleanup "${item.command}"${item.ok ? '' : ` and it failed (${item.status === null ? "still running" : `exit ${item.status}`}): ${item.tail.split('\n').at(-1) ?? ''}`}`).join('; ');
 }
 
 /**
@@ -1215,7 +1231,8 @@ function retireTree(where, tree) {
   const letters = releaseLettersInto([tree.path]).released.map((item) => item.letter);
   // What it reaches is read before its links go, with what earlier runs knew.
   const seen = fs.existsSync(tree.path) ? reachOf(tree.path).targets.map((item) => item.path) : [];
-  const known = [...seen, ...reachedBefore(where, tree.path)].filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
+  const recorded = Array.isArray(tree.reach) ? tree.reach.filter((item) => typeof item === 'string' && path.isAbsolute(item)) : [];
+  const known = [...seen, ...reachedBefore(where, tree.path), ...recorded].filter((item, at, list) => list.findIndex((other) => same(other, item)) === at);
   const judged = judgeReach(tree.path, known, liveReach(where, [tree.path]));
   // A target not judged for want of time is judged again by a later sweep.
   const retry = judged.kept.filter((item) => item.retry).map((item) => item.path);
@@ -1225,17 +1242,25 @@ function retireTree(where, tree) {
   };
   noteRemoving(where, record);
   git(where.main, ['worktree', 'unlock', tree.path], { allowFail: true });
+  // A worktree outside AEP's folder (a runtime's) stays locked until its
+  // removal finishes: git then keeps listing it, which is what lets its record
+  // be trusted and the removal finished by a later sweep.
+  const ours = inside(tree.path, worktreesDir(where));
+  if (!ours) git(where.main, ['worktree', 'lock', '--reason', 'aep: removal unfinished', tree.path], { allowFail: true });
   const result = clearTree(tree.path);
-  git(where.main, ['worktree', 'prune'], { allowFail: true });
   const reachLeft = clearOwned(judged.owned);
   const pendingReach = [...reachLeft.map((item) => item.path), ...retry];
-  if (result.removed && pendingReach.length === 0) dropRemoving(where, tree.path);
+  const done = result.removed && pendingReach.length === 0;
+  // The record goes first: once git lets the worktree go, it is no longer trusted.
+  if (done) dropRemoving(where, tree.path);
   else {
     noteRemoving(where, {
       ...record, ...(pendingReach.length ? { reach: pendingReach } : { reach: undefined }),
       ...(result.removed ? {} : { left: result.left, first: result.first }),
     });
   }
+  if (done && !ours) git(where.main, ['worktree', 'unlock', tree.path], { allowFail: true });
+  git(where.main, ['worktree', 'prune'], { allowFail: true });
   if (result.removed) updateReach(where, (data) => delete data[reachKey(data, tree.path)]);
   const freed = judged.owned.filter((item) => !reachLeft.some((left) => same(left.path, item)));
   // A cleanup runs only where something went: the worktree, or its build output.
@@ -1339,8 +1364,14 @@ export function sweep(where) {
         const judged = judgeReach(record.path, reach, liveReach(where, [record.path], trees));
         const left = clearOwned(judged.owned);
         const retry = judged.kept.filter((item) => item.retry).map((item) => item.path);
-        if (left.length === 0 && retry.length === 0) dropRemoving(where, record.path);
-        else noteRemoving(where, { ...record, reach: [...left.map((item) => item.path), ...retry] });
+        if (left.length === 0 && retry.length === 0) {
+          dropRemoving(where, record.path);
+          // A runtime's worktree, locked while its removal ran, is let go.
+          if (!inside(record.path, worktreesDir(where))) {
+            git(where.main, ['worktree', 'unlock', record.path], { allowFail: true });
+            git(where.main, ['worktree', 'prune'], { allowFail: true });
+          }
+        } else noteRemoving(where, { ...record, reach: [...left.map((item) => item.path), ...retry] });
         if (judged.owned.length) {
           noteRemoval(where, record.path, [
             judged.owned.length > left.length ? `deleted the rest of its build output at ${judged.owned.filter((item) => !left.some((one) => same(one.path, item))).join(', ')}` : null,
@@ -1374,7 +1405,7 @@ export function sweep(where) {
         out.kept.push({ surface: record.path, reason: 'this command runs inside it' });
         continue;
       }
-      const result = retireTree(where, tree ? { ...tree, since: record.since } : record);
+      const result = retireTree(where, tree ? { ...tree, since: record.since, reach: record.reach } : record);
       out.letters.push(...result.letters);
       if (result.removed) out.removed.push(record.path);
       else out.pending.push({ surface: record.path, reason: unfinished(record.path, result) });
@@ -1420,10 +1451,10 @@ export function sweep(where) {
     // Build output that worktrees gone by other means left, where provably theirs.
     trees = worktreeList(where.repo);
     const live = liveReach(where, [], trees);
-    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, live).auto));
+    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, live, open).auto));
 
     // A running effort's Cargo output, kept bounded.
-    out.trimmed = trimEfforts(where, trees, live);
+    out.trimmed = trimEfforts(where, trees, live, open);
   } catch (error) {
     out.error = error.message;
   }
@@ -3031,11 +3062,11 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   for (const record of readRemoving(where)) {
     if (fs.existsSync(record.path)) add(record.path, `its removal is unfinished: ${record.first ?? 'a file'} is held by a process`);
     for (const target of [].concat(record.reach ?? [])) {
-      if (typeof target === 'string' && fs.existsSync(target)) add(target, `build output of ${path.basename(record.path)}, whose removal is unfinished: aep status finishes it once nothing holds it`);
+      if (typeof target === 'string' && fs.existsSync(target)) add(target, `build output of ${path.basename(record.path)}, whose removal is unfinished (a process holds it, or it is yet to be judged): a later aep status finishes it`);
     }
   }
   if (sizes) {
-    const found = leftBehind(where, trees, liveReach(where, [], trees));
+    const found = leftBehind(where, trees, liveReach(where, [], trees), index);
     for (const item of found.auto) add(item.path, `${item.reason}; aep status removes it once nothing holds it`);
     for (const item of found.offer) add(item.path, item.reason, { clear: true });
   }
@@ -3798,9 +3829,10 @@ export async function run(argv, { cwdRoot = null } = {}) {
     if (error instanceof Stop) {
       return { code: 1, output: withRemovals({ stop: error.message, ...error.extra, summary: `stopped: ${error.message}` }) };
     }
-    // Worktrees removed before the failure still get their cleanups.
+    // Worktrees removed before the failure still get their cleanups, and the error says how they went.
     try {
-      afterRemovals();
+      const { cleanup } = afterRemovals();
+      if (cleanup.length) error.message = `${error.message}; ${cleanupLine(cleanup)}`;
     } catch {
       removals.clear();
     }
