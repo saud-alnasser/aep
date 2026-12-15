@@ -24,6 +24,19 @@ builder-worktrees: 1
 # On Windows: warn, or required, which refuses to make a worktree while
 # Windows long paths are off. AEP never maps a drive letter instead.
 long-paths: warn
+# Hours before aep status and close trim what Cargo superseded in an open
+# effort's target: older copies of executables and their debug files in deps,
+# and stale incremental caches. Libraries are never trimmed. 0 never.
+trim-after: 6
+# Every folder outside the checkout the project writes, such as a build's
+# target-dir or a cache: its path, what writes it, and the command that frees
+# it, run in the main checkout after AEP removes worktrees (their paths in
+# AEP_REMOVED). Agents write nowhere else outside, and aep status flags folders
+# no entry declares. For example:
+# outside:
+#   - path: D:/build
+#     owner: tools/cargo/target.mjs
+#     cleanup: node tools/cargo/clean-stale.mjs
 ---
 
 # Version control
@@ -45,6 +58,13 @@ request, and marks it ready at the close." Merging stays with the human.
 
 *Why the line sits there: a commit is reversible in this clone; what leaves it
 may not be.*
+
+## Outside the checkout
+
+Agents write inside the checkout, its worktrees, the AEP home and the OS temp
+dir. A build that needs a folder elsewhere gets an `outside:` entry here first,
+with an owner and a cleanup, so close can free it and no folder appears at a
+drive root that nobody owns.
 
 ## Commits
 

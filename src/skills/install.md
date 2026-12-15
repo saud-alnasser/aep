@@ -39,7 +39,9 @@ index. Then:
 1. Correct `rules/version-control.md` against the repository's real history and
    remote: base branch, commit convention (Conventional Commits unless the
    history says otherwise), `tracker:`, `stack:`, `setup:` (the command that
-   prepares a fresh worktree, such as `pnpm install --frozen-lockfile`).
+   prepares a fresh worktree, such as `pnpm install --frozen-lockfile`), and
+   `outside:`, each folder a build writes outside the checkout with its owner
+   and cleanup.
 2. Fill `contexts/repository.md`: what this repository is, its areas, where to
    start reading. Facts only.
 3. Write `AGENTS.md`'s first line: what this repository is.

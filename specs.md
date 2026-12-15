@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.4.3
+**Version:** 5.5.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -713,7 +713,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 
 | Command | Behaviour |
 | --- | --- |
-| `status [--json] [--repos <dir>]` | sweeps, then the active visions and open efforts, each with branch, surface and checks ticked, and the disk; `--repos` boards every repository under a folder |
+| `status [--json] [--repos <dir>] [--clear]` | sweeps, then the active visions and open efforts, each with branch, surface and checks ticked, and the disk; `--repos` boards every repository under a folder; `--clear` also deletes build output that only looks left by closed efforts |
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
@@ -792,6 +792,65 @@ moving the default branch), remove builder worktrees whose effort is no longer
 open, and release letters into the main checkout whose folder is gone. A sweep
 never touches an open effort's worktree or work no branch carries, and its
 failure never stops the command.
+
+**Build output outside a worktree.** A worktree may build outside itself:
+through a junction or symlink (found by a walk six levels deep that never enters
+a link, `.git`, `node_modules`, a nested checkout or a cache-tagged folder), or
+through Cargo's `build.target-dir` in `.cargo/config.toml`. Its removal reads
+what it reaches before removing it, unlinks each link without entering it, and
+then deletes each target that is provably the worktree's own: an owner
+dot-file naming the worktree, a `CACHEDIR.TAG`, or the worktree's name, those
+marks deleted last. It never deletes a drive root, a folder holding or inside a
+live checkout, the home folder or one holding it, the AEP home or anything
+around it, a folder with a `.git` or inside one that has it, one another live
+checkout reaches, one whose owner file names another path, or a file; it names
+each target it keeps and why. The removal record carries the owned targets, and
+those not judged because the other checkouts could not all be read in time, so
+the next sweep judges them again by their marks and finishes the removal. A
+record naming no worktree under `.aep/worktrees/` and none git lists is never
+acted on; a runtime's worktree elsewhere stays locked while its removal is
+unfinished, so git keeps listing it, and is unlocked when it finishes. `status` remembers what each of AEP's worktrees reaches in
+`.aep/worktrees/.reach.json`; a sweep deletes what gone ones left there. It
+also looks beside each target a worktree of AEP's owns, and in each folder
+`outside:` declares (never a drive root, the home folder or one holding it, or
+a checkout): a folder there whose owner file names a gone worktree of this
+repository is deleted; one only named for one of its efforts that is not open
+(its effort folders, the branches holding their own spec, and the registry)
+is reported, and `status --clear` deletes it.
+
+A project declares each folder it writes outside the checkout under `outside:`
+in `rules/version-control.md`: an absolute `path`, the `owner` that writes it,
+and the `cleanup` command that frees it. After a command removes worktrees,
+each distinct cleanup runs once in the main checkout, with the removed paths
+in `AEP_REMOVED` (joined by the path delimiter) and the main checkout in
+`AEP_REPO`, only where a worktree or its build output went; a failure, or a
+cleanup still running after ten minutes (AEP stops waiting, not the command),
+is reported, never thrown, and a command that fails still runs them. `check`
+fails an entry without all three, with a relative path, a drive root, a
+network share's root, a folder that is or holds the home folder, or `..`. The guard lets writes into a declared folder through,
+reading `outside:` from the primary remote's copy of the base, never the
+working copy, and ignoring a root or a folder holding the home folder, the AEP
+home or a checkout. `status` warns of folders worktrees reach that no
+entry declares, and, on Windows (or under `AEP_SCAN_ROOT`), of folders at the
+drive root that hold, within three levels, a folder named for one of the
+repository's efforts or an owner file naming one of its checkouts, skipping the
+system's folders and those holding the checkout, the home folder, the temp dir,
+the AEP home or a declared path. Another project's folders carry no such tie,
+so they are never named.
+
+**Trimming.** Cargo never deletes what it superseded. Each sweep, and so
+`status` and `close`, trims the Cargo target of each of AEP's worktrees and
+of each open effort's surface a runtime made, inside it or reached from it
+where provably its own: in each profile (a folder holding
+`deps` and `.fingerprint`), every copy of an executable or its debug file
+(`.exe`, `.pdb`, `.dwp`, or no extension) in `deps` but the newest of its
+name, with the 16-hex-digit hash taken out, and its crate root, which its
+dep-info (`.d`) names first (one with none is kept), and every `incremental` cache, last
+written more than `trim-after` hours ago (default 6; 0 never). Libraries are
+never trimmed: two sharing a name are often both current. A profile where
+anything in `deps` or `incremental`, or one of its folders, was written in the
+last ten minutes is left for the build running there. What it freed is
+reported.
 
 **builder.** Builders share the effort's surface by default. `builder <effort>`
 makes `.aep/worktrees/<effort>.b<n>`, beside the surface, detached at the tip of
@@ -877,10 +936,14 @@ cap is and how to change it (11.9). Each active vision also lists its merged eff
 default branch's remote copy naming it) and its open ones. It sweeps first and
 sets `core.longpaths` on Windows. The board's `disk` gives free space against
 the floor and mark, Windows long paths and `core.longpaths`, what is left under
-`.aep/worktrees/` that belongs to no open effort, and the letters into the
-project; each effort lists its builder worktrees, and each worktree the disk it
-uses, read within 20 seconds. What needs the human waits on them. The session
-hook reads the same board without sweeping or sizing.
+`.aep/worktrees/` or outside it that belongs to no open effort, the folders
+written outside the checkout that `outside:` does not declare, and the letters
+into the project; each effort lists its builder worktrees, and each worktree
+the disk it uses, what it reaches outside itself included and named, read
+within 90 seconds, 25 at most for one folder. Below `disk-warn` the warning
+names the three worktrees or leftovers that use the most. What needs the human
+waits on them. The session hook reads the same board without sweeping or
+sizing, and its warning points to `status`.
 
 **board.** Writes `index.html` to the main checkout's `.aep/scratch/board/`
 (per clone, never committed), or to `--out <dir>`: each active vision's map and

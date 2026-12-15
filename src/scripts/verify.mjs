@@ -182,6 +182,8 @@ const ENV = {
   AEP_WINDOWS: WINDOWS_FAKE,
   AEP_DISK_FLOOR: '0',
   AEP_DISK_WARN: '0',
+  // No drive root of this machine is scanned for folders tools made.
+  AEP_SCAN_ROOT: path.join(TMP, 'no-scan-root'),
   // Routing reaches what the test says, never this machine's sign-ins.
   AEP_REACH: 'claude',
 };
@@ -1625,6 +1627,45 @@ section('disk', async () => {
     ok(r.code === 0 && r.out.opened === 'recreated', 'and the effort can be re-entered at the same path', r.out);
   }
 
+  // A runtime's worktree, outside .aep/worktrees/, whose removal a process
+  // holds: it stays locked, so git keeps listing it and the record stays
+  // trusted, until a later status finishes it and lets it go.
+  {
+    const alike = (a, b) => typeof a === 'string' && typeof b === 'string' && path.resolve(a).replace(/\\/g, '/').toLowerCase() === path.resolve(b).replace(/\\/g, '/').toLowerCase();
+    const repo = installedRepo('disk-held-runtime');
+    const aep = run(repo);
+    const surface = path.join(tempDir('disk-runtime-surface'), 'surface');
+    // What stands in for a held file is ignored, as build output is: an
+    // untracked file would read as new work in a worktree made there since.
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'build/\n');
+    commitAll(repo, 'chore: ignore build');
+    git(repo, 'worktree', 'add', '-q', '-b', '70-runtime', surface);
+    const held = path.join(surface, 'build', 'held');
+    fs.mkdirSync(held, { recursive: true });
+    const tree = (await load(path.join(SCRIPTS, 'aep.mjs'))).worktreeList(repo).find((item) => alike(item.path, surface));
+    const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    write(path.dirname(record), path.basename(record), JSON.stringify([{ path: tree.path, branch: tree.branch, head: tree.head, since: '2026-01-01' }]));
+    let holder = null;
+    if (process.platform === 'win32') {
+      holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: held, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    } else {
+      write(held, 'stuck.txt', 'held\n');
+      fs.chmodSync(held, 0o555);
+    }
+    let board = aep(repo, 'status', '--json').out?.boards?.[0];
+    const listed = () => worktrees(repo).some((dir) => alike(dir, surface));
+    ok(fs.existsSync(held) && listed() && json(read(record))?.some((item) => alike(item.path, surface)), 'a held removal of a runtime\'s worktree stays listed by git and recorded', { listed: worktrees(repo), record: fs.existsSync(record) ? read(record) : 'none' });
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.disk?.leftovers?.some((item) => alike(item.path, surface)) && json(read(record))?.some((item) => alike(item.path, surface)), 'and a second status still knows it is unfinished', board?.disk?.leftovers);
+    if (holder) {
+      holder.kill();
+      await new Promise((resolve) => holder.on('exit', resolve));
+    } else fs.chmodSync(held, 0o755);
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(!fs.existsSync(surface) && !listed() && !fs.existsSync(record), 'once released, status finishes it, unlocks it and git lets it go', { exists: fs.existsSync(surface), listed: worktrees(repo), record: fs.existsSync(record) ? json(read(record)).map((item) => ({ ...item, path: undefined, head: undefined })) : null });
+  }
+
   // What merged efforts left: status removes their worktrees and branches,
   // never an open effort's.
   {
@@ -1648,6 +1689,353 @@ section('disk', async () => {
     ok(fs.existsSync(path.join(running.surface, 'wip.txt')) && branches(repo).includes(running.effort), 'and never touches an open effort\'s worktree', branches(repo));
   }
 
+  // Build output a worktree reaches outside itself: a junction on Windows (a
+  // directory symlink elsewhere), or Cargo's build.target-dir. Close deletes
+  // what is provably the worktree's own and nothing anyone else may use.
+  const linkDir = (target, at) => {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.symlinkSync(target, at, process.platform === 'win32' ? 'junction' : 'dir');
+  };
+  const real = (dir) => fs.realpathSync.native(dir);
+  const same = (a, b) => typeof a === 'string' && typeof b === 'string' && path.resolve(a).replace(/\\/g, '/').toLowerCase() === path.resolve(b).replace(/\\/g, '/').toLowerCase();
+  const CACHE_TAG = 'Signature: 8a477f597d28d172789f06886806bc55\n# a cache\n';
+  const teardownScript = [
+    "const fs = require('node:fs');",
+    "fs.appendFileSync('teardown.log', JSON.stringify({ cwd: process.cwd(), removed: process.env.AEP_REMOVED }) + '\\n');",
+    "if (fs.existsSync('fail-teardown')) { console.error('teardown broke'); process.exit(3); }",
+  ].join('\n');
+  // Declares folders outside the checkout in the version-control rule, committed.
+  const declareOutside = (repo, entries) => {
+    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const list = entries.map((item) => `  - path: ${item.path.replace(/\\/g, '/')}\n    owner: ${item.owner}\n    cleanup: ${item.cleanup}\n`).join('');
+    fs.writeFileSync(vc, read(vc).replace(/\n---\n/, `\noutside:\n${list}---\n`), 'utf8');
+    git(repo, 'commit', '-q', '-am', 'outside: declared');
+  };
+  const teardownRuns = (repo) => (fs.existsSync(path.join(repo, 'teardown.log')) ? read(path.join(repo, 'teardown.log')).trim().split('\n').filter(Boolean).map((line) => json(line)) : []);
+  {
+    const repo = installedRepo('disk-reach');
+    write(repo, 'teardown.cjs', `${teardownScript}\n`);
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'target\nbuild/\n.cargo/\nlinks/\nteardown.log\nfail-teardown\n');
+    commitAll(repo, 'chore: a cleanup and ignored build links');
+    const out = tempDir('disk-reach-out');
+    declareOutside(repo, [{ path: out, owner: 'teardown.cjs', cleanup: 'node teardown.cjs' }]);
+    const aep = run(repo);
+    draft(repo, 'built');
+    const opened = aep(repo, 'open', 'built').out;
+    const surface = opened.surface;
+    // Owned: named for the worktree, through `target`.
+    const named = path.join(out, opened.effort);
+    write(named, 'release/app.bin', 'x'.repeat(8192));
+    linkDir(named, path.join(surface, 'target'));
+    // Owned: cache-tagged, through a link two levels down.
+    const tagged = path.join(out, 'cache');
+    write(tagged, 'CACHEDIR.TAG', CACHE_TAG);
+    write(tagged, 'obj.o', 'o');
+    linkDir(tagged, path.join(surface, 'build', 'cache'));
+    // Owned: Cargo's build.target-dir, its owner file naming the worktree.
+    const cargo = path.join(out, 'cargo-target');
+    write(cargo, '.worktree', `${surface}\n`);
+    write(cargo, 'debug/dep.rlib', 'r');
+    write(surface, '.cargo/config.toml', `[build]\ntarget-dir = '${cargo.replace(/\\/g, '/')}'\n`);
+    // Kept: another live checkout reaches it too.
+    const shared = path.join(out, 'shared');
+    write(shared, 'CACHEDIR.TAG', CACHE_TAG);
+    linkDir(shared, path.join(surface, 'links', 'shared'));
+    linkDir(shared, path.join(repo, 'links', 'shared'));
+    // Kept: its owner file gives it to another checkout, though it is cache-tagged.
+    const theirs = path.join(out, 'theirs');
+    write(theirs, 'CACHEDIR.TAG', CACHE_TAG);
+    write(theirs, '.worktree', `${path.join(out, 'another-checkout')}\n`);
+    linkDir(theirs, path.join(surface, 'links', 'theirs'));
+    // Kept: nothing marks it.
+    const plain = path.join(out, 'plain');
+    write(plain, 'data.txt', 'someone\'s\n');
+    linkDir(plain, path.join(surface, 'links', 'plain'));
+    // Kept: a checkout of something else.
+    const other = path.join(out, opened.effort.replace(/^\d+/, '900'));
+    write(other, '.git/HEAD', 'ref: refs/heads/main\n');
+    write(other, 'CACHEDIR.TAG', CACHE_TAG);
+    linkDir(other, path.join(surface, 'links', 'other'));
+    // Kept: a cache-tagged target inside another clone.
+    const clone = path.join(out, 'clone');
+    write(clone, '.git/HEAD', 'ref: refs/heads/main\n');
+    write(clone, 'target/CACHEDIR.TAG', CACHE_TAG);
+    write(clone, 'target/debug/x.o', 'o');
+    linkDir(path.join(clone, 'target'), path.join(surface, 'links', 'clone'));
+    // Kept: a folder holding the main checkout.
+    linkDir(path.dirname(repo), path.join(surface, 'links', 'up'));
+    // Kept: a linked file, never a folder it reaches.
+    const file = path.join(out, 'secret.env');
+    write(out, 'secret.env', 'TOKEN=1\n');
+    let fileLinked = true;
+    try {
+      fs.symlinkSync(file, path.join(surface, 'links', 'secret.env'), 'file');
+    } catch {
+      fileLinked = false; // Windows without the symlink privilege.
+    }
+    tick(path.join(surface, '.aep', 'efforts', opened.effort, 'spec.md'));
+    const r = aep(repo, 'close', opened.effort);
+    ok(r.code === 0 && r.out.removed === true && !fs.existsSync(surface), 'close removes a worktree that reaches folders outside itself', r.out);
+    ok(!fs.existsSync(named) && !fs.existsSync(tagged) && !fs.existsSync(cargo), 'and deletes the build output it owns: named for it, cache-tagged, or Cargo\'s target-dir whose owner file names it', listFiles(out));
+    ok(r.out.build_output?.some((line) => line.includes('deleted its build output')) && /deleted its build output/.test(r.out.summary ?? ''), 'saying so in its output and summary', r.out);
+    ok(fs.existsSync(path.join(shared, 'CACHEDIR.TAG')) && r.out.build_output?.some((line) => line.includes(real(shared)) && /another live checkout reaches it/.test(line)), 'it keeps a folder another live checkout reaches', r.out.build_output);
+    ok(fs.existsSync(path.join(theirs, '.worktree')) && r.out.build_output?.some((line) => line.includes(real(theirs)) && /owner file names/.test(line)), 'and one whose owner file names another checkout', r.out.build_output);
+    ok(fs.existsSync(path.join(plain, 'data.txt')) && r.out.build_output?.some((line) => line.includes(real(plain)) && /nothing marks it/.test(line)), 'and one nothing marks as its own', r.out.build_output);
+    ok(fs.existsSync(path.join(other, '.git', 'HEAD')) && r.out.build_output?.some((line) => line.includes(real(other)) && /\.git/.test(line)), 'and a checkout of something else', r.out.build_output);
+    ok(fs.existsSync(path.join(clone, 'target', 'debug', 'x.o')) && r.out.build_output?.some((line) => /lies in the checkout/.test(line) && line.includes(real(path.join(clone, 'target')))), 'and a cache-tagged target inside another clone', r.out.build_output);
+    ok(fs.existsSync(path.join(repo, 'teardown.cjs')) && r.out.build_output?.some((line) => /holds the checkout/.test(line)), 'and a folder holding the main checkout, never entering the link to it', r.out.build_output);
+    ok(!fileLinked || fs.existsSync(file), 'a linked file outside is never deleted');
+    let runs = teardownRuns(repo);
+    ok(runs.length === 1 && same(runs[0].cwd, repo) && runs[0].removed?.split(path.delimiter).some((item) => same(item, surface)), 'the outside: cleanup runs once, in the main checkout, with the removed worktree in AEP_REMOVED', runs);
+    ok(r.out.cleanup?.[0]?.ok === true && /ran cleanup "node teardown\.cjs"/.test(r.out.summary ?? ''), 'and close reports it', r.out.cleanup);
+    aep(repo, 'status', '--json');
+    eq(teardownRuns(repo).length, 1, 'a command that removes no worktree runs no cleanup');
+
+    // A worktree whose build output is held: the rest goes, the record keeps
+    // the folder, and a later status finishes it. A failing cleanup is reported.
+    draft(repo, 'heldout');
+    const second = aep(repo, 'open', 'heldout').out;
+    const heldTarget = path.join(out, second.effort);
+    const pin = path.join(heldTarget, 'debug', 'pinned');
+    fs.mkdirSync(pin, { recursive: true });
+    write(heldTarget, 'debug/big.bin', 'y'.repeat(4096));
+    linkDir(heldTarget, path.join(second.surface, 'target'));
+    tick(path.join(second.surface, '.aep', 'efforts', second.effort, 'spec.md'));
+    let holder = null;
+    if (process.platform === 'win32') {
+      holder = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: pin, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    } else {
+      write(pin, 'stuck.txt', 'held\n');
+      fs.chmodSync(pin, 0o555);
+    }
+    write(repo, 'fail-teardown', '1\n');
+    const closed = aep(repo, 'close', second.effort);
+    const record = path.join(repo, '.aep', 'worktrees', '.removing.json');
+    ok(closed.code === 0 && closed.out.removed === true && fs.existsSync(pin) && !fs.existsSync(path.join(heldTarget, 'debug', 'big.bin')), 'a held folder in the build output stays; the rest of it goes', closed.out);
+    ok(json(fs.existsSync(record) ? read(record) : 'null')?.some((item) => item.reach?.some((target) => same(target, heldTarget))), 'the unfinished deletion is recorded', fs.existsSync(record) ? read(record) : 'no record');
+    ok(closed.out.cleanup?.[0]?.ok === false && /failed \(exit 3\): teardown broke/.test(closed.out.summary ?? ''), 'a failing cleanup is reported, not thrown', closed.out);
+    fs.rmSync(path.join(repo, 'fail-teardown'));
+    let board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(board?.disk?.leftovers?.some((item) => same(item.path, heldTarget) && /removal is unfinished/.test(item.reason)), 'while held, status lists it as left on disk', board?.disk?.leftovers);
+    if (holder) {
+      holder.kill();
+      await new Promise((resolve) => holder.on('exit', resolve));
+    } else fs.chmodSync(pin, 0o755);
+    board = aep(repo, 'status', '--json').out?.boards?.[0];
+    ok(!fs.existsSync(heldTarget) && !fs.existsSync(record), 'once released, status finishes it and drops the record', board?.swept);
+    runs = teardownRuns(repo);
+    ok(runs.length === 3 && runs[2].removed?.split(path.delimiter).some((item) => same(item, second.surface)), 'and finishing it runs the cleanup again', runs);
+
+    // A worktree a process holds whole: nothing went, so no cleanup runs, on
+    // close or on the sweeps that retry it.
+    if (process.platform === 'win32') {
+      draft(repo, 'heldtree');
+      const third = aep(repo, 'open', 'heldtree').out;
+      tick(path.join(third.surface, '.aep', 'efforts', third.effort, 'spec.md'));
+      const inTree = path.join(third.surface, 'stuck');
+      fs.mkdirSync(inTree, { recursive: true });
+      const stander = (await import('node:child_process')).spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: inTree, stdio: 'ignore' });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const before = teardownRuns(repo).length;
+      const held = aep(repo, 'close', third.effort);
+      aep(repo, 'status', '--json');
+      const after = teardownRuns(repo).length;
+      stander.kill();
+      await new Promise((resolve) => stander.on('exit', resolve));
+      ok(held.out.removed !== true && after === before, 'a worktree a process holds runs no cleanup, on close or on the next status', { removed: held.out.removed, before, after });
+      aep(repo, 'status', '--json');
+      ok(!fs.existsSync(third.surface) && teardownRuns(repo).length === before + 1, 'once released, the sweep removes it and the cleanup runs', teardownRuns(repo).length);
+    }
+  }
+
+  // Status: sizes that follow links, the culprits below the mark, and what
+  // closed efforts left, remembered or found beside a known target.
+  {
+    const repo = installedRepo('disk-reach-status');
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'target\n');
+    commitAll(repo, 'chore: ignore target');
+    const aep = run(repo, { AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999' });
+    const out = tempDir('disk-reach-status-out');
+    draft(repo, 'sizing');
+    const sizing = aep(repo, 'open', 'sizing').out;
+    const sizingTarget = path.join(out, sizing.effort);
+    write(sizingTarget, 'release/app.bin', 'z'.repeat(3 * 1024 * 1024));
+    linkDir(sizingTarget, path.join(sizing.surface, 'target'));
+    draft(repo, 'staying');
+    const staying = aep(repo, 'open', 'staying').out;
+    const stayingTarget = path.join(out, staying.effort);
+    write(stayingTarget, 'debug/lib.rlib', 'l'.repeat(1024 * 1024));
+    linkDir(stayingTarget, path.join(staying.surface, 'target'));
+    let listed = aep(repo, 'status', '--json').out?.boards?.[0];
+    const effort = listed?.efforts?.find((item) => item.effort === sizing.effort);
+    ok(effort?.size_bytes >= 3 * 1024 * 1024 && effort.reach?.length === 1 && same(effort.reach[0].path, real(sizingTarget)) && effort.reach[0].via === 'target' && effort.reach[0].size_bytes >= 3 * 1024 * 1024, 'status counts what a worktree reaches in its size, naming each folder', effort);
+    ok(effort?.size_bytes < effort?.reach?.[0]?.size_bytes + 2 * 1024 * 1024, 'and counts the linked folder once', effort);
+    const warning = listed?.disk?.warnings?.find((line) => /below disk-warn/.test(line)) ?? '';
+    ok(/Using the most: /.test(warning) && warning.indexOf(sizing.effort) > -1 && warning.indexOf(sizing.effort) < warning.indexOf(staying.effort), 'below disk-warn, status names what uses the most, largest first', warning);
+    const text = aep(repo, 'status').out;
+    ok(text.includes(`of it in ${real(sizingTarget)}, through target`), 'and the board says where outside the worktree its size sits', text);
+    ok(json(read(path.join(repo, '.aep', 'worktrees', '.reach.json')))?.[sizing.surface]?.some((item) => same(item, real(sizingTarget))), 'status remembers what each worktree reaches', read(path.join(repo, '.aep', 'worktrees', '.reach.json')));
+    ok(listed?.disk?.warnings?.some((line) => /2 folders outside the checkout that worktrees build into are not declared: /.test(line) && line.includes(real(sizingTarget)) && /Declare each under outside:/.test(line)), 'status warns of folders worktrees build into that no outside: entry declares', listed?.disk?.warnings);
+    // Folders at a drive root made for this repository's efforts are named:
+    // one holding a folder named for an effort, or an owner file naming one of
+    // its worktrees. Another project's build output, the system's folders and
+    // declared ones are not.
+    const scan = tempDir('disk-scan-root');
+    write(scan, `builds/t/${staying.effort}/debug/x.bin`, 'x');
+    write(scan, 'deep/a/b/.worktree', `${path.join(repo, '.aep', 'worktrees', '40-gone').replace(/\\/g, '/')}\n`);
+    write(scan, 'theirs/t/12-their-effort/.worktree', `${path.join(out, 'other-repo', '.aep', 'worktrees', '12-their-effort')}\n`);
+    write(scan, 'tool/proj/Cargo.toml', '[package]\n');
+    write(scan, 'tool/proj/target/.rustc_info.json', '{}');
+    write(scan, 'photos/2020/a.jpg', 'jpg');
+    write(scan, 'Windows/System32/x/package.json', '{}');
+    write(scan, '$Recycle.Bin/s/node_modules/x', 'x');
+    write(scan, 'decl/repo/.git/HEAD', 'ref\n');
+    declareOutside(repo, [{ path: path.join(scan, 'decl'), owner: 'tools/decl.mjs', cleanup: 'node tools/decl.mjs' }, { path: real(out), owner: 'tools/target.mjs', cleanup: 'node tools/target.mjs' }]);
+    const scanned = run(repo, { AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999', AEP_SCAN_ROOT: scan })(repo, 'status', '--json').out?.boards?.[0];
+    const made = (scanned?.disk?.undeclared?.made ?? []).map((item) => path.basename(item.path)).sort();
+    eq(made, ['builds', 'deep'], 'status names folders at a drive root holding a folder named for an effort or an owner file naming a worktree, and no other project\'s', scanned?.disk?.undeclared);
+    ok(scanned?.disk?.warnings?.some((line) => /at the drive root hold build output of this repository's efforts, and no outside: entry declares them: declare each/.test(line)), 'with a warning that says to declare or remove them', scanned?.disk?.warnings);
+    ok((scanned?.disk?.undeclared?.reach ?? []).length === 0 && !scanned?.disk?.warnings?.some((line) => /build into/.test(line)), 'and once outside: declares what the worktrees reach, that warning goes', scanned?.disk);
+    const { boardFor } = await load(path.join(repo, '.aep', 'scripts', 'aep.mjs'));
+    const before = process.env.AEP_DISK_WARN;
+    process.env.AEP_DISK_WARN = '999999';
+    const quick = boardFor(repo);
+    if (before === undefined) delete process.env.AEP_DISK_WARN;
+    else process.env.AEP_DISK_WARN = before;
+    ok(quick.disk.warnings.some((line) => /below disk-warn/.test(line) && /aep status names what uses it/.test(line)), 'the session board, which does not size, points to aep status', quick.disk.warnings);
+
+    // The worktree goes by other means; its link first, so nothing follows it.
+    fs.rmSync(path.join(sizing.surface, 'target'), { recursive: false, force: true });
+    git(repo, 'worktree', 'remove', '--force', sizing.surface);
+    const owned = path.join(out, '77-old-effort');
+    write(owned, '.worktree', `${path.join(repo, '.aep', 'worktrees', '77-old-effort')}\n`);
+    write(owned, 'debug/x.bin', 'x');
+    // An effort of this repository that merged long ago: its spec is on main.
+    write(repo, '.aep/efforts/78-unmarked/spec.md', '---\nstatus: implemented\n---\n\n# Outcome\n\nDone.\n');
+    commitAll(repo, 'chore: a merged effort');
+    const likely = path.join(out, '78-unmarked');
+    write(likely, 'debug/y.bin', 'y');
+    // Named like an effort, but none of this repository's.
+    const taxes = path.join(out, '2024-taxes');
+    write(taxes, 'return.pdf', 'pdf');
+    // A removal record naming no worktree of this repository is never acted on.
+    const forged = tempDir('disk-forged');
+    write(forged, 'precious.txt', 'keep\n');
+    write(repo, '.aep/worktrees/.removing.json', `${JSON.stringify([{ path: forged, branch: null, head: null, reach: [forged] }])}\n`);
+    const foreign = path.join(out, '79-foreign');
+    write(foreign, '.worktree', `${path.join(out, 'elsewhere', '79-foreign')}\n`);
+    const unrelated = path.join(out, 'notes');
+    write(unrelated, 'a.txt', 'a');
+    listed = aep(repo, 'status', '--json').out;
+    const swept = listed?.boards?.[0];
+    ok(!fs.existsSync(sizingTarget), 'status deletes what a worktree removed by other means left, from what it remembered', swept?.swept);
+    ok(!fs.existsSync(owned) && listed?.build_output?.some((line) => line.includes(owned) || line.includes(real(out))), 'and a folder beside a known one whose owner file names a gone worktree of this repository', listed?.build_output);
+    ok(fs.existsSync(likely) && swept?.disk?.leftovers?.some((item) => same(item.path, real(likely)) && item.clear && /aep status --clear/.test(item.reason)), 'a folder only named for a gone worktree is reported, not deleted', swept?.disk?.leftovers);
+    ok(swept?.disk?.warnings?.some((line) => /left by closed efforts' builds: aep status --clear/.test(line)), 'with a warning that says what clears it', swept?.disk?.warnings);
+    ok(fs.existsSync(foreign) && fs.existsSync(unrelated) && fs.existsSync(stayingTarget), 'another repository\'s, an unrelated folder and a live worktree\'s target are left alone', listFiles(out));
+    ok(fs.existsSync(taxes) && !swept?.disk?.leftovers?.some((item) => same(item.path, taxes)), 'a folder named like an effort, but none of this repository\'s, is never offered', swept?.disk?.leftovers);
+    ok(fs.existsSync(path.join(forged, 'precious.txt')), 'a removal record naming no worktree of this repository deletes nothing', listFiles(forged));
+    aep(repo, 'status', '--clear', '--json');
+    ok(!fs.existsSync(likely) && fs.existsSync(foreign) && fs.existsSync(unrelated) && fs.existsSync(taxes) && fs.existsSync(path.join(stayingTarget, 'debug', 'lib.rlib')), 'status --clear removes it, and still nothing else', listFiles(out));
+  }
+
+  // Cargo never deletes what it superseded: a trim takes every copy of a name
+  // in deps but the newest, and incremental caches, last written past the
+  // cut-off, and leaves a profile a build wrote to in the last ten minutes.
+  {
+    const { trimCargo } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    const hour = 3600 * 1000;
+    const age = (at, hours) => {
+      const when = new Date(Date.now() - hours * hour);
+      fs.utimesSync(at, when, when);
+    };
+    const cargoTarget = (name) => {
+      const target = tempDir(name);
+      const profile = path.join(target, 'debug');
+      const files = {
+        old: ['deps/app-0123456789abcdef.exe', 10], older: ['deps/app-fedcba9876543210.exe', 12], newest: ['deps/app-1111111111111111.exe', 7],
+        lone: ['deps/libcore-aaaaaaaaaaaaaaaa.rlib', 20], fresh: ['deps/tool-2222222222222222.exe', 1], stale: ['deps/tool-3333333333333333.exe', 9],
+        plain: ['deps/build_script_build.d', 30], cacheOld: ['incremental/app-1x2y/s-old/a.o', 9], cacheNew: ['incremental/app-3z4w/s-new/b.o', 1],
+        pdbOld: ['deps/app-0123456789abcdef.pdb', 10], pdbNew: ['deps/app-1111111111111111.pdb', 7],
+        synOne: ['deps/libsyn-4444444444444444.rlib', 12], synTwo: ['deps/libsyn-5555555555555555.rlib', 8], synMeta: ['deps/libsyn-4444444444444444.rmeta', 12],
+        synMetaTwo: ['deps/libsyn-5555555555555555.rmeta', 8],
+        crateA: ['deps/integration-6666666666666666.exe', 10], crateB: ['deps/integration-7777777777777777.exe', 8],
+        bareOld: ['deps/bare-8888888888888888.exe', 10], bareNew: ['deps/bare-9999999999999999.exe', 8],
+      };
+      // Cargo's dep-info names each output's crate root first; a path's spaces are escaped.
+      const roots = { app: 'C:/my\\ work/src/main.rs C:/my\\ work/src/lib.rs', tool: '/w/src/bin/tool.rs', integration: null };
+      for (const [rel, hours] of Object.values(files)) {
+        write(profile, rel, 'b'.repeat(2048));
+        age(path.join(profile, rel), hours);
+        const match = /^deps\/(app|tool|integration)-([0-9a-f]{16})\.exe$/.exec(rel);
+        if (!match) continue;
+        const root = roots[match[1]] ?? `/w/${match[2] === '6666666666666666' ? 'a' : 'b'}/tests/integration.rs`;
+        const info = `deps/${match[1]}-${match[2]}.d`;
+        write(profile, info, `${path.join(profile, rel)}: ${root}\n`);
+        age(path.join(profile, info), hours);
+      }
+      write(profile, '.fingerprint/app-0123456789abcdef/dep-lib-app', 'f');
+      age(path.join(profile, 'incremental', 'app-1x2y', 's-old'), 9);
+      age(path.join(profile, 'incremental', 'app-1x2y'), 9);
+      age(path.join(profile, 'incremental', 'app-3z4w'), 1);
+      for (const dir of ['deps', '.fingerprint', 'incremental', '.']) age(path.join(profile, dir), 1);
+      return { target, profile, at: (key) => path.join(profile, files[key][0]) };
+    };
+    const t = cargoTarget('trim-target');
+    const counted = trimCargo(t.target, { hours: 6, dryRun: true });
+    ok(counted.files === 5 && fs.existsSync(t.at('old')), 'a dry run counts and deletes nothing', counted);
+    const trimmed = trimCargo(t.target, { hours: 6 });
+    ok(!fs.existsSync(t.at('old')) && !fs.existsSync(t.at('older')) && !fs.existsSync(t.at('stale')), 'trim deletes the older copies of a name past the cut-off', listFiles(t.profile));
+    ok(fs.existsSync(t.at('newest')) && fs.existsSync(t.at('fresh')) && fs.existsSync(t.at('lone')) && fs.existsSync(t.at('plain')), 'and keeps the newest copy of each name, however old, and files with no hash', listFiles(t.profile));
+    ok(!fs.existsSync(t.at('pdbOld')) && fs.existsSync(t.at('pdbNew')), 'an executable\'s older debug file goes with it', listFiles(t.profile));
+    ok(['synOne', 'synTwo', 'synMeta', 'synMetaTwo'].every((name) => fs.existsSync(t.at(name))), 'a library is never trimmed: two that share a name, such as two versions of a crate, are both current', listFiles(t.profile));
+    ok(fs.existsSync(t.at('crateA')) && fs.existsSync(t.at('crateB')), 'two crates\' tests that share a name but not a crate root are both kept', listFiles(t.profile));
+    ok(fs.existsSync(t.at('bareOld')) && fs.existsSync(t.at('bareNew')), 'and an executable with no dep-info is never trimmed', listFiles(t.profile));
+    ok(!fs.existsSync(path.join(t.profile, 'incremental', 'app-1x2y')) && fs.existsSync(t.at('cacheNew')), 'an incremental cache past the cut-off goes; a recent one stays', listFiles(t.profile));
+    ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.skipped.length === 0, 'and it says what it freed', trimmed);
+    const busy = cargoTarget('trim-busy');
+    fs.utimesSync(path.join(busy.profile, 'deps'), new Date(), new Date());
+    const left = trimCargo(busy.target, { hours: 6 });
+    ok(left.files === 0 && left.skipped.length === 1 && fs.existsSync(busy.at('old')), 'a profile written to in the last ten minutes is left for the build running there', left);
+    const writing = cargoTarget('trim-writing');
+    write(writing.profile, 'deps/app-9999999999999999.rcgu.o', 'o');
+    for (const dir of ['deps', '.']) age(path.join(writing.profile, dir), 1);
+    const held = trimCargo(writing.target, { hours: 6 });
+    ok(held.files === 0 && held.skipped.length === 1, 'so is one where a file in deps was written just now, whatever its folder\'s time says', held);
+    eq(trimCargo(cargoTarget('trim-off').target, { hours: 0 }).files, 0, 'trim-after: 0 trims nothing');
+
+    // Status trims each open effort's target, inside its worktree or reached from it.
+    const repo = installedRepo('disk-trim');
+    fs.appendFileSync(path.join(repo, '.gitignore'), 'target\nlinks/\n');
+    commitAll(repo, 'chore: ignore target');
+    const aep = run(repo);
+    draft(repo, 'trimming');
+    const opened = aep(repo, 'open', 'trimming').out;
+    const linked = cargoTarget('trim-linked');
+    write(linked.target, '.worktree', `${opened.surface}\n`);
+    linkDir(linked.target, path.join(opened.surface, 'target'));
+    const unowned = cargoTarget('trim-unowned');
+    linkDir(unowned.target, path.join(opened.surface, 'links', 'unowned'));
+    const listedOut = aep(repo, 'status', '--json').out;
+    ok(!fs.existsSync(linked.at('old')) && fs.existsSync(linked.at('newest')), 'status trims a live worktree\'s linked Cargo target, its own by its owner file', listFiles(linked.profile));
+    ok(fs.existsSync(unowned.at('old')), 'and never one nothing marks as the worktree\'s', listFiles(unowned.profile));
+    ok(listedOut?.boards?.[0]?.swept?.trimmed?.length === 1 && listedOut?.boards?.[0]?.swept?.trimmed?.[0]?.files === 5 && listedOut?.build_output?.some((line) => /trimmed \d+ KB of superseded Cargo output in /.test(line)), 'and reports what it freed', listedOut?.build_output);
+    ok(!(listedOut?.cleanup ?? []).length, 'a trim removes no worktree, so it runs no cleanup', listedOut?.cleanup);
+
+    // An open effort's surface a runtime made, outside .aep/worktrees/, is AEP's to trim too.
+    const runtime = tempDir('trim-runtime');
+    fs.rmdirSync(runtime);
+    git(repo, 'worktree', 'add', '-q', '-b', 't3/trim-thread', runtime, 'main');
+    draft(runtime, 'adopted-trim');
+    const adopted = aep(runtime, 'open', 'adopted-trim').out;
+    const own = cargoTarget('trim-adopted');
+    fs.renameSync(own.target, path.join(runtime, 'target'));
+    const inRuntime = (key) => path.join(runtime, 'target', path.relative(own.target, own.at(key)));
+    const again = aep(repo, 'status', '--json').out;
+    ok(adopted?.adopted === true && !fs.existsSync(inRuntime('old')) && fs.existsSync(inRuntime('newest')) && again?.boards?.[0]?.swept?.trimmed?.some((item) => path.resolve(item.tree).toLowerCase() === path.resolve(runtime).toLowerCase()), 'status trims an adopted effort surface\'s own target too', { adopted, trimmed: again?.boards?.[0]?.swept?.trimmed });
+  }
+
   // An upgrade sweeps a repository that ran without any of this.
   {
     const repo = installedRepo('disk-upgrade');
@@ -1662,6 +2050,24 @@ section('disk', async () => {
     const result = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update'], { cwd: repo });
     ok(result.code === 0 && /swept: removed 1 worktree/.test(result.stdout) && !fs.existsSync(stale.surface), 'install --update sweeps the worktrees finished efforts left', result.stdout.slice(-600));
     ok(/core\.longpaths/.test(result.stdout) && git(repo, 'config', '--local', '--get', 'core.longpaths') === 'true', 'and on Windows sets core.longpaths, saying so', result.stdout.slice(-600));
+  }
+
+  // aep check fails an outside: entry without a path, an owner or a cleanup.
+  {
+    const repo = installedRepo('disk-outside-check');
+    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const clean = read(vc);
+    const withOutside = (lines) => fs.writeFileSync(vc, clean.replace(/\n---\n/, `\n${lines}---\n`), 'utf8');
+    withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
+    let r = run(repo)(repo, 'check');
+    ok(r.code === 0 && !/outside:/.test(r.out), 'a full outside: entry passes the check', r.out);
+    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\ntrim-after: soon\n`);
+    r = run(repo)(repo, 'check');
+    ok(r.code === 1 && /outside: entry 1 has the relative path build\/targets/.test(r.out), 'a relative path fails it', r.out);
+    ok(/outside: entry 2 has no cleanup/.test(r.out) && /outside: entry 3 is not a map/.test(r.out), 'so does an entry without its cleanup, and one written on one line', r.out);
+    ok(/trim-after is soon/.test(r.out), 'and a trim-after that is not a number of hours', r.out);
+    ok(/outside: entry 4 names C:\/: a drive root/.test(r.out), 'and a drive root, which is never one build\'s folder', r.out);
+    ok(/outside: entry 5 names \/\/server\/share: a network share's root/.test(r.out) && /outside: entry 6 names .*: it is or holds the home folder/.test(r.out), 'and a network share\'s root, or a folder holding the home folder', r.out);
   }
 
   // aep check fails on an instruction to map a drive letter.
@@ -2753,6 +3159,26 @@ section('guard', async () => {
   git(repo, 'switch', '-q', '-c', 'feature-y');
   eq(live('git push -u origin feature-y'), null, 'live: a feature branch push does not ask');
   eq(decide('Write', { file_path: path.join(repo, 'x.txt') }, { cwd: repo, aepHome, tmp: [] }).decision, null, 'live: a write inside the repository');
+  // A folder the rule declares under outside:, as merged on the base's remote
+  // copy, is the project's to write; the working copy, which an agent can
+  // edit, declares nothing, and neither does a folder too wide to be a build's.
+  {
+    const declaredRepo = makeRepo('guard-outside');
+    const declared = path.join(home, 'aep-verify-declared');
+    const rule = (paths) => `---\nuse-when: "committing or branching in this repository"\nbase: main\noutside:\n${paths.map((dir) => `  - path: ${dir.replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n`).join('')}---\n`;
+    write(declaredRepo, '.aep/rules/version-control.md', rule([declared, path.parse(home).root, path.dirname(home)]));
+    git(declaredRepo, 'add', '-A');
+    git(declaredRepo, 'commit', '-q', '-m', 'outside: declared');
+    git(declaredRepo, 'branch', '-M', 'main');
+    git(declaredRepo, 'remote', 'add', 'origin', path.join(TMP, 'guard-outside-origin.git'));
+    git(declaredRepo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const writeAt = (target) => decide('Write', { file_path: target }, { cwd: declaredRepo, aepHome, tmp: [] }).decision;
+    eq(writeAt(path.join(declared, 't', '7-x', 'a.bin')), null, 'live: a write into a folder outside: declares on the base is allowed');
+    eq(writeAt(path.join(home, 'aep-verify-declared-not', 'a.bin')), 'ask', 'live: a sibling that only shares its prefix is still asked');
+    eq(writeAt(path.join(home, '.bashrc')), 'ask', 'live: a declared root or a folder holding the home folder widens nothing');
+    write(declaredRepo, '.aep/rules/version-control.md', rule([declared, path.join(home, 'aep-verify-sneaked')]));
+    eq(writeAt(path.join(home, 'aep-verify-sneaked', 'a.bin')), 'ask', 'live: an entry only in the working copy declares nothing');
+  }
 
   // With no base: field, the base is the repository's default branch, as aep.mjs finds it.
   const trunk = tempDir('guard-trunk');

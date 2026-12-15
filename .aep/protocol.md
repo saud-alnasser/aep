@@ -1,5 +1,5 @@
 ---
-version: 5.4.3
+version: 5.5.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -25,11 +25,13 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    publishing, force-pushing, and widening what the product does are the
    human's. The exception is what the human granted for an effort or a vision:
    a merge (`merge: auto`) once the required checks pass, or past them
-   (`bypass: allowed`), and the other acts they named in `allow:`. *Why: these are the acts that cannot be taken back, or that change
-   what was asked for.*
+   (`bypass: allowed`), and the other acts they named in `allow:`. *Why: these acts cannot be taken back, or
+   change what was asked for.*
 3. **Write only inside the project**: the checkout and its `.aep/worktrees/`,
-   a worktree the runtime gave this effort and you stand in, the AEP home (`$AEP_HOME`, default `~/.aep/`), where the project's own tools
-   write, and the OS temp dir through its API. Read anywhere. Another
+   a worktree the runtime gave this effort and you stand in, the AEP home
+   (`$AEP_HOME`, default `~/.aep/`), the OS temp dir through its API, and the
+   folders `rules/version-control.md` declares under `outside:`. Make no
+   folder outside these, a drive root included. Read anywhere; another
    repository is read, never written. *Why: the human can see and undo
    everything you did.*
 4. **One effort is one branch, one worktree, one thread, one pull request.**
@@ -131,6 +133,6 @@ an edit to AEP's files.
 Durable knowledge lives in files, never in a runtime's own memory: what you
 had to look up, write down once with `[[skills/learn]]`. The project's own
 instructions (its `AGENTS.md`, `rules/`) outrank the human's profile and any
-global instructions file; the profile fills what they leave open. The cap runs
-the other way: only the profile raises it. `[[skills/learn/home]]` says what
+global instructions file, except that only the profile raises the cap; the
+profile fills what they leave open. `[[skills/learn/home]]` says what
 `~/.aep/` holds.

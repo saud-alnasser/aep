@@ -291,6 +291,26 @@ function listIn(text, field) {
 }
 
 /**
+ * The folders outside the checkout the project declares it writes: the
+ * absolute `path:` of each entry of the `outside:` list, as the
+ * version-control rule writes it (`- path: X` with `owner:` and `cleanup:`
+ * beside it). A relative path declares nothing.
+ */
+function outsideIn(text) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const line = block && /^outside:[ \t]*(?:#.*)?$/m.exec(block[1]);
+  if (!line) return [];
+  const paths = [];
+  for (const next of block[1].slice(line.index + line[0].length).split(/\r?\n/).slice(1)) {
+    if (next.trim() === '' || /^[ \t]*#/.test(next)) continue;
+    if (!/^[ \t]/.test(next)) break;
+    const item = /^[ \t]*(?:-[ \t]+)?path:[ \t]*(["']?)(.+?)\1[ \t]*(?:[ \t]#.*)?$/.exec(next);
+    if (item && /^(?:[A-Za-z]:[\\/]|[\\/])/.test(item[2])) paths.push(item[2]);
+  }
+  return paths;
+}
+
+/**
  * The effort checked out in `where`: its spec as committed at HEAD, at
  * `.aep/efforts/<branch>/spec.md`, else the effort specs the branch adds
  * against the primary remote's copy of the base. Returns `{ vision, allow }`:
@@ -372,6 +392,24 @@ export function resolveContext(context = {}) {
   if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
+  // The folders outside the checkout the rule declares, as merged: read from
+  // the primary remote's copy of the base, never the working copy an agent can
+  // edit. A folder too wide to be one build's (a root, one holding the home
+  // folder, the AEP home or a checkout) declares nothing. Read only when a
+  // write nothing else allows asks for it: it costs a git call.
+  if (out.outside === undefined) {
+    // A function, so copies of the context share one read, made at most once.
+    let declared;
+    out.outside = () => {
+      if (declared) return declared;
+      const remote = out.base && primaryRemote(out.mainRoot, out.base);
+      const text = remote ? git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/rules/version-control.md`]) : null;
+      const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
+      declared = outsideIn(text ?? '').map((dir) => path.resolve(dir))
+        .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
+      return declared;
+    };
+  }
   if (out.branch === undefined) {
     out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   }
@@ -1409,7 +1447,11 @@ function checkWrite(target, context) {
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
   const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
-  return allowed.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
+  if (allowed.some((root) => inside(absolute, root))) return null;
+  // A folder the version-control rule declares under outside: is the project's to write.
+  const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
+  const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
+  return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
 }
 
 // --- decision -------------------------------------------------------------------
