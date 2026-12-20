@@ -1690,35 +1690,45 @@ export const CARRIED = [
 ];
 
 /**
- * The parts of a global instructions file AEP now carries: each `##` section,
- * and each paragraph or list item before the first, that matches a carried rule, with its line
- * range. A part matching nothing is the human's and is never named.
+ * The paragraphs and list items of a global instructions file that repeat what
+ * AEP now carries, each with its line range and the heading it stands under.
+ * `whole` is true where every sentence of it does, so it can go; otherwise the
+ * rest of it is the human's, and only they can take the two apart. In a code
+ * fence each line counts by itself. Nothing else is ever named.
  */
 export function carriedLines(text) {
   const lines = String(text ?? '').split(/\r?\n/);
   const parts = [];
-  let start = null;
+  let heading = null;
+  let fence = null;
+  let open = null;
   lines.forEach((line, index) => {
-    if (/^##\s/.test(line)) {
-      if (start !== null) parts.push({ from: start, to: index - 1 });
-      start = index;
-    } else if (start === null && line.trim()) {
-      // A wrapped line belongs to the paragraph or item above it.
-      const last = parts.at(-1);
-      if (last && last.to === index - 1 && !/^\s*(?:[-*+]|\d+\.|#)\s/.test(line)) last.to = index;
-      else parts.push({ from: index, to: index });
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && (!fence || (mark[0] === fence[0] && mark.length >= fence.length))) {
+      fence = fence ? null : mark;
+      open = null;
+    } else if (fence) {
+      if (line.trim()) parts.push({ from: index, to: index, heading, fenced: true });
+    } else if (/^#{1,6}\s/.test(line)) {
+      heading = line.replace(/^#+\s+/, '').trim();
+      open = null;
+    } else if (!line.trim()) {
+      open = null;
+    } else if (open && !/^\s*(?:[-*+]|\d+[.)])\s/.test(line)) {
+      open.to = index;
+    } else {
+      open = { from: index, to: index, heading };
+      parts.push(open);
     }
   });
-  if (start !== null) parts.push({ from: start, to: lines.length - 1 });
-  const found = [];
-  for (const part of parts) {
-    let to = part.to;
-    while (to > part.from && !lines[to].trim()) to -= 1;
-    const body = lines.slice(part.from, to + 1).join('\n');
-    const now = [...new Set(CARRIED.filter((rule) => rule.pattern.test(body)).map((rule) => rule.now))];
-    if (now.length) found.push({ lines: part.from === to ? `${part.from + 1}` : `${part.from + 1}-${to + 1}`, heading: /^##\s+(.*)/.exec(lines[part.from])?.[1] ?? null, now });
-  }
-  return found;
+  return parts.flatMap((part) => {
+    const body = lines.slice(part.from, part.to + 1).join(' ').replace(/\s+/g, ' ').trim();
+    const sentences = part.fenced ? [body] : body.split(/(?<=[.!?])\s+(?=[^\sa-z])/);
+    const said = sentences.map((sentence) => CARRIED.filter((rule) => rule.pattern.test(sentence)).map((rule) => rule.now));
+    const now = [...new Set(said.flat())];
+    if (!now.length) return [];
+    return [{ from: part.from, to: part.to, lines: part.from === part.to ? `${part.from + 1}` : `${part.from + 1}-${part.to + 1}`, heading: part.heading, whole: said.every((found) => found.length > 0), now }];
+  });
 }
 
 /** Each global instructions file under `home` that holds lines AEP carries. */
@@ -2175,6 +2185,8 @@ export function aepFoldLast(body) {
  */
 const LOCAL_DATA = [
   /(^|[\s(`'"=])file:\/\/[^\s`'"),;]*/gi,
+  // A person's own folder may have a space in its name: `Users\Jane Doe\`.
+  /(^|[\s(`'"=:])(?:[A-Za-z]:|\/[a-z](?=\/))?[\\/](?:Users|home)[\\/][^\s\\/`'"),;]+(?: [^\s\\/`'"),;]+){1,2}[\\/][^\s`'"),;]*/gi,
   /(^|[\s(`'"=:])[A-Za-z]:[\\/][^\s`'"),;]*/g,
   /(^|[\s(`'"=:])\\\\[^\s`'"),;]+/g,
   /(^|[\s(`'"=:])~[\w.-]*[\\/][^\s`'"),;]*/g,

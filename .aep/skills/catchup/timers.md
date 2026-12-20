@@ -26,7 +26,7 @@ No timer on this machine runs while it sleeps.
 In T3 Code, find this thread's with `list_scheduled_tasks` first, and change
 that one. Arm it with that `title`, the message as `prompt`,
 `schedule: { type: "interval", everyMs: <ms> }` and `bindToCurrentThread: true`. `enabled: false` pauses it, `{ type: "once", runAt }`
-is one wake-up at a reset, and `delete_scheduled_task` ends it. A beat that falls in a
+is one wake-up at a reset, in place of the interval until a beat says to set it again, and `delete_scheduled_task` ends it. A beat that falls in a
 running turn waits for it. In Claude Code, the same with the session's list of
 scheduled tasks.
 
@@ -38,7 +38,7 @@ Each tool carries its own threads on when the limit resets. The heartbeat
 | Tool | It carries on |
 | --- | --- |
 | T3 Code | "Resume after usage limits" in its settings, off until the human turns it on: ask once. It gives up on a reset more than a day old |
-| Claude Code, open | by itself (`autoContinueAtUsageLimit`, on by default), where the reset is within 24 hours and the session stays open; after a long sleep it needs Enter |
+| Claude Code, open | by itself (`autoContinueAtUsageLimit`, on by default), where the reset is within 24 hours and the session stays open; after a long sleep it needs Enter. It stops after three resets in a row, and a Remote Control or background session never starts it |
 | Claude Code, `claude -p` | `CLAUDE_CODE_RETRY_WATCHDOG=1` in its environment; a spend limit still ends the run |
 | Codex alone | not by itself: `codex queue --thread <id> --message "carry on" --resume`, once the `resets_at` in the session's newest `rate_limits` under `~/.codex/sessions/` has passed |
 

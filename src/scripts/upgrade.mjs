@@ -20,11 +20,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
   aepHome, carriedLines, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
+import { linkTarget } from './disk.mjs';
 import { movable, moveHome } from './settings.mjs';
 
 /** The folders under `.aep/` whose pages are the repository's own and still in use. */
@@ -125,11 +127,14 @@ function checksByPage(root) {
   return found;
 }
 
-/** Whether Claude Code loads `AGENTS.md` here: an entry file imports it, or there is none to hide it. */
+/**
+ * Whether Claude Code loads `AGENTS.md` here: an entry file imports it, or
+ * there is none to hide it. An entry that is a link is left to whoever made it.
+ */
 function imports(repo) {
   if (!fs.existsSync(path.join(repo, CANONICAL_ENTRYPOINT))) return true;
-  const texts = ['CLAUDE.md', '.claude/CLAUDE.md'].map((rel) => read(path.join(repo, ...rel.split('/')))).filter((text) => text !== null);
-  return texts.length === 0 || texts.some((text) => /(?:^|\s)@\S*AGENTS\.md\b/m.test(outsideFences(text)) || text.trim() === CANONICAL_ENTRYPOINT);
+  const entries = ['CLAUDE.md', '.claude/CLAUDE.md'].filter((rel) => read(path.join(repo, ...rel.split('/'))) !== null);
+  return !entries.length || entries.some((rel) => linkTarget(repo, rel) !== null || /(?:^|\s)@\S*AGENTS\.md\b/m.test(outsideFences(read(path.join(repo, ...rel.split('/'))))));
 }
 
 /** A page's own text of a file, without comments, blank lines and the values a repository fills in. */
@@ -221,7 +226,7 @@ function ended(text, block) {
   return `${text.replace(/\s*$/, '')}${text.trim() ? '\n\n' : ''}${block}`;
 }
 
-/** A text file as `{ text, eol }`, LF inside, or null where writing it back could lose a byte. */
+/** A text file as `{ text, eol }`, LF inside; null where there is none, and `{ skip }` where writing it back could lose a byte. */
 function plain(file) {
   let bytes;
   try {
@@ -230,11 +235,58 @@ function plain(file) {
     return null;
   }
   const text = bytes.toString('utf8');
-  if (bytes.includes(0) || !Buffer.from(text, 'utf8').equals(bytes)) return null;
+  if (bytes.includes(0) || !Buffer.from(text, 'utf8').equals(bytes)) return { skip: 'it is not UTF-8 text' };
   const eol = /\r\n/.test(text) ? '\r\n' : '\n';
   // Mixed line endings would come back as one kind.
-  if (eol === '\r\n' && /(?<!\r)\n/.test(text)) return null;
+  if (eol === '\r\n' && /(?<!\r)\n/.test(text)) return { skip: 'it mixes two kinds of line endings' };
   return { text: text.replace(/\r\n/g, '\n'), eol };
+}
+
+/** `text` without the parts given as 0-based line ranges, a heading or fence they leave empty, and the blank line each leaves double. Every other line stays. */
+function without(text, parts) {
+  const lines = text.split('\n');
+  const gone = new Set(parts.flatMap(({ from, to }) => Array.from({ length: to - from + 1 }, (_, at) => from + at)));
+  const blank = (at) => !lines[at].trim();
+  // What only held what went: a fence first, then the headings above, deepest first.
+  let fence = null;
+  const fences = [];
+  const heads = [];
+  lines.forEach((line, at) => {
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && !fence) fence = { mark, at };
+    else if (mark && mark[0] === fence.mark[0] && mark.length >= fence.mark.length) {
+      fences.push([fence.at, at]);
+      fence = null;
+    } else if (!fence && /^#{2,6}\s/.test(line)) heads.push({ at, level: /^#+/.exec(line)[0].length });
+  });
+  const took = (from, to) => {
+    let some = false;
+    for (let at = from; at < to; at += 1) {
+      if (gone.has(at)) some = true;
+      else if (!blank(at)) return false;
+    }
+    return some;
+  };
+  for (const [from, to] of fences) if (took(from + 1, to)) gone.add(from).add(to);
+  const every = lines.flatMap((line, at) => (/^#{1,6}\s/.test(line) && !fences.some(([from, to]) => at > from && at < to) ? [{ at, level: /^#+/.exec(line)[0].length }] : []));
+  for (const head of heads.reverse()) {
+    const end = every.find((item) => item.at > head.at && item.level <= head.level)?.at ?? lines.length;
+    if (took(head.at + 1, end)) gone.add(head.at);
+  }
+  // A cut closes up: the blank lines inside it go, and one of the two around it.
+  const out = [];
+  for (let at = 0; at < lines.length; at += 1) {
+    if (!gone.has(at)) {
+      out.push(lines[at]);
+      continue;
+    }
+    let end = at;
+    for (let next = at + 1; next < lines.length && (gone.has(next) || blank(next)); next += 1) if (gone.has(next)) end = next;
+    at = end;
+    if ((!out.length || !out.at(-1).trim()) && at + 1 < lines.length && blank(at + 1)) at += 1;
+  }
+  if (gone.has(lines.length - 1) || !out.at(-1)?.trim()) while (out.length && !out.at(-1).trim()) out.pop();
+  return out.length ? `${out.join('\n')}\n` : '';
 }
 
 /** The project's `AGENTS.md`: why it is out of date, and the text it would become. */
@@ -253,19 +305,18 @@ function entryPlan(text) {
 /** A global instructions file: what AEP carries goes, old names change, and where no hook speaks for AEP a pointer is added. */
 function globalPlan(text, { moved, home, hook }) {
   const why = [];
-  const carried = carriedLines(text);
+  const carried = carriedLines(text).filter((part) => part.whole);
   let next = text;
   if (carried.length) {
-    why.push(`repeats what AEP carries (${carried.flatMap((part) => part.now).map((now) => now.split(':')[0]).join('; ')})`);
-    const gone = new Set(carried.flatMap((part) => {
-      const [from, to = from] = part.lines.split('-').map(Number);
-      return Array.from({ length: to - from + 1 }, (_, at) => from + at);
-    }));
-    next = `${text.split('\n').filter((_, at) => !gone.has(at + 1)).join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`;
+    why.push(`repeats what AEP carries (${[...new Set(carried.flatMap((part) => part.now).map((now) => now.split(':')[0]))].join('; ')})`);
+    next = without(text, carried);
   }
-  if (moved && /\bprofile\.md\b/.test(next)) {
-    why.push('says profile.md, which is now settings.md');
-    next = next.replace(/(~\/\.aep\/|`)profile\.md\b/g, '$1settings.md');
+  if (moved) {
+    // The bare name is AEP's only where the line speaks of preferences.
+    const named = next.replace(/~\/\.aep\/profile\.md\b/g, '~/.aep/settings.md')
+      .replace(/^.*`profile\.md`.*$/gm, (line) => (/preference|~\/\.aep\//i.test(line) ? line.replace(/`profile\.md`/g, '`settings.md`') : line));
+    if (named !== next) why.push('says profile.md, which is now settings.md');
+    next = named;
   }
   if (home && !hook && !/~\/\.aep\//.test(next)) {
     why.push('does not say where your preferences are, and this runtime has no AEP hook to say it');
@@ -293,36 +344,88 @@ export function diffOf(before, after) {
   return lines.flatMap((line, at) => (near(at) ? [line] : at > 0 && near(at - 1) && lines.slice(at).some((later) => later[0] !== ' ') ? ['...'] : []));
 }
 
-/** Every file of a person's this release has a new text for: `{ file, name, where, why, text, next, eol }`. */
+/**
+ * Every file of a person's this release has a new text for, `{ where, name,
+ * file, why, text, next, eol, id }`, with the ones left out as `skipped` and the
+ * parts only the human can take apart as `mixed`. `id` stands for this one
+ * change, so that what is written is what was shown.
+ */
 function rewrites(repo) {
   const out = [];
-  const add = (where, name, file, planOf) => {
+  const skipped = [];
+  const mixed = [];
+  const add = (where, name, file, planOf, beside = '') => {
     const found = plain(file);
     if (!found) return;
+    if (found.skip) {
+      skipped.push(`${name}: ${found.skip}, so it is not edited here`);
+      return;
+    }
     const { why, next } = planOf(found.text);
-    if (why.length && next !== found.text) out.push({ where, name, file, why, ...found, next });
+    if (why.length && next !== found.text) out.push({ where, name, beside, file, why, ...found, next, id: createHash('sha256').update(`${found.text}\0${next}`).digest('hex').slice(0, 7) });
   };
-  add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), entryPlan);
+  // A link to another file is that file's, and git keeps the link's text as its target.
+  if (linkTarget(repo, CANONICAL_ENTRYPOINT) === null) add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), entryPlan);
   const home = [SETTINGS_FILE, OLD_HOME_SETTINGS].find((name) => fs.existsSync(path.join(aepHome(), name)));
-  const moved = home === SETTINGS_FILE;
-  for (const { runtime, file } of GLOBAL_INSTRUCTIONS) add('machine', `~/${file.join('/')}`, path.join(os.homedir(), ...file), (text) => globalPlan(text, { moved, home, hook: runtime === 'Claude Code' }));
-  return out;
+  // Two runtimes may read one file through a link: it is one change, and it serves both.
+  const files = new Map();
+  for (const { runtime, file } of GLOBAL_INSTRUCTIONS) {
+    const at = path.join(os.homedir(), ...file);
+    let real;
+    try {
+      real = fs.realpathSync(at);
+    } catch {
+      continue;
+    }
+    files.set(real, [...(files.get(real) ?? []), { runtime, at, name: `~/${file.join('/')}` }]);
+  }
+  for (const [real, readers] of files) {
+    const own = readers.find((item) => !fs.lstatSync(item.at).isSymbolicLink()) ?? readers[0];
+    const others = readers.filter((item) => item !== own).map((item) => item.name);
+    const beside = [...(fs.lstatSync(own.at).isSymbolicLink() ? [`a link to ${real}`] : []), ...(others.length ? [`which ${others.join(' and ')} link${others.length > 1 ? '' : 's'} to`] : [])].join(', ');
+    add('machine', own.name, real, (text) => {
+      const parts = carriedLines(text).filter((part) => !part.whole);
+      if (parts.length) mixed.push(`${own.name}, line${parts.length > 1 || parts[0].from !== parts[0].to ? 's' : ''} ${parts.map((part) => part.lines).join(', ')}: what AEP carries (${[...new Set(parts.flatMap((part) => part.now).map((now) => now.split(':')[0]))].join('; ')}) beside words of your own`);
+      return globalPlan(text, { moved: home === SETTINGS_FILE, home, hook: readers.every((item) => item.runtime === 'Claude Code') });
+    }, beside);
+  }
+  return { out, skipped, mixed };
 }
 
-/** `aep upgrade --apply <file>,...`: writes the new text of the files named, each as the list showed it. */
+/** `aep upgrade --apply "<file>@<id>,..."`: writes the new text of the files named, where it is still the change the list showed. */
 export function rewrite(root, names) {
-  const all = rewrites(path.dirname(root));
-  const wanted = String(names === true ? '' : names ?? '').split(',').map((name) => name.trim()).filter(Boolean);
-  const known = all.map((item) => item.name);
-  const unknown = wanted.filter((name) => !known.includes(name));
-  if (!wanted.length || unknown.length) {
-    const stop = `nothing was written: ${unknown.length ? `${unknown.join(', ')} ${unknown.length > 1 ? 'have' : 'has'} no new text` : '--apply names the files the human accepted'}. ${known.length ? `Those with one: ${known.join(', ')}` : 'No file has one'}`;
-    return { stop, text: `${stop}\n`, summary: stop };
+  const all = rewrites(path.dirname(root)).out;
+  const said = (item) => `${item.name}@${item.id}`;
+  const stop = (reason) => {
+    const text = `nothing was written: ${reason}`;
+    return { stop: text, text: `${text}\n`, summary: text };
+  };
+  const wanted = String(names === true ? '' : names ?? '').split(',').map((name) => name.trim()).filter(Boolean).map((name) => {
+    const [, file, id] = /^(.*?)(?:@([0-9a-f]{7}))?$/.exec(name);
+    // A shell may have put the home folder in place of `~`.
+    const item = all.find((one) => one.name === file || (path.isAbsolute(file) && path.relative(path.resolve(file), path.join(os.homedir(), one.name.replace(/^~\//, ''))) === '' && one.name.startsWith('~/')));
+    return { name, file, id, item };
+  });
+  const have = all.length ? `Those with a change: ${all.map((item) => `"${said(item)}"`).join(', ')}` : 'No file has one';
+  if (!wanted.length) return stop(`--apply names the files the human accepted. ${have}`);
+  const unknown = wanted.filter((one) => !one.item);
+  if (unknown.length) return stop(`${unknown.map((one) => one.file).join(', ')} ${unknown.length > 1 ? 'have' : 'has'} no change to write. ${have}`);
+  const moved = wanted.filter((one) => one.id !== one.item.id);
+  if (moved.length) return stop(`the change to ${moved.map((one) => one.item.name).join(', ')} is not the one named, or no change is named. Run aep upgrade again, show the human that diff, and use the name it prints`);
+  const written = [];
+  const lines = [];
+  for (const { item } of wanted) {
+    try {
+      fs.writeFileSync(item.file, item.next.replace(/\n/g, item.eol), 'utf8');
+    } catch (error) {
+      const text = `${item.name} could not be written (${error.code ?? error.message})${written.length ? `; written before it: ${written.join(', ')}` : ', and nothing else was'}`;
+      return { stop: text, text: `${lines.join('\n')}${text}\n`, summary: text };
+    }
+    written.push(item.name);
+    lines.push(`${item.name}:`, ...diffOf(item.text, item.next).map((line) => `  ${line}`), '');
   }
-  const chosen = all.filter((item) => wanted.includes(item.name));
-  for (const item of chosen) fs.writeFileSync(item.file, item.next.replace(/\n/g, item.eol), 'utf8');
-  const summary = `wrote ${chosen.map((item) => item.name).join(', ')}`;
-  return { written: chosen.map((item) => item.name), text: `${chosen.flatMap((item) => [`${item.name}:`, ...diffOf(item.text, item.next).map((line) => `  ${line}`), '']).join('\n')}\n${summary}\n`, summary };
+  const summary = `wrote ${written.join(', ')}`;
+  return { written, text: `${lines.join('\n')}\n${summary}\n`, summary };
 }
 
 // --- the list -----------------------------------------------------------------------
@@ -346,8 +449,10 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
     const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
     add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
   }
-  const texts = rewrites(repo);
-  const offer = (item) => add(item.where, `${item.name} ${item.why.join(', and ')}`, `aep upgrade --apply ${item.name}`, { file: item.name, diff: diffOf(item.text, item.next) });
+  const { out: texts, skipped, mixed } = rewrites(repo);
+  unseen.push(...skipped);
+  look.push(...mixed);
+  const offer = (item) => add(item.where, `${item.name}${item.beside ? ` (${item.beside})` : ''} ${item.why.join(', and ')}`, `aep upgrade --apply "${item.name}@${item.id}"`, { file: item.name, diff: diffOf(item.text, item.next) });
   texts.filter((item) => item.where === 'repository').forEach(offer);
   if (/^_(?:Replace this line with|Name the command that checks)/m.test(read(path.join(repo, CANONICAL_ENTRYPOINT)) ?? '')) add('repository', 'AGENTS.md still has the blanks AEP left in it', 'say what this repository is and the command that checks a change', { file: CANONICAL_ENTRYPOINT });
   const old = movable(root);

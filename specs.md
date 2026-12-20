@@ -775,13 +775,13 @@ The vision file or the spec wins, then `.aep/settings.local.md`,
 `.aep/settings.md` and `~/.aep/settings.md`, choice by choice. Arming it changes
 the thread's timer where one stands, never adds a second, and runs the first
 beat at once. "Nothing changed" compares facts (stages, checks, measures, states,
-what landed, what waits), never the agent's words. The record of the last report
+what landed, which questions wait), never the agent's words. The record of the last report
 and the last beat is kept apart, in the main checkout's `.aep/scratch/catchup/`,
 so `aep status` and the session hook can say a beat is overdue, and a run
 within five minutes of another gives the same report. A beat ends with what its
 thread does next: whom to wake, what to launch, and whether the timer stays,
-pauses (nothing runs, or all waits on the human), waits once for a reset, or
-ends (all has landed).
+pauses (nothing runs, or all waits on the human), waits once for a reset, is
+set again after either, or ends (all has landed).
 
 **The timer's message** is general and comes from `heartbeat.template`:
 `aep catchup <name> --timer` fills in the vision's or effort's name and prints
@@ -796,7 +796,8 @@ nothing.
 **Usage limits.** Each runtime carries its own threads on after a reset; the
 heartbeat is behind that. A vision wakes only efforts it launched, an effort
 only itself, and only a thread that failed, ended before its work did, or whose
-limit reset more than ten minutes ago; never one the human stopped, and never on
+limit reset more than ten minutes ago; where who stopped it or when its limit
+resets is not known, it only offers; never one the human stopped, and never on
 another provider. The catch-up skill's `timers` page says what each runtime
 does by itself and how its timer is armed. Adapted in part from pstack's `ketchup`.
 
@@ -871,7 +872,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
-| `upgrade [--from <aep>] [--apply <file>,...] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
+| `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
 | `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
@@ -1329,7 +1330,7 @@ touches the repository's, `CLAUDE.md` below excepted, then runs the installed `a
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
-An upgrade names each part of a runtime's global instructions file
+An upgrade names each paragraph and list item of a runtime's global instructions file
 (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that repeats what AEP
 now carries (the layout offers, the memory rule, the sub-agent model, the
 precedence line, shipping AEP), with its lines and where it lives now, for the
@@ -1441,11 +1442,17 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are
-replaced, what is missing is added at the end, and every other line stays.
-`aep upgrade --apply <file>,...` writes exactly that for the files named, keeps
-their line endings, and refuses a bare `--apply` or a file with no new text.
+replaced, what is missing is added at the end, and every other line stays. From a
+global file go the paragraphs, list items and fenced lines whose every sentence
+AEP now carries, with a heading or fence they leave empty; one that also holds
+the person's words is only named. The list prints each change's name,
+`<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
+change, keeps the line endings, and refuses a bare `--apply`, a file with no
+change, and an id that is no longer the change's, since the human saw another.
+A link in the repository is never written through, and two global files that are
+one through a link are one item, under the file's own name.
 `CLAUDE.md` is the installer's to write (`--claude-md`). A file that is not
-plain UTF-8 text, or that mixes line endings, is left out.
+plain UTF-8 text, or that mixes line endings, is named as not looked at.
 
 What only a reader can judge comes after, unnumbered: contexts and the product
 page whose code had ten commits or more since they were last edited, and, with

@@ -69,6 +69,7 @@ function same(a, b) {
 /** A heartbeat that missed its time, as a part of its line: the timer may have stopped with the session that held it. */
 function overdue(beat) {
   const last = beat?.last;
+  if (last?.timer === 'pause') return ['its heartbeat is paused: once work runs again, run a beat, which sets its timer'];
   if (!last?.overdue) return [];
   return [`its heartbeat is overdue (every ${beat.every}, last ${new Date(last.at).toLocaleString()}): the thread that runs it arms the timer again`];
 }

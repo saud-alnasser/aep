@@ -64,7 +64,7 @@ Each item says how. The order that works:
 
 1. **The repository's files**, in the upgrade's surface, in its one pull
    request. Settings with `aep settings --move --apply`; `AGENTS.md` with
-   `aep upgrade --apply AGENTS.md`; pages by rewriting only the lines that are
+   the `--apply` line the list printed; pages by rewriting only the lines that are
    wrong, read against the source.
 2. **Open efforts**, each in its own surface: `title:` in its spec, then its
    thread gets the name `aep status` prints (`[[skills/effort/runtimes]]`).
@@ -77,8 +77,8 @@ Each item says how. The order that works:
 4. **The human's machine**, last. Those files are shared, and an older release
    reads them differently, so `aep settings --move --home --apply` waits until
    every repository they work in runs 5.7, and a new roster shape until all run
-   5.4.2. A global file: `aep upgrade --apply <name>`, only where they accepted
-   its diff.
+   5.4.2. A global file: the `--apply` line the list printed, only where they
+   accepted its diff. Where the text changed since, it refuses: show it again.
 
 ## 5. Check and land
 

@@ -100,15 +100,21 @@ function standing(effort, said, now) {
   const asks = asksOf(effort).length > 0;
   const thread = said?.thread;
   // Closed and waiting for the human's merge, its thread has nothing left to do.
-  if (closed && !effort.merges) return { state: 'waiting', word: READY };
-  if (['stopped', 'failed'].includes(thread) || (thread === 'ended' && !asks)) {
+  if (closed && !effort.merges) return { state: 'waiting', word: READY, waits: 'you' };
+  // One that sits out a limit and has not carried on ten minutes after it is stopped.
+  const limit = said?.by === 'limit' && said.resets ? Date.parse(said.resets) : null;
+  const late = thread === 'waiting' && limit !== null && now >= limit + GRACE_MS;
+  if (['stopped', 'failed'].includes(thread) || late || (thread === 'ended' && !asks)) {
     const why = said.why || { limit: 'a usage limit', human: 'by you', error: 'an error' }[said.by] || (thread === 'ended' ? 'its turn ended before the work did' : null);
-    const resets = said.by === 'limit' && said.resets ? Date.parse(said.resets) : null;
-    const when = resets ? `, ${resets > now ? 'resets' : 'reset'} ${clock(resets, now)}` : '';
+    const when = limit ? `, ${limit > now ? 'resets' : 'reset'} ${clock(limit, now)}` : '';
     return { state: 'stopped', word: `${thread === 'failed' ? 'failed' : 'stopped'}${why ? `: ${why}` : ''}${when}` };
   }
-  if (asks && thread !== 'running') return { state: 'waiting', word: 'needs you' };
-  if (thread === 'waiting') return { state: 'waiting', word: said.why ? `waiting: ${said.why}` : 'waiting' };
+  if (asks && thread !== 'running') return { state: 'waiting', word: 'needs you', waits: 'you' };
+  if (thread === 'waiting') {
+    const why = said.why || (said.by === 'limit' ? 'a usage limit' : said.by === 'human' ? 'your answer' : null);
+    const when = limit ? `, resets ${clock(limit, now)}` : '';
+    return { state: 'waiting', word: `waiting${why ? `: ${why}` : ''}${when}`, waits: said.by === 'human' ? 'you' : 'other', ...(limit ? { until: limit + GRACE_MS } : {}) };
+  }
   if (closed) return { state: 'running', word: 'landing' };
   if (thread === 'running') return { state: 'running', word: 'running' };
   return { state: 'todo', word: 'thread state unknown', unknown: true };
@@ -120,6 +126,9 @@ function wakeFor(view, said, { beat, wake, own, now }) {
   const carry = `say "wake ${view.title}" and it carries on`;
   if (said.by === 'human') return { act: 'leave', text: `you stopped it, so it stays stopped; ${carry}` };
   const reset = said.by === 'limit' && said.resets ? Date.parse(said.resets) : null;
+  // What is not known is the human's to say: it may have been them who stopped it.
+  if (said.thread === 'stopped' && !said.by) return { act: 'offer', text: `who stopped it is not known; ${carry}` };
+  if (said.by === 'limit' && reset === null) return { act: 'offer', text: `when its limit resets is not known; ${carry}` };
   if (reset !== null && now < reset + GRACE_MS) return { act: 'later', at: reset + GRACE_MS, text: 'carries on once the limit has reset' };
   if (own) return { act: 'self', text: 'carries on now' };
   if (!beat) return { act: 'offer', text: carry };
@@ -163,7 +172,8 @@ function changesOf(before, after) {
     if (parts.length) lines.push({ state: now.state ?? 'todo', name, text: parts.join(', ') });
   }
   for (const name of Object.keys(before.efforts)) if (!after.efforts[name] && !after.merged.includes(name)) lines.push({ state: 'todo', name, text: 'is no longer open' });
-  if (after.decisions > before.decisions) lines.push({ state: 'waiting', name: null, text: `${plural(after.decisions - before.decisions, 'more decision')} waiting on you` });
+  const asked = after.decisions.filter((question) => !before.decisions.includes(question)).length;
+  if (asked) lines.push({ state: 'waiting', name: null, text: `${plural(asked, 'new decision')} waiting on you` });
   return lines;
 }
 
@@ -176,8 +186,8 @@ function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
     if (scope.type === 'effort' || (vision?.total > 0 && vision.merged === vision.total)) return { act: 'remove', why: `${scope.title} has landed` };
     return ready.length ? { act: 'keep' } : { act: 'pause', why: 'nothing runs' };
   }
-  if (ready.length || open.some((view) => view.state === 'running' || view.unknown) || resume.some((item) => ['wake', 'self'].includes(item.act))) return { act: 'keep' };
-  const later = resume.filter((item) => item.act === 'later').map((item) => item.at);
+  if (ready.length || open.some((view) => view.state === 'running' || view.unknown || (view.waits === 'other' && !view.until)) || resume.some((item) => ['wake', 'self'].includes(item.act))) return { act: 'keep' };
+  const later = [...resume.filter((item) => item.act === 'later').map((item) => item.at), ...open.filter((view) => view.until).map((view) => view.until)];
   if (later.length) {
     const at = Math.min(...later);
     return at - now > heartbeat.minutes * 60000 ? { act: 'once', at, why: 'everything waits for a usage limit to reset' } : { act: 'keep' };
@@ -219,19 +229,22 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
     if (view.word === READY) decisions.push({ question: `Merge ${view.title}? It is done and waits for your word.`, effort: view.name, options: [], recommend: null });
     for (const ask of view.asks) decisions.push({ question: ask, effort: view.name, options: [], recommend: null });
   }
-  const facts = factsOf(views, merged, (input.decisions ?? []).length);
+  const facts = factsOf(views, merged, (input.decisions ?? []).map((item) => item.question.trim()));
   const changes = before ? changesOf(before.facts, facts) : [];
   const called = new Map(views.map((view) => [view.name, view.title]));
   for (const item of [...changes, ...decisions]) item.title = called.get(item.name ?? item.effort) ?? (item.name || item.effort ? nameOf({ effort: item.name ?? item.effort }) : null);
   const ready = visions.flatMap((vision) => vision.ready);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
-  const timer = beat ? timerFor({ views, scope, visions, heartbeat, resume, ready, now }) : null;
+  let timer = beat ? timerFor({ views, scope, visions, heartbeat, resume, ready, now }) : null;
+  // A timer that was paused, or held one wake-up, has no interval to keep.
+  const was = !last ? null : now - last.at < SAME_MS && !['pause', 'once'].includes(last.timer) ? last.was ?? null : last.timer ?? null;
+  if (timer?.act === 'keep' && ['pause', 'once'].includes(was)) timer = { act: 'set', why: was === 'once' ? 'it held one wake-up' : 'it was paused' };
   return {
     kind: beat ? 'heartbeat' : 'catchup', at: now, since: before?.at ?? null,
     quiet: beat && Boolean(before) && !changes.length && heartbeat.report !== 'always' && !resume.some((item) => item.act === 'wake'),
     scope, free, counts, unknown: views.filter((view) => view.unknown).length,
     changes, efforts: views, visions, decisions, resume, ready, timer,
-    record: { ...(record ?? {}), [kind]: { at: now, facts, before, ...(timer ? { every: heartbeat.every, timer: timer.act, ...(timer.at ? { until: new Date(timer.at).toISOString() } : {}) } : {}) } },
+    record: { ...(record ?? {}), [kind]: { at: now, facts, before, ...(timer ? { every: heartbeat.every, timer: timer.act === 'set' ? 'keep' : timer.act, was, ...(timer.at ? { until: new Date(timer.at).toISOString() } : {}) } : {}) } },
   };
 }
 
@@ -362,11 +375,11 @@ function stepsOf(report, page, added = []) {
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
   if (of('self').length) lines.push('carry on: this effort is yours');
   if ([...of('offer'), ...of('leave')].length) lines.push(`wake only on the human's word: ${[...of('offer'), ...of('leave')].join(', ')}`);
-  if (report.kind === 'heartbeat' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
+  if (report.kind === 'heartbeat' && report.scope.type !== 'all' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
   if (report.kind === 'heartbeat' && added.length) lines.push(`also, as they say: ${added.join(', ')}`);
   if (report.timer) {
     const { act, at, why } = report.timer;
-    lines.push(`timer: ${act === 'once' ? `one wake-up at ${new Date(at).toISOString()}, then the interval again` : act}${why ? ` (${why})` : ''}`);
+    lines.push(`timer: ${act === 'once' ? `one wake-up at ${new Date(at).toISOString()}, in place of the interval; that beat says to set it again` : act === 'set' ? 'set the interval again' : act === 'pause' ? 'pause; run a beat when work starts again, and it says to set the interval' : act}${why ? ` (${why})` : ''}`);
   }
   return lines;
 }

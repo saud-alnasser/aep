@@ -33,7 +33,9 @@ EOF
 ```
 
 `thread` is running, waiting, ended, stopped or failed; `by` is limit, human or
-error. Leave out what you do not know: the report then says so. Write a line for
+error; a wait is `limit` with its `resets`, `human`, or in `why` what else. Leave
+out what you do not know: the report says so, and wakes nobody on it. Word a
+decision the same from beat to beat. Write a line for
 each of `done`, `now` and `next`, in plain words. Give every decision its
 options and your recommendation, so one reply settles it. Never state a
 percentage nobody measured.
@@ -78,9 +80,12 @@ at once, so a beat that never comes is noticed.
 2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
 3. Do what its last lines say: whom to wake, what to launch, what this project
    adds (`[[templates/heartbeat.template]]`), and the timer
-   (keep, pause, one wake-up at a reset, or remove).
+   (keep, pause, one wake-up at a reset, set the interval again, or remove).
 4. Carry on with your own unfinished work; a beat is a pause in it, never its
    end. With none, end the turn.
+
+A paused timer beats no more: when you launch, merge or get the answer it waited
+for, run a beat yourself, and it says to set the interval again.
 
 A beat repeated after a restart does nothing twice. Between beats, never poll.
 A timer can die with its session: when a session starts, or `aep status` says

@@ -3378,7 +3378,7 @@ function sizeText(item) {
 /** A heartbeat in words, with a missed one said: `, heartbeat every 30m, last at 13:00`. */
 function beatWords(beat) {
   if (!beat?.minutes) return ', no heartbeat';
-  const last = beat.last ? `, last at ${clock(beat.last.at)}${beat.last.overdue ? ': overdue, arm its timer again' : ''}` : '';
+  const last = beat.last ? `, last at ${clock(beat.last.at)}${beat.last.overdue ? ': overdue, arm its timer again' : beat.last.timer === 'pause' ? ', paused until work runs again' : ''}` : '';
   return `, heartbeat every ${beat.every}${beat.wake === 'off' ? ', waking off' : ''}${last}`;
 }
 
@@ -3996,8 +3996,9 @@ function settings(root, args) {
  * `aep upgrade [--from <aep>] [--json]`: everything that still has an older
  * release's shape, numbered, for the human to approve from. It changes nothing.
  * `--from` is AEP's `src/`, whose kit and labels the repository's are read against.
- * `--apply <file>,...` writes the new text it showed for an `AGENTS.md` or a
- * global instructions file, for the files the human accepted, and nothing else.
+ * `--apply "<file>@<id>,..."` writes the new text it showed for an `AGENTS.md`
+ * or a global instructions file, for the files the human accepted; the id is the
+ * change's own, so a text that moved on since is refused, not written.
  */
 function upgrade(root, args) {
   if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
@@ -4171,7 +4172,7 @@ const USAGE = [
   '                                                        --apply, which may list the numbers to write',
   '  upgrade [--from <aep>] [--json]                       what still has an older release\'s shape, numbered',
   '                                                        for the human to approve; it changes nothing',
-  '          --apply <file>,...                            writes the new AGENTS.md or global instructions',
+  '          --apply "<file>@<id>,..."                     writes the new AGENTS.md or global instructions',
   '                                                        it showed as a diff, for the files named',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',

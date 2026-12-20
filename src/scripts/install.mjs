@@ -29,7 +29,7 @@ import {
 import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
 import { movable } from './settings.mjs';
-import { LONG_PATHS_COMMAND, longPathsEnabled, windowsLike } from './disk.mjs';
+import { LONG_PATHS_COMMAND, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -670,27 +670,6 @@ function insideLink(repo, rel) {
   return !samePath(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder));
 }
 
-/** Where the link at `rel` leads, or null for anything else. Git checks a link out as its target's text where links are off. */
-function linkTarget(repo, rel) {
-  const file = path.join(repo, rel);
-  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return null;
-  if (stat.isSymbolicLink()) return path.resolve(path.dirname(file), fs.readlinkSync(file));
-  if (!stat.isFile() || stat.size > 4096) return null;
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-  // One bare path, which git calls a link, or which is the one link that is
-  // told without asking git: it answers nothing where it trusts no one here.
-  if (!text.trim() || /\n./.test(text)) return null;
-  const bare = /^(?:\.\.?\/)*AGENTS\.md$/.test(text);
-  if (!bare && !gitIn(repo, ['ls-files', '-s', '--', rel])?.startsWith('120000 ')) return null;
-  return path.resolve(path.dirname(file), text.trim());
-}
-
 function ensureDir(target, dryRun) {
   if (fs.existsSync(target)) return;
   if (!dryRun) fs.mkdirSync(target, { recursive: true });
@@ -882,12 +861,12 @@ function main() {
     }
   }
   // A global instructions file that kept AEP's cross-project rules before 5.4
-  // now repeats what AEP carries: each part is named. `aep upgrade` shows it as a
-  // diff and writes it once the human accepts.
+  // now repeats what AEP carries: each paragraph or item is named, and where only
+  // a part of one does, the rest is theirs. `aep upgrade` shows the change first.
   if (update) {
     for (const global of carriedGlobals()) {
-      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; delete these parts, or let aep upgrade show the change first:\n`);
-      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
+      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; aep upgrade shows what can go before anything is written:\n`);
+      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (${part.heading})` : ''}${part.whole ? '' : ', beside words of your own'}: ${part.now.join('; ')}\n`);
     }
   }
   if (report.oldSettings) {

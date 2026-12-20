@@ -720,3 +720,24 @@ export function longPathsEnabled() {
   const value = /LongPathsEnabled\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(answer.stdout);
   return value ? parseInt(value[1], 16) !== 0 : null;
 }
+
+/** Where the link at `rel` leads, or null for anything else. Git checks a link out as its target's text where links are off. */
+export function linkTarget(repo, rel) {
+  const file = path.join(repo, rel);
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) return path.resolve(path.dirname(file), fs.readlinkSync(file));
+  if (!stat.isFile() || stat.size > 4096) return null;
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  // One bare path, which git calls a link, or which is the one link that is
+  // told without asking git: it answers nothing where it trusts no one here.
+  if (!text.trim() || /\n./.test(text)) return null;
+  const bare = /^(?:\.\.?\/)*AGENTS\.md$/.test(text);
+  if (!bare && !String(spawnSync('git', ['ls-files', '-s', '--', rel], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).stdout ?? '').startsWith('120000 ')) return null;
+  return path.resolve(path.dirname(file), text.trim());
+}

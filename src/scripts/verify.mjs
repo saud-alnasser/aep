@@ -4199,7 +4199,7 @@ section('effort', async () => {
   // A spec above the cap still starts, at the cap, and asks the human to raise
   // it: the cap never stops work.
   const capped = opener('hard-thing');
-  ok(capped.code === 0 && fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')) && (json(capped.stdout)?.warnings ?? []).some((line) => /hard-thing asks for effort: high, above the cap, medium \(vision crunch\): it runs at medium meanwhile\. Ask the human to raise the cap/.test(line)), 'open starts a spec above the cap at the cap, and says to ask for a raise', capped);
+  ok(capped.code === 0 && fs.existsSync(path.join(repo, '.aep', 'worktrees', '1-hard-thing')) && (json(capped.stdout)?.warnings ?? []).some((line) => /hard-thing asks for effort: high, above the cap, medium \(vision crunch\): it runs at medium meanwhile\. So ask the human to raise the cap/.test(line)), 'open starts a spec above the cap at the cap, and says to ask for a raise', capped);
   opener('easy-thing');
   const status = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env });
   ok(/efforts are capped at high \(the default\)/.test(status.stdout) && /cap: \{ level: /.test(status.stdout), 'aep status says efforts are capped at high and how to change it', status.stdout);
@@ -4262,7 +4262,7 @@ section('effort', async () => {
   const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
   fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/1-hard-thing\s+accepted\s+0\/1 checks, effort high/.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
+  ok(/1-hard-thing\s+\u{1F535} open, accepted, effort high(?!, above)/u.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
   fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
 
   // status says the roster, the mapping, its gaps, the home and every override.
@@ -4373,15 +4373,16 @@ section('effort', async () => {
   // An upgrade names the parts of a global instructions file AEP now carries,
   // and never the human's own.
   const globalText = ['# Global', '', 'A project\'s own instructions outrank this file.', '', 'Prefer tabs.', '', '## AEP', '', 'Offer /aep:install once.', '', '## Sub-agent model', '', 'Every sub-agent runs on Opus: pass model: "opus".', '', '## Mine', '', 'Keep commits small.', ''].join('\n');
-  eq(contract.carriedLines(globalText).map((part) => [part.lines, part.heading]), [['3', null], ['7-9', 'AEP'], ['11-13', 'Sub-agent model']], 'carriedLines finds the precedence line, the layout section and the model section, and nothing of the human\'s');
+  eq(contract.carriedLines(globalText).map((part) => [part.lines, part.heading]), [['3', 'Global'], ['9', 'AEP'], ['13', 'Sub-agent model']], 'carriedLines finds the precedence line, the layout offer and the model rule, and nothing of the human\'s');
   eq(contract.carriedLines('## Shipping\n\nclaude plugin update aep@aep-marketplace\n\n## Memory\n\nWrite to ~/.aep/profile.md, never the memory directory.\n').map((part) => part.heading), ['Shipping'], 'it knows the shipping section too, and leaves a pointer to ~/.aep/, which a runtime with no hook needs');
   eq(contract.carriedLines('# Global\n\n- A project\'s own instructions\n  outrank this file.\n- Prefer tabs.\n').map((part) => part.lines), ['3-4'], 'a wrapped item is named whole');
+  eq(contract.carriedLines('# Global\n\nBe brief, and never force push. A project\'s own instructions outrank this file.\n\n## Repositories\n\n- never commit on a Friday\n- run /aep:manage now and then\n\n# Deploying\n\nNever deploy without asking me.\n\n```\nclaude plugin update aep@aep-marketplace\nmake deploy\n```\n').map((part) => [part.lines, part.whole]), [['3', false], ['8', true], ['15', true]], 'only the paragraph, item or fenced line that says it is named, and one that says more of the human\'s is marked so');
   eq(contract.carriedLines('## Testing\n\nRun the tests before you push.\n\n## Git\n\nKeep commits small; opus or not, say why.\n\n## Models\n\nPrefer the model the task needs.\n'), [], 'the human\'s own sections that only mention a model or AEP\'s words are never named');
   const userHome = tempDir('effort-user-home');
   write(userHome, '.claude/CLAUDE.md', globalText);
   const userEnv = { ...env, HOME: userHome, USERPROFILE: userHome };
   const named = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env: userEnv });
-  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; you can delete these parts:`) && /line 3: which instructions win/.test(named.stdout) && /lines 7-9 \(## AEP\): which layout a repository has/.test(named.stdout) && /lines 11-13 \(## Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/settings\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
+  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; aep upgrade shows what can go before anything is written:`) && /line 3 \(Global\): which instructions win/.test(named.stdout) && /line 9 \(AEP\): which layout a repository has/.test(named.stdout) && /line 13 \(Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/settings\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
   ok(!/repeats what AEP now carries/.test(node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-install-global')], { env: userEnv }).stdout), 'a fresh install says nothing of the global file');
 
   // A spec saved with a byte-order mark and an empty frontmatter is stamped
@@ -4401,7 +4402,7 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /## A timer/.test(runtimes) && /check at the start of each turn/.test(runtimes) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
   ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
@@ -4433,7 +4434,7 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as\s+the\s+vision\s+file's\s+`heartbeat:`\s+says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes or as\s+the\s+vision\s+file's\s+`heartbeat:`\s+says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   const timers = read(path.join(SRC, 'skills', 'catchup', 'timers.md'));
   ok(/schedule: \{ type: "interval", everyMs: <ms> \}/.test(timers) && /`bindToCurrentThread: true`/.test(timers) && /`\/loop <interval> <message>`/.test(timers) && /`aep catchup <vision or effort> --timer`/.test(timers) && /\| Codex, and any other \| none/.test(timers), 'the timers page says how each runtime arms the heartbeat, and what to do with none');
   ok(read(path.join(SRC, 'skills', 'vision', 't3code.md')).includes('[[skills/catchup/timers]]') && /\/loop <heartbeat> <message>`, both from `aep catchup <slug> --timer`/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each vision page leads to it');
@@ -4614,7 +4615,7 @@ section('catchup', async () => {
   const make = (more = {}) => catchup.reportOf({ scope: vision, efforts: five, merged: ['1-done'], visions: [visionRow], free: 90, input, heartbeat: beatOf(), now: NOW, ...more });
 
   // Each state, in both forms, from one set of data.
-  const first = make({ record: { catchup: { at: NOW - 60 * MIN, facts: { merged: [], decisions: 0, efforts: {} }, before: null } } });
+  const first = make({ record: { catchup: { at: NOW - 60 * MIN, facts: { merged: [], decisions: [], efforts: {} }, before: null } } });
   eq(first.efforts.map((view) => [view.name, view.state, view.word]), [
     ['2-run', 'running', 'running'], ['3-wait', 'waiting', 'waiting: its usage limit'], ['4-stop', 'stopped', 'stopped: a usage limit, reset 12:00'],
     ['5-fail', 'stopped', 'failed: the build tool crashed'], ['6-ask', 'waiting', 'needs you'], ['1-done', 'done', 'landed'],
@@ -4647,7 +4648,8 @@ section('catchup', async () => {
     acts(down({ thread: 'stopped', by: 'human' })), acts(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T13:25' })), acts(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T15:00' })),
     acts({ ...down({ thread: 'failed', by: 'error' }), heartbeat: beatOf({ every: '1h', wake: 'off' }) }), acts(down({ thread: 'ended' })), acts({ ...down({ thread: 'ended' }), efforts: [effort('4-stop', { waiting: ['a choice'] })] }),
     acts({ ...down({ thread: 'failed' }), scope: { type: 'all', name: 'all', title: 'repo' } }), acts({ ...down({ thread: 'failed' }), scope: { type: 'effort', name: '4-stop', title: '#4 · Stop' } }),
-  ].map((item) => item['4-stop'] ?? null), ['leave', 'later', 'later', 'offer', 'wake', null, 'offer', 'self'], 'one the human stopped stays; one within ten minutes of its reset is given time; wake: off only offers; one that ended before its work is woken, one that asks is not; a report on everything wakes none; an effort carries itself on');
+    acts(down({ thread: 'stopped' })), acts(down({ thread: 'stopped', by: 'limit' })), acts(down({ thread: 'waiting', by: 'limit', resets: '2026-12-20T13:10' })), acts(down({ thread: 'waiting', by: 'limit', resets: '2026-12-20T13:25' })),
+  ].map((item) => item['4-stop'] ?? null), ['leave', 'later', 'later', 'offer', 'wake', null, 'offer', 'self', 'offer', 'offer', 'wake', null], 'one the human stopped stays; one within ten minutes of its reset is given time; wake: off only offers; one that ended before its work is woken, one that asks is not; a report on everything wakes none; an effort carries itself on; who stopped it or when its limit resets unknown, it is offered, never woken; one that waited out its limit and did not carry on is woken');
 
   // The timer after a beat.
   const timer = (more) => make({ beat: true, visions: [{ ...visionRow, ready: [] }], ...more }).timer;
@@ -4656,6 +4658,15 @@ section('catchup', async () => {
     timer({ efforts: [], merged: ['1', '2'], visions: [{ ...visionRow, merged: 2, total: 2, ready: [], later: 0 }] }).act, timer({ efforts: asks, input: {}, visions: [visionRow] }).act, timer({ heartbeat: beatOf('off') }).act],
   ['keep', 'pause', 'once', 'keep', 'remove', 'keep', 'remove'], 'the timer stays while work runs or is ready, pauses when all waits on the human, waits once for a far reset, and ends when all has landed or it is off');
   eq(timer(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T18:00' })).at, new Date(2026, 11, 20, 18, 10).getTime(), 'one wake-up is ten minutes after the reset');
+
+  eq([timer(down({ thread: 'waiting', by: 'limit', resets: '2026-12-20T16:00' })).act, timer(down({ thread: 'waiting', why: 'checks on the pull request' })).act, timer(down({ thread: 'waiting', by: 'human' })).act], ['once', 'keep', 'pause'], 'a thread that waits for a limit, for checks or for the human is told apart');
+  const pausedBeat = (timerWas, at, more = {}) => ({ record: { beat: { at, facts: { merged: [], decisions: [], efforts: {} }, before: null, timer: timerWas, ...more } } });
+  eq([timer(pausedBeat('pause', NOW - 60 * MIN)), timer(pausedBeat('once', NOW - 60 * MIN)).act, timer(pausedBeat('pause', NOW - MIN)).act, timer(pausedBeat('keep', NOW - MIN, { was: 'pause' })).act, timer(pausedBeat('keep', NOW - 60 * MIN, { was: 'pause' })).act], [{ act: 'set', why: 'it was paused' }, 'set', 'set', 'set', 'keep'], 'a beat after a pause or a single wake-up says to set the interval again, and says so again when it is repeated');
+  const asking = (question, record = null) => make({ beat: true, input: { ...input, decisions: [{ question }] }, record });
+  const askedOnce = asking('Comma?').record;
+  askedOnce.beat.at -= 60 * MIN;
+  const askedOther = asking('Delete the table?', askedOnce);
+  eq([askedOther.quiet, askedOther.changes.map((item) => item.text), asking('Comma?', askedOnce).quiet], [false, ['1 new decision waiting on you'], false], 'a new question in place of an old one is a change');
 
   // Nothing changed, what changed, and a run repeated.
   const one = make({ beat: true });
@@ -4738,7 +4749,7 @@ section('catchup', async () => {
   ok(/vision alpha[^\n]*its thread is named "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread is named "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
   fs.writeFileSync(recordFile, JSON.stringify({ ...record, beat: { ...record.beat, at: record.beat.at - 3 * 60 * MIN, timer: 'pause' } }), 'utf8');
   told = session();
-  ok(!/overdue/.test(told), 'a heartbeat that paused is not overdue', told);
+  ok(!/overdue/.test(told) && /its heartbeat is paused: once work runs again, run a beat/.test(told), 'a heartbeat that paused is not overdue, and a session is told what starts it again', told);
 
   // The settings files, nearest last, and what check says.
   write(repo, '.aep/settings.md', '---\ntracker: none\nheartbeat: { every: 2h, report: always }\n---\n\n# Settings\n');
@@ -5308,13 +5319,50 @@ section('leftovers', async () => {
     eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
     const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
     const apply = (...names) => node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--apply', ...names], { cwd: repo, env });
-    const refused = [apply(), apply('CLAUDE.md,AGENTS.md')];
-    ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, and one naming a file with no new text, write nothing', refused.map((result) => result.stdout));
-    ok(apply('AGENTS.md,~/.claude/CLAUDE.md').code === 0, 'an accepted file is written');
+    const shown = (pattern) => /--apply "([^"]+)"/.exec(run.items.find((item) => pattern.test(item.what)).how)[1];
+    const [entryName, claudeName] = [shown(/^AGENTS\.md has/), shown(/^~\/\.claude/)];
+    ok(/^AGENTS\.md@[0-9a-f]{7}$/.test(entryName) && /^~\/\.claude\/CLAUDE\.md@[0-9a-f]{7}$/.test(claudeName), 'each change has a name of its own, quoted so a shell leaves it alone', [entryName, claudeName]);
+    const refused = [apply(), apply('CLAUDE.md,AGENTS.md'), apply('AGENTS.md'), apply(`${entryName},~/.claude/CLAUDE.md@0000000`)];
+    ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, a file with no change, one without its change\'s name and one whose change moved on write nothing', refused.map((result) => result.stdout));
+    ok(apply(`${entryName},${path.join(home, '.claude', 'CLAUDE.md')}${claudeName.slice(claudeName.indexOf('@'))}`).code === 0, 'an accepted file is written, by the name shown or the path a shell made of it');
     eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n', 'as the diff showed it, its line endings kept');
     ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept');
     eq(read(path.join(home, '.codex', 'AGENTS.md')), '# Mine too\n', 'and one not accepted is left');
-    ok(apply('AGENTS.md').code === 1, 'a second --apply finds no new text');
+    ok(apply(entryName).code === 1, 'a second --apply finds no new text');
+
+    // What is a person's stays: only what AEP carries goes, and every other line is as it was.
+    const global = (text) => { write(home, '.claude/CLAUDE.md', text); return left.survey(aepDir); };
+    const changed = (result) => result.items.find((item) => /^~\/\.claude/.test(item.what));
+    const mine = '# Global\n\nBe brief, and never force push. A project\'s own instructions outrank this file.\n\n## Repositories\n\n- never commit on a Friday\n- run /aep:manage now and then\n\n## Shipping\n\n```\nclaude plugin update aep@aep-marketplace\n```\n\n# Deploying\n\nNever deploy without asking me.\n\n```\na\n\n\nb\n```\n';
+    let seen = global(mine);
+    ok(apply(/--apply "([^"]+)"/.exec(changed(seen).how)[1]).code === 0, 'a file with both is written');
+    eq(read(path.join(home, '.claude', 'CLAUDE.md')), mine.replace('- run /aep:manage now and then\n', '').replace(/## Shipping\n\n```\n.*\n```\n\n/, ''), 'what repeats AEP goes, with the fence and heading it leaves empty; every other line stays, blank ones in a fence too');
+    ok(global(mine).look.some((line) => /^~\/\.claude\/CLAUDE\.md, line 3: what AEP carries .* beside words of your own$/.test(line)), 'a paragraph that also holds the person\'s words is only named, for them to take apart');
+    seen = global('# Mine\n\nMy site has a `profile.md` page.\n');
+    eq(changed(seen), undefined, 'a profile.md that is not AEP\'s is left alone');
+    write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
+    ok(left.survey(aepDir).unseen.some((line) => /CLAUDE\.md: it mixes two kinds of line endings/.test(line)), 'a file that cannot be written back byte for byte is named as not looked at');
+
+    // Links: told apart from a file, and one file behind two names is one change.
+    write(repo, 'CLAUDE.md', 'AGENTS.md');
+    ok(!left.survey(aepDir).items.some((item) => /^CLAUDE\.md/.test(item.what)), 'a CLAUDE.md that links to AGENTS.md loads it, and is not listed');
+    const entryText = read(path.join(repo, 'AGENTS.md'));
+    write(repo, 'CLAUDE.md', '# Claude\n');
+    write(repo, 'AGENTS.md', 'CLAUDE.md');
+    const blob = node('-e', ['process.stdout.write(require("child_process").execFileSync("git", ["hash-object", "-w", "AGENTS.md"]))'], { cwd: repo }).stdout.trim();
+    git(repo, 'update-index', '--cacheinfo', `120000,${blob},AGENTS.md`);
+    ok(!left.survey(aepDir).items.some((item) => /^AGENTS\.md/.test(item.what)), 'an AGENTS.md git checked out as a link\'s text is never rewritten');
+    write(repo, 'AGENTS.md', entryText);
+    git(repo, 'add', 'AGENTS.md');
+    write(home, '.claude/CLAUDE.md', '# Mine\n\nKeep commits small.\n');
+    fs.rmSync(path.join(home, '.codex', 'AGENTS.md'));
+    let linked = true;
+    try {
+      fs.symlinkSync(path.join(home, '.claude', 'CLAUDE.md'), path.join(home, '.codex', 'AGENTS.md'), 'file');
+    } catch {
+      linked = false; // this system lets no one make a link here
+    }
+    if (linked) eq(left.survey(aepDir).items.filter((item) => /^~\//.test(item.what)).map((item) => item.what), ['~/.claude/CLAUDE.md (which ~/.codex/AGENTS.md links to) does not say where your preferences are, and this runtime has no AEP hook to say it'], 'two runtimes\' files that are one are one item, under the file\'s own name');
     const cli = node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--from', SRC], { cwd: repo, env: { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home } });
     ok(cli.code === 0 && /^In the repository:/.test(cli.stdout) && /things from an older release/.test(cli.stdout), 'the installed aep upgrade prints the list', cli.stdout || cli.stderr);
   } finally {
@@ -5506,6 +5554,7 @@ section('reconcile', async () => {
   const leaky = contract.renderFold({ effort: '12-thing', bypass: 'ran from C:\\Users\\me\\repo, then /Users/me/repo', review: 'in .aep/worktrees/12-thing, thread 2a0217d6-3e9c-4341-93f0-c928912aaf82, ~/.aep/profile.md', grants: 'merge: auto (spec), effort-cap: high (profile)', decisions: 1, links: 'spec .aep/efforts/12-thing/spec.md, .aep/scratch/12-thing/spec.md, \\\\server\\share' });
   ok(!LEAK.test(leaky) && contract.parseFold(leaky).fold?.links === 'spec .aep/efforts/12-thing/spec.md, <local>, <local>', 'the fold writer strips absolute, home, network, scratch and worktree paths, thread ids and profile caps, and keeps repository paths', leaky);
   ok(once.startsWith('For people.\n\n<details>') && !/<!--/.test(once), 'the fold replaces the bare comment of 5.1 to 5.3, below the people\'s part', once);
+  eq(contract.stripLocal('notes in C:\\Users\\Jane Doe\\.aep\\settings.md, /Users/Jane Doe/x/y and /c/Users/Jane Doe/z; src/users/jane doe/x.ts').text, 'notes in <local>, <local> and <local>; src/users/jane doe/x.ts', 'a person\'s folder with a space in its name is stripped whole');
   const posix = contract.stripLocal('ran /c/Users/me/repo, file:///C:/x/y.md, ~me/notes.md and /workspaces/proj/a.js; see https://github.com/o/r/pull/1, src/scripts/aep.mjs and .aep/efforts/12-thing/spec.md');
   eq([posix.text, posix.taken.length], ['ran <local>, <local>, <local> and <local>; see https://github.com/o/r/pull/1, src/scripts/aep.mjs and .aep/efforts/12-thing/spec.md', 4], 'the writer also strips Git Bash, file:, ~user and any absolute POSIX path, and keeps URLs and repository paths', posix);
   const tagged = { ...values, review: 'kept <details><summary>x</summary> as text', links: 'a </details> b' };
