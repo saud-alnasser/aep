@@ -8,6 +8,7 @@ allow: []
 build: 2
 reviewed: 2f8bac83ba3486ffad001b238ce23e3e9dac42f3
 rounds: 2
+review: 4 rounds over 2 builds, every finding fixed
 ---
 
 # Outcome
@@ -64,17 +65,17 @@ The documentation says so, and no page names pstack any more.
 
 # Checks
 
-- [ ] Every plugin holds its whole distribution and points at nothing outside its own folder; the suite asserts it and is shown to fail when it does not.
-- [ ] From a copy of each plugin alone, its install script sets up a new repository, and a second run changes nothing.
-- [ ] Antigravity's own validator passes its plugin under `--strict`, Grok Build's passes its plugin, and Claude's passes its plugin and marketplace.
-- [ ] The manifests, hooks and commands of Codex and Grok Build agree with each one's source at a named commit.
-- [ ] The guard stops a force-push in Codex, Antigravity and Grok Build: run by each plugin's own command with that runtime's documented event, the answer is one the runtime obeys.
-- [ ] One page gives the install commands per runtime, local and from GitHub, without prompts; the suite asserts every plugin has its part.
-- [ ] The icon is in every plugin and the README, and a 1280 by 640 social preview is ready to upload.
-- [ ] No shipped text, page or script names pstack, past efforts' records aside; the suite asserts it.
-- [ ] An install or upgrade creates no `CLAUDE.md`, whatever its flags; `aep upgrade` offers to delete one that is only the import, and not where another file would then hide `AGENTS.md`.
-- [ ] README, specs.md, CONTRIBUTING.md, AGENTS.md and CHANGELOG.md describe 5.7.1 as built.
-- [ ] The whole suite, the manifest check and `aep check` pass.
+- [x] Every plugin holds its whole distribution and points at nothing outside its own folder; the suite asserts it and is shown to fail when it does not. Evidence: `verify.mjs --section plugins`, which bends a plugin five ways and catches each.
+- [x] From a copy of each plugin alone, its install script sets up a new repository, and a second run changes nothing. Evidence: the same section, for all four.
+- [x] Antigravity's own validator passes its plugin under `--strict`, Grok Build's passes its plugin, and Claude's passes its plugin and marketplace. Evidence: run on the final code: Claude Code 2.1.353, Antigravity 1.6.1, and Grok Build's command-line tool.
+- [x] The manifests, hooks and commands of Codex and Grok Build agree with each one's source at a named commit. Evidence: Codex at `aef47d8`, Grok Build at `2bdd1d6`.
+- [x] The guard stops a force-push in Codex, Antigravity and Grok Build: run by each plugin's own command with that runtime's documented event, the answer is one the runtime obeys. Evidence: made-up events through each plugin's own command, in the `plugins` section.
+- [x] One page gives the install commands per runtime, local and from GitHub, without prompts; the suite asserts every plugin has its part. Evidence: `INSTALL.md`, written by `plugins.mjs` and held to it by `--check`.
+- [x] The icon is in every plugin and the README, and a 1280 by 640 social preview is ready to upload. Evidence: held by `plugins.mjs --check` and the suite.
+- [x] No shipped text, page or script names pstack, past efforts' records aside; the suite asserts it. Evidence: the `woven` section, shown to fire on a planted mention.
+- [x] An install or upgrade creates no `CLAUDE.md`, whatever its flags; `aep upgrade` offers to delete one that is only the import, and not where another file would then hide `AGENTS.md`. Evidence: the `entrypoint` and `leftovers` sections.
+- [x] README, specs.md, CONTRIBUTING.md, AGENTS.md and CHANGELOG.md describe 5.7.1 as built. Evidence: read against the build; `readme` and `links` pass.
+- [x] The whole suite, the manifest check and `aep check` pass. Evidence: The whole suite ran on the final code: , 0 failed. The manifest check and `aep check` pass.
 
 # Out of scope
 
