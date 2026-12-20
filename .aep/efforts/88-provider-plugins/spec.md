@@ -75,7 +75,7 @@ The documentation says so, and no page names pstack any more.
 - [x] No shipped text, page or script names pstack, past efforts' records aside; the suite asserts it. Evidence: the `woven` section, shown to fire on a planted mention.
 - [x] An install or upgrade creates no `CLAUDE.md`, whatever its flags; `aep upgrade` offers to delete one that is only the import, and not where another file would then hide `AGENTS.md`. Evidence: the `entrypoint` and `leftovers` sections.
 - [x] README, specs.md, CONTRIBUTING.md, AGENTS.md and CHANGELOG.md describe 5.7.1 as built. Evidence: read against the build; `readme` and `links` pass.
-- [x] The whole suite, the manifest check and `aep check` pass. Evidence: The whole suite ran on the final code: , 0 failed. The manifest check and `aep check` pass.
+- [x] The whole suite, the manifest check and `aep check` pass. Evidence: The whole suite ran on the final code: 3204 passed, 0 failed. The manifest check and `aep check` pass.
 
 # Out of scope
 
