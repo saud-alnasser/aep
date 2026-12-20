@@ -32,6 +32,10 @@ AEP 5.7.0, the changes the human joined in one pull request:
    bars, time and headings. A project's own documents are not touched.
 6. A thread's name says which effort or vision it is and what it is about, in one
    form, `#87 · AEP 5.7 release`, so a list of threads reads at a glance.
+7. `/aep:manage` brings along everything an older release left, not only AEP's
+   own files: contexts, rules, references, open pull requests and issues, and
+   the human's own files, what earlier upgrades missed included. It shows one
+   list, asks once, and updates what the human approves.
 
 # Context
 
@@ -71,6 +75,10 @@ reset"), and `claude -p` waits with `CLAUDE_CODE_RETRY_WATCHDOG=1`
 Part 6 came from the human the same day: thread names should be "simple and
 represent" what is worked on "on a general way", and "contain vision or effort
 number and be [systematic]".
+
+Part 7 came from the human the same day: "make sure aep:manage it updates
+everything and things to the user asks if approved it updates like current
+prs/issues and so on contexts/ and so on things that was not updated before".
 
 # Constraints
 
@@ -119,6 +127,7 @@ number and be [systematic]".
 - [ ] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date
 - [ ] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark
 - [ ] An effort's or vision's name is made by code from its number and its `title:`, or its slug; `aep open`, `aep status`, the session hook and the reports give the same one, the runtime pages say how to set it on a thread, and `aep check` rejects a title that is too long or repeats the number
+- [ ] `aep upgrade` lists what still has an older release's shape in the repository, on the forge and on the machine, with no regard to which upgrade left it; it changes nothing, a second run says the same, a settled item is gone, and a body AEP did not write is never listed; `/aep:manage` shows it once and updates only what is approved
 - [ ] A problem in the human's own settings never puts their home path on the shared board
 - [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
 - [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
@@ -135,6 +144,8 @@ lines in it: both wait until every project in use runs 5.7.
 - `build: 2`: the human extended this effort on 2026-12-20, after build 1's first review, with the settings files ("same pr, same effort, extended").
 - `build: 3`: the human extended this effort again on 2026-12-20 with the catch-up, the heartbeat, resets and the one style ("i want to include in 5.7", "activated resume … begin your refined plan until the effort is done").
 - A thread's name is made by `aep`, not worded by each agent: one `title:` in the spec or vision, with the number in front, so the thread, the reports and the board cannot drift apart. It changes only when the title does, never with a step or a state.
+- `aep upgrade` looks at what is there and never at which release the repository came from, so what an earlier upgrade left is found the same way. It only lists: each kind is updated by its own command or by hand, so one yes never sets off a write the human did not see.
+- What only a reader can judge (a context whose code moved on, a kit file edited since) is listed apart and unnumbered, so the numbered list can reach nothing.
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
 - The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.

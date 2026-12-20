@@ -72,6 +72,7 @@ AEP ships as a Claude Code plugin, published from this repository.
 /aep:effort fix the date shown on invoices
 /aep:effort #42
 /aep:vision #40
+/aep:catchup
 ```
 
 | Command | Does |
@@ -80,11 +81,12 @@ AEP ships as a Claude Code plugin, published from this repository.
 | `/aep:effort #<n>` | works one issue. A parent issue, or one too big for one pull request, is sent to `/aep:vision`. |
 | `/aep:vision <description>` | anything bigger: an interview, a vision, and a map of efforts, one sub-issue each. |
 | `/aep:vision #<n>` | resumes that issue's vision, adopts its sub-issues, or starts a new vision from it. |
+| `/aep:catchup` | where things are: what changed, how each effort stands, what needs you. `/aep:catchup every 1h` repeats it on a timer. |
 
 > [!IMPORTANT]
-> **Already on AEP 4 or earlier?** Run `/aep:manage` and ask it to upgrade. It
-> removes the old files, keeps everything your repository owns, and tells you
-> what to tidy.
+> **Already on AEP?** Run `/aep:manage` and ask it to upgrade. It replaces AEP's
+> own files, then shows you one list of everything else an older release left,
+> and updates what you approve. [How an upgrade goes](#upgrading)
 
 <details>
 <summary>🔧 <b>Installing without the plugin</b></summary>
@@ -135,7 +137,7 @@ flowchart TD
   C --> D{"Launch now? May efforts<br/>merge themselves?"}:::you
   D -- later --> P["Stop. /aep:vision #40<br/>picks it up"]
   D -- yes --> E["Launch every effort that is ready,<br/>each in its own thread"]
-  E --> H["Wait for reports, with a timer<br/>that checks every thread"]
+  E --> H["Wait for reports, with a heartbeat<br/>that checks every thread"]
   H -- "a thread stopped" --> R["Tell it to carry on"] --> H
   H -- "an effort merged" --> F{"Is everything in<br/>Done when true?"}
   F -- no --> E
@@ -215,6 +217,48 @@ normal route, never by bypassing protection. Where a review is still required,
 it stops at ready and tells you. Once the change merges, whoever merged it, the
 agent deletes its worktree and local branch.
 
+### Catching up
+
+`/aep:catchup` gives you the same short report every time: what changed since
+the last one, each effort's stage, checks and measures, what needs you, and what
+stopped. Asked by you, it only reads. A **heartbeat** is the same report on a
+timer, which may also act:
+
+```mermaid
+flowchart TD
+  A["A beat, every 30 minutes<br/>under a vision"] --> B["Read every thread"]
+  B --> C{"Anything<br/>changed?"}
+  C -- no --> D["One line, and back to work"]:::done
+  C -- yes --> E["The report"]:::done
+  B --> F{"A thread stopped?"}
+  F -- "you stopped it" --> G["Leave it, and say so"]:::stop
+  F -- "a limit that has reset,<br/>or it failed" --> H["Tell it to carry on"]:::done
+  F -- "every thread waits<br/>on one limit" --> I["Sleep until it resets,<br/>then one beat"]
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
+```
+
+Set it in a vision, a spec or your settings: `heartbeat: 1h`, or
+`heartbeat: { every: 1h, wake: off, report: always }`. One effort has none
+until you ask. Sessions carry on by themselves after a usage limit resets where
+your tool can do that (T3 Code's "Resume after usage limits", an open Claude
+Code session); the heartbeat is behind them for the rest.
+
+Reports, the board, thread names, pull requests and issues share one style, so
+you learn one set of signs:
+
+| Sign | Means |
+| --- | --- |
+| 🟢 🟩 | done |
+| 🔵 🟦 | running |
+| 🟡 🟨 | waiting, or needs you |
+| 🔴 🟥 | stopped |
+| ⚪ ⬜ | not started |
+
+A thread is named for its number and what it is about, `#42 · Invoice dates`,
+and keeps that name to the end. The words come from `title:` in the spec.
+
 ### The six rules
 
 1. The repository wins: read before claiming.
@@ -244,7 +288,7 @@ Pull requests, issues, commits and the changelog are written for people: plain
 words, one topic per sentence, structure drawn as a sketch or a table, and every
 choice explained with a recommendation. A body follows a known, open-ended
 order, each section headed by its emoji (🎯 Outcome, 🔧 What changed, ✅
-Checks, 🧪 Evidence, ⚠️ Risks / follow-ups, 🔗 Links), with `code`, tables,
+Checks, 🧪 Evidence, ✋ Needs you, ⚠️ Risks / follow-ups, 🔗 Links), with `code`, tables,
 fenced code blocks and `<details>` where they help. What agents and scripts
 need goes last, in one closed fold at the bottom of a pull request or issue
 body.
@@ -255,12 +299,13 @@ body.
 | --- | --- |
 | `/aep:vision` | a vision bigger than one pull request, and running its efforts |
 | `/aep:effort` | one change, from request to a branch ready to merge |
+| `/aep:catchup` | where things are, now or on a timer |
 | `/aep:review` | one fresh reviewer over a change |
 | `/aep:learn` | write down what was learned, once |
 | `/aep:handoff` | carry work into a fresh session or another runtime |
 | `/aep:write` | text people will read |
 | `/aep:install` | start a repository on AEP, new or existing, and set it up |
-| `/aep:manage` | upgrade, explain, prune, measure |
+| `/aep:manage` | upgrade and bring older files, pull requests and issues along; explain, audit, prune, measure |
 | `/aep:labels` | give the tracker the known label set |
 | `/aep:ci` | the integration check, title lint, label job, labeler, releases, dependency updates, settings |
 | `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
@@ -348,10 +393,33 @@ flowchart LR
 This is Claude Code, which has the import and the hook. Other agents read
 `AGENTS.md` themselves, and follow it to the same files.
 
+### Upgrading
+
+```mermaid
+flowchart TD
+  A["/aep:manage"]:::you --> B["Replace AEP's own files"]
+  B --> C["aep upgrade lists what an<br/>older release left"]
+  C --> R["<b>In the repository</b><br/>settings, contexts, rules,<br/>references, templates"]
+  C --> F["<b>On the forge</b><br/>open pull requests, issues,<br/>labels"]
+  C --> M["<b>On your machine</b><br/>your settings, models,<br/>global instructions"]
+  R --> D{"Which of these?<br/>All, or by number"}:::you
+  F --> D
+  M --> D
+  D -- approved --> E["Updated"]:::done
+  D -- declined --> G["Left as it is, and offered<br/>at the next upgrade"]
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
+```
+
+The list finds what earlier upgrades left too, since it looks at what is there
+and not at which release you came from. `node .aep/scripts/aep.mjs upgrade`
+prints it any time, and changes nothing.
+
 ### Seeing progress and the real app
 
 `node .aep/scripts/aep.mjs board` writes one self-contained page: each
-vision's map and milestones, the efforts in flight with their checks, recent
+vision's map and milestones, the open efforts with their checks, recent
 merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
 For a live board, `board --live <dir>` writes a page to publish once as a
 Claude artifact with a database, and `board --data <dir>` writes the

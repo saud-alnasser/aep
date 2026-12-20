@@ -52,6 +52,26 @@ The suite prints one line per section and exits non-zero on any failure. It
 takes about ten minutes on Windows. While you work, run the part you changed:
 `node src/scripts/verify.mjs --section readme`.
 
+[`src/scripts/`](src/scripts) by what each one is for:
+
+```
+src/scripts/
+├── aep.mjs                    every aep command; the files below do the work
+├── contract.mjs               what AEP's files are, hold and allow, read by all
+├── catchup.mjs                the report, as a page and as Markdown
+├── board.mjs  board-render.mjs   the progress board
+├── style.mjs                  the colours, bars, times and names all of them use
+├── settings.mjs               the three settings files, and the move to them
+├── upgrade.mjs                what an older release left
+├── gate.mjs  disk.mjs         the repository's own check; worktrees and disk
+├── check.mjs  validate.mjs  index.mjs   what aep check runs
+├── usage.mjs  reconcile.mjs   tokens spent; tracker labels
+├── install.mjs  payload.mjs   what an install writes
+├── adapters.mjs  manifest.mjs  release.mjs   generated files and versions
+├── guard.mjs                  the hook that asks before a merge or a release
+└── verify.mjs                 the suite
+```
+
 A change that people using AEP will notice adds a line to `CHANGELOG.md`, under
 the next release.
 
