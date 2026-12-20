@@ -13,6 +13,13 @@ use-when: "reviewing a diff in this repository"
 | `specs.md` | it describes behaviour `src/` no longer has |
 | `src/scripts/` | a guard passes while the thing it checks is broken |
 
+## Risky: a second round even without an Important fix
+
+- `src/adapters/claude/hooks/`: a guard that lets one act through has no undo.
+- What deletes: worktree removal, build output, branch tidying, and the
+  installer's retirement of old files.
+- `src/scripts/aep.mjs land`: it pushes and merges.
+
 ## Skip
 
 - `.aep/` protocol-owned files: installer output. Review `src/` instead.

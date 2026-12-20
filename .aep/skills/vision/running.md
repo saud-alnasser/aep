@@ -32,8 +32,7 @@ human's.
 Every effort owns its design and may propose one thing more than its brief,
 shown in a demo, which the human keeps or drops. Each costly step runs once,
 where it counts: targeted tests between fixes, one full gate on
-the final head, one rebless or export before landing. Review keeps both
-rounds.
+the final head, one rebless or export before landing.
 
 ## The board
 

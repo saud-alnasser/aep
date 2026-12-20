@@ -63,23 +63,19 @@ export const PROTOCOL_FILES = [
   'scripts/check.mjs',
   'scripts/contract.mjs',
   'scripts/disk.mjs',
+  'scripts/gate.mjs',
   'scripts/index.mjs',
   'scripts/reconcile.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
   'skills/ci.md',
   'skills/effort.md',
-  'skills/effort/conflicts.md',
-  'skills/effort/debugging.md',
-  'skills/effort/domain.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
-  'skills/effort/prototype.md',
   'skills/effort/runtimes.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
-  'skills/effort/tdd.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
   'skills/effort/verify.md',
@@ -93,6 +89,7 @@ export const PROTOCOL_FILES = [
   'skills/learn/roster.md',
   'skills/learn/routing.md',
   'skills/manage.md',
+  'skills/manage/audit.md',
   'skills/manage/upgrade-4.md',
   'skills/reframe.md',
   'skills/repo.md',
@@ -159,13 +156,13 @@ export function topDirOf(relative) {
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
+  effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
   learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
-  manage: ['upgrade-4'],
+  manage: ['upgrade-4', 'audit'],
   labels: [],
   ci: [],
   repo: [],
@@ -179,12 +176,12 @@ export const AGENTS = ['reviewer', 'scout', 'builder'];
 export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive'];
 
 /**
- * 4.x protocol paths and what replaced each, as `.aep/`-relative file paths.
+ * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
  *
  * Three readers: the installer removes every one of these on an upgrade, the
  * validator turns a link into one into a warning naming the successor rather
  * than an error, and the upgrade report lists such links in files the
- * repository owns. A null successor is a concept 5.0 dropped outright.
+ * repository owns. A null successor is a concept AEP dropped outright.
  *
  * Older retirements are here too (`policies/authority`, `skills/commit`), so a
  * tree that skipped releases still loses them.
@@ -198,20 +195,25 @@ export const RETIRED = {
   'policies/reporting.md': 'skills/write.md',
   'policies/tracker.md': 'skills/effort/tracker.md',
   'skills/commit.md': 'skills/effort.md',
-  'skills/commit/conflicts.md': 'skills/effort/conflicts.md',
-  'skills/domain.md': 'skills/effort/domain.md',
+  'skills/commit/conflicts.md': 'skills/effort/landing.md',
+  'skills/domain.md': 'skills/effort/sharpen.md',
+  'skills/effort/conflicts.md': 'skills/effort/landing.md',
+  'skills/effort/debugging.md': 'skills/effort/verify.md',
+  'skills/effort/domain.md': 'skills/effort/sharpen.md',
+  'skills/effort/prototype.md': 'skills/effort/sharpen.md',
+  'skills/effort/tdd.md': 'skills/effort/verify.md',
   'skills/help.md': 'skills/manage.md',
   'skills/implement.md': 'skills/effort.md',
-  'skills/implement/conflicts.md': 'skills/effort/conflicts.md',
-  'skills/implement/diagnosing.md': 'skills/effort/debugging.md',
+  'skills/implement/conflicts.md': 'skills/effort/landing.md',
+  'skills/implement/diagnosing.md': 'skills/effort/verify.md',
   'skills/implement/dispatch.md': 'skills/effort/helpers.md',
   'skills/plain.md': 'skills/write.md',
   'skills/plan.md': 'skills/effort.md',
   'skills/plan/depth.md': 'skills/effort.md',
   'skills/plan/design-it-twice.md': 'skills/effort.md',
   'skills/prose.md': 'skills/write.md',
-  'skills/prototype.md': 'skills/effort/prototype.md',
-  'skills/prototype/logic.md': 'skills/effort/prototype.md',
+  'skills/prototype.md': 'skills/effort/sharpen.md',
+  'skills/prototype/logic.md': 'skills/effort/sharpen.md',
   'skills/prototype/ui.md': 'skills/effort/ui.md',
   'skills/prune.md': 'skills/manage.md',
   'skills/refine.md': 'skills/vision.md',
@@ -224,9 +226,9 @@ export const RETIRED = {
   'skills/survey/report.md': 'skills/review/survey.md',
   'skills/tasks.md': 'skills/effort.md',
   'skills/tasks/labels.md': 'skills/effort/tracker.md',
-  'skills/tdd.md': 'skills/effort/tdd.md',
-  'skills/tdd/mocking.md': 'skills/effort/tdd.md',
-  'skills/tdd/tests.md': 'skills/effort/tdd.md',
+  'skills/tdd.md': 'skills/effort/verify.md',
+  'skills/tdd/mocking.md': 'skills/effort/verify.md',
+  'skills/tdd/tests.md': 'skills/effort/verify.md',
   'skills/update.md': 'skills/manage.md',
   'skills/update/conversion.md': 'skills/manage.md',
   'skills/update/from-2.md': 'skills/manage.md',
@@ -239,7 +241,7 @@ export const RETIRED = {
   'templates/mode.template.md': null,
   'templates/plan.template.md': 'templates/spec.template.md',
   'templates/protocol.template.md': 'protocol.md',
-  'templates/prototype.template.md': 'skills/effort/prototype.md',
+  'templates/prototype.template.md': 'skills/effort/sharpen.md',
   'templates/research.template.md': 'templates/reference.template.md',
   'templates/review.template.md': 'skills/review.md',
   'templates/skill.template.md': null,

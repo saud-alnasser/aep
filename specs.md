@@ -368,9 +368,8 @@ would not do by itself: AEP's own mechanics, and the few habits that still pay
 to state. General craft a current model brings unasked has no page. What the
 five pages retired in 5.6 held beyond that lives on two that stayed. `verify`
 has tests first (a check that can be a test is written before the code, seen
-to fail, committed, and not weakened to pass), the root cause after a fix that
-did not hold, and the rule that two failed corrections of one problem end in a
-fresh start. `sharpen` has prototypes, `landing` has conflicts.
+to fail, committed, and not weakened to pass) and the root cause after a fix
+that did not hold; `sharpen` has prototypes, and `landing` has conflicts.
 
 ### 11.3 The effort spec
 

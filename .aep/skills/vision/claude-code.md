@@ -33,7 +33,14 @@ lives in the draft spec and the vision file. Pass `--effort <level>`, the
 spec's `effort:`, or the cap where the spec is above it, and `--model` with
 the profile's model for its tier (`[[skills/effort/levels]]`). Check
 `claude --help` on this machine for the flags that set the permission mode and
-output format, and pass the human's current mode, never a broader one. When a
+output format, and pass the human's current mode, never a broader one. Where
+they work in auto mode, say so with `--permission-mode auto`: a headless session
+does not take it from their settings, and what its classifier refuses there is
+refused for that one action, so the run goes on. Add `--max-budget-usd` or
+`--max-turns` where the human wants a ceiling. A session in the cloud has
+neither a plugin installed for the user nor their `~/.claude/` settings, so
+AEP's guard and its gate hook are absent there: keep it to efforts whose branch
+a ruleset protects. When a
 usage limit or a restart stops the sessions, the heartbeat
 (`[[skills/vision/running]]`) carries them on: arm it in the vision session
 with `/loop <heartbeat> /aep:vision <slug>: heartbeat`. Write

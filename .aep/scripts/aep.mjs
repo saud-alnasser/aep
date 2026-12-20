@@ -8,6 +8,7 @@
 //   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
+//   node .aep/scripts/aep.mjs gate [<effort>] [--when-ticked] [--limit <seconds>]
 //   node .aep/scripts/aep.mjs review <effort> [--whole]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
@@ -17,14 +18,14 @@
 //   node .aep/scripts/aep.mjs check [--root <tree>] [--json]
 //   node .aep/scripts/aep.mjs usage [--project <dir>] [--since <date>] [--session <id>] [--json]
 //
-// open, close and land print one JSON object carrying a `summary`; status
+// open, close, land and gate print one JSON object carrying a `summary`; status
 // prints a board and bodies a line per item, each JSON with --json; check
 // prints a report; usage is `usage.mjs`'s. Every command is safe to run
 // twice: a step already taken is reported, not taken again.
 //
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
-// and each `cleanup` its `outside:` declares, run in the main checkout after
+// its `gate:` command, run through `gate.mjs` in the effort's worktree, each `cleanup` its `outside:` declares, run in the main checkout after
 // worktrees go,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
@@ -49,6 +50,7 @@ import { aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStag
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
+import { readPass, runGate, treeKey, writePass } from './gate.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
   gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
@@ -2153,12 +2155,17 @@ function close(root, args, { keep = false } = {}) {
     throw new Stop(`builder worktree${held.length > 1 ? 's' : ''} ${held.map((item) => `${item.tree.path} (${item.work})`).join('; ')} hold${held.length > 1 ? '' : 's'} work not on ${branch}. Bring it in, or release it with aep builder ${effort} --release <name> --discard, then close`, { builders: held.map((item) => item.tree.path) });
   }
   // Ready for review means mergeable as it stands: the branch already carries
-  // the newest commit of what its pull request merges into.
+  // the newest commit of what its pull request merges into, and passes the
+  // repository's own gate there.
+  let gatePassed = null;
   if (!stopReason) {
     const behind = behindBase(where, index, spec.fields, git(surface, ['rev-parse', 'HEAD']));
     if (behind) {
-      throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/conflicts, run the checks again, commit, then close`, { behind });
+      throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
+    const gated = gateRun(where, { effort, surface });
+    if (gated.state === 'failed') throw gateStop(effort, gated);
+    if (gated.state === 'passed') gatePassed = gated;
   }
 
   if (stopReason) appendToSection(spec.file, 'Needs you', `- stopped: ${stopReason}`);
@@ -2178,6 +2185,7 @@ function close(root, args, { keep = false } = {}) {
 
   const outcome = { effort, branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
   if (stopReason) outcome.reason = stopReason;
+  if (gatePassed) outcome.gate = { command: gatePassed.command, remembered: gatePassed.remembered };
   // Building is done: builder worktrees holding no work go, and so do the
   // drive letters into the surface, whether or not the surface stays.
   const builders = retireBuilders(where, effort, surface, branch);
@@ -2218,6 +2226,127 @@ function close(root, args, { keep = false } = {}) {
   ].filter(Boolean);
   if (extra.length) outcome.summary += `; ${extra.join('; ')}`;
   return outcome;
+}
+
+// --- gate --------------------------------------------------------------------------------
+
+/** Seconds the gate may take. A suite that needs longer belongs in CI, with the part that catches most mistakes here. */
+const GATE_LIMIT = 540;
+
+/**
+ * The repository's `gate:`, the command a finished change has to pass. Read
+ * from the base, not the branch, so the change being judged cannot loosen it;
+ * `proposed` is the branch's own where it differs, which takes effect once merged.
+ */
+function gateOf(where, surface = null) {
+  const rel = `${where.aepRel}/rules/version-control.md`;
+  const gateIn = (fields) => (typeof fields.gate === 'string' ? fields.gate.trim() : '');
+  const base = knownBase(where);
+  const command = base ? gateIn(frontmatterOf(showAt(where.repo, base, rel))) : '';
+  const file = surface ? path.join(surface, ...rel.split('/')) : null;
+  const own = file && fs.existsSync(file) ? gateIn(readArtifact(file).fields) : command;
+  return { command, base, ...(own !== command ? { proposed: own } : {}) };
+}
+
+/** Where an effort's last pass is kept: the main checkout, so it outlives the worktree. */
+function gateRecord(where, effort) {
+  return path.join(aepIn(where.main, where), 'scratch', effort, 'gate.json');
+}
+
+/** What the gate judges, as a hash: the work without the effort's records, so ticking a check costs no second run. */
+function gateKey(where, command, at) {
+  return treeKey(at.tree, command, { ref: at.ref, except: [`${where.aepRel}/efforts`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`] });
+}
+
+/** True where the gate has already passed on this tree: a worktree as it stands, or a branch's tip. */
+function gateRemembered(where, effort, command, { tree, ref, key = gateKey(where, command, { tree, ref }) }) {
+  return key !== null && readPass(gateRecord(where, effort))?.key === key;
+}
+
+/**
+ * Runs the gate in an effort's worktree, or answers from the record where it
+ * has passed on the same tree. A gate only the branch sets runs where the
+ * caller asks for it with `proposals`; it never refuses a close.
+ */
+function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false }) {
+  const { command, proposed } = gateOf(where, surface);
+  const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
+  if (!about.command) return { state: 'none', ...about };
+  const inForce = Boolean(command);
+  const key = gateKey(where, about.command, { tree: surface });
+  if (gateRemembered(where, effort, about.command, { tree: surface, key })) return { state: 'passed', remembered: true, in_force: inForce, ...about };
+  const log = path.join(aepIn(surface, where), 'scratch', effort, 'gate.log');
+  const before = new Set(dirtyPaths(surface));
+  const result = runGate(about.command, surface, { limit, log });
+  const ran = { in_force: inForce, remembered: false, seconds: result.seconds, log, ...about };
+  if (!result.ok) return { state: 'failed', ...ran, timed_out: result.timedOut, limit, status: result.status, tail: result.tail };
+  const wrote = dirtyPaths(surface).filter((file) => !before.has(file));
+  if (wrote.length) return { state: 'failed', ...ran, wrote, tail: result.tail };
+  if (key && gateKey(where, about.command, { tree: surface }) === key) writePass(gateRecord(where, effort), { key, command: about.command, at: new Date().toISOString(), seconds: result.seconds });
+  return { state: 'passed', ...ran };
+}
+
+/** Why a failed gate stops, in one line; the output's tail travels beside it. */
+function gateReason(gated) {
+  if (gated.wrote) return `the gate \`${gated.command}\` passed but left files git sees: ${gated.wrote.join(', ')}. Commit them, or have git ignore them`;
+  if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate`;
+  return `the gate \`${gated.command}\` failed (exit ${gated.status}). Fix what it names; the whole output is in ${gated.log}`;
+}
+
+function gateStop(effort, gated) {
+  const differs = gated.proposed === undefined ? '' : `. This branch sets gate: ${gated.proposed ? `\`${gated.proposed}\`` : 'empty'}, which counts once it has merged; where the base's gate cannot pass here, that is the human's call`;
+  return new Stop(`${effort}: ${gateReason(gated)}${differs}`, { gate: gated });
+}
+
+/**
+ * `aep gate [<effort>] [--when-ticked] [--limit <seconds>]`: the repository's
+ * own check, as `close` and `land` run it. With no name, the effort whose
+ * worktree this runs in. `--when-ticked` is for a hook: it runs nothing until
+ * every check is ticked, nothing that is not yet in force, and answers `idle`
+ * with why.
+ */
+function gate(root, args) {
+  const where = locate(root);
+  const [wanted] = args.positional;
+  const limit = args.flags.limit === undefined ? GATE_LIMIT : Number(args.flags.limit);
+  if (!Number.isFinite(limit) || limit <= 0) throw new Stop('--limit needs a number of seconds');
+  const whenTicked = Boolean(args.flags['when-ticked']);
+  const idle = (reason) => ({ state: 'idle', reason, summary: `the gate did not run: ${reason}` });
+  if (whenTicked && !gateOf(where).command) return idle('this repository sets no gate');
+  const index = effortIndex(where);
+  let effort = null;
+  if (wanted) {
+    effort = pickEffort([...index.keys()], wanted);
+    if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
+  } else {
+    const here = git(where.repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true });
+    const held = here ? [...index.keys()].filter((name) => index.get(name).some((holder) => holder.branch === here) && branchFrom(index, name) === here) : [];
+    if (held.length !== 1) {
+      if (whenTicked) return idle('no open effort is worked on here');
+      throw new Stop('usage: aep gate <effort> [--limit <seconds>]. With no name it runs in the effort\'s own worktree');
+    }
+    [effort] = held;
+  }
+  const branch = branchFrom(index, effort);
+  const holder = holderOf(where, branch);
+  if (!holder) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
+  if (same(holder.path, where.main)) {
+    if (whenTicked) return idle('the main checkout is never an effort\'s surface');
+    throw heldByMain(where, effort, branch);
+  }
+  if (whenTicked) {
+    const spec = readSpec(path.join(aepIn(holder.path, where), 'efforts', effort));
+    const checks = checksOf(spec.body);
+    if (spec.status !== 'accepted' || !checks.found || checks.total === 0 || checks.open.length > 0) return idle(`${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`);
+  }
+  const gated = gateRun(where, { effort, surface: holder.path, limit, proposals: true });
+  if (gated.state === 'none') return { effort, ...gated, summary: `${effort}: this repository sets no gate: in ${where.aepRel}/rules/version-control.md, so nothing ran` };
+  const note = gated.in_force ? '' : '; the base sets none yet, so this one counts once it has merged';
+  if (gated.state === 'failed') {
+    const reason = `${effort}: ${gateReason(gated)}${note}`;
+    return { effort, ...gated, stop: reason, summary: `stopped: ${reason}` };
+  }
+  return { effort, ...gated, summary: `${effort}: the gate \`${gated.command}\` ${gated.remembered ? 'already passed on this tree' : `passed in ${gated.seconds} s`}${note}` };
 }
 
 // --- land --------------------------------------------------------------------------------
@@ -2355,7 +2484,7 @@ function bringUpToDate(where, index, effort, branch, fields, surfaceOf) {
     return {
       effort, state: 'conflicts', branch, behind, conflicts, surface,
       summary: `${branch} is behind ${behind}, and merging it in conflicts${conflicts.length ? ` in ${conflicts.join(', ')}` : ''}; the merge was undone`,
-      next: `merge ${behind} in (git merge ${behind}), resolve per ${where.aepRel}/skills/effort/conflicts.md, commit, land again`,
+      next: `merge ${behind} in (git merge ${behind}), resolve per ${where.aepRel}/skills/effort/landing.md, commit, land again`,
     };
   }
   return {
@@ -2602,6 +2731,14 @@ function land(root, args) {
     surfaceOf();
     const result = close(root, { positional: [effort], flags: {} }, { keep: true });
     closed = { commit: result.commit ?? null, checks: result.checks ?? null };
+  }
+  // A close already done may be older than the branch: a base merged in since,
+  // a review fix. The gate answers for the head that lands, and costs nothing
+  // where it has passed on this tree.
+  const asked = gateOf(where).command;
+  if (asked && !gateRemembered(where, effort, asked, { tree: where.repo, ref: branch })) {
+    const gated = gateRun(where, { effort, surface: surfaceOf() });
+    if (gated.state === 'failed') throw gateStop(effort, gated);
   }
 
   // With no tracker nothing leaves the clone: pushing is the human's too.
@@ -3326,7 +3463,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole', 'clear'];
+const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3783,6 +3920,7 @@ const COMMANDS = {
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
+  gate,
   review,
   builder,
   check,
@@ -3888,6 +4026,9 @@ const USAGE = [
   '                                                        once merged, delete its branch too',
   '  land <effort> [--bypass <why>]                        up to date, closed, pushed, ready, checks read,',
   '                                                        merged under a grant, tidied: one step per run',
+  '  gate [<effort>] [--limit <seconds>]                   run the repository\'s own check, its gate:, as',
+  '       [--when-ticked]                                  close and land do; a pass on the same tree is',
+  '                                                        remembered; --when-ticked waits for the ticks',
   '  review <effort> [--whole]                             start a review round and record it: the whole',
   '                                                        branch in build 1, else the delta since reviewed:;',
   '                                                        two rounds per build',

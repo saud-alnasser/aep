@@ -4,6 +4,10 @@ use-when: "committing, branching, opening an effort, or preparing work to land"
 tracker: github
 # Run in every new worktree before work starts. Nothing to install here.
 setup: ""
+# What a finished change has to pass here before it closes or lands, read from
+# main. The fast part of CI, in seconds; the whole suite takes about ten minutes
+# on Windows, so run it yourself and let CI require it.
+gate: "node src/scripts/manifest.mjs --check && node src/scripts/verify.mjs --section adapters && node .aep/scripts/aep.mjs check"
 # In a worktree a runtime created: auto skips setup where the runtime declares
 # its own; aep always runs it; runtime leaves it to the runtime.
 runtime-setup: auto
