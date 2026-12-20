@@ -919,6 +919,7 @@ function main() {
     process.stdout.write('\nwrote .aep/index.md\n');
     if (update) sweepAfterUpdate(repo, aep);
     process.stdout.write('next: node .aep/scripts/aep.mjs check\n');
+    if (update) process.stdout.write(`then: node .aep/scripts/aep.mjs upgrade --from "${from.split(path.sep).join('/')}", what else has an older release's shape, for the human to approve\n`);
   }
 }
 

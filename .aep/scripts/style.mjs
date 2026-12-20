@@ -94,6 +94,7 @@ export function nameOf({ effort = null, vision = null, title = null }) {
 export function badTitle(title) {
   if (title === undefined || title === null || title === '') return null;
   const text = String(title).trim();
+  if (/^<.*>$/.test(text)) return `title is still the template's ${text}; write the subject, or remove the line`;
   if (text.length > TITLE_MAX) return `title is ${text.length} characters; write the subject in general words, ${TITLE_MAX} at most`;
   return /^#?\d+\s*(?:[\u00b7:-]|$)/.test(text) ? 'title starts with a number; AEP adds the effort\'s own, so write the subject alone' : null;
 }

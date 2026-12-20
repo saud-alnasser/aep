@@ -4,9 +4,8 @@ use-when: "a change is wanted that fits one pull request: a feature, a fix, a re
 
 # /aep:effort: one change, owned end to end
 
-You own this effort from request to finished branch: the design, the code, the
-tests, the evidence. The steps below
-are the usual order; the checks decide when it is done.
+You own this effort from request to finished branch: design, code, tests,
+evidence. The steps are the usual order; the checks decide when it is done.
 
 ## 1. Understand
 
@@ -15,8 +14,8 @@ vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
 which may match an open issue, or turn out to be a vision rather than one
 effort.
 
-Read `index.md`, `product.md` where there is one, the rules, contexts and
-references that apply, and the code you will change. If the effort comes from a vision, read its vision file: the launch
+Read `index.md`, `product.md` if there is one, the rules, contexts and
+references that apply, and the code to change. If the effort comes from a vision, read its vision file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
@@ -28,7 +27,7 @@ with your recommended answer, and only where the answer would change what you
 build. Ask too whether this effort may merge itself once the required checks
 pass (`merge: auto` in the spec), unless its vision answered that. If the human
 said not to ask, write your assumptions in the spec, keep `merge: human`, and
-go. Never ask about steps this skill defines.
+go.
 
 ## 2. Spec and open
 
@@ -51,7 +50,8 @@ Then open it:
 node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--number <n>]
 ```
 
-Work only in the `surface` it prints. Where `tracker:` is on, follow
+Work only in the `surface` it prints, and give your thread the `name` it
+prints (`[[skills/effort/runtimes]]`). Where `tracker:` is on, follow
 `[[skills/effort/tracker]]`.
 A completion condition (Claude Code's `/goal`) is set by the message that
 started you, never by you; where one is set, it holds you to your checks.
@@ -75,7 +75,8 @@ Load a page when it applies:
 | a fix did not hold | `[[skills/effort/verify]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
-| a level, a model, a visual or a timer, in your runtime | `[[skills/effort/runtimes]]` |
+| a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
+| the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
 Commit as you go, in the repository's commit convention; write down what you
 had to learn about a tool with `[[skills/learn]]`.
@@ -88,7 +89,7 @@ and `land` refuse without. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
 cannot meet stays unticked with what blocked it under `# Needs you`. Keep the
 spec's `stage:` current where ticks cannot show it (`review 2`), and a
-measured effort's `measure:` (`legality 72% -> 95%`).
+measured effort's numbers in `measures:`.
 
 ## 5. Review
 
@@ -99,9 +100,9 @@ decline the wrong ones with a reason.
 
 ## 6. Close
 
-Write `# Decisions`: the significant choices you made, one line of why each.
-Then land it per `[[skills/effort/landing]]`: up to date with its base, closed,
-ready for review, and merged only under the human's grant:
+Write `# Decisions`: each significant choice, one line of why.
+Then land it per `[[skills/effort/landing]]`: up to date, closed, ready for
+review, and merged only under the human's grant:
 
 ```
 node .aep/scripts/aep.mjs land <effort>

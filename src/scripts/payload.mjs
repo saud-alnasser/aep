@@ -32,6 +32,7 @@ export const PAYLOAD_SCRIPTS = [
   'disk.mjs',
   'gate.mjs',
   'settings.mjs',
+  'upgrade.mjs',
   'usage.mjs',
   'board.mjs',
   'board-render.mjs',
@@ -128,7 +129,9 @@ export const NOTICES = [
       '.aep/settings.md (the team, committed) and .aep/settings.local.md (the human, in this project, gitignored). The old files are read until 6.0. ' +
       'Show the human node .aep/scripts/aep.mjs settings --move, and write it with --apply on their yes. ~/.aep/profile.md is shared: rename it with ' +
       '--move --home --apply only once every repository they work in runs 5.7, then offer to move each preference that names one project into that ' +
-      'project\'s settings.local.md (skills/learn/home). A CODEOWNERS that names .aep/rules/ should name .aep/settings.md too, since it holds the gate.',
+      'project\'s settings.local.md (skills/learn/home). A CODEOWNERS that names .aep/rules/ should name .aep/settings.md too, since it holds the gate. ' +
+      'node .aep/scripts/aep.mjs upgrade --from <aep> lists everything else that still has an older release\'s shape, here, on the forge and on this machine, ' +
+      'whichever upgrade left it: show it to the human once and update what they approve (skills/manage/upgrade).',
   },
 ];
 

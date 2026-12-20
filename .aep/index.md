@@ -6,12 +6,14 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Skills
 
+- [[skills/catchup]]: the human asks where things are, what changed or what needs them, comes back after a while, or wants that report on a timer; also each beat of a heartbeat
+  - [[skills/catchup/timers]]: arming, changing or ending a heartbeat's timer, or a thread stopped at a usage limit, in the runtime you are in
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
-  - [[skills/effort/runtimes]]: setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in
+  - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
@@ -29,6 +31,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a person's settings, and the human wants to know what can go and what a tool should enforce instead
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
+  - [[skills/manage/upgrade]]: a repository on AEP 5 declares an older release, or the human asks whether everything is up to date: what to replace, what to show them, and how to update what they approve
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
@@ -37,11 +40,11 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
   - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
-  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit
+  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
-  - [[skills/write/visuals]]: reporting status, a plan, a comparison, a catch-up or a vision's heartbeat to the human, where a small visual in the chat would say it faster
+  - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, time or heading to use
 
 ## Agents
 

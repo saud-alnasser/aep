@@ -1,12 +1,13 @@
 ---
-use-when: "setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in"
+use-when: "setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in"
 ---
 
 # Runtimes: one set of rules, each tool's controls
 
 The skills say what to do in words any runtime can follow. This page and the
 vision's runtime pages (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
-are the only places that name one runtime's tools. Where your runtime lacks a
+are, with `[[skills/catchup/timers]]` for timers and usage limits, the only
+places that name one runtime's tools. Where your runtime lacks a
 control, take the fallback and say so in your report; never stop for it.
 
 ## Reasoning level
@@ -60,6 +61,19 @@ dispatch that forgets still lands at high and medium, and only the parameter
 can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
 
+## A thread's name
+
+A thread is named as `aep open` and `aep status` say: its effort's number, or
+its vision, then the subject in general words, `#12 · CSV export`. The subject
+is the spec's or vision's `title:`. Set the name when the work starts, and again
+only when the subject changes, never for a step or a state.
+
+| Tool | Set it |
+| --- | --- |
+| T3 Code | `title` at `t3_thread_launch`; later and for your own thread, `t3_thread_update` with `action: "rename"` |
+| Claude Code | `claude --name "<name>"` at launch; `/rename` is the person's |
+| Codex | none found in codex-cli 0.179.0: say the name in your first line |
+
 ## A visual in the chat
 
 | Runtime | Show it |
@@ -70,14 +84,6 @@ overrides everything.
 
 Without one, the same report carries a Markdown table or the text progress
 strip `aep status` prints (`[[skills/write/visuals]]`).
-
-## A timer
-
-| Runtime | Arm it |
-| --- | --- |
-| T3 Code | `schedule_task`, as `[[skills/vision/t3code]]` says |
-| Claude Code | `/loop <interval> <prompt>`, as `[[skills/vision/claude-code]]` says |
-| none | check at the start of each turn: beat when the last beat's report is older than the interval |
 
 ## Waiting on a pull request's checks
 

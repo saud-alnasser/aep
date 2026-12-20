@@ -12,19 +12,18 @@ decoration; add no others.
 
 | Report | Heading | Sections, in order |
 | --- | --- | --- |
-| Heartbeat | `### 🫀 Heartbeat · HH:MM` | the stage strip; what changed; what needs you, or "nothing needs you" |
-| Catch-up | `## 👋 While you were away` | merged; in flight, with the stage strip; decisions waiting, each with what is needed to answer it |
+| Catch-up | `## 👋 Catch-up · HH:MM` | drawn by `aep catchup` (`[[skills/catchup]]`): what changed; each effort; what needs you; what stopped |
+| Heartbeat | `### 🫀 Heartbeat · HH:MM` | the same, on a timer; one line where nothing changed |
 | Landed | `### ✅ Landed · <effort>` | what it does now; the pull request and its evidence; what it unblocks; the board |
 | Needs you | `### ✋ Needs you · <topic>` | the question in a `> [!IMPORTANT]` callout; the options, with your recommendation; what happens meanwhile |
 | Blocked | `### ⛔ Blocked · <effort>` | the cause; what was tried; the way out |
 | Plan or proposal | `## 🧭 Plan · <name>` | the goal; the steps or slices; costs and risks; the decision asked |
 | Explainer | `## 📖 <topic>` | the short answer first; the visual; the detail, folded |
 
-`HH:MM` is the local time of the beat. Any kind may end with one `New word:`
+Colours, bars, times and names are `[[skills/write/visuals]]`. Any kind may end with one `New word:`
 line, after its last section, where a term truly helps. Write each with the Markdown of
 `[[skills/write]]`: headings, bold key words, lists, tables, callouts, folds,
 fenced code and exact names in backticks. Lead with a visual where the runtime
-renders one in the chat (`[[skills/write/visuals]]`), else a Markdown table or
-the text strip, and keep it short. A
+renders one in the chat, else its text signs, and keep it short. A
 report that fits no pattern borrows the nearest one's habits: the answer
 first, what needs the human in a callout, long detail folded.

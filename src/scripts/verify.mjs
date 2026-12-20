@@ -29,6 +29,7 @@ const HOOKS = path.join(SRC, 'adapters', 'claude', 'hooks');
 const load = (file) => import(pathToFileURL(file).href);
 const contract = await load(path.join(SCRIPTS, 'contract.mjs'));
 const payload = await load(path.join(SCRIPTS, 'payload.mjs'));
+const style = await load(path.join(SCRIPTS, 'style.mjs'));
 
 // --- what specs.md says ships and what it costs, read from the specification
 // itself (sections 15 and 16) rather than from the scripts, so a script that
@@ -80,7 +81,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
@@ -765,7 +766,7 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat checks\s+every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat\s+\(`\[\[skills\/catchup\]\]`\) checks every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
   ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
@@ -3794,7 +3795,7 @@ section('effort', async () => {
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: lots\nproduct: anyone\nheartbeat: 5m\n---\n\n# Vision\n\nShip.\n');
   reindex();
   const visionCheck = check();
-  ok(visionCheck.code === 1 && /cap is "lots", a level/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": a number of minutes or hours, at least 10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
+  ok(visionCheck.code === 1 && /cap is "lots", a level/.test(visionCheck.stdout) && /product is "anyone"/.test(visionCheck.stdout) && /heartbeat is "5m": [^\n]*10m/.test(visionCheck.stdout), 'check rejects a vision\'s unknown effort-cap, product and a heartbeat under 10 minutes', visionCheck.stdout);
   for (const named of ['opus', 'openai/strong', 'claude-opus-5-5']) {
     spec(`medium\nmodel: ${named}`);
     reindex();
@@ -4214,7 +4215,7 @@ section('effort', async () => {
   const stageOf = (fields) => { const s = contract.effortStage(fields); return `${s.stage}${s.round ? ` ${s.round}` : ''}`; };
   eq([stageOf({}), stageOf({ commits: 2 }), stageOf({ commits: 2, ticked: 1, total: 3 }), stageOf({ ticked: 3, total: 3 }), stageOf({ status: 'implemented', ticked: 3, total: 3 })], ['plan', 'build', 'prove', 'review', 'land'], 'the stage follows the record: plan, build, prove, review, land');
   eq([stageOf({ ticked: 0, total: 11, stage: 'review 1' }), stageOf({ ticked: 3, total: 3, stage: 'build' }), stageOf({ stage: 'soon' })], ['review 1', 'review', 'plan'], 'stage: moves an effort on, never back, and a bad one is ignored');
-  eq([contract.stageStrip(contract.effortStage({ stage: 'review 1' })), contract.stageStrip(contract.effortStage({}))], ['\u25a0\u25a0\u25a0\u25a1\u25a1 review 1/2', '\u25a1\u25a1\u25a1\u25a1\u25a1 plan'], 'the strip fills one segment per stage done, a review against its budget of two');
+  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['🟩🟩🟩🟦⬜ Review 1/2', '🟨⬜⬜⬜⬜ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
   const rebuilt = contract.effortStage({ stage: 'review 1/2 (build 2)', build: 2 });
   eq([rebuilt.stage, rebuilt.round, rebuilt.build, contract.stageLabel(rebuilt), contract.stageLabel(contract.effortStage({ stage: 'review 2', build: 1 }))], ['review', 1, 2, 'review 1/2 (build 2)', 'review 2/2'], 'a spec changed mid-effort shows its build: review 1/2 (build 2)');
   eq(board?.efforts?.map((e) => [e.stage, e.stage_index]), [['plan', 0], ['plan', 0]], 'status --json carries each effort\'s stage: just opened is plan');
@@ -4227,7 +4228,7 @@ section('effort', async () => {
   const staged = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0]?.efforts?.find((e) => e.effort === '1-hard-thing');
   eq([staged?.stage, staged?.measure], ['build', 'legality 72% -> 95%'], 'a commit past opening is build, and measure: rides with it');
   const strip = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/\u25a0\u25a1\u25a1\u25a1\u25a1 build; legality 72% -> 95%/.test(strip), 'aep status prints the stage strip and the measure', strip);
+  ok(/🟩🟨⬜⬜⬜ Build; ⬜{10} 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
 
   // A cap the profile alone sets holds an effort above it; a bad value is
   // reported where the human reads; a vision marked done no longer lowers it;
@@ -4431,8 +4432,14 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking\s+a\s+thread\s+is\s+one\s+thing\s+a\s+beat\s+can\s+do,\s+not\s+its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
-  ok(/schedule: \{ type: "interval", everyMs: <heartbeat in ms> \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each runtime page says how to arm the heartbeat');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as\s+the\s+vision\s+file's\s+`heartbeat:`\s+says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
+  const timers = read(path.join(SRC, 'skills', 'catchup', 'timers.md'));
+  ok(/schedule: \{ type: "interval", everyMs: <ms> \}/.test(timers) && /`bindToCurrentThread: true`/.test(timers) && /`\/loop <interval> <prompt>`/.test(timers) && /\| Codex, and any other \| none/.test(timers), 'the timers page says how each runtime arms the heartbeat, and what to do with none');
+  ok(read(path.join(SRC, 'skills', 'vision', 't3code.md')).includes('[[skills/catchup/timers]]') && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each vision page leads to it');
+  for (const tool of ['T3 Code', 'Claude Code, open', 'Claude Code, `claude -p`', 'Codex alone']) ok(timers.includes(`| ${tool} |`), `the timers page says how ${tool} carries on after a usage limit`);
+  const naming = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
+  ok(/## A thread's name/.test(naming) && /never for a step or a\s+state/.test(runtimes) && ['T3 Code', 'Claude Code', 'Codex'].every((tool) => new RegExp(`## A thread's name[\\s\\S]*\\| ${tool} \\|[\\s\\S]*## A visual`).test(naming)), 'the runtimes page says how each tool names a thread');
+  ok(/title:\s+<the name aep open printed/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /`--name` with the name `aep\s+open` printed/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /give your thread the `name`/.test(effortSkill), 'a launch, and the effort itself, name the thread as aep does');
   ok(/modelSelection:\s+\{ instanceId, model: <tier's model>, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort and its tier\'s model');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the (?:profile|roster)'s model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
@@ -4477,7 +4484,7 @@ section('woven', () => {
   const credits = [
     ['skills/effort/verify.md', /`create-verification-skill`/],
     ['skills/vision/iteration.md', /`create-verification-skill`/],
-    ['skills/vision/running.md', /`ketchup`/],
+    ['skills/catchup.md', /`ketchup`/],
     ['skills/review.md', /`interrogate`/],
     ['skills/effort/sharpen.md', /`exhaust-the-design-space`/],
     ['skills/learn.md', /`correct`/],
@@ -4498,7 +4505,7 @@ section('woven', () => {
   ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
   ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage) && /survives a squash merge/.test(verifyPage), 'the verify page writes and keeps the drive page');
   const effortSkill = src('skills/effort.md');
-  ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` where there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
+  ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` if there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
   const drive = src('templates/drive.template.md');
   for (const part of ['## Launch', '## Doctor', '## Drive', '## Evidence', '## Cleanup', '## Features', 'paths:', 'verified:']) ok(drive.includes(part), `the drive template carries ${part}`);
   const product = src('templates/product.template.md');
@@ -4508,7 +4515,7 @@ section('woven', () => {
   ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
   ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Distill a design document's core and link it for the\s+detail; do not copy it/.test(src('skills/install.md')) && /only on\s+their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
-  ok(/5\.4's `\.aep\/product\.md`, is\s+drafted, shown, and written only on their yes/.test(src('skills/manage.md')), 'the upgrade drafts it the same way');
+  ok(/Show the new text for a page, a body, a product page or a roster\s+they would be vouching for/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page before it is written');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
@@ -4516,14 +4523,16 @@ section('woven', () => {
   ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
-  ok(/## Catching the human up/.test(running) && /so one reply settles it/.test(running), 'the running page catches the human up with decidable asks');
+  const catchup = src('skills/catchup.md');
+  ok(/so one reply settles it/.test(catchup) && /only reads and reports/.test(catchup) && /Never write your own HTML/.test(catchup) && /Never state a\s+percentage nobody measured/.test(catchup), 'the catch-up asks for decisions one reply settles, and only reads when the human asks');
+  ok(/a vision wakes the efforts it launched, an effort only itself/.test(catchup) && /the human did not stop it/.test(catchup) && /Never\s+move it to another provider/.test(catchup), 'the catch-up page says whom a beat may wake');
   ok(/runs by itself once for every new vision/.test(src('skills/reframe.md')), 'reframe runs once for a new vision without being asked');
   const write = src('skills/write.md');
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');
   const visuals = src('skills/write/visuals.md');
   const patterns = src('skills/write/reports.md');
-  ok(['### 🫀 Heartbeat · HH:MM', '## 👋 While you were away', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
-  ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && (running.match(/\[\[skills\/write\/reports\]\]/g) ?? []).length === 2, 'the write skill points each report at its pattern, and the heartbeat and catch-up use theirs');
+  ok(['### 🫀 Heartbeat · HH:MM', '## 👋 Catch-up · HH:MM', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
+  ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
@@ -4531,12 +4540,11 @@ section('woven', () => {
   ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
-  ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/vision/running.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
-  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`\[\[skills\/effort\/runtimes\]\]` says how each runtime\s+shows one/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /one small visual in the\s+chat itself/.test(visuals) && /never a separate site/.test(visuals) && /where the runtime can render one \(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
-  ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
-  ok(/report it with the progress strip/.test(src('skills/vision/running.md')), 'a heartbeat reports with the strip where something changed');
+  ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -4552,6 +4560,179 @@ section('woven', () => {
     const hits = shippedMarkdown().filter(({ rel }) => read(path.join(SRC, ...rel.split('/'))).includes(stale)).map(({ rel }) => rel);
     eq(hits, [], `no shipped file names ${stale}`);
   }
+});
+
+section('style', async () => {
+  const { STATES, HEADINGS, TITLE_MAX } = style;
+  eq(Object.values(STATES).map((state) => `${state.dot}${state.square} ${state.word}`), ['🟢🟩 done', '🔵🟦 running', '🟡🟨 waiting', '🔴🟥 stopped', '⚪⬜ not started'], 'five states, each a dot, a square and its word');
+  eq([style.amountBar(7, 17), style.amountBar(0, 5), style.amountBar(1, 400), style.amountBar(399, 400), style.amountBar(5, 5), style.amountBar(0, 0), style.amountBar(9, 5)],
+    [4, 0, 1, 9, 10, 0, 10].map((n) => '🟩'.repeat(n) + '⬜'.repeat(10 - n)), 'an amount is ten squares: started never reads as none, short of the whole never as full');
+  eq([style.stageSquares(3), style.stageSquares(3, 'waiting'), style.stageSquares(1, 'stopped'), style.stageSquares(4, 'done'), style.stageSquares(0, 'todo')],
+    ['🟩🟩🟩🟦⬜', '🟩🟩🟩🟨⬜', '🟩🟥⬜⬜⬜', '🟩🟩🟩🟩🟩', '🟦⬜⬜⬜⬜'], 'a stage is five squares, the current one coloured by its state');
+  const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min).getTime();
+  eq([style.clock(at(2026, 12, 20, 9, 5), at(2026, 12, 20, 13, 30)), style.clock(at(2026, 12, 19, 13, 30), at(2026, 12, 20, 13, 30)), style.clock(at(2025, 12, 19, 13, 30), at(2026, 12, 20, 13, 30))],
+    ['09:05', '19 Dec 13:30', '19 Dec 2025 13:30'], 'a time is local and 24-hour, with its day where that is not today');
+
+  // One name for an effort or a vision, wherever it is shown.
+  eq([style.nameOf({ effort: '12-csv-export', title: 'CSV export' }), style.nameOf({ effort: '12-csv-export' }), style.nameOf({ effort: 'csv-export' }), style.nameOf({ vision: 'alpha', title: 'First playable' }), style.nameOf({ vision: 'alpha', title: 'Vision' }), style.nameOf({ vision: 'alpha' })],
+    ['#12 · CSV export', '#12 · Csv export', 'Csv export', 'Vision alpha · First playable', 'Vision alpha', 'Vision alpha'], 'a name is the number, then the title or the slug\'s words');
+  eq([undefined, 'CSV export', 'AEP 5.7 release', '3D models', '2026 roadmap'].map((title) => style.badTitle(title)), [null, null, null, null, null], 'a general title passes, a number inside it too');
+  eq(['x'.repeat(TITLE_MAX + 1), '#12 CSV', '12: CSV', '12 · CSV', '<CSV export>'].map((title) => Boolean(style.badTitle(title))), [true, false, true, true, true], 'a title too long, numbered, or still the template\'s does not');
+
+  // Nothing AEP writes about the work uses another colour, bar or mark.
+  eq(style.strangeMarks('🟩 ✋ plain · → ©'), [], 'the style\'s own marks, arrows and dots pass');
+  eq(style.strangeMarks('■□ ▓ 🙋 🟣'), ['■', '□', '▓', '🙋', '🟣'], 'another bar, mark or colour is seen');
+  const shipped = [...listFiles(SRC, (f) => /^(?:skills|agents|templates)\/.*\.md$/.test(f) || f === 'protocol.md').map((f) => [f, read(path.join(SRC, ...f.split('/')))]),
+    ['.github/pull_request_template.md', read(path.join(REPO, '.github', 'pull_request_template.md'))]];
+  for (const script of ['aep.mjs', 'board.mjs', 'board-render.mjs', 'catchup.mjs', 'settings.mjs', 'check.mjs', 'reconcile.mjs']) shipped.push([`scripts/${script}`, read(path.join(SCRIPTS, script))]);
+  eq(shipped.map(([f, text]) => [f, style.strangeMarks(text)]).filter(([, marks]) => marks.length), [], 'the skills, templates and commands use the one style\'s marks and no other');
+  const page = read(path.join(SRC, 'skills', 'write', 'visuals.md'));
+  for (const state of Object.values(STATES)) ok(page.includes(`| ${state.dot} ${state.square} | ${state.color} |`), `the style page gives ${state.word} its signs and its colour`);
+  const heads = [...listFiles(path.join(SRC, 'templates')).map((f) => read(path.join(SRC, 'templates', f))), read(path.join(SRC, 'skills', 'write', 'reports.md'))].join('\n');
+  for (const [kind, mark] of Object.entries({ needs: '✋ Needs you', outcome: '🎯 Outcome', changed: '🔧 What changed', checks: '✅ Checks', evidence: '🧪 Evidence', catchup: '👋 Catch-up', heartbeat: '🫀 Heartbeat', landed: '✅ Landed', blocked: '⛔ Blocked', plan: '🧭 Plan' })) {
+    ok(mark.startsWith(HEADINGS[kind]) && heads.includes(mark), `${mark} is one heading, in code and on the page`);
+  }
+});
+
+section('catchup', async () => {
+  const catchup = await load(path.join(SCRIPTS, 'catchup.mjs'));
+  const NOW = new Date(2026, 11, 20, 13, 30).getTime();
+  const MIN = 60000;
+  const beatOf = (own, opts) => contract.heartbeatOf(own, opts);
+  const effort = (name, more = {}) => ({ effort: name, name: style.nameOf({ effort: name }), status: 'accepted', stage: 'build', stage_index: 1, stage_label: 'build', checks: { ticked: 1, total: 4 }, waiting: [], ...more });
+  const vision = { type: 'vision', name: 'alpha', title: 'Vision alpha · First playable' };
+  const visionRow = { slug: 'alpha', title: vision.title, merged: 1, total: 6, ready: ['sound'], later: 1 };
+  const { measures } = contract.measuresOf({ measures: ['{ name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }', '{ name: turn time, value: 900 ms, at-most: 800 ms, run: bench 12-20 }'] });
+  const five = [effort('2-run', { measures }), effort('3-wait'), effort('4-stop'), effort('5-fail'), effort('6-ask', { waiting: ['Which separator?'] })];
+  const input = { efforts: {
+    '2-run': { thread: 'running', done: 'the parser', now: 'the export', next: 'review' },
+    '3-wait': { thread: 'waiting', why: 'its usage limit' },
+    '4-stop': { thread: 'stopped', by: 'limit', resets: '2026-12-20T12:00' },
+    '5-fail': { thread: 'failed', by: 'error', why: 'the build tool crashed' },
+  } };
+  const make = (more = {}) => catchup.reportOf({ scope: vision, efforts: five, merged: ['1-done'], visions: [visionRow], free: 90, input, heartbeat: beatOf(), now: NOW, ...more });
+
+  // Each state, in both forms, from one set of data.
+  const first = make({ record: { catchup: { at: NOW - 60 * MIN, facts: { merged: [], decisions: 0, efforts: {} }, before: null } } });
+  eq(first.efforts.map((view) => [view.name, view.state, view.word]), [
+    ['2-run', 'running', 'running'], ['3-wait', 'waiting', 'waiting: its usage limit'], ['4-stop', 'stopped', 'stopped: a usage limit, reset 12:00'],
+    ['5-fail', 'stopped', 'failed: the build tool crashed'], ['6-ask', 'waiting', 'needs you'], ['1-done', 'done', 'landed'],
+  ], 'a running, waiting, stopped, failed, asking and landed effort each get their state and words');
+  const markdown = catchup.renderMarkdown(first);
+  const html = catchup.renderHtml(first);
+  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 🔵 1 running · 🟡 2 waiting · 🔴 2 stopped · 🟢 1 landed · 90 GB free'), 'it opens with the time, the vision and a count of each state', markdown);
+  for (const text of ['**#2 · Run** · 🔵 running\n\n- 🟩🟦⬜⬜⬜ Build · checks 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 1 of 4\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
+    '📏 legality 🟢 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 95%, at least 90%, met · nightly 12-20', '📏 turn time 🟡 900 ms, at most 800 ms, not met · bench 12-20',
+    '🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 1 of 6 landed · ⚪ 1 ready to start: sound, 1 waiting for others', '**✋ Needs you**\n\n1. Which separator? (#6 · Ask)', '🔁 Stopped threads', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
+  for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
+  ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
+  ok(/prefers-color-scheme:dark/.test(html) && /max-width:560px/.test(html) && /var\(--success,/.test(html), 'it has light, dark and narrow forms, in the runtime\'s own colours where it gives them');
+  eq([style.strangeMarks(markdown), style.strangeMarks(html)], [[], []], 'both are in the one style');
+  const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
+  ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
+  const alone = catchup.renderMarkdown(make({ input: {}, efforts: [effort('2-run')], merged: [], visions: [] }));
+  ok(/⚪ thread state unknown/.test(alone) && /Nothing needs you\./.test(alone) && !/📏/.test(alone), 'without the agent\'s words it is whole, says the thread\'s state is unknown, and shows no measure', alone);
+  const closed = make({ efforts: [effort('7-closed', { status: 'implemented', waiting: ['ready to merge'] })], input: {}, merged: [] });
+  eq([closed.efforts[0].word, closed.decisions.map((item) => item.question)], ['ready to merge', ['Merge #7 · Closed? It is done and waits for your word.']], 'a closed effort asks for its merge once');
+  const worded = make({ input: { ...input, decisions: [{ effort: '6-ask', question: 'Comma or tab?', options: ['comma', 'tab'], recommend: 'comma' }] } });
+  eq(worded.decisions.map((item) => item.question), ['Comma or tab?'], 'a decision the agent words stands in for what the spec asks');
+
+  // Whom a beat wakes: never on a person's question, never one they stopped.
+  const acts = (more) => Object.fromEntries(make({ beat: true, ...more }).resume.map((item) => [item.name, item.act]));
+  const down = (said) => ({ input: { efforts: { '4-stop': said } }, efforts: [effort('4-stop')] });
+  eq(acts({}), { '4-stop': 'wake', '5-fail': 'wake' }, 'a beat wakes one that failed, and one whose limit reset and that did not carry on');
+  eq(Object.fromEntries(make().resume.map((item) => [item.name, item.act])), { '4-stop': 'offer', '5-fail': 'offer' }, 'a catch-up the human asked for only offers');
+  eq([
+    acts(down({ thread: 'stopped', by: 'human' })), acts(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T13:25' })), acts(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T15:00' })),
+    acts({ ...down({ thread: 'failed', by: 'error' }), heartbeat: beatOf({ every: '1h', wake: 'off' }) }), acts(down({ thread: 'ended' })), acts({ ...down({ thread: 'ended' }), efforts: [effort('4-stop', { waiting: ['a choice'] })] }),
+    acts({ ...down({ thread: 'failed' }), scope: { type: 'all', name: 'all', title: 'repo' } }), acts({ ...down({ thread: 'failed' }), scope: { type: 'effort', name: '4-stop', title: '#4 · Stop' } }),
+  ].map((item) => item['4-stop'] ?? null), ['leave', 'later', 'later', 'offer', 'wake', null, 'offer', 'self'], 'one the human stopped stays; one within ten minutes of its reset is given time; wake: off only offers; one that ended before its work is woken, one that asks is not; a report on everything wakes none; an effort carries itself on');
+
+  // The timer after a beat.
+  const timer = (more) => make({ beat: true, visions: [{ ...visionRow, ready: [] }], ...more }).timer;
+  const asks = [effort('6-ask', { waiting: ['Which?'] })];
+  eq([timer({}).act, timer({ efforts: asks, input: {} }).act, timer(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T18:00' })).act, timer(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T13:40' })).act,
+    timer({ efforts: [], merged: ['1', '2'], visions: [{ ...visionRow, merged: 2, total: 2, ready: [], later: 0 }] }).act, timer({ efforts: asks, input: {}, visions: [visionRow] }).act, timer({ heartbeat: beatOf('off') }).act],
+  ['keep', 'pause', 'once', 'keep', 'remove', 'keep', 'remove'], 'the timer stays while work runs or is ready, pauses when all waits on the human, waits once for a far reset, and ends when all has landed or it is off');
+  eq(timer(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T18:00' })).at, new Date(2026, 11, 20, 18, 10).getTime(), 'one wake-up is ten minutes after the reset');
+
+  // Nothing changed, what changed, and a run repeated.
+  const one = make({ beat: true });
+  const same = make({ beat: true, now: NOW + 60 * MIN, record: one.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'other words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
+  ok(!same.quiet && same.changes.some((item) => item.text === 'stopped → running'), 'a thread that runs again is a change');
+  const still = make({ beat: true, now: NOW + 120 * MIN, record: same.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'newer words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
+  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 🔵 3 running · 🟡 2 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
+  ok(!make({ beat: true, now: NOW + 120 * MIN, record: same.record, heartbeat: beatOf({ report: 'always' }), input: { efforts: { ...input.efforts, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } }).quiet, 'report: always gives the whole report each time');
+  const moved = make({ beat: true, now: NOW + 60 * MIN, record: one.record, merged: ['1-done', '3-wait'], efforts: [effort('2-run', { stage: 'review', stage_index: 3, stage_label: 'review 1/2', checks: { ticked: 4, total: 4 }, measures: [{ ...measures[0], value: '97%' }, measures[1]] }), ...five.slice(2)] });
+  eq(moved.changes.slice(0, 2), [{ state: 'done', name: '3-wait', text: 'landed', title: '#3 · Wait' }, { state: 'running', name: '2-run', text: 'Build → Review 1/2, checks 1 → 4 of 4, legality 95% → 97%', title: '#2 · Run' }], 'a report names what landed, and each effort\'s stage, checks and measures from and to');
+  const retry = make({ beat: true, now: NOW + 62 * MIN, record: moved.record, merged: ['1-done', '3-wait'], efforts: [effort('2-run', { stage: 'review', stage_index: 3, stage_label: 'review 1/2', checks: { ticked: 4, total: 4 }, measures: [{ ...measures[0], value: '97%' }, measures[1]] }), ...five.slice(2)] });
+  eq([retry.changes, retry.since], [moved.changes, moved.since], 'a beat run again within five minutes says the same');
+  ok(make({ now: NOW + 5, record: one.record }).since === null, 'a catch-up and a beat each have their own last time');
+
+  // What the agent may give, and a slip named.
+  const wrong = (data) => catchup.inputProblems(data, ['2-run']);
+  eq(wrong({ efforts: { '2-run': { thread: 'running', by: 'limit', resets: '2026-12-20T14:00' } }, decisions: [{ question: 'Q?', options: ['a'], recommend: 'a' }] }), [], 'a full input passes');
+  for (const [data, said] of [[{ html: '<b>' }, /"html" is not one of/], [{ efforts: { '9-x': {} } }, /no effort of this report/], [{ efforts: { '2-run': { thread: 'busy' } } }, /thread is "busy"/], [{ efforts: { '2-run': { percent: '40' } } }, /"percent" is not one of/], [{ efforts: { '2-run': { resets: 'soon' } } }, /resets is "soon"/], [{ decisions: [{ options: [] }] }, /needs a question/], [[], /one JSON object/]]) ok(said.test(wrong(data).join('; ')), `an input is refused: ${said.source}`, wrong(data));
+
+  // heartbeat: and measures:, as files write them.
+  eq([beatOf(), beatOf(undefined, { on: false }), beatOf('1h', { on: false }), beatOf({ wake: 'off' }, { settings: { every: '2h', report: 'always' } }), beatOf('off', { settings: '1h' })].map((b) => [b.every, b.wake, b.report, b.minutes]),
+    [['30m', 'on', 'changes', 30], ['off', 'on', 'changes', 0], ['1h', 'on', 'changes', 60], ['2h', 'off', 'always', 120], ['off', 'on', 'changes', 0]], 'a vision beats every 30 minutes, an effort not until its spec asks; its own choices win over the settings\', each by itself');
+  eq([{}, { every: '5m' }, { wake: 'maybe' }, { often: '1h' }, [], 'soon'].map((value) => contract.heartbeatParts(value)), [null, null, null, null, null, null], 'anything else is no heartbeat');
+  eq(contract.measuresOf({ measures: ['{ name: speed, value: fast }', '{ name: time, value: 900 ms, at-most: 1 s }', '{ value: 3 }', '{ name: both, value: 1, at-least: 1, at-most: 2 }', '{ name: note, value: 3, why: x }'] }).problems.length, 5, 'a measure with no number, two units, no name, two targets or a stray key is named');
+
+  // End to end, in a repository.
+  const repo = installedRepo('catchup');
+  const aep = aepIn(repo);
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\ntitle: First playable\nheartbeat: { every: 1h }\n---\n\n# Vision\n\nPlay.\n\n# Efforts\n\n| Effort | Depends on |\n| --- | --- |\n| csv-export: rows out | - |\n| sound: hear it | - |\n');
+  draft(repo, 'csv-export', ['it exports', 'it opens'], 'title: CSV export\nvision: alpha\nmeasures:\n  - { name: rows, value: 90%, at-least: 95%, run: test 12-20 }\n');
+  const opened = aep(repo, 'open', 'csv-export');
+  eq([opened.out.name, aep(repo, 'open', '1-csv-export').out.name], ['#1 · CSV export', '#1 · CSV export'], 'open and re-open print the effort\'s name');
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const run = (cwd, ...args) => node(script, ['catchup', ...args], { cwd });
+  let r = run(opened.out.surface);
+  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('**#1 · CSV export**') && r.stdout.includes('rows 🟡 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜'.replace('🟩🟩🟩🟩🟩🟩🟩🟩🟩', '🟨🟨🟨🟨🟨🟨🟨🟨🟨')), 'in an effort\'s worktree it reports on that effort, a measure short of its target in amber', r);
+  r = run(repo);
+  ok(r.code === 0 && r.stdout.includes('**Vision alpha · First playable**') && /1 ready to start: sound/.test(r.stdout), 'in the main checkout it reports on the one vision', r);
+  const inputFile = write(repo, '.aep/scratch/in.json', JSON.stringify({ efforts: { '1-csv-export': { thread: 'failed', by: 'error' } } }));
+  r = run(repo, 'alpha', '--beat', '--input', inputFile);
+  ok(r.code === 0 && r.stdout.startsWith('### 🫀 Heartbeat') && /^wake: 1-csv-export/m.test(r.stdout) && /^launch: sound$/m.test(r.stdout) && /^timer: keep$/m.test(r.stdout), 'a beat says whom to wake, what to launch and what becomes of the timer, apart from the report', r);
+  eq(r.stdout.split('--- for you')[0].includes('timer:'), false, 'and none of it inside the report');
+  const again = run(repo, 'alpha', '--beat', '--input', inputFile);
+  eq(again.stdout.replace(/\d\d:\d\d/g, ''), r.stdout.replace(/\d\d:\d\d/g, ''), 'the same beat run again says the same');
+  ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
+  r = run(repo, 'nothing-here');
+  ok(r.code === 1 && /no open vision or effort is named nothing-here\. Open here: alpha, 1-csv-export/.test(r.stdout + r.stderr), 'an unknown name is refused, with what is open', r);
+  r = node(script, ['catchup', '1-csv-export', '--html', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"now":"writing"}}}' });
+  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*writing[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
+  const asJson = json(run(repo, 'alpha', '--json').stdout);
+  eq([asJson?.efforts?.[0]?.title, asJson?.scope?.title], ['#1 · CSV export', 'Vision alpha · First playable'], '--json gives the report as data');
+
+  // A missed beat is said by status and by a session that starts.
+  const recordFile = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');
+  const record = json(read(recordFile));
+  ok(/vision alpha[^\n]*heartbeat every 1h, last at \d\d:\d\d\)/.test(aep(repo, 'status').out), 'status gives the last beat', aep(repo, 'status').out);
+  fs.writeFileSync(recordFile, JSON.stringify({ ...record, beat: { ...record.beat, at: record.beat.at - 3 * 60 * MIN } }), 'utf8');
+  ok(/last at [^\n]*: overdue, arm its timer again/.test(aep(repo, 'status').out), 'status says a beat is overdue', aep(repo, 'status').out);
+  const session = () => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  let told = session();
+  ok(/vision alpha[^\n]*its thread is named "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread is named "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
+  fs.writeFileSync(recordFile, JSON.stringify({ ...record, beat: { ...record.beat, at: record.beat.at - 3 * 60 * MIN, timer: 'pause' } }), 'utf8');
+  told = session();
+  ok(!/overdue/.test(told), 'a heartbeat that paused is not overdue', told);
+
+  // The settings files, nearest last, and what check says.
+  write(repo, '.aep/settings.md', '---\ntracker: none\nheartbeat: { every: 2h, report: always }\n---\n\n# Settings\n');
+  write(repo, '.aep/settings.local.md', '---\nheartbeat: { wake: off }\n---\n\n# Mine\n');
+  const beats = () => { const board = aep(repo, 'status', '--json').out.boards[0]; return [board.visions[0].beat, board.efforts[0].beat ?? null].map((b) => b && [b.every, b.wake, b.report]); };
+  eq(beats(), [['1h', 'off', 'always'], null], 'the vision\'s interval, the person\'s wake and the team\'s report hold together; an effort has none by itself');
+  ok(/heartbeat[^\n]*settings\.local\.md/.test(aep(repo, 'settings').out), 'aep settings shows the heartbeat and its file', aep(repo, 'settings').out);
+  const spec = path.join(opened.out.surface, '.aep', 'efforts', '1-csv-export', 'spec.md');
+  const kept = read(spec);
+  fs.writeFileSync(spec, kept.replace('title: CSV export', 'title: CSV export\nheartbeat: 15m'), 'utf8');
+  eq(beats()[1], ['15m', 'off', 'always'], 'an effort\'s own heartbeat turns its on, over the same settings');
+  fs.writeFileSync(spec, kept.replace('title: CSV export', 'title: "12: CSV"\nheartbeat: { every: 5m }').replace('value: 90%', 'value: most'), 'utf8');
+  const checked = node(script, ['check'], { cwd: opened.out.surface });
+  ok(checked.code === 1 && /title starts with a number/.test(checked.stdout) && /heartbeat is /.test(checked.stdout) && /measures, rows: value is "most"/.test(checked.stdout), 'check names a bad title, heartbeat and measure', checked);
 });
 
 section('hooks', () => {
@@ -5015,6 +5196,97 @@ section('upgrade', () => {
 // A 5.3 repository with efforts in flight, upgraded to this release: what an
 // open effort holds (its spec, worktree, branch and committed work) survives,
 // and the upgraded scripts carry on with it.
+section('leftovers', async () => {
+  // `aep upgrade`: what an older release left, whichever upgrade left it, in one
+  // numbered list that changes nothing, each item gone once it is settled.
+  const left = await import(pathToFileURL(path.join(SCRIPTS, 'upgrade.mjs')).href);
+  const home = tempDir('leftovers-home');
+  const saved = { AEP_HOME: process.env.AEP_HOME, HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  const repo = installedRepo('leftovers', { 'src/old.ts': 'a\n', 'src/kept.ts': 'b\n' });
+  const aepDir = path.join(repo, '.aep');
+  const clean = (text) => write(repo, '.aep/settings.md', text);
+  const commit = (message) => { git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', message); };
+  Object.assign(process.env, { AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home });
+  try {
+    write(home, '.aep/settings.md', ROSTER_542);
+    clean('---\ngate: node check.mjs\n---\n\n# Settings\n');
+    write(repo, '.aep/product.md', '---\nuse-when: "deciding what the product is"\n---\n\n# Product\n\nA fixture.\n');
+    fs.rmSync(path.join(repo, 'src', 'old.ts'));
+    commit('settle');
+    const base = left.survey(aepDir);
+    eq(base.items.map((item) => item.what), [], 'a repository in this release\'s shape has nothing on the list');
+    ok(/^nothing is left from an older release$/.test(base.summary), 'and the run says so', base.summary);
+
+    // One of each kind, as an older release or a busy year would leave them.
+    write(repo, '.aep/settings.md', '---\ntracker: none\n---\n\n# Settings\n');
+    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n');
+    write(repo, '.aep/rules/version-control.md', '---\nuse-when: "committing"\nbase: main\n---\n\n# Version control\n');
+    write(repo, '.aep/contexts/area.md', '---\nuse-when: "working on the area"\npaths:\n  - src/kept.ts\n---\n\n# Area\n\nStart at `src/old.ts`, then `src/kept.ts`. Plan with /aep:specify. Mine go in `~/.aep/profile.md`.\n');
+    write(repo, '.aep/references/tool.md', '---\nuse-when: "using the tool"\nversion: "1.0"\nsource: https://example.com\n---\n\n# Tool\n\nSee [[skills/tdd]].\n');
+    fs.rmSync(path.join(repo, '.aep', 'product.md'));
+    write(repo, '.aep/visions/done.md', '---\nuse-when: "never"\nstatus: done\n---\n\n# Done\n\nIt was `src/old.ts`.\n');
+    write(repo, '.github/pull_request_template.md', '## What changed\n\n## \u{1F64B} Needs you\n\n<details><summary>AEP</summary>\n\n</details>\n');
+    commit('older');
+    for (let n = 0; n < 10; n += 1) { fs.appendFileSync(path.join(repo, 'src', 'kept.ts'), `${n}\n`); commit(`work ${n}`); }
+    const name = path.basename(repo);
+    write(home, '.aep/settings.md', `---\ncap: { level: high }\n---\n\n- 2026-12-15: ${name}: the board is on hold.\n- 2026-12-15: Plain words about ${name} come late.\n`);
+    write(home, '.claude/CLAUDE.md', '# Mine\n\nNever write to runtime memory; AEP homes hold knowledge.\n\nAfter a merge run claude plugin marketplace update aep-marketplace.\n');
+    const fold = contract.renderFold({ effort: '1-a', checks: '0/1', decisions: 0 });
+    const body = (text) => `${text}\n\n${fold}\n`;
+    const before = listFiles(repo, (file) => !file.startsWith('.git/')).map((file) => [file, fs.readFileSync(path.join(repo, ...file.split('/')), 'utf8')]);
+    const options = {
+      efforts: [{ effort: '1-a', title: null }, { effort: '2-b', title: 'Named' }],
+      visions: [{ slug: 'v1', title: 'First' }],
+      bodies: { items: [
+        { number: 7, kind: 'pr', title: 'old marker', action: 'rewrite', before: '<!-- -->', text: 'Words only.\n\n<!--\neffort: .aep/efforts/1-a/\n-->\n' },
+        { number: 8, kind: 'pr', title: 'fold behind', action: 'rewrite', before: 'x', text: body('## \u{1F3AF} Outcome\n\nGood.') },
+        { number: 9, kind: 'issue', title: 'old sign', action: 'unchanged', text: body('## \u{1F3AF} Outcome\n\nGood.\n\n## \u{1F64B} Needs you\n\nx') },
+        { number: 10, kind: 'pr', title: 'a person\'s', action: 'skipped', text: 'Mine.' },
+      ] },
+      from: SRC,
+      labels: null,
+    };
+    const run = left.survey(aepDir, options);
+    const has = (pattern, label) => ok(run.items.some((item) => pattern.test(item.what)), label, run.text);
+    has(/^CLAUDE\.md does not import AGENTS\.md/, 'a CLAUDE.md without the import is listed');
+    has(/rules\/version-control\.md still holds settings/, 'settings left in a rule are listed');
+    has(/^no gate: is set/, 'a repository with no gate is offered one');
+    has(/no \.aep\/product\.md/, 'a missing product page is listed');
+    has(/contexts\/area\.md names src\/old\.ts, which is gone; names \/aep:specify, which is now \/aep:effort; says ~\/\.aep\/profile\.md/, 'a context names each thing in it that is gone, on one item');
+    has(/references\/tool\.md .*skills\/tdd/, 'what aep check says about a reference is on its item');
+    ok(!/visions\/done/.test(run.text), 'a finished vision is history and is not listed', run.text);
+    has(/^1-a has no title:/, 'an open effort with no title is listed, one that has it is not');
+    has(/pull_request_template\.md has an older release's sections/, 'the pull request template AEP wrote is listed');
+    has(/pull request #7 \(old marker\) has an older AEP section/, 'a body with an older AEP section is listed');
+    has(/pull request #7 \(old marker\) is written in an older style/, 'and so is its older style');
+    has(/issue #9 \(old sign\) is written in an older style/, 'a body with the old sign for what needs you is listed');
+    ok(!/#8|#10/.test(run.text), 'a fold whose values alone are behind, and a body AEP did not write, are not', run.text);
+    has(/no model roster/, 'a missing roster is listed');
+    has(/^1 preference in ~\/\.aep\/settings\.md is about this project alone/, 'a preference that starts with this project\'s name is listed, one that only mentions it is not');
+    has(/\.claude\/CLAUDE\.md repeats what AEP carries/, 'a global file that repeats AEP is listed');
+    ok(run.look.some((line) => /contexts\/area\.md \(10 commits\)/.test(line)), 'a context whose code moved on is named to reread, unnumbered', run.look);
+    eq(run.items.map((item) => item.n), run.items.map((_, at) => at + 1), 'the items are numbered from 1');
+    ok(run.items.every((item) => item.how && run.text.includes(`${item.n}. ${item.what}`)) && /In the repository:[\s\S]*On the forge:[\s\S]*On your machine/.test(run.text), 'each item says how to update it, grouped by where it is', run.text);
+    ok(/nothing changed yet: the human says which/.test(run.summary), 'the summary says nothing changed', run.summary);
+    eq(left.survey(aepDir, options).text, run.text, 'a second run says the same');
+    eq(listFiles(repo, (file) => !file.startsWith('.git/')).map((file) => [file, fs.readFileSync(path.join(repo, ...file.split('/')), 'utf8')]), before, 'and neither changed a file');
+    const unread = left.survey(aepDir, { bodies: { why: 'gh is not installed' } });
+    ok(/Not looked at:\n {2}- open pull request and issue bodies: gh is not installed/.test(unread.text), 'what could not be read is named', unread.text);
+
+    // Settling one item takes it, and only it, off the list.
+    write(repo, 'CLAUDE.md', '@AGENTS.md\n');
+    const fewer = left.survey(aepDir, options);
+    eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
+    const cli = node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--from', SRC], { cwd: repo, env: { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home } });
+    ok(cli.code === 0 && /^In the repository:/.test(cli.stdout) && /things from an older release/.test(cli.stdout), 'the installed aep upgrade prints the list', cli.stdout || cli.stderr);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+  const page = read(path.join(SRC, 'skills', 'manage', 'upgrade.md')).replace(/\s+/g, ' ');
+  ok(/They answer "all" or with numbers/.test(page) && /changes only on their word/.test(page) && /what was declined still is/.test(page), 'the skill asks once, updates what is approved, and keeps the rest on the list');
+  ok(/aep bodies --apply <numbers>/.test(page) && /Never a pull request or issue AEP did not write/.test(page), 'and covers open pull requests and issues, never a person\'s');
+});
+
 section('upgrade-5.3', () => {
   if (spawnSync('git', ['cat-file', '-e', `${RELEASE_5_3}^{commit}`], { cwd: REPO, env: ENV }).status !== 0) {
     ok(false, `the 5.3 fixture needs commit ${RELEASE_5_3} in this clone's history (fetch with --unshallow)`);
@@ -5159,7 +5431,7 @@ section('reconcile', async () => {
   const body = exampleOf(template);
   const people = body.slice(0, body.indexOf('<details><summary>AEP'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
-  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## 🙋 Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
+  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ✋ Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
   const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
   // A body rendered from each template, its fold written by script, shows the
@@ -5391,7 +5663,7 @@ section('board', async () => {
   ok(/M1 the start[\s\S]*?<b>1<\/b> of 2 merged/.test(milestones) && /M2 the rest[\s\S]*?<b>0<\/b> of 1 merged/.test(milestones), 'each milestone shows how many of the efforts it names merged', milestones);
   const card = /<article class="card">[\s\S]*?2-doing-thing[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
   ok(/<b>1<\/b> of 3 checks/.test(card) && /effort medium/.test(card) && /launch/.test(card), 'an open effort\'s card shows its checks, level and vision', card);
-  ok(/class="stages" role="img" aria-label="stage \d of 5: (plan|build|prove|review|land)/.test(card) && /class="now"/.test(card), 'an open effort\'s card shows its stage bar, the stage it is at marked', card);
+  ok(/class="stages" role="img" aria-label="stage \d of 5: (plan|build|prove|review|land)/.test(card) && /class="now(?: waits)?"/.test(card), 'an open effort\'s card shows its stage bar, the stage it is at marked', card);
   ok(/1 effort merged from /.test(html) && /<title>[^<]*1 effort merged \(1-done-thing\)<\/title>/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
   ok(/<li>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/li>/.test(html), 'a Needs you item waits on the human, escaped', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 600));
   ok(/<li>Pick the palette for the map, wrapped onto a second line<\/li>/.test(html), 'a Needs you item wrapped over two lines waits whole', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 800));
@@ -5538,7 +5810,7 @@ section('board', async () => {
   const plain = installedRepo('board-plain');
   r = aepIn(plain)(plain, 'board');
   const plainPage = path.join(plain, '.aep', 'scratch', 'board', 'index.html');
-  ok(r.code === 0 && fs.existsSync(plainPage) && /No active vision/.test(read(plainPage)) && /Nothing in flight/.test(read(plainPage)), 'a repository with no vision gets a page that says so', r.out);
+  ok(r.code === 0 && fs.existsSync(plainPage) && /No active vision/.test(read(plainPage)) && /Nothing is open/.test(read(plainPage)), 'a repository with no vision gets a page that says so', r.out);
   const empty = tempDir('board-empty');
   git(empty, 'init', '-q', '-b', 'main');
   node(path.join(SCRIPTS, 'install.mjs'), ['--into', empty, '--adapters', 'claude']);

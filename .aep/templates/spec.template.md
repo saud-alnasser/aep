@@ -11,6 +11,7 @@ feature a page. Leave out a section with nothing to say.
 ```markdown
 ---
 status: draft            # draft; aep open stamps accepted, aep close implemented
+title: <CSV export>      # the subject in a few general words: names its thread and reports, after its number
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
 effort: medium           # low, medium or high (xhigh, max under a raised cap): how hard the work is, from the effort skill's levels page
@@ -20,7 +21,9 @@ effort: medium           # low, medium or high (xhigh, max under a raised cap): 
 # reviewed: <sha>        # written by aep review: the head the last round read
 # rounds: 1              # written by aep review: rounds spent in this build, 2 at most
 # stage: build           # optional: plan, build, prove, review (review 2) or land, where its record cannot show it
-# measure: legality 72% -> 95%   # optional: a measured effort's key number against its target
+# heartbeat: 1h          # optional: a catch-up on a timer; { every: 1h, wake: off, report: always } for each choice
+# measures:              # optional: a measured effort's numbers; percentages only where something measured them
+#   - { name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }   # or at-most:
 # review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries
 merge: human             # human (or ask, the same); auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why

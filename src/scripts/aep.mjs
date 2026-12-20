@@ -52,6 +52,7 @@ import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
+import { survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
@@ -3102,6 +3103,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
     efforts.push({
       effort,
       name: nameOf({ effort, title: fields.title }),
+      title: fields.title ?? null,
       branch,
       status: fields.status ?? 'unknown',
       merges: Boolean(grantsFor(where, fields).merge),
@@ -3838,7 +3840,7 @@ function rewrittenBody(body, fold, visions) {
  */
 function bodyPlan(where, index, visions, kind, item) {
   const body = String(item.body ?? '');
-  const base = { number: item.number, kind, title: item.title ?? null };
+  const base = { number: item.number, kind, title: item.title ?? null, text: body };
   const { fold: current, problems } = parseFold(body);
   if (!current && aepFoldLast(body) && /^```aep/m.test(body)) return { ...base, action: 'skipped', reason: `its AEP fold is malformed: ${problems.join('; ')}` };
   const effort = effortOfBody(body);
@@ -3878,23 +3880,13 @@ function indented(label, text) {
   return [`  ${label}:`, ...String(text).split(/\r?\n/).map((line) => `    ${line}`)];
 }
 
-/**
- * `aep bodies [--apply [<n>,...]] [--json]` moves the AEP section of each open
- * pull request's and issue's body to the 5.4 fold. Only bodies AEP wrote are
- * touched, and in them only the AEP section: the old marker goes, the fold
- * `aep fold` writes ends the body, and every other byte stays. A dry run shows
- * each one's before and after; `--apply` writes them all, or only the numbers
- * it lists. Run again, it finds nothing to change.
- */
-function bodies(root, args) {
-  const where = locate(root);
+/** Every open pull request and issue, as `aep bodies` would treat it. Stops where the forge cannot be read. */
+function bodyItems(root, where) {
   const { tracker } = readSettings(root);
   const byHand = `end each open body with the fold by hand: aep fold <effort> --body <file>, or --vision <slug> for a vision's issue`;
   if (tracker !== 'github') {
     throw new Stop(`aep bodies reads GitHub alone, and the tracker is ${tracker}. ${tracker === 'none' ? 'With tracker: none AEP wrote no bodies, so any written by hand move over by hand' : 'Move the open merge requests and issues over by hand'}: ${byHand}`);
   }
-  const apply = args.flags.apply !== undefined;
-  const only = approved(args.flags.apply);
   const listed = [];
   for (const [kind, fields] of [['pr', 'number,body,headRefName,title'], ['issue', 'number,body,title']]) {
     const list = forge(where.repo, [kind, 'list', '--state', 'open', '--limit', '1000', '--json', fields]);
@@ -3906,7 +3898,22 @@ function bodies(root, args) {
   }
   const index = effortIndex(where);
   const visions = visionSlugs(where);
-  const items = listed.map(([kind, item]) => bodyPlan(where, index, visions, kind, item));
+  return listed.map(([kind, item]) => bodyPlan(where, index, visions, kind, item));
+}
+
+/**
+ * `aep bodies [--apply [<n>,...]] [--json]` moves the AEP section of each open
+ * pull request's and issue's body to the 5.4 fold. Only bodies AEP wrote are
+ * touched, and in them only the AEP section: the old marker goes, the fold
+ * `aep fold` writes ends the body, and every other byte stays. A dry run shows
+ * each one's before and after; `--apply` writes them all, or only the numbers
+ * it lists. Run again, it finds nothing to change.
+ */
+function bodies(root, args) {
+  const where = locate(root);
+  const apply = args.flags.apply !== undefined;
+  const only = approved(args.flags.apply);
+  const items = bodyItems(root, where);
   const unknown = only ? [...only].filter((number) => !items.some((item) => item.number === number && item.action === 'rewrite')) : [];
   if (unknown.length) throw new Stop(`--apply names ${unknown.map((number) => `#${number}`).join(', ')}, which aep bodies would not rewrite; nothing was written. Run it without --apply to see the list`, { unknown });
   for (const item of items) {
@@ -3930,7 +3937,7 @@ function bodies(root, args) {
     ? `rewrote ${count('rewrote')}, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('unlisted') ? `, ${count('unlisted')} not in --apply` : ''}${failed ? `, ${failed} failed` : ''}`
     : `dry run: ${count('rewrite')} would be rewritten, ${count('unchanged')} unchanged, ${count('skipped')} skipped${count('rewrite') ? '; aep bodies --apply writes them, --apply <n>,... only those' : ''}`;
   return {
-    items: args.flags.json === true ? items : items.map(({ body: _body, ...rest }) => rest),
+    items: items.map(({ body, text: _text, ...rest }) => (args.flags.json === true && body !== undefined ? { ...rest, body } : rest)),
     text: `${[...lines, summary].join('\n')}\n`,
     ...(failed ? { stop: `${failed} body edit(s) failed; fix what gh names, then run aep bodies --apply again` } : {}),
     summary,
@@ -3985,6 +3992,33 @@ function settings(root, args) {
   return moveProject(root, { apply });
 }
 
+/**
+ * `aep upgrade [--from <aep>] [--json]`: everything that still has an older
+ * release's shape, numbered, for the human to approve from. It changes nothing.
+ * `--from` is AEP's `src/`, whose kit and labels the repository's are read against.
+ */
+function upgrade(root, args) {
+  const where = locate(root);
+  const from = args.flags.from ? path.resolve(args.flags.from) : null;
+  if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names AEP's src/ folder, and there is no protocol.md in ${from}`);
+  const board = boardFor(where.main);
+  const { tracker } = readSettings(root);
+  let items = null;
+  let labels = null;
+  if (tracker !== 'none') {
+    try {
+      items = { items: bodyItems(root, where) };
+      const list = forge(where.repo, ['label', 'list', '--limit', '1000', '--json', 'name']);
+      const read = list.ok ? parseJson(list.stdout) : null;
+      labels = Array.isArray(read) ? read.map((label) => label.name) : null;
+    } catch (error) {
+      if (!(error instanceof Stop)) throw error;
+      items = { why: error.message };
+    }
+  }
+  return survey(root, { at: where.main, efforts: board.efforts, visions: board.visions, bodies: items, labels, from, ...(args.flags.repos ? { repos: path.resolve(args.flags.repos) } : {}) });
+}
+
 const COMMANDS = {
   status,
   route,
@@ -3998,6 +4032,7 @@ const COMMANDS = {
   fold,
   bodies,
   settings,
+  upgrade,
 };
 
 /**
@@ -4130,6 +4165,8 @@ const USAGE = [
   '  bodies [--apply [<n>,...]] [--json]                   move the AEP section of open pull requests\' and',
   '                                                        issues\' bodies to the 5.4 fold; a dry run unless',
   '                                                        --apply, which may list the numbers to write',
+  '  upgrade [--from <aep>] [--json]                       what still has an older release\'s shape, numbered',
+  '                                                        for the human to approve; it changes nothing',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',
@@ -4142,7 +4179,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'catchup', 'check', 'bodies', 'settings'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

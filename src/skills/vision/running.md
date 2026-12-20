@@ -1,5 +1,5 @@
 ---
-use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, catching the human up, taking new direction, or recovering after a host restart or a usage limit"
+use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit"
 ---
 
 # Keeping a vision running
@@ -48,16 +48,6 @@ and declare it `db`, writes for editors only
 beat, write each document `board --data <dir>` lists to its db, the manifest
 last. Republish only when the page changes.
 
-## Catching the human up
-
-When the human comes back, or asks where things are, lead with a
-catch-up, not a log: what changed since they last looked, in plain words, one
-line an effort; then each decision that waits on them (the options, your
-recommendation and why, what each costs), so one reply settles it. Show it as one small visual in the
-chat where the runtime can (`[[skills/write/reports]]`), and point at the board for
-the rest. Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.
-
 ## New direction
 
 New direction goes into the vision file, the map and the affected threads.
@@ -66,24 +56,17 @@ to their settings.
 
 ## The heartbeat
 
-While efforts run, the vision keeps a heartbeat: a timer on which you check
-every thread under the vision. It beats every 30 minutes, or as the vision
-file's `heartbeat:` says (`15m`, `1h`, at least `10m`; `off` for none), and
-`aep status` shows it. Arm it when the first effort launches, the way
-`[[skills/effort/runtimes]]` says (without a timer, at each turn's start), and
-stop it when none runs. On each beat:
+While efforts run, the vision keeps a heartbeat: the catch-up report on a
+timer, every 30 minutes or as the vision file's `heartbeat:` says.
+`[[skills/catchup]]` is the whole of it: the report, arming the timer, and who
+may be woken. What a vision adds, on each beat and on every wake between them,
+before the report:
 
-1. Note each thread's state (working, waiting on you, reported, stopped), from
-   `aep status`, the pull requests and the runtime's thread list.
+1. Note each thread's state, from `aep status`, the pull requests and the
+   runtime's thread list.
 2. Relay what landed: read new reports, bring the efforts a merge touches up to
-   date, rebuild the board (and its live data), launch what became ready.
-3. Nudge every thread that stopped without reporting, after a host restart or
-   a usage limit: send it "carry on", ending with the report-back paragraph
-   again.
+   date, and rebuild the board (and its live data).
+3. Launch what became ready; the report names it.
 
-Where something changed, report it with the progress strip
-(`[[skills/write/reports]]`); then end the turn. A beat reads the state as it
-finds it, so one repeated after a restart does nothing twice. Waking a thread
-is one thing a beat can do, not its purpose: the beat is how the vision keeps
-watch. Between beats, never poll. A restart can stop the timer: re-arm it on
-your first turn after one.
+When the human comes back, or asks where things are, run the same report
+without `--beat`, and point at the board for the rest.
