@@ -49,9 +49,10 @@ Then add what a script cannot judge:
 
 Show the human the list, numbered, in the report's shape
 (`[[skills/write/reports]]`, Needs you): what is old, what it becomes, and which
-you recommend. Show each change to words that are not AEP's own, in an
-`AGENTS.md`, a page, a body or a global file, as a `diff` block, old to new. The
-list prints it for entrypoints and global files. They answer "all" or with
+you recommend. Show a new product page or roster in full, and each change to
+words that are not AEP's own (an `AGENTS.md`, a page, a body, a global file) as
+a `diff` block, old to new; the list prints it for entrypoints and global files.
+They answer "all" or with
 numbers. Where they said not to ask, update the repository's files in the pull
 request, and leave the forge and their machine listed.
 

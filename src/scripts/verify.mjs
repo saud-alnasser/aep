@@ -4516,7 +4516,7 @@ section('woven', () => {
   ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
   ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Distill a design document's core and link it for the\s+detail; do not copy it/.test(src('skills/install.md')) && /only on\s+their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
-  ok(/Show the new text for a page, a body, a product page or a roster\s+they would be vouching for/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page before it is written');
+  ok(/Show a new product page or roster in full, and each change to\s+words that are not AEP's own [^)]*\) as\s+a `diff` block, old to new/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page in full, and a change to anyone else\'s words as a diff, before either is written');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');

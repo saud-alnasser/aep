@@ -39,10 +39,10 @@ options and your recommendation, so one reply settles it. Never state a
 percentage nobody measured.
 
 Show the page in the chat where your runtime can (`--html` prints it, and
-`[[skills/effort/runtimes]]` says how), else give the Markdown it printed, as it
-is. Never write your own HTML for it. Beside the page, say in two or three
-sentences what matters most; add no second list. The lines after `--- for you`
-are yours, not the report's.
+`[[skills/effort/runtimes]]` says how), else copy the Markdown it printed line by
+line: no summary, no new bullets, no word changed. Never write your own HTML.
+After it, say in two or three sentences what matters most, or what you did; add
+no second list. The lines after `--- for you` are yours, not the report's.
 
 Asked by the human, a catch-up only reads and reports. It wakes nobody, starts
 nothing and changes no file of the project. Where a thread stopped, it offers to
@@ -75,7 +75,7 @@ at once, so a beat that never comes is noticed.
 
 1. Read the threads' states and new reports. Under a vision, relay what landed
    first (`[[skills/vision/running]]`).
-2. `aep catchup <name> --beat --input -`, with the same JSON, and show it.
+2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
 3. Do what its last lines say: whom to wake, what to launch, and the timer
    (keep, pause, one wake-up at a reset, or remove).
 4. Carry on with your own unfinished work; a beat is a pause in it, never its
