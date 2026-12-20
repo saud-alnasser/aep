@@ -150,7 +150,8 @@ spec ──▶ build ──▶ verify ──▶ review ──▶ land
 
 Name your check command as `gate:` in `.aep/rules/version-control.md`, and a
 change cannot close or land until it passes. In Claude Code, a Stop hook also
-runs it before the agent may call a finished change done.
+runs it, in a session working in the change's worktree, before the agent may
+call a finished change done.
 
 Review follows risk: none for docs a machine checked, one round for most
 changes, and a second, adversarial one after a fix for an important finding or

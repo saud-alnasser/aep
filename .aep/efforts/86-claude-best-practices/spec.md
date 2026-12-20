@@ -59,6 +59,11 @@ and the comparison are `notes/plan.md`.
 - The setting is `gate:`, not `check:`, since `aep check` already means the tree's own validation.
 - The gate is read from the base branch: a change that fails could otherwise pass by editing its own gate.
 - A pass is keyed by file content, not commit, so a commit that only ticks checks or records a review does not run the gate again.
+- A remembered pass also needs `aep check` to fail nothing new, since the key leaves this effort's records out and a gate may read them (review, round 1).
+- `land` under a gate refuses uncommitted changes: the worktree is judged and the branch's tip lands (review, round 1).
+- A retired page beside a skill that still ships is removed only where its content is one AEP shipped; `review/findings` and `review/smells`, retired in 5.0, had the same fault (review, round 1).
+- No install or upgrade adds the git deny rules; `--guardrails` does, when the human asks (review, round 1).
+- Declined from round 1: a gate that leaves an untracked file fails once and passes the next time. The file is then part of the tree it judges, and close and land both refuse it uncommitted.
 - The Stop hook gives up after three failures and says so; a loop nobody can end costs more than a question.
 - A second review round now needs an Important fix or a risky path; 5.5 ran it after any fix. A repository can ask for the old way in `rules/review.md`.
 - `install` and `manage` stay open to the agent, because the session hook offers them; `ci`, `labels` and `repo` do not.

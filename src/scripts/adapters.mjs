@@ -427,19 +427,24 @@ export function renderAdapter(distributionRoot, target, shape) {
  *
  * The git rules name commands that throw away work nobody committed, which no
  * later step brings back. A deny rule holds in every permission mode and is
- * judged by the command's text alone, so the list stays to what is never worth
- * a try: an agent undoes its own edit by editing. A merge is not here, because
- * the guard lets a granted one through.
+ * judged by the command's text alone, so a harmless form of the same command
+ * goes with it: `git reset <file>` unstages, and `git status` lists what a clean
+ * would take. That is the human's trade to make, so only `--guardrails` adds
+ * them, never an install. A merge is not here, because the guard lets a granted
+ * one through.
  */
 const LOSES_WORK = [
   'git reset --hard', 'git reset --hard *', 'git clean *', 'git stash drop', 'git stash drop *', 'git stash clear',
-  'git checkout .', 'git checkout -- *', 'git restore *',
+  'git checkout .', 'git checkout -- *', 'git checkout * -- *', 'git checkout -f *', 'git checkout --force *', 'git restore *',
+  'git -C * reset --hard', 'git -C * reset --hard *', 'git -C * clean *', 'git -C * restore *',
 ];
+
+const GIT_RULES = ['Bash', 'PowerShell'].flatMap((tool) => LOSES_WORK.map((command) => `${tool}(${command})`));
 
 export const CLAUDE_GUARDRAILS = {
   sandbox: { enabled: true },
   deny: [
-    ...['Bash', 'PowerShell'].flatMap((tool) => LOSES_WORK.map((command) => `${tool}(${command})`)),
+    ...GIT_RULES,
     'Edit(~/.bashrc)',
     'Edit(~/.bash_profile)',
     'Edit(~/.zshrc)',
@@ -462,9 +467,10 @@ export const CLAUDE_GUARDRAILS = {
  *
  * Existing keys win: a sandbox setting the repository chose is kept, and deny
  * rules are only added. A file that is not JSON is left alone and reported.
- * Returns what happened, for the installer's report.
+ * `git: false`, the installer's, leaves out the git rules, which the human adds
+ * by asking for them. Returns what happened, for the installer's report.
  */
-export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
+export function mergeGuardrails(targetDir, { dryRun = false, git = true } = {}) {
   const file = path.join(targetDir, 'settings.json');
   const existed = fs.existsSync(file);
   let settings = {};
@@ -480,7 +486,8 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
   }
   const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : {};
   const deny = Array.isArray(permissions.deny) ? permissions.deny : [];
-  const added = CLAUDE_GUARDRAILS.deny.filter((rule) => !deny.includes(rule));
+  const missing = CLAUDE_GUARDRAILS.deny.filter((rule) => !deny.includes(rule));
+  const added = missing.filter((rule) => git || !GIT_RULES.includes(rule));
   const sandboxSet = settings.sandbox && typeof settings.sandbox === 'object' && 'enabled' in settings.sandbox;
   if (added.length === 0 && sandboxSet) return { file, outcome: 'present', added, sandbox: false };
 

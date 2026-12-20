@@ -48,8 +48,9 @@ reads the footer.
 
 **Guardrails** are deny rules in `.claude/settings.json` for what cannot be
 taken back: git commands that drop uncommitted work, and edits to shell
-profiles, keys and system folders. They hold in every permission mode, and are
-merged in beside what is there. `--dry-run` lists them; show that first. Offer
+profiles, keys and system folders. They hold in every permission mode, go
+by the command's text (every `git restore`, `--staged` too), and are merged in
+beside what is there. `--dry-run` lists them; show that first. Offer
 separately to deny reading the secret files this repository has
 (`Read(**/.env)`), saying that under a sandbox the app's own dev server is then
 denied them too. Merging stays out of the list, because AEP's guard already

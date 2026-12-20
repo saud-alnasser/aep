@@ -1563,7 +1563,7 @@ function main() {
   if (output) process.stdout.write(JSON.stringify(output));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (process.argv[1] && fs.realpathSync.native(fileURLToPath(import.meta.url)) === fs.realpathSync.native(process.argv[1])) {
   try {
     main();
   } catch {

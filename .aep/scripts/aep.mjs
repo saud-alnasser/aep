@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { isMain, aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -2253,14 +2253,27 @@ function gateRecord(where, effort) {
   return path.join(aepIn(where.main, where), 'scratch', effort, 'gate.json');
 }
 
-/** What the gate judges, as a hash: the work without the effort's records, so ticking a check costs no second run. */
-function gateKey(where, command, at) {
-  return treeKey(at.tree, command, { ref: at.ref, except: [`${where.aepRel}/efforts`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`] });
+/** What the gate judges, as a hash: the work without this effort's own records, so ticking a check costs no second run. */
+function gateKey(where, effort, command, at) {
+  return treeKey(at.tree, command, { ref: at.ref, except: [`${where.aepRel}/efforts/${effort}`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`] });
 }
 
-/** True where the gate has already passed on this tree: a worktree as it stands, or a branch's tip. */
-function gateRemembered(where, effort, command, { tree, ref, key = gateKey(where, command, { tree, ref }) }) {
-  return key !== null && readPass(gateRecord(where, effort))?.key === key;
+/**
+ * True where the gate has already passed on this tree: a worktree as it
+ * stands, or a branch's tip. The key leaves this effort's records out, and a
+ * gate may read them (`aep check` does), so in a worktree a pass stands only
+ * while they fail nothing that it did not fail when the gate passed.
+ */
+function gateRemembered(where, effort, command, { tree, ref, surface = null, key = gateKey(where, effort, command, { tree, ref }) }) {
+  const pass = key === null ? null : readPass(gateRecord(where, effort));
+  if (pass?.key !== key) return false;
+  const known = new Set(pass.failing ?? []);
+  return !surface || failingRecords(where, surface).every((failure) => known.has(failure));
+}
+
+/** What `aep check` fails in a worktree now. */
+function failingRecords(where, surface) {
+  return runChecks(aepIn(surface, where)).failures;
 }
 
 /**
@@ -2273,8 +2286,8 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
   if (!about.command) return { state: 'none', ...about };
   const inForce = Boolean(command);
-  const key = gateKey(where, about.command, { tree: surface });
-  if (gateRemembered(where, effort, about.command, { tree: surface, key })) return { state: 'passed', remembered: true, in_force: inForce, ...about };
+  const key = gateKey(where, effort, about.command, { tree: surface });
+  if (gateRemembered(where, effort, about.command, { tree: surface, surface, key })) return { state: 'passed', remembered: true, in_force: inForce, ...about };
   const log = path.join(aepIn(surface, where), 'scratch', effort, 'gate.log');
   const before = new Set(dirtyPaths(surface));
   const result = runGate(about.command, surface, { limit, log });
@@ -2282,7 +2295,7 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   if (!result.ok) return { state: 'failed', ...ran, timed_out: result.timedOut, limit, status: result.status, tail: result.tail };
   const wrote = dirtyPaths(surface).filter((file) => !before.has(file));
   if (wrote.length) return { state: 'failed', ...ran, wrote, tail: result.tail };
-  if (key && gateKey(where, about.command, { tree: surface }) === key) writePass(gateRecord(where, effort), { key, command: about.command, at: new Date().toISOString(), seconds: result.seconds });
+  if (key && gateKey(where, effort, about.command, { tree: surface }) === key) writePass(gateRecord(where, effort), { key, failing: failingRecords(where, surface), command: about.command, at: new Date().toISOString(), seconds: result.seconds });
   return { state: 'passed', ...ran };
 }
 
@@ -2736,7 +2749,13 @@ function land(root, args) {
   // a review fix. The gate answers for the head that lands, and costs nothing
   // where it has passed on this tree.
   const asked = gateOf(where).command;
-  if (asked && !gateRemembered(where, effort, asked, { tree: where.repo, ref: branch })) {
+  if (asked && holder) {
+    // The worktree is what gets judged and the branch's tip is what lands: an
+    // uncommitted fix would pass here and leave the broken commit to land.
+    const dirty = dirtyPaths(holder.path);
+    if (dirty.length) throw new Stop(`${effort} has uncommitted changes, so the gate cannot answer for what lands: ${dirty.join(', ')}. Commit or remove them, then land again`, { dirty });
+  }
+  if (asked && !gateRemembered(where, effort, asked, { tree: where.repo, ref: branch, surface: holder?.path })) {
     const gated = gateRun(where, { effort, surface: surfaceOf() });
     if (gated.state === 'failed') throw gateStop(effort, gated);
   }
@@ -4068,4 +4087,4 @@ async function main() {
   process.exitCode = result.code;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './contract.mjs';
 
 export const WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 };
 export const GAP_MS = 10 * 60 * 1000;
@@ -347,7 +347,7 @@ export async function run(argv = process.argv.slice(2)) {
   return report;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMain(import.meta.url)) {
   run().catch((error) => {
     process.stderr.write(`usage: ${error.message}\n`);
     process.exitCode = error instanceof OptionError ? 2 : 1;

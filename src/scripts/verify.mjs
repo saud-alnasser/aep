@@ -612,6 +612,15 @@ section('check', async () => {
 
 section('guardrails', async () => {
   const { CLAUDE_GUARDRAILS } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  // An install and an upgrade merge the write boundary, and leave the git rules to whoever asks.
+  const plain = installedRepo('guardrails-install');
+  const denied = () => JSON.parse(read(path.join(plain, '.claude', 'settings.json'))).permissions.deny;
+  ok(denied().includes('Edit(~/.ssh/**)') && !denied().some((rule) => /git /.test(rule)), 'an install adds no git deny rule', denied());
+  node(path.join(SCRIPTS, 'install.mjs'), ['--into', plain, '--update', '--adapters', 'claude']);
+  ok(!denied().some((rule) => /git /.test(rule)), 'and neither does an upgrade', denied());
+  node(path.join(SCRIPTS, 'adapters.mjs'), ['--guardrails', plain]);
+  ok(denied().some((rule) => /git /.test(rule)), 'asking for the guardrails does', denied());
+
   const repo = makeRepo('guardrails', { '.claude/settings.json': `${JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(npm test)'], deny: ['Read(**/.env)'] } }, null, 2)}\n` });
   const file = path.join(repo, '.claude', 'settings.json');
   const run = (...flags) => node(path.join(SCRIPTS, 'adapters.mjs'), ['--guardrails', repo, ...flags]);
@@ -4273,7 +4282,31 @@ section('gate', () => {
   git(late, 'commit', '-q', '-m', 'fix: a late change');
   r = aep(repo, 'land', 'landed');
   ok(r.code === 1 && r.out.gate?.state === 'failed', 'land refuses a commit made after the close that breaks the gate', r.out);
+  fs.rmSync(path.join(late, 'broken.txt'));
+  before = runs();
+  r = aep(repo, 'land', 'landed');
+  ok(r.code === 1 && r.out.dirty?.includes('broken.txt') && /uncommitted changes/.test(r.out.stop) && runs() === before, 'land refuses a fix nobody committed: the branch still holds the broken commit', r.out);
+  git(late, 'checkout', '--', 'broken.txt');
 
+  // A gate that reads the effort's records: a pass outlives a tick, not a record that aep check now fails.
+  setGate(repo, 'node .aep/scripts/aep.mjs check');
+  git(repo, 'commit', '-q', '-am', 'chore: the gate is aep check');
+  draft(repo, 'records', ['works']);
+  r = aep(repo, 'open', 'records');
+  const kept = r.out.surface;
+  const keptSpec = path.join(kept, '.aep', 'efforts', r.out.effort, 'spec.md');
+  r = aep(kept, 'gate');
+  ok(r.out.state === 'passed' && r.out.remembered === false, 'a gate that runs aep check passes on a sound spec', r.out);
+  tick(keptSpec);
+  r = aep(kept, 'gate');
+  ok(r.out.state === 'passed' && r.out.remembered === true, 'and is remembered once a check is ticked', r.out);
+  const sound = read(keptSpec);
+  fs.writeFileSync(keptSpec, sound.replace(/^status: .*$/m, '$&\neffort: banana'), 'utf8');
+  r = aep(kept, 'gate');
+  ok(r.code === 1 && r.out.state === 'failed' && /banana/.test(r.out.tail), 'a record that aep check now fails runs it again, and it fails', r.out);
+  fs.writeFileSync(keptSpec, sound, 'utf8');
+
+  setGate(repo, 'node gate.cjs');
   // The limit stops what the command started, not its shell alone.
   write(repo, 'gate.cjs', 'require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => require(\'fs\').writeFileSync(process.env.AEP_TEST_RUNS + \'/outlived\', \'x\'), 4000)"], { stdio: "inherit" }); setTimeout(() => {}, 60000);\n');
   git(repo, 'commit', '-q', '-am', 'chore: a gate that hangs');
@@ -4285,6 +4318,28 @@ section('gate', () => {
   ok(r.code === 1 && r.out.timed_out === true && /stopped at 1 s/.test(r.out.stop) && Date.now() - started < 30000, 'a gate past its limit is stopped and says so', r.out);
   spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 4500)']);
   ok(!fs.existsSync(path.join(runsDir, 'outlived')), 'and so is what it had started');
+  // An interrupt takes the command with it. Windows has no signal to send; there the console stops them all.
+  if (process.platform !== 'win32') {
+    const script = `const { spawn } = require('child_process'); const child = spawn(process.execPath, [${JSON.stringify(path.join(SCRIPTS, 'gate.mjs'))}, '60'], { stdio: 'ignore', env: { ...process.env, AEP_GATE_COMMAND: 'node gate.cjs' } }); setTimeout(() => child.kill('SIGINT'), 1500); child.on('exit', (code) => setTimeout(() => process.exit(code), 4500));`;
+    const interrupted = spawnSync(process.execPath, ['-e', script], { cwd: late, env });
+    ok(interrupted.status === 130 && !fs.existsSync(path.join(runsDir, 'outlived')), 'interrupting the gate stops what it had started', `${interrupted.status}`);
+  }
+});
+
+section('linked', () => {
+  // A script started through a junction or a symlink runs, rather than exiting 0 having done nothing.
+  const repo = installedRepo('linked');
+  const link = path.join(tempDir('linked-to'), 'repo');
+  fs.symlinkSync(repo, link, 'junction');
+  const status = node(path.join(link, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo });
+  ok(status.code === 0 && status.stdout.trim() !== '', 'aep.mjs runs through a link', status);
+  const index = node(path.join(link, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  ok(index.code === 0 && index.stdout.trim() !== '', 'and so do the scripts beside it', index);
+  const guard = node(path.join(link, '..', 'hooks-link', 'guard.mjs'), [], { cwd: repo });
+  ok(guard.code !== 0, 'a guard that is not there fails loudly, so the next line proves it ran', guard);
+  fs.symlinkSync(HOOKS, path.join(path.dirname(link), 'hooks-link'), 'junction');
+  const asked = node(path.join(path.dirname(link), 'hooks-link', 'guard.mjs'), [], { cwd: repo, input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push --force' } }) });
+  ok(/"permissionDecision":\s*"ask"/.test(asked.stdout), 'and the guard still guards through a link', asked);
 });
 
 section('usage', async () => {
@@ -4515,6 +4570,21 @@ section('upgrade-5.5', () => {
   ok(read(path.join(aep, 'rules', 'version-control.md')) === settingsBefore, 'the repository\'s settings are untouched, so no gate appears by itself');
   const check = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
   ok(check.code === 0 && /skills\/effort\/tdd/.test(check.stdout), 'aep check passes and warns about the links', check.stdout);
+  // A note the repository writes under a retired page's name is its own.
+  const mine = '---\nuse-when: "naming things in this repository the way its people do"\n---\n\n# Domain\n\nOurs.\n';
+  write(repo, '.aep/skills/effort/domain.md', mine);
+  write(repo, '.aep/skills/review/smells.md', mine);
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo });
+  const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+  ok(read(path.join(aep, 'skills', 'effort', 'domain.md')) === mine && read(path.join(aep, 'skills', 'review', 'smells.md')) === mine, 'an upgrade keeps a note written under a retired page\'s name', again.stdout);
+  ok(!/\[\[skills\/effort\/domain\]\]/.test(again.stdout), 'and does not call a link to it retired', again.stdout);
+  const noted = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(noted.code === 0 && !/domain\.md: was shipped|smells\.md: was shipped/.test(noted.stdout), 'aep check takes it for a note', noted.stdout);
+  write(repo, '.aep/skills/effort/tdd.md', read(path.join(old, 'src', 'skills', 'effort', 'tdd.md')).replace(/\r?\n/g, '\r\n'));
+  const left = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(/skills\/effort\/tdd\.md: was shipped by an earlier release/.test(left.stdout), 'aep check names a page AEP shipped, whatever its line endings', left.stdout);
+  node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+  ok(!fs.existsSync(path.join(aep, 'skills', 'effort', 'tdd.md')), 'and the next upgrade removes it');
   const files = () => listFiles(aep).filter((f) => !f.startsWith('scratch')).map((f) => `${f}:${read(path.join(aep, ...f.split('/')))}`);
   const once = files();
   node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);

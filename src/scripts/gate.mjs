@@ -97,8 +97,7 @@ function supervise(limit) {
   const windows = process.platform === 'win32';
   const child = spawn(command, { shell: true, stdio: 'inherit', windowsHide: true, detached: !windows, env });
   let stopped = false;
-  const timer = setTimeout(() => {
-    stopped = true;
+  const stopTree = () => {
     if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
     else {
       try {
@@ -107,7 +106,19 @@ function supervise(limit) {
         // Gone already.
       }
     }
+  };
+  const timer = setTimeout(() => {
+    stopped = true;
+    stopTree();
   }, limit * 1000);
+  // Outside Windows the command leads a group of its own, so an interrupt at
+  // the terminal reaches this process and not the command.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, () => {
+      stopTree();
+      process.exit(130);
+    });
+  }
   child.on('error', (error) => {
     clearTimeout(timer);
     console.error(error.message);

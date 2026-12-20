@@ -14,8 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isMain, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 
 // The em dash, as an escape: the shipped scripts are scanned for the character.
 const EM_DASH = '—';
@@ -174,4 +173,4 @@ function main() {
   process.stdout.write(`wrote ${toPosix(path.dirname(root), target)}\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

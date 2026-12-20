@@ -16,8 +16,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
+  isMain,
   FORBIDDEN_DIRS,
   VISION_STATUSES,
   PER_CLONE_DIRS,
@@ -45,6 +45,7 @@ import {
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
+  isRetiredFile,
   readArtifact,
   resolveAepRoot,
   retiredSuccessor,
@@ -100,8 +101,8 @@ function checkArtifact(root, file, out) {
   // A protocol directory holds what the protocol ships, a note beside a shipped
   // skill, and nothing else. An older file the upgrade has not removed yet is
   // named as that, because the remedy differs from a stray's.
-  if (PROTOCOL_DIRS.includes(top) && !isProtocolPath(rel) && !isRepositoryNote(rel)) {
-    if (Object.hasOwn(RETIRED, rel)) {
+  if (PROTOCOL_DIRS.includes(top) && !isProtocolPath(rel) && (!isRepositoryNote(rel) || isRetiredFile(root, rel))) {
+    if (isRetiredFile(root, rel)) {
       out.warn(rel, `was shipped by an earlier release and has been retired${RETIRED[rel] ? `; ${RETIRED[rel]} replaced it` : ''}. Run the AEP update, which removes it`);
     } else if (noteBesideRetired(rel)) {
       out.warn(rel, `is a note beside a skill AEP retired, so nothing reaches it. Move it beside ${noteBesideRetired(rel)}, or into rules/`);
@@ -416,4 +417,4 @@ function main() {
   process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

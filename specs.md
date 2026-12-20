@@ -211,7 +211,7 @@ above the effort cap or raises it (11.9).
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> review (twice if fixed) -> close
+/aep:effort  spec -> build -> verify -> review -> close
 ```
 
 ### 11.1 Vision
@@ -405,8 +405,8 @@ At most three at once, each at its level (11.9). Never for work a handful of too
 double-check the owner's work, per checklist item, or for design and UI. A
 builder works in the effort's surface on files it owns and does not commit; the
 owner commits. The reviewer and the scout only read: where the runtime can deny
-an agent tools, theirs deny editing files and starting agents, so the limit is
-not a request.
+an agent tools, theirs deny the tools that edit files and start agents, so the
+limit is not only a request.
 
 ### 11.5 Review
 
@@ -903,18 +903,21 @@ patch for patch, unless `--discard`.
 **gate.** `gate:` in `rules/version-control.md` names one command, the one CI
 runs or its fast part; empty, the default, means none. It is read from the
 base's copy of that file (the primary remote's, where there is one), so a
-change cannot loosen its own gate; a command only the branch proposes is run by
-`aep gate`, which says so, and by nothing else. It runs in the effort's
+change cannot choose the command that judges it; a script that command calls is
+the branch's own copy, which is why CODEOWNERS names it (19.1). A command only
+the branch proposes is run by `aep gate`, which says so, and by nothing else. It runs in the effort's
 surface, with its output in the surface's `.aep/scratch/<effort>/gate.log`,
 for nine minutes at most: past the limit its whole process tree is stopped and
 the gate has failed. A pass is recorded in the main checkout's
 `.aep/scratch/<effort>/gate.json` under a key made from the command and the
 content of every file it could read (tracked, changed and untracked, not
-ignored), leaving out the effort's own records, the index and the friction log,
+ignored), leaving out this effort's own records, the index and the friction log,
 so the same files are never checked twice and a commit that only records the
-work does not ask for another run. A failure is never remembered. `close` runs
+work does not ask for another run. Because a gate may read those records, a
+pass stands only while `aep check` fails nothing it did not fail at the pass. A failure is never remembered. `close` runs
 it once the branch is up to date with its base, and not on a `--stop`; `land`
-runs it on the files that land. Both refuse while it fails, with the end of the
+runs it on the files that land, so under a gate it refuses a worktree with
+uncommitted changes. Both refuse while it fails, with the end of the
 output. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
@@ -1110,11 +1113,12 @@ types them (`disable-model-invocation`), so their descriptions cost no session
 anything; `install` and `manage` stay open to the agent, which offers them.
 
 `--adapters claude` also merges guardrails into the repository's
-`.claude/settings.json`, and `adapters.mjs --guardrails <repository>` merges
-them alone, for a repository that runs the plugin: a sandbox that limits writes
-to the project, and deny rules for what cannot be taken back, edits to shell
-profiles, keys and system folders, and the git commands that drop uncommitted
-work, in both shells. A deny rule holds in every permission mode. What is there
+`.claude/settings.json`: a sandbox that limits writes to the project, and deny
+rules for edits to shell profiles, keys and system folders.
+`adapters.mjs --guardrails <repository>`, which the human asks for through
+`/aep:repo`, merges the same alone, for a repository that runs the plugin, and
+adds deny rules for the git commands that drop uncommitted work, in both
+shells. No install or upgrade adds those by itself. A deny rule holds in every permission mode. What is there
 is kept, a second run adds nothing, `--dry-run` writes nothing, and a file that
 does not parse is reported and left alone. Merging is not denied: the guard
 lets a granted merge through and asks about any other.
@@ -1188,7 +1192,9 @@ command and any gap, each effort's stage, tier and role, and where knowledge is
   A failing gate sends the session back with the end of the output. After three
   failures in a row it lets the session stop and tells the human. A gate that
   ran out of time only warns. It is silent outside an effort, mid-build, with
-  no `gate:`, on a pass, and while background work still runs.
+  no `gate:`, on a pass, and while any background task still runs, a dev server
+  left up included. It looks at the session's own directory, so a session that
+  works in the worktree from elsewhere meets the gate at `close`.
 
 Runtimes without hooks rely on the protocol's text and the scripts' refusals:
 the gate holds there too, at `close` and `land`.
@@ -1215,7 +1221,8 @@ human to confirm (11.12). `merge: ask` reads as `human`.
 
 An upgrade also removes what the running release retired since the one
 installed, such as the five effort pages retired in 5.6, keeps a note the
-repository wrote beside them, and reports each link into a retired page with
+repository wrote beside them or under one of their names (beside a skill that
+still ships, only content AEP shipped is removed), and reports each link into a retired page with
 its successor. `/aep:manage` then offers the upgrade's new settings, and an
 audit (its `audit` page): what every session loads, what can go, and for each
 hard rule that stays, the tool that should hold it, a gate, a deny rule, a hook
@@ -1300,7 +1307,7 @@ upgrade notes.
   times at most and is silent everywhere section 18 says;
 - `reviewer` and `scout` deny editing and starting agents, and the setup skills
   start only when typed;
-- the guardrails merge into settings that exist, twice without a change, and
+- an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the
   repository's own instructions, and not on one in a code block;

@@ -14,16 +14,18 @@ goes where a mistake would cost something.
 - **A gate.** `gate:` in `.aep/rules/version-control.md` names the one command
   a finished change must pass, the one CI runs or its fast part. `aep gate` runs
   it, and `aep close` and `aep land` refuse while it fails. It is read from the
-  base branch, so a change cannot loosen its own gate, and a pass is remembered
-  for the same files, so nothing runs twice. Empty, the default, means none.
+  base branch, so a change cannot choose the command that judges it, and a pass
+  is remembered for the same files, so nothing runs twice. Empty, the default, means none.
 - **A Stop hook** in the Claude Code plugin. Once every check of an effort is
   ticked, the gate runs before the turn ends, and a failure sends the agent
-  back with the output. After three failures it lets go and tells you.
+  back with the output. After three failures it lets go and tells you. It
+  covers sessions running in the effort's worktree, and waits while any
+  background task runs, a dev server included; close and land cover the rest.
 - **Guardrails without the adapter.** `/aep:repo` offers deny rules for what
   cannot be taken back, now including the git commands that drop uncommitted
   work, for repositories that run the plugin
   (`adapters.mjs --guardrails <repository> [--dry-run]`). They hold in every
-  permission mode.
+  permission mode, so no install or upgrade adds the git ones by itself.
 - **`/aep:manage` audits a setup**: what every session loads, what can go, and
   for each hard rule that stays, the tool that should hold it.
 - **`aep check` warns** on an `AGENTS.md` or `CLAUDE.md` over 200 lines, and on
@@ -37,7 +39,7 @@ goes where a mistake would cost something.
   `rules/review.md` calls risky. It ran after any fix before. A reviewer reports
   at most five Nits, and a test weakened to pass is an Important finding.
 - **The reviewer and the scout cannot edit files or start agents** in the
-  plugin: those tools are denied, not just discouraged.
+  plugin with the edit tools, which are now denied, not just discouraged.
 - **`/aep:ci`, `/aep:labels` and `/aep:repo` start only when you type them**,
   and no longer cost every session their descriptions.
 - **Tests come first.** A check that can be a test is written before the code,
@@ -49,6 +51,14 @@ goes where a mistake would cost something.
   for a tour of the folders.
 - **Unattended launches through `claude -p`** use `--permission-mode auto` with
   a spending or turn limit.
+
+### Fixed
+
+- **A script run through a symlink or junction did nothing and exited 0.** It
+  now runs, so `aep close` from such a path no longer looks like a success.
+- **An upgrade never deletes a note you wrote under a retired page's name**,
+  such as `skills/effort/domain.md` or `skills/review/smells.md`. Only content
+  AEP shipped is removed.
 
 ### Removed
 

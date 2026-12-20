@@ -8,9 +8,11 @@
 // Anything outside the subset is reported as a parse error, not guessed at.
 
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Frontmatter AEP 3 no longer carries.
@@ -250,6 +252,52 @@ export const RETIRED = {
   'scripts/position.mjs': 'scripts/aep.mjs',
   'scripts/scope.mjs': 'scripts/aep.mjs',
 };
+
+/**
+ * Every content AEP shipped at a retired page whose skill still ships, as
+ * sha256 over its text with LF endings. Such a path is one a repository may
+ * write its own note at, so the path alone does not say whose the file is.
+ */
+const RETIRED_PAGE_HASHES = new Set([
+  '4923df4b21c781a01bb913e4d0b6175b2d5505e91d370a9212d78f3e8231c7d9', // effort/conflicts
+  'd3580ce110eb02fe4a28843f8d27ec0ea78496356994dea73da9eaeeda0ddd60', // effort/debugging
+  'e1af6f6175154653f6ffa1c8dd1eaae9e990f418373d64f880216d900e5974c1',
+  'ec0589bf7621d39050d24f37b3f2ddd1fdd4857a0b723c8e78a75c04ab98faa4', // effort/domain
+  '029c6ae737ede711094b4d558137834f9e2f5157a9095d8f16f5528b4334cd50', // effort/prototype
+  'ef432da779fcf68a3abf2eeb1d9cc86e8a6f02ea98e8dc34623e596d917594a0',
+  '125a15f0e0e71464e440e16eec58a574b159ec1890547803a87138302e0ca9ff', // effort/tdd
+  'd8a4553dd2144bf4c1629f40cc8dc39bc0c9b5e7df92ff7b01a71dc151d916c6',
+  'e135092200aedef511d519391c74fedd2ead15f89f287e6a2eb10806d2ea51e9', // review/findings
+  '13e1dbbbed298e47bec71bb5ee9673ffa3c77d29a76195e4687c130aa0ee6594', // review/smells
+  '1f59e2f964df5254a934a85ec1e14a1c235de14fbc54122e14b27db06bff66d4',
+  '65603e1619cbebc4fadee7ac0015d86c01f003c818317f050798381bb06b2364',
+  'a1c3625332ec3b4f92fa4449df8be77db872351113573ceef41851aabb0c1972',
+  'b9db8ba4011d2d2ed117999c355c8f98d0c9c6d652af8cb147d40b4e10893c6a',
+]);
+
+/**
+ * True where the file at `relative` under `root` is one an earlier release put
+ * there and AEP retired. Beside a skill that still ships, only the content
+ * tells it from a note the repository wrote under the same name.
+ */
+export function isRetiredFile(root, relative) {
+  if (!Object.hasOwn(RETIRED, relative) || isProtocolPath(relative)) return false;
+  if (!isRepositoryNote(relative)) return true;
+  const file = path.join(root, ...relative.split('/'));
+  if (!fs.existsSync(file)) return false;
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  return RETIRED_PAGE_HASHES.has(crypto.createHash('sha256').update(text).digest('hex'));
+}
+
+/** True where the module at `url` is the script node was started on, through a symlink or junction too. */
+export function isMain(url) {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(fileURLToPath(url));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What a `[[link]]` target into a retired path should point at now, as a link
