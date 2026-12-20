@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "aep",
+  "displayName": "AEP",
+  "version": "5.7.1",
+  "description": "Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.",
+  "author": {
+    "name": "SAUD ALNASSER"
+  },
+  "homepage": "https://github.com/saud-alnasser/aep",
+  "repository": "https://github.com/saud-alnasser/aep",
+  "license": "Apache-2.0",
+  "keywords": [
+    "workflow",
+    "planning",
+    "code-review",
+    "pull-requests",
+    "agents"
+  ],
+  "logo": "assets/icon.png"
+}

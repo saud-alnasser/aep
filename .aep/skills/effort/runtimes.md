@@ -10,6 +10,17 @@ are, with `[[skills/catchup/timers]]` for timers and usage limits, the only
 places that name one runtime's tools. Where your runtime lacks a
 control, take the fallback and say so in your report; never stop for it.
 
+## A skill's command, and the roles
+
+These pages write a command as Claude Code takes it. Say it to the human as
+your own runtime does.
+
+| Tool | A skill's command | The roles |
+| --- | --- | --- |
+| Claude Code | `/aep:effort` | agents the plugin carries |
+| Codex | `$aep:effort` | no plugin agents: give a sub-agent its `.aep/agents/` file to read first |
+| Antigravity | `/aep-effort` | agents the plugin carries, as `aep-reviewer` |
+
 ## Reasoning level
 
 Claude and Codex use AEP's three words. `xhigh` and `max` exist only above a

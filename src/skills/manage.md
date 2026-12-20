@@ -5,7 +5,7 @@ use-when: "a repository already on AEP needs upgrading to the running release, a
 # /aep:manage: everything after install
 
 For a repository with no `.aep/`, use `[[skills/install]]` instead. `<aep>`
-below is the `src/` folder of AEP's repository, found as that skill describes.
+below is the folder holding AEP's own files, found as that skill describes.
 
 ## Upgrade
 

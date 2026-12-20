@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aep",
+  "version": "5.7.1",
+  "description": "Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.",
+  "author": {
+    "name": "SAUD ALNASSER"
+  },
+  "homepage": "https://github.com/saud-alnasser/aep",
+  "repository": "https://github.com/saud-alnasser/aep",
+  "license": "Apache-2.0",
+  "keywords": [
+    "workflow",
+    "planning",
+    "code-review",
+    "pull-requests",
+    "agents"
+  ],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "AEP",
+        "shortDescription": "Vision to merged pull requests",
+        "longDescription": "Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.",
+        "developerName": "SAUD ALNASSER",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive",
+          "Write"
+        ],
+        "websiteURL": "https://github.com/saud-alnasser/aep",
+        "supportURL": "https://github.com/saud-alnasser/aep/issues",
+        "defaultPrompt": [
+          "Install AEP in this repository",
+          "Build this change as one effort",
+          "Where are things?"
+        ],
+        "brandColor": "#38BDF8",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

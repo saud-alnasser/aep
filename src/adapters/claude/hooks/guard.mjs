@@ -15,6 +15,9 @@
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
 //
+// It is written in Claude Code's terms. `bridge.mjs` puts every other runtime's
+// events in them, and its answers in that runtime's.
+//
 // The logic lives here, beside the hook, because the plugin is installed at user
 // scope and runs in repositories that have no AEP at all. `src/scripts/guard.mjs`
 // re-exports this file for the suite. The file imports nothing but Node, so it

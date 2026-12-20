@@ -1,0 +1,72 @@
+---
+use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit"
+---
+
+# Keeping a vision running
+
+## Each thread at its level
+
+Run the vision thread at medium: it relays, merges and launches. Launch each
+effort's thread at its spec's `effort:` level and `model:` tier, the way your
+runtime's page says. Levels, tiers and the cap are
+`[[skills/effort/levels]]`. A spec above the cap launches at the cap, and its
+ask to raise it, or one an effort makes mid-run, comes here: put it to the
+human once, and keep going. A raise they give is written where the binding cap
+lives.
+
+## Product calls
+
+`product: vision` in the vision file's frontmatter is the human's grant of the
+product calls inside the vision: what an effort shows, says or lets a user do,
+within `# Vision` and `# Done when`. Without it (`product: human`, the
+default), those go to the human with your recommendation.
+
+Under the grant, when an effort asks for a product call, decide it as the
+human would from the vision's taste, have the effort record it with its reason
+under `# Decisions`, and list it in your next report so the human can reverse
+it. Scope outside the vision, `# Done when` itself, and every grant stay the
+human's.
+
+## Creative freedom, and each costly step once
+
+Every effort owns its design and may propose one thing more than its brief,
+shown in a demo, which the human keeps or drops. Each costly step runs once,
+where it counts: targeted tests between fixes, one full gate on
+the final head, one rebless or export before landing.
+
+## The board
+
+After every merge, run `node .aep/scripts/aep.mjs board` from the main
+checkout, and republish its page wherever the human asked to see it; in the
+chat, show a small summary (`[[skills/write/visuals]]`), never the page. A project that wants more on it
+(screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
+calls for extra sections; AEP never writes that file.
+
+A live board is an artifact: publish the page `board --live <dir>` writes once,
+and declare it `db`, writes for editors only
+(`{db:{rules:[{path:"",read:"view",write:"admin"}]}}`). On every merge and
+beat, write each document `board --data <dir>` lists to its db, the manifest
+last. Republish only when the page changes.
+
+## New direction
+
+New direction goes into the vision file, the map and the affected threads.
+Feedback on one effort's build goes to its thread; a standing principle goes
+to their settings.
+
+## The heartbeat
+
+While efforts run, the vision keeps a heartbeat: the catch-up report on a
+timer, every 30 minutes or as the vision file's `heartbeat:` says.
+`[[skills/catchup]]` is the whole of it: the report, arming the timer, and who
+may be woken. What a vision adds, on each beat and on every wake between them,
+before the report:
+
+1. Note each thread's state, from `aep status`, the pull requests and the
+   runtime's thread list.
+2. Relay what landed: read new reports, bring the efforts a merge touches up to
+   date, and rebuild the board (and its live data).
+3. Launch what became ready; the report names it.
+
+When the human comes back, or asks where things are, run the same report
+without `--beat`, and point at the board for the rest.

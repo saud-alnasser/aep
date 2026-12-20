@@ -10,7 +10,7 @@
 // The list is generated because a hand-maintained copy of what a directory
 // contains disagrees with the directory on the first change, and the copy is
 // the one nothing checks. `verify.mjs` fails when this file's output is stale,
-// which is the same contract `index.mjs` and `adapters.mjs` already run under.
+// which is the same contract `index.mjs` and `plugins.mjs` already run under.
 //
 //   node src/scripts/manifest.mjs           rewrite the block
 //   node src/scripts/manifest.mjs --check   exit 1 when it is stale

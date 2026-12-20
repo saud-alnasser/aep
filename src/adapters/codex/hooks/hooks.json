@@ -1,0 +1,50 @@
+{
+  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask; before a turn ends on an effort whose checks are all ticked, it runs the repository's own gate.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/bridge.mjs\" codex session",
+            "timeout": 45
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/bridge.mjs\" codex tool",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.*(merge_pull_request|pull_request_merge|merge_merge_request)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/bridge.mjs\" codex tool",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/bridge.mjs\" codex stop",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}

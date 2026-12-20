@@ -39,7 +39,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: 'The version of AEP (.aep/protocol.md), the runtime (Claude Code, T3 Code, OpenCode), your operating system, and the Node.js version.'
+      description: 'The version of AEP (.aep/protocol.md), the coding agent (Claude Code, Codex, Antigravity or another), your operating system, and the Node.js version.'
     validations:
       required: true
 

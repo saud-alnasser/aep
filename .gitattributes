@@ -7,3 +7,8 @@
 # nothing binary is converted. The `eol` attribute has effect only where that
 # detection says text.
 * text=auto eol=lf
+
+# Built by plugins.mjs: folded in a pull request, and left out of the language
+# statistics.
+src/adapters/** linguist-generated
+INSTALL.md linguist-generated

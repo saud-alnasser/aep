@@ -74,6 +74,3 @@ page when the runtime offers one, else the tables above. On their yes, write
 the rewrite into the vision or the design. The terms it teaches go to the
 human's private word list, one `aep word` each (`[[skills/write]]`), not into a
 context or a spec: learning stays on the side.
-
-Adapted from the `reframe` skill of pstack by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.

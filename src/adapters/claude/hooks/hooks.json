@@ -7,13 +7,17 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/check-version.mjs"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/check-version.mjs"
+            ],
             "timeout": 15
           },
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/session.mjs"
+            ],
             "timeout": 30
           }
         ]
@@ -26,7 +30,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"
+            ],
             "timeout": 15
           }
         ]
@@ -37,7 +43,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"
+            ],
             "timeout": 15
           }
         ]
@@ -49,7 +57,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/stop.mjs"],
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/stop.mjs"
+            ],
             "timeout": 600
           }
         ]

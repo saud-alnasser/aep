@@ -16,8 +16,7 @@ where the requirement was read wrong, in a commit that says so. A bug starts
 the same way, with a test that shows the reported failure.
 
 Judge each test by two edits: break the behaviour, and it must fail; change
-only the internals, and it must still pass (pstack's
-`principle-test-behavior-not-implementation`).
+only the internals, and it must still pass.
 
 ## Through the real app
 
@@ -65,15 +64,10 @@ both in the check's evidence.
 
 Fix the fault, not the place it surfaced. Ask whether the state that set it off
 is valid: a guard, retry, swallowed error or clamped value is a fix only for a
-legitimate state, and elsewhere it hides what created that state (pstack's
-`principle-fix-root-causes`). Fix every place with the same fault.
+legitimate state, and elsewhere it hides what created that state. Fix every place with the same fault.
 
 ## Attack the premise
 
 When two fixes have failed the same check, stop fixing. Write down the premise
 both fixes shared ("the cache is invalidated on save"), and test that premise
 directly, on its own, before a third fix.
-
-Adapted from pstack by Lauren Tan (MIT licence): `create-verification-skill`,
-`maintain-verification-skill`, and the principles explain-the-number and
-attack-the-premise, https://github.com/cursor/plugins/tree/main/pstack.

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.7.0
+**Version:** 5.7.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -641,60 +641,56 @@ the cap, and `model:`, its specs' default tier; `aep check` rejects a value that
 is neither. A person's `.aep/settings.local.md` may do the same for themselves.
 
 The cap is `high` by default. The human sets it either way with
-`cap: { level: … }` in the `default:` block of `~/.aep/settings.md` (`low`,
-`medium`, `high`, `xhigh` or `max`); the project's two settings files and a
-vision lower it with `cap: { level: … }` (`effort-cap:` and `level-cap:` still
-read); the lowest that applies wins, only the home's file raises
-it, and a value that is not a cap, or a project cap above the human's, is
-ignored and reported. Install, upgrade, `aep status` and the session hook say
-"efforts are capped at" the level, and how to change it. No agent runs above
-the cap or raises it; raising it is the human's, in so many words. The cap
-never stops work (after pstack's `principle-never-block-on-the-human`): every
-level, an effort's own included, is lowered to the cap, so `aep open` starts a
-spec above it at the cap and says to ask for a raise, and `aep status` and the
+`cap: { level: … }` in the `default:` block of `~/.aep/settings.md` (`low`, `medium`, `high`,
+`xhigh` or `max`); the project's two settings files and a vision lower it with
+`cap: { level: … }` (`effort-cap:` and `level-cap:` still read); the lowest
+that applies wins, only the home's file raises it, and a value that is not a
+cap, or a project cap above the human's, is ignored and reported. Install,
+upgrade, `aep status` and the session hook say "efforts are capped at" the
+level, and how to change it. No agent runs above the cap or raises it; raising
+it is the human's, in so many words. The cap never stops work: every level, an
+effort's own included, is lowered to the cap, so `aep open` starts a spec
+above it at the cap and says to ask for a raise, and `aep status` and the
 session hook list that ask as waiting on the human. An effort that needs more
 keeps working at the cap and asks under `# Needs you` and in its next report;
 it never pauses on the answer. Inside the cap an effort changes level freely,
-without asking, records the change and why under `# Decisions`, and returns
-to its spec's level after.
+without asking, records the change and why under `# Decisions`, and returns to
+its spec's level after.
 
 ### 11.10 Sharpening and reframing
 
-Spec drafting sharpens the task, adapted from pstack's `sharpen` (MIT, Lauren
-Tan): what a top professional would do beyond the brief, the least processed source to
-start from, the methods they would use, and what would independently show the
-result is right, which shapes the checks. Experiments settle choices; taste
-goes to the human. `/aep:reframe`, adapted from pstack's `reframe` with the
-same credit, runs by itself once for every new vision and again only when
-asked: it gives 8 to 12 ranked expert terms with confirmed links, two or three
-neighbouring fields, what was missed, and a rewrite of the vision's or design's
-description that replaces it only on the human's yes; the terms it teaches
-go to the human's private word list (11.12).
+Spec drafting sharpens the task: what a top professional would do beyond the
+brief, the least processed source to start from, the methods they would use,
+and what would independently show the result is right, which shapes the
+checks. Experiments settle choices; taste goes to the human. `/aep:reframe`
+runs by itself once for every new vision and again only when asked: it gives 8
+to 12 ranked expert terms with confirmed links, two or three neighbouring
+fields, what was missed, and a rewrite of the vision's or design's description
+that replaces it only on the human's yes; the terms it teaches go to the
+human's private word list (11.12).
 
 ### 11.11 Seeing the real app
 
 An effort verifies through the running app, by its project's drive page
-(`.aep/skills/effort/drive.md`, written from the `drive` template and adapted
-from pstack's `create-verification-skill`): how to launch the app, check it is
-healthy, drive each feature the way a user does, capture evidence, and clean
-up. The page is the repository's note beside the effort skill. Its `paths:`
-name what it covers, as git globs, and `verified:` a fingerprint of those
-files when it was last driven: the first 12 hex characters of sha256 over
-`git -c core.quotePath=true ls-files -s` for them, which a squash merge leaves
-unchanged. `aep check` warns when the fingerprint differs, printing the value
-to set, and the effort that changed them drives the features again and sets it
-(after pstack's `maintain-verification-skill`). The project has one iteration kit, which grows,
-and one drive page (the vision skill's `iteration` page): a vision with none
-proposes an early effort that starts it, and an effort that builds a new
-system adds the tools it needs. The kit is dev-only tools that show a
-change in seconds, by kind of project (a game's state editor, time jump and
-rewind, live tuning, inspector, AI and log viewer; a web app's seed data and
-state switcher; a CLI's fixtures and replay), and the drive page drives the app
-through it. Measured
-checks explain the number (what limits it, what else it could have measured,
-the spread over repeats), and after two failed fixes the effort attacks the
-premise the fixes shared before a third; both are on the effort skill's
-`verify` page, adapted from pstack's principles.
+(`.aep/skills/effort/drive.md`, written from the `drive` template): how to
+launch the app, check it is healthy, drive each feature the way a user does,
+capture evidence, and clean up. The page is the repository's note beside the
+effort skill. Its `paths:` name what it covers, as git globs, and `verified:`
+a fingerprint of those files when it was last driven: the first 12 hex
+characters of sha256 over `git -c core.quotePath=true ls-files -s` for them,
+which a squash merge leaves unchanged. `aep check` warns when the fingerprint
+differs, printing the value to set, and the effort that changed them drives
+the features again and sets it. The project has one iteration kit, which
+grows, and one drive page (the vision skill's `iteration` page): a vision with
+none proposes an early effort that starts it, and an effort that builds a new
+system adds the tools it needs. The kit is dev-only tools that show a change
+in seconds, by kind of project (a game's state editor, time jump and rewind,
+live tuning, inspector, AI and log viewer; a web app's seed data and state
+switcher; a CLI's fixtures and replay), and the drive page drives the app
+through it. Measured checks explain the number (what limits it, what else it
+could have measured, the spread over repeats), and after two failed fixes the
+effort attacks the premise the fixes shared before a third; both are on the
+effort skill's `verify` page.
 
 ### 11.12 The product and the words
 
@@ -718,38 +714,34 @@ still bind, never a tour of the folders. `aep check` warns on an entrypoint
 over 200 lines, and on a rule in capitals (MUST, NEVER, IMPORTANT, CRITICAL)
 in the repository's own entrypoints, rules and contexts.
 
-Learning the field's words is not part of AEP's structure
-and never gets in the way: `aep word <term> <meaning> [--source]` appends one
-line a term (date, term, meaning, project, source) to the human's private
-`~/.aep/words.md`, leaves a term already there, and never fails. Nothing reads
-the file; no spec field, check, gate, stage, context section, review item or
-fold carries words. A report may carry one `New word:` line where a term truly
-helps, never required.
+Learning the field's words is not part of AEP's structure and never gets in
+the way: `aep word <term> <meaning> [--source]` appends one line a term (date,
+term, meaning, project, source) to the human's private `~/.aep/words.md`,
+leaves a term already there, and never fails. Nothing reads the file; no spec
+field, check, gate, stage, context section, review item or fold carries words.
+A report may carry one `New word:` line where a term truly helps, never
+required.
 
 ### 11.13 Ways of working
 
-Adapted from pstack (MIT, Lauren Tan), woven into the skills rather than
-copied: the second review round is adversarial, after `interrogate`, given the
-first round's findings and asked to break each fix and each declined reason;
-a novel UI or architecture in an effort at high effort or above is settled in
-a design arena, after `exhaust-the-design-space`, with two or three genuinely
-different prototypes compared in the demo; repeated or bulk work gets a script
-or codemod before it gets hands (build the lever); and a lesson is encoded as
-high on a ladder as it allows, script, gate or hook, structure, rule, then prose
-(after `correct`, encode-lessons-in-structure and no-prose), in the learn
-skill. The first review round maps the change's blast radius past the diff and
-proves the one fact its safety rests on by running real code (after
-`blast-radius`); debugging fixes the root cause, where the system first went
-wrong, and counts a guard as a fix only for a legitimate state (after
-`principle-fix-root-causes`); building subtracts first, removing the dead
-code, redundant checks and stale references the change touches, without
-sweeping in unrelated cleanup (after `principle-subtract-before-you-add`); a
-test asserts what callers observe, failing when behaviour breaks and surviving
-an internal refactor (after `principle-test-behavior-not-implementation`); and
-a script or lifecycle step, AEP's own included, converges when run again
-after a crash, restart or retry (after `principle-make-operations-idempotent`):
-`aep land` runs again on every wake, `aep close` run twice reports it already
-closed, and a heartbeat reads the state as it finds it.
+Woven into the skills, where each applies: the second review round is
+adversarial, given the first round's findings and asked to break each fix and
+each declined reason; a novel UI or architecture in an effort at high effort
+or above is settled in a design arena, with two or three genuinely different
+prototypes compared in the demo; repeated or bulk work gets a script or
+codemod before it gets hands (build the lever); and a lesson is encoded as
+high on a ladder as it allows, script, gate or hook, structure, rule, then
+prose, in the learn skill. The first review round maps the change's blast
+radius past the diff and proves the one fact its safety rests on by running
+real code; debugging fixes the root cause, where the system first went wrong,
+and counts a guard as a fix only for a legitimate state; building subtracts
+first, removing the dead code, redundant checks and stale references the
+change touches, without sweeping in unrelated cleanup; a test asserts what
+callers observe, failing when behaviour breaks and surviving an internal
+refactor; and a script or lifecycle step, AEP's own included, converges when
+run again after a crash, restart or retry: `aep land` runs again on every
+wake, `aep close` run twice reports it already closed, and a heartbeat reads
+the state as it finds it.
 
 ### 11.14 The catch-up and the heartbeat
 
@@ -799,7 +791,7 @@ only itself, and only a thread that failed, ended before its work did, or whose
 limit reset more than ten minutes ago; where who stopped it or when its limit
 resets is not known, it only offers; never one the human stopped, and never on
 another provider. The catch-up skill's `timers` page says what each runtime
-does by itself and how its timer is armed. Adapted in part from pstack's `ketchup`.
+does by itself and how its timer is armed.
 
 ### 11.15 One style, and names
 
@@ -1221,16 +1213,41 @@ earlier release's rules still hold settings; the run says how to move them),
 | write | `visuals`, `reports` |
 | manage | `upgrade`, `upgrade-4`, `audit` |
 
-## 17. Runtime adapters
+## 17. Plugins and adapters
 
-`adapters.mjs` renders the skills and agents for each runtime target and the
-committed adapters under `src/adapters/` are regenerated whenever a skill or
-agent changes. The Claude Code plugin (`src/adapters/claude/`, published by
-`.claude-plugin/marketplace.json`) carries the skills as `/aep:<skill>`, the
-agents, and the hooks. In it `reviewer` and `scout` deny the tools that edit
-files or start agents, and `ci`, `labels` and `repo` start only when the human
+AEP ships one plugin for each runtime it supports: Claude Code, Codex and
+Antigravity. `plugins.mjs` builds them into `src/adapters/<runtime>/`, from the
+skills, the agents, the hooks in `src/hooks/` and one row a runtime; they are
+committed, never edited by hand, and `--check` exits non-zero when a file is
+not what it writes, is missing or is extra. It builds these too, from the same
+rows: the marketplaces at the repository's root (`.claude-plugin/` for Claude
+Code, `.agents/plugins/` for Codex) and `INSTALL.md`, which gives each runtime
+the commands to install from GitHub and from a checkout, to update and to see
+it is there, none of which asks a question, so an agent can run them.
+
+**A plugin works wherever it is copied.** A runtime's cache holds the plugin's
+folder and nothing beside it, so each carries what it needs: its manifest, the
+skills and agents as pointers to `.aep/`, the hooks, the icon
+(`src/assets/icon.png`), a README, the license, and AEP itself in `aep/`, which
+`/aep:install` and `/aep:manage` read and install from. Nothing in it names a
+path outside its folder.
+
+| | Claude Code | Codex | Antigravity |
+| --- | --- | --- | --- |
+| manifest | `.claude-plugin/plugin.json` | `plugin.json`, Agent Plugins 1.0.0 with Codex's part under `com.openai` | `plugin.json` |
+| a skill | `/aep:effort` | `$aep:effort` | `/aep-effort` |
+| agents | three | none: a Codex plugin cannot carry them, so the skills name the role files | three |
+| hooks | native | through the bridge (18.1), once the human trusts them | through the bridge |
+
+In Claude Code `reviewer` and `scout` deny the tools that edit files or start
+agents, and `ci`, `labels` and `repo` start only when the human
 types them (`disable-model-invocation`), so their descriptions cost no session
 anything; `install` and `manage` stay open to the agent, which offers them.
+
+**In a repository.** `adapters.mjs` renders the same pointers into a repository
+for `install.mjs --adapters`: `claude`, `opencode`, or `agents`, which writes
+`.agents/skills/` for any runtime that looks there. A runtime with neither
+follows `AGENTS.md`.
 
 `--adapters claude` also merges guardrails into the repository's
 `.claude/settings.json`: a sandbox that limits writes to the project, and deny
@@ -1245,7 +1262,8 @@ lets a granted merge through and asks about any other.
 
 ## 18. Hooks
 
-The Claude Code adapter ships:
+The hooks are one implementation, in `src/hooks/`, which every plugin carries.
+As Claude Code runs them:
 
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
   older release) and `session.mjs`, which adds context: the AEP version, a
@@ -1317,6 +1335,23 @@ The Claude Code adapter ships:
   no `gate:`, on a pass, and while any background task still runs, a dev server
   left up included. It looks at the session's own directory, so a session that
   works in the worktree from elsewhere meets the gate at `close`.
+
+### 18.1 The bridge
+
+Codex and Antigravity name their events, tools and answers differently.
+`bridge.mjs <runtime> <event>` turns the runtime's event into the one shape the
+hooks read, runs them, and turns their answer into one that runtime obeys:
+
+- a session's start adds the same context, with each skill's command spelled as
+  that runtime spells it;
+- a shell command and each file a write or a patch touches go through the same
+  guard, and the strictest answer wins. Antigravity is told `force_ask` where
+  the guard asks. A Codex hook cannot ask, so there what the guard would ask it
+  refuses, its reason saying that the human runs it or grants it;
+- a turn's end runs the same gate, and not where the turn was stopped or failed,
+  or background work still runs.
+
+An event the bridge cannot read stops nothing.
 
 Runtimes without hooks rely on the protocol's text and the scripts' refusals:
 the gate holds there too, at `close` and `land`.
@@ -1466,15 +1501,23 @@ surfaces. What they decline is listed again at the next upgrade.
 ## 20. Release
 
 `node src/scripts/release.mjs <version>` stamps every shipped artifact whose
-content changed, by content hash in `src/stamps.json`, and sets the version in
-`protocol.md` and the plugin manifest. `CHANGELOG.md` records each release with
+content changed, by content hash in `src/stamps.json`, sets the version in
+`protocol.md`, and builds the plugins (section 17), whose manifests carry it.
+It publishes nothing. `CHANGELOG.md` records each release with
 upgrade notes.
 
 ## 21. Verification
 
 `node src/scripts/verify.mjs` asserts behaviour, not wording:
 
-- the shipped payload matches section 16, and the adapters are current;
+- the shipped payload matches section 16, and the plugins, the marketplaces and
+  `INSTALL.md` are what `plugins.mjs` builds, which `--check` fails when a file
+  is edited or extra;
+- each plugin, copied alone to another folder, holds all it names and installs
+  AEP into a new repository, twice with no change; its hooks, run by its own
+  command with its runtime's documented events, orient, stop a push to the base
+  branch and run the gate;
+- no shipped file or page names a project AEP only took ideas from;
 - frontmatter, links and budgets hold for every shipped file;
 - no shipped agent-facing text carries the emphatic absolutes of section 9, an
   em dash, or a curly quote;
@@ -1548,8 +1591,7 @@ upgrade notes.
   local path reaches what it writes;
 - the shipped skills carry the iteration kit, the drive page, the product
   page, new words, the ladder, the premise, the number, the
-  adversarial round, the arena and the lever, each pstack adaptation with its
-  credit;
+  adversarial round, the arena and the lever;
 - `usage` totals a fixture transcript correctly;
 - upgrades of a 4.x, a 5.3 and a 5.5 fixture remove, keep and report as
   section 19 says;
@@ -1616,13 +1658,13 @@ spent for nothing on relays, merges and docs. A level per effort puts the cost
 where the difficulty is. A cap the human never saw would be a limit they could
 not reason about, so every place that starts work says where it is.
 
-**Why woven, not copied.** pstack's skills are good ideas behind an opt-in
-command. Nobody remembers to run an opt-in skill at the moment it pays, so
-each idea is placed at the step of the loop where it applies, and runs there
-by itself: sharpening when a spec is drafted, reframing when a vision is new,
-the adversarial round as the second review. Nothing new is required of a
-repository: the product page, the drive page and the board hook are optional,
-and existing visions, efforts and specs work as they did.
+**Why woven, not a command each.** Nobody remembers to run an opt-in skill at
+the moment it pays, so each idea is placed at the step of the loop where it
+applies, and runs there by itself: sharpening when a spec is drafted,
+reframing when a vision is new, the adversarial round as the second review.
+Nothing new is required of a repository: the product page, the drive page and
+the board hook are optional, and existing visions, efforts and specs work as
+they did.
 
 **Why measure.** AEP 5 exists because AEP 4 was measured. `aep usage` keeps
 every later release honest.

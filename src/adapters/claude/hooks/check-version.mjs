@@ -4,10 +4,11 @@
 // This is a hook rather than a step in a skill because of where the two facts
 // live. The running release is only reachable from something the plugin ships:
 // `CLAUDE_PLUGIN_ROOT` is exported to a spawned hook process and is absent from
-// the agent's own shell. And `.aep/protocol.md` may not point into a plugin,
-// since the protocol is agent-agnostic and the plugin may not be installed at
-// all. A skill-level check would need the same sentence in every skill that
-// should warn, which is the second home the protocol exists to prevent.
+// the agent's own shell; `bridge.mjs` sets it for the other runtimes. And
+// `.aep/protocol.md` may not point into a plugin, since the protocol is
+// agent-agnostic and the plugin may not be installed at all. A skill-level
+// check would need the same sentence in every skill that should warn, which is
+// the second home the protocol exists to prevent.
 //
 // Silence is the normal outcome: nothing is said when the versions match, when
 // the repository does not run AEP, and when `protocol.md` declares no release.
@@ -15,15 +16,6 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-
-/** Reads a JSON file, returning null rather than throwing on any failure. */
-function readJson(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The value of a scalar field in a Markdown file's leading `---` block.
@@ -47,10 +39,9 @@ const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT;
 const projectDir = process.env.CLAUDE_PROJECT_DIR;
 
 if (pluginRoot && projectDir) {
-  const manifest = readJson(path.join(pluginRoot, '.claude-plugin', 'plugin.json'));
-  // No explicit version means the harness derived one from a commit or a digest,
-  // which is not a value that can be compared meaningfully.
-  const running = typeof manifest?.version === 'string' ? manifest.version : null;
+  // The release the plugin carries, read from its own copy of AEP: every
+  // runtime's plugin has one, whatever its manifest is called.
+  const running = frontmatterField(path.join(pluginRoot, 'aep', 'protocol.md'), 'version');
   // `version:` since 4.x; `aep:` is read too, for trees stamped before it.
   const protocol = path.join(projectDir, '.aep', 'protocol.md');
   const installed = frontmatterField(protocol, 'version') ?? frontmatterField(protocol, 'aep');

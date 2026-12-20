@@ -42,9 +42,6 @@ restart or retry, it reads what exists, applies only the difference, and
 leaves nothing the next run cannot recognize as stale (write to a temporary
 path, then rename). Ask what happens if it runs twice.
 
-Adapted from pstack's principles, `principle-make-operations-idempotent` among
-them, by Lauren Tan (MIT licence), https://github.com/cursor/plugins/tree/main/pstack.
-
 Each runs at its own reasoning effort, never above the cap: a builder at the
 effort's level and tier, a reviewer at high on strong, a scout at medium on
 fast (`[[skills/effort/levels]]`). Pass both on every dispatch

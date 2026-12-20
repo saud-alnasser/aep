@@ -4,10 +4,10 @@ use-when: "a repository on AEP 5 declares an older release, or the human asks wh
 
 # Upgrade: the release, then everything an older one left
 
-One effort (`[[skills/effort]]`), in its surface. `<aep>` is the `src/` folder of
-AEP's repository. AEP's own files are replaced without asking. Everything else
-belongs to the repository or the human, so it is listed once, and changes only
-on their word.
+One effort (`[[skills/effort]]`), in its surface. `<aep>` is where
+`[[skills/install]]` says. AEP's own files are replaced without asking.
+Everything else belongs to the repository or the human, so it is listed once,
+and changes only on their word.
 
 ## 1. Replace AEP's files
 

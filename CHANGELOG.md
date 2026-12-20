@@ -1,5 +1,49 @@
 # Changelog
 
+## 5.7.1
+
+AEP has a finished plugin for each of Claude Code, Codex and Antigravity. Each
+installs today from a checkout or from GitHub, with one to three commands an
+agent can run by itself, and each is ready for its runtime's directory. None
+has been submitted to one.
+
+### Added
+
+- **A plugin for Codex and one for Antigravity**, beside Claude Code's. Each
+  brings the thirteen skills, the hooks that orient a session, guard a merge, a
+  release and a push, and run your gate, and an icon. Antigravity also gets the
+  three agents, which a Codex plugin cannot carry. A command is
+  `/aep:effort`, `$aep:effort` or `/aep-effort`, and what AEP says to you is
+  spelled for the tool you are in.
+- **`INSTALL.md`**: the commands to install, update and check each plugin, from
+  GitHub or your own copy. Give an agent its link and it can install AEP for
+  itself. None of the commands asks a question.
+- **`plugins.mjs` builds it all** from `src/`: the plugins, the marketplaces
+  for Claude Code and Codex, and `INSTALL.md`. `--check` fails on a file that
+  is stale, missing or extra.
+- **An icon**, on the plugins and the README.
+
+### Changed
+
+- The hooks live in `src/hooks/`, one copy for every runtime. A small bridge
+  turns Codex's and Antigravity's events into what they read. A Codex hook
+  cannot ask you a question, so there AEP refuses what it would ask, and the
+  agent tells you what to run.
+- The README, the specification and the contributor pages describe three
+  plugins. The committed OpenCode folder is gone; `--adapters opencode` and
+  `--adapters agents` still write into a repository.
+
+### Fixed
+
+- **`/aep:install` works from a plugin installed from GitHub.** Its skill looked
+  for AEP two folders above the plugin, which a runtime does not keep. Every
+  plugin now carries AEP itself.
+
+### Upgrading
+
+Update the plugin, then run `/aep:manage` in each repository. The Claude Code
+plugin keeps its name and its commands.
+
 ## 5.7.0
 
 You can ask where things are at any time, or have it told to you on a timer.
@@ -450,12 +494,13 @@ cannot run now hands its job on without anyone touching a setting.
 
 Each agent runs at the reasoning effort its work needs, under a ceiling the
 human can see; a vision's progress is one page; agents see the real app; and
-the good ideas of pstack (MIT, Lauren Tan) run inside the loop by themselves,
-at the step where each pays, rather than as commands to remember. Seen on a vision running four efforts in parallel: usage went
-mostly to threads re-reading long contexts and to redone work. High effort
-paid for itself on system design and hard bugs, and was wasted on relays,
-merges, tooling and docs. Claude Code's Agent tool sets a sub-agent's effort
-only when instructions explicitly ask, so every sub-agent ran at its default.
+the ways of working that pay off run inside the loop by themselves, at the
+step where each pays, rather than as commands to remember. Seen on a vision
+running four efforts in parallel: usage went mostly to threads re-reading long
+contexts and to redone work. High effort paid for itself on system design and
+hard bugs, and was wasted on relays, merges, tooling and docs. Claude Code's
+Agent tool sets a sub-agent's effort only when instructions explicitly ask, so
+every sub-agent ran at its default.
 
 ### Added
 
@@ -481,18 +526,17 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   runs above it, and it never stops work: `aep open` starts a spec above the
   cap at the cap and says to ask for a raise, `aep status` lists that ask as
   waiting on you, and an effort that needs more keeps working at the cap and
-  asks, never pausing (after pstack's `principle-never-block-on-the-human`).
+  asks, never pausing.
   Inside the cap an effort changes level freely, records why under
   `# Decisions`, and returns after. Every level is lowered to the cap.
 - **Sharpening.** Spec drafting asks what a top professional would do beyond
   the brief, the rawest material to start from, the methods to use, and what
   would independently show the result is right, which shapes the checks.
-  Experiments settle choices; taste goes to the human. Adapted from pstack's
-  `sharpen`, by Lauren Tan (MIT).
+  Experiments settle choices; taste goes to the human.
 - **`/aep:reframe`**, run by itself once for every new vision, and on request:
   ranked expert terms with confirmed links, neighbouring fields, what was
   missed, and a rewrite of the vision's or design's description, used only on
-  the human's yes. Adapted from pstack's `reframe`, by Lauren Tan (MIT).
+  the human's yes.
 - **Progress by stage.** Each open effort is in one of five stages, plan,
   build, prove, review or land, derived from what AEP records (closed, checks
   ticked, work committed) or from the spec's new `stage:`, and a measured
@@ -517,8 +561,7 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
 - **The drive page.** Efforts verify through the running app by the project's
   `.aep/skills/effort/drive.md`, written from the new `drive` template: launch,
   health check, drive each feature, capture evidence, clean up. `aep check`
-  warns when the paths it covers changed since it was last driven. After
-  pstack's `create-verification-skill` and `maintain-verification-skill`.
+  warns when the paths it covers changed since it was last driven.
 - **The product page.** An optional `.aep/product.md`, from the new `product`
   template, is the project's design document minified to its stable core, in
   about a page: purpose and audience, design pillars, core rules, non-goals,
@@ -546,18 +589,16 @@ only when instructions explicitly ask, so every sub-agent ran at its default.
   explainer) has a signature heading and a fixed section order, filled
   freely, empty sections dropped: the write skill's new `reports` page.
 - **Ways of working, in the pages where they apply**: a catch-up when the
-  human returns (after pstack's `ketchup`); the `verify` page's explain the
-  number and attack the premise; an adversarial second review round (after
-  `interrogate`); a design arena of two or three prototypes for novel UI or
-  architecture at high effort (after `exhaust-the-design-space`); a script or
-  codemod before repeated work (build the lever); and the learn skill's ladder
-  that turns a lesson into a script, check or structure before prose (after
-  `correct`). Then five more: the first review round's blast radius, proven
-  by running real code (after `blast-radius`); fixing root causes, where a
-  guard counts only for a legitimate state; subtracting before adding,
-  without sweeping in unrelated cleanup; tests of behaviour, not
-  implementation; and scripts and lifecycle steps that converge when run
-  again (after pstack's principles of those names).
+  human returns; the `verify` page's explain the number and attack the
+  premise; an adversarial second review round; a design arena of two or three
+  prototypes for novel UI or architecture at high effort; a script or codemod
+  before repeated work (build the lever); and the learn skill's ladder that
+  turns a lesson into a script, check or structure before prose. Then five
+  more: the first review round's blast radius, proven by running real code;
+  fixing root causes, where a guard counts only for a legitimate state;
+  subtracting before adding, without sweeping in unrelated cleanup; tests of
+  behaviour, not implementation; and scripts and lifecycle steps that converge
+  when run again.
 - **What a running vision learned**, in the vision skill's new `running` page:
   `product: vision` grants the vision thread the product calls inside the
   vision, each recorded and reversible; every effort may propose one thing

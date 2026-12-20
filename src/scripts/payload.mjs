@@ -42,18 +42,25 @@ export const PAYLOAD_SCRIPTS = [
 
 /**
  * Scripts that never ship into a repository: they build, install, and verify
- * the distribution. `guard.mjs` is the Claude Code plugin's hook, reached from
- * the plugin, not from a repository's tree.
+ * the distribution. `guard.mjs` is the plugins' hook, reached from a plugin,
+ * not from a repository's tree.
  */
 export const BUILD_ONLY_SCRIPTS = [
   'payload.mjs',
   'adapters.mjs',
+  'plugins.mjs',
   'install.mjs',
   'manifest.mjs',
   'release.mjs',
   'verify.mjs',
   'guard.mjs',
 ];
+
+/**
+ * What a published plugin carries of them, in its own copy of AEP: enough to
+ * install into a repository, upgrade one, and add the guardrails.
+ */
+export const PLUGIN_SCRIPTS = [...PAYLOAD_SCRIPTS, 'payload.mjs', 'adapters.mjs', 'install.mjs'];
 
 export const STAMPS_SOURCE = 'stamps.json';
 export const GITIGNORE_SOURCE = 'gitignore';

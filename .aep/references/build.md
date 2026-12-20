@@ -23,8 +23,8 @@ node src/scripts/verify.mjs --section kit      # one section
 node src/scripts/release.mjs <version>         # stamp what changed, set the version of record
 node src/scripts/manifest.mjs                  # regenerate the shipped-path manifest
 node src/scripts/manifest.mjs --check          # exit 1 when it is stale
-node src/scripts/adapters.mjs                  # regenerate every committed adapter
-node src/scripts/adapters.mjs --target opencode # one of them
+node src/scripts/plugins.mjs                   # rebuild the plugins, the marketplaces and INSTALL.md
+node src/scripts/plugins.mjs --check           # exit 1 when one is stale, missing or extra
 node src/scripts/install.mjs --into <dir>      # install a distribution into a repository
 node .aep/scripts/index.mjs                    # regenerate .aep/index.md
 node .aep/scripts/aep.mjs check                # validate the installed tree
@@ -49,7 +49,7 @@ summary. Exit status is 0 only when `M` is 0.
 node src/scripts/release.mjs <version>
 node src/scripts/manifest.mjs
 node src/scripts/install.mjs --into . --update
-node src/scripts/adapters.mjs
+node src/scripts/plugins.mjs
 node .aep/scripts/index.mjs
 node src/scripts/verify.mjs
 node .aep/scripts/aep.mjs check
@@ -58,7 +58,7 @@ node .aep/scripts/aep.mjs check
 The order matters. The release stamps the version before anything copies it;
 the manifest decides what the installer treats as the protocol's, so anything
 generated against a stale one is generated from the wrong set; the suite asserts
-that the manifest, the installed tree and every committed adapter are current.
+that the manifest, the installed tree and every plugin are current.
 
 Repository-owned files (this one, `[[contexts/repository]]`,
 `[[rules/authoring]]`, the rules and references) survive the reinstall;
@@ -68,7 +68,7 @@ protocol-owned ones are replaced.
 
 - A `links` failure names the file and the exact unresolved target. Search for
   where the concept moved; **never create a file to satisfy a link**.
-- An `adapters` failure means `adapters.mjs` was not re-run.
+- An `adapters` failure that says stale means `plugins.mjs` was not re-run.
 - A `manifest` failure means a file entered or left the payload without
   `manifest.mjs` being re-run. Until it is, the installer treats the new file as
   the repository's and preserves it rather than shipping it.

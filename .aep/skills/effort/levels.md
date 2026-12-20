@@ -61,9 +61,7 @@ that lower file, else `~/.aep/settings.md`, which alone raises it.
 The cap never stops work. When the work needs more than the cap allows, keep
 working at the cap and ask the human to raise it: say under `# Needs you` what
 needs it and why, and in your next report (under a vision, to the vision
-thread). Where their own `settings.local.md` sets it, only the report. Never pause on the answer, and never exceed the cap. Adapted from
-pstack's `principle-never-block-on-the-human` by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.
+thread). Where their own `settings.local.md` sets it, only the report. Never pause on the answer, and never exceed the cap.
 
 ## Changing level mid-way
 

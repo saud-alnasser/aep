@@ -92,9 +92,7 @@ again, climb as high on this ladder as the lesson allows:
 | 5. prose | a sentence in a context or reference, last resort |
 
 When the human corrects you, fix the instance, then ask which rung would have
-stopped it, and build that. Adapted from pstack's `correct` and its principles
-encode-lessons-in-structure and no-prose, by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.
+stopped it, and build that.
 
 ## Keep it true
 

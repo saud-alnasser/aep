@@ -43,6 +43,3 @@ page end to end once before landing. Every later effort verifies through it
 Where the project wants more on its progress board than AEP shows (screens,
 eval results), the kit effort also writes `.aep/board.mjs`, the board's project
 hook, which `aep board` calls for extra sections.
-
-Adapted from pstack's `create-verification-skill` by Lauren Tan (MIT
-licence), https://github.com/cursor/plugins/tree/main/pstack.

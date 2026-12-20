@@ -763,10 +763,10 @@ function main() {
     const target = TARGETS[name];
     const into = path.join(repo, target.dir);
     const files = dryRun
-      ? renderAdapter(from, target, 'repository').map((file) => file.relativePath)
-      : writeAdapter(from, target, into, 'repository');
+      ? renderAdapter(from, target).map((file) => file.relativePath)
+      : writeAdapter(from, target, into);
     for (const relative of files) report.written.push(path.join(into, relative));
-    for (const relative of pruneAdapter(from, target, into, 'repository', { dryRun })) {
+    for (const relative of pruneAdapter(from, target, into, { dryRun })) {
       report.pruned.push(`${target.dir}/${relative}`);
     }
     report.adapters.push(`${target.dir}/, ${files.length} wrappers`);

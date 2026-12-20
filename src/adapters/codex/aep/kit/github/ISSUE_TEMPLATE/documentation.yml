@@ -1,0 +1,26 @@
+name: 📚 Documentation
+description: request changes related to the documentation
+title: 'docs: '
+labels: ['📚 type: documentation', '📝 flag: triage']
+body:
+  - type: textarea
+    id: area
+    attributes:
+      label: Area of improvement
+      placeholder: {{docs.example}}
+    validations:
+      required: true
+
+  - type: textarea
+    id: other
+    attributes:
+      label: Additional information
+      description: Anything else that helps us understand the request.
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 👨‍👧‍👦 Contributing
+      description: Would you like to improve the documentation yourself?
+      options:
+        - label: 🙋‍♂️ Yes, I will open a pull request with the suggested changes!

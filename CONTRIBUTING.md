@@ -26,7 +26,7 @@ overwritten by the next install.
 ```mermaid
 flowchart LR
   A["Change <b>src/</b><br/>and specs.md"] --> B["manifest.mjs"] --> C["install.mjs<br/>into this repository"]
-  C --> D["adapters.mjs"] --> E["index.mjs"] --> F["verify.mjs<br/>and aep check"]
+  C --> D["plugins.mjs"] --> E["index.mjs"] --> F["verify.mjs<br/>and aep check"]
 ```
 
 [The README](README.md#this-repository) draws every folder here.
@@ -42,7 +42,7 @@ lines) before you push:
 ```bash
 node src/scripts/manifest.mjs
 node src/scripts/install.mjs --into . --update
-node src/scripts/adapters.mjs
+node src/scripts/plugins.mjs
 node .aep/scripts/index.mjs
 node src/scripts/verify.mjs
 node .aep/scripts/aep.mjs check
@@ -67,7 +67,8 @@ src/scripts/
 ├── check.mjs  validate.mjs  index.mjs   what aep check runs
 ├── usage.mjs  reconcile.mjs   tokens spent; tracker labels
 ├── install.mjs  payload.mjs   what an install writes
-├── adapters.mjs  manifest.mjs  release.mjs   generated files and versions
+├── plugins.mjs  adapters.mjs   the plugins, and the pointers they are made of
+├── manifest.mjs  release.mjs  the list of what ships, and versions
 ├── guard.mjs                  the hook that asks before a merge or a release
 └── verify.mjs                 the suite
 ```

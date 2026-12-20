@@ -1,0 +1,30 @@
+{
+  "aep": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/bridge.mjs antigravity session",
+        "timeout": 45
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|replace_file_content|multi_replace_file_content|.*(merge_pull_request|pull_request_merge|merge_merge_request)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/bridge.mjs antigravity tool",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/bridge.mjs antigravity stop",
+        "timeout": 600
+      }
+    ]
+  }
+}
