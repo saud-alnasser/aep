@@ -31,6 +31,7 @@ export const PAYLOAD_SCRIPTS = [
   'aep.mjs',
   'disk.mjs',
   'gate.mjs',
+  'settings.mjs',
   'usage.mjs',
   'board.mjs',
   'board-render.mjs',
@@ -139,6 +140,7 @@ export const AUTOMATIONS = {
 export const SEEDS = [
   { source: 'seed/AGENTS.md', target: CANONICAL_ENTRYPOINT, root: true },
   { source: 'seed/contexts/repository.md', target: 'contexts/repository.md' },
+  { source: 'seed/settings.md', target: 'settings.md' },
   { source: 'seed/rules/version-control.md', target: 'rules/version-control.md' },
 ];
 

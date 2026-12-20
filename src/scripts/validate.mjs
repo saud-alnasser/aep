@@ -22,8 +22,10 @@ import {
   VISION_STATUSES,
   PER_CLONE_DIRS,
   PROTOCOL_DIRS,
+  LOCAL_SETTINGS_FILE,
   REFERENCE_FIELDS,
   REPOSITORY_DIRS,
+  SETTINGS_FILE,
   RETIRED,
   RETIRED_FIELDS,
   RETIRED_PER_CLONE_DIRS,
@@ -111,7 +113,8 @@ function checkArtifact(root, file, out) {
         'Repository-owned governance belongs under rules/, orientation under contexts/, and tool notes under references/');
     }
   }
-  if (!rel.endsWith('.md')) return;
+  // A person's own file is never the repository's defect: check warns of what it may not set.
+  if (!rel.endsWith('.md') || rel === LOCAL_SETTINGS_FILE) return;
 
   const artifact = readArtifact(file);
   const { fields } = artifact;
@@ -184,10 +187,10 @@ function checkArtifact(root, file, out) {
   if (isSpec && fields.effort !== undefined && !EFFORT_CAPS.includes(fields.effort)) {
     out.fail(rel, `effort is "${fields.effort}", one of: ${EFFORT_CAPS.join(', ')}`);
   }
-  // A spec names a model tier, never a model, so a profile's map can move
+  // A spec names a model tier, never a model, so a person's roster can move
   // every effort to a new model at once.
   if ((isSpec || isVision) && fields.model !== undefined && !isModelTier(fields.model)) {
-    out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; the profile maps tiers to models`);
+    out.fail(rel, `model is "${fields.model}": a shared file names a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider; each person's roster maps tiers to models`);
   } else if ((isSpec || isVision) && fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) {
     // A model choice must never be what fails: whatever designs, builds,
     // debugs, reviews or judges runs on strong or above. Mechanical work takes
@@ -211,7 +214,7 @@ function checkArtifact(root, file, out) {
     out.fail(rel, `build is "${fields.build}": a whole number from 1, raised only when the spec changes mid-effort`);
   }
   // The project's agent settings: a cap that can only lower, and a default tier.
-  if (rel === 'rules/agents.md') {
+  if (rel === SETTINGS_FILE || rel === 'rules/agents.md') {
     if (capOf(fields) !== undefined && !EFFORT_CAPS.includes(capOf(fields))) out.fail(rel, `cap is "${capOf(fields)}", a level, one of: ${EFFORT_CAPS.join(', ')} (cap: { level: high })`);
     if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
     else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work`);
@@ -240,6 +243,9 @@ function checkArtifact(root, file, out) {
   }
 }
 
+/** What a person keeps for themselves in a project, by name, as .gitignore covers it. */
+const LOCAL_FILES = '*.local.md';
+
 function checkStructure(root, out) {
   for (const forbidden of FORBIDDEN_DIRS) {
     if (fs.existsSync(path.join(root, forbidden))) {
@@ -258,11 +264,11 @@ function checkStructure(root, out) {
 
   const ignoreFile = path.join(root, '.gitignore');
   if (!fs.existsSync(ignoreFile)) {
-    out.fail('.gitignore', `missing. ${PER_CLONE_DIRS.map((dir) => `${dir}/`).join(', ')} are never committed`);
+    out.fail('.gitignore', `missing. ${[...PER_CLONE_DIRS.map((dir) => `${dir}/`), LOCAL_FILES].join(', ')} are never committed. Run the AEP update, which writes it`);
   } else {
     const lines = fs.readFileSync(ignoreFile, 'utf8').split(/\r?\n/).map((line) => line.trim());
-    for (const entry of PER_CLONE_DIRS.map((dir) => `${dir}/`)) {
-      if (!lines.includes(entry)) out.fail('.gitignore', `does not exclude ${entry}`);
+    for (const entry of [...PER_CLONE_DIRS.map((dir) => `${dir}/`), LOCAL_FILES]) {
+      if (!lines.includes(entry)) out.fail('.gitignore', `does not exclude ${entry}. Run the AEP update, which writes it`);
     }
   }
 

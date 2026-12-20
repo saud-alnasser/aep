@@ -1,6 +1,6 @@
 // Orients a session at its start: which AEP release this repository runs, the
 // board of open efforts and active visions with the effort cap in force, the
-// human's standing profile, and the user-scope references there are to read.
+// standing preferences, and the user-scope references there are to read.
 //
 //   node session.mjs      SessionStart: reads the event on stdin, prints
 //                         { hookSpecificOutput: { additionalContext } }
@@ -8,8 +8,8 @@
 // The board comes from the repository's own installed `.aep/scripts/aep.mjs`
 // (`boardFor`), so the board has one implementation, the one the repository
 // runs. A repository whose `aep.mjs` lacks `boardFor` still gets the version,
-// profile and references. Outside an AEP repository it says which layout the
-// tree has and what to offer, with the same profile, references and memory
+// preferences and references. Outside an AEP repository it says which layout the
+// tree has and what to offer, with the same preferences, references and memory
 // rule, so no global instructions file has to. A hook that cannot help stays
 // out of the way: every failure is silence.
 
@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 
 // Claude Code caps a hook's additional context at 10,000 characters.
 const CONTEXT_LIMIT = 9500;
-const PROFILE_LIMIT = 3000;
+const PREFERENCES_LIMIT = 3000;
 const BOARD_LIMIT = 4000;
 // AEP's reasoning-effort scale, lowest first, as contract.mjs has it (this hook imports nothing but Node).
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -117,11 +117,11 @@ function capLines(board) {
   const lines = [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
   const models = board?.models;
   if (typeof models?.text === 'string') {
-    lines.push(`Models, the profile's roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
+    lines.push(`Models, from your roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
     const gaps = [...(Array.isArray(models.gaps) ? models.gaps : []), ...(Array.isArray(models.problems) ? models.problems : [])];
     const mapping = Array.isArray(models.mapping) ? models.mapping.filter((item) => item && typeof item.role === 'string') : [];
     if (mapping.length) lines.push(`Models in use: ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}.`);
-    if (models.from === 'none') lines.push('models: no model roster in the profile: propose one with /aep:manage from the models this person can reach, and write it only once the human confirms it');
+    if (models.from === 'none') lines.push('models: no model roster in your settings: propose one with /aep:manage from the models this person can reach, and write it only once the human confirms it');
     for (const gap of gaps) if (typeof gap === 'string') lines.push(`models: ${gap}`);
   }
   return lines;
@@ -146,8 +146,11 @@ function layoutNote(top) {
 }
 
 /** Where knowledge goes, for every runtime: never into the runtime's own memory. */
-function memoryNote(home) {
-  return `Write standing preferences to ${path.join(home, 'profile.md')}, machine and tool facts to ${path.join(home, 'references')}, and project knowledge to the repository's .aep/; never to this runtime's own memory, which no other runtime or agent sees.`;
+function memoryNote(home, top) {
+  const preference = top
+    ? `Write a preference of the human's as one dated line under the settings: in ${homeSettings(home)} where it holds in every project, in ${path.join(mainCheckout(top), '.aep', 'settings.local.md')} where it is theirs for this project, and in .aep/settings.md, as a change to commit, where it is the whole team's.`
+    : `Write standing preferences to ${homeSettings(home)}, one dated line each.`;
+  return `${preference} Machine and tool facts go to ${path.join(home, 'references')} and project knowledge to the repository's .aep/; never to this runtime's own memory, which no other runtime or agent sees.`;
 }
 
 async function board(top) {
@@ -167,14 +170,32 @@ function aepHome() {
   return process.env.AEP_HOME || path.join(os.homedir(), '.aep');
 }
 
-function profile(home) {
-  const file = path.join(home, 'profile.md');
+/** The human's own settings file: `settings.md`, else the `profile.md` releases before 5.7 wrote. */
+function homeSettings(home) {
+  const now = path.join(home, 'settings.md');
+  const old = path.join(home, 'profile.md');
+  return !fs.existsSync(now) && fs.existsSync(old) ? old : now;
+}
+
+/** The main checkout of the one at `top`: a person's own file for the project is kept there once, not per worktree. */
+function mainCheckout(top) {
+  try {
+    const result = spawnSync('git', ['-C', top, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true });
+    const common = result.status === 0 ? path.resolve(result.stdout.trim()) : '';
+    return path.basename(common) === '.git' ? path.dirname(common) : top;
+  } catch {
+    return top;
+  }
+}
+
+/** The preferences a settings file holds below its values, or null. */
+function preferences(file) {
   const text = read(file);
-  // The frontmatter is the roster, which the line above already sums up: it
+  // The values are read by the scripts and summed up above: shown here they
   // would push the preferences themselves past the limit.
   const body = (text ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim();
   if (!body) return null;
-  return body.length > PROFILE_LIMIT ? `${body.slice(0, PROFILE_LIMIT)}\n(cut at ${PROFILE_LIMIT} characters; the rest is in ${file})` : body;
+  return body.length > PREFERENCES_LIMIT ? `${body.slice(0, PREFERENCES_LIMIT)}\n(cut at ${PREFERENCES_LIMIT} characters; the rest is in ${file})` : body;
 }
 
 function references(home) {
@@ -217,17 +238,22 @@ async function main() {
     sections.push(`Open work:\n${text}`);
   }
 
-  standing(sections, home);
+  standing(sections, home, top);
   emit(sections);
 }
 
-/** The profile, the references and the memory rule: what holds in every project. */
-function standing(sections, home) {
-  const text = profile(home);
-  if (text) sections.push(`The human's standing preferences, from ${path.join(home, 'profile.md')}:\n${text}`);
+/** The preferences, general ones first so a project's own come last and win; the references; the memory rule. */
+function standing(sections, home, top = null) {
+  const text = preferences(homeSettings(home));
+  if (text) sections.push(`The human's standing preferences, from ${homeSettings(home)}:\n${text}`);
+  // A project's files are shown where they hold a preference, not for a heading alone.
+  for (const [file, whose] of top ? [[path.join(top, '.aep', 'settings.md'), 'This project\'s preferences'], [path.join(mainCheckout(top), '.aep', 'settings.local.md'), 'The human\'s own for this project']] : []) {
+    const own = preferences(file);
+    if (own && /^[-*] /m.test(own)) sections.push(`${whose}, which win over those above, from ${file}:\n${own}`);
+  }
   const refs = references(home);
   if (refs.length) sections.push(`User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`);
-  sections.push(memoryNote(home));
+  sections.push(memoryNote(home, top));
 }
 
 function emit(sections) {

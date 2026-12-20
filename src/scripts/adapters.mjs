@@ -307,15 +307,19 @@ export const TARGETS = {
 
 /**
  * What imports nothing: a fence, a comment and a code span, whichever starts
- * first, so that one shown inside another is not read as its own. A fence or a
- * comment left open runs to the end of the file. Code by indentation is not
- * told apart, since a list indents its text the same way.
+ * first, so that one shown inside another is not read as its own. A fence may
+ * open on a list item's or a quote's own line. A fence left open runs to the
+ * end of the file, and so does a comment that starts a line; one inside a
+ * paragraph ends with it. Code by indentation is not told apart, since a list
+ * indents its text the same way.
  */
 const END = '$(?![\\s\\S])';
+const ITEM = '^[ \\t]*(?:(?:[-*+]|\\d{1,9}[.)]|>)[ \\t]*)*';
 const NOT_PROSE = new RegExp([
-  `^[ \\t]*(\`{3,})[^\`\\n]*$[\\s\\S]*?(?:^[ \\t]*\\1\`*[ \\t]*\\r?$|${END})`,
-  `^[ \\t]*(~{3,})[\\s\\S]*?(?:^[ \\t]*\\2~*[ \\t]*\\r?$|${END})`,
-  `<!--[\\s\\S]*?(?:-->|${END})`,
+  `${ITEM}(\`{3,})[^\`\\n]*$[\\s\\S]*?(?:^[ \\t>]*\\1\`*[ \\t]*\\r?$|${END})`,
+  `${ITEM}(~{3,})[\\s\\S]*?(?:^[ \\t>]*\\2~*[ \\t]*\\r?$|${END})`,
+  `^[ \\t]*<!--[\\s\\S]*?(?:-->|${END})`,
+  '<!--(?:(?!\\n[ \\t]*\\r?\\n)[\\s\\S])*?-->',
   '(?<!`)(`+)(?!`)[^\\n]*?(?<!`)\\3(?!`)',
 ].join('|'), 'gm');
 

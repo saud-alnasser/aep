@@ -112,6 +112,9 @@ function sameKey(a, b) {
   return pathA.join('/') === pathB.join('/') && (!hostA || !hostB || hostA === hostB);
 }
 
+/** The project's settings, the one that wins first; before 5.7 the rule held them. */
+const SETTINGS = ['settings.md', 'rules/version-control.md'];
+
 function frontmatterField(file, field) {
   let text;
   try {
@@ -120,6 +123,12 @@ function frontmatterField(file, field) {
     return null;
   }
   return fieldIn(text, field);
+}
+
+/** Whether the frontmatter of `text` has `key` at its top level. */
+function fieldsHave(text, key) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  return Boolean(block) && new RegExp(`^${key}:`, 'm').test(block[1]);
 }
 
 function fieldIn(text, field) {
@@ -293,7 +302,7 @@ function listIn(text, field) {
 /**
  * The folders outside the checkout the project declares it writes: the
  * absolute `path:` of each entry of the `outside:` list, as the
- * version-control rule writes it (`- path: X` with `owner:` and `cleanup:`
+ * project's settings write it (`- path: X` with `owner:` and `cleanup:`
  * beside it). A relative path declares nothing.
  */
 function outsideIn(text) {
@@ -362,7 +371,7 @@ function effortAt(where, base) {
 /**
  * Fills in what `decide` needs from the session's working directory: the
  * project's roots (the toplevel, the main checkout, every worktree), the base
- * branch (`base:` in rules/version-control, else the default branch), the
+ * branch (`base:` in settings.md, else the default branch), the
  * current branch, and lookups for pull requests, grants, the vision an effort
  * runs under, and tags. Anything passed in wins, which
  * is how the suite drives `decide` without a repository.
@@ -384,15 +393,15 @@ export function resolveContext(context = {}) {
   }
   if (!out.mainRoot) out.mainRoot = out.roots[1] ?? out.roots[0];
   if (out.base === undefined) {
-    out.base = frontmatterField(path.join(out.mainRoot, '.aep', 'rules', 'version-control.md'), 'base')
-      ?? frontmatterField(path.join(out.roots[0], '.aep', 'rules', 'version-control.md'), 'base')
+    const said = (root) => SETTINGS.map((rel) => frontmatterField(path.join(root, '.aep', ...rel.split('/')), 'base')).find(Boolean);
+    out.base = said(out.mainRoot) ?? said(out.roots[0])
       ?? defaultBranch(cwd);
   }
   // Whether a directory belongs to a repository running AEP.
   if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
   if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
-  // The folders outside the checkout the rule declares, as merged: read from
+  // The folders outside the checkout the settings declare, as merged: read from
   // the primary remote's copy of the base, never the working copy an agent can
   // edit. A folder too wide to be one build's (a root, one holding the home
   // folder, the AEP home or a checkout) declares nothing. Read only when a
@@ -403,7 +412,8 @@ export function resolveContext(context = {}) {
     out.outside = () => {
       if (declared) return declared;
       const remote = out.base && primaryRemote(out.mainRoot, out.base);
-      const text = remote ? git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/rules/version-control.md`]) : null;
+      // The first that has the key says it, as `committedSettings` reads them.
+      const text = remote ? SETTINGS.map((rel) => git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/${rel}`])).find((said) => fieldsHave(said, 'outside')) : null;
       const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
       declared = outsideIn(text ?? '').map((dir) => path.resolve(dir))
         .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
@@ -1448,7 +1458,7 @@ function checkWrite(target, context) {
   const plans = path.join(os.homedir(), '.claude', 'plans');
   const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
   if (allowed.some((root) => inside(absolute, root))) return null;
-  // A folder the version-control rule declares under outside: is the project's to write.
+  // A folder the project's settings declare under outside: is the project's to write.
   const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
   const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
   return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };

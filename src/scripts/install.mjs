@@ -24,10 +24,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
-  retiredSuccessor, toPosix, walk,
+  SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
+import { movable } from './settings.mjs';
 import { LONG_PATHS_COMMAND, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
@@ -48,7 +49,7 @@ const report = {
   written: [], preserved: [], seeded: [], skipped: [], created: [], edited: [], strays: [],
   removed: [], seededReferences: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
   notices: [], warnings: [], adapters: [], pruned: [], pointed: [], automation: [],
-  unimported: null,
+  unimported: null, oldSettings: null,
 };
 
 /** Writes a paragraph wrapped, every line under the same indent. */
@@ -148,6 +149,12 @@ function installSeeds(repo, from, aep, dryRun) {
     const target = path.join(seed.root ? repo : aep, ...seed.target.split('/'));
     if (fs.existsSync(target)) {
       report.skipped.push(`${seed.target} (already present)`);
+      continue;
+    }
+    // Settings kept in the rules are still read: a seeded file beside them would
+    // answer for the same keys with its defaults.
+    if (seed.target === SETTINGS_FILE && movable(aep).length) {
+      report.oldSettings = movable(aep);
       continue;
     }
     if (!dryRun) {
@@ -601,7 +608,20 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
     }
   };
 
-  const present = homes.filter((rel) => fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) && !insideLink(repo, rel));
+  const read = (rel) => {
+    try {
+      return fs.readFileSync(path.join(repo, rel));
+    } catch (error) {
+      report.warnings.push(`${rel} could not be read (${error.code ?? error.message}), so it was left as it is`);
+      return null;
+    }
+  };
+  const found = homes.filter((rel) => entryAt(repo, rel));
+  const present = found.filter((rel) => !insideLink(repo, rel));
+  // Read through a link, never written through one: where the linked file has
+  // the import, a second file would load both.
+  const through = found.filter((rel) => insideLink(repo, rel));
+  if (through.some((rel) => importEntry(String(read(rel) ?? ''), { from: path.posix.dirname(rel) }).state === 'imported')) return;
   if (present.length === 0) {
     if (requested.length > 0 && !requested.includes('claude')) return;
     if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
@@ -613,7 +633,8 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
   for (const rel of present) {
     const file = path.join(repo, rel);
     if (linkTarget(repo, rel) !== null || !fs.lstatSync(file).isFile()) return;
-    const bytes = fs.readFileSync(file);
+    const bytes = read(rel);
+    if (bytes === null) return;
     const from = path.posix.dirname(rel);
     const sibling = from !== '.' && fs.existsSync(path.join(repo, from, CANONICAL_ENTRYPOINT));
     plans.push({ rel, ...(bytes.includes(0) ? { state: 'utf16' } : importEntry(bytes.toString('utf8'), { from, grant, sibling })) });
@@ -634,6 +655,15 @@ function samePath(a, b) {
   return path.relative(a, b) === '';
 }
 
+/** Whether anything stands at `rel`, a link that leads nowhere included. */
+function entryAt(repo, rel) {
+  try {
+    return fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return false; // its folder is a file
+  }
+}
+
 /** Whether the folder holding `rel` is reached through a link. */
 function insideLink(repo, rel) {
   const folder = path.dirname(rel);
@@ -646,8 +676,19 @@ function linkTarget(repo, rel) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return null;
   if (stat.isSymbolicLink()) return path.resolve(path.dirname(file), fs.readlinkSync(file));
-  if (!stat.isFile() || !gitIn(repo, ['ls-files', '-s', '--', rel])?.startsWith('120000 ')) return null;
-  return path.resolve(path.dirname(file), fs.readFileSync(file, 'utf8').trim());
+  if (!stat.isFile() || stat.size > 4096) return null;
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  // One bare path, which git calls a link, or which is the one link that is
+  // told without asking git: it answers nothing where it trusts no one here.
+  if (!text.trim() || /\n./.test(text)) return null;
+  const bare = /^(?:\.\.?\/)*AGENTS\.md$/.test(text);
+  if (!bare && !gitIn(repo, ['ls-files', '-s', '--', rel])?.startsWith('120000 ')) return null;
+  return path.resolve(path.dirname(file), text.trim());
 }
 
 function ensureDir(target, dryRun) {
@@ -847,6 +888,9 @@ function main() {
       process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; you can delete these parts:\n`);
       for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
     }
+  }
+  if (report.oldSettings) {
+    process.stdout.write(`\n${report.oldSettings.map((rel) => `.aep/${rel}`).join(' and ')} hold${report.oldSettings.length > 1 ? '' : 's'} this project's settings, which are read there until 6.0 and now live in .aep/${SETTINGS_FILE}. See the move: node .aep/scripts/aep.mjs settings --move; --apply writes it, for a pull request\n`);
   }
   if (report.unimported) process.stdout.write(`\n${report.unimported}\n`);
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);

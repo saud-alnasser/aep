@@ -881,7 +881,7 @@ section('entrypoint', async () => {
   const named = (text) => JSON.stringify(text).slice(0, 44);
 
   // What one file's text calls for. Imported already: nothing.
-  for (const text of [LINE, '@AGENTS.md', '@AGENTS.md\r\n', '@./AGENTS.md\n', `# Ours\n\nSee @AGENTS.md first.\n\n${OWN}`]) {
+  for (const text of [LINE, '@AGENTS.md', '@AGENTS.md\r\n', '@./AGENTS.md\n', `# Ours\n\nSee @AGENTS.md first.\n\n${OWN}`, '- ```bash\n  npm i\n  ```\n\n@AGENTS.md\n', '> ~~~\n> x\n> ~~~\n\n@AGENTS.md\n', 'Use <!-- to open a note.\n\n@AGENTS.md\n\nAnd --> to close it.\n']) {
     for (const grant of ['none', 'adapter', 'full']) eq(importEntry(text, { grant }), { state: 'imported' }, `${named(text)} already imports it (grant: ${grant})`);
   }
   // Only a pointer, or nothing: replaced, since nothing of the repository's is in it.
@@ -889,7 +889,7 @@ section('entrypoint', async () => {
     eq(importEntry(text), { state: 'replaced', text: LINE }, `the pointer ${named(text)} becomes the import`);
   }
   // Its own text: kept without a grant, only added to with one, and once.
-  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', 'See [AGENTS.md](docs/agents.md).\n', '~~~\n@AGENTS.md\n~~~\n', '````\n```\n@AGENTS.md\n```\n````\n', 'A `<!--` in code.\n']) {
+  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', 'See [AGENTS.md](docs/agents.md).\n', '~~~\n@AGENTS.md\n~~~\n', '````\n```\n@AGENTS.md\n```\n````\n', 'A `<!--` in code.\n', '# Setup\n\n1. ```bash\n   npm i\n   ```\n2. Run it.\n', '1. ```\n   @AGENTS.md\n   ```\n']) {
     eq(importEntry(text), { state: 'ungranted' }, `${named(text)} is the repository's, and waits for a grant`);
     const added = importEntry(text, { grant: 'full' });
     const blank = text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
@@ -987,7 +987,14 @@ section('entrypoint', async () => {
     const left = run('--update', '--claude-md');
     ok(bytes('CLAUDE.md') === target && about(left).length === 0, `a link to ${target} that git checked out as text is left alone`, [bytes('CLAUDE.md'), about(left)]);
   }
+  // Text written over a link, and added again, is text: the grant holds for it.
+  write(repo, 'CLAUDE.md', OWN);
+  run('--update', '--claude-md');
+  eq(bytes('CLAUDE.md'), `${OWN}${LINE}`, 'a file whose link was written over with text takes the import');
   git(repo, 'update-index', '--force-remove', 'CLAUDE.md');
+  write(repo, 'CLAUDE.md', 'AGENTS.md');
+  run('--update', '--claude-md');
+  eq(bytes('CLAUDE.md'), 'AGENTS.md', 'a link to AGENTS.md as text is known without git\'s word');
   const agents = bytes('AGENTS.md');
   staged('AGENTS.md', 'CLAUDE.md');
   write(repo, 'CLAUDE.md', OWN);
@@ -1003,6 +1010,10 @@ section('entrypoint', async () => {
   fs.symlinkSync(shared, path.join(repo, '.claude'), 'junction');
   run('--update', '--claude-md');
   ok(read(path.join(shared, 'CLAUDE.md')) === OLD && bytes('CLAUDE.md') === LINE, 'a .claude linked to a folder outside is not written into');
+  clear();
+  write(shared, 'CLAUDE.md', '@../AGENTS.md\n');
+  run('--update');
+  ok(bytes('CLAUDE.md') === null && read(path.join(shared, 'CLAUDE.md')) === '@../AGENTS.md\n', 'one that imports it already needs no second file');
   fs.unlinkSync(path.join(repo, '.claude'));
   clear();
   let linked = true;
@@ -1028,6 +1039,140 @@ section('entrypoint', async () => {
   eq(read(path.join(REPO, 'CLAUDE.md')), LINE, 'this repository\'s own CLAUDE.md is the import');
   const template = read(path.join(SRC, 'templates', 'agents.template.md'));
   ok(/`@AGENTS\.md`/.test(template) && !/that file is one line pointing at/.test(template), 'the template gives Claude Code the import');
+});
+
+// One settings file, in the same shape, in three places: the human's home, the
+// project, and the human's own copy for the project. The later one wins, and
+// the last can never loosen what the team set.
+section('settings', async () => {
+  const aepScript = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const home = tempDir('settings-home');
+  const env = { ...ENV, AEP_HOME: home };
+  const repo = installedRepo('settings');
+  const aep = path.join(repo, '.aep');
+  const aepRun = (cwd, ...rest) => node(path.join(cwd, '.aep', 'scripts', 'aep.mjs'), rest, { cwd, env });
+  const block = (fields, body = '') => `---\n${fields}---\n${body}`;
+  const drop = () => { for (const name of ['settings.md', 'settings.local.md', 'rules/agents.md']) fs.rmSync(path.join(aep, name), { force: true }); };
+  const read5 = (at = aep) => contract.settingsOf(at, { home }).fields;
+
+  ok(fs.existsSync(path.join(aep, 'settings.md')) && !/^tracker:/m.test(read(path.join(aep, 'rules', 'version-control.md'))), 'a fresh install seeds settings.md, and the rule holds no settings');
+
+  // The order: home, project, local.
+  write(home, 'settings.md', block('disk-warn: 70\ndisk-floor: 7\ntrim-after: 3\ntracker: gitlab\n'));
+  write(repo, '.aep/settings.md', block('tracker: github\ndisk-warn: 80\ntrim-after: 4\n'));
+  write(repo, '.aep/settings.local.md', block('trim-after: 5\ntracker: none\ngate: "true"\nsetup: "echo mine"\nstack: true\nlong-paths: required\nbase: mine\nmerge: auto\n'));
+  const layered = contract.settingsOf(aep, { home });
+  eq([layered.fields['disk-floor'], layered.fields['disk-warn'], layered.fields['trim-after']], ['7', '80', '5'], 'each file wins over the one before it');
+  eq(['tracker', 'gate', 'setup', 'stack', 'long-paths', 'base', 'merge'].map((key) => layered.fields[key] ?? null), ['github', null, null, null, null, null, null], 'a local file cannot set what is the team\'s, and the home sets no project\'s tracker');
+  for (const key of ['tracker', 'gate', 'setup', 'stack', 'long-paths', 'base', 'merge']) ok(layered.problems.some((line) => line.startsWith(`${key} in .aep/settings.local.md`)), `${key} in a local file is named`, layered.problems);
+  const shown = aepRun(repo, 'settings');
+  ok(shown.code === 0 && /trim-after\s+5\s+.*settings\.local\.md/.test(shown.stdout) && /disk-floor\s+7\s+~\/\.aep\/settings\.md/.test(shown.stdout), 'aep settings shows each value and its file', shown.stdout + shown.stderr);
+  ok(!shown.stdout.includes(home), 'and names the home as ~/.aep', shown.stdout);
+  const status = aepRun(repo, 'status');
+  ok(/gate in \.aep\/settings\.local\.md/.test(status.stdout), 'aep status names what a local file may not set', status.stdout);
+
+  // The cap goes down the same order, and only down.
+  write(home, 'settings.md', block('default:\n  cap: { level: high }\n'));
+  const cap = () => contract.effortCap({ home, project: contract.projectAgents(aep) });
+  write(repo, '.aep/settings.md', block('cap: { level: medium }\n'));
+  write(repo, '.aep/settings.local.md', block('cap: { level: low }\n'));
+  eq([cap().level, cap().from], ['low', 'local'], 'a local file lowers the cap');
+  write(repo, '.aep/settings.local.md', block('cap: { level: high }\nmodel: frontier\n'));
+  ok(cap().level === 'medium' && cap().problems.some((line) => line.includes('settings.local.md')), 'and never raises it', cap());
+  eq(contract.projectAgents(aep).model, 'frontier', 'the default tier may be a person\'s own');
+
+  // From a worktree the local file is still the main checkout's.
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'settings');
+  ok(!git(repo, 'ls-files').includes('settings.local.md'), 'the local file is ignored');
+  const tree = path.join(aep, 'worktrees', 'side');
+  git(repo, 'worktree', 'add', '-q', '-b', 'side', tree);
+  write(repo, '.aep/settings.local.md', block('trim-after: 9\n'));
+  eq(read5(path.join(tree, '.aep'))['trim-after'], '9', 'a worktree reads the main checkout\'s local file');
+  git(repo, 'worktree', 'remove', '--force', tree);
+
+  // With the files of 5.6 alone, nothing changes.
+  drop();
+  fs.rmSync(path.join(home, 'settings.md'));
+  write(home, 'profile.md', block('default:\n  cap: { level: medium }\nmodels:\n  - id: claude-opus-5-5\n    provider: anthropic\n    tier: strong\n    fills: [fast, balanced, strong, frontier]\n', '\n# Profile\n\n- 2026-01-01: Plain words.\n'));
+  const OLD_VC = '---\nuse-when: "committing, branching, opening an effort, or preparing work to land"\n# The tracker.\ntracker: github\n# Two lines\n# about setup.\nsetup: "pnpm install"\ngate: "pnpm check"\nstack: false\nbase: "main"\ndisk-floor: 12\noutside:\n  # why\n  - path: C:/t\n    owner: tool\n    cleanup: clean\n# outside, for example:\n#   - path: D:/x\n---\n\n# Version control\n\nThis file is yours. `aep.mjs` reads the settings above.\n\nOur own words.\n';
+  write(repo, '.aep/rules/version-control.md', OLD_VC);
+  write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: low\nmodel: frontier\n---\n\n# Agents\n\nMostly hard.\n');
+  const before = aepScript.readSettings(aep);
+  eq([before.tracker, before.setup, before.disk.floor, before.outside.length], ['github', 'pnpm install', 12, 1], 'settings in the version-control rule are still read');
+  eq([contract.projectAgents(aep).cap, contract.projectAgents(aep).model], ['low', 'frontier'], 'and so are those in rules/agents.md');
+  eq([contract.effortCap({ home }).level, contract.modelRoster({ home }).entries.length], ['medium', 1], 'and the human\'s profile.md');
+  const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update'], { env });
+  ok(!fs.existsSync(path.join(aep, 'settings.md')) && /settings --move/.test(upgraded.stdout) && read(path.join(aep, 'rules', 'version-control.md')) === OLD_VC, 'an upgrade seeds nothing over them, moves nothing, and says how to', upgraded.stdout.slice(-900));
+
+  // The move: a dry run, then the files, then nothing left to do.
+  const snapshot = () => ['settings.md', 'rules/version-control.md', 'rules/agents.md'].map((rel) => (fs.existsSync(path.join(aep, rel)) ? read(path.join(aep, rel)) : null));
+  const start = snapshot();
+  const dry = aepRun(repo, 'settings', '--move');
+  ok(dry.code === 0 && /dry run/.test(dry.stdout) && JSON.stringify(snapshot()) === JSON.stringify(start), 'aep settings --move shows the move and writes nothing', dry.stdout + dry.stderr);
+  const moved = aepRun(repo, 'settings', '--move', '--apply');
+  const text = read(path.join(aep, 'settings.md'));
+  ok(moved.code === 0 && JSON.stringify(aepScript.readSettings(aep)) === JSON.stringify(before), 'the moved settings read the same', moved.stdout + moved.stderr);
+  eq([contract.projectAgents(aep).cap, contract.projectAgents(aep).model], ['low', 'frontier'], 'the cap and tier too');
+  ok(['# Two lines\n# about setup.\nsetup: "pnpm install"', '  # why\n  - path: C:/t', '# outside, for example:\n#   - path: D:/x'].every((part) => text.includes(part)), 'their comments moved with them', text);
+  const rule = read(path.join(aep, 'rules', 'version-control.md'));
+  ok(rule.startsWith('---\nuse-when: "committing, branching, opening an effort, or preparing work to land"\n---\n\n# Version control\n') && rule.endsWith('Our own words.\n') && !/settings above/.test(rule), 'the rule keeps its own words and loses the settings', rule);
+  ok(/Mostly hard\./.test(read(path.join(aep, 'rules', 'agents.md'))) && !/effort-cap|model:/.test(read(path.join(aep, 'rules', 'agents.md'))), 'so does rules/agents.md');
+  const done = snapshot();
+  const again = aepRun(repo, 'settings', '--move', '--apply');
+  ok(again.code === 0 && JSON.stringify(snapshot()) === JSON.stringify(done), 'a second run changes nothing', again.stdout);
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo, env });
+  const check = aepRun(repo, 'check');
+  ok(check.code === 0, 'the moved tree passes the check', check.stdout);
+  // CRLF files stay CRLF, and what settings.md already says is not overwritten.
+  write(repo, '.aep/rules/version-control.md', OLD_VC.replace(/\n/g, '\r\n'));
+  write(repo, '.aep/settings.md', block('tracker: none\n', '\n# Settings\n\n- 2026-01-02: Ours.\n'));
+  aepRun(repo, 'settings', '--move', '--apply');
+  const merged = read(path.join(aep, 'settings.md'));
+  ok(aepScript.readSettings(aep).tracker === 'none' && aepScript.readSettings(aep).setup === 'pnpm install' && merged.endsWith('- 2026-01-02: Ours.\n') && (merged.match(/^tracker:/gm) ?? []).length === 1, 'what settings.md says already stays', merged);
+  ok(!/[^\r]\n/.test(read(path.join(aep, 'rules', 'version-control.md'))), 'a CRLF rule stays CRLF');
+
+  // The home's file moves by its own flag, and only once nothing near still needs the old name.
+  const bytes = read(path.join(home, 'profile.md'));
+  const near = path.join(path.dirname(repo), `${path.basename(repo)}-older`);
+  write(near, '.aep/protocol.md', '---\nversion: 5.6.0\nuse-when: "x"\n---\n');
+  const held = aepRun(repo, 'settings', '--move', '--home', '--apply', '--repos', path.dirname(repo));
+  ok(held.code !== 0 && held.stdout.includes(path.basename(near)) && fs.existsSync(path.join(home, 'profile.md')), 'a repository on an older release holds the move of profile.md', held.stdout);
+  fs.rmSync(near, { recursive: true });
+  const empty = tempDir('settings-none');
+  const homeDry = aepRun(repo, 'settings', '--move', '--home', '--repos', empty);
+  ok(homeDry.code === 0 && fs.existsSync(path.join(home, 'profile.md')), 'without --apply it is a dry run', homeDry.stdout);
+  const homeMove = aepRun(repo, 'settings', '--move', '--home', '--apply', '--repos', empty);
+  ok(homeMove.code === 0 && !fs.existsSync(path.join(home, 'profile.md')) && read(path.join(home, 'settings.md')) === bytes, 'profile.md becomes settings.md, byte for byte', homeMove.stdout);
+  ok(aepRun(repo, 'settings', '--move', '--home', '--apply', '--repos', empty).code === 0 && read(path.join(home, 'settings.md')) === bytes, 'and once');
+
+  // The ignore file is always there, and a local file never leaves the machine.
+  const ignore = path.join(aep, '.gitignore');
+  ok(/^\*\.local\.md$/m.test(read(ignore)), 'the ignore file covers local files');
+  fs.rmSync(ignore);
+  ok(/\.gitignore/.test(aepRun(repo, 'check').stdout) && aepRun(repo, 'check').code === 1, 'check fails without .aep/.gitignore');
+  fs.writeFileSync(ignore, 'scratch/\nworktrees/\n');
+  ok(aepRun(repo, 'check').code === 1, 'and with one that does not ignore local files');
+  node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update'], { env });
+  ok(aepRun(repo, 'check').code === 0, 'the next upgrade writes it back', aepRun(repo, 'check').stdout);
+  write(repo, '.aep/settings.local.md', block('gate: "true"\n', '\n- 2026-01-03: Mine.\n'));
+  const own = aepRun(repo, 'check');
+  ok(own.code === 0 && /gate in \.aep\/settings\.local\.md/.test(own.stdout), 'a local file that oversteps is a warning', own.stdout);
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo, env });
+  ok(!read(path.join(aep, 'index.md')).includes('settings.local'), 'the index never names it');
+  git(repo, 'add', '-f', '.aep/settings.local.md');
+  const leaked = aepRun(repo, 'check');
+  ok(leaked.code === 1 && /settings\.local\.md/.test(leaked.stdout), 'check fails on a local file git tracks', leaked.stdout);
+  git(repo, 'rm', '-q', '--cached', '.aep/settings.local.md');
+
+  // The session hook shows the preferences of all three, the later last.
+  write(home, 'settings.md', block('default:\n  cap: { level: high }\n', '\n- 2026-01-01: Everywhere.\n'));
+  write(repo, '.aep/settings.md', block('tracker: none\n', '\n- 2026-01-02: The team\'s.\n'));
+  const session = (cwd) => JSON.parse(node(path.join(HOOKS, 'session.mjs'), [], { cwd, env, input: JSON.stringify({ cwd }) }).stdout).hookSpecificOutput.additionalContext;
+  const said = session(repo);
+  const at = ['Everywhere.', 'The team\'s.', 'Mine.'].map((line) => said.indexOf(line));
+  ok(at.every((index) => index > 0) && at[0] < at[1] && at[1] < at[2], 'a session is shown all three files\' preferences in order', at);
+  ok(said.includes('settings.local.md') && !/profile\.md/.test(said), 'and told where each kind of preference goes', said.slice(-700));
 });
 
 section('open', () => {

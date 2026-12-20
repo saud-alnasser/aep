@@ -61,7 +61,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { EFFORT_CAPS, STAGES, aepHome, stripLocal } from './contract.mjs';
+import { EFFORT_CAPS, LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, stripLocal } from './contract.mjs';
 import { CSS, SCRIPT, dayOf, escape, renderPage, visionTitle } from './board-render.mjs';
 
 export { escape };
@@ -337,11 +337,12 @@ function hookSections(file, context) {
 // --- the view ----------------------------------------------------------------
 
 /**
- * Text with the human's profile path written as `~/.aep/profile.md`: the page
- * is shared, and an absolute path names the person's account.
+ * Text with the path of the human's settings written as `~/.aep/settings.md`:
+ * the page is shared, and an absolute path names the person's account.
  */
+const HOME_FILE = `~/.aep/${SETTINGS_FILE}`;
 function homeless(text) {
-  return String(text ?? '').split(path.join(aepHome(), 'profile.md')).join('~/.aep/profile.md');
+  return [SETTINGS_FILE, OLD_HOME_SETTINGS].reduce((out, name) => out.split(path.join(aepHome(), name)).join(HOME_FILE), String(text ?? ''));
 }
 
 /** What waits on the human: each effort's waiting items, the disk's warnings, and problems with the cap. */
@@ -352,7 +353,8 @@ function waitingOf(board) {
   }
   const disk = board.disk?.warnings ?? [];
   if (disk.length) groups.push({ name: 'Disk', items: disk });
-  const cap = (board.effort_cap?.problems ?? []).map(homeless);
+  // The person's own file for the project is nobody else's to read about.
+  const cap = (board.effort_cap?.problems ?? []).filter((item) => !item.includes(LOCAL_SETTINGS_FILE)).map(homeless);
   if (cap.length) groups.push({ name: 'Effort cap', items: cap });
   return groups;
 }
@@ -439,8 +441,8 @@ function shareable(view, repo) {
   const clean = (value, key) => {
     if (typeof value === 'string') {
       if (key === 'html') return unplace(value);
-      // `~/.aep/profile.md` names no account, so it stays as the page says it.
-      return homeless(value).split('~/.aep/profile.md').map((piece) => stripLocal(piece).text).join('~/.aep/profile.md');
+      // The home's file written with `~` names no account, so it stays as the page says it.
+      return homeless(value).split(HOME_FILE).map((piece) => stripLocal(piece).text).join(HOME_FILE);
     }
     if (Array.isArray(value)) return value.map((item) => clean(item, null));
     if (value && typeof value === 'object') {
