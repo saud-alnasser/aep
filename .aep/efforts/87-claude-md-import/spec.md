@@ -1,17 +1,17 @@
 ---
 status: accepted
 effort: high
-build: 2
+build: 3
 merge: human
 bypass: never
 allow: []
 reviewed: 9f7992927288df347ea359e6f73161fb17e48094
-rounds: 2
+rounds: 0
 ---
 
 # Outcome
 
-AEP 5.7.0, two changes the human joined in one pull request:
+AEP 5.7.0, the changes the human joined in one pull request:
 
 1. In a repository on AEP, Claude Code loads `AGENTS.md` itself at session
    start, through a `CLAUDE.md` that is the one line `@AGENTS.md`. Before, AEP
@@ -21,6 +21,14 @@ AEP 5.7.0, two changes the human joined in one pull request:
    every project; was `profile.md`), `.aep/settings.md` (the team, this
    project, committed) and `.aep/settings.local.md` (the human, this project,
    gitignored). Values sit in the frontmatter, dated one-line preferences below.
+3. The human can ask where things are at any time, `/aep:catchup`, and gets the
+   same short report each time. A heartbeat is that report on a timer, which may
+   also act: relay merges, launch what is ready, wake a thread that stopped.
+4. Work carries on by itself after a usage limit resets, in T3 Code, Claude Code
+   and Codex, by each tool's own means, with the heartbeat behind them.
+5. Everything AEP itself shows a person (reports, the board, `aep` output, its
+   pull request and issue text) uses one style: the same colours with a word,
+   bars, time and headings. A project's own documents are not touched.
 
 # Context
 
@@ -48,6 +56,15 @@ and over a separate preferences file, asked that everything that can be
 overridden look the same in each place, and that a project always has its
 `.aep/.gitignore`.
 
+Parts 3 to 5 came from the human on 2026-12-20: "a heartbeat is a catchup within
+an automation", "flexible solution with great defaults", "don't have diff styles".
+A T3 Code thread is one effort or one vision's coordinator, so each carries
+itself on; the human turned on T3's "Resume after usage limits". Claude Code's
+documentation, read that day: an open session waits for its reset by itself
+(https://code.claude.com/docs/en/interactive-mode, "Wait for a usage limit to
+reset"), and `claude -p` waits with `CLAUDE_CODE_RETRY_WATCHDOG=1`
+(https://code.claude.com/docs/en/errors, "Tune retry behavior").
+
 # Constraints
 
 - The file AEP writes is `@AGENTS.md` and a newline, nothing else.
@@ -63,6 +80,12 @@ overridden look the same in each place, and that a project always has its
   `tracker`, `base`, `setup`, `gate`, `stack`, `outside` or `long-paths`, raise
   the cap, or grant anything. It is never committed, indexed or sent anywhere.
 - The gate, `base` and `outside` are still judged by the base branch's copy.
+- A catch-up the human asks for reads and reports: it wakes, starts and changes nothing.
+- A heartbeat never wakes a thread the human stopped, never one its own vision or
+  effort did not launch, and never moves one to another provider.
+- No percentage is shown that nobody measured. A colour never stands without its word.
+- The report's page loads nothing from the network and names no path of the machine.
+- The agent gives the words, never HTML or CSS: one script draws both forms.
 
 # Checks
 
@@ -81,6 +104,14 @@ overridden look the same in each place, and that a project always has its
 - [ ] A fresh install seeds `.aep/settings.md`; an upgrade seeds nothing over old settings and says how to move them
 - [ ] The session hook shows all three files' preferences, and says which file a new one goes in
 - [ ] This repository's own rule, not shipped, has an effort here read Claude Code's best practices page as it stands before its spec settles, and says how to tell that the page changed
+- [ ] `aep catchup` shows each effort's state, stage, checks and measures, what changed since the last report, the vision's bar, what waits on the human and what stopped, as a page and as Markdown from the same data; tested for a running, waiting, stopped, failed and landed effort, an at-most measure, no measures, and nothing changed
+- [ ] The page reads well in light, in dark and at 390 px: looked at
+- [ ] `heartbeat:` works short (`1h`) and long (`{ every: 1h, wake: off, report: always }`) in a vision, a spec and each settings file, the nearest winning key by key; `aep check` rejects anything else, and `aep settings` shows it
+- [ ] A beat where nothing changed is one line; a beat says which threads to wake and which not, by the rules above, and what to do with the timer; a second run in the same minutes reports the same; a session that starts after a missed beat is told
+- [ ] A fresh agent given only `/aep:vision <slug>: heartbeat` produces the report untold
+- [ ] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date
+- [ ] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark
+- [ ] A problem in the human's own settings never puts their home path on the shared board
 - [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
 - [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
 
@@ -94,6 +125,7 @@ lines in it: both wait until every project in use runs 5.7.
 # Decisions
 
 - `build: 2`: the human extended this effort on 2026-12-20, after build 1's first review, with the settings files ("same pr, same effort, extended").
+- `build: 3`: the human extended this effort again on 2026-12-20 with the catch-up, the heartbeat, resets and the one style ("i want to include in 5.7", "activated resume … begin your refined plan until the effort is done").
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
 - The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.
@@ -109,5 +141,5 @@ lines in it: both wait until every project in use runs 5.7.
 # Needs you
 
 - A limit of the import itself, measured with Claude Code 2.1.353: a `claude -p` session started in a subfolder does not load `AGENTS.md`, since an import outside the working folder needs approval; an interactive one asks once, per the documentation. With no `CLAUDE.md` at all, current versions read `AGENTS.md` by themselves. I kept the one line you asked for; say so if you would rather have no file.
-- Merge the pull request, then update the installed plugin as `AGENTS.md` says.
+- Say "merge". On that word I merge, update the plugin marketplace and the plugin, and remove this worktree, as you asked.
 - Later, once every repository you work in runs 5.7, Worldline's open worktrees included: `aep settings --move --home --apply` renames `~/.aep/profile.md`, and its two Worldline lines move to Worldline's `.aep/settings.local.md`.
