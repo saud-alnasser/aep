@@ -45,7 +45,7 @@ a ruleset protects. Set
 `CLAUDE_CODE_RETRY_WATCHDOG=1` in the command's environment, so the run waits
 out a usage limit by itself; while it waits it is waiting, not stopped. Arm the
 heartbeat (`[[skills/catchup]]`) in the vision session with
-`/loop <heartbeat> /aep:vision <slug>: heartbeat`. Write
+`/loop <heartbeat> <message>`, both from `aep catchup <slug> --timer`. Write
 the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
 surface, because the tidy after a merge removes the surface.
 

@@ -9,20 +9,23 @@ how, tool by tool. Where yours has no row, take the last one.
 
 ## A timer
 
-The prompt is `/aep:vision <slug>: heartbeat` in a vision's thread, and
-`/aep:catchup <effort>: heartbeat` in an effort's own.
+`aep catchup <vision or effort> --timer` prints its title, its interval and the
+message it sends on every beat, filled in from `[[templates/heartbeat.template]]`.
+Use them word for word. Never write what is being worked on into a timer. What
+this project's beats also do goes where that template says, and needs no new
+timer.
 
 | Tool | Arm it |
 | --- | --- |
 | T3 Code | `schedule_task`, below; it runs while T3 Code is open |
-| Claude Code | `/loop <interval> <prompt>`: it ends with the session, comes back on `--resume`, runs up to half its interval late, and expires after 30 days |
+| Claude Code | `/loop <interval> <message>`: it ends with the session, comes back on `--resume`, runs up to half its interval late, and expires after 30 days |
 | Codex, and any other | none: beat at the start of a turn when `aep status` says one is overdue. For a vision that runs unattended, recommend T3 Code |
 
 No timer on this machine runs while it sleeps.
 
 In T3 Code, find this thread's with `list_scheduled_tasks` first, and change
-that one. Arm it with `schedule: { type: "interval", everyMs: <ms> }` and
-`bindToCurrentThread: true`. `enabled: false` pauses it, `{ type: "once", runAt }`
+that one. Arm it with that `title`, the message as `prompt`,
+`schedule: { type: "interval", everyMs: <ms> }` and `bindToCurrentThread: true`. `enabled: false` pauses it, `{ type: "once", runAt }`
 is one wake-up at a reset, and `delete_scheduled_task` ends it. A beat that falls in a
 running turn waits for it. In Claude Code, the same with the session's list of
 scheduled tasks.

@@ -57,6 +57,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/agents.template]]: writing or extending a runtime's entrypoint file, so it reaches AEP without restating it
 - [[templates/context.template]]: adding orientation for an area of this repository
 - [[templates/drive.template]]: writing or repairing a project's drive page, the recipe agents follow to run the real app and capture evidence
+- [[templates/heartbeat.template]]: setting a heartbeat's timer, or saying what a beat also does in this project, for every project, or for one vision or effort
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
 - [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request

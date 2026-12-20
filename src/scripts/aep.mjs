@@ -3527,7 +3527,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -4133,6 +4133,7 @@ const USAGE = [
   '  catchup [<vision|effort>|all] [--input <file|->]      where things are, as one short report: what changed',
   '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
   '                                                        page and Markdown. --beat: a heartbeat\'s',
+  '          --timer                                       a heartbeat\'s timer: title, interval, message',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',

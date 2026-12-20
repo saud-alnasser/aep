@@ -76,7 +76,8 @@ at once, so a beat that never comes is noticed.
 1. Read the threads' states and new reports. Under a vision, relay what landed
    first (`[[skills/vision/running]]`).
 2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
-3. Do what its last lines say: whom to wake, what to launch, and the timer
+3. Do what its last lines say: whom to wake, what to launch, what this project
+   adds (`[[templates/heartbeat.template]]`), and the timer
    (keep, pause, one wake-up at a reset, or remove).
 4. Carry on with your own unfinished work; a beat is a pause in it, never its
    end. With none, end the turn.

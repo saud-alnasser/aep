@@ -43,6 +43,8 @@ Then add what a script cannot judge:
 - the changelog's upgrade notes for each release in between;
 - under "worth a look", each page whose code moved on: reread it against the
   source, and list what is wrong in it;
+- heartbeat timers whose title or message is not what `aep catchup <name>
+  --timer` prints, and threads without the name `aep status` gives;
 - the folders outside the checkout that `aep status` names, for `outside:`.
 
 ## 3. Ask once

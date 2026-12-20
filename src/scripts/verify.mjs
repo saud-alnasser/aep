@@ -4435,8 +4435,8 @@ section('effort', async () => {
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
   ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as\s+the\s+vision\s+file's\s+`heartbeat:`\s+says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   const timers = read(path.join(SRC, 'skills', 'catchup', 'timers.md'));
-  ok(/schedule: \{ type: "interval", everyMs: <ms> \}/.test(timers) && /`bindToCurrentThread: true`/.test(timers) && /`\/loop <interval> <prompt>`/.test(timers) && /\| Codex, and any other \| none/.test(timers), 'the timers page says how each runtime arms the heartbeat, and what to do with none');
-  ok(read(path.join(SRC, 'skills', 'vision', 't3code.md')).includes('[[skills/catchup/timers]]') && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each vision page leads to it');
+  ok(/schedule: \{ type: "interval", everyMs: <ms> \}/.test(timers) && /`bindToCurrentThread: true`/.test(timers) && /`\/loop <interval> <message>`/.test(timers) && /`aep catchup <vision or effort> --timer`/.test(timers) && /\| Codex, and any other \| none/.test(timers), 'the timers page says how each runtime arms the heartbeat, and what to do with none');
+  ok(read(path.join(SRC, 'skills', 'vision', 't3code.md')).includes('[[skills/catchup/timers]]') && /\/loop <heartbeat> <message>`, both from `aep catchup <slug> --timer`/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each vision page leads to it');
   for (const tool of ['T3 Code', 'Claude Code, open', 'Claude Code, `claude -p`', 'Codex alone']) ok(timers.includes(`| ${tool} |`), `the timers page says how ${tool} carries on after a usage limit`);
   const naming = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   ok(/## A thread's name/.test(naming) && /never for a step or a\s+state/.test(runtimes) && ['T3 Code', 'Claude Code', 'Codex'].every((tool) => new RegExp(`## A thread's name[\\s\\S]*\\| ${tool} \\|[\\s\\S]*## A visual`).test(naming)), 'the runtimes page says how each tool names a thread');
@@ -4701,6 +4701,25 @@ section('catchup', async () => {
   const again = run(repo, 'alpha', '--beat', '--input', inputFile);
   eq(again.stdout.replace(/\d\d:\d\d/g, ''), r.stdout.replace(/\d\d:\d\d/g, ''), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
+  ok(/^show: the report above, copied line by line/m.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+
+  // The timer: one general message from the template, for a vision and for an effort.
+  const armed = json(run(repo, 'alpha', '--timer', '--json').stdout);
+  eq([armed?.title, armed?.every, armed?.everyMs, armed?.message?.split('\n')[0]], ['Vision alpha \u00b7 First playable \u00b7 heartbeat', '1h', 3600000, '/aep:vision alpha: heartbeat'], 'a vision\'s timer has its title, interval and call');
+  ok(/not the human/.test(armed.message) && armed.message.includes('catchup alpha --beat') && !/\{\{|undefined|csv-export|sound|Prove|Build/.test(armed.message), 'its message says a timer sent it and how to beat, and names nothing being worked on', armed.message);
+  ok(/is off/.test(run(repo, '1-csv-export', '--timer').stdout), 'an effort with no heartbeat has no timer');
+  const own = path.join(opened.out.surface, '.aep', 'efforts', '1-csv-export', 'spec.md');
+  const ownText = read(own);
+  fs.writeFileSync(own, ownText.replace('title: CSV export', 'title: CSV export\nheartbeat: 15m') + '\n# Heartbeat\n\nSay the row count.\n', 'utf8');
+  const its = json(run(repo, '1-csv-export', '--timer', '--json').stdout);
+  eq([its?.title, its?.everyMs, its?.message?.split('\n')[0]], ['#1 \u00b7 CSV export \u00b7 heartbeat', 900000, '/aep:catchup 1-csv-export: heartbeat'], 'an effort\'s own timer, the same way');
+  eq(its.message.replaceAll('/aep:catchup 1-csv-export', '/aep:vision alpha').replaceAll('1-csv-export', 'alpha').replace('#1 \u00b7 CSV export', 'Vision alpha \u00b7 First playable'), armed.message, 'and the message is the same but for the name');
+  ok(/one vision or one effort/.test(run(repo, 'all', '--timer').stdout), 'a timer for everything is refused');
+  const extra = write(repo, '.aep/references/heartbeat.md', '---\nuse-when: "a heartbeat beats here"\n---\n\n# Heartbeat\n\nRead the nightly run.\n');
+  ok(/^also, as they say: \.aep\/references\/heartbeat\.md$/m.test(run(repo, 'alpha', '--beat', '--input', inputFile).stdout) && /^also, as they say: \.aep\/references\/heartbeat\.md, "# Heartbeat" in its spec$/m.test(run(repo, '1-csv-export', '--beat').stdout), 'a beat names what the project adds, and what the effort adds');
+  eq([json(run(repo, 'alpha', '--timer', '--json').stdout).message, /^also/m.test(run(repo, 'alpha').stdout)], [armed.message, false], 'the message stays the same, and a catch-up the human asked for does none of it');
+  fs.rmSync(extra);
+  fs.writeFileSync(own, ownText, 'utf8');
   r = run(repo, 'nothing-here');
   ok(r.code === 1 && /no open vision or effort is named nothing-here\. Open here: alpha, 1-csv-export/.test(r.stdout + r.stderr), 'an unknown name is refused, with what is open', r);
   r = node(script, ['catchup', '1-csv-export', '--html', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"now":"writing"}}}' });

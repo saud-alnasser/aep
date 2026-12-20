@@ -123,6 +123,7 @@ prs/issues and so on contexts/ and so on things that was not updated before".
 - [ ] The page reads well in light, in dark and at 390 px: looked at
 - [ ] `heartbeat:` works short (`1h`) and long (`{ every: 1h, wake: off, report: always }`) in a vision, a spec and each settings file, the nearest winning key by key; `aep check` rejects anything else, and `aep settings` shows it
 - [ ] A beat where nothing changed is one line; a beat says which threads to wake and which not, by the rules above, and what to do with the timer; a second run in the same minutes reports the same; a session that starts after a missed beat is told
+- [ ] `aep catchup <name> --timer` gives the timer's title, interval and message from one template, for a vision and for an effort, naming nothing that changes as the work goes; what the project, the person or the vision adds is named by each beat, and is never in the message
 - [ ] A fresh agent given only `/aep:vision <slug>: heartbeat` produces the report untold
 - [ ] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date
 - [ ] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark
@@ -147,6 +148,7 @@ lines in it: both wait until every project in use runs 5.7.
 - A thread's name is made by `aep`, not worded by each agent: one `title:` in the spec or vision, with the number in front, so the thread, the reports and the board cannot drift apart. It changes only when the title does, never with a step or a state.
 - `aep upgrade` looks at what is there and never at which release the repository came from, so what an earlier upgrade left is found the same way. It only lists: each kind is updated by its own command or by hand, so one yes never sets off a write the human did not see.
 - An entrypoint or a global instructions file holds the human's own words, so the list prints the change itself, and `--apply` takes the names of the files accepted. A pointer to `~/.aep/` in a global file is no longer called a repeat: in a runtime with no AEP hook it is what leads an agent there.
+- A heartbeat timer's message is general, filled from a template ("created automations needs to be general for the vision or effort … a template with alterations for the project specifics"). The alterations stand in files a beat reads, not in the message, so changing one needs no new timer and a forgotten timer is never wrong about the work.
 - What only a reader can judge (a context whose code moved on, a kit file edited since) is listed apart and unnumbered, so the numbered list can reach nothing.
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.

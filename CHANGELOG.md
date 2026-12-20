@@ -20,6 +20,10 @@ itself in every session.
   nearest winning. A vision's is every 30 minutes unless you say otherwise; one
   effort has none until you ask. A beat where nothing changed is one line. A
   session that starts after a missed beat is told.
+- **One message for every heartbeat timer.** It comes from a template, names the
+  vision or effort, and never what is being worked on. Your project's additions
+  go in `.aep/references/heartbeat.md`, or in a `# Heartbeat` part of one vision
+  or spec, and are read on each beat, so a change needs no new timer.
 - **Stopped work carries on.** AEP's pages say how T3 Code, Claude Code and
   Codex each continue after a usage limit resets. Behind them, a beat wakes a
   thread that failed or whose limit reset and did not carry on. It never wakes

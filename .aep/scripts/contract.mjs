@@ -116,6 +116,7 @@ export const PROTOCOL_FILES = [
   'templates/agents.template.md',
   'templates/context.template.md',
   'templates/drive.template.md',
+  'templates/heartbeat.template.md',
   'templates/issue.template.md',
   'templates/product.template.md',
   'templates/pull-request.template.md',
@@ -183,7 +184,7 @@ export const SKILL_PAGES = {
 export const AGENTS = ['reviewer', 'scout', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive'];
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.

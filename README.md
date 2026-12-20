@@ -241,7 +241,10 @@ flowchart TD
 
 Set it in a vision, a spec or your settings: `heartbeat: 1h`, or
 `heartbeat: { every: 1h, wake: off, report: always }`. One effort has none
-until you ask. Sessions carry on by themselves after a usage limit resets where
+until you ask. The timer sends the same general message on every beat. What your
+project wants besides (read the nightly run, say the pass rate) goes in
+`.aep/references/heartbeat.md`, for one vision in a `# Heartbeat` part of its
+file, and the next beat picks it up. Sessions carry on by themselves after a usage limit resets where
 your tool can do that (T3 Code's "Resume after usage limits", an open Claude
 Code session); the heartbeat is behind them for the rest.
 

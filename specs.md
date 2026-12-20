@@ -783,6 +783,16 @@ thread does next: whom to wake, what to launch, and whether the timer stays,
 pauses (nothing runs, or all waits on the human), waits once for a reset, or
 ends (all has landed).
 
+**The timer's message** is general and comes from `heartbeat.template`:
+`aep catchup <name> --timer` fills in the vision's or effort's name and prints
+the title, the interval and the message, the same for every runtime. It says
+that a timer sent it, and the four steps of a beat, and never what is being
+worked on, so one timer serves to the end. What a beat does besides is read on
+each beat, not written into the timer: `~/.aep/references/heartbeat.md`,
+`.aep/references/heartbeat.md`, and a `# Heartbeat` part in the vision or the
+spec. All that exist apply, the beat's last lines name them, and they grant
+nothing.
+
 **Usage limits.** Each runtime carries its own threads on after a reset; the
 heartbeat is behind that. A vision wakes only efforts it launched, an effort
 only itself, and only a thread that failed, ended before its work did, or whose
@@ -863,7 +873,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
 | `upgrade [--from <aep>] [--apply <file>,...] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
-| `catchup [<vision or effort>\|all] [--beat] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's (11.14) |
+| `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
 | `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -1194,8 +1204,8 @@ this section with the reason.
 
 The payload: `protocol.md`; thirteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); ten templates (`spec`, `vision`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`); the runtime scripts; `.gitignore`.
+`scout`, `builder`); eleven templates (`spec`, `vision`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.

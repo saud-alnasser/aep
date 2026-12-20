@@ -32,10 +32,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { boardFor, knownBase } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { escape } from './board-render.mjs';
-import { STAGES, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
+import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, nameOf, stageSquares } from './style.mjs';
 
 const THREADS = ['running', 'waiting', 'ended', 'stopped', 'failed'];
@@ -353,20 +354,48 @@ export function renderHtml(report) {
   ].join('\n');
 }
 
-/** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, the timer. */
-function stepsOf(report, page) {
+/** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
+function stepsOf(report, page, added = []) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = [];
+  const lines = ['show: the report above, copied line by line or as its page; what you did comes after it'];
   if (page) lines.push(`page: ${page} (show it where your runtime can; --html prints it)`);
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
   if (of('self').length) lines.push('carry on: this effort is yours');
   if ([...of('offer'), ...of('leave')].length) lines.push(`wake only on the human's word: ${[...of('offer'), ...of('leave')].join(', ')}`);
   if (report.kind === 'heartbeat' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
+  if (report.kind === 'heartbeat' && added.length) lines.push(`also, as they say: ${added.join(', ')}`);
   if (report.timer) {
     const { act, at, why } = report.timer;
     lines.push(`timer: ${act === 'once' ? `one wake-up at ${new Date(at).toISOString()}, then the interval again` : act}${why ? ` (${why})` : ''}`);
   }
   return lines;
+}
+
+// --- the timer -----------------------------------------------------------------------------
+
+/**
+ * The timer that beats for `scope`: its title, how often, and the message it
+ * sends each time. The message is the heartbeat template's, so it is the same
+ * in every tool and names nothing that changes while the work runs.
+ */
+export function timerOf(scope, heartbeat) {
+  const template = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'heartbeat.template.md'), 'utf8').replace(/\r\n/g, '\n');
+  const values = {
+    call: scope.type === 'vision' ? `/aep:vision ${scope.name}: heartbeat` : `/aep:catchup ${scope.name}: heartbeat`,
+    title: scope.title, name: scope.name,
+  };
+  const message = /```text\n([\s\S]*?)\n```/.exec(template)[1].replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+  return { title: `${scope.title} \u00b7 heartbeat`, every: heartbeat.every, everyMs: heartbeat.minutes * 60000, message };
+}
+
+/** Where a beat's own extras stand, for everything, this project, and this vision or effort: those that exist. */
+function addedTo(scope, aep, file) {
+  const part = (text) => /^# Heartbeat[ \t]*$/m.test(text.replace(/^```[\s\S]*?^```/gm, ''));
+  return [
+    ...(fs.existsSync(path.join(aepHome(), 'references', 'heartbeat.md')) ? ['~/.aep/references/heartbeat.md'] : []),
+    ...(fs.existsSync(path.join(aep, 'references', 'heartbeat.md')) ? ['.aep/references/heartbeat.md'] : []),
+    ...(file && fs.existsSync(file) && part(fs.readFileSync(file, 'utf8')) ? [`"# Heartbeat" in ${scope.type === 'vision' ? `.aep/visions/${path.basename(file)}` : 'its spec'}`] : []),
+  ];
 }
 
 // --- the command ---------------------------------------------------------------------------
@@ -426,6 +455,12 @@ export function run(root, args = { positional: [], flags: {} }) {
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
   const settings = settingsOf(aep).fields.heartbeat;
   const heartbeat = (scope.type === 'vision' ? scope.vision.beat : efforts[0]?.beat) ?? heartbeatOf(undefined, { settings, on: scope.type !== 'effort' });
+  if (flags.timer === true) {
+    if (scope.type === 'all') return stop('a timer beats for one vision or one effort: name it');
+    if (!heartbeat?.minutes) return stop(`the heartbeat of ${scope.title} is off: set heartbeat: in its file first`);
+    const timer = timerOf(scope, heartbeat);
+    return { code: 0, output: { ...timer, text: `title: ${timer.title}\nevery: ${timer.every} (${timer.everyMs} ms)\nmessage, word for word:\n\n${timer.message}\n`, summary: `the timer of ${scope.title}` } };
+  }
   const visions = (scope.type === 'vision' ? [scope.vision] : scope.type === 'all' ? board.visions : []).map((vision) => {
     const rows = mapOf(vision, board.efforts, landed);
     const beside = [...merged.filter((effort) => (vision.merged ?? []).includes(effort)), ...(vision.open ?? [])].filter((effort) => !rows.some((row) => row.effort === effort));
@@ -447,7 +482,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const html = page ? renderHtml(report) : '';
   if (page) fs.writeFileSync(page, html, 'utf8');
   const markdown = renderMarkdown(report);
-  const steps = stepsOf(report, page);
+  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')));
   return {
     code: 0,
     output: {
