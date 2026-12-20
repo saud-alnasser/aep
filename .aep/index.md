@@ -85,5 +85,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/88-provider-plugins/spec]] (accepted)
-- 12 implemented, under efforts/
+- 13 implemented, under efforts/

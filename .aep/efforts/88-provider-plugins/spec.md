@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: A plugin for every provider
 effort: high
 merge: auto
