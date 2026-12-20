@@ -1331,11 +1331,11 @@ removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
 An upgrade names each paragraph and list item of a runtime's global instructions file
-(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that repeats what AEP
+(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that may repeat what AEP
 now carries (the layout offers, the memory rule, the sub-agent model, the
 precedence line, shipping AEP), with its lines and where it lives now, for the
-human to delete or to have removed (19.2); the human's own parts, and a pointer
-to `~/.aep/`, are never named.
+human to judge (19.2): a match is a hint, so AEP removes none of it. A pointer to
+`~/.aep/` is never named.
 Both end by saying where the effort cap is and how to change it; while
 there is no model roster, that the agent should propose one for the human
 to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
@@ -1436,17 +1436,17 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   values alone are behind, which `land` refreshes;
 - **the person's machine**: `~/.aep/profile.md`, once no repository beside this
   one needs it; a missing or older roster; preferences that name this project;
-  a global instructions file that repeats what AEP carries, says `profile.md`
-  once it is `settings.md`, or, in a runtime with no AEP session hook, does not
-  lead to `~/.aep/`.
+  a global instructions file that says `profile.md` once it is `settings.md`,
+  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`.
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are
-replaced, what is missing is added at the end, and every other line stays. From a
-global file go the paragraphs, list items and fenced lines whose every sentence
-AEP now carries, with a heading or fence they leave empty; one that also holds
-the person's words is only named. The list prints each change's name,
-`<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
+replaced, what is missing is added at the end, and every other line stays. An
+older template's words are whole paragraphs, word for word: one a person changed
+is theirs. Nothing is ever cut from a global file, for which AEP gave out no
+wording; its lines that may repeat what AEP carries are named, unnumbered.
+
+The list prints each change's name, `<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
 change, keeps the line endings, and refuses a bare `--apply`, a file with no
 change, and an id that is no longer the change's, since the human saw another.
 A link in the repository is never written through, and two global files that are

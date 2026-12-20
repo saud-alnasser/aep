@@ -913,7 +913,7 @@ section('entrypoint', async () => {
   const bytes = (rel) => (fs.existsSync(path.join(repo, rel)) ? read(path.join(repo, rel)) : null);
   const clear = () => { for (const rel of ['CLAUDE.md', '.claude/CLAUDE.md']) fs.rmSync(path.join(repo, rel), { force: true }); };
   const run = (...flags) => node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, ...flags]);
-  const about = (result) => result.stdout.split('\n').filter((line) => /CLAUDE\.md/.test(line) && !/repeats what AEP/.test(line));
+  const about = (result) => result.stdout.split('\n').filter((line) => /CLAUDE\.md/.test(line) && !/may repeat what AEP/.test(line));
   const dry = run('--dry-run');
   ok(dry.code === 0 && bytes('CLAUDE.md') === null && about(dry).length === 1, 'a dry run names CLAUDE.md and writes none', dry.stdout);
   const fresh = run();
@@ -4376,14 +4376,14 @@ section('effort', async () => {
   eq(contract.carriedLines(globalText).map((part) => [part.lines, part.heading]), [['3', 'Global'], ['9', 'AEP'], ['13', 'Sub-agent model']], 'carriedLines finds the precedence line, the layout offer and the model rule, and nothing of the human\'s');
   eq(contract.carriedLines('## Shipping\n\nclaude plugin update aep@aep-marketplace\n\n## Memory\n\nWrite to ~/.aep/profile.md, never the memory directory.\n').map((part) => part.heading), ['Shipping'], 'it knows the shipping section too, and leaves a pointer to ~/.aep/, which a runtime with no hook needs');
   eq(contract.carriedLines('# Global\n\n- A project\'s own instructions\n  outrank this file.\n- Prefer tabs.\n').map((part) => part.lines), ['3-4'], 'a wrapped item is named whole');
-  eq(contract.carriedLines('# Global\n\nBe brief, and never force push. A project\'s own instructions outrank this file.\n\n## Repositories\n\n- never commit on a Friday\n- run /aep:manage now and then\n\n# Deploying\n\nNever deploy without asking me.\n\n```\nclaude plugin update aep@aep-marketplace\nmake deploy\n```\n').map((part) => [part.lines, part.whole]), [['3', false], ['8', true], ['15', true]], 'only the paragraph, item or fenced line that says it is named, and one that says more of the human\'s is marked so');
+  eq(contract.carriedLines('# Global\n\nBe brief, and never force push. A project\'s own instructions outrank this file.\n\n## Repositories\n\n- never commit on a Friday\n- run /aep:manage now and then\n\n# Deploying\n\nNever deploy without asking me.\n\n```\nclaude plugin update aep@aep-marketplace\nmake deploy\n```\n').map((part) => part.lines), ['3', '8', '15'], 'only the paragraph, item or fenced line that says it is named');
   eq(contract.carriedLines('## Testing\n\nRun the tests before you push.\n\n## Git\n\nKeep commits small; opus or not, say why.\n\n## Models\n\nPrefer the model the task needs.\n'), [], 'the human\'s own sections that only mention a model or AEP\'s words are never named');
   const userHome = tempDir('effort-user-home');
   write(userHome, '.claude/CLAUDE.md', globalText);
   const userEnv = { ...env, HOME: userHome, USERPROFILE: userHome };
   const named = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env: userEnv });
-  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; aep upgrade shows what can go before anything is written:`) && /line 3 \(Global\): which instructions win/.test(named.stdout) && /line 9 \(AEP\): which layout a repository has/.test(named.stdout) && /line 13 \(Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/settings\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
-  ok(!/repeats what AEP now carries/.test(node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-install-global')], { env: userEnv }).stdout), 'a fresh install says nothing of the global file');
+  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) may repeat what AEP now carries. These lines are yours, and nothing removes them:`) && /line 3 \(Global\): which instructions win/.test(named.stdout) && /line 9 \(AEP\): which layout a repository has/.test(named.stdout) && /line 13 \(Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/settings\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
+  ok(!/may repeat what AEP now/.test(node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-install-global')], { env: userEnv }).stdout), 'a fresh install says nothing of the global file');
 
   // A spec saved with a byte-order mark and an empty frontmatter is stamped
   // inside its frontmatter, and its level still reads.
@@ -4660,6 +4660,8 @@ section('catchup', async () => {
   eq(timer(down({ thread: 'stopped', by: 'limit', resets: '2026-12-20T18:00' })).at, new Date(2026, 11, 20, 18, 10).getTime(), 'one wake-up is ten minutes after the reset');
 
   eq([timer(down({ thread: 'waiting', by: 'limit', resets: '2026-12-20T16:00' })).act, timer(down({ thread: 'waiting', why: 'checks on the pull request' })).act, timer(down({ thread: 'waiting', by: 'human' })).act], ['once', 'keep', 'pause'], 'a thread that waits for a limit, for checks or for the human is told apart');
+  const noted = (said) => ({ ...down(said), efforts: [effort('4-stop', { waiting: ['a note'] })] });
+  eq([timer(noted({ thread: 'waiting', by: 'limit', resets: '2026-12-20T16:00' })).act, timer(noted({ thread: 'waiting', why: 'checks on the pull request' })).act, timer(noted({ thread: 'waiting' })).act, make(noted({ thread: 'waiting', by: 'limit' })).decisions.map((item) => item.question)], ['once', 'keep', 'pause', ['a note']], 'and so is one whose spec also asks for something, which stays listed');
   const pausedBeat = (timerWas, at, more = {}) => ({ record: { beat: { at, facts: { merged: [], decisions: [], efforts: {} }, before: null, timer: timerWas, ...more } } });
   eq([timer(pausedBeat('pause', NOW - 60 * MIN)), timer(pausedBeat('once', NOW - 60 * MIN)).act, timer(pausedBeat('pause', NOW - MIN)).act, timer(pausedBeat('keep', NOW - MIN, { was: 'pause' })).act, timer(pausedBeat('keep', NOW - 60 * MIN, { was: 'pause' })).act], [{ act: 'set', why: 'it was paused' }, 'set', 'set', 'set', 'keep'], 'a beat after a pause or a single wake-up says to set the interval again, and says so again when it is repeated');
   const asking = (question, record = null) => make({ beat: true, input: { ...input, decisions: [{ question }] }, record });
@@ -4667,6 +4669,7 @@ section('catchup', async () => {
   askedOnce.beat.at -= 60 * MIN;
   const askedOther = asking('Delete the table?', askedOnce);
   eq([askedOther.quiet, askedOther.changes.map((item) => item.text), asking('Comma?', askedOnce).quiet], [false, ['1 new decision waiting on you'], false], 'a new question in place of an old one is a change');
+  eq(asking('Comma?', { beat: { ...askedOnce.beat, facts: { ...askedOnce.beat.facts, decisions: 0 } } }).changes, [], 'a record that only counted the questions is read, and calls none of them new');
 
   // Nothing changed, what changed, and a run repeated.
   const one = make({ beat: true });
@@ -5297,12 +5300,13 @@ section('leftovers', async () => {
     ok(!/#8|#10/.test(run.text), 'a fold whose values alone are behind, and a body AEP did not write, are not', run.text);
     has(/no model roster/, 'a missing roster is listed');
     has(/^1 preference in ~\/\.aep\/settings\.md is about this project alone/, 'a preference that starts with this project\'s name is listed, one that only mentions it is not');
-    has(/^~\/\.claude\/CLAUDE\.md repeats what AEP carries \(shipping a change to AEP\), and says profile\.md, which is now settings\.md/, 'a global file that repeats AEP and has an old name is listed, with why');
+    has(/^~\/\.claude\/CLAUDE\.md says profile\.md, which is now settings\.md/, 'a global file with an old name is listed, with why');
+    ok(run.look.some((line) => /^~\/\.claude\/CLAUDE\.md, line 7: may repeat what AEP carries now \(shipping a change to AEP\); those lines are yours to judge$/.test(line)), 'a line of it that may repeat AEP is named, unnumbered', run.look);
     has(/^~\/\.codex\/AGENTS\.md does not say where your preferences are/, 'a global file of a runtime with no hook is offered a pointer to them');
     has(/^AGENTS\.md has the words of an older release's template/, 'an AGENTS.md with an older template\'s words is listed');
     has(/^AGENTS\.md still has the blanks/, 'and one whose blanks nobody filled');
     const of = (pattern) => run.items.find((item) => pattern.test(item.what))?.diff ?? [];
-    eq([of(/^CLAUDE\.md does not/), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' ', ' Run the checks.', '+', '+@AGENTS.md'], ['-Preferences go in `~/.aep/profile.md`.', '-After a merge run claude plugin marketplace update aep-marketplace.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
+    eq([of(/^CLAUDE\.md does not/), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' ', ' Run the checks.', '+', '+@AGENTS.md'], ['-Preferences go in `~/.aep/profile.md`.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
     ok(of(/^AGENTS\.md has/).includes('-Nothing about the protocol is restated in this file. A summary in an entrypoint') && of(/^AGENTS\.md has/).includes('+Read `.aep/protocol.md`: the rules, who decides what, the loop, and where') && !of(/^AGENTS\.md has/).some((line) => /^-.*ours/.test(line)) && run.text.includes('       -Nothing about the protocol'), 'the older template\'s words change, and the repository\'s own stay', of(/^AGENTS\.md has/));
     ok(run.look.some((line) => /contexts\/area\.md \(10 commits\)/.test(line)), 'a context whose code moved on is named to reread, unnumbered', run.look);
     eq(run.items.map((item) => item.n), run.items.map((_, at) => at + 1), 'the items are numbered from 1');
@@ -5325,19 +5329,29 @@ section('leftovers', async () => {
     const refused = [apply(), apply('CLAUDE.md,AGENTS.md'), apply('AGENTS.md'), apply(`${entryName},~/.claude/CLAUDE.md@0000000`)];
     ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, a file with no change, one without its change\'s name and one whose change moved on write nothing', refused.map((result) => result.stdout));
     ok(apply(`${entryName},${path.join(home, '.claude', 'CLAUDE.md')}${claudeName.slice(claudeName.indexOf('@'))}`).code === 0, 'an accepted file is written, by the name shown or the path a shell made of it');
-    eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n', 'as the diff showed it, its line endings kept');
+    eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n\r\nAfter a merge run claude plugin marketplace update aep-marketplace.\r\n', 'as the diff showed it, its line endings kept');
     ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept');
     eq(read(path.join(home, '.codex', 'AGENTS.md')), '# Mine too\n', 'and one not accepted is left');
     ok(apply(entryName).code === 1, 'a second --apply finds no new text');
 
-    // What is a person's stays: only what AEP carries goes, and every other line is as it was.
+    // What is a person's stays, however close to AEP's words it comes.
     const global = (text) => { write(home, '.claude/CLAUDE.md', text); return left.survey(aepDir); };
     const changed = (result) => result.items.find((item) => /^~\/\.claude/.test(item.what));
-    const mine = '# Global\n\nBe brief, and never force push. A project\'s own instructions outrank this file.\n\n## Repositories\n\n- never commit on a Friday\n- run /aep:manage now and then\n\n## Shipping\n\n```\nclaude plugin update aep@aep-marketplace\n```\n\n# Deploying\n\nNever deploy without asking me.\n\n```\na\n\n\nb\n```\n';
-    let seen = global(mine);
-    ok(apply(/--apply "([^"]+)"/.exec(changed(seen).how)[1]).code === 0, 'a file with both is written');
-    eq(read(path.join(home, '.claude', 'CLAUDE.md')), mine.replace('- run /aep:manage now and then\n', '').replace(/## Shipping\n\n```\n.*\n```\n\n/, ''), 'what repeats AEP goes, with the fence and heading it leaves empty; every other line stays, blank ones in a fence too');
-    ok(global(mine).look.some((line) => /^~\/\.claude\/CLAUDE\.md, line 3: what AEP carries .* beside words of your own$/.test(line)), 'a paragraph that also holds the person\'s words is only named, for them to take apart');
+    const mine = [
+      '- Never force push, and offer /aep:install once.', '**A project\'s own instructions outrank this file.** Never force push to main.', 'offer /aep:install once. never force push to main.',
+      '- Never run /aep:manage without asking me first.', '- Never let a sub-agent run on Opus on the payroll repo.', '| command | when |\n| --- | --- |\n| /aep:manage | weekly |\n| make deploy | only after asking Sara |',
+      'Never force push to main\nOffer /aep:install once', '    claude plugin update aep@aep-marketplace\n    make deploy', '```\nmake deploy && claude plugin update aep@aep-marketplace\n```',
+      '- Every sub-agent runs on Opus:\n  - but in Worldline, two at a time', '<!-- offer /aep:install once\n\nold notes -->',
+    ];
+    for (const text of mine) {
+      const result = global(`# Global\n\n${text}`);
+      ok(!changed(result) && result.look.some((line) => line.startsWith('~/.claude/CLAUDE.md, line')), `a global file's own words are named and never offered to go: ${text.slice(0, 50)}`, result.text);
+    }
+    const entry = read(path.join(repo, 'AGENTS.md'));
+    write(repo, 'AGENTS.md', '# Ours\n\nRead `.aep/protocol.md`. It is the bootstrap, and Sara owns it: never edit it.\nElse it loads when its `use-when` fires.\n');
+    eq(left.survey(aepDir).items.filter((item) => /^AGENTS\.md/.test(item.what)), [], 'an older template\'s words a person changed are theirs');
+    write(repo, 'AGENTS.md', entry);
+    let seen;
     seen = global('# Mine\n\nMy site has a `profile.md` page.\n');
     eq(changed(seen), undefined, 'a profile.md that is not AEP\'s is left alone');
     write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
@@ -5351,7 +5365,7 @@ section('leftovers', async () => {
     write(repo, 'AGENTS.md', 'CLAUDE.md');
     const blob = node('-e', ['process.stdout.write(require("child_process").execFileSync("git", ["hash-object", "-w", "AGENTS.md"]))'], { cwd: repo }).stdout.trim();
     git(repo, 'update-index', '--cacheinfo', `120000,${blob},AGENTS.md`);
-    ok(!left.survey(aepDir).items.some((item) => /^AGENTS\.md/.test(item.what)), 'an AGENTS.md git checked out as a link\'s text is never rewritten');
+    ok(!left.survey(aepDir).items.some((item) => /^(?:AGENTS|CLAUDE)\.md/.test(item.what)), 'an AGENTS.md git checked out as a link\'s text is never rewritten, and the CLAUDE.md it leads to needs no import');
     write(repo, 'AGENTS.md', entryText);
     git(repo, 'add', 'AGENTS.md');
     write(home, '.claude/CLAUDE.md', '# Mine\n\nKeep commits small.\n');
@@ -5555,6 +5569,7 @@ section('reconcile', async () => {
   ok(!LEAK.test(leaky) && contract.parseFold(leaky).fold?.links === 'spec .aep/efforts/12-thing/spec.md, <local>, <local>', 'the fold writer strips absolute, home, network, scratch and worktree paths, thread ids and profile caps, and keeps repository paths', leaky);
   ok(once.startsWith('For people.\n\n<details>') && !/<!--/.test(once), 'the fold replaces the bare comment of 5.1 to 5.3, below the people\'s part', once);
   eq(contract.stripLocal('notes in C:\\Users\\Jane Doe\\.aep\\settings.md, /Users/Jane Doe/x/y and /c/Users/Jane Doe/z; src/users/jane doe/x.ts').text, 'notes in <local>, <local> and <local>; src/users/jane doe/x.ts', 'a person\'s folder with a space in its name is stripped whole');
+  eq(['ran in /home/me and src/scripts/aep.mjs', 'home is C:\\Users\\me see https://github.com/o/r/pull/1', 'in /Users/Jane Doe', 'in C:\\Users\\Anne Van Der Doe\\x', 'in C:\\Users\\jane doe\\x'].map((text) => contract.stripLocal(text).text), ['ran in <local> and src/scripts/aep.mjs', 'home is <local> see https://github.com/o/r/pull/1', 'in <local>', 'in <local>', 'in <local>'], 'a bare home folder takes no path or link after it along, and no part of a name stays');
   const posix = contract.stripLocal('ran /c/Users/me/repo, file:///C:/x/y.md, ~me/notes.md and /workspaces/proj/a.js; see https://github.com/o/r/pull/1, src/scripts/aep.mjs and .aep/efforts/12-thing/spec.md');
   eq([posix.text, posix.taken.length], ['ran <local>, <local>, <local> and <local>; see https://github.com/o/r/pull/1, src/scripts/aep.mjs and .aep/efforts/12-thing/spec.md', 4], 'the writer also strips Git Bash, file:, ~user and any absolute POSIX path, and keeps URLs and repository paths', posix);
   const tagged = { ...values, review: 'kept <details><summary>x</summary> as text', links: 'a </details> b' };

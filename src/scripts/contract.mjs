@@ -1690,11 +1690,11 @@ export const CARRIED = [
 ];
 
 /**
- * The paragraphs and list items of a global instructions file that repeat what
+ * The paragraphs and list items of a global instructions file that may repeat what
  * AEP now carries, each with its line range and the heading it stands under.
- * `whole` is true where every sentence of it does, so it can go; otherwise the
- * rest of it is the human's, and only they can take the two apart. In a code
- * fence each line counts by itself. Nothing else is ever named.
+ * In a code fence each line counts by itself. A match is a hint and never a
+ * licence to cut: a line that names a command may be the human's own rule about
+ * it, so only they say what goes.
  */
 export function carriedLines(text) {
   const lines = String(text ?? '').split(/\r?\n/);
@@ -1708,7 +1708,7 @@ export function carriedLines(text) {
       fence = fence ? null : mark;
       open = null;
     } else if (fence) {
-      if (line.trim()) parts.push({ from: index, to: index, heading, fenced: true });
+      if (line.trim()) parts.push({ from: index, to: index, heading });
     } else if (/^#{1,6}\s/.test(line)) {
       heading = line.replace(/^#+\s+/, '').trim();
       open = null;
@@ -1723,11 +1723,9 @@ export function carriedLines(text) {
   });
   return parts.flatMap((part) => {
     const body = lines.slice(part.from, part.to + 1).join(' ').replace(/\s+/g, ' ').trim();
-    const sentences = part.fenced ? [body] : body.split(/(?<=[.!?])\s+(?=[^\sa-z])/);
-    const said = sentences.map((sentence) => CARRIED.filter((rule) => rule.pattern.test(sentence)).map((rule) => rule.now));
-    const now = [...new Set(said.flat())];
+    const now = CARRIED.filter((rule) => rule.pattern.test(body)).map((rule) => rule.now);
     if (!now.length) return [];
-    return [{ from: part.from, to: part.to, lines: part.from === part.to ? `${part.from + 1}` : `${part.from + 1}-${part.to + 1}`, heading: part.heading, whole: said.every((found) => found.length > 0), now }];
+    return [{ lines: part.from === part.to ? `${part.from + 1}` : `${part.from + 1}-${part.to + 1}`, heading: part.heading, now }];
   });
 }
 
@@ -2185,8 +2183,10 @@ export function aepFoldLast(body) {
  */
 const LOCAL_DATA = [
   /(^|[\s(`'"=])file:\/\/[^\s`'"),;]*/gi,
-  // A person's own folder may have a space in its name: `Users\Jane Doe\`.
-  /(^|[\s(`'"=:])(?:[A-Za-z]:|\/[a-z](?=\/))?[\\/](?:Users|home)[\\/][^\s\\/`'"),;]+(?: [^\s\\/`'"),;]+){1,2}[\\/][^\s`'"),;]*/gi,
+  // A person's own folder may have spaces in its name, `Users\Jane Doe\`: the words
+  // up to a backslash, or capitalised ones up to a slash or where the phrase ends.
+  // Other words after a bare home folder are the sentence's.
+  /(^|[\s(`'"=:])(?:[A-Za-z]:|\/[a-z](?=\/))?[\\/](?:[Uu]sers|home)[\\/][^\s\\/`'"),;]+(?:(?: [^\s\\/:`'"),;]+){1,3}(?=\\)|(?: [A-Z][^\s\\/:`'"),;]*){1,3}(?=[\\/`'"),;]|$))[^\s`'"),;]*/gm,
   /(^|[\s(`'"=:])[A-Za-z]:[\\/][^\s`'"),;]*/g,
   /(^|[\s(`'"=:])\\\\[^\s`'"),;]+/g,
   /(^|[\s(`'"=:])~[\w.-]*[\\/][^\s`'"),;]*/g,

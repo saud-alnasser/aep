@@ -861,12 +861,12 @@ function main() {
     }
   }
   // A global instructions file that kept AEP's cross-project rules before 5.4
-  // now repeats what AEP carries: each paragraph or item is named, and where only
-  // a part of one does, the rest is theirs. `aep upgrade` shows the change first.
+  // may now repeat what AEP carries: each paragraph or item is named, and what
+  // goes is the human's to say.
   if (update) {
     for (const global of carriedGlobals()) {
-      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; aep upgrade shows what can go before anything is written:\n`);
-      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (${part.heading})` : ''}${part.whole ? '' : ', beside words of your own'}: ${part.now.join('; ')}\n`);
+      process.stdout.write(`\n${global.file} (${global.runtime}) may repeat what AEP now carries. These lines are yours, and nothing removes them:\n`);
+      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (${part.heading})` : ''}: ${part.now.join('; ')}\n`);
     }
   }
   if (report.oldSettings) {

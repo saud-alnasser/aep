@@ -63,4 +63,4 @@ preferences into the settings file they reach, the model agents run on into the
 roster, tool and machine facts into `~/.aep/references/`, project decisions into
 the repository's rules, contexts or visions. Show the plan first; move nothing
 the human did not agree to; leave the originals for the human to delete. An
-upgrade names the parts of a global file AEP already carries.
+upgrade names the lines of a global file that may repeat AEP.

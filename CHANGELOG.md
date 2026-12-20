@@ -39,7 +39,9 @@ itself in every session.
   once and updates what you approve. What you decline is offered next time.
 - **Your `AGENTS.md`, `CLAUDE.md` and global instructions are offered too**, for
   Claude Code, Codex and opencode. Since those words are yours, you see each
-  change as a diff, old to new, and nothing is written until you accept it.
+  change as a diff, old to new, and nothing is written until you accept it. No
+  line of a global file is ever removed for you: those that may repeat AEP are
+  named, for you to judge.
 - **Threads have one kind of name**, `#42 · Invoice dates`: the number, and what
   the effort is about, from `title:` in its spec. It stays the same whatever step
   the work is at.

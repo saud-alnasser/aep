@@ -109,7 +109,9 @@ function standing(effort, said, now) {
     const when = limit ? `, ${limit > now ? 'resets' : 'reset'} ${clock(limit, now)}` : '';
     return { state: 'stopped', word: `${thread === 'failed' ? 'failed' : 'stopped'}${why ? `: ${why}` : ''}${when}` };
   }
-  if (asks && thread !== 'running') return { state: 'waiting', word: 'needs you', waits: 'you' };
+  // A limit or a check it waits for decides when to look again; what it asks is listed beside it.
+  const elsewhere = thread === 'waiting' && said.by !== 'human' && (said.by === 'limit' || said.why);
+  if (asks && thread !== 'running' && !elsewhere) return { state: 'waiting', word: 'needs you', waits: 'you' };
   if (thread === 'waiting') {
     const why = said.why || (said.by === 'limit' ? 'a usage limit' : said.by === 'human' ? 'your answer' : null);
     const when = limit ? `, resets ${clock(limit, now)}` : '';
@@ -172,7 +174,9 @@ function changesOf(before, after) {
     if (parts.length) lines.push({ state: now.state ?? 'todo', name, text: parts.join(', ') });
   }
   for (const name of Object.keys(before.efforts)) if (!after.efforts[name] && !after.merged.includes(name)) lines.push({ state: 'todo', name, text: 'is no longer open' });
-  const asked = after.decisions.filter((question) => !before.decisions.includes(question)).length;
+  // A record from before the questions were kept says nothing of them.
+  const put = Array.isArray(before.decisions) ? before.decisions : after.decisions;
+  const asked = after.decisions.filter((question) => !put.includes(question)).length;
   if (asked) lines.push({ state: 'waiting', name: null, text: `${plural(asked, 'new decision')} waiting on you` });
   return lines;
 }

@@ -20,7 +20,7 @@ one line `@AGENTS.md` where missing or only a pointer. It sweeps the worktrees
 finished efforts left and any drive letter into the project, sets
 `core.longpaths` on Windows, and prints what it did.
 
-Open efforts carry on as they are: spec, branch and worktree. Each worktree
+Open efforts carry on as they are. Each worktree
 keeps the old `.aep/` until the upgrade is merged into its branch, as `aep land`
 does.
 
@@ -30,19 +30,20 @@ does.
 node .aep/scripts/aep.mjs upgrade --from <aep>
 ```
 
-It changes nothing, and finds what earlier upgrades left too:
+It changes nothing, and finds what any earlier upgrade left:
 
 | Where | What it looks for |
 | --- | --- |
 | the repository | `AGENTS.md` and `CLAUDE.md`, settings in the old rules, no `gate:` or product page, the pull request template; each context, rule, reference and active vision that names a file, command or page that is gone; open efforts with no `title:` |
 | the forge | open pull requests and issues AEP wrote, with an older AEP section or in an older style; missing labels |
-| the human's machine | `~/.aep/profile.md`, the model roster, preferences about one project, global instructions files that repeat AEP, or do not lead to it |
+| the human's machine | `~/.aep/profile.md`, the model roster, preferences about one project, global instructions files with an old name, or that do not lead to AEP |
 
 Then add what a script cannot judge:
 
 - the changelog's upgrade notes for each release in between;
-- under "worth a look", each page whose code moved on: reread it against the
-  source, and list what is wrong in it;
+- under "worth a look", each page whose code moved on: reread it, and list what
+  is wrong. A global file's lines that may repeat AEP: propose a diff only
+  where they say nothing more;
 - heartbeat timers whose title or message is not what `aep catchup <name>
   --timer` prints, and threads without the name `aep status` gives;
 - the folders outside the checkout that `aep status` names, for `outside:`.
@@ -55,12 +56,12 @@ you recommend. Show a new product page or roster in full, and each change to
 words that are not AEP's own (an `AGENTS.md`, a page, a body, a global file) as
 a `diff` block, old to new; the list prints it for entrypoints and global files.
 They answer "all" or with
-numbers. Where they said not to ask, update the repository's files in the pull
-request, and leave the forge and their machine listed.
+numbers. Told not to ask, update the repository's files in the pull
+request, and leave the rest listed.
 
 ## 4. Update what they approved
 
-Each item says how. The order that works:
+Each item says how. In this order:
 
 1. **The repository's files**, in the upgrade's surface, in its one pull
    request. Settings with `aep settings --move --apply`; `AGENTS.md` with
