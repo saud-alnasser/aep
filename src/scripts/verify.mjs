@@ -3955,7 +3955,7 @@ section('effort', async () => {
   ok(/^product: human\s+#/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))) && /^# cap: \{ level: medium \}/m.test(read(path.join(SRC, 'templates', 'vision.template.md'))), 'the vision template carries product: and cap:');
   const reviewSkill = read(path.join(SRC, 'skills', 'review.md'));
   ok(/## 4\. A second round over the fixes/.test(reviewSkill), 'review keeps a second round over the fixes');
-  ok(/The budget is two rounds per build: `aep review` refuses a third/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome, constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /One before then joins the build/.test(reviewSkill), 'the review budget is two rounds, only a spec change after review started resets it, and one before then joins the build');
+  ok(/The budget is two rounds per build: `aep review` refuses a third/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome,\s+constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /One before then joins the build/.test(reviewSkill), 'the review budget is two rounds, only a spec change after review started resets it, and one before then joins the build');
 });
 
 section('practice', () => {
