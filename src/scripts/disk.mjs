@@ -721,6 +721,12 @@ export function longPathsEnabled() {
   return value ? parseInt(value[1], 16) !== 0 : null;
 }
 
+/** Whether the folder holding `rel` is reached through a link. */
+export function insideLink(repo, rel) {
+  const folder = path.dirname(rel);
+  return path.relative(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder)) !== '';
+}
+
 /** Where the link at `rel` leads, or null for anything else. Git checks a link out as its target's text where links are off. */
 export function linkTarget(repo, rel) {
   const file = path.join(repo, rel);

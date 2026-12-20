@@ -23,6 +23,7 @@
 // silence.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -34,11 +35,19 @@ const claudeSession = (text) => ({ hookSpecificOutput: { hookEventName: 'Session
 const claudeRefusal = (decision, reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason } });
 const claudeStop = (reason) => ({ decision: 'block', reason });
 
+/** Where `file` is inside `folder`, with forward slashes, or null when it is not. */
+function within(folder, file) {
+  const rel = path.relative(folder, file);
+  return rel && !path.isAbsolute(rel) && rel.split(path.sep)[0] !== '..' ? rel.split(path.sep).join('/') : null;
+}
+
 /**
  * One row per runtime: how it spells a skill's command, whether a hook can ask
  * the human, when the runtime answers in the human's place, and its answers.
  * `session` is null where a session cannot be told anything as it starts, and
- * `note`, a message for the human alone, where the runtime has none.
+ * `note`, a message for the human alone, where the runtime has none. `own` says
+ * whether a file is one the runtime keeps its own plan in, outside the project,
+ * which is not the human's to approve.
  */
 export const RUNTIMES = {
   codex: {
@@ -60,6 +69,7 @@ export const RUNTIMES = {
     tool: (decision, reason) => ({ decision: decision === 'ask' ? 'force_ask' : decision, reason }),
     stop: (reason) => ({ decision: 'continue', reason }),
     note: null,
+    own: (file, event) => Boolean(event.artifactDirectoryPath) && within(event.artifactDirectoryPath, file) !== null,
   },
   grok: {
     label: 'Grok Build',
@@ -73,6 +83,8 @@ export const RUNTIMES = {
     // event names only its plan mode where both are on, and an agent it started
     // may name the mode from before it was told, so only the others count.
     answersItself: (event) => !['default', 'auto'].includes(event.permission_mode ?? event.permissionMode) || Boolean(event.subagentType),
+    // Its sessions' plans: the one of plan mode, and those of a goal.
+    own: (file) => /(?:^|\/)(?:plan\.md|goal\/[^/]+\.md)$/.test(within(path.join(process.env.GROK_HOME || path.join(os.homedir(), '.grok'), 'sessions'), file) ?? ''),
   },
 };
 
@@ -189,13 +201,14 @@ export async function orient(runtime, event) {
 /** The guard's word on an event: `{ decision: 'ask' | 'deny', reason }`, or null where it has none. */
 export function judge(runtime, event) {
   let found = null;
+  const row = RUNTIMES[runtime];
   for (const { tool, input, cwd, cut } of callsIn(event)) {
+    if (tool === 'Write' && row.own?.(path.resolve(cwd, input.file_path), event)) continue;
     const result = cut ? { decision: 'ask', reason: CUT } : decide(tool, input, { cwd });
     if (result.decision === 'deny') return { decision: 'deny', reason: spelled(runtime, result.reason) };
     if (result.decision === 'ask') found ??= result;
   }
   if (!found) return null;
-  const row = RUNTIMES[runtime];
   if (row.answersItself?.(event)) {
     return { decision: 'deny', reason: `${row.label} may answer this for the human, so it is refused: the human runs it, or grants it in the effort's spec. ${spelled(runtime, found.reason)}` };
   }

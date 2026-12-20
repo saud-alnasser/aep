@@ -26,7 +26,7 @@ import {
   aepHome, carriedLines, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
-import { linkTarget } from './disk.mjs';
+import { insideLink, linkTarget } from './disk.mjs';
 import { movable, moveHome } from './settings.mjs';
 
 /** The folders under `.aep/` whose pages are the repository's own and still in use. */
@@ -448,7 +448,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   if (!imports(repo)) {
     const entry = fs.existsSync(path.join(repo, 'CLAUDE.md')) ? 'CLAUDE.md' : '.claude/CLAUDE.md';
     const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
-    add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
+    add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, insideLink(repo, entry) ? 'its folder is a link, which AEP does not write through: add the import there by hand, or a CLAUDE.md with the one line @AGENTS.md' : 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
   }
   const needless = needlessEntry(repo, at);
   if (needless) add('repository', `${needless} holds only the import of AGENTS.md, which Claude Code 2.1.277 and later reads by itself`, `git rm ${needless}, once everyone here runs that version or newer`);

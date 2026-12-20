@@ -1355,7 +1355,9 @@ hooks read, runs them, and turns their answer into one that runtime obeys:
   refuses, its reason saying that the human runs it or grants it. Grok Build
   shows a hook only the start of a call over 128 KB: a write is judged by the
   paths in it, and any other such call is asked. A refusal that names another
-  way stays under 256 characters, where Grok Build cuts it;
+  way says so in its first 256 characters, where Grok Build cuts it. The plan a
+  runtime keeps for itself outside the project, Grok Build's in its session's
+  folder and Antigravity's in its artifact folder, is written unasked;
 - a turn's end runs the same gate, and not where the turn was stopped or failed,
   the session is closing, or background work still runs.
 

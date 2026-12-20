@@ -664,6 +664,18 @@ section('plugins', async () => {
       ok(alone?.decision === 'deny' && /the human runs it, or grants it/.test(alone.reason.slice(0, 256)), `grok: ${what} is refused ${when}, saying who runs it before its cut`, alone);
     }
   }
+  // A runtime's own plan is its to write, in every mode, and nothing else beside it is.
+  const grokHome = path.join(os.homedir(), '.grok');
+  const brain = path.join(os.homedir(), '.gemini', 'antigravity', 'brain', 'c');
+  const agyOwn = (file) => fire('antigravity', 'PreToolUse', { ...agyCall('write_to_file', { TargetFile: file, CodeContent: 'x' }), artifactDirectoryPath: brain });
+  for (const more of [{}, { permissionMode: 'plan', permission_mode: 'plan' }, { subagentType: 'general-purpose' }]) {
+    for (const rel of ['sessions/p/1/plan.md', 'sessions/p/1/goal/plan-2.md']) eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(grokHome, ...rel.split('/')), content: 'x' }, more)).out, '', `grok: its own ${rel} is written without a word ${JSON.stringify(more)}`);
+  }
+  for (const rel of ['config.toml', 'plan.md', 'hooks/goal/x.md', 'sessions/p/1/plan_mode.json', 'sessions/../hooks/plan.md']) ok(fire('grok', 'PreToolUse', grokCall('write', { file_path: `${grokHome}/${rel}`, content: 'x' })).said?.decision === 'ask', `grok: its ${rel} is asked`);
+  eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(os.homedir(), 'elsewhere', 'plan.md'), content: 'x' })).said?.decision, 'ask', 'grok: a plan.md anywhere else is asked');
+  eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(os.homedir(), 'grok-home', 'sessions', 'p', '1', 'plan.md'), content: 'x' }), { ...ENV, GROK_HOME: path.join(os.homedir(), 'grok-home') }).out, '', 'grok: its home is where GROK_HOME says');
+  eq(agyOwn(path.join(brain, 'implementation_plan.md')).out, '', 'antigravity: its own plan is written without a word');
+  for (const file of [path.join(brain, '..', 'other', 'task.md'), outsideProject]) eq(agyOwn(file).said?.decision, 'force_ask', 'antigravity: and a file beside that folder is asked');
   // The guard reads a merge's own arguments, which Grok Build keeps one level down.
   const { callsIn } = await load(path.join(HOOKS, 'bridge.mjs'));
   eq(callsIn(grokCall('forge__merge_pull_request', { tool_name: 'forge__merge_pull_request', tool_input: { owner: 'me', pullNumber: 1 } })), [{ tool: 'forge__merge_pull_request', input: { owner: 'me', pullNumber: 1 }, cwd: repo }], 'grok: a connected tool is judged by its own arguments');
@@ -3588,6 +3600,7 @@ section('guard', async () => {
     for (const [actual, expected, label] of denyCases) eq(actual.decision, expected, `guard in a vision's effort: ${label}`);
     const refused = unattended('Bash', { command: 'git push --force' }).reason ?? '';
     ok(/force-pushes/.test(refused) && /# Needs you/.test(refused) && /report it to the vision/.test(refused), 'a refusal keeps the reason and says to record it under # Needs you and report to the vision', refused);
+    for (const command of ['git push --force', 'gh pr merge 12 --auto | tail -3']) ok(/# Needs you, report it to the vision/.test((unattended('Bash', { command }).reason ?? '').slice(0, 256)), `and what to do comes before a runtime's cut: ${command}`);
     eq(hookOutput(unattended('Bash', { command: 'git push --force' }))?.hookSpecificOutput?.permissionDecision, 'deny', 'hookOutput carries a deny');
     const elsewhere = (command) => decide('Bash', { command }, ctx('feature-x', { ...forgeOn('feature-x'), visionOf: inVision })).decision;
     eq([elsewhere('git push --force'), elsewhere('cd ../vision-wt && git push --force'), elsewhere('cd ../vision-wt && git push --force && echo x'), elsewhere('cd ../plain && git push --force')],
@@ -5597,6 +5610,15 @@ section('leftovers', async () => {
       fs.rmSync(path.join(repo, ...rel.split('/')));
     }
     eq(spare(), ['CLAUDE.md'], 'and it is offered again once that is gone');
+    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    const sharedClaude = tempDir('leftovers-shared');
+    write(sharedClaude, 'CLAUDE.md', 'Shared rules.\n');
+    const own = path.join(repo, '.claude');
+    if (fs.existsSync(own)) fs.renameSync(own, `${own}-aside`);
+    fs.symlinkSync(sharedClaude, own, 'junction');
+    ok(/by hand/.test(left.survey(aepDir).items.find((item) => /does not import AGENTS\.md/.test(item.what))?.how ?? ''), 'a file in a linked .claude is one to change by hand, as the installer says');
+    fs.unlinkSync(own);
+    if (fs.existsSync(`${own}-aside`)) fs.renameSync(`${own}-aside`, own);
 
     // Links: told apart from a file, and one file behind two names is one change.
     write(repo, 'CLAUDE.md', 'AGENTS.md');

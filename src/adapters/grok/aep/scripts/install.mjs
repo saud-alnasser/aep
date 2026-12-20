@@ -29,7 +29,7 @@ import {
 import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
 import { movable } from './settings.mjs';
-import { LONG_PATHS_COMMAND, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
+import { LONG_PATHS_COMMAND, insideLink, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -660,12 +660,6 @@ function entryAt(repo, rel) {
   } catch {
     return false; // its folder is a file
   }
-}
-
-/** Whether the folder holding `rel` is reached through a link. */
-function insideLink(repo, rel) {
-  const folder = path.dirname(rel);
-  return !samePath(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder));
 }
 
 function ensureDir(target, dryRun) {
