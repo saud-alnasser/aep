@@ -1,4 +1,8 @@
 # The last matching pattern wins. An owner needs write access to the repository.
 # Requiring a code owner's review is a ruleset setting, not this file's.
 * @{{owner}}
+# What judges a change, so a weaker check never lands unseen. Add the script
+# your gate: runs, and the acceptance tests.
 /.github/ @{{owner}}
+/.claude/ @{{owner}}
+/.aep/rules/ @{{owner}}

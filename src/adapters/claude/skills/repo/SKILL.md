@@ -1,9 +1,10 @@
 ---
 name: repo
-description: "The repository's own files. Use when a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository."
+description: "The repository's own files. Use when a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape."
 metadata:
   aep: adapter
   canonical: .aep/skills/repo.md
+disable-model-invocation: true
 ---
 
 If `.aep/skills/repo.md` does not exist, or `.aep/protocol.md` declares a `version:` below 5, this repository does not run this release of AEP.

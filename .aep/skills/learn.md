@@ -53,9 +53,11 @@ Write only what you verified. A reference that guesses is worse than none.
 
 ## A context
 
-Copy `[[templates/context.template]]`. A context says what an area is, its
-vocabulary, where to start reading, and what it depends on. Facts and pointers,
-never instructions; an instruction belongs in a rule.
+Copy `[[templates/context.template]]`. Before a line goes in, ask whether the
+next agent would find it by reading the code, and whether it would think to
+look. What it would find, leave out: a list of folders goes stale and tells it
+nothing. Facts and pointers, never instructions; an instruction belongs in a
+rule, with why.
 
 ## The profile
 

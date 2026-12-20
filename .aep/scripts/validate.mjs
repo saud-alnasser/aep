@@ -2,7 +2,7 @@
 //
 // Two grades. A failure is a defect in the tree a script can see: a missing
 // `use-when`, a link to nothing, a stale index. A warning is something to look
-// at that is not wrong on its face: a link into a path 5.0 retired, a reference
+// at that is not wrong on its face: a link into a path AEP retired, a reference
 // with no version to check, per-clone state left by 4.x. A 4.x effort (tickets,
 // a plan, a log, `lane:`, `# Acceptance Criteria`) is valid history and is not
 // read for defects: it records what was reviewed, and an upgrade never edits it.
@@ -16,8 +16,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
+  isMain,
   FORBIDDEN_DIRS,
   VISION_STATUSES,
   PER_CLONE_DIRS,
@@ -45,6 +45,7 @@ import {
   isNonEmptyString,
   isProtocolPath,
   isRepositoryNote,
+  isRetiredFile,
   readArtifact,
   resolveAepRoot,
   retiredSuccessor,
@@ -66,8 +67,8 @@ function linkResolves(root, target) {
 function retiredLink(target) {
   const next = retiredSuccessor(target);
   return next === null
-    ? `[[${target}]] points into a path 5.0 retired with no successor. Drop the link`
-    : `[[${target}]] points into a path 5.0 retired. Point it at [[${next}]]`;
+    ? `[[${target}]] points into a path AEP retired with no successor. Drop the link`
+    : `[[${target}]] points into a path AEP retired. Point it at [[${next}]]`;
 }
 
 /** The skill a 4.x note sat beside, where that skill is retired: `skills/implement/x.md` -> its successor. */
@@ -98,13 +99,13 @@ function checkArtifact(root, file, out) {
   out.checked += 1;
 
   // A protocol directory holds what the protocol ships, a note beside a shipped
-  // skill, and nothing else. A 4.x file the upgrade has not removed yet is
+  // skill, and nothing else. An older file the upgrade has not removed yet is
   // named as that, because the remedy differs from a stray's.
-  if (PROTOCOL_DIRS.includes(top) && !isProtocolPath(rel) && !isRepositoryNote(rel)) {
-    if (Object.hasOwn(RETIRED, rel)) {
-      out.warn(rel, `was shipped by 4.x and retired at 5.0${RETIRED[rel] ? `; ${RETIRED[rel]} replaced it` : ''}. Run the AEP update, which removes it`);
+  if (PROTOCOL_DIRS.includes(top) && !isProtocolPath(rel) && (!isRepositoryNote(rel) || isRetiredFile(root, rel))) {
+    if (isRetiredFile(root, rel)) {
+      out.warn(rel, `was shipped by an earlier release and has been retired${RETIRED[rel] ? `; ${RETIRED[rel]} replaced it` : ''}. Run the AEP update, which removes it`);
     } else if (noteBesideRetired(rel)) {
-      out.warn(rel, `is a note beside a skill 5.0 retired, so nothing reaches it. Move it beside ${noteBesideRetired(rel)}, or into rules/`);
+      out.warn(rel, `is a note beside a skill AEP retired, so nothing reaches it. Move it beside ${noteBesideRetired(rel)}, or into rules/`);
     } else if (rel.endsWith('.md')) {
       out.fail(rel, `${top}/ holds only what the protocol ships, and this release ships no such file. ` +
         'Repository-owned governance belongs under rules/, orientation under contexts/, and tool notes under references/');
@@ -416,4 +417,4 @@ function main() {
   process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

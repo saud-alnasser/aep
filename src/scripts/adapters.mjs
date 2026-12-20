@@ -141,7 +141,7 @@ function describe(artifact, { isAgent }) {
   if (isAgent) {
     // An agent opens with a paragraph saying what it is; its first sentence is
     // the line a runtime lists.
-    const lead = /^#\s+.+\r?\n\r?\n([\s\S]*?)(?:\r?\n\r?\n|$)/m.exec(artifact.body);
+    const lead = /^#\s+.+\r?\n\r?\n([\s\S]*?)(?:\r?\n\r?\n|(?![\s\S]))/m.exec(artifact.body);
     if (lead) what = (/^[\s\S]*?[.!?](?=\s|$)/.exec(lead[1].trim())?.[0] ?? lead[1]).trim();
   } else {
     const heading = /^#\s+(.+)$/m.exec(artifact.body);
@@ -209,11 +209,16 @@ export const TARGETS = {
     // fixed level, so a dispatch that forgets the parameter still lands there;
     // a builder runs at its effort's level, which it inherits from the session
     // that spawned it, so it carries none.
+    //
+    // What a role may never do is taken away rather than asked for: a tool the
+    // reviewer does not have cannot be used in a hurry. A skill the human
+    // starts is out of the model's listing, which costs every session context.
     frontmatter: (kind, wrapped, description, canonical) => (kind === 'skill'
-      ? skillFrontmatter(wrapped, description, canonical)
+      ? [...skillFrontmatter(wrapped, description, canonical), ...(HUMAN_STARTED.includes(wrapped) ? ['disable-model-invocation: true'] : [])]
       : [
         `name: ${wrapped}`,
         `description: ${description}`,
+        ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${CLAUDE_WRITING_TOOLS.join(', ')}`] : []),
         ...(AGENT_EFFORT[wrapped] ? [`effort: ${AGENT_EFFORT[wrapped]}`] : []),
       ]),
     fallback: (kind, name, shape, canonical) => {
@@ -306,6 +311,17 @@ export const TARGETS = {
  * agent's definition carries it; one that does not, carries nothing.
  */
 export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
+
+/** The roles that read and never write or delegate, and the Claude Code tools that therefore go. */
+export const READ_ONLY_AGENTS = ['reviewer', 'scout'];
+const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
+
+/**
+ * Skills that set a repository or its forge up, once, because the human asked.
+ * `install` and `manage` do too, and stay: the session hook offers them, and a
+ * plain "yes" has to be enough.
+ */
+export const HUMAN_STARTED = ['ci', 'labels', 'repo'];
 
 /** The body every skill wrapper shares: the pointer, and nothing of the skill. */
 function pointer(canonical) {
@@ -408,10 +424,27 @@ export function renderAdapter(distributionRoot, target, shape) {
  * working directory and a per-user temp directory on macOS, Linux, and WSL2,
  * and is skipped where the platform has none (native Windows), which is why
  * `failIfUnavailable` is never set here: it would stop the runtime starting.
+ *
+ * The git rules name commands that throw away work nobody committed, which no
+ * later step brings back. A deny rule holds in every permission mode and is
+ * judged by the command's text alone, so a harmless form of the same command
+ * goes with it: `git reset <file>` unstages, and `git status` lists what a clean
+ * would take. That is the human's trade to make, so only `--guardrails` adds
+ * them, never an install. A merge is not here, because the guard lets a granted
+ * one through.
  */
+const LOSES_WORK = [
+  'git reset --hard', 'git reset --hard *', 'git clean *', 'git stash drop', 'git stash drop *', 'git stash clear',
+  'git checkout .', 'git checkout -- *', 'git checkout * -- *', 'git checkout -f *', 'git checkout --force *', 'git restore *',
+  'git -C * reset --hard', 'git -C * reset --hard *',
+];
+
+const GIT_RULES = ['Bash', 'PowerShell'].flatMap((tool) => LOSES_WORK.map((command) => `${tool}(${command})`));
+
 export const CLAUDE_GUARDRAILS = {
   sandbox: { enabled: true },
   deny: [
+    ...GIT_RULES,
     'Edit(~/.bashrc)',
     'Edit(~/.bash_profile)',
     'Edit(~/.zshrc)',
@@ -434,9 +467,10 @@ export const CLAUDE_GUARDRAILS = {
  *
  * Existing keys win: a sandbox setting the repository chose is kept, and deny
  * rules are only added. A file that is not JSON is left alone and reported.
- * Returns what happened, for the installer's report.
+ * `git: false`, the installer's, leaves out the git rules, which the human adds
+ * by asking for them. Returns what happened, for the installer's report.
  */
-export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
+export function mergeGuardrails(targetDir, { dryRun = false, git = true } = {}) {
   const file = path.join(targetDir, 'settings.json');
   const existed = fs.existsSync(file);
   let settings = {};
@@ -452,9 +486,10 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
   }
   const permissions = settings.permissions && typeof settings.permissions === 'object' ? settings.permissions : {};
   const deny = Array.isArray(permissions.deny) ? permissions.deny : [];
-  const added = CLAUDE_GUARDRAILS.deny.filter((rule) => !deny.includes(rule));
+  const missing = CLAUDE_GUARDRAILS.deny.filter((rule) => !deny.includes(rule));
+  const added = missing.filter((rule) => git || !GIT_RULES.includes(rule));
   const sandboxSet = settings.sandbox && typeof settings.sandbox === 'object' && 'enabled' in settings.sandbox;
-  if (added.length === 0 && sandboxSet) return { file, outcome: 'present', added };
+  if (added.length === 0 && sandboxSet) return { file, outcome: 'present', added, sandbox: false };
 
   const next = {
     ...settings,
@@ -465,7 +500,7 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
     fs.mkdirSync(targetDir, { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
   }
-  return { file, outcome: existed ? 'merged' : 'written', added };
+  return { file, outcome: existed ? 'merged' : 'written', added, sandbox: !sandboxSet };
 }
 
 /** Writes the adapter under `targetDir`, returning the paths written. */
@@ -520,11 +555,30 @@ export function distributionRoot() {
 
 // Regenerating the distribution's own committed adapters.
 //   node src/scripts/adapters.mjs [--target <name>] [--shape <shape>] [--to <dir>]
+// Merging the Claude Code guardrails alone into a repository whose skills come
+// from the plugin:
+//   node src/scripts/adapters.mjs --guardrails <repository> [--dry-run]
 if (process.argv[1] && path.basename(process.argv[1]) === 'adapters.mjs') {
   const args = process.argv.slice(2);
   const value = (flag, fallback) =>
     args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback;
   const root = distributionRoot();
+
+  if (args.includes('--guardrails')) {
+    const repository = value('--guardrails', null);
+    if (!repository || repository.startsWith('--') || !fs.existsSync(repository)) {
+      process.stderr.write('--guardrails needs the path of a repository\n');
+      process.exit(2);
+    }
+    const dryRun = args.includes('--dry-run');
+    const result = mergeGuardrails(path.join(path.resolve(repository), TARGETS.claude.dir), { dryRun });
+    if (result.outcome === 'unparsed') {
+      process.stderr.write(`${result.file} is not a JSON object, so nothing was merged into it\n`);
+      process.exit(1);
+    }
+    process.stdout.write(`${dryRun ? 'would add' : 'added'} ${result.added.length} deny rules to ${result.file}${result.sandbox ? ', and turn the sandbox on where the platform has one' : ''}\n${result.added.map((rule) => `  ${rule}\n`).join('')}`);
+    process.exit(0);
+  }
 
   const only = value('--target', null);
   if (only && !(only in TARGETS)) {

@@ -1,5 +1,5 @@
 ---
-use-when: "drafting an effort's spec, from a request, an issue or a vision's map, before its outcome and checks are written"
+use-when: "drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design"
 ---
 
 # Sharpen: a deeper task, not a bigger one
@@ -34,14 +34,24 @@ section.
 ## Settle choices by experiment
 
 Where a choice in the task can be settled by trying it, the spec says to try
-it: build the smallest version of each option, observe, and choose from what
-you saw (`[[skills/effort/prototype]]`). Record the choice and what decided it
-under `# Decisions`.
+it: build the smallest version of each option outside the product's code
+paths, measure or look, and choose from what you saw. Keep the answer, with
+what decided it, under `# Decisions`, and delete the prototype.
 
 A choice no experiment can settle (taste, product direction, what users
 should get) is not yours. Put it under `# Needs you` with your recommendation,
 or, under a vision that granted its product calls, send it to the vision
 thread.
+
+## The design arena
+
+A novel UI or architecture, one the repository has no pattern for, at high
+effort or above: do not settle on the first design. Build two or three
+prototypes that take different directions, not variations of one, each the least
+that shows its idea. Compare them side by side, with screenshots or numbers and
+what each costs, and pick one. Where the pick is the human's, put the
+comparison under `# Needs you`. Adapted from pstack's
+`exhaust-the-design-space`.
 
 ## Deeper, not bigger
 

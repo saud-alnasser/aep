@@ -1,11 +1,13 @@
 ---
-use-when: "this session is ending or has run long, and the next session or another runtime must pick the work up"
+use-when: "the work must move to another session, another runtime or another person, or the human asks for a handoff"
 ---
 
 # /aep:handoff: carry the work into a fresh session
 
-A long session keeps answering after it stops reasoning well. A handoff is the
-deliberate exit: the next session starts fresh with exactly what it needs.
+A handoff is for work that changes hands. A long session needs none: the
+runtime compacts it, and the spec's ticks and the branch's commits hold the
+state, so `aep open <effort>` is enough for a fresh session to carry on. Write
+one when what you know is in neither.
 
 1. **Put durable knowledge in its home first** (`[[skills/learn]]`): a changed
    requirement into the spec, a tool fact into a reference, an area's shape into

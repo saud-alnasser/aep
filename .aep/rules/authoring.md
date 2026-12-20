@@ -10,7 +10,8 @@ use-when: "changing anything under src/, the files AEP ships"
 
 `node src/scripts/verify.mjs` is the only thing that catches a broken build
 here. A change that adds a checkable claim without an assertion is untested by
-construction. The full run takes over two minutes, so give it a long timeout.
+construction. The full run takes about ten minutes on Windows, so run it in the background,
+and one section (`--section <name>`) while you work.
 
 ## Confirm a new guard would fire
 
@@ -24,6 +25,13 @@ A file under `src/` is read in whatever repository AEP is installed in, so it
 names only what exists there. `specs.md`, a section number, or this repository's
 own files do not resolve elsewhere. Where a citation carried a reason, state the
 reason instead.
+
+## Write what a current model would not do unasked
+
+Before adding a line to a skill, ask what goes wrong without it, and whether a
+script, a hook or a tool limit could hold it instead. General craft, emphasis
+and steps the model takes anyway cost every repository tokens and change
+nothing.
 
 ## Budgets are real costs
 

@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { walk } from './contract.mjs';
+import { isMain, walk } from './contract.mjs';
 import {
   PAYLOAD_FILES,
   PAYLOAD_DIRS,
@@ -96,6 +96,6 @@ function main() {
   process.stdout.write(`wrote ${shippedPaths().length} paths into scripts/contract.mjs\n`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (isMain(import.meta.url)) {
   main();
 }

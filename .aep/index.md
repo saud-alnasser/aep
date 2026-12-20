@@ -8,21 +8,16 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
-  - [[skills/effort/conflicts]]: a rebase, merge, or cherry-pick on an effort branch stops on conflicts
-  - [[skills/effort/debugging]]: a bug's cause is not obvious, a failure is intermittent, or something got slower and nobody knows why
-  - [[skills/effort/domain]]: the words the problem is described in are doing damage: one word meaning several things, several words for one thing, or a term nobody can define
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
-  - [[skills/effort/prototype]]: a technical or design question will not settle by reading or argument and needs something built to answer it, or a novel UI or architecture needs its alternatives compared
   - [[skills/effort/runtimes]]: setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in
-  - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, before its outcome and checks are written
+  - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
-  - [[skills/effort/tdd]]: building a behaviour test-first because the rules ask for it or the logic is subtle, or pinning a bug with a failing test before fixing it
   - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
-  - [[skills/effort/verify]]: verifying an effort's checks: driving the real app for evidence, measuring something, or a check that keeps failing after fixes
-- [[skills/handoff]]: this session is ending or has run long, and the next session or another runtime must pick the work up
+  - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
+- [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
@@ -32,9 +27,10 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/learn/roster]]: writing or reading the human's model roster in their profile, or reading why aep route picked a model
   - [[skills/learn/routing]]: reading why aep route picked a model, or what runs when a model cannot
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
+  - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a profile, and the human wants to know what can go and what a tool should enforce instead
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
-- [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository
+- [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
@@ -51,7 +47,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[agents/builder]]: a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel
 - [[agents/reviewer]]: a finished change needs judging by someone who did not write it, against what was asked
-- [[agents/scout]]: a wide read-only question would flood the owner's context: searching a large codebase, reading many documents, or comparing libraries
+- [[agents/scout]]: a wide read-only question can be answered beside the work: searching a large codebase, reading many documents, or comparing libraries
 
 ## Templates
 
@@ -84,4 +80,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- 10 implemented, under efforts/
+- 11 implemented, under efforts/

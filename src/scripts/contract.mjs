@@ -8,9 +8,11 @@
 // Anything outside the subset is reported as a parse error, not guessed at.
 
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Frontmatter AEP 3 no longer carries.
@@ -63,23 +65,19 @@ export const PROTOCOL_FILES = [
   'scripts/check.mjs',
   'scripts/contract.mjs',
   'scripts/disk.mjs',
+  'scripts/gate.mjs',
   'scripts/index.mjs',
   'scripts/reconcile.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
   'skills/ci.md',
   'skills/effort.md',
-  'skills/effort/conflicts.md',
-  'skills/effort/debugging.md',
-  'skills/effort/domain.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
-  'skills/effort/prototype.md',
   'skills/effort/runtimes.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
-  'skills/effort/tdd.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
   'skills/effort/verify.md',
@@ -93,6 +91,7 @@ export const PROTOCOL_FILES = [
   'skills/learn/roster.md',
   'skills/learn/routing.md',
   'skills/manage.md',
+  'skills/manage/audit.md',
   'skills/manage/upgrade-4.md',
   'skills/reframe.md',
   'skills/repo.md',
@@ -159,13 +158,13 @@ export function topDirOf(relative) {
 export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
-  effort: ['helpers', 'ui', 'tdd', 'debugging', 'prototype', 'domain', 'tracker', 'conflicts', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
+  effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
   review: ['survey'],
   learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
-  manage: ['upgrade-4'],
+  manage: ['upgrade-4', 'audit'],
   labels: [],
   ci: [],
   repo: [],
@@ -179,12 +178,12 @@ export const AGENTS = ['reviewer', 'scout', 'builder'];
 export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive'];
 
 /**
- * 4.x protocol paths and what replaced each, as `.aep/`-relative file paths.
+ * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
  *
  * Three readers: the installer removes every one of these on an upgrade, the
  * validator turns a link into one into a warning naming the successor rather
  * than an error, and the upgrade report lists such links in files the
- * repository owns. A null successor is a concept 5.0 dropped outright.
+ * repository owns. A null successor is a concept AEP dropped outright.
  *
  * Older retirements are here too (`policies/authority`, `skills/commit`), so a
  * tree that skipped releases still loses them.
@@ -198,20 +197,25 @@ export const RETIRED = {
   'policies/reporting.md': 'skills/write.md',
   'policies/tracker.md': 'skills/effort/tracker.md',
   'skills/commit.md': 'skills/effort.md',
-  'skills/commit/conflicts.md': 'skills/effort/conflicts.md',
-  'skills/domain.md': 'skills/effort/domain.md',
+  'skills/commit/conflicts.md': 'skills/effort/landing.md',
+  'skills/domain.md': 'skills/effort/sharpen.md',
+  'skills/effort/conflicts.md': 'skills/effort/landing.md',
+  'skills/effort/debugging.md': 'skills/effort/verify.md',
+  'skills/effort/domain.md': 'skills/effort/sharpen.md',
+  'skills/effort/prototype.md': 'skills/effort/sharpen.md',
+  'skills/effort/tdd.md': 'skills/effort/verify.md',
   'skills/help.md': 'skills/manage.md',
   'skills/implement.md': 'skills/effort.md',
-  'skills/implement/conflicts.md': 'skills/effort/conflicts.md',
-  'skills/implement/diagnosing.md': 'skills/effort/debugging.md',
+  'skills/implement/conflicts.md': 'skills/effort/landing.md',
+  'skills/implement/diagnosing.md': 'skills/effort/verify.md',
   'skills/implement/dispatch.md': 'skills/effort/helpers.md',
   'skills/plain.md': 'skills/write.md',
   'skills/plan.md': 'skills/effort.md',
   'skills/plan/depth.md': 'skills/effort.md',
   'skills/plan/design-it-twice.md': 'skills/effort.md',
   'skills/prose.md': 'skills/write.md',
-  'skills/prototype.md': 'skills/effort/prototype.md',
-  'skills/prototype/logic.md': 'skills/effort/prototype.md',
+  'skills/prototype.md': 'skills/effort/sharpen.md',
+  'skills/prototype/logic.md': 'skills/effort/sharpen.md',
   'skills/prototype/ui.md': 'skills/effort/ui.md',
   'skills/prune.md': 'skills/manage.md',
   'skills/refine.md': 'skills/vision.md',
@@ -224,9 +228,9 @@ export const RETIRED = {
   'skills/survey/report.md': 'skills/review/survey.md',
   'skills/tasks.md': 'skills/effort.md',
   'skills/tasks/labels.md': 'skills/effort/tracker.md',
-  'skills/tdd.md': 'skills/effort/tdd.md',
-  'skills/tdd/mocking.md': 'skills/effort/tdd.md',
-  'skills/tdd/tests.md': 'skills/effort/tdd.md',
+  'skills/tdd.md': 'skills/effort/verify.md',
+  'skills/tdd/mocking.md': 'skills/effort/verify.md',
+  'skills/tdd/tests.md': 'skills/effort/verify.md',
   'skills/update.md': 'skills/manage.md',
   'skills/update/conversion.md': 'skills/manage.md',
   'skills/update/from-2.md': 'skills/manage.md',
@@ -239,7 +243,7 @@ export const RETIRED = {
   'templates/mode.template.md': null,
   'templates/plan.template.md': 'templates/spec.template.md',
   'templates/protocol.template.md': 'protocol.md',
-  'templates/prototype.template.md': 'skills/effort/prototype.md',
+  'templates/prototype.template.md': 'skills/effort/sharpen.md',
   'templates/research.template.md': 'templates/reference.template.md',
   'templates/review.template.md': 'skills/review.md',
   'templates/skill.template.md': null,
@@ -248,6 +252,54 @@ export const RETIRED = {
   'scripts/position.mjs': 'scripts/aep.mjs',
   'scripts/scope.mjs': 'scripts/aep.mjs',
 };
+
+/**
+ * Every content AEP shipped at a retired page whose skill still ships, as
+ * sha256 over its text with LF endings. Such a path is one a repository may
+ * write its own note at, so the path alone does not say whose the file is.
+ */
+const RETIRED_PAGE_HASHES = new Set([
+  '4923df4b21c781a01bb913e4d0b6175b2d5505e91d370a9212d78f3e8231c7d9', // effort/conflicts
+  'd3580ce110eb02fe4a28843f8d27ec0ea78496356994dea73da9eaeeda0ddd60', // effort/debugging
+  'e1af6f6175154653f6ffa1c8dd1eaae9e990f418373d64f880216d900e5974c1',
+  'ec0589bf7621d39050d24f37b3f2ddd1fdd4857a0b723c8e78a75c04ab98faa4', // effort/domain
+  '029c6ae737ede711094b4d558137834f9e2f5157a9095d8f16f5528b4334cd50', // effort/prototype
+  'ef432da779fcf68a3abf2eeb1d9cc86e8a6f02ea98e8dc34623e596d917594a0',
+  '125a15f0e0e71464e440e16eec58a574b159ec1890547803a87138302e0ca9ff', // effort/tdd
+  'd8a4553dd2144bf4c1629f40cc8dc39bc0c9b5e7df92ff7b01a71dc151d916c6',
+  'e135092200aedef511d519391c74fedd2ead15f89f287e6a2eb10806d2ea51e9', // review/findings
+  '13e1dbbbed298e47bec71bb5ee9673ffa3c77d29a76195e4687c130aa0ee6594', // review/smells
+  '1f59e2f964df5254a934a85ec1e14a1c235de14fbc54122e14b27db06bff66d4',
+  '65603e1619cbebc4fadee7ac0015d86c01f003c818317f050798381bb06b2364',
+  'a1c3625332ec3b4f92fa4449df8be77db872351113573ceef41851aabb0c1972',
+  'b9db8ba4011d2d2ed117999c355c8f98d0c9c6d652af8cb147d40b4e10893c6a',
+]);
+
+/**
+ * True where the file at `relative` under `root` is one an earlier release put
+ * there and AEP retired. Beside a skill that still ships, only the content
+ * tells it from a note the repository wrote under the same name.
+ */
+export function isRetiredFile(root, relative) {
+  if (!Object.hasOwn(RETIRED, relative) || isProtocolPath(relative)) return false;
+  if (!isRepositoryNote(relative)) return true;
+  const file = path.join(root, ...relative.split('/'));
+  if (!fs.existsSync(file)) return false;
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  return RETIRED_PAGE_HASHES.has(crypto.createHash('sha256').update(text).digest('hex'));
+}
+
+/** True where the module at `url` is the script node was started on, through a symlink or junction too. */
+export function isMain(url) {
+  if (!process.argv[1]) return false;
+  const self = fileURLToPath(url);
+  try {
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(self);
+  } catch {
+    // Some virtual drives cannot answer, and node -e has no script to find.
+    return path.resolve(process.argv[1]) === self;
+  }
+}
 
 /**
  * What a `[[link]]` target into a retired path should point at now, as a link

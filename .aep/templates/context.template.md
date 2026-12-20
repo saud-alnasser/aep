@@ -5,8 +5,9 @@ use-when: "adding orientation for an area of this repository"
 # Template: context
 
 Copy to `.aep/contexts/<area>.md`, or `.aep/contexts/<project>/<area>.md` in a
-monorepo. A context answers what is true about an area and where to look.
-Facts and pointers, never instructions; an instruction is a rule.
+monorepo. A context holds what the code does not show: a word with a special
+meaning, a trap, why something odd is right. Delete a section with nothing to
+say. Facts and pointers, never instructions; an instruction is a rule.
 
 ```markdown
 ---
@@ -23,9 +24,8 @@ One paragraph.
 ## Vocabulary
 Terms specific to this area, especially any that mean something different here.
 
-## Where to look
-| To understand | Start at |
-| --- | --- |
+## What the code does not say
+Traps, history that still binds, where a surprising thing lives.
 
 ## Depends on, and depended on by
 ```

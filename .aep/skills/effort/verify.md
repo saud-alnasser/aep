@@ -1,11 +1,23 @@
 ---
-use-when: "verifying an effort's checks: driving the real app for evidence, measuring something, or a check that keeps failing after fixes"
+use-when: "verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes"
 ---
 
 # Verifying: the real app, and numbers you can explain
 
 A check is ticked by what the running system did, never by what the code
 suggests it would do.
+
+## The test before the code
+
+Where a check can be a test, write it before the code, run it, see it fail for
+the reason you expect, and commit it on its own: a test written afterwards
+tends to agree with the code. From then on it is the yardstick. Change it only
+where the requirement was read wrong, in a commit that says so. A bug starts
+the same way, with a test that shows the reported failure.
+
+Judge each test by two edits: break the behaviour, and it must fail; change
+only the internals, and it must still pass (pstack's
+`principle-test-behavior-not-implementation`).
 
 ## Through the real app
 
@@ -36,7 +48,8 @@ never paper over it in the page. Then commit, and set `verified:` to the value
 
 Run each costly step once, where it tells most: targeted tests between fixes,
 the full suite once on the final head, one rebless or export just before
-landing. Tick from what that run showed; never paste output blocks into the
+landing. A pass of the gate is remembered for the same files: write the spec's last
+words first, and closing and landing cost no second run. Tick from what that run showed; never paste output blocks into the
 spec. A check only the human can run (a live server, a device, a licence) goes
 to `# Needs you` as a step for them, not a blocker for you.
 
@@ -48,12 +61,18 @@ and rule out that it measured something else: a warm cache, a debug build, the
 setup instead of the work, one lucky run. Repeat it, and give the spread. Say
 both in the check's evidence.
 
+## When a fix does not hold
+
+Fix the fault, not the place it surfaced. Ask whether the state that set it off
+is valid: a guard, retry, swallowed error or clamped value is a fix only for a
+legitimate state, and elsewhere it hides what created that state (pstack's
+`principle-fix-root-causes`). Fix every place with the same fault.
+
 ## Attack the premise
 
 When two fixes have failed the same check, stop fixing. Write down the premise
 both fixes shared ("the cache is invalidated on save"), and test that premise
-directly, on its own, before a third fix. Most third fixes fail for the same
-reason the first two did.
+directly, on its own, before a third fix.
 
 Adapted from pstack by Lauren Tan (MIT licence): `create-verification-skill`,
 `maintain-verification-skill`, and the principles explain-the-number and

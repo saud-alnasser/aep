@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Carry the work into a fresh session. Use when this session is ending or has run long, and the next session or another runtime must pick the work up.
+description: Carry the work into a fresh session. Use when the work must move to another session, another runtime or another person, or the human asks for a handoff.
 metadata:
   aep: adapter
   canonical: .aep/skills/handoff.md

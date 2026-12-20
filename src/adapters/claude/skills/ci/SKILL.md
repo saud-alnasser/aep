@@ -4,6 +4,7 @@ description: "The repository's checks, automation and settings. Use when a GitHu
 metadata:
   aep: adapter
   canonical: .aep/skills/ci.md
+disable-model-invocation: true
 ---
 
 If `.aep/skills/ci.md` does not exist, or `.aep/protocol.md` declares a `version:` below 5, this repository does not run this release of AEP.

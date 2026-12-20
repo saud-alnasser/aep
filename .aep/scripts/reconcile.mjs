@@ -33,8 +33,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseFold, readArtifact, resolveAepRoot, STATUS_LADDER } from './contract.mjs';
+import { isMain, parseFold, readArtifact, resolveAepRoot, STATUS_LADDER } from './contract.mjs';
 
 /**
  * The `status:` value carried by a label, whatever decorates it.
@@ -351,4 +350,4 @@ function main() {
   process.exit(findings.some((finding) => finding.verdict === 'drift') ? 1 : 0);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();

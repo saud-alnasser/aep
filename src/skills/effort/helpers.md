@@ -4,17 +4,18 @@ use-when: "deciding whether part of an effort should go to a sub-agent or a scri
 
 # Helpers: when another agent pays
 
-A helper starts cold. It re-reads what you already know, it cannot see your
-reasoning, and its work comes back as a summary you must trust or re-check.
-Measured on real AEP runs, each one spent about 32k tokens just getting
-oriented, and splitting one design across helpers produced work nobody owned.
-So the default is that you do the work yourself.
+A helper buys time, by working beside you, or a view that is not yours. It does
+not buy a better answer: it starts cold, cannot see your reasoning, and its
+work comes back as a summary you must trust or re-check. Measured on real AEP
+runs, each one spent about 32k tokens just getting oriented, and splitting one
+design across helpers produced work nobody owned. So the default is that you do
+the work yourself.
 
 ## When a helper pays
 
 | Helper | Use it when | Agent |
 | --- | --- | --- |
-| scout | a wide, read-only question would flood your context: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
+| scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
@@ -26,7 +27,7 @@ Do not use a helper:
   together; splitting forces hand merges);
 - for design or UI. One mind owns the look and the architecture.
 
-At most three helpers at once. Fewer, larger slices beat many thin ones.
+At most three helpers at once.
 
 ## Build the lever first
 
@@ -61,7 +62,7 @@ A helper knows only its brief. Give it, in plain words:
 - **what to return**: what it built or found, what it verified and how,
   decisions it made, and anything left open, in a few hundred words.
 
-Point at files instead of pasting them. Say what you already ruled out.
+Point at files; say what you already ruled out.
 
 ## Where builders work
 
@@ -81,8 +82,7 @@ a path: turn on Windows long paths.
 ## Running them
 
 Start independent helpers together, in one message, in the background where the
-runtime allows, and keep working. Do not poll; the runtime tells you when one
-finishes. A helper stopped by a usage limit is resumed with its context (in
+runtime allows, and keep working. Do not poll. A helper stopped by a usage limit is resumed with its context (in
 Claude Code, a message to the same agent), not started again from scratch.
 
 ## Taking the result

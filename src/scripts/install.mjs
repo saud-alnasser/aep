@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -172,14 +172,16 @@ function same(a, b) {
 }
 
 /**
- * Removes what earlier releases shipped and 5.0 retired. Every path removed is
- * one a release put there, so nothing here is anybody's work; a retired
+ * Removes what earlier releases shipped and AEP has retired. Every path removed is
+ * one a release put there, so nothing here is anybody's work: beside a skill
+ * that still ships, where a repository may keep a note under the same name, the
+ * content has to be one AEP shipped (`isRetiredFile`). A retired
  * directory still holding something else is left and reported.
  */
 function retirePayload(aep, dryRun) {
   for (const rel of Object.keys(RETIRED).sort()) {
     const file = path.join(aep, ...rel.split('/'));
-    if (!fs.existsSync(file) || isProtocolPath(rel)) continue;
+    if (!fs.existsSync(file) || !isRetiredFile(aep, rel)) continue;
     if (!dryRun) fs.rmSync(file);
     report.removed.push(`${rel}${RETIRED[rel] ? ` (now ${RETIRED[rel]})` : ' (retired, no successor)'}`);
     removeEmptyUp(path.dirname(file), aep, dryRun);
@@ -254,6 +256,8 @@ function reportRetiredLinks(repo, aep) {
     const file = path.join(repo, name);
     if (fs.existsSync(file)) files.push(file);
   }
+  // A note the repository wrote under a retired page's name is there to link to.
+  const kept = (rel) => fs.existsSync(path.join(aep, ...rel.split('/'))) && !isRetiredFile(aep, rel);
   const mention = /\.aep\/((?:policies|skills|agents|templates|scripts)\/[A-Za-z0-9_./-]+?\.(?:md|mjs))/g;
   for (const file of files) {
     const text = outsideFences(fs.readFileSync(file, 'utf8'));
@@ -261,10 +265,10 @@ function reportRetiredLinks(repo, aep) {
     for (const match of text.matchAll(/\[\[([^\]|#]+?)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
       const target = match[1].trim();
       const next = retiredSuccessor(target);
-      if (next !== undefined) found.set(`[[${target}]]`, next === null ? 'no successor; drop it' : `[[${next}]]`);
+      if (next !== undefined && !kept(`${target}.md`)) found.set(`[[${target}]]`, next === null ? 'no successor; drop it' : `[[${next}]]`);
     }
     for (const match of text.matchAll(mention)) {
-      if (Object.hasOwn(RETIRED, match[1])) {
+      if (Object.hasOwn(RETIRED, match[1]) && !kept(match[1])) {
         found.set(`.aep/${match[1]}`, RETIRED[match[1]] ? `.aep/${RETIRED[match[1]]}` : 'no successor; drop it');
       }
     }
@@ -731,12 +735,12 @@ function main() {
     }
     report.adapters.push(`${target.dir}/, ${files.length} wrappers`);
     if (name === 'claude') {
-      const guard = mergeGuardrails(into, { dryRun });
+      const guard = mergeGuardrails(into, { dryRun, git: false });
       if (guard.outcome === 'unparsed') {
         report.warnings.push(`${toPosix(repo, guard.file)} is not a JSON object, so the write guardrails were not merged into it. Add them by hand, or fix the file and install again`);
       } else if (guard.outcome !== 'present') {
         report.written.push(guard.file);
-        report.adapters.push(`${target.dir}/settings.json, ${guard.outcome}: sandbox where supported, ${guard.added.length} edit-deny rules outside the project`);
+        report.adapters.push(`${target.dir}/settings.json, ${guard.outcome}: sandbox where supported, ${guard.added.length} deny rules for edits outside the project`);
       }
     }
   }

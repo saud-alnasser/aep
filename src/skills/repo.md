@@ -1,5 +1,5 @@
 ---
-use-when: "a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, a README skeleton, or a starting project shape for an empty repository"
+use-when: "a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape"
 ---
 
 # /aep:repo: the repository's own files
@@ -26,6 +26,7 @@ repository already supplies community files.
 | pull request template | `.github/pull_request_template.md`, written from `[[templates/pull-request.template]]` | yes |
 | issue forms | `kit/github/ISSUE_TEMPLATE/` | yes, after `[[skills/labels]]`: a form drops a label that does not exist |
 | CODEOWNERS | `kit/github/CODEOWNERS` | yes |
+| guardrails | `<aep>/scripts/adapters.mjs --guardrails <repository>` | where Claude Code works here |
 | licence | `gh api licenses/<key> --jq .body`, filled with the year and owner | offer Apache-2.0 first, then MIT, then none; never assume one |
 | SECURITY | `kit/community/SECURITY.md` | on public repositories, with private vulnerability reporting |
 | CONTRIBUTING | `kit/community/CONTRIBUTING.md` | where people other than the owner contribute |
@@ -44,6 +45,21 @@ kit: the comment naming the
 title convention and the 11 types in `kit/README.md`. A breaking change is the
 footer `BREAKING CHANGE: <what>` under Risk, never a heading; the label job
 reads the footer.
+
+**Guardrails** are deny rules in `.claude/settings.json` for what cannot be
+taken back: git commands that drop uncommitted work, and edits to shell
+profiles, keys and system folders. They hold in every permission mode, go
+by the command's text (every `git restore`, `--staged` too), and are merged in
+beside what is there. `--dry-run` lists them; show that first. Offer
+separately to deny reading the secret files this repository has
+(`Read(**/.env)`), saying that under a sandbox the app's own dev server is then
+denied them too. Merging stays out of the list, because AEP's guard already
+lets only a granted merge through.
+
+**CODEOWNERS** names an owner for what judges a change as well as for the code:
+the workflows, `.claude/`, `.aep/rules/`, the script `gate:` runs, and the
+acceptance tests. An agent that cannot meet a check must not be able to land a
+weaker one unseen.
 
 **Issue forms** use the 37 labels' exact names. Set the native issue type in a
 form only where the account has issue types; keep the `type:` label either way,

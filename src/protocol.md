@@ -1,5 +1,5 @@
 ---
-version: 5.5.0
+version: 5.6.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -7,8 +7,7 @@ use-when: "at the start of every session in a repository that has a .aep/ direct
 
 AEP keeps engineering work in plain files under `.aep/`, the same for every
 agent and runtime. It gives you a few rules that always hold and a loop that
-gets out of your way. Inside them, the work is yours: design it, build it, and
-show your best.
+gets out of your way. Inside them, the work is yours.
 
 ## The rules
 
@@ -45,7 +44,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    else in the effort's `# Decisions` or `# Needs you` and keep going. *Why: the
    human gave you the vision so they would not be asked about the steps.*
 
-Hooks and scripts enforce what they can. Where a rule and your judgement seem to
+Hooks and scripts enforce what they can: the repository's own `gate:` has to
+pass before an effort closes or lands. Where a rule and your judgement seem to
 conflict, the rule holds and you say why it chafed in `friction.md`.
 
 ## Who decides what
@@ -69,12 +69,11 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
-/aep:effort  spec -> build -> verify -> review (twice if fixed) -> close
+/aep:effort  spec -> build -> verify -> review -> close
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull
-request, from a request or from a vision's map. Small work is small: a one-screen
-spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`).
+request. Small work is small: a one-screen spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 
@@ -110,7 +109,7 @@ repaired or reported, never invented.
 ## The command line
 
 ```
-node .aep/scripts/aep.mjs status | open <slug> | close <effort> | check | usage
+node .aep/scripts/aep.mjs status | open <slug> | gate | close <effort> | check | usage
 ```
 
 Every git and worktree step of an effort goes through it; quote its `summary`.

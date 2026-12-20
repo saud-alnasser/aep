@@ -20,6 +20,8 @@ and carries no AEP frontmatter.
 Read `.aep/protocol.md`: the rules, who decides what, the loop, and where
 things live. Everything else loads when it applies.
 
+Check a change with `<the command CI runs>`.
+
 ## <Anything that must be true on every turn here>
 
 <Optional, and short. Most things belong in a rule that loads when it applies.>
@@ -29,5 +31,8 @@ For a runtime that reads another file, that file is one line pointing at
 `AGENTS.md`.
 
 Point; do not restate the protocol here. A summary in an entrypoint is a second
-copy of the rules, and it is the copy that drifts. Extending an existing
+copy of the rules, and it is the copy that drifts. Leave out what the agent
+would find by reading the code: a tour of the folders, what each module does.
+Every line here is read in every session, so keep it under 200 lines, and let a
+test, a hook or a deny rule hold what a tool can hold. Extending an existing
 entrypoint means adding the **Start here** section and nothing else.

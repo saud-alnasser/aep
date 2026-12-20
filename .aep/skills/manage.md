@@ -69,6 +69,12 @@ Answer from `protocol.md`: the rules, who decides what, and the loop. Point the
 human at `/aep:vision` for anything bigger than one pull request and
 `/aep:effort` for one change. Keep it to a screen.
 
+## Audit
+
+When the human asks what their setup still needs, or rules, permissions and
+instructions have piled up: `[[skills/manage/audit]]`. Offer it after an upgrade
+to 5.6, which also asks for a `gate:`.
+
 ## Prune
 
 When `.aep/` has drifted: run `aep check`, then fix what it reports. Look for

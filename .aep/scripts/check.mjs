@@ -17,8 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isMain, isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -537,6 +536,38 @@ export function checkOutsideDeclared(root) {
   return hits;
 }
 
+// --- the repository's own instructions ------------------------------------------------
+
+/** Lines past which an entrypoint is worth cutting: it is read in full, every session. */
+export const ENTRYPOINT_LINES = 200;
+const ENTRYPOINTS = ['AGENTS.md', 'CLAUDE.md', '.claude/CLAUDE.md'];
+
+/**
+ * What in the repository's own instructions costs more than it helps: an
+ * entrypoint over the limit, and rules or contexts that shout. Warnings, never
+ * failures: the files are the repository's.
+ */
+export function checkInstructions(root) {
+  const repository = path.dirname(root);
+  const hits = [];
+  if (path.basename(root) !== '.aep') return hits;
+  const entrypoints = ENTRYPOINTS.filter((rel) => fs.existsSync(path.join(repository, ...rel.split('/'))));
+  const own = ['rules', 'contexts'].flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : []))
+    .filter((file) => file.endsWith('.md')).map((file) => [toPosix(root, file), file]);
+  for (const rel of entrypoints) {
+    const file = path.join(repository, ...rel.split('/'));
+    own.push([rel, file]);
+    const lines = fs.readFileSync(file, 'utf8').trimEnd().split(/\r?\n/).length;
+    if (lines > ENTRYPOINT_LINES) hits.push(`${rel}: ${lines} lines, read in full every session. Past ${ENTRYPOINT_LINES}, the lines that matter get missed: cut what the code already shows, and move what applies only sometimes into .aep/rules/`);
+  }
+  for (const [rel, file] of own) {
+    const shouted = outsideFences(fs.readFileSync(file, 'utf8')).split(/\r?\n/)
+      .flatMap((line, index) => (EMPHATIC[0].pattern.test(outsideCode(line)) ? [index + 1] : []));
+    if (shouted.length) hits.push(`${rel}: shouts a rule in capitals on line${shouted.length > 1 ? 's' : ''} ${shouted.join(', ')}. Say it once in plain words with why, or have the gate, a hook or a deny rule hold it`);
+  }
+  return hits;
+}
+
 // --- the whole check ----------------------------------------------------------------
 
 export function runChecks(root) {
@@ -568,6 +599,7 @@ export function runChecks(root) {
     ...drivePage,
     ...modelNames,
     ...roster,
+    ...checkInstructions(root),
   ];
   return {
     ok: failures.length === 0,
@@ -607,4 +639,4 @@ function main() {
   if (!result.ok) process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (isMain(import.meta.url)) main();
