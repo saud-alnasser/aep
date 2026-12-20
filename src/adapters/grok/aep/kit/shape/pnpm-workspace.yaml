@@ -1,0 +1,4 @@
+# Only for a monorepo. A single-package repository has no workspace file.
+packages:
+  - 'apps/*'
+  - 'packages/*'

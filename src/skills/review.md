@@ -55,8 +55,7 @@ matters. Things a linter, formatter or type checker enforces are skipped.
 
 The first round also maps the change's blast radius, what it could break where a
 search for callers stops, names the one fact the change is safe because of, and
-proves it by running real code or marks it unproven. Adapted from pstack's `blast-radius` by Lauren Tan (MIT
-licence), https://github.com/cursor/plugins/tree/main/pstack.
+proves it by running real code or marks it unproven.
 
 ## 3. Validate every finding
 
@@ -95,9 +94,7 @@ The second round is adversarial: brief the reviewer with the first round's
 findings, what you fixed, and what you declined and why, and ask it to break
 them. It assumes each fix is wrong until it fails to build the case that breaks
 it, tests each declined finding's reason rather than accepting it, and asks of
-every claim in the spec's ticks what would show it false. Adapted from pstack's
-`interrogate` by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.
+every claim in the spec's ticks what would show it false.
 
 ## Report
 

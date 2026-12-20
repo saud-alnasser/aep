@@ -1,5 +1,5 @@
 ---
-version: 5.7.0
+version: 5.7.1
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -125,7 +125,7 @@ the rest, and where AEP may be named.
 ## Ownership
 
 AEP's files, the tree's first line, are installed verbatim and replaced by
-upgrades, which touch nothing else but a missing or pointer-only `CLAUDE.md`. A local variation is a rule, not
+upgrades, which touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
 an edit to them.
 
 ## Memory

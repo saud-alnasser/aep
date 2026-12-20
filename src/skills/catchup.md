@@ -107,6 +107,3 @@ Read its state again just before you send, since it may have started. Send
 "carry on", ending with the report-back paragraph it was launched with. Never
 move it to another provider or account. Where everything waits on one limit, the beat
 asks for a single wake-up at the reset in place of the interval.
-
-Adapted from pstack's `ketchup` by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.

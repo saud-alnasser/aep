@@ -29,7 +29,7 @@ import {
 import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
 import { movable } from './settings.mjs';
-import { LONG_PATHS_COMMAND, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
+import { LONG_PATHS_COMMAND, insideLink, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -580,16 +580,16 @@ function offerAutomation(repo, aep, from, name, dryRun) {
 }
 
 /**
- * Claude Code's entry file, which imports the canonical one.
+ * Claude Code's entry file, where a repository has one.
  *
- * Every other runtime AEP targets reads `AGENTS.md` itself. Claude Code does
- * too, but only in a repository with no `CLAUDE.md`, so one without the import
- * hides it.
+ * Every runtime AEP targets reads `AGENTS.md` itself, so AEP writes no
+ * `CLAUDE.md`. Claude Code reads it only where there is no `CLAUDE.md`, though,
+ * so one without the import hides it.
  *
- * AEP writes the file where there is none and replaces one that is only a
- * pointer. Any other text is the repository's: `--claude-md`, or asking for the
- * Claude adapter, is the human's grant to add the import to it, and without one
- * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
+ * AEP turns one that is only a pointer into the import, which `aep upgrade`
+ * then offers to delete. Any other text is the repository's: `--claude-md`, or
+ * asking for the Claude adapter, is the human's grant to add the import to it,
+ * and without one the run says what is missing. `.claude/CLAUDE.md` is the same file in its
  * other home. A link is left alone, and so is a file reached through a linked
  * folder: writing through one changes a file that may be outside `repo`.
  */
@@ -618,13 +618,11 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
   };
   const found = homes.filter((rel) => entryAt(repo, rel));
   const present = found.filter((rel) => !insideLink(repo, rel));
-  // Read through a link, never written through one: where the linked file has
-  // the import, a second file would load both.
+  // Read through a link, never written through one.
   const through = found.filter((rel) => insideLink(repo, rel));
   if (through.some((rel) => importEntry(String(read(rel) ?? ''), { from: path.posix.dirname(rel) }).state === 'imported')) return;
   if (present.length === 0) {
-    if (requested.length > 0 && !requested.includes('claude')) return;
-    if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
+    if (through.length > 0) report.unimported = `${through[0]} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it. Its folder is a link, which is not written through: add the import there by hand, or a ${entry} with the one line @${CANONICAL_ENTRYPOINT}`;
     return;
   }
 
@@ -664,21 +662,31 @@ function entryAt(repo, rel) {
   }
 }
 
-/** Whether the folder holding `rel` is reached through a link. */
-function insideLink(repo, rel) {
-  const folder = path.dirname(rel);
-  return !samePath(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder));
-}
-
 function ensureDir(target, dryRun) {
   if (fs.existsSync(target)) return;
   if (!dryRun) fs.mkdirSync(target, { recursive: true });
   report.created.push(target);
 }
 
+/** The options that take a value, and those that do not. */
+const VALUES = ['--into', '--from', '--adapters', '--automation'];
+const SWITCHES = ['--update', '--dry-run', '--migrate', '--claude-md'];
+
 function main() {
   const args = process.argv.slice(2);
   const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback);
+  // An option this does not know is refused: with --into left out it would set up the folder it was run from.
+  const stray = args.find((arg, at) => !SWITCHES.includes(arg) && !VALUES.includes(arg) && !VALUES.includes(args[at - 1]));
+  if (stray !== undefined) {
+    process.stderr.write(`${stray} is not an option. Known: ${[...VALUES, ...SWITCHES].join(', ')}\n`);
+    process.exit(2);
+  }
+
+  const bare = VALUES.find((flag) => args.includes(flag) && (!value(flag) || value(flag).startsWith('--')));
+  if (bare !== undefined) {
+    process.stderr.write(`${bare} needs a value after it\n`);
+    process.exit(2);
+  }
 
   const repo = path.resolve(value('--into', process.cwd()));
   const from = path.resolve(value('--from', distributionRoot()));
@@ -763,10 +771,10 @@ function main() {
     const target = TARGETS[name];
     const into = path.join(repo, target.dir);
     const files = dryRun
-      ? renderAdapter(from, target, 'repository').map((file) => file.relativePath)
-      : writeAdapter(from, target, into, 'repository');
+      ? renderAdapter(from, target).map((file) => file.relativePath)
+      : writeAdapter(from, target, into);
     for (const relative of files) report.written.push(path.join(into, relative));
-    for (const relative of pruneAdapter(from, target, into, 'repository', { dryRun })) {
+    for (const relative of pruneAdapter(from, target, into, { dryRun })) {
       report.pruned.push(`${target.dir}/${relative}`);
     }
     report.adapters.push(`${target.dir}/, ${files.length} wrappers`);

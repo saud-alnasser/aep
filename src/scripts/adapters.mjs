@@ -18,14 +18,12 @@
 // times, and a stale adapter is caught by the suite while three wordings of one
 // rule drifting apart is not.
 //
-// Shapes exist because the fallback differs:
-//
-//   plugin        distributed with the protocol; falls back to the plugin's own
-//                 copy, so /aep:install works in a repository that has no .aep/ yet
-//   distribution  registered from a clone of the distribution; falls back by a
-//                 path relative to the wrapper itself, for the same reason
-//   repository    written into a repository by install; no fallback, because a
-//                 missing .aep/skills file there means AEP was removed
+// The rows here are what `install.mjs --adapters` writes into a repository,
+// whose wrappers have nowhere to fall back to: a missing `.aep/skills` file
+// there means AEP was removed. The plugins AEP publishes, one per runtime, are
+// rows of the same shape in `plugins.mjs`, whose wrappers fall back to the copy
+// of AEP each plugin carries, so `/aep:install` works before a repository has
+// an `.aep/`.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,28 +31,10 @@ import { fileURLToPath } from 'node:url';
 import { CANONICAL_ENTRYPOINT, readArtifact, topLevel, walk } from './contract.mjs';
 
 /**
- * From an adapter's own root back to the payload it wraps.
- *
- * For Claude that root is the plugin root, `<distribution>/adapters/claude`,
- * because that is what the marketplace entry publishes, and it has to be: Claude
- * Code scans `<plugin root>/agents/` for a plugin's agents and a manifest
- * `agents` path does not redirect that scan. Naming a directory there fails
- * manifest validation outright, and naming the files loads none of them.
- * Publishing the adapter itself is what puts every wrapper, skills and agents
- * alike, where the runtime already looks, with no manifest paths at all.
- *
- * The payload is two levels up from any adapter root, which is what this prefix
- * spells. Every relative fallback is derived from it rather than written out, so
- * moving a wrapper moves its fallback with it.
- */
-const PAYLOAD_FROM_ADAPTER_ROOT = '../..';
-
-/**
  * What a wrapper says when the canonical file is not there.
  *
  * Identical for every runtime, because the situation is: AEP was installed and
- * then removed. Only the shapes that ship *outside* a repository have anywhere
- * further to fall back to, and each of those spells its own reach.
+ * then removed.
  */
 function absent(canonical) {
   return [
@@ -66,14 +46,6 @@ function absent(canonical) {
 /** The skills that have to run before a repository holds this release. */
 const BOOTSTRAP_SKILLS = ['install', 'manage'];
 
-/**
- * What a shipped wrapper says when the canonical file is not there.
- *
- * Two situations look the same from here: a repository that never installed
- * AEP, and one on an older release, whose `.aep/` lacks this release's skills.
- * `install` and `manage` are the way out of both, so they read the shipped
- * copy at `source`; every other skill names which of the two applies.
- */
 /**
  * The major release this distribution is, read from the protocol beside the
  * scripts: `../protocol.md` from here, in the source and in an installed tree.
@@ -93,7 +65,16 @@ function older(canonical) {
   return `If \`${canonical}\` does not exist${version},`;
 }
 
-function missing(canonical, name, sep, source) {
+/**
+ * What a plugin's wrapper says when the canonical file is not there.
+ *
+ * Two situations look the same from here: a repository that never installed
+ * AEP, and one on an older release, whose `.aep/` lacks this release's skills.
+ * `install` and `manage` are the way out of both, so they read the shipped
+ * copy at `source`; every other skill names which of the two applies, as
+ * `command` spells one in that runtime.
+ */
+export function missing(canonical, name, command, source) {
   if (BOOTSTRAP_SKILLS.includes(name)) {
     return [
       `${older(canonical)} this repository has not installed AEP or runs an older release.`,
@@ -103,8 +84,8 @@ function missing(canonical, name, sep, source) {
   }
   return [
     `${older(canonical)} this repository does not run this release of AEP.`,
-    `With no \`.aep/\` at all, offer \`/aep${sep}install\`.`,
-    `With an older \`.aep/\`, or a 1.x or 2.x layout under \`.claude/\`, offer \`/aep${sep}manage\`.`,
+    `With no \`.aep/\` at all, offer \`${command}install\`.`,
+    `With an older \`.aep/\`, or a 1.x or 2.x layout under \`.claude/\`, offer \`${command}manage\`.`,
     'Do not improvise the skill.',
   ];
 }
@@ -116,7 +97,7 @@ function missing(canonical, name, sep, source) {
  * the `description` it matches on, and a free-form `metadata` map, the only
  * place AEP's own fields may ride without colliding with a runtime's schema.
  */
-function skillFrontmatter(wrapped, description, canonical) {
+export function skillFrontmatter(wrapped, description, canonical) {
   return [
     `name: ${wrapped}`,
     `description: ${description}`,
@@ -124,11 +105,6 @@ function skillFrontmatter(wrapped, description, canonical) {
     '  aep: adapter',
     `  canonical: ${canonical}`,
   ];
-}
-
-/** How many directories a wrapper sits below its adapter's root. */
-function depth(relativePath) {
-  return relativePath.split('/').length - 1;
 }
 
 /** The sentence a runtime matches on, derived from the canonical artifact. */
@@ -178,18 +154,10 @@ function yamlScalar(text) {
 }
 
 /**
- * The runtimes AEP renders for.
+ * The runtimes AEP writes into a repository for.
  *
  * Each row answers only what differs. `path` returning `null` is how a target
- * declines a kind. It is the single place the skills-only rules live, for the
- * distribution shape and for the neutral location alike.
- *
- * `committed` names the shape kept under `src/adapters/<name>/`, or `null` where
- * nothing is committed: a tree is committed exactly when that directory is
- * itself what a user registers. Claude's is the published plugin. Anything that
- * only ever renders into a repository at install time has no such consumer, and
- * committing it would add wrappers with no reader that churn on every
- * `use-when` edit.
+ * declines a kind.
  *
  * `name` is the canonical artifact's name; `wrapped` is what the runtime knows
  * it by. They differ wherever a target prefixes, and the pointer always names
@@ -200,8 +168,6 @@ export const TARGETS = {
     dir: '.claude',
     entry: 'CLAUDE.md',
     prefix: '',
-    committed: 'plugin',
-    shapes: ['plugin', 'repository'],
     path: (kind, wrapped) =>
       (kind === 'skill' ? `skills/${wrapped}/SKILL.md` : `agents/${wrapped}.md`),
     // Claude Code reads `effort` from an agent's definition, and a dispatch's
@@ -221,16 +187,7 @@ export const TARGETS = {
         ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${CLAUDE_WRITING_TOOLS.join(', ')}`] : []),
         ...(AGENT_EFFORT[wrapped] ? [`effort: ${AGENT_EFFORT[wrapped]}`] : []),
       ]),
-    fallback: (kind, name, shape, canonical) => {
-      if (kind !== 'skill') return null;
-      if (shape !== 'plugin') return absent(canonical);
-      // `CLAUDE_PLUGIN_ROOT` is the adapter's own directory, so the payload is
-      // reached by climbing out of it. A wrong fallback here breaks the single
-      // path that has to work before AEP exists anywhere: `/aep:install` in a
-      // repository that has no `.aep/` yet, and `/aep:manage` in one on 4.x.
-      return missing(canonical, name, ':',
-        '`${CLAUDE_PLUGIN_ROOT}/' + PAYLOAD_FROM_ADAPTER_ROOT + '/skills/' + name + '.md`');
-    },
+    fallback: (kind, name, canonical) => (kind === 'skill' ? absent(canonical) : null),
   },
 
   // OpenCode reads skills from `.opencode/skill(s)/` and agents from
@@ -246,17 +203,7 @@ export const TARGETS = {
     dir: '.opencode',
     entry: CANONICAL_ENTRYPOINT,
     prefix: 'aep-',
-    committed: 'distribution',
-    shapes: ['distribution', 'repository'],
-    // The distribution shape is what a user points `skills.paths` at, and
-    // OpenCode reads those where they sit rather than copying them. An agent
-    // cannot be reached that way, since agents load from a config directory only,
-    // and a wrapper copied there is a generated file going stale in a home
-    // directory no suite can see. So agents ship in the repository shape alone.
-    path: (kind, wrapped, shape) => {
-      if (kind === 'skill') return `skills/${wrapped}/SKILL.md`;
-      return shape === 'repository' ? `agents/${wrapped}.md` : null;
-    },
+    path: (kind, wrapped) => (kind === 'skill' ? `skills/${wrapped}/SKILL.md` : `agents/${wrapped}.md`),
     // An unknown key in an agent's frontmatter is not rejected: OpenCode routes
     // it silently into that agent's options. So an agent wrapper carries the two
     // keys the schema names and nothing else, and AEP's own fields ride in
@@ -267,33 +214,16 @@ export const TARGETS = {
         `description: ${description}`,
         'mode: subagent',
       ]),
-    fallback: (kind, name, shape, canonical, relativePath) => {
-      if (kind !== 'skill') return null;
-      if (shape !== 'distribution') return absent(canonical);
-      // Derived rather than written out, so moving a wrapper moves its reach
-      // with it. OpenCode announces the skill's own directory to the agent as
-      // the base for relative paths, which is what makes this resolvable at all.
-      const reach = `${'../'.repeat(depth(relativePath))}${PAYLOAD_FROM_ADAPTER_ROOT}`;
-      return missing(canonical, name, '-',
-        `\`${reach}/skills/${name}.md\`, resolved from this skill's own directory,`);
-    },
+    fallback: (kind, name, canonical) => (kind === 'skill' ? absent(canonical) : null),
   },
 
   // `.agents/skills/` is the one location read by more than one runtime:
   // OpenCode scans it, and T3 Code's picker scans it for whichever provider it
   // is driving. It carries skills because that is all anything reads it for.
-  //
-  // Nothing commits it. A wrapper here is only ever written into a repository by
-  // an install, so a checked-in copy would have no reader, and no fallback is
-  // expressible either, because nothing that reads this location takes a
-  // configured path, so a wrapper can only arrive by being copied and a copy
-  // severs any reach relative to itself.
   agents: {
     dir: '.agents',
     entry: CANONICAL_ENTRYPOINT,
     prefix: 'aep-',
-    committed: null,
-    shapes: ['repository'],
     path: (kind, wrapped) => (kind === 'skill' ? `skills/${wrapped}/SKILL.md` : null),
     // Gated on the kind even though `path` already declines an agent: a hook
     // that ignores its discriminant would emit skill frontmatter for an agent
@@ -301,7 +231,7 @@ export const TARGETS = {
     // rather than a loud one.
     frontmatter: (kind, wrapped, description, canonical) =>
       (kind === 'skill' ? skillFrontmatter(wrapped, description, canonical) : null),
-    fallback: (kind, name, shape, canonical) => (kind === 'skill' ? absent(canonical) : null),
+    fallback: (kind, name, canonical) => (kind === 'skill' ? absent(canonical) : null),
   },
 };
 
@@ -384,7 +314,7 @@ export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
 
 /** The roles that read and never write or delegate, and the Claude Code tools that therefore go. */
 export const READ_ONLY_AGENTS = ['reviewer', 'scout'];
-const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
+export const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
 
 /**
  * Skills that set a repository or its forge up, once, because the human asked.
@@ -398,11 +328,13 @@ function pointer(canonical) {
   return `Read \`${canonical}\` and follow it exactly. That file is the skill; this one only routes to it.`;
 }
 
-function skillWrapper(target, { name, wrapped, description, shape, relativePath }) {
+function skillWrapper(target, { name, wrapped, description }) {
   const canonical = `.aep/skills/${name}.md`;
   // The condition comes before the pointer, so an agent tests the release
   // before it opens a file an older release may have left under the same name.
-  const fallback = target.fallback('skill', name, shape, canonical, relativePath);
+  const fallback = target.fallback('skill', name, canonical);
+  // What a plugin alone knows and the skill needs: where the copy of AEP is.
+  const aside = target.aside?.(name);
   const lines = [
     '---',
     ...target.frontmatter('skill', wrapped, description, canonical),
@@ -410,6 +342,7 @@ function skillWrapper(target, { name, wrapped, description, shape, relativePath 
     '',
     ...(fallback ? [...fallback, ''] : []),
     fallback ? `Otherwise: ${pointer(canonical)}` : pointer(canonical),
+    ...(aside ? [aside] : []),
     '',
   ];
 
@@ -425,7 +358,7 @@ function skillWrapper(target, { name, wrapped, description, shape, relativePath 
  * nothing. A role definition already states what binds it, so naming that here
  * was a second home for the answer, and the copy is the one that went stale.
  */
-function agentWrapper(target, { name, wrapped, description, shape }) {
+function agentWrapper(target, { name, wrapped, description }) {
   const canonical = `.aep/agents/${name}.md`;
   const lines = [
     '---',
@@ -440,7 +373,7 @@ function agentWrapper(target, { name, wrapped, description, shape }) {
     '',
   ];
 
-  const fallback = target.fallback('agent', name, shape, canonical);
+  const fallback = target.fallback('agent', name, canonical);
   if (fallback) lines.push(...fallback, '');
 
   return lines.join('\n');
@@ -451,7 +384,7 @@ function agentWrapper(target, { name, wrapped, description, shape }) {
  * Pure: callers decide whether to write or compare, which is what lets the
  * verification suite assert the committed adapter is current.
  */
-export function renderAdapter(distributionRoot, target, shape) {
+export function renderAdapter(distributionRoot, target) {
   const files = [];
 
   const wrap = (kind, sources) => {
@@ -459,12 +392,10 @@ export function renderAdapter(distributionRoot, target, shape) {
     for (const file of sources) {
       const name = path.basename(file, '.md');
       const wrapped = `${target.prefix}${name}`;
-      const relativePath = target.path(kind, wrapped, shape);
+      const relativePath = target.path(kind, wrapped);
       if (!relativePath) continue;
       const description = describe(readArtifact(file), { isAgent });
-      const contents = (isAgent ? agentWrapper : skillWrapper)(
-        target, { name, wrapped, description, shape, relativePath },
-      );
+      const contents = (isAgent ? agentWrapper : skillWrapper)(target, { name, wrapped, description });
       // `kind` and `name` ride along so a caller can judge the render without
       // inferring either from the path. The suite has to count skills against
       // agents, and a path is the one thing a target is free to change.
@@ -574,9 +505,9 @@ export function mergeGuardrails(targetDir, { dryRun = false, git = true } = {}) 
 }
 
 /** Writes the adapter under `targetDir`, returning the paths written. */
-export function writeAdapter(distributionRoot, target, targetDir, shape) {
+export function writeAdapter(distributionRoot, target, targetDir) {
   const written = [];
-  for (const { relativePath, contents } of renderAdapter(distributionRoot, target, shape)) {
+  for (const { relativePath, contents } of renderAdapter(distributionRoot, target)) {
     const file = path.join(targetDir, ...relativePath.split('/'));
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents, 'utf8');
@@ -597,8 +528,8 @@ function isWrapper(text) {
  * repository's own skills and agents, and the hooks a plugin ships beside its
  * wrappers, and none of those is this renderer's to delete.
  */
-export function pruneAdapter(distributionRoot, target, targetDir, shape, { dryRun = false } = {}) {
-  const keep = new Set(renderAdapter(distributionRoot, target, shape).map((file) => file.relativePath));
+export function pruneAdapter(distributionRoot, target, targetDir, { dryRun = false } = {}) {
+  const keep = new Set(renderAdapter(distributionRoot, target).map((file) => file.relativePath));
   const removed = [];
   for (const kind of ['skills', 'agents']) {
     const dir = path.join(targetDir, kind);
@@ -623,8 +554,6 @@ export function distributionRoot() {
   return path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 }
 
-// Regenerating the distribution's own committed adapters.
-//   node src/scripts/adapters.mjs [--target <name>] [--shape <shape>] [--to <dir>]
 // Merging the Claude Code guardrails alone into a repository whose skills come
 // from the plugin:
 //   node src/scripts/adapters.mjs --guardrails <repository> [--dry-run]
@@ -651,18 +580,12 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'adapters.mjs') {
   }
 
   const only = value('--target', null);
-  if (only && !(only in TARGETS)) {
-    process.stderr.write(`unknown runtime: ${only}. Known: ${Object.keys(TARGETS).join(', ')}\n`);
+  const to = value('--to', null);
+  if (!only || !(only in TARGETS) || !to) {
+    process.stderr.write(`usage: adapters.mjs --guardrails <repository> [--dry-run]\n       adapters.mjs --target ${Object.keys(TARGETS).join('|')} --to <dir>\nThe published plugins are written by plugins.mjs.\n`);
     process.exit(2);
   }
-
-  const names = only ? [only] : Object.keys(TARGETS).filter((name) => TARGETS[name].committed);
-  for (const name of names) {
-    const target = TARGETS[name];
-    const shape = value('--shape', target.committed ?? target.shapes[0]);
-    const to = path.resolve(value('--to', path.join(root, 'adapters', name)));
-    const written = writeAdapter(root, target, to, shape);
-    const pruned = pruneAdapter(root, target, to, shape);
-    process.stdout.write(`wrote ${written.length} ${name} adapter files to ${to}${pruned.length ? `, removed ${pruned.length} stale: ${pruned.join(', ')}` : ''}\n`);
-  }
+  const written = writeAdapter(root, TARGETS[only], path.resolve(to));
+  const pruned = pruneAdapter(root, TARGETS[only], path.resolve(to));
+  process.stdout.write(`wrote ${written.length} ${only} adapter files to ${path.resolve(to)}${pruned.length ? `, removed ${pruned.length} stale: ${pruned.join(', ')}` : ''}\n`);
 }

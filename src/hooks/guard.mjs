@@ -1,0 +1,1617 @@
+// Asks the human before an outward act the human owns, and before a write
+// outside the places AEP writes. It allows only a merge whose grant it verified
+// in files the human can see. In an effort a vision runs unattended, where
+// nobody would answer, what it would ask it refuses instead, saying what to do.
+// Otherwise it says nothing and lets the normal permission flow decide.
+//
+// Two things it refuses outright, everywhere, because what they cost the
+// machine is not the human's to approve one by one: mapping a drive letter
+// (each shows in Explorer as another copy of the drive, and none was ever
+// unmapped), and making a worktree AEP's scripts did not make under
+// `.aep/worktrees/`, or through the Agent tool's worktree isolation, in an
+// AEP repository (each carries a full build, and nothing capped them).
+//
+//   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
+//   node guard.mjs                         PreToolUse hook: reads the event on
+//                                          stdin, prints the hook's answer
+//
+// It is written in Claude Code's terms. `bridge.mjs` puts every other runtime's
+// events in them, and its answers in that runtime's.
+//
+// The logic lives here, beside the hook, because the plugin is installed at user
+// scope and runs in repositories that have no AEP at all. `src/scripts/guard.mjs`
+// re-exports this file for the suite. The file imports nothing but Node, so it
+// runs from the plugin alone.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'Monitor']);
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_request)$/;
+const AGENT_TOOLS = new Set(['Agent', 'Task']);
+
+/** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter']);
+
+function refused(found) {
+  return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
+}
+
+// One that names another way says so in its first 256 characters, where some runtimes cut it.
+export const REASONS = {
+  allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
+  granted: 'The human granted this in the effort\'s allow:, in its committed spec or its vision file.',
+  merge: 'This merges a pull request, and merging is the human\'s call unless its effort grants merge: auto, in its spec or its vision file.',
+  bypass: 'This merges past the repository\'s rules, which needs bypass: allowed beside merge: auto, in the effort\'s spec or its vision file.',
+  shape: 'The guard cannot verify this merge: it is chained, armed for later, a stack, for another forge, or names its pull request unclearly. Run it as a command of its own (after a cd <dir> && and piped to head or tail is fine), or use aep land.',
+  publish: 'This publishes a package, which cannot be taken back.',
+  release: 'This creates a release, which the human owns.',
+  force: 'This force-pushes, which can overwrite work on the remote.',
+  base: (base) => `This pushes to the base branch (${base}), which the human owns.`,
+  tags: 'This pushes tags, which publish versions the human owns.',
+  all: 'This pushes every branch or mirrors the repository, base branch included.',
+  write: (target) => `This writes outside the project, the AEP home and the temp directory: ${target}.`,
+  alias: 'This runs a git alias that expands to further aliases, which the guard does not follow, so it cannot tell what it does.',
+  drive: 'Refused: a mapped letter outlives its build. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force',
+  worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
+  isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
+  enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
+  unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
+  later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
+};
+
+// --- context ------------------------------------------------------------------
+
+function run(program, args, cwd, timeout) {
+  if (!cwd) return null;
+  try {
+    const result = spawnSync(program, args, { cwd, encoding: 'utf8', windowsHide: true, timeout });
+    return result.status === 0 ? result.stdout.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function git(cwd, args) {
+  return cwd ? run('git', ['-C', cwd, ...args], cwd, 5000) : null;
+}
+
+function json(text) {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `host/owner/name` for a remote URL or an `owner/name` (host left empty), in
+ * lower case, or null. Reads https, ssh and scp-style URLs, with or without
+ * `.git`, and a pull request's own URL (`…/owner/name/pull/12`).
+ */
+export function repoKey(spec) {
+  if (typeof spec !== 'string' || !spec.trim()) return null;
+  let text = spec.trim().replace(/\/+$/, '').replace(/\.git$/, '');
+  let host = '';
+  const url = /^[a-z][\w+.-]*:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.+)$/i.exec(text);
+  const scp = /^(?:[^@/]+@)?([^/:]+):(?!\/)(.+)$/.exec(text);
+  if (url) [host, text] = [url[1], url[2]];
+  else if (scp) [host, text] = [scp[1], scp[2]];
+  text = text.replace(/\/(-\/)?(pull|pulls|merge_requests)\/\d+.*$/, '');
+  const parts = text.split('/').filter(Boolean);
+  // `host/owner/name` names its host; `group/sub/project` is a path.
+  if (!url && !scp && parts.length > 2 && parts[0].includes('.')) host = parts.shift();
+  if (parts.length < 2) return null;
+  return `${host.toLowerCase()}/${parts.join('/').toLowerCase()}`;
+}
+
+/** True where two repository keys name the same repository; an empty host matches any. */
+function sameKey(a, b) {
+  if (!a || !b) return false;
+  const [hostA, ...pathA] = a.split('/');
+  const [hostB, ...pathB] = b.split('/');
+  return pathA.join('/') === pathB.join('/') && (!hostA || !hostB || hostA === hostB);
+}
+
+/** The project's settings, the one that wins first; before 5.7 the rule held them. */
+const SETTINGS = ['settings.md', 'rules/version-control.md'];
+
+function frontmatterField(file, field) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  return fieldIn(text, field);
+}
+
+/** Whether the frontmatter of `text` has `key` at its top level. */
+function fieldsHave(text, key) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  return Boolean(block) && new RegExp(`^${key}:`, 'm').test(block[1]);
+}
+
+function fieldIn(text, field) {
+  if (!text) return null;
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!block) return null;
+  const line = new RegExp(`^${field}:[ \\t]*["']?([^"'\\s#]+)["']?`, 'm').exec(block[1]);
+  return line ? line[1] : null;
+}
+
+/**
+ * The primary remote, discovered as `aep.mjs` discovers it and never assumed by
+ * name, stopping at the first that answers: the only remote; the one the
+ * default branch's likely names, then the current branch, track;
+ * `remote.pushDefault`, then `checkout.defaultRemote`; the one `gh` resolved
+ * as the base repository; the only remote with a `HEAD`.
+ */
+function primaryRemote(cwd, configured) {
+  const remotes = (git(cwd, ['remote']) ?? '').split(/\r?\n/).filter(Boolean);
+  if (remotes.length <= 1) return remotes[0] ?? null;
+  const config = (key) => {
+    const value = git(cwd, ['config', key]);
+    return value && remotes.includes(value) ? value : null;
+  };
+  for (const branch of [configured, 'main', 'master']) {
+    const tracked = branch && config(`branch.${branch}.remote`);
+    if (tracked) return tracked;
+  }
+  const current = git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
+  const chosen = (current && config(`branch.${current}.remote`)) ?? config('remote.pushDefault') ?? config('checkout.defaultRemote');
+  if (chosen) return chosen;
+  const resolved = (git(cwd, ['config', '--get-regexp', '^remote\\..*\\.gh-resolved$']) ?? '')
+    .split(/\r?\n/).map((line) => /^remote\.(.+)\.gh-resolved\s+base$/.exec(line)?.[1]).filter((name) => name && remotes.includes(name));
+  if (resolved.length === 1) return resolved[0];
+  const withHead = remotes.filter((name) => git(cwd, ['rev-parse', '--verify', '--quiet', `refs/remotes/${name}/HEAD`]) !== null);
+  return withHead.length === 1 ? withHead[0] : null;
+}
+
+/**
+ * The repository's default branch, found as `aep.mjs` finds the base: the
+ * branch the primary remote's `HEAD` names, then `init.defaultBranch`, `main` and `master`,
+ * the first that exists. Null outside a repository.
+ */
+export function defaultBranch(cwd) {
+  const configured = git(cwd, ['config', 'init.defaultBranch']);
+  const remote = primaryRemote(cwd, configured);
+  const head = remote && git(cwd, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`]);
+  // Some git versions echo the symref back rather than failing when it is unset.
+  if (head && head !== `${remote}/HEAD`) return head.slice(remote.length + 1);
+  for (const candidate of [configured, 'main', 'master']) {
+    if (candidate && git(cwd, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`]) !== null) return candidate;
+  }
+  return null;
+}
+
+const EFFORT_SPEC = /^((?:.*\/)?)\.aep\/efforts\/[^/]+\/spec\.md$/;
+
+/** A `vision:` value as a file name: a bare slug, read as `aep.mjs` reads it; null for anything else. */
+function visionSlug(value) {
+  const slug = String(value ?? '');
+  return /^[a-z0-9][a-z0-9-]*$/.test(slug) ? slug : null;
+}
+
+/** The main checkout: the first worktree git lists. */
+function mainCheckout(where) {
+  const first = /^worktree (.+)$/m.exec(git(where, ['worktree', 'list', '--porcelain']) ?? '');
+  return first ? first[1].trim() : null;
+}
+
+/**
+ * What the human granted the effort a pull request carries, read between the
+ * two commits the forge names: `{ merge, bypass }`. Each effort spec the head
+ * adds against the base grants merge with `merge: auto` and bypass with
+ * `bypass: allowed`, or through the vision it names, whose file is read on disk
+ * in the main checkout, where the human's grant to every effort of a vision is
+ * written. A grant holds when every added spec gives it. Committed and pushed
+ * commits, never what a session claims; nothing on another copy of the base can
+ * hide a spec; a commit this clone does not have is not read (fetch first).
+ * A pull request that changes, deletes or renames any other effort spec is
+ * granted nothing: with renames off, a rename is a deletion.
+ */
+function grantAt(head, base, where) {
+  const none = { merge: false, bypass: false };
+  const sha = /^[0-9a-f]{7,64}$/i;
+  if (!sha.test(head ?? '') || !sha.test(base ?? '')) return none;
+  const exists = (ref) => git(where, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) !== null;
+  if (!exists(head) || !exists(base)) return none;
+  const listed = git(where, ['diff', '--name-status', '-z', '--no-renames', `${base}...${head}`]);
+  if (listed === null) return none;
+  const parts = listed.split('\0');
+  const added = [];
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    if (!EFFORT_SPEC.test(parts[i + 1])) continue;
+    if (parts[i] !== 'A') return none;
+    added.push(parts[i + 1]);
+  }
+  if (!added.length) return none;
+  let main;
+  const visions = new Map();
+  const visionFields = (prefix, value) => {
+    const slug = visionSlug(value);
+    if (!slug) return {};
+    const file = `${prefix}.aep/visions/${slug}.md`;
+    if (!visions.has(file)) {
+      main ??= mainCheckout(where);
+      let text = null;
+      try {
+        text = main ? fs.readFileSync(path.join(main, ...file.split('/')), 'utf8') : null;
+      } catch {
+        // No vision file: it grants nothing.
+      }
+      visions.set(file, { merge: fieldIn(text, 'merge'), bypass: fieldIn(text, 'bypass') });
+    }
+    return visions.get(file);
+  };
+  const grants = added.map((file) => {
+    const text = git(where, ['show', `${head}:${file}`]);
+    const vision = visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
+    return {
+      merge: fieldIn(text, 'merge') === 'auto' || vision.merge === 'auto',
+      bypass: fieldIn(text, 'bypass') === 'allowed' || vision.bypass === 'allowed',
+    };
+  });
+  return { merge: grants.every((g) => g.merge), bypass: grants.every((g) => g.bypass) };
+}
+
+/** The kinds of ask an `allow:` list can grant, by the reason the guard would give. */
+const GRANTABLE = { force: 'force-push', base: 'push-base', tags: 'push-tags', all: 'push-tags', publish: 'publish', release: 'release', write: 'write-outside' };
+
+function kindOf(found) {
+  return typeof found === 'string' ? found : found?.kind ?? null;
+}
+
+/** The `allow:` grant a finding needs, or null for one no `allow:` covers (merges have their own). */
+function grantFor(found) {
+  return Object.hasOwn(GRANTABLE, kindOf(found)) ? GRANTABLE[kindOf(found)] : null;
+}
+
+/**
+ * A frontmatter list: `field: [a, b]` inline, `field: a`, one bare word, or
+ * `field:` followed by `- a` lines, as YAML allows and the contract reads.
+ * Quotes around an item are dropped; anything else is no list.
+ */
+function listIn(text, field) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const line = block && new RegExp(`^${field}:[ \\t]*(.*)$`, 'm').exec(block[1]);
+  if (!line) return [];
+  const value = line[1].replace(/(^|\s)#.*$/, '').trim();
+  const unquote = (item) => item.trim().replace(/^(["'])(.*)\1$/, '$2');
+  if (value === '') {
+    const items = [];
+    for (const next of block[1].slice(line.index + line[0].length).split(/\r?\n/).slice(1)) {
+      const item = /^[ \t]*-[ \t]+(.*)$/.exec(next);
+      if (!item) {
+        if (next.trim() === '' || /^[ \t]*#/.test(next)) continue;
+        break;
+      }
+      const name = unquote(item[1].replace(/(^|\s)#.*$/, ''));
+      if (/^[\w-]+$/.test(name)) items.push(name);
+    }
+    return items;
+  }
+  if (value.startsWith('[')) {
+    const close = value.indexOf(']');
+    return close < 0 ? [] : value.slice(1, close).split(',').map(unquote).filter(Boolean);
+  }
+  const single = unquote(value);
+  return /^[\w-]+$/.test(single) ? [single] : [];
+}
+
+/**
+ * The folders outside the checkout the project declares it writes: the
+ * absolute `path:` of each entry of the `outside:` list, as the
+ * project's settings write it (`- path: X` with `owner:` and `cleanup:`
+ * beside it). A relative path declares nothing.
+ */
+function outsideIn(text) {
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
+  const line = block && /^outside:[ \t]*(?:#.*)?$/m.exec(block[1]);
+  if (!line) return [];
+  const paths = [];
+  for (const next of block[1].slice(line.index + line[0].length).split(/\r?\n/).slice(1)) {
+    if (next.trim() === '' || /^[ \t]*#/.test(next)) continue;
+    if (!/^[ \t]/.test(next)) break;
+    const item = /^[ \t]*(?:-[ \t]+)?path:[ \t]*(["']?)(.+?)\1[ \t]*(?:[ \t]#.*)?$/.exec(next);
+    if (item && /^(?:[A-Za-z]:[\\/]|[\\/])/.test(item[2])) paths.push(item[2]);
+  }
+  return paths;
+}
+
+/**
+ * The effort checked out in `where`: its spec as committed at HEAD, at
+ * `.aep/efforts/<branch>/spec.md`, else the effort specs the branch adds
+ * against the primary remote's copy of the base. Returns `{ vision, allow }`:
+ * the vision a spec names, and the kinds every spec grants through `allow:`,
+ * its own or its vision file's, read on disk in the main checkout. Null where
+ * no effort is checked out.
+ */
+function effortAt(where, base) {
+  const [top, branch] = (git(where, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD']) ?? '').split(/\r?\n/);
+  if (!top || !branch || branch === 'HEAD') return null;
+  const committed = (rel) => git(where, ['show', `HEAD:${rel}`]);
+  let specs = [];
+  if (/^[\w.-]+$/.test(branch) && !branch.includes('..')) {
+    const rel = `.aep/efforts/${branch}/spec.md`;
+    const text = committed(rel);
+    if (text !== null) specs = [{ rel, text }];
+  }
+  if (!specs.length && base) {
+    const remote = primaryRemote(where, base);
+    for (const ref of [...(remote ? [`${remote}/${base}`] : []), base]) {
+      const added = git(where, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', `${ref}...HEAD`]);
+      if (added === null) continue;
+      specs = added.split('\0').filter((f) => EFFORT_SPEC.test(f)).map((rel) => ({ rel, text: committed(rel) }));
+      break;
+    }
+  }
+  if (!specs.length) return null;
+  let main;
+  const visionAllow = (rel, slug) => {
+    if (!visionSlug(slug)) return [];
+    main ??= mainCheckout(where);
+    try {
+      return main ? listIn(fs.readFileSync(path.join(main, ...`${EFFORT_SPEC.exec(rel)[1]}.aep/visions/${slug}.md`.split('/')), 'utf8'), 'allow') : [];
+    } catch {
+      return [];
+    }
+  };
+  let vision = null;
+  let allow = null;
+  for (const { rel, text } of specs) {
+    const named = fieldIn(text, 'vision');
+    vision ??= named;
+    const own = new Set([...listIn(text, 'allow'), ...visionAllow(rel, named)]);
+    allow = allow ? new Set([...allow].filter((kind) => own.has(kind))) : own;
+  }
+  return { vision, allow: [...allow] };
+}
+
+/**
+ * Fills in what `decide` needs from the session's working directory: the
+ * project's roots (the toplevel, the main checkout, every worktree), the base
+ * branch (`base:` in settings.md, else the default branch), the
+ * current branch, and lookups for pull requests, grants, the vision an effort
+ * runs under, and tags. Anything passed in wins, which
+ * is how the suite drives `decide` without a repository.
+ */
+export function resolveContext(context = {}) {
+  const cwd = context.cwd ?? process.cwd();
+  const out = { ...context, cwd };
+  if (!out.roots) {
+    const roots = [];
+    const top = git(cwd, ['rev-parse', '--show-toplevel']);
+    if (top) roots.push(top);
+    const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+    if (common && path.basename(common) === '.git') roots.push(path.dirname(common));
+    const list = git(cwd, ['worktree', 'list', '--porcelain']);
+    for (const line of (list ?? '').split(/\r?\n/)) if (line.startsWith('worktree ')) roots.push(line.slice(9));
+    if (process.env.CLAUDE_PROJECT_DIR) roots.push(process.env.CLAUDE_PROJECT_DIR);
+    if (!roots.length) roots.push(cwd);
+    out.roots = roots;
+  }
+  if (!out.mainRoot) out.mainRoot = out.roots[1] ?? out.roots[0];
+  if (out.base === undefined) {
+    const said = (root) => SETTINGS.map((rel) => frontmatterField(path.join(root, '.aep', ...rel.split('/')), 'base')).find(Boolean);
+    out.base = said(out.mainRoot) ?? said(out.roots[0])
+      ?? defaultBranch(cwd);
+    // The base as committed. The working copy above is one edit away from
+    // naming another branch, so a push is asked about for either, and what is
+    // judged by the base's copy goes by this one. Looked up once, and only when
+    // something asks: it costs git calls.
+    let known;
+    const look = () => {
+      if (known) return known;
+      const usual = defaultBranch(out.mainRoot);
+      const remote = usual && primaryRemote(out.mainRoot, usual);
+      const at = (ref) => SETTINGS.map((rel) => git(out.mainRoot, ['show', `${ref}:.aep/${rel}`])).filter((text) => text !== null);
+      const merged = remote ? at(`${remote}/${usual}`) : [];
+      const named = [merged, at('HEAD')].map((texts) => texts.map((text) => fieldIn(text, 'base')).find(Boolean)).filter(Boolean);
+      known = { merged: named[0] ?? (merged.length ? usual : out.base), all: [...named, out.base].filter(Boolean) };
+      return known;
+    };
+    out.mergedBase = () => look().merged;
+    out.bases = () => look().all;
+  }
+  if (out.mergedBase === undefined) out.mergedBase = () => out.base;
+  // Whether a directory belongs to a repository running AEP.
+  if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
+  if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
+  if (out.tmp === undefined) out.tmp = [os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR].filter(Boolean);
+  // The folders outside the checkout the settings declare, as merged: read from
+  // the primary remote's copy of the base, never the working copy an agent can
+  // edit. A folder too wide to be one build's (a root, one holding the home
+  // folder, the AEP home or a checkout) declares nothing. Read only when a
+  // write nothing else allows asks for it: it costs a git call.
+  if (out.outside === undefined) {
+    // A function, so copies of the context share one read, made at most once.
+    let declared;
+    out.outside = () => {
+      if (declared) return declared;
+      const base = out.mergedBase();
+      const remote = base && primaryRemote(out.mainRoot, base);
+      // The first that has the key says it, as `committedSettings` reads them.
+      const text = remote ? SETTINGS.map((rel) => git(out.mainRoot, ['show', `${remote}/${base}:.aep/${rel}`])).find((said) => fieldsHave(said, 'outside')) : null;
+      const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
+      declared = outsideIn(text ?? '').map((dir) => path.resolve(dir))
+        .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
+      return declared;
+    };
+  }
+  if (out.branch === undefined) {
+    out.branch = (dir) => git(dir ?? cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
+  }
+  const remotes = (dir) => (git(dir ?? cwd, ['remote']) ?? '').split(/\r?\n/).filter(Boolean);
+  if (out.ownRepo === undefined) {
+    // Whether a repository named by a tool or a flag is this clone's: the same
+    // repository as one of its remotes, whatever the remote is called.
+    out.ownRepo = (spec, dir) => {
+      const key = repoKey(String(spec ?? ''));
+      return remotes(dir).some((name) => sameKey(key, repoKey(git(dir ?? cwd, ['remote', 'get-url', name]))));
+    };
+  }
+  if (out.pullRequest === undefined) {
+    // The pull request a merge acts on, asked of the forge's own CLI exactly as
+    // the merge names it (a number, URL, branch, or none for the current
+    // branch's, in the repository it names): its head commit, its base commit,
+    // whether it comes from a fork, and its URL. Null where the CLI cannot say.
+    out.pullRequest = ({ forge, target, repo, dir }) => {
+      const where = dir ?? cwd;
+      const named = [...(target ? [String(target)] : []), ...(repo ? ['-R', String(repo)] : [])];
+      const urls = remotes(where).map((name) => git(where, ['remote', 'get-url', name])).join(' ');
+      if (forge === 'glab' || (!forge && /gitlab/i.test(urls))) {
+        const mr = json(run('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
+        if (!mr?.sha) return null;
+        return { head: mr.sha, base: mr.diff_refs?.base_sha, cross: mr.source_project_id !== mr.target_project_id, url: mr.web_url };
+      }
+      const pr = json(run('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
+      if (!pr?.headRefOid) return null;
+      return { head: pr.headRefOid, base: pr.baseRefOid, cross: pr.isCrossRepository === true, url: pr.url };
+    };
+  }
+  if (out.forgeAlias === undefined) {
+    // What a `gh` or `glab` alias expands to, from the CLI's own list
+    // (`name: expansion` or `name<TAB>expansion`), or null.
+    out.forgeAlias = (name, alias) => {
+      const list = run(name, ['alias', 'list'], cwd, 4000) ?? '';
+      for (const line of list.split(/\r?\n/)) {
+        const entry = /^\s*([^\s:]+):?\s+(.+?)\s*$/.exec(line);
+        if (entry && entry[1] === alias) return entry[2].replace(/^(['"])(.*)\1$/, '$2');
+      }
+      return null;
+    };
+  }
+  // grantedAt(head, base, dir) -> { merge, bypass }: what the human granted
+  // the effort a pull request carries (`grantAt`).
+  if (out.grantedAt === undefined) out.grantedAt = (head, base, dir) => grantAt(head, base, dir ?? cwd);
+  // The effort checked out in a directory, looked up once and only when the
+  // guard would already ask, so it costs nothing otherwise: the vision it
+  // comes from (or null), and the kinds its `allow:` grants.
+  const efforts = new Map();
+  const effort = (dir) => {
+    const where = dir ?? cwd;
+    if (!efforts.has(where)) efforts.set(where, effortAt(where, out.mergedBase()));
+    return efforts.get(where);
+  };
+  if (out.visionOf === undefined) out.visionOf = (dir) => effort(dir)?.vision ?? null;
+  if (out.allowedAt === undefined) out.allowedAt = (dir) => effort(dir)?.allow ?? [];
+  if (out.gitAlias === undefined) {
+    // What a git alias expands to in a directory's config, or null: one git
+    // call, made only for a subcommand git does not have.
+    out.gitAlias = (name, dir) => (/^[\w.-]+$/.test(name) ? git(dir ?? cwd, ['config', '--get', `alias.${name}`]) : null);
+  }
+  if (out.isTag === undefined) {
+    // A name that is a tag and not also a branch. Outside a repository, where
+    // git cannot say, a version-shaped name counts as a tag.
+    out.isTag = (name, dir) => {
+      const where = dir ?? cwd;
+      if (git(where, ['rev-parse', '--git-dir']) === null) return looksLikeVersion(name);
+      if (git(where, ['show-ref', '--verify', '--quiet', `refs/tags/${name}`]) === null) return false;
+      return git(where, ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]) === null;
+    };
+  }
+  return out;
+}
+
+function looksLikeVersion(name) {
+  return /^v?\d+(\.\d+)+([-+].*)?$/.test(name);
+}
+
+// --- shell parsing --------------------------------------------------------------
+
+const SEPARATORS = ['&&', '||', ';', '|', '&', '\n', '(', ')', '{', '}'];
+
+/**
+ * Splits a shell command into simple commands, each a list of words. Quotes are
+ * honoured (single, double, and the PowerShell backtick escape), `$( … )` and
+ * backtick substitutions are lifted out as commands of their own, and the
+ * separators bash and PowerShell share end a command. Good enough to find a
+ * `git push` in a chain; not a full shell grammar.
+ */
+export function splitCommands(text, marks) {
+  return splitPlain(stripData(String(text ?? '')), marks);
+}
+
+/**
+ * Removes heredoc bodies and PowerShell here-strings, which are data: a commit
+ * message that says "npm publish" on a line of its own is not a command.
+ */
+function stripData(src) {
+  return src
+    .replace(/(?<!<)<<-?[ \t]*(['"]?)([A-Za-z_][\w-]*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\r?\n|$)/g, '<<DATA$3')
+    .replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "''");
+}
+
+/**
+ * `marks`, when given, records how the top-level commands are joined:
+ * `seps[i]` is the separator after command `i` (null after the last), `odd`
+ * is set by a separator with no command before it, and `lifted` by a
+ * substitution lifted out as a command of its own.
+ */
+function splitPlain(src, marks) {
+  const commands = [];
+  let words = [];
+  let word = '';
+  let inWord = false;
+  if (marks) {
+    marks.seps = [];
+    marks.odd = false;
+    marks.lifted = false;
+  }
+  const endWord = () => {
+    if (inWord) words.push(word);
+    word = '';
+    inWord = false;
+  };
+  const endCommand = (sep = null) => {
+    endWord();
+    if (words.length) {
+      commands.push(words);
+      marks?.seps.push(sep);
+    } else if (marks && sep && sep !== '\n') marks.odd = true;
+    words = [];
+  };
+  const lift = (inner) => {
+    if (marks) marks.lifted = true;
+    commands.push(...splitPlain(inner));
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "'") {
+      const close = src.indexOf("'", i + 1);
+      const end = close === -1 ? src.length : close;
+      word += src.slice(i + 1, end);
+      inWord = true;
+      i = end;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== '"') {
+        // Inside double quotes a backslash escapes only what bash lets it, so a
+        // Windows path keeps its separators; a backtick is PowerShell's escape.
+        if (((src[j] === '\\' && '"\\$`'.includes(src[j + 1])) || src[j] === '`') && j + 1 < src.length) {
+          word += src[j + 1];
+          j += 2;
+          continue;
+        }
+        if (src[j] === '$' && src[j + 1] === '(') {
+          const inner = balanced(src, j + 1);
+          lift(inner.body);
+          j = inner.end + 1;
+          continue;
+        }
+        word += src[j++];
+      }
+      inWord = true;
+      i = j;
+      continue;
+    }
+    if (ch === '$' && src[i + 1] === '(') {
+      const inner = balanced(src, i + 1);
+      lift(inner.body);
+      inWord = true;
+      i = inner.end;
+      continue;
+    }
+    if (ch === '#' && !inWord) {
+      const close = src.indexOf('\n', i);
+      i = close === -1 ? src.length : close - 1;
+      continue;
+    }
+    if (ch === '`' && (src[i + 1] === '\n' || src.startsWith('\r\n', i + 1))) {
+      // A PowerShell line continuation.
+      i += src[i + 1] === '\n' ? 1 : 2;
+      continue;
+    }
+    if (ch === '`' && src.indexOf('`', i + 1) > i + 1 && !/\s/.test(src[i + 1] ?? ' ')) {
+      // A bash backtick substitution. A PowerShell escape is one character
+      // followed by text in the same word, and lands here only when a later
+      // backtick exists; both readings keep the words that matter.
+      const close = src.indexOf('`', i + 1);
+      lift(src.slice(i + 1, close));
+      i = close;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < src.length && /[\s"'\\$`;&|()<>{}#]/.test(src[i + 1]) && src[i + 1] !== '\n') {
+      word += src[i + 1];
+      inWord = true;
+      i++;
+      continue;
+    }
+    if (ch === '\\' && src[i + 1] === '\n') {
+      i++;
+      continue;
+    }
+    const sep = SEPARATORS.find((s) => src.startsWith(s, i));
+    if (sep) {
+      // `2>&1` and `&>` are redirections, not the background operator.
+      if (sep === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) {
+        word += ch;
+        inWord = true;
+        continue;
+      }
+      endCommand(sep);
+      i += sep.length - 1;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      endWord();
+      continue;
+    }
+    word += ch;
+    inWord = true;
+  }
+  endCommand();
+  return commands;
+}
+
+function balanced(src, open) {
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '(') depth++;
+    else if (src[i] === ')') {
+      depth--;
+      if (depth === 0) return { body: src.slice(open + 1, i), end: i };
+    }
+  }
+  return { body: src.slice(open + 1), end: src.length };
+}
+
+function programName(word) {
+  return path.basename(word.replace(/\\/g, '/')).toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '');
+}
+
+/**
+ * The programs that run another, with their options: `values` take a value,
+ * `flags` do not, `split` holds a command line of its own, `positional` is one
+ * word the program needs before the command (a duration, a priority, a mask, a
+ * lock file), and `unreadable` adds arguments the guard cannot see or runs the
+ * command as another user. `moves` are options that run the command in
+ * another directory or as another user, so the guard cannot read the pull
+ * request it acts on. An option outside these makes the command unclear.
+ */
+const WRAPPERS = {
+  sudo: {
+    values: ['-u', '--user', '-g', '--group', '-C', '--close-from', '-D', '--chdir', '-h', '--host', '-p', '--prompt', '-R', '--chroot', '-T', '--command-timeout', '-U', '--other-user', '-r', '--role', '-t', '--type'],
+    flags: ['-A', '--askpass', '-b', '--background', '-B', '--bell', '-E', '--preserve-env', '-H', '--set-home', '-i', '--login', '-K', '--remove-timestamp', '-k', '--reset-timestamp', '-n', '--non-interactive', '-N', '--no-update', '-P', '--preserve-groups', '-S', '--stdin', '-s', '--shell'],
+    moves: ['-u', '--user', '-g', '--group', '-D', '--chdir', '-R', '--chroot'],
+  },
+  env: {
+    values: ['-u', '--unset', '-C', '--chdir', '-P'],
+    flags: ['-i', '--ignore-environment', '-0', '--null', '-v', '--debug', '--ignore-signal', '--default-signal', '--block-signal', '--list-signal-handling'],
+    split: ['-S', '--split-string'],
+    moves: ['-C', '--chdir'],
+  },
+  command: { flags: ['-p', '-v', '-V'] },
+  exec: { values: ['-a'], flags: ['-c', '-l'] },
+  time: { values: ['-f', '--format', '-o', '--output'], flags: ['-a', '--append', '-p', '--portability', '-q', '--quiet', '-v', '--verbose'] },
+  nohup: {},
+  nice: { values: ['-n', '--adjustment'] },
+  timeout: { values: ['-s', '--signal', '-k', '--kill-after'], flags: ['--preserve-status', '--foreground', '-v', '--verbose'], positional: /^\d+(\.\d+)?[smhd]?$/ },
+  xargs: {
+    values: ['-a', '--arg-file', '-d', '--delimiter', '-E', '-I', '-L', '-n', '--max-args', '-P', '--max-procs', '-s', '--max-chars', '--process-slot-var'],
+    flags: ['-0', '--null', '-r', '--no-run-if-empty', '-t', '--verbose', '-p', '--interactive', '-x', '--exit', '--open-tty', '-o'],
+    unreadable: true,
+  },
+  call: {},
+  stdbuf: { values: ['-i', '--input', '-o', '--output', '-e', '--error'] },
+  unbuffer: { flags: ['-p'] },
+  chrt: { flags: ['-a', '--all-tasks', '-b', '--batch', '-d', '--deadline', '-f', '--fifo', '-i', '--idle', '-o', '--other', '-r', '--rr', '-R', '--reset-on-fork', '-v', '--verbose'], values: ['-T', '--sched-runtime', '-P', '--sched-period', '-D', '--sched-deadline'], positional: /^\d+$/ },
+  ionice: { values: ['-c', '--class', '-n', '--classdata'], flags: ['-t', '--ignore'] },
+  taskset: { flags: ['-a', '--all-tasks', '-c', '--cpu-list'], positional: /^(0x)?[0-9a-f,-]+$/i },
+  caffeinate: { values: ['-t', '-w'], flags: ['-d', '-i', '-m', '-s', '-u'] },
+  flock: {
+    values: ['-w', '--timeout', '-E', '--conflict-exit-code'],
+    flags: ['-s', '--shared', '-x', '-e', '--exclusive', '-u', '--unlock', '-n', '--nb', '--nonblock', '-o', '--close', '-F', '--no-fork', '--verbose'],
+    split: ['-c', '--command'],
+    positional: /^.+$/,
+    // `-c <command>` may also follow the lock file, where the options end.
+    unreadable: true,
+  },
+  setsid: { flags: ['-c', '--ctty', '-f', '--fork', '-w', '--wait'] },
+  doas: { values: ['-u', '-C'], flags: ['-n', '-s', '-L'], unreadable: true },
+  runuser: { values: ['-u', '--user', '-g', '--group', '-G', '--supp-group', '-s', '--shell', '-w', '--whitelist-environment'], flags: ['-l', '--login', '-m', '-p', '--preserve-environment', '-P', '--pty'], split: ['-c', '--command'], unreadable: true },
+  su: { values: ['-g', '--group', '-G', '--supp-group', '-s', '--shell', '-w', '--whitelist-environment'], flags: ['-', '-l', '--login', '-m', '-p', '--preserve-environment', '-P', '--pty', '-f', '--fast'], split: ['-c', '--command', '--session-command'], unreadable: true },
+  npx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '--no-install', '--ignore-existing', '-q', '--quiet'], split: ['-c', '--call'] },
+  pnpx: { values: ['-p', '--package'], flags: ['-y', '--yes', '--no', '-q', '--quiet'], split: ['-c', '--call'] },
+  bunx: { values: ['-p', '--package'], flags: ['--bun', '--no-install', '--silent', '--verbose'] },
+  dlx: { values: ['--package'], flags: ['-s', '--silent', '--quiet'], split: ['-c', '--shell-mode'] },
+};
+
+/**
+ * Reads one wrapper's options off the front of `rest`: the words left, whether
+ * they could all be read, and any command line an option such as `env -S`
+ * holds, which is split into words in its place.
+ */
+function wrapperOptions(spec, rest) {
+  const values = new Set(spec.values ?? []);
+  const flags = new Set(spec.flags ?? []);
+  const split = new Set(spec.split ?? []);
+  const moves = new Set(spec.moves ?? []);
+  let unclear = Boolean(spec.unreadable);
+  let i = 0;
+  const lineFrom = (value) => {
+    // A command line held by an option is read, but how it expands is not.
+    unclear = true;
+    return splitCommands(value)[0] ?? [];
+  };
+  const seen = (option) => {
+    if (moves.has(option)) unclear = true;
+  };
+  while (i < rest.length && rest[i].startsWith('-') && (rest[i] !== '-' || flags.has('-'))) {
+    const arg = rest[i];
+    if (arg === '--') {
+      i++;
+      break;
+    }
+    const long = /^(--[\w-]+)=(.*)$/s.exec(arg);
+    if (long) {
+      if (split.has(long[1])) return { rest: [...lineFrom(long[2]), ...rest.slice(i + 1)], unclear };
+      seen(long[1]);
+      if (!values.has(long[1]) && !flags.has(long[1])) unclear = true;
+      i++;
+      continue;
+    }
+    if (arg.startsWith('--') || arg.length <= 2) {
+      if (split.has(arg)) return { rest: [...lineFrom(rest[i + 1] ?? ''), ...rest.slice(i + 2)], unclear };
+      seen(arg);
+      if (values.has(arg)) i += 2;
+      else {
+        if (!flags.has(arg)) unclear = true;
+        i++;
+      }
+      continue;
+    }
+    // `nice -10` is an adjustment; otherwise a cluster of short options, the
+    // last of which may take a value, glued or as the next word.
+    if (/^-\d+$/.test(arg) && spec === WRAPPERS.nice) {
+      i++;
+      continue;
+    }
+    let consumed = 1;
+    for (let k = 1; k < arg.length; k++) {
+      const option = `-${arg[k]}`;
+      if (split.has(option)) {
+        const glued = arg.slice(k + 1);
+        return { rest: [...lineFrom(glued || (rest[i + 1] ?? '')), ...rest.slice(i + (glued ? 1 : 2))], unclear };
+      }
+      seen(option);
+      if (values.has(option)) {
+        if (k === arg.length - 1) consumed = 2;
+        break;
+      }
+      if (!flags.has(option)) {
+        unclear = true;
+        break;
+      }
+    }
+    i += consumed;
+  }
+  if (spec.positional) {
+    if (spec.positional.test(rest[i] ?? '')) i++;
+    else unclear = true;
+  }
+  return { rest: rest.slice(i), unclear };
+}
+
+/**
+ * Drops what precedes the real program: assignments, `sudo`, `&`, `npx` and
+ * kin, with their options. `unclear` is set where a wrapper's arguments could
+ * not all be read, so where the program starts is a guess.
+ */
+function unwrap(words) {
+  let rest = [...words];
+  let unclear = false;
+  for (;;) {
+    if (!rest.length) return { words: rest, unclear };
+    const first = rest[0];
+    if (first === '&' || first === '.' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(first) || /^\$env:/i.test(first)) {
+      rest = rest.slice(1);
+      continue;
+    }
+    const name = programName(first);
+    const dlx = (name === 'pnpm' || name === 'yarn') && rest[1] === 'dlx';
+    const spec = dlx ? WRAPPERS.dlx : Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : null;
+    if (spec) {
+      const read = wrapperOptions(spec, rest.slice(dlx ? 2 : 1));
+      rest = read.rest;
+      unclear ||= read.unclear;
+      continue;
+    }
+    return { words: rest, unclear };
+  }
+}
+
+/** `bash|sh|zsh -c <script>` or `pwsh|powershell [-NoProfile] -Command <script>`, exactly as typed. */
+function plainShell(words) {
+  if (/^(bash|sh|zsh)$/.test(words[0] ?? '')) return words.length === 3 && words[1] === '-c';
+  if (!/^(pwsh|powershell)$/i.test(words[0] ?? '')) return false;
+  const options = words.slice(1, -1).map((word) => word.toLowerCase());
+  return words.length >= 3 && options[options.length - 1] === '-command' && (options.length === 1 || (options.length === 2 && options[0] === '-noprofile'));
+}
+
+/** The script a nested shell runs, as in `bash -c "…"` or `pwsh -Command …`. */
+function nestedScript(name, args) {
+  if (['bash', 'sh', 'zsh', 'dash'].includes(name)) {
+    const at = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
+    return at >= 0 ? args[at + 1] : null;
+  }
+  if (['pwsh', 'powershell', 'cmd'].includes(name)) {
+    const at = args.findIndex((arg) => /^([-/](c|command|encodedcommand)|\/k)$/i.test(arg));
+    if (at < 0) return null;
+    if (/encoded/i.test(args[at])) {
+      try {
+        return Buffer.from(args[at + 1] ?? '', 'base64').toString('utf16le');
+      } catch {
+        return null;
+      }
+    }
+    return args.slice(at + 1).join(' ');
+  }
+  if (name === 'invoke-expression' || name === 'iex' || name === 'eval') return args.join(' ');
+  return null;
+}
+
+// --- rules ----------------------------------------------------------------------
+
+/** Hosts that are this machine, for `net use` to a local share. */
+function thisMachine(host) {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, '');
+  return ['localhost', '::1', '.', '?', os.hostname().toLowerCase()].includes(name)
+    || /^127\./.test(name) || name.endsWith('.localhost') || name.startsWith(`${os.hostname().toLowerCase()}.`);
+}
+
+/** Programs that only read or record text: an API name in their arguments calls nothing. */
+const READS_TEXT = new Set(["grep", "egrep", "rg", "git", "findstr", "select-string", "sls", "cat", "type", "gc", "get-content", "less", "head", "tail", "echo", "write-output", "gh", "glab"]);
+
+/**
+ * A command that maps a drive letter: `subst X: <path>`, `net use X:` to a
+ * share on this machine, `New-PSDrive -Persist`, a DOS Devices registry
+ * entry, or a call to `DefineDosDevice`. Listing letters and removing one
+ * (`subst X: /D`, `net use X: /delete`) are not mappings.
+ */
+function checkDrive(name, args) {
+  // The API is refused where it is called (a script's `DefineDosDevice(`, or
+  // rundll32), never where its name is only read: a search, a log, a message.
+  if (!READS_TEXT.has(name)) {
+    // PowerShell names the call as its program: [K]::DefineDosDevice(...).
+    if (/DefineDosDevice/i.test(name) || args.some((arg) => /DefineDosDevice\w*\s*\(/i.test(arg))) return 'drive';
+    if (name === 'rundll32' && args.some((arg) => /DefineDosDevice/i.test(arg))) return 'drive';
+  }
+  if (name === 'subst') {
+    if (args.some((arg) => /^\/d$/i.test(arg))) return null;
+    return args.length >= 2 && /^[A-Za-z]:$/.test(args[0]) ? 'drive' : null;
+  }
+  if (name === 'net' && /^use$/i.test(args[0] ?? '')) {
+    if (args.some((arg) => /^\/d(elete)?$/i.test(arg))) return null;
+    // Only a letter (or `*`, the next free one) is a mapping; a bare share connection is not.
+    if (!args.slice(1).some((arg) => /^([A-Za-z]:|\*)$/.test(arg))) return null;
+    // A shell may have eaten one of the two leading backslashes; either form names a host.
+    const host = args.slice(1).map((arg) => /^[\\/]{1,2}([^\\/]+)[\\/]/.exec(arg)?.[1]).find(Boolean);
+    return host && thisMachine(host) ? 'drive' : null;
+  }
+  if (['new-psdrive', 'ndr', 'mount'].includes(name)) {
+    // PowerShell takes any unambiguous prefix of a parameter: -Pe, -Pers, -Persist.
+    return args.some((arg) => /^-pe(r(s(i(s(t)?)?)?)?)?(:\$?true)?$/i.test(arg)) ? 'drive' : null;
+  }
+  if (['reg', 'new-itemproperty', 'set-itemproperty', 'new-item', 'set-item', 'sp', 'ni', 'si'].includes(name)) {
+    // Reading or deleting a DOS Devices entry maps nothing; deleting one is the registry's `subst X: /D`.
+    return /dos\s*devices/i.test(args.join(' ')) && !/^(query|export|delete)$/i.test(args[0] ?? '') ? 'drive' : null;
+  }
+  return null;
+}
+
+/** `git worktree add` options that take a value. */
+const WORKTREE_VALUE_OPTIONS = new Set(['-b', '-B', '--reason']);
+
+/** `git worktree add <path>` into a `.aep/worktrees/` folder, which only AEP's scripts make. */
+function checkWorktreeAdd(rest, dir) {
+  if (rest[0] !== 'add') return null;
+  for (let k = 1; k < rest.length; k++) {
+    const arg = rest[k];
+    if (WORKTREE_VALUE_OPTIONS.has(arg)) {
+      k++;
+      continue;
+    }
+    if (arg === '--') {
+      const target = rest[k + 1];
+      return target && aepWorktreePath(path.resolve(dir, target)) ? 'worktree' : null;
+    }
+    if (arg.startsWith('-')) continue;
+    return aepWorktreePath(path.resolve(dir, arg)) ? 'worktree' : null;
+  }
+  return null;
+}
+
+function aepWorktreePath(target) {
+  return /(^|\/)\.aep\/worktrees(\/|$)/i.test(target.replace(/\\/g, '/'));
+}
+
+const PUBLISHERS = [
+  { program: ['cargo'], sub: ['publish'] },
+  { program: ['twine'], sub: ['upload'] },
+  { program: ['gem'], sub: ['push'] },
+  { program: ['poetry', 'flit', 'hatch', 'uv', 'pdm', 'deno', 'jsr', 'vsce', 'ovsx', 'changeset', 'lerna'], sub: ['publish'] },
+  { program: ['dotnet'], sub: ['nuget'], next: 'push' },
+  { program: ['nuget'], sub: ['push'] },
+  { program: ['mvn', 'mvnw'], sub: ['deploy'] },
+  { program: ['gradle', 'gradlew'], sub: ['publish'] },
+  { program: ['docker', 'podman'], sub: ['push'] },
+];
+
+/** The words after the program, without its leading options. */
+const VALUE_OPTIONS = new Set(['-R', '--repo', '--filter', '-F', '--workspace', '-w', '--cwd', '-C', '--dir', '--prefix', '--manifest-path', '-p', '--package', '--registry', '--tag', '--otp', '--access', '-H', '--hostname']);
+
+function positionals(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (VALUE_OPTIONS.has(args[i])) i++;
+    else if (!args[i].startsWith('-')) out.push(args[i]);
+  }
+  return out;
+}
+
+const JS_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+
+function checkPublish(name, args) {
+  if (args.includes('--dry-run') || (args.includes('-n') && name === 'cargo')) return null;
+  const words = positionals(args);
+  // `npm run publish` runs a script named publish, which is asked about too.
+  if (JS_MANAGERS.has(name)) return words.includes('publish') || (words[0] === 'dist-tag' && words[1] === 'add') ? 'publish' : null;
+  for (const rule of PUBLISHERS) {
+    if (!rule.program.includes(name)) continue;
+    if (name === 'gradle' || name === 'gradlew') {
+      if (words.some((word) => /^(:.*:)?publish/.test(word))) return 'publish';
+      continue;
+    }
+    if (name === 'mvn' || name === 'mvnw') {
+      if (words.includes('deploy') || words.some((word) => /:deploy$/.test(word))) return 'publish';
+      continue;
+    }
+    if (rule.sub.includes(words[0]) && (!rule.next || words[1] === rule.next)) return 'publish';
+  }
+  return null;
+}
+
+/**
+ * A merge the human already granted is theirs, so it is allowed outright and
+ * not left to the runtime's permission mode. The forge's CLI names the pull
+ * request the merge acts on, exactly as the merge names it; it must be this
+ * clone's own repository's and not from a fork, and its grant (`grantedAt`)
+ * must cover merging, and bypassing the rules too for `--admin`. A merge of a
+ * whole stack, set to merge later, chained after other commands, with its
+ * target or repository unclear is asked as a shape the guard cannot read; one
+ * the forge cannot name, or with no grant, is asked as a merge.
+ */
+function checkMerge({ forge = null, target, repo, admin = false, stack = false, auto = false, unclear = false, expectedHead, dir }, context) {
+  // An auto-merge lands a later head nobody read; a merge chained after other
+  // commands may act on a pull request they changed. Neither is read.
+  if (stack || auto || unclear || context.repoOverride || context.chained || context.unclearWrap) return 'shape';
+  const refused = admin ? 'bypass' : 'merge';
+  if (typeof context.pullRequest !== 'function' || typeof context.grantedAt !== 'function') return refused;
+  const where = dir ?? context.cwd;
+  const named = target === undefined || target === null || target === '' ? undefined : String(target).replace(/^#(?=\d+$)/, '');
+  const inRepo = repo === undefined || repo === null || repo === '' ? undefined : String(repo);
+  if (inRepo && !context.ownRepo?.(inRepo, where)) return refused;
+  // With no target, the current branch's pull request in this clone; the
+  // repository named must then be the one it belongs to.
+  const pr = context.pullRequest({ forge, target: named, repo: named ? inRepo : undefined, dir: where });
+  if (!pr?.head || pr.cross || !context.ownRepo?.(pr.url, where)) return refused;
+  if (inRepo && !sameKey(repoKey(inRepo), repoKey(pr.url))) return refused;
+  // An expected head may be the full commit or a prefix of at least seven.
+  if (expectedHead !== undefined && expectedHead !== null && expectedHead !== '') {
+    const expected = String(expectedHead).toLowerCase();
+    if (!/^[0-9a-f]{7,64}$/.test(expected) || !String(pr.head).toLowerCase().startsWith(expected)) return refused;
+  }
+  const granted = context.grantedAt(pr.head, pr.base, where);
+  const grant = typeof granted === 'object' && granted !== null ? granted : { merge: granted === true, bypass: false };
+  if (!grant.merge) return refused;
+  return admin && !grant.bypass ? 'bypass' : 'allow';
+}
+
+/**
+ * The `aep.mjs` scripts a directory may run as its own: the one in its
+ * worktree's toplevel and the one in the main checkout, each only while it is
+ * the file the base has. An agent can edit its working copy or commit a
+ * change; neither matches the primary remote's copy of the base, so neither
+ * runs as the repository's own.
+ */
+function ownAepScripts(dir, base) {
+  const rel = '.aep/scripts/aep.mjs';
+  const tops = [git(dir, ['rev-parse', '--show-toplevel']), mainCheckout(dir)].filter(Boolean);
+  return tops.filter((top) => {
+    if (git(top, ['status', '--porcelain', '--', rel]) !== '') return false;
+    const remote = base && primaryRemote(top, base);
+    const head = git(top, ['rev-parse', `HEAD:${rel}`]);
+    return Boolean(remote && head && head === git(top, ['rev-parse', `${remote}/${base}:${rel}`]));
+  }).map((top) => path.join(top, ...rel.split('/')));
+}
+
+/** Whether `wanted` names the effort a branch holds, as `aep.mjs` resolves a name: whole, by number, or by slug. */
+function namesEffort(wanted, branch) {
+  if (!branch) return false;
+  if (wanted === branch) return true;
+  return /^\d+$/.test(wanted) ? branch.startsWith(`${wanted}-`) : /^\d+-/.test(branch) && branch.replace(/^\d+-/, '') === wanted;
+}
+
+/**
+ * `node <repo>/.aep/scripts/aep.mjs land [<effort>] [--bypass <why>]` merges
+ * the current branch's pull request, past the rules under `--bypass`. It
+ * refuses to merge without a grant itself, so the guard allows it when the
+ * grant verifies and otherwise stands aside rather than raise a button for an
+ * effort that stops at ready. Allowed only as typed: the bare `node`, no
+ * options or environment before it, the repository's own script, and an
+ * effort, if named, that the current branch holds.
+ */
+function checkLand(words, context) {
+  if (!/^node(\.exe)?$/.test(words[0] ?? '') || words[2] !== 'land') return null;
+  const script = words[1] ?? '';
+  if (!/(^|[\\/])aep\.mjs$/i.test(script)) return null;
+  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd, context.mergedBase?.() ?? context.base);
+  const resolved = canonical(path.resolve(context.cwd, script));
+  if (!(own ?? []).some((file) => canonical(file) === resolved)) return null;
+  let admin = false;
+  const efforts = [];
+  for (let i = 3; i < words.length; i++) {
+    if (words[i] === '--bypass') {
+      if (words[i + 1] === undefined) return null;
+      admin = true;
+      i++;
+    } else if (words[i].startsWith('--bypass=')) admin = true;
+    else if (words[i].startsWith('-')) return null;
+    else efforts.push(words[i]);
+  }
+  if (efforts.length > 1) return null;
+  if (efforts.length) {
+    const branch = typeof context.branch === 'function' ? context.branch(context.cwd) : context.branch;
+    if (!namesEffort(efforts[0], branch)) return null;
+  }
+  return checkMerge({ admin, dir: context.cwd }, context) === 'allow' ? 'allow' : null;
+}
+
+/** Options that take a value, for `gh pr merge` and `glab mr merge` apart: `-m` is gh's `--merge`, glab's `--message`. */
+const MERGE_VALUE_OPTIONS = {
+  gh: new Set(['-R', '--repo', '-t', '--subject', '-b', '--body', '-F', '--body-file', '--match-head-commit', '-A', '--author-email']),
+  glab: new Set(['-R', '--repo', '-m', '--message', '--squash-message', '--sha']),
+};
+
+/** Options that arm a merge for later: gh's `--auto`, glab's `--auto-merge` and `--when-pipeline-succeeds`. */
+const AUTO_MERGE = new Set(['--auto', '--auto-merge', '--when-pipeline-succeeds']);
+
+/**
+ * Reads `gh pr merge …` or `glab mr merge …` from the words after the program:
+ * the one target, the repository wherever `-R` sits and however it is written,
+ * `--admin` and auto-merge in any form but `=false`. More than one target makes it
+ * unclear, which is also where an unknown option's value lands.
+ */
+function mergeArgs(forge, args) {
+  const values = MERGE_VALUE_OPTIONS[forge];
+  const words = [];
+  let repo;
+  let admin = false;
+  let auto = false;
+  let unclear = false;
+  let expectedHead;
+  // The head a merge pins: gh's --match-head-commit, glab's --sha.
+  const pins = forge === 'glab' ? ['--sha'] : ['--match-head-commit'];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--') {
+      words.push(...args.slice(i + 1));
+      break;
+    }
+    const long = /^(--[\w-]+)=(.*)$/s.exec(arg);
+    if (long) {
+      if (long[1] === '--repo') repo = long[2];
+      else if (long[1] === '--admin') admin = !/^false$/i.test(long[2]);
+      else if (AUTO_MERGE.has(long[1])) auto = !/^false$/i.test(long[2]);
+      else if (pins.includes(long[1])) expectedHead = long[2];
+      continue;
+    }
+    if (/^-R./.test(arg)) {
+      repo = arg.slice(2).replace(/^=/, '');
+      continue;
+    }
+    // A combined shorthand carrying -R (`-dRother/x`) names a repository the
+    // reader would have to unpick; it is asked.
+    if (/^-[A-Za-z]+R/.test(arg)) unclear = true;
+    if (values.has(arg)) {
+      if (arg === '-R' || arg === '--repo') repo = args[i + 1];
+      else if (pins.includes(arg)) expectedHead = args[i + 1] ?? '';
+      i++;
+      continue;
+    }
+    if (arg === '--admin') admin = true;
+    else if (AUTO_MERGE.has(arg)) auto = true;
+    else if (!arg.startsWith('-')) words.push(arg);
+  }
+  // words: the subcommand pair, then at most one target.
+  if (words.length > 3) unclear = true;
+  return { target: words[2], repo, admin, auto, unclear, expectedHead };
+}
+
+function checkForge(name, args, context) {
+  const words = positionals(args);
+  if (name === 'gh') {
+    if (words[0] === 'pr' && words[1] === 'merge') return checkMerge({ forge: 'gh', ...mergeArgs('gh', args) }, context);
+    if (words[0] === 'release' && words[1] === 'create') return 'release';
+    if (words[0] === 'api') return checkApi(args);
+  }
+  if (name === 'glab') {
+    if (words[0] === 'mr' && words[1] === 'merge') return checkMerge({ forge: 'glab', ...mergeArgs('glab', args) }, context);
+    if (words[0] === 'release' && words[1] === 'create') return 'release';
+    if (words[0] === 'api') return checkApi(args);
+  }
+  if ((name === 'gh' || name === 'glab') && words[0] && !FORGE_COMMANDS[name].has(words[0]) && (context.aliasDepth ?? 0) < 3) {
+    return checkAlias(name, words[0], args.slice(args.indexOf(words[0]) + 1), context);
+  }
+  if (name === 'tea' && words[0] === 'pr' && words[1] === 'merge') return 'merge';
+  if (['curl', 'wget', 'http', 'https', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr'].includes(name)) return checkApi(args);
+  if (['semantic-release', 'goreleaser', 'release-it'].includes(name)) {
+    if (args.includes('--dry-run') || args.includes('--snapshot')) return null;
+    if (name === 'goreleaser' && words[0] && words[0] !== 'release') return null;
+    return 'release';
+  }
+  return null;
+}
+
+/** The forge CLIs' own top-level commands; any other first word may be an alias. */
+const FORGE_COMMANDS = {
+  gh: new Set(['accessibility', 'actions', 'agent-task', 'alias', 'api', 'attestation', 'auth', 'browse', 'cache', 'codespace', 'completion', 'config', 'copilot', 'discussion', 'environment', 'exit-codes', 'extension', 'formatting', 'gist', 'gpg-key', 'help', 'issue', 'label', 'licenses', 'mintty', 'org', 'pr', 'preview', 'project', 'reference', 'release', 'repo', 'ruleset', 'run', 'search', 'secret', 'skill', 'ssh-key', 'status', 'telemetry', 'variable', 'version', 'workflow']),
+  glab: new Set(['alias', 'api', 'attestation', 'auth', 'changelog', 'check-update', 'ci', 'cluster', 'completion', 'config', 'deploy-key', 'duo', 'gpg-key', 'help', 'incident', 'issue', 'iteration', 'job', 'label', 'milestone', 'mr', 'opentofu', 'release', 'repo', 'runner', 'schedule', 'securefile', 'snippet', 'ssh-key', 'stack', 'token', 'user', 'variable', 'version']),
+};
+
+/**
+ * A forge CLI alias, such as `gh alias set m 'pr merge'`, is read as what it
+ * expands to. An alias with placeholders or one that runs a shell is asked
+ * when it mentions a merge or a release, since its expansion cannot be read.
+ */
+function checkAlias(name, alias, rest, context) {
+  const expansion = context.forgeAlias?.(name, alias);
+  if (!expansion) return null;
+  if (expansion.startsWith('!') || expansion.includes('$')) {
+    return /\bmerge\b/i.test(expansion) ? 'merge' : /\brelease\b/i.test(expansion) ? 'release' : null;
+  }
+  const words = splitCommands(expansion)[0] ?? [];
+  return checkForge(name, [...words, ...rest], { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 });
+}
+
+/** A forge's REST or GraphQL call that merges a pull request or creates a release. */
+function checkApi(args) {
+  const joined = args.join(' ');
+  if (/\/pulls\/\d+\/merge\b|\/merge_requests\/\d+\/merge\b|mergePullRequest|enablePullRequestAutoMerge|mergeBranch\b/.test(joined)) return 'merge';
+  const method = (() => {
+    const at = args.findIndex((arg) => /^(-X|--method|-Method)$/i.test(arg));
+    if (at >= 0) return (args[at + 1] ?? '').toUpperCase();
+    const glued = args.find((arg) => /^(-X|--method=)/.test(arg));
+    if (glued) return glued.replace(/^(-X|--method=)/, '').toUpperCase();
+    // `gh api` and curl switch to POST when given fields or a body.
+    return args.some((arg) => /^(-f|-F|--field|--raw-field|--input|-d|--data.*|-Body)$/i.test(arg)) ? 'POST' : 'GET';
+  })();
+  if (method === 'POST' && /\/releases\/?(\s|$|\?)/.test(`${joined} `)) return 'release';
+  return null;
+}
+
+const PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
+
+/** Git's own commands, which no alias can replace; any other subcommand may be an alias. */
+const GIT_COMMANDS = new Set(['add', 'am', 'annotate', 'apply', 'archive', 'backfill', 'bisect', 'blame', 'branch', 'bugreport', 'bundle', 'cat-file', 'check-attr', 'check-ignore',
+  'check-mailmap', 'check-ref-format', 'checkout', 'checkout-index', 'cherry', 'cherry-pick', 'citool', 'clean', 'clone', 'column', 'commit', 'commit-graph', 'commit-tree', 'config',
+  'count-objects', 'credential', 'daemon', 'describe', 'diagnose', 'diff', 'diff-files', 'diff-index', 'diff-tree', 'difftool', 'fast-export', 'fast-import', 'fetch', 'fetch-pack',
+  'filter-branch', 'fmt-merge-msg', 'for-each-ref', 'for-each-repo', 'format-patch', 'fsck', 'gc', 'get-tar-commit-id', 'grep', 'gui', 'hash-object', 'help', 'hook', 'index-pack',
+  'init', 'instaweb', 'interpret-trailers', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'maintenance', 'merge', 'merge-base', 'merge-file', 'merge-index', 'merge-tree', 'mergetool',
+  'mktag', 'mktree', 'multi-pack-index', 'mv', 'name-rev', 'notes', 'pack-objects', 'pack-redundant', 'pack-refs', 'patch-id', 'prune', 'prune-packed', 'pull', 'push', 'range-diff',
+  'read-tree', 'rebase', 'reflog', 'refs', 'remote', 'repack', 'replace', 'replay', 'request-pull', 'rerere', 'reset', 'restore', 'rev-list', 'rev-parse', 'revert', 'rm',
+  'send-email', 'send-pack', 'shortlog', 'show', 'show-branch', 'show-index', 'show-ref', 'sparse-checkout', 'stage', 'stash', 'status', 'stripspace', 'submodule', 'switch',
+  'symbolic-ref', 'tag', 'unpack-file', 'unpack-objects', 'update-index', 'update-ref', 'update-server-info', 'var', 'verify-commit', 'verify-pack', 'verify-tag', 'version',
+  'whatchanged', 'worktree', 'write-tree']);
+
+/** Reads `git <global options> push …` and returns the reason to ask, if any. */
+function checkGit(args, context) {
+  let dir = context.cwd;
+  let i = 0;
+  const aliases = new Map();
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C') {
+      dir = path.resolve(context.cwd, args[i + 1] ?? '.');
+      i += 2;
+    } else if (args[i] === '-c' || args[i] === '--git-dir' || args[i] === '--work-tree' || args[i] === '--namespace') {
+      const alias = args[i] === '-c' && /^alias\.([^=]+)=(.*)$/is.exec(args[i + 1] ?? '');
+      if (alias) aliases.set(alias[1].toLowerCase(), alias[2]);
+      i += 2;
+    } else i += 1;
+  }
+  // A subcommand git does not have is an alias, given on the command line or
+  // in git's config, read as what it expands to: a shell alias as a command the
+  // guard cannot fully read, a git one as git words. Git never lets an alias
+  // replace a built-in, and config is asked only for a word that is not one.
+  const sub = args[i];
+  const aliased = sub !== undefined && !sub.startsWith('-') && !GIT_COMMANDS.has(sub);
+  const alias = !aliased ? undefined
+    : aliases.get(sub.toLowerCase()) ?? (typeof context.gitAlias === 'function' ? context.gitAlias(sub, dir) ?? undefined : undefined);
+  if (alias !== undefined) {
+    // An alias of an alias of an alias is not followed further: asked.
+    if ((context.aliasDepth ?? 0) >= 3) return 'alias';
+    const deeper = { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 };
+    if (alias.startsWith('!')) {
+      return checkShell(`${alias.slice(1)} ${args.slice(i + 1).join(' ')}`, { ...deeper, unclearWrap: true, granted: undefined });
+    }
+    return checkGit([...args.slice(0, i), ...(splitCommands(alias)[0] ?? []), ...args.slice(i + 1)], deeper);
+  }
+  if (args[i] === 'worktree') return checkWorktreeAdd(args.slice(i + 1), dir);
+  if (args[i] !== 'push') return null;
+  const rest = args.slice(i + 1);
+  if (rest.includes('--dry-run') || rest.includes('-n')) return null;
+  const positional = [];
+  let force = false;
+  let tags = false;
+  let all = false;
+  let deleting = false;
+  for (let k = 0; k < rest.length; k++) {
+    const arg = rest[k];
+    if (PUSH_VALUE_OPTIONS.has(arg)) {
+      k++;
+      continue;
+    }
+    if (arg === '--') {
+      positional.push(...rest.slice(k + 1));
+      break;
+    }
+    if (/^--force(-with-lease|-if-includes)?(=.*)?$/.test(arg)) force = true;
+    else if (arg === '--tags' || arg === '--follow-tags') tags = true;
+    else if (arg === '--mirror' || arg === '--all' || arg === '--branches') all = true;
+    else if (arg === '--delete') deleting = true;
+    else if (/^-[A-Za-z]+$/.test(arg)) {
+      if (arg.includes('f')) force = true;
+      if (arg.includes('d')) deleting = true;
+    } else if (!arg.startsWith('-')) positional.push(arg);
+  }
+  // Every reason the push gives, in the order they are asked; the first the
+  // effort has not granted through `allow:` is the answer.
+  const hits = [];
+  if (force) hits.push('force');
+  if (all) hits.push('all');
+  if (tags) hits.push('tags');
+  const bases = new Set(['main', 'master', ...(context.bases?.() ?? [context.base])].filter(Boolean));
+  const refspecs = positional.slice(1);
+  const current = () => (typeof context.branch === 'function' ? context.branch(dir) : context.branch) ?? null;
+  if (!refspecs.length) {
+    const branch = current();
+    if (branch && bases.has(branch)) hits.push({ kind: 'base', base: branch });
+  }
+  for (const refspec of refspecs) {
+    if (refspec.startsWith('+')) hits.push('force');
+    const spec = refspec.replace(/^\+/, '');
+    const [src, dst] = spec.includes(':') ? spec.split(/:(.*)/s) : [spec, undefined];
+    const target = dst === undefined ? src : dst || src;
+    if (/^refs\/tags\//.test(target) || /^refs\/tags\//.test(src)) {
+      hits.push('tags');
+      continue;
+    }
+    let name = target.replace(/^refs\/heads\//, '');
+    if (name === 'HEAD' || name === '@') name = current() ?? name;
+    if (bases.has(name)) {
+      hits.push({ kind: 'base', base: name });
+      continue;
+    }
+    if (deleting) continue;
+    if (dst === undefined && !src.startsWith('refs/') && typeof context.isTag === 'function' && context.isTag(src, dir)) hits.push('tags');
+    else if (dst === undefined && Array.isArray(context.tags) && context.tags.includes(src)) hits.push('tags');
+  }
+  return hits.find((hit) => !isGranted(hit, context)) ?? null;
+}
+
+/** Whether the effort granted this finding through `allow:`, in the pass that reads grants. */
+function isGranted(found, context) {
+  const kind = grantFor(found);
+  return Boolean(kind && context.granted?.has(kind));
+}
+
+function checkWords(words, context, depth) {
+  const { words: command, unclear } = unwrap(words);
+  if (!command.length) return null;
+  if (unclear && !context.unclearWrap) {
+    // Where the program starts is a guess: read every place it could start,
+    // and any word that is a command line of its own (`su bob -c "…"`), with
+    // any merge found asked as a shape the guard cannot read and nothing granted.
+    const ctx = { ...context, unclearWrap: true, granted: undefined };
+    for (let at = 0; at < command.length; at++) {
+      const found = (depth < 3 && /\s/.test(command[at]) ? checkShell(command[at], ctx, depth + 1) : null) ?? checkWords(command.slice(at), ctx, depth);
+      if (found) return found;
+    }
+    return null;
+  }
+  const name = programName(command[0]);
+  const args = command.slice(1);
+  if (depth < 3) {
+    const script = nestedScript(name, args);
+    if (script) {
+      // Only a shell run exactly as `bash -c <script>` or `pwsh [-NoProfile]
+      // -Command <script>` runs nothing but the script: any other word (a
+      // script file, a profile, an environment variable) may run more, so
+      // nothing inside it is allowed or granted: what would have been allowed
+      // is a reserved act it cannot verify, and asks.
+      if (plainShell(words)) {
+        const found = checkShell(script, context, depth + 1);
+        if (found) return found;
+      } else {
+        const found = checkShell(script, { ...context, granted: undefined }, depth + 1);
+        if (found) return found === 'allow' ? 'shape' : found;
+      }
+    }
+  }
+  const drive = checkDrive(name, args);
+  if (drive) return drive;
+  if (name === 'git') return checkGit(args, context);
+  if (name === 'node') return checkLand(words, context);
+  const found = checkForge(name, args, context) ?? checkPublish(name, args);
+  return found && !isGranted(found, context) ? found : null;
+}
+
+/** `cd <dir>`, the bare builtin: the directory, or null. */
+function cdTarget(words) {
+  if (!words || words.length !== 2 || !/^(cd|set-location)$/i.test(words[0])) return null;
+  return words[1] === '-' ? null : words[1];
+}
+
+/** `head` or `tail`, the bare words, reading the pipe with options only. */
+function isPager(words) {
+  return Boolean(words?.length) && /^(head|tail)$/.test(words[0])
+    && words.slice(1).every((word) => /^(-[\w-]*(=\S+)?|[+-]?\d+)$/.test(word));
+}
+
+/**
+ * The shapes agents write around one command, read as that command alone:
+ * `cd <dir> && <command>`, `<command> | head` or `| tail` (with options), and
+ * `2>&1` on the command. Returns its words and the directory it runs in, or
+ * null for any other chaining.
+ */
+function loneCommand(text, cwd) {
+  const marks = {};
+  const commands = splitCommands(String(text ?? '').trim(), marks);
+  if (!commands.length || marks.odd || marks.lifted) return null;
+  let at = 0;
+  let dir = null;
+  const into = cdTarget(commands[0]);
+  if (commands.length > 1 && into && marks.seps[0] === '&&') {
+    dir = path.resolve(cwd, into);
+    at = 1;
+  }
+  let end = at + 1;
+  if (end < commands.length && marks.seps[at] === '|' && isPager(commands[end])) end++;
+  if (end !== commands.length || ![null, '\n'].includes(marks.seps[end - 1])) return null;
+  const words = [...commands[at]];
+  while (words.length > 1 && words[words.length - 1] === '2>&1') words.pop();
+  return { words, dir };
+}
+
+/** The directory a command runs in: after a leading `cd <dir> &&`, else `cwd`. */
+function commandDir(text, cwd) {
+  const marks = {};
+  const commands = splitCommands(String(text ?? '').trim(), marks);
+  const into = cdTarget(commands[0]);
+  return into && commands.length > 1 && marks.seps[0] === '&&' && !marks.odd ? path.resolve(cwd, into) : cwd;
+}
+
+/**
+ * The first thing to ask about in a shell command, or 'allow' when the only
+ * thing in it is a merge whose grant verified. A merge is read only when it
+ * is the whole command, give or take the shapes `loneCommand` reads, at every
+ * depth.
+ */
+function checkShell(text, context, depth = 0) {
+  const lone = loneCommand(text, context.cwd);
+  if (lone) return checkWords(lone.words, lone.dir ? { ...context, cwd: lone.dir } : context, depth);
+  const commands = splitCommands(text);
+  const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  // What is refused wins over what is asked, wherever it sits in the line.
+  let allowed = null;
+  let first = null;
+  for (const words of commands) {
+    const found = checkWords(words, ctx, depth);
+    if (refused(found)) return found;
+    if (found === 'allow') allowed = found;
+    else if (found && !first) first = found;
+  }
+  return first ?? allowed;
+}
+
+// --- paths ----------------------------------------------------------------------
+
+const caseless = process.platform === 'win32' || process.platform === 'darwin';
+
+/** An absolute path with every existing part resolved (8.3 names, links), for comparing. */
+function canonical(target) {
+  let current = path.resolve(target);
+  const tail = [];
+  for (;;) {
+    try {
+      const real = fs.realpathSync.native(current);
+      current = path.join(real, ...tail.reverse());
+      break;
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) {
+        current = path.join(current, ...tail.reverse());
+        break;
+      }
+      tail.push(path.basename(current));
+      current = parent;
+    }
+  }
+  const norm = current.replace(/\\/g, '/').replace(/\/+$/, '');
+  return caseless ? norm.toLowerCase() : norm;
+}
+
+function inside(target, root) {
+  return target === root || target.startsWith(`${root}/`);
+}
+
+function checkWrite(target, context) {
+  if (typeof target !== 'string' || !target) return null;
+  const absolute = canonical(path.resolve(context.cwd, target));
+  // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
+  // file, not a write the human needs to approve.
+  const plans = path.join(os.homedir(), '.claude', 'plans');
+  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
+  if (allowed.some((root) => inside(absolute, root))) return null;
+  // A folder the project's settings declare under outside: is the project's to write.
+  const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
+  const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
+  return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
+}
+
+// --- decision -------------------------------------------------------------------
+
+/**
+ * What a runtime's merge tool names. T3 Code's `pull_request_merge` takes
+ * `number`, which defaults to the current branch's, `repository`, `stack`,
+ * `auto`, `method` and `expectedHeadSha`. The GitHub MCP server's `merge_pull_request` takes `owner`,
+ * `repo` and `pullNumber`; the GitLab one's `merge_merge_request`
+ * `project_id` and `merge_request_iid`. Any other shape is unclear, and asked.
+ */
+function mergeToolRequest(toolName, input) {
+  const truthy = (value) => value === true || /^true$/i.test(String(value ?? ''));
+  if (/(^|_)pull_request_merge$/.test(toolName)) {
+    // Another environment's workspace, or a key this reader does not know, is asked.
+    const known = new Set(['number', 'repository', 'stack', 'expectedHeadSha', 'method', 'auto']);
+    const unclear = Object.keys(input).some((key) => !known.has(key));
+    return { target: input.number, repo: input.repository, stack: truthy(input.stack), auto: truthy(input.auto), expectedHead: input.expectedHeadSha, unclear };
+  }
+  if (/(^|_)merge_merge_request$/.test(toolName)) {
+    const target = input.merge_request_iid ?? input.mergeRequestIid;
+    const repo = input.project_id ?? input.projectId;
+    return { forge: 'glab', target, repo, expectedHead: input.sha, unclear: target === undefined || !repo };
+  }
+  const target = input.pullNumber ?? input.pull_number;
+  const repo = input.owner && input.repo ? `${input.owner}/${input.repo}` : undefined;
+  return { forge: 'gh', target, repo, expectedHead: input.sha, unclear: target === undefined || !repo };
+}
+
+function reasonFor(found) {
+  if (typeof found === 'string') return REASONS[found];
+  if (found.kind === 'base') return REASONS.base(found.base);
+  if (found.kind === 'write') return REASONS.write(found.target);
+  return null;
+}
+
+/**
+ * What the guard says about one tool call. `allow` is a merge whose grant the
+ * guard verified; `ask` carries a one-sentence reason for the human; `deny`
+ * is that ask in an effort a vision runs unattended, with what to do instead;
+ * null means no opinion, and the normal permission flow runs.
+ */
+export function decide(toolName, toolInput = {}, context = {}) {
+  const input = toolInput ?? {};
+  let found = null;
+  let ctx = null;
+  let dir = null;
+  if (MERGE_TOOL.test(toolName ?? '')) {
+    ctx = resolveContext(context);
+    found = checkMerge(mergeToolRequest(toolName, input), ctx);
+  } else if (SHELL_TOOLS.has(toolName)) {
+    const command = String(input.command ?? '');
+    // A forge CLI pointed elsewhere by its environment merges a pull request
+    // the guard cannot see, so a merge in such a command is asked.
+    ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
+    found = checkShell(command, ctx);
+    if (found && found !== 'allow') dir = commandDir(command, ctx.cwd);
+  } else if (WRITE_TOOLS.has(toolName)) {
+    ctx = resolveContext(context);
+    found = checkWrite(input.file_path ?? input.notebook_path ?? input.path, ctx);
+  } else if (toolName === 'EnterWorktree' && !input.path) {
+    // A new worktree for this session, outside what aep open and aep builder make.
+    ctx = resolveContext(context);
+    found = ctx.aepRepo(ctx.cwd) ? 'enter' : null;
+  } else if (AGENT_TOOLS.has(toolName) && String(input.isolation ?? '').toLowerCase() === 'worktree') {
+    ctx = resolveContext(context);
+    found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;
+  }
+  if (!found) return { decision: null, reason: null };
+  if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
+  if (refused(found)) return { decision: 'deny', reason: reasonFor(found) };
+  const where = dir ?? ctx.cwd;
+  // A kind the effort's `allow:` grants goes through, read again with the
+  // grants so that every other thing the command does is still asked.
+  const kind = grantFor(found);
+  const granted = kind && typeof ctx.allowedAt === 'function' ? new Set(ctx.allowedAt(where) ?? []) : null;
+  if (granted?.has(kind)) {
+    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), { ...ctx, granted }) : null;
+    if (!rest || rest === 'allow') return { decision: 'allow', reason: REASONS.granted };
+    found = rest;
+  }
+  const reason = reasonFor(found);
+  // Nobody answers a button in a vision's unattended effort: refuse, and say what to do.
+  if (typeof ctx.visionOf === 'function' && ctx.visionOf(where)) return { decision: 'deny', reason: `${REASONS.unattended} ${reason} ${REASONS.later}` };
+  return { decision: 'ask', reason };
+}
+
+/** The PreToolUse hook output for a decision, or null when there is nothing to say. */
+export function hookOutput(result) {
+  if (!result?.decision) return null;
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: result.decision,
+      permissionDecisionReason: result.reason,
+    },
+  };
+}
+
+function main() {
+  let event = {};
+  try {
+    event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+  } catch {
+    return;
+  }
+  const result = decide(event.tool_name, event.tool_input, { cwd: event.cwd || process.cwd() });
+  const output = hookOutput(result);
+  if (output) process.stdout.write(JSON.stringify(output));
+}
+
+/** True where this file is the script node was started on, through a symlink or junction too. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  const self = fileURLToPath(import.meta.url);
+  try {
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(self);
+  } catch {
+    return path.resolve(process.argv[1]) === self;
+  }
+}
+
+if (isMain()) {
+  try {
+    main();
+  } catch {
+    // A guard that fails says nothing; the normal permission flow still runs.
+  }
+}

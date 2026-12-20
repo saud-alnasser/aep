@@ -44,8 +44,8 @@ every word on every run, so cut before raising a budget.
 | Run | When |
 | --- | --- |
 | `node src/scripts/manifest.mjs` | a file enters or leaves the payload; a stale manifest fails open |
-| `node src/scripts/adapters.mjs` | a skill or agent changes; adapters are never hand-edited |
-| `node src/scripts/release.mjs <version>` | cutting a release: version in `protocol.md`, the plugin manifest, and `src/stamps.json` |
+| `node src/scripts/plugins.mjs` | anything under `src/` changes: each plugin carries a copy; `src/adapters/` is never hand-edited |
+| `node src/scripts/release.mjs <version>` | cutting a release: version in `protocol.md`, the plugins, and `src/stamps.json` |
 
 ## `.aep/` here is output
 

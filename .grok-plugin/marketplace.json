@@ -1,0 +1,20 @@
+{
+  "name": "aep-marketplace",
+  "description": "Publishes the Agentic Engineering Protocol from the repository that builds it.",
+  "owner": {
+    "name": "SAUD ALNASSER"
+  },
+  "plugins": [
+    {
+      "name": "aep",
+      "version": "5.7.1",
+      "description": "Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.",
+      "category": "development",
+      "source": {
+        "type": "local",
+        "path": "./src/adapters/grok"
+      },
+      "homepage": "https://github.com/saud-alnasser/aep"
+    }
+  ]
+}

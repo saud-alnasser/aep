@@ -26,7 +26,7 @@ import {
   aepHome, carriedLines, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
-import { linkTarget } from './disk.mjs';
+import { insideLink, linkTarget } from './disk.mjs';
 import { movable, moveHome } from './settings.mjs';
 
 /** The folders under `.aep/` whose pages are the repository's own and still in use. */
@@ -138,6 +138,43 @@ function imports(repo) {
   const target = linkTarget(repo, CANONICAL_ENTRYPOINT);
   if (target !== null && entries.some((rel) => path.relative(target, path.join(repo, ...rel.split('/'))) === '')) return true;
   return !entries.length || entries.some((rel) => linkTarget(repo, rel) !== null || /(?:^|\s)@\S*AGENTS\.md\b/m.test(outsideFences(read(path.join(repo, ...rel.split('/'))))));
+}
+
+/**
+ * The entry file that does nothing but import `AGENTS.md`, or null. Claude
+ * Code reads `AGENTS.md` by itself once no such file is in the folder it starts
+ * in or above it, so the import is kept while anything else there would hide
+ * `AGENTS.md`: the other entry file, a person's `CLAUDE.local.md`, a `CLAUDE.md`
+ * above the repository, or one in a folder of it, for a session started there.
+ * In a worktree's main checkout the same file goes too, and any other counts.
+ * `~/.claude/CLAUDE.md` hides nothing.
+ */
+function needlessEntry(repo, at) {
+  if (!fs.existsSync(path.join(repo, CANONICAL_ENTRYPOINT)) || linkTarget(repo, CANONICAL_ENTRYPOINT) !== null) return null;
+  const names = ['CLAUDE.md', '.claude/CLAUDE.md'];
+  const stands = (folder, rel) => fs.existsSync(path.join(folder, ...rel.split('/')));
+  const here = names.filter((rel) => stands(repo, rel));
+  if (here.length !== 1 || linkTarget(repo, here[0]) !== null) return null;
+  const [entry] = here;
+  const only = entry === 'CLAUDE.md' ? /^\uFEFF?\s*@(?:\.\/)?AGENTS\.md\s*$/ : /^\uFEFF?\s*@\.\.\/AGENTS\.md\s*$/;
+  if (!only.test(read(path.join(repo, ...entry.split('/'))) ?? '')) return null;
+  const inside = new Set();
+  for (const file of (git(repo, ['ls-files', '-z']) ?? '').split('\0')) {
+    for (let folder = path.posix.dirname(file); folder !== '.' && folder !== '.claude' && !inside.has(folder); folder = path.posix.dirname(folder)) inside.add(folder);
+  }
+  if ([...inside].some((folder) => ['CLAUDE.local.md', ...names].some((rel) => stands(path.join(repo, folder), rel)))) return null;
+  const same = (a, b) => path.relative(a, b) === '';
+  const homes = [os.homedir()];
+  try {
+    homes.push(os.userInfo().homedir); // the account's own, also where HOME names another folder
+  } catch { /* an account with no entry, as in some containers */ }
+  for (let folder = repo; ; folder = path.dirname(folder)) {
+    if (stands(folder, 'CLAUDE.local.md')) return null;
+    if (!same(folder, repo)) {
+      if (names.some((rel) => stands(folder, rel) && !(same(folder, at) && rel === entry) && !(rel !== 'CLAUDE.md' && homes.some((home) => same(folder, home))))) return null;
+    }
+    if (path.dirname(folder) === folder) return entry;
+  }
 }
 
 /** A page's own text of a file, without comments, blank lines and the values a repository fills in. */
@@ -411,8 +448,10 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   if (!imports(repo)) {
     const entry = fs.existsSync(path.join(repo, 'CLAUDE.md')) ? 'CLAUDE.md' : '.claude/CLAUDE.md';
     const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
-    add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
+    add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, insideLink(repo, entry) ? 'its folder is a link, which AEP does not write through: add the import there by hand, or a CLAUDE.md with the one line @AGENTS.md' : 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
   }
+  const needless = needlessEntry(repo, at);
+  if (needless) add('repository', `${needless} holds only the import of AGENTS.md, which Claude Code 2.1.277 and later reads by itself`, `git rm ${needless}, once everyone here runs that version or newer`);
   const { out: texts, skipped, yours } = rewrites(repo);
   unseen.push(...skipped);
   look.push(...yours);

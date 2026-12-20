@@ -13,3 +13,4 @@ With an older `.aep/`, or a 1.x or 2.x layout under `.claude/`, offer `/aep:mana
 Do not improvise the skill.
 
 Otherwise: Read `.aep/skills/repo.md` and follow it exactly. That file is the skill; this one only routes to it.
+Where it says `<aep>`, that is `${CLAUDE_PLUGIN_ROOT}/aep`.

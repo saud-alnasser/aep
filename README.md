@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🧭 AEP
+<img src="src/assets/icon.png" alt="The AEP icon" width="112">
+
+# AEP
 
 ### The Agentic Engineering Protocol
 
@@ -10,9 +12,10 @@
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%EF%B8%8F-working-on-aep-itself)
 [![Runtime: Node](https://img.shields.io/badge/runtime-Node-339933.svg?logo=node.js&logoColor=white)](#%EF%B8%8F-working-on-aep-itself)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757.svg)](#-quick-start)
+[![Plugins: Claude Code, Codex, Antigravity, Grok Build](https://img.shields.io/badge/plugins-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20Build-38BDF8.svg)](INSTALL.md)
 
 [Quick start](#-quick-start) •
+[Install](INSTALL.md) •
 [How it works](#-how-it-works) •
 [Files](#%EF%B8%8F-where-everything-lives) •
 [Specification](specs.md) •
@@ -36,7 +39,7 @@ only you can answer, once, at the start.
 | | |
 | --- | --- |
 | 📄 **Plain files** | Everything lives in `.aep/` as Markdown. No database, no service. Read it, diff it, commit it. |
-| 🤖 **Any agent** | Claude Code (a plugin), OpenCode (an adapter), Codex, T3 Code and others through `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
+| 🤖 **Any agent** | Claude Code, Codex, Antigravity and Grok Build (a plugin each), and any other that reads `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
 | 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
 | 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
 | ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot, and your repository's own `gate:` command has to pass before a change closes. |
@@ -49,15 +52,22 @@ only you can answer, once, at the start.
 
 ## 🚀 Quick start
 
-AEP ships as a Claude Code plugin, published from this repository.
+**1. Install the plugin for your coding agent**
 
-**1. Install the plugin**
+| Coding agent | Run in a terminal |
+| --- | --- |
+| **Claude Code** | `claude plugin marketplace add saud-alnasser/aep`<br>`claude plugin install aep@aep-marketplace` |
+| **Codex** | `codex plugin marketplace add saud-alnasser/aep`<br>`codex plugin add aep@aep-marketplace` |
+| **Antigravity** | `git clone https://github.com/saud-alnasser/aep.git "$HOME/.aep/source"`<br>`agy plugin install "$HOME/.aep/source/src/adapters/antigravity"` |
+| **Grok Build** | `grok plugin marketplace add saud-alnasser/aep`<br>`grok plugin install aep --trust`<br>`grok plugin enable aep` |
 
-```
-/plugin marketplace add saud-alnasser/aep
-/plugin install aep@aep-marketplace
-/reload-plugins
-```
+Then start a new session. [INSTALL.md](INSTALL.md) has the same from your own
+checkout, and how to update.
+
+> [!TIP]
+> **Or let your agent do it.** Tell it: *"Install AEP for yourself by following
+> https://github.com/saud-alnasser/aep/blob/main/INSTALL.md"*. The commands ask
+> nothing, so it can run them as they are.
 
 **2. Set up a repository** (once)
 
@@ -75,6 +85,9 @@ AEP ships as a Claude Code plugin, published from this repository.
 /aep:catchup
 ```
 
+That is how Claude Code and Grok Build spell a command. Codex writes
+`$aep:effort`, and Antigravity `/aep-effort`.
+
 | Command | Does |
 | --- | --- |
 | `/aep:effort <description>` | one pull request. It first looks for an open issue that already asks for it, and offers to work that one. |
@@ -89,18 +102,20 @@ AEP ships as a Claude Code plugin, published from this repository.
 > and updates what you approve. [How an upgrade goes](#upgrading)
 
 <details>
-<summary>🔧 <b>Installing without the plugin</b></summary>
+<summary>🔧 <b>Installing without a plugin</b></summary>
 
 <br>
 
 Run the installer from a checkout of this repository:
 
 ```
-node <checkout>/src/scripts/install.mjs --into <repository> --adapters claude
+node <checkout>/src/scripts/install.mjs --into <repository> --adapters agents
 ```
 
-It also points `CLAUDE.md` at `AGENTS.md`, so Claude Code loads it every
-session. A `CLAUDE.md` you already have keeps all its text.
+`agents` writes the skills to `.agents/skills/`, where many coding agents look.
+`claude` writes them for Claude Code. AEP writes no `CLAUDE.md`, because Claude
+Code reads `AGENTS.md` by itself. One you already have keeps all its text, and
+gets the one line that loads `AGENTS.md`.
 
 </details>
 
@@ -382,7 +397,7 @@ change what decides whether work may land.
 flowchart LR
   subgraph S["Loaded for the agent"]
     direction TB
-    A["CLAUDE.md"] -- "imports" --> B["AGENTS.md<br/>what this project is,<br/>how to check a change"]
+    B["AGENTS.md<br/>what this project is,<br/>how to check a change"]
     H["Session hook"] --> I["open work, models,<br/>your preferences"]
   end
   subgraph R["Read when it applies"]
@@ -393,8 +408,8 @@ flowchart LR
   S --> R
 ```
 
-This is Claude Code, which has the import and the hook. Other agents read
-`AGENTS.md` themselves, and follow it to the same files.
+Claude Code, Codex and Antigravity have the hook. Every other agent reads
+`AGENTS.md`, and follows it to the same files.
 
 ### Upgrading
 
@@ -457,7 +472,6 @@ session from Claude Code's transcripts, so you can see what your runs cost.
 ```
 your-project/
 ├── AGENTS.md                  what this project is, and how to check a change
-├── CLAUDE.md                  one line, @AGENTS.md, so Claude Code loads it
 └── .aep/
     ├── protocol.md         🧭 the six rules and the loop: every agent starts here
     ├── skills/             🧭 how each kind of work is done
@@ -511,8 +525,8 @@ This repository is both AEP's source and one of its users:
 flowchart LR
   SP["specs.md<br/>what AEP must do"] --> SRC["<b>src/</b><br/>everything that ships"]
   SRC -- "install.mjs" --> AEP[".aep/<br/>this repository's<br/>own copy"]
-  SRC -- "adapters.mjs" --> AD["src/adapters/<br/>Claude Code plugin,<br/>OpenCode"]
-  AD -- ".claude-plugin/" --> U["your projects"]:::done
+  SRC -- "plugins.mjs" --> AD["src/adapters/<br/>the plugins: Claude Code, Codex,<br/>Antigravity, Grok Build"]
+  AD -- "INSTALL.md" --> U["your projects"]:::done
   classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
   classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
@@ -521,7 +535,8 @@ flowchart LR
 ```
 aep/
 ├── specs.md                   the specification
-├── AGENTS.md                  the entrypoint, which CLAUDE.md imports
+├── INSTALL.md                 how to install the plugin in each coding agent
+├── AGENTS.md                  the entrypoint, which every agent reads
 ├── CONTRIBUTING.md            how to check a change and open a pull request
 ├── CHANGELOG.md               what each release changed
 ├── src/
@@ -531,8 +546,12 @@ aep/
 │   ├── scripts/               aep.mjs, the installer, the suite
 │   ├── seed/                  a new repository's first files
 │   ├── kit/                   CI, issue forms and the rest of /aep:repo
-│   └── adapters/              for Claude Code (the plugin) and OpenCode
-├── .claude-plugin/            the marketplace that publishes the plugin
+│   ├── hooks/                 what the plugins run at each step of a session
+│   ├── assets/                the icon
+│   └── adapters/              the plugins: Claude Code, Codex, Antigravity and Grok Build
+├── .claude-plugin/            the marketplace for Claude Code
+├── .agents/                   the marketplace for Codex
+├── .grok-plugin/              the marketplace for Grok Build
 ├── .github/                   this repository's checks, templates and owners
 └── .aep/                      this repository's own installation
 ```
@@ -549,7 +568,7 @@ No package manifest and no dependencies. Every script is plain Node ESM.
 
 ```bash
 node src/scripts/verify.mjs        # the suite: payload, budgets, install, open/close, guard, usage, upgrade
-node src/scripts/adapters.mjs      # regenerate the committed adapters
+node src/scripts/plugins.mjs       # rebuild the plugins and INSTALL.md
 node .aep/scripts/aep.mjs check    # validate an installed tree
 ```
 
@@ -561,6 +580,3 @@ Agents working here start at [`AGENTS.md`](AGENTS.md). People start at
 ## 📄 Licence
 
 Apache 2.0. See [LICENSE](LICENSE).
-
-Several skills adapt ideas from [pstack](https://github.com/cursor/plugins/tree/main/pstack)
-by Lauren Tan, under the MIT licence; each adapted page says which.

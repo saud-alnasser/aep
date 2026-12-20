@@ -50,14 +50,10 @@ effort or above: do not settle on the first design. Build two or three
 prototypes that take different directions, not variations of one, each the least
 that shows its idea. Compare them side by side, with screenshots or numbers and
 what each costs, and pick one. Where the pick is the human's, put the
-comparison under `# Needs you`. Adapted from pstack's
-`exhaust-the-design-space`.
+comparison under `# Needs you`.
 
 ## Deeper, not bigger
 
 Sharpening never widens what the effort delivers; scope is the human's. What a
 top professional would add beyond the brief is the one extra the spec may
 propose, built so it can be dropped, and shown in a demo.
-
-Adapted from the `sharpen` skill of pstack by Lauren Tan (MIT licence),
-https://github.com/cursor/plugins/tree/main/pstack.

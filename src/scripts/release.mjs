@@ -122,20 +122,15 @@ function main() {
   const orphans = Object.keys(stamps).filter((rel) => !(rel in next));
   writeStamps(next, dryRun);
 
-  // specs.md is the version of record; the plugin manifest and the adapter are
-  // derived from it, so all three move here rather than in three places.
+  // The specification and every plugin carry the release too, so they all move
+  // here: the plugins are generated, and read it from the bootstrap above.
   const specsFile = path.join(REPO, 'specs.md');
   const specs = fs.readFileSync(specsFile, 'utf8')
     .replace(/^\*\*Version:\*\*\s*\S+/m, `**Version:** ${version}`);
   if (!dryRun) fs.writeFileSync(specsFile, specs, 'utf8');
 
-  const manifestFile = path.join(SRC, 'adapters', 'claude', '.claude-plugin', 'plugin.json');
-  const manifest = fs.readFileSync(manifestFile, 'utf8')
-    .replace(/"version":\s*"[^"]*"/, `"version": "${version}"`);
-  if (!dryRun) fs.writeFileSync(manifestFile, manifest, 'utf8');
-
   if (!dryRun) {
-    execFileSync(process.execPath, [path.join(SRC, 'scripts', 'adapters.mjs')], { stdio: 'ignore' });
+    execFileSync(process.execPath, [path.join(SRC, 'scripts', 'plugins.mjs')], { stdio: 'ignore' });
   }
 
   process.stdout.write(`${dryRun ? 'would release' : 'released'} ${version}\n`);

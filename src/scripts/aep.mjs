@@ -3995,7 +3995,8 @@ function settings(root, args) {
 /**
  * `aep upgrade [--from <aep>] [--json]`: everything that still has an older
  * release's shape, numbered, for the human to approve from. It changes nothing.
- * `--from` is AEP's `src/`, whose kit and labels the repository's are read against.
+ * `--from` is the folder holding AEP's files, whose kit and labels the
+ * repository's are read against.
  * `--apply "<file>@<id>,..."` writes the new text it showed for an `AGENTS.md`
  * or a global instructions file, for the files the human accepted; the id is the
  * change's own, so a text that moved on since is refused, not written.
@@ -4004,7 +4005,7 @@ function upgrade(root, args) {
   if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
   const where = locate(root);
   const from = args.flags.from ? path.resolve(args.flags.from) : null;
-  if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names AEP's src/ folder, and there is no protocol.md in ${from}`);
+  if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names the folder holding AEP's files, and there is no protocol.md in ${from}`);
   const board = boardFor(where.main);
   const { tracker } = readSettings(root);
   let items = null;

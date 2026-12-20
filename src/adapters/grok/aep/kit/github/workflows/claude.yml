@@ -1,0 +1,48 @@
+name: '🤖 claude'
+
+# Opt-in. Claude answers when someone with write access mentions @claude in an
+# issue comment or a pull request review comment. It needs the Claude GitHub
+# App and a secret: run `/install-github-app` in Claude Code, which installs
+# both and pushes this workflow on a branch for a person to merge.
+#
+# Automatic review on every pull request is off by default. AEP already
+# reviews in the session that writes the change, and a second automatic review
+# doubles the cost for the same diff.
+#
+# Claude cannot approve or merge a pull request, and it is told not to. People
+# merge, behind the ruleset that requires `integration`.
+on:
+  issue_comment:
+    types: ['created']
+  pull_request_review_comment:
+    types: ['created']
+
+permissions: {}
+
+jobs:
+  claude:
+    if: contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The scopes the action documents for mention mode: write to push a branch
+    # and comment, `id-token` to exchange for the app's token, `actions: read`
+    # to read CI results.
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+
+    steps:
+      - name: '☁️ checkout repository'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      # A Claude subscription uses `claude_code_oauth_token` with the
+      # CLAUDE_CODE_OAUTH_TOKEN secret in place of the API key.
+      - name: '🤖 run claude'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

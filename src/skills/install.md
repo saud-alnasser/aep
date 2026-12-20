@@ -13,11 +13,11 @@ already has `.aep/`, or a 1.x or 2.x layout under `.claude/`, hand over to
 
 ## Finding the distribution
 
-`<aep>`, here and in every skill, is the `src/` folder of AEP's repository:
-under Claude Code, of the `aep-marketplace` entry's `installLocation` in
-`~/.claude/plugins/known_marketplaces.json`; elsewhere, of a clone. Never the
-repository's root. The installer is `<aep>/scripts/install.mjs`, and the
-repository kit is `<aep>/kit/`.
+`<aep>`, here and in every skill, is the folder holding AEP's own files. A
+plugin carries them in its `aep/` folder, beside its `skills/`, and the skill
+that sent you here names the path. With no plugin, it is the `src/` folder of a
+clone of https://github.com/saud-alnasser/aep. The installer is
+`<aep>/scripts/install.mjs`, and the repository kit is `<aep>/kit/`.
 
 ## 1. A new repository
 
@@ -34,9 +34,9 @@ node <aep>/scripts/install.mjs --into <repository>
 
 It writes AEP's files, seeds `AGENTS.md`, `settings.md`,
 `rules/version-control.md` and `contexts/repository.md` only where missing, writes `.aep/.gitignore` and the
-index, and points Claude Code's `CLAUDE.md` at `AGENTS.md` with an import. Where
-it says a `CLAUDE.md` of the repository's own lacks that import, ask the human,
-and on a yes run it again with `--update --claude-md`. Then:
+index. It writes no `CLAUDE.md`: Claude Code reads `AGENTS.md` by itself, unless
+a `CLAUDE.md` hides it. Where it says the repository's own `CLAUDE.md` does, ask
+the human, and on a yes run it again with `--update --claude-md`. Then:
 
 1. Correct `rules/version-control.md` against the repository's real history (its
    commit convention: Conventional Commits unless the history says otherwise),

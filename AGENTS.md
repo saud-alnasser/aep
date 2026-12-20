@@ -22,9 +22,9 @@ This repository is both AEP's source and one of its users.
 | Path | Is |
 | --- | --- |
 | `specs.md` | the specification. A change to behaviour updates it in the same pull request |
-| `src/` | what ships: the protocol, skills, agents, templates, scripts, seeds, the repository kit, and the generated runtime adapters |
+| `src/` | what ships: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
 | `.aep/` | this repository's own installation, produced from `src/` |
-| `.claude-plugin/` | the marketplace that publishes `src/adapters/claude/` as the plugin |
+| `INSTALL.md`, `.claude-plugin/`, `.agents/`, `.grok-plugin/` | how each plugin is installed, and the marketplaces for Claude Code, Codex and Grok Build: generated, with the plugins, by `plugins.mjs` |
 | `.github/` | this repository's own checks, templates and owners |
 
 **`src/` is the source; `.aep/` is output.** Change AEP in `src/`, then
@@ -53,5 +53,6 @@ claude plugin marketplace update aep-marketplace
 claude plugin update aep@aep-marketplace
 ```
 
-Then restart the runtime, so new sessions load the new release. Each other
-repository picks it up with `/aep:manage`.
+`INSTALL.md` has the same for the other plugins. Then restart the runtime, so
+new sessions load the new release. Each other repository picks it up with
+`/aep:manage`.

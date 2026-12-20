@@ -62,9 +62,8 @@ You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Match the code around you,
 or improve it properly. Subtract before you add: first remove the dead code,
-redundant checks and stale references the change touches (pstack's
-`principle-subtract-before-you-add`). Fix root causes. Keep the diff about
-this effort: note an unrelated problem under `# Needs you`.
+redundant checks and stale references the change touches. Fix root causes. Keep
+the diff about this effort: note an unrelated problem under `# Needs you`.
 
 Load a page when it applies:
 

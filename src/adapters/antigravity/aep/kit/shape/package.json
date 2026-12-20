@@ -1,0 +1,19 @@
+{
+	"name": "{{package_name}}",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "{{pm}}@{{pm_version}}",
+	"engines": {
+		"node": "^{{node}}.0.0",
+		"{{pm}}": ">={{pm_version}}"
+	},
+	"scripts": {
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"lint": "eslint .",
+		"typecheck": "tsc --noEmit",
+		"test": "node --test",
+		"build": "tsc"
+	}
+}

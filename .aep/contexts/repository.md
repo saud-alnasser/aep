@@ -23,8 +23,10 @@ survive an upgrade like anyone else's.
 
 - `src/scripts/contract.mjs` carries the list that decides which files are
   AEP's. A file missing from it is kept as the repository's, not shipped.
-- `src/adapters/<runtime>/` is generated. A tree is committed only where that
-  directory is itself what a user registers. `hooks/` beside it is hand-written.
+- `src/adapters/<runtime>/` is one runtime's plugin, generated whole, hooks
+  included; their source is `src/hooks/`. Each holds a full copy of AEP in
+  `aep/`, because a runtime caches the plugin's folder and nothing beside it. A
+  search of `src/` skips those copies (`.ignore`).
 - `.github/` adopts its workflows from `src/kit/` by hand; nothing generates
   them, so a fix to one is made in both.
 - There is no package manifest and no dependency. Every script is `.mjs` so that
@@ -39,6 +41,7 @@ survive an upgrade like anyone else's.
 | **payload** | the protocol-owned artifacts a release installs verbatim |
 | **seed** | a repository-owned starting point, installed once, gated on detection |
 | **adapter** | runtime glue that points at `.aep/`; never a copy of it |
+| **plugin** | an adapter with its manifest, the hooks and a copy of the distribution, for one runtime |
 | **distribution** | the contents of `src/` |
 
 ## Related

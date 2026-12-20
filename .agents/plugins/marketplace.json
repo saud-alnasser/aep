@@ -1,0 +1,20 @@
+{
+  "name": "aep-marketplace",
+  "interface": {
+    "displayName": "AEP"
+  },
+  "plugins": [
+    {
+      "name": "aep",
+      "source": {
+        "source": "local",
+        "path": "./src/adapters/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

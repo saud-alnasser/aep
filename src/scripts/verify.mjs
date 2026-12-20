@@ -24,7 +24,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.dirname(HERE);
 const REPO = path.dirname(SRC);
 const SCRIPTS = path.join(SRC, 'scripts');
-const HOOKS = path.join(SRC, 'adapters', 'claude', 'hooks');
+const HOOKS = path.join(SRC, 'hooks');
 
 const load = (file) => import(pathToFileURL(file).href);
 const contract = await load(path.join(SCRIPTS, 'contract.mjs'));
@@ -399,8 +399,9 @@ function shippedMarkdown() {
   return files;
 }
 
+/** The plugins' own pages; the copy of AEP each carries is `src/` byte for byte, and judged there. */
 function adapterMarkdown() {
-  return listFiles(path.join(SRC, 'adapters'), (f) => f.endsWith('.md')).map((rel) => `adapters/${rel}`);
+  return listFiles(path.join(SRC, 'adapters'), (f) => f.endsWith('.md') && !/^[^/]+\/aep\//.test(f)).map((rel) => `adapters/${rel}`);
 }
 
 // =====================================================================================
@@ -466,43 +467,62 @@ section('manifest', async () => {
 });
 
 section('adapters', async () => {
+  // The plugins AEP publishes, one per runtime, are what plugins.mjs writes and nothing else.
   const adapters = await load(path.join(SCRIPTS, 'adapters.mjs'));
-  const committed = Object.entries(adapters.TARGETS).filter(([, target]) => target.committed);
-  eq(committed.map(([name]) => name).sort(), ['claude', 'opencode'], 'claude and opencode adapters are committed');
-  for (const [name, target] of committed) {
-    const dir = path.join(SRC, 'adapters', name);
-    const rendered = adapters.renderAdapter(SRC, target, target.committed);
-    const stale = rendered.filter((file) => {
-      const onDisk = path.join(dir, ...file.relativePath.split('/'));
-      return !fs.existsSync(onDisk) || read(onDisk) !== file.contents;
-    });
-    ok(stale.length === 0, `${name}: every committed wrapper matches its render (run node src/scripts/adapters.mjs)`, stale.map((f) => f.relativePath));
-    const expected = new Set(rendered.map((f) => f.relativePath));
-    const extra = [...listFiles(path.join(dir, 'skills')).map((f) => `skills/${f}`), ...listFiles(path.join(dir, 'agents')).map((f) => `agents/${f}`)]
-      .filter((f) => !expected.has(f));
-    ok(extra.length === 0, `${name}: no wrapper on disk that the render does not produce`, extra);
-    eq(rendered.filter((f) => f.kind === 'skill').map((f) => f.name).sort(), Object.keys(SPEC_SKILLS).sort(), `${name}: every skill of section 16, and no page as a skill`);
-    const shapes = target.shapes.map((shape) => adapters.renderAdapter(SRC, target, shape).filter((f) => f.kind === 'agent').map((f) => f.name).sort());
-    ok(shapes.some((agents) => JSON.stringify(agents) === JSON.stringify(SPEC_AGENTS.slice().sort())), `${name}: the agents of section 16, in the shape that carries agents`, shapes);
-    ok(shapes.every((agents) => agents.length === 0 || agents.length === SPEC_AGENTS.length), `${name}: no shape carries other agents`, shapes);
+  const { PACKAGES, compare, renderPackage, targetOf } = await load(path.join(SCRIPTS, 'plugins.mjs'));
+  const ids = Object.keys(PACKAGES);
+  eq(ids.slice().sort(), ['antigravity', 'claude', 'codex', 'grok'], 'a plugin is built for Claude Code, Codex, Antigravity and Grok Build');
+  eq(fs.readdirSync(path.join(SRC, 'adapters')).sort(), ids.slice().sort(), 'and src/adapters/ holds those and no other');
+  eq(compare(), { stale: [], extra: [] }, 'every plugin, marketplace and INSTALL.md is what plugins.mjs writes (run node src/scripts/plugins.mjs)');
+
+  const everyAgent = SPEC_AGENTS.slice().sort();
+  for (const id of ids) {
+    const row = PACKAGES[id];
+    const rendered = adapters.renderAdapter(SRC, targetOf(row));
+    eq(rendered.filter((f) => f.kind === 'skill').map((f) => f.name).sort(), Object.keys(SPEC_SKILLS).sort(), `${id}: every skill of section 16, and no page as a skill`);
+    eq(rendered.filter((f) => f.kind === 'agent').map((f) => f.name).sort(), row.agent ? everyAgent : [], `${id}: ${row.agent ? 'the agents of section 16' : 'no agents, which its plugins cannot carry'}`);
   }
-  // A wrapper's fallback is the one path that works before a repository has
-  // .aep/: wherever a committed wrapper points past .aep/, the file is there.
-  const pluginRoot = path.join(SRC, 'adapters', 'claude');
-  for (const [name] of committed) {
-    const dir = path.join(SRC, 'adapters', name);
-    for (const rel of listFiles(dir, (f) => f.endsWith('SKILL.md'))) {
-      const file = path.join(dir, ...rel.split('/'));
-      for (const match of read(file).matchAll(/`([^`]*skills\/[\w-]+\.md)`/g)) {
-        if (match[1].startsWith('.aep/')) continue;
-        const target = match[1].startsWith('${CLAUDE_PLUGIN_ROOT}')
-          ? path.join(pluginRoot, match[1].slice('${CLAUDE_PLUGIN_ROOT}'.length))
-          : path.resolve(path.dirname(file), match[1]);
-        ok(fs.existsSync(target), `${name}/${rel}: its fallback ${match[1]} resolves to a shipped skill`, target);
-      }
+  for (const [name, target] of Object.entries(adapters.TARGETS)) {
+    const rendered = adapters.renderAdapter(SRC, target);
+    eq(rendered.filter((f) => f.kind === 'skill').map((f) => f.name).sort(), Object.keys(SPEC_SKILLS).sort(), `--adapters ${name} writes every skill`);
+    ok(rendered.every((f) => !f.contents.includes('../')), `--adapters ${name} writes wrappers that point inside the repository alone`);
+  }
+
+  // A plugin's cache holds the plugin and nothing beside it, so nothing in one
+  // may lead out of it, and what it leads to has to be there.
+  const strays = (files) => {
+    const has = new Set(Object.keys(files));
+    const out = [];
+    for (const [name, bytes] of Object.entries(files)) {
+      if (name.startsWith('aep/') || !/\.(md|json)$/.test(name)) continue;
+      const text = bytes.toString('utf8');
+      const named = [
+        ...[...text.matchAll(/\$\{(?:CLAUDE_|GROK_)?PLUGIN_ROOT\}\/([\w./-]+)/g)].map((m) => m[1]),
+        ...[...text.matchAll(/["\x60\s](\.\.?\/[\w./-]+)/g)].map((m) => path.posix.join(name.endsWith('SKILL.md') ? path.posix.dirname(name) : '.', m[1])),
+        ...[...text.matchAll(/src="([^"]+)"|"(?:logo)": "([^"]+)"/g)].map((m) => path.posix.normalize(m[1] ?? m[2])),
+      ];
+      for (const target of named) if (target.startsWith('..') || ![...has].some((file) => file === target || file.startsWith(`${target}/`))) out.push(`${name}: ${target}`);
     }
+    return out;
+  };
+  for (const id of ids) {
+    const files = renderPackage(id, '9.9.9');
+    eq(strays(files), [], `${id}: every path the plugin names is in the plugin`);
+    for (const must of ['LICENSE', 'README.md', 'assets/icon.png', 'aep/protocol.md', 'aep/scripts/install.mjs', 'hooks/guard.mjs']) ok(files[must]?.length > 0, `${id}: the plugin carries ${must}`);
+    ok(files['assets/icon.png'].readUInt32BE(16) === 512 && files['assets/icon.png'].readUInt32BE(20) === 512, `${id}: the icon is 512 by 512`);
+    const bundle = Object.entries(files).filter(([name]) => name.startsWith('aep/'));
+    eq(bundle.filter(([name, bytes]) => !bytes.equals(fs.readFileSync(path.join(SRC, ...name.split('/').slice(1))))).map(([name]) => name), [], `${id}: the copy of AEP is src/ byte for byte`);
+    for (const name of ['install', 'manage']) ok(files[`skills/${PACKAGES[id].prefix}${name}/SKILL.md`].toString('utf8').includes(`/aep/skills/${name}.md`), `${id}: ${name} falls back to the plugin's own copy, so it works with no .aep/`);
+    const foreign = ids.filter((other) => PACKAGES[other].command !== PACKAGES[id].command).map((other) => PACKAGES[other].command);
+    eq(Object.entries(files).filter(([name, bytes]) => name.endsWith('SKILL.md') && foreign.some((command) => bytes.toString('utf8').includes(`\`${command}`))).map(([name]) => name), [], `${id}: its skills name a command as the runtime takes it`);
   }
+  const bent = { ...renderPackage('codex', '9.9.9') };
+  delete bent['hooks/bridge.mjs'];
+  bent['skills/install/SKILL.md'] = Buffer.from('Read `../../../../skills/install.md` instead.');
+  eq(strays(bent).length, 5, 'a plugin that names a file it lacks, or one outside itself, is caught');
+
   // What a role may not do is a tool it does not have, and a setup skill is the human's to start.
+  const pluginRoot = path.join(SRC, 'adapters', 'claude');
   const claudeFields = (rel) => contract.readArtifact(path.join(pluginRoot, ...rel.split('/'))).fields;
   for (const name of SPEC_AGENTS) {
     const denied = String(claudeFields(`agents/${name}.md`).disallowedTools ?? '').split(/,\s*/).filter(Boolean);
@@ -515,14 +535,226 @@ section('adapters', async () => {
     eq(String(claudeFields(`skills/${name}/SKILL.md`)['disable-model-invocation'] ?? 'false'), String(['ci', 'labels', 'repo'].includes(name)), `the plugin's /aep:${name} is ${['ci', 'labels', 'repo'].includes(name) ? 'started by the human alone' : 'one the model may start'}`);
   }
 
-  const installWrapper = read(path.join(pluginRoot, 'skills', 'install', 'SKILL.md'));
-  ok(/CLAUDE_PLUGIN_ROOT\}\/[^`]*skills\/install\.md/.test(installWrapper), 'the plugin\'s install wrapper falls back to the plugin\'s own copy, so it works with no .aep/');
+  for (const name of SPEC_AGENTS) {
+    const denied = String(contract.readArtifact(path.join(SRC, 'adapters', 'grok', 'agents', `${name}.md`)).fields.disallowedTools ?? '');
+    // Its own names: it ignores Claude Code's `Edit` and `Write` here.
+    eq(denied, name === 'builder' ? '' : 'search_replace, hashline_edit, edit, write, apply_patch, Agent', `grok: its ${name} ${name === 'builder' ? 'keeps every tool' : 'lacks each tool that edits a file or starts an agent'}`);
+  }
 
-  const plugin = json(read(path.join(SRC, 'adapters', 'claude', '.claude-plugin', 'plugin.json')));
-  eq(plugin?.name, 'aep', 'the Claude plugin is named aep');
-  const market = json(read(path.join(REPO, '.claude-plugin', 'marketplace.json')));
-  eq(market?.plugins?.[0]?.source, './src/adapters/claude', 'the marketplace publishes src/adapters/claude');
-  ok(plugin?.license === 'Apache-2.0' && market?.plugins?.[0]?.license === 'Apache-2.0' && /^\s*Apache License\s+Version 2\.0, January 2004/.test(read(path.join(REPO, 'LICENSE'))), 'AEP is Apache-2.0: the LICENSE file, the plugin and the marketplace say so', { plugin: plugin?.license, market: market?.plugins?.[0]?.license });
+  // The manifests, in the terms each runtime reads.
+  const own = (id, file) => json(read(path.join(SRC, 'adapters', id, ...file.split('/'))));
+  const manifests = { claude: own('claude', '.claude-plugin/plugin.json'), codex: own('codex', 'plugin.json'), antigravity: own('antigravity', 'plugin.json'), grok: own('grok', 'plugin.json') };
+  for (const [id, manifest] of Object.entries(manifests)) {
+    ok(manifest?.name === 'aep' && manifest.license === 'Apache-2.0' && manifest.repository === 'https://github.com/saud-alnasser/aep' && manifest.description?.length > 0, `${id}: the manifest names aep, its licence, its repository and what it does`, manifest);
+  }
+  // Grok Build copies a plugin again only when the version it lists has changed.
+  eq(json(read(path.join(REPO, '.grok-plugin', 'marketplace.json'))).plugins[0].version, manifests.grok.version, 'grok: the marketplace lists the version the plugin has');
+  ok(/^\s*Apache License\s+Version 2\.0, January 2004/.test(read(path.join(REPO, 'LICENSE'))), 'and the LICENSE file is that licence');
+  // Codex refuses a manifest whose schema it does not know, and ignores a key outside that schema.
+  eq(manifests.codex.$schema, 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json', 'codex: the manifest declares the one version of the standard every client knows');
+  eq(Object.keys(manifests.codex).filter((key) => !['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'].includes(key)), [], 'codex: and only keys that version has');
+  const listing = manifests.codex.extensions['com.openai'];
+  ok(listing.hooks === './hooks/hooks.json' && listing.interface.shortDescription.length <= 30 && listing.interface.defaultPrompt.length <= 3 && listing.interface.defaultPrompt.every((prompt) => prompt.length <= 128), 'codex: the listing fits the directory\'s limits and names the hooks', listing);
+
+  const markets = { claude: ['.claude-plugin/marketplace.json', (m) => m.plugins[0].source], codex: ['.agents/plugins/marketplace.json', (m) => m.plugins[0].source.path], grok: ['.grok-plugin/marketplace.json', (m) => m.plugins[0].source.path] };
+  for (const [id, [file, source]] of Object.entries(markets)) {
+    const market = json(read(path.join(REPO, ...file.split('/'))));
+    ok(market?.name === 'aep-marketplace' && market.plugins.length === 1 && market.plugins[0].name === 'aep' && source(market) === `./src/adapters/${id}`, `${file} publishes src/adapters/${id} as aep@aep-marketplace`, market);
+  }
+
+  const page = read(path.join(REPO, 'INSTALL.md'));
+  // Windows PowerShell hands a program `~` as it is, and git clone would make a folder named that.
+  eq([...`${page}\n${read(path.join(REPO, 'README.md'))}`.matchAll(/^.*(?:git|agy) .*~\/.*$/gm)].map((m) => m[0]), [], 'no install command leaves `~` for a program to read');
+  for (const id of ids) {
+    const row = PACKAGES[id];
+    const part = page.split(`\n## ${row.label}\n`)[1]?.split('\n## ')[0] ?? '';
+    ok(['From GitHub:', 'From a checkout:', 'To update, '].every((heading) => part.includes(heading)) && part.includes('<checkout>') && part.includes(row.check) && page.includes(`| \`${row.command}install\` |`), `INSTALL.md says how to install AEP in ${row.label} from GitHub and a checkout, update it, see it and start it`, part);
+  }
+});
+
+section('plugins', async () => {
+  // Each plugin works from a folder holding nothing but itself, as a runtime's
+  // cache does: its installer, and its hooks fed the events that runtime documents.
+  const { RUNTIMES } = await load(path.join(HOOKS, 'bridge.mjs'));
+  const { PACKAGES } = await load(path.join(SCRIPTS, 'plugins.mjs'));
+  eq(Object.keys(RUNTIMES).sort(), Object.keys(PACKAGES).filter((id) => PACKAGES[id].bridge).sort(), 'the bridge has a row for each plugin whose hooks go through it');
+  const alone = (id) => {
+    const dir = path.join(tempDir(`plugin-${id}`), 'aep cache');
+    fs.cpSync(path.join(SRC, 'adapters', id), dir, { recursive: true });
+    return dir;
+  };
+  const roots = Object.fromEntries(Object.keys(PACKAGES).map((id) => [id, alone(id)]));
+  for (const [id, root] of Object.entries(roots)) {
+    const repo = makeRepo(`plugin-into-${id}`);
+    const install = () => node(path.join(root, 'aep', 'scripts', 'install.mjs'), ['--into', repo], { cwd: repo });
+    const first = install();
+    const snapshot = () => Object.fromEntries(listFiles(repo, (f) => !f.startsWith('.git/')).map((f) => [f, read(path.join(repo, f))]));
+    const before = snapshot();
+    ok(first.code === 0 && before['.aep/protocol.md'] && before['AGENTS.md'] && before['.aep/scripts/aep.mjs'], `${id}: the plugin alone installs AEP into a repository`, first);
+    const checked = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+    ok(checked.code === 0, `${id}: and what it installed passes aep check`, checked);
+    node(path.join(root, 'aep', 'scripts', 'install.mjs'), ['--into', repo, '--update'], { cwd: repo });
+    eq(snapshot(), before, `${id}: a second run, as an update, changes nothing`);
+  }
+
+  /** Runs a hook the way its runtime does: the command its hooks file names, through a shell. */
+  const hooksOf = (id) => (id === 'antigravity' ? json(read(path.join(roots[id], 'hooks.json'))).aep : json(read(path.join(roots[id], 'hooks', 'hooks.json'))).hooks);
+  const commandOf = (id, event) => {
+    const groups = hooksOf(id)[event];
+    const handler = groups[0].hooks?.[0] ?? groups[0];
+    return handler.command.replace(/\$\{(?:GROK_)?PLUGIN_ROOT\}/g, () => roots[id]);
+  };
+  const fire = (id, event, input, env = ENV) => {
+    const ran = spawnSync(commandOf(id, event), { shell: true, cwd: id === 'antigravity' ? roots[id] : TMP, env, input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8' });
+    return { code: ran.status, out: ran.stdout, said: json(ran.stdout), err: ran.stderr };
+  };
+  const repo = makeRepo('plugin-hooked');
+  const outsideProject = path.join(os.homedir(), 'elsewhere', 'notes.txt');
+  const codexCall = (tool, input) => ({ session_id: 's', cwd: repo, hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input });
+  const agyCall = (name, args) => ({ conversationId: 'c', workspacePaths: [repo], cwd: repo, hookEventName: 'PreToolUse', stepIdx: 3, toolCall: { id: 't', name, args } });
+  // Grok Build writes most names both ways, and `toolInputTruncated` and the end of a turn one way.
+  const grokCall = (name, input, more) => ({ hookEventName: 'pre_tool_use', hook_event_name: 'PreToolUse', sessionId: 's', session_id: 's', cwd: repo, workspaceRoot: repo, toolName: name, tool_name: name, toolInput: input, tool_input: input, toolInputTruncated: false, permissionMode: 'default', permission_mode: 'default', ...more });
+  const patch = (...files) => ['*** Begin Patch', ...files.flatMap((file) => [`*** Add File: ${file}`, '+x']), '*** End Patch'].join('\n');
+  const codexSays = (input) => fire('codex', 'PreToolUse', input).said?.hookSpecificOutput;
+  for (const [call, what] of [
+    [codexCall('Bash', { command: 'git push --force' }), 'a force-push'],
+    [codexCall('Bash', { command: 'git push origin main' }), 'a push to the base branch'],
+    [codexCall('apply_patch', { command: patch(outsideProject).replace('*** Add', '  *** Add') }), 'a patch that indents the name of a file outside the project'],
+    [codexCall('Bash', { command: ['bash', '-lc', 'cd . && git push --force'] }), 'a force-push given as an argument list'],
+    [codexCall('Write', { file_path: outsideProject }), 'a write outside the project'],
+    [codexCall('apply_patch', { command: patch('kept.txt', outsideProject) }), 'a patch one of whose files is outside the project'],
+    [codexCall('mcp__forge__merge_pull_request', { owner: 'me', repo: 'repo', pullNumber: 1 }), 'a merge through a forge\'s tool'],
+  ]) {
+    const said = codexSays(call);
+    ok(said?.hookEventName === 'PreToolUse' && said.permissionDecision === 'deny' && /Codex cannot ask the human from a hook, so this is refused\. Tell the human/.test(said.permissionDecisionReason), `codex: ${what} is refused, with what to tell the human`, said);
+  }
+  for (const [call, what] of [
+    [agyCall('run_command', { CommandLine: 'git push --force', Cwd: repo }), 'a force-push'],
+    [agyCall('run_command', { CommandLine: 'git push origin main', Cwd: repo }), 'a push to the base branch'],
+    [agyCall('manage_task', { Action: 'send_input', TaskId: '1', Input: 'git push --force\n' }), 'a force-push typed into a running task'],
+    [agyCall('write_file', { Path: outsideProject, Content: 'x' }), 'a write outside the project'],
+    [agyCall('edit_file', { Path: outsideProject, Target: 'a', Replacement: 'b' }), 'an edit outside the project'],
+    [agyCall('write_to_file', { TargetFile: outsideProject, CodeContent: 'x' }), 'a write by its older name'],
+    [agyCall('call_mcp_tool', { ServerName: 'forge', ToolName: 'merge_pull_request', Arguments: { owner: 'me', repo: 'repo', pullNumber: 1 } }), 'a merge through a forge\'s tool'],
+  ]) {
+    const { said } = fire('antigravity', 'PreToolUse', call);
+    ok(said?.decision === 'force_ask' && said.reason.length > 0 && Object.keys(said).sort().join() === 'decision,reason', `antigravity: ${what} asks the human, in the two keys it reads`, said);
+  }
+  const long = (input) => [`${JSON.stringify(input).slice(0, 400)} [truncated]`, { toolInputTruncated: true }];
+  for (const [call, what] of [
+    [grokCall('run_terminal_command', { command: 'git push --force', description: 'push' }), 'a force-push'],
+    [grokCall('run_terminal_command', { command: 'git push origin main' }), 'a push to the base branch'],
+    [grokCall('monitor', { command: 'git push --force', description: 'push' }), 'a force-push in a monitor'],
+    [grokCall('search_replace', { file_path: outsideProject, old_string: 'a', new_string: 'b' }), 'an edit outside the project'],
+    [grokCall('write', { file_path: outsideProject, content: 'x' }), 'a write outside the project'],
+    [grokCall('apply_patch', { patch: patch('kept.txt', outsideProject) }), 'a patch one of whose files is outside the project'],
+    [grokCall('forge__merge_pull_request', { tool_name: 'forge__merge_pull_request', tool_input: { owner: 'me', repo: 'repo', pullNumber: 1 } }), 'a merge through a forge\'s tool'],
+    [grokCall('write', ...long({ file_path: outsideProject, content: 'x'.repeat(900) })), 'a write outside the project too long to be shown whole'],
+    [grokCall('run_terminal_command', ...long({ command: `echo ${'x'.repeat(900)}; git push --force` })), 'a command too long to be shown whole'],
+    [grokCall('write', ...long({ path: 'kept.txt', file_path: outsideProject, content: 'x'.repeat(900) })), 'a long write with a path outside the project behind one inside'],
+    [grokCall('write', ...long({ path: 'kept.txt', content: 'x'.repeat(900), file_path: outsideProject })), 'a long write whose path comes after the cut'],
+    [grokCall('edit', { filePath: outsideProject, oldString: 'a', newString: 'b' }), 'an edit outside the project by its other tool'],
+    ...['\f', '\v', '\u00a0', '\t '].map((space) => [grokCall('apply_patch', { patch: patch('kept.txt', outsideProject).replace(/^\*\*\* (?=Add|Update|Delete|Move)/gm, `${space}*** `) }), `a patch whose lines start with ${JSON.stringify(space)}`]),
+  ]) {
+    const { said } = fire('grok', 'PreToolUse', call);
+    ok(said?.decision === 'ask' && said.reason.length > 0 && Object.keys(said).sort().join() === 'decision,reason', `grok: ${what} asks the human`, said);
+    // Set to approve everything, it would answer that question itself, and its event does not always say so.
+    for (const [more, when] of [[{ permissionMode: 'bypassPermissions', permission_mode: 'bypassPermissions' }, 'where it approves everything'], [{ permissionMode: 'plan', permission_mode: 'plan' }, 'in plan mode'], [{ subagentType: 'aep:builder' }, 'in an agent it started']]) {
+      const alone = fire('grok', 'PreToolUse', { ...call, ...more }).said;
+      ok(alone?.decision === 'deny' && /the human runs it, or grants it/.test(alone.reason.slice(0, 256)), `grok: ${what} is refused ${when}, saying who runs it before its cut`, alone);
+    }
+  }
+  // A runtime's own plan is its to write, in every mode, and nothing else beside it is.
+  const grokHome = path.join(os.homedir(), '.grok');
+  const brain = path.join(os.homedir(), '.gemini', 'antigravity', 'brain', 'c');
+  const agyOwn = (file) => fire('antigravity', 'PreToolUse', { ...agyCall('write_to_file', { TargetFile: file, CodeContent: 'x' }), artifactDirectoryPath: brain });
+  for (const more of [{}, { permissionMode: 'plan', permission_mode: 'plan' }, { subagentType: 'general-purpose' }]) {
+    for (const rel of ['sessions/p/1/plan.md', 'sessions/p/1/goal/plan-2.md']) eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(grokHome, ...rel.split('/')), content: 'x' }, more)).out, '', `grok: its own ${rel} is written without a word ${JSON.stringify(more)}`);
+  }
+  for (const rel of ['config.toml', 'plan.md', 'hooks/goal/x.md', 'sessions/p/1/plan_mode.json', 'sessions/../hooks/plan.md']) ok(fire('grok', 'PreToolUse', grokCall('write', { file_path: `${grokHome}/${rel}`, content: 'x' })).said?.decision === 'ask', `grok: its ${rel} is asked`);
+  eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(os.homedir(), 'elsewhere', 'plan.md'), content: 'x' })).said?.decision, 'ask', 'grok: a plan.md anywhere else is asked');
+  eq(fire('grok', 'PreToolUse', grokCall('write', { file_path: path.join(os.homedir(), 'grok-home', 'sessions', 'p', '1', 'plan.md'), content: 'x' }), { ...ENV, GROK_HOME: path.join(os.homedir(), 'grok-home') }).out, '', 'grok: its home is where GROK_HOME says');
+  eq(agyOwn(path.join(brain, 'implementation_plan.md')).out, '', 'antigravity: its own plan is written without a word');
+  for (const file of [path.join(brain, '..', 'other', 'task.md'), outsideProject]) eq(agyOwn(file).said?.decision, 'force_ask', 'antigravity: and a file beside that folder is asked');
+  // The guard reads a merge's own arguments, which Grok Build keeps one level down.
+  const { callsIn } = await load(path.join(HOOKS, 'bridge.mjs'));
+  eq(callsIn(grokCall('forge__merge_pull_request', { tool_name: 'forge__merge_pull_request', tool_input: { owner: 'me', pullNumber: 1 } })), [{ tool: 'forge__merge_pull_request', input: { owner: 'me', pullNumber: 1 }, cwd: repo }], 'grok: a connected tool is judged by its own arguments');
+  for (const [id, call, what] of [
+    ['grok', grokCall('run_terminal_command', { command: 'git status' }), 'an ordinary command'],
+    ['grok', grokCall('search_replace', { file_path: path.join(repo, 'kept.txt') }), 'an edit inside the project'],
+    ['grok', grokCall('write', ...long({ file_path: path.join(repo, 'kept.txt'), content: 'x'.repeat(900) })), 'a long write inside the project'],
+    ['grok', { ...grokCall('run_terminal_command', { command: 'git status' }), permissionMode: 'bypassPermissions' }, 'an ordinary command where it approves everything'],
+    ['grok', '{', 'an event it cannot read'],
+    ['codex', codexCall('Bash', { command: 'git status' }), 'an ordinary command'],
+    ['codex', codexCall('apply_patch', { command: patch('kept.txt') }), 'a patch inside the project'],
+    ['codex', 'not json', 'an event it cannot read'],
+    ['antigravity', agyCall('run_command', { CommandLine: 'git status', Cwd: repo }), 'an ordinary command'],
+    ['antigravity', agyCall('write_file', { Path: path.join(repo, 'kept.txt') }), 'a write inside the project'],
+    ['antigravity', agyCall('manage_task', { Action: 'list' }), 'a look at its running tasks'],
+    ['antigravity', agyCall('call_mcp_tool', { ServerName: 'forge', ToolName: 'list_issues', Arguments: {} }), 'a connected tool that merges nothing'],
+    ['antigravity', '', 'an empty event'],
+  ]) {
+    const result = fire(id, 'PreToolUse', call);
+    ok(result.code === 0 && result.out === '', `${id}: ${what} passes without a word`, result);
+  }
+  // A drive letter is refused outright, where asking would not help.
+  eq(fire('antigravity', 'PreToolUse', agyCall('run_command', { CommandLine: 'subst Z: C:\\work', Cwd: repo })).said?.decision, 'deny', 'antigravity: what the guard refuses stays refused');
+  eq(fire('grok', 'PreToolUse', grokCall('run_terminal_command', { command: 'subst Z: C:\\work' })).said?.decision, 'deny', 'grok: and here');
+  // Each hooks file sends its tools to the guard.
+  const matchers = (id) => hooksOf(id).PreToolUse.map((entry) => new RegExp(`^(?:${entry.matcher})$`));
+  // Grok Build reads a matcher of plain names as a list, each with the tools it stands for, and any other as a pattern.
+  const grokNames = { Bash: ['run_terminal_command'], Edit: ['search_replace', 'hashline_edit'], Write: ['write', 'search_replace', 'hashline_edit'], Agent: ['spawn_subagent'] };
+  const grokMatches = (tool) => hooksOf('grok').PreToolUse.some(({ matcher }) => (/^[\w|]+$/.test(matcher) ? matcher.split('|').some((name) => name === tool || grokNames[name]?.includes(tool)) : new RegExp(matcher).test(tool)));
+  for (const tool of ['run_terminal_command', 'monitor', 'search_replace', 'hashline_edit', 'edit', 'write', 'apply_patch', 'spawn_subagent', 'github__merge_pull_request']) ok(grokMatches(tool), `grok: the guard is matched on ${tool}`);
+  ok(!grokMatches('read_file'), 'grok: and not on a tool that only reads');
+  for (const tool of ['Bash', 'apply_patch', 'mcp__github__merge_pull_request']) ok(matchers('codex').some((m) => m.test(tool)), `codex: the guard is matched on ${tool}`);
+  for (const tool of ['run_command', 'manage_task', 'write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'call_mcp_tool', 'mcp_github_merge_pull_request']) ok(matchers('antigravity').some((m) => m.test(tool)), `antigravity: the guard is matched on ${tool}`);
+
+  const env = { ...ENV, AEP_HOME: tempDir('plugin-home') };
+  const codexStart = fire('codex', 'SessionStart', { cwd: repo, hook_event_name: 'SessionStart', source: 'startup' }, env).said?.hookSpecificOutput;
+  ok(codexStart?.hookEventName === 'SessionStart' && /Offer \$aep:install once/.test(codexStart.additionalContext) && !codexStart.additionalContext.includes('/aep:'), 'codex: a session starts with what AEP says, in Codex\'s spelling of a command', codexStart);
+  const agyStart = fire('antigravity', 'SessionStart', { conversationId: 'c', workspacePaths: [repo], cwd: repo }, env).said;
+  const agyText = agyStart?.injectSteps?.[0]?.systemMessage?.systemMessage ?? '';
+  ok(Object.keys(agyStart ?? {}).join() === 'injectSteps' && /Offer \/aep-install once/.test(agyText) && !agyText.includes('/aep:'), 'antigravity: and so does its session, in its own', agyStart);
+
+  // The end of a turn: the repository's gate, and how each runtime is told to go on.
+  const gated = installedRepo('plugin-gate');
+  draft(gated, 'gated', ['one']);
+  write(gated, '.aep/settings.md', read(path.join(gated, '.aep', 'settings.md')).replace(/^gate:.*$/m, 'gate: "node gate.cjs"'));
+  write(gated, 'gate.cjs', 'console.log("the gate broke"); process.exit(1);\n');
+  git(gated, 'add', '-A');
+  git(gated, 'commit', '-qm', 'gate');
+  const surface = aepIn(gated)(gated, 'open', 'gated').out.surface;
+  const ends = (id, more) => fire(id, 'Stop', { cwd: surface, session_id: 's', conversationId: 's', ...more });
+  eq(ends('codex', {}).out, '', 'codex: a turn ends while checks are open');
+  tick(path.join(surface, '.aep', 'efforts', '1-gated', 'spec.md'));
+  const blocked = ends('codex', { stop_hook_active: false }).said;
+  ok(blocked?.decision === 'block' && /the gate broke/.test(blocked.reason), 'codex: a turn that ends on ticked checks and a failing gate goes on', blocked);
+  const kept = ends('antigravity', { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, continuationActive: false }).said;
+  ok(kept?.decision === 'continue' && /the gate broke/.test(kept.reason) && Object.keys(kept).sort().join() === 'decision,reason', 'antigravity: and so does its turn, in its words', kept);
+  for (const [more, what] of [[{ terminationReason: 'USER_CANCELED' }, 'a turn the human cancelled'], [{ terminationReason: 'NO_TOOL_CALL', fullyIdle: false }, 'a turn waiting on background work']]) eq(ends('antigravity', more).out, '', `antigravity: ${what} ends`);
+
+  const grokEnds = (more) => ends('grok', { sessionId: 's', reason: 'end_turn', stopHookActive: false, backgroundTasks: [], ...more });
+  const held = grokEnds({}).said;
+  ok(held?.decision === 'block' && /the gate broke/.test(held.reason), 'grok: and so does its turn', held);
+  for (const [more, what] of [[{ reason: 'prompt_input_exit' }, 'a session that closes'], [{ backgroundTasks: [{ id: 'b', type: 'shell', status: 'running' }] }, 'a turn waiting on background work']]) eq(grokEnds(more).out, '', `grok: ${what} ends`);
+  const sentBack = [1, 2, 3].map(() => grokEnds({ stopHookActive: true }).said);
+  eq(sentBack.map((said) => said?.decision ?? null), ['block', 'block', null], 'grok: a turn sent back three times ends');
+  ok(Object.keys(sentBack[2] ?? {}).join() === 'systemMessage' && sentBack[2].systemMessage.length > 0, 'grok: and the human is told that its gate still fails', sentBack[2]);
+  eq([RUNTIMES.grok.session, hooksOf('grok').SessionStart, /does not read what a hook says as a session starts/.test(read(path.join(roots.grok, 'README.md')))], [null, undefined, true], 'grok: no hook runs as a session starts, which it would not read, and its README says so');
+
+  // plugins.mjs itself, in a copy of the repository: it catches what drifted, and converges.
+  const copy = tempDir('plugins-build');
+  for (const name of ['LICENSE', 'INSTALL.md', '.claude-plugin', '.agents', '.grok-plugin', 'src']) fs.cpSync(path.join(REPO, name), path.join(copy, name), { recursive: true });
+  const build = (...more) => node(path.join(copy, 'src', 'scripts', 'plugins.mjs'), more, { cwd: copy });
+  ok(build('--check').code === 0, 'plugins.mjs --check passes on what it wrote', build('--check'));
+  write(copy, 'src/adapters/codex/skills/effort/SKILL.md', 'edited by hand\n');
+  write(copy, 'src/adapters/gone/plugin.json', '{}\n');
+  const caught = build('--check');
+  ok(caught.code === 1 && /stale: src\/adapters\/codex\/skills\/effort\/SKILL\.md/.test(caught.stderr) && /not built by plugins\.mjs: src\/adapters\/gone\/plugin\.json/.test(caught.stderr), 'and fails on a file edited by hand and one it did not write', caught);
+  ok(/1 files written, 1 removed/.test(build().stdout) && !fs.existsSync(path.join(copy, 'src', 'adapters', 'gone')) && /0 files written, 0 removed/.test(build().stdout) && build('--check').code === 0, 'a run repairs both, and a second writes nothing');
+  write(copy, 'src/skills/effort.md', `${read(path.join(SRC, 'skills', 'effort.md'))}\nMore.\n`);
+  eq((build('--check').stderr.match(/^stale: .*aep\/skills\/effort\.md$/gm) ?? []).length, Object.keys(PACKAGES).length, 'a skill changed in src/ makes every plugin stale');
 });
 
 section('frontmatter', () => {
@@ -662,7 +894,7 @@ section('links', () => {
   }
   ok(count > 20, `the shipped text links its parts (${count} links)`);
 
-  // `<aep>` is AEP's src/ folder everywhere, so every path under it is one src/ has.
+  // `<aep>` is the folder holding AEP's files: src/, or a plugin's copy of it. Every path under it is one src/ has.
   let paths = 0;
   for (const { rel } of shippedMarkdown()) {
     for (const match of read(path.join(SRC, ...rel.split('/'))).matchAll(/<aep>\/([\w./-]*[\w/])/g)) {
@@ -675,7 +907,7 @@ section('links', () => {
   // No remote is assumed by name: what ships, and this repository's own
   // references, rules and contexts, discover it. The suite's own fixtures may.
   const remoteScan = [
-    ...listFiles(SRC).filter((rel) => !/^(adapters\/(opencode|claude\/(skills|agents))\/|scripts\/verify\.mjs$|stamps\.json$)/.test(rel)).map((rel) => path.join(SRC, rel)),
+    ...listFiles(SRC).filter((rel) => !/^(adapters\/|assets\/|scripts\/verify\.mjs$|stamps\.json$)/.test(rel)).map((rel) => path.join(SRC, rel)),
     ...['references', 'rules', 'contexts'].flatMap((dir) => listFiles(path.join(REPO, '.aep', dir)).map((rel) => path.join(REPO, '.aep', dir, rel))),
   ];
   // Remote-shaped uses only, so prose such as cross-origin or location.origin is free.
@@ -684,8 +916,8 @@ section('links', () => {
   ok(['git ls-remote --heads origin x', 'origin/HEAD', "remotes.includes('origin')", 'gh repo create a/b --source . --remote origin', 'git push -u origin feature'].every((line) => remoteNamed.test(line))
     && !['a cross-origin request', 'location.origin', 'the origin of the Work'].some((line) => remoteNamed.test(line)), 'the origin scan sees remote-shaped uses and not prose');
   ok(remoteScan.length > 60 && named.length === 0, `no shipped file or repository reference names the remote origin (${remoteScan.length} files)`, named);
-  ok(/`<aep>`, here and in every skill, is the `src\/` folder of AEP's repository/.test(read(path.join(SRC, 'skills', 'install.md'))),
-    'install.md defines <aep> as the src/ folder of AEP\'s repository, plugin or clone');
+  ok(/`<aep>`, here and in every skill, is the folder holding AEP's own files/.test(read(path.join(SRC, 'skills', 'install.md'))),
+    'install.md defines <aep> as the folder holding AEP\'s own files, in a plugin or a clone');
 });
 
 section('budgets', () => {
@@ -784,6 +1016,16 @@ section('launch', () => {
 });
 
 section('install', () => {
+  // An option it does not know stops it before it writes: `--help` once installed AEP into the folder it ran in.
+  const bystander = makeRepo('install-nothing');
+  for (const flags of [['--into'], ['--into', ''], ['--into', bystander, '--adapters'], ['--into', bystander, '--adapters', '--dry-run'], ['--from', '--into', bystander]]) {
+    const said = node(path.join(SRC, 'scripts', 'install.mjs'), flags, { cwd: bystander });
+    ok(said.code === 2 && /needs a value after it/.test(said.stderr) && !fs.existsSync(path.join(bystander, '.aep')), `install.mjs ${flags.filter((flag) => flag !== bystander).join(' ')} without its value is refused and writes nothing`, said);
+  }
+  for (const flags of [['--help'], ['--into', bystander, '--updat']]) {
+    const said = node(path.join(SCRIPTS, 'install.mjs'), flags, { cwd: bystander });
+    ok(said.code === 2 && /is not an option\. Known: --into/.test(said.stderr) && !fs.existsSync(path.join(bystander, '.aep')), `install.mjs ${flags.at(-1)} is refused and writes nothing`, said);
+  }
   const repo = makeRepo('install', { 'README.md': '# fixture\n', 'package.json': JSON.stringify({ name: 'x', devDependencies: { vitest: '^3.1.0' } }) });
   const installer = path.join(SCRIPTS, 'install.mjs');
   const dry = node(installer, ['--into', repo, '--dry-run', '--adapters', 'claude']);
@@ -871,9 +1113,10 @@ section('install', () => {
   ok(unknown.code !== 0, 'a retired 4.x command is refused', unknown.stdout);
 });
 
-// Claude Code loads what CLAUDE.md imports, so AEP points it at AGENTS.md with
-// an import. The installer writes that line where nothing of the repository's
-// can be lost, and anywhere else only under the human's grant.
+// Claude Code reads AGENTS.md by itself, so AEP writes no CLAUDE.md. One that is
+// there hides AGENTS.md unless it imports it: the installer writes that line
+// where nothing of the repository's can be lost, and anywhere else only under
+// the human's grant.
 section('entrypoint', async () => {
   const { TARGETS, importEntry } = await load(path.join(SCRIPTS, 'adapters.mjs'));
   const LINE = '@AGENTS.md\n';
@@ -914,17 +1157,15 @@ section('entrypoint', async () => {
   const clear = () => { for (const rel of ['CLAUDE.md', '.claude/CLAUDE.md']) fs.rmSync(path.join(repo, rel), { force: true }); };
   const run = (...flags) => node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, ...flags]);
   const about = (result) => result.stdout.split('\n').filter((line) => /CLAUDE\.md/.test(line) && !/may repeat what AEP/.test(line));
-  const dry = run('--dry-run');
-  ok(dry.code === 0 && bytes('CLAUDE.md') === null && about(dry).length === 1, 'a dry run names CLAUDE.md and writes none', dry.stdout);
   const fresh = run();
-  ok(fresh.code === 0 && bytes('CLAUDE.md') === LINE, 'a fresh install writes the import and nothing else', fresh.stderr || bytes('CLAUDE.md'));
+  ok(fresh.code === 0 && fs.existsSync(path.join(repo, 'AGENTS.md')) && bytes('CLAUDE.md') === null && about(fresh).length === 0, 'a fresh install writes AGENTS.md and no CLAUDE.md', fresh.stderr || fresh.stdout);
+  for (const flags of [[], ['--claude-md'], ['--adapters', 'claude'], ['--adapters', 'opencode,agents']]) {
+    const without = run('--update', ...flags);
+    ok(without.code === 0 && bytes('CLAUDE.md') === null && bytes('.claude/CLAUDE.md') === null && about(without).length === 0, `an upgrade brings none back (${flags.join(' ') || 'no flags'})`, about(without));
+  }
+  write(repo, 'CLAUDE.md', LINE);
   const still = run('--update');
-  ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves that file byte for byte, with nothing said', about(still));
-  clear();
-  run('--update', '--adapters', 'opencode,agents');
-  eq(bytes('CLAUDE.md'), null, 'an install for other runtimes alone writes none');
-  run('--update');
-  eq(bytes('CLAUDE.md'), LINE, 'an upgrade writes it where there is none');
+  ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves one that imports it byte for byte, with nothing said', about(still));
   write(repo, 'CLAUDE.md', OLD);
   const replaced = run('--update');
   ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
@@ -1009,8 +1250,8 @@ section('entrypoint', async () => {
   const shared = tempDir('entrypoint-shared');
   write(shared, 'CLAUDE.md', OLD);
   fs.symlinkSync(shared, path.join(repo, '.claude'), 'junction');
-  run('--update', '--claude-md');
-  ok(read(path.join(shared, 'CLAUDE.md')) === OLD && bytes('CLAUDE.md') === LINE, 'a .claude linked to a folder outside is not written into');
+  const beyond = run('--update', '--claude-md');
+  ok(read(path.join(shared, 'CLAUDE.md')) === OLD && bytes('CLAUDE.md') === null && about(beyond).some((line) => /Its folder is a link/.test(line)), 'a .claude linked to a folder outside is not written into, nor is a file made beside it: the run says what to add', about(beyond));
   clear();
   write(shared, 'CLAUDE.md', '@../AGENTS.md\n');
   run('--update');
@@ -1037,7 +1278,7 @@ section('entrypoint', async () => {
   // The import is Claude Code's syntax: a runtime added with an entry file of
   // its own has to decide what it gets, and this is where that shows.
   eq(Object.entries(TARGETS).filter(([, target]) => target.entry !== contract.CANONICAL_ENTRYPOINT).map(([name]) => name), ['claude'], 'only Claude Code reads an entry file other than AGENTS.md');
-  eq(read(path.join(REPO, 'CLAUDE.md')), LINE, 'this repository\'s own CLAUDE.md is the import');
+  ok(!fs.existsSync(path.join(REPO, 'CLAUDE.md')), 'this repository has AGENTS.md alone');
   const template = read(path.join(SRC, 'templates', 'agents.template.md'));
   ok(/`@AGENTS\.md`/.test(template) && !/that file is one line pointing at/.test(template), 'the template gives Claude Code the import');
 });
@@ -1670,7 +1911,7 @@ section('readme', () => {
   for (const skill of skills) ok(fs.existsSync(path.join(SRC, 'skills', `${skill}.md`)), `the README's /aep:${skill} is a skill`);
   const shipped = fs.readdirSync(path.join(SRC, 'skills')).filter((name) => name.endsWith('.md')).map((name) => name.slice(0, -3));
   eq(shipped.filter((skill) => !skills.includes(skill)), [], 'the README names every skill that ships');
-  ok(/Claude Code \(a plugin\), OpenCode \(an adapter\)/.test(readme) && ['claude', 'opencode'].every((name) => fs.existsSync(path.join(SRC, 'adapters', name))) && fs.readdirSync(path.join(SRC, 'adapters')).length === 2, 'the README names the adapters that ship, and only those');
+  ok(/Claude Code, Codex, Antigravity and Grok Build \(a plugin each\)/.test(readme) && /\[INSTALL\.md\]\(INSTALL\.md\)/.test(readme) && /<img src="src\/assets\/icon\.png"/.test(readme) && fs.readdirSync(path.join(SRC, 'adapters')).length === 4, 'the README names the plugins that ship, shows the icon and leads to INSTALL.md');
   ok(contract.ALLOW_KINDS.includes('stack') && /allow: \[stack\]/.test(readme), 'the README says stacking is the allow: [stack] grant, a known act');
   ok(['fills:', 'when:', 'only-when:', 'fallback:', 'default:'].every((field) => readme.includes(`\`${field}`) && read(path.join(SRC, 'scripts', 'contract.mjs')).includes(field.slice(0, -1))) && /`fast` < `balanced` < `strong` < `frontier`/.test(readme), 'the README gives the roster\'s fields and its tiers in order, each one the profile reads');
   ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --data <dir>/.test(readme) && /board --live <dir>/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
@@ -2655,6 +2896,9 @@ section('disk', async () => {
       }
     }
     ok(/long paths/i.test(say('subst X: C:\\src').reason ?? '') && /New-ItemProperty/.test(say('subst X: C:\\src').reason ?? ''), 'the refusal says to turn on long paths, and how');
+    const { REASONS } = await load(path.join(HOOKS, 'guard.mjs'));
+    // A longer one loses its end, which says what to do, in a runtime that cuts it.
+    for (const kind of ['shape', 'drive', 'worktree', 'isolation', 'enter']) ok(REASONS[kind].length <= 256, `the refusal "${kind}" fits where a runtime cuts it`, REASONS[kind].length);
     ok(say('subst X: C:\\src', 'Bash', { visionOf: () => null, allowedAt: () => ['write-outside', 'force-push'] }).decision === 'deny', 'no grant lifts it');
     eq(decide('Agent', { prompt: 'build it', isolation: 'worktree' }, ctx).decision, 'deny', 'the Agent tool\'s worktree isolation is refused in an AEP repository');
     ok(/aep\.mjs builder/.test(decide('Agent', { prompt: 'x', isolation: 'worktree' }, ctx).reason ?? ''), 'naming aep builder for a builder that truly needs one');
@@ -3356,6 +3600,7 @@ section('guard', async () => {
     for (const [actual, expected, label] of denyCases) eq(actual.decision, expected, `guard in a vision's effort: ${label}`);
     const refused = unattended('Bash', { command: 'git push --force' }).reason ?? '';
     ok(/force-pushes/.test(refused) && /# Needs you/.test(refused) && /report it to the vision/.test(refused), 'a refusal keeps the reason and says to record it under # Needs you and report to the vision', refused);
+    for (const command of ['git push --force', 'gh pr merge 12 --auto | tail -3']) ok(/# Needs you, report it to the vision/.test((unattended('Bash', { command }).reason ?? '').slice(0, 256)), `and what to do comes before a runtime's cut: ${command}`);
     eq(hookOutput(unattended('Bash', { command: 'git push --force' }))?.hookSpecificOutput?.permissionDecision, 'deny', 'hookOutput carries a deny');
     const elsewhere = (command) => decide('Bash', { command }, ctx('feature-x', { ...forgeOn('feature-x'), visionOf: inVision })).decision;
     eq([elsewhere('git push --force'), elsewhere('cd ../vision-wt && git push --force'), elsewhere('cd ../vision-wt && git push --force && echo x'), elsewhere('cd ../plain && git push --force')],
@@ -3788,7 +4033,7 @@ section('effort', async () => {
   ok(check().code === 1 && /allow names "stak"/.test(check().stdout), 'check rejects an unknown act in a vision\'s allow:', check().stdout);
   fs.rmSync(path.join(repo, '.aep', 'visions', 'granting.md'));
   // Every act the guard grants is one check accepts.
-  const guardKinds = /const GRANTABLE = \{([^}]*)\}/.exec(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'guard.mjs')))?.[1] ?? '';
+  const guardKinds = /const GRANTABLE = \{([^}]*)\}/.exec(read(path.join(HOOKS, 'guard.mjs')))?.[1] ?? '';
   const granted = [...guardKinds.matchAll(/'([\w-]+)'/g)].map((match) => match[1]);
   ok(granted.length > 0 && granted.every((kind) => contract.ALLOW_KINDS.includes(kind)), 'every kind the guard grants is in ALLOW_KINDS', granted);
   spec('medium');
@@ -4421,10 +4666,6 @@ section('effort', async () => {
   ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
   ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
-  for (const [file, skill] of [['skills/effort/sharpen.md', 'sharpen'], ['skills/reframe.md', 'reframe']]) {
-    const text = read(path.join(SRC, ...file.split('/')));
-    ok(text.includes(`\`${skill}\` skill of pstack by Lauren Tan (MIT licence)`) && text.includes('https://github.com/cursor/plugins/tree/main/pstack'), `${file} credits pstack's ${skill}`);
-  }
   const sharpen = read(path.join(SRC, 'skills', 'effort', 'sharpen.md'));
   ok(/top professional/.test(sharpen) && /least processed source/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
   const reframe = read(path.join(SRC, 'skills', 'reframe.md'));
@@ -4480,28 +4721,12 @@ section('practice', () => {
 });
 
 section('woven', () => {
-  // pstack's ideas run inside the loop, each credited where it is adapted.
+  // The working habits are in the pages the loop reads, not in a page of their own.
   const src = (rel) => read(path.join(SRC, ...rel.split('/')));
-  const PSTACK = 'https://github.com/cursor/plugins/tree/main/pstack';
-  const credits = [
-    ['skills/effort/verify.md', /`create-verification-skill`/],
-    ['skills/vision/iteration.md', /`create-verification-skill`/],
-    ['skills/catchup.md', /`ketchup`/],
-    ['skills/review.md', /`interrogate`/],
-    ['skills/effort/sharpen.md', /`exhaust-the-design-space`/],
-    ['skills/learn.md', /`correct`/],
-    ['skills/effort/helpers.md', /pstack's principles, `principle-make-operations-idempotent`/],
-    ['skills/review.md', /`blast-radius`/],
-    ['skills/effort/verify.md', /`principle-fix-root-causes`/],
-    ['skills/effort/verify.md', /`principle-test-behavior-not-implementation`/],
-    ['skills/effort/levels.md', /`principle-never-block-on-the-human`/],
-  ];
-  for (const [file, name] of credits) {
-    const text = src(file);
-    ok(name.test(text) && text.includes('Lauren Tan (MIT') && text.includes(PSTACK), `${file} credits the pstack idea it adapts`);
-  }
-  ok(/Lauren Tan, under the MIT licence/.test(read(path.join(REPO, 'README.md'))), 'the README credits pstack under its licence');
-
+  // AEP is its own text: it credits no other collection of prompts, because it takes none.
+  const other = new RegExp(['pst', 'ack|lauren ', 'tan|`princ', 'iple-'].join(''), 'i');
+  const own = [...listFiles(SRC, (f) => /\.(md|mjs|json|yml)$/.test(f)).map((rel) => path.join(SRC, rel)), ...['README.md', 'INSTALL.md', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'specs.md'].map((rel) => path.join(REPO, rel))];
+  eq(own.filter((file) => other.test(read(file))).map((file) => path.relative(REPO, file)), [], `no shipped file or document names another project's prompts (${own.length} files)`);
   const verifyPage = src('skills/effort/verify.md');
   ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
   ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
@@ -4537,12 +4762,12 @@ section('woven', () => {
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
-  ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
-  ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
+  ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
+  ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
-  ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
-  ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
+  ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
+  ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
   ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /one small visual in the\s+chat itself/.test(visuals) && /never a separate site/.test(visuals) && /where the runtime can render one \(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
@@ -4770,7 +4995,7 @@ section('catchup', async () => {
 });
 
 section('hooks', () => {
-  const hooks = json(read(path.join(HOOKS, 'hooks.json')))?.hooks ?? {};
+  const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
   eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
@@ -4781,9 +5006,9 @@ section('hooks', () => {
   ok(stop.length === 1 && (stop[0].args ?? []).join(' ').endsWith('/hooks/stop.mjs') && stop[0].timeout > Number(/const LIMIT = (\d+)/.exec(read(path.join(HOOKS, 'stop.mjs')))?.[1]), 'Stop runs the gate hook, with more time than the gate it starts', stop);
   const matched = pre.map((entry) => entry.matcher).join('|');
   for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
-  for (const file of ['check-version.mjs', 'session.mjs', 'guard.mjs', 'stop.mjs']) {
+  for (const file of listFiles(HOOKS)) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    ok(imports.every((spec) => spec.startsWith('node:')), `${file} imports nothing but Node, so it runs from the plugin alone`, imports);
+    ok(imports.every((spec) => spec.startsWith('node:') || (file === 'bridge.mjs' && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
   }
 
   const home = path.join(TMP, 'hook-home');
@@ -4845,10 +5070,10 @@ section('hooks', () => {
   ok(capped.length < 10000 && capped.includes('profile.md'), 'a long profile is capped', capped.length);
 
   const plugin = path.join(TMP, 'plugin-root');
-  write(plugin, '.claude-plugin/plugin.json', JSON.stringify({ name: 'aep', version: '99.0.0' }));
+  write(plugin, 'aep/protocol.md', '---\nversion: 99.0.0\n---\n');
   const older = node(path.join(HOOKS, 'check-version.mjs'), [], { cwd: repo, env: { ...ENV, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PROJECT_DIR: repo } });
   ok(/99\.0\.0/.test(older.stdout) && json(older.stdout)?.hookSpecificOutput, 'check-version notes a repository older than the running release', older.stdout);
-  write(plugin, '.claude-plugin/plugin.json', JSON.stringify({ name: 'aep', version: String(version) }));
+  write(plugin, 'aep/protocol.md', `---\nversion: ${version}\n---\n`);
   const same = node(path.join(HOOKS, 'check-version.mjs'), [], { cwd: repo, env: { ...ENV, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PROJECT_DIR: repo } });
   eq(same.stdout.trim(), '', 'check-version is silent when the releases match');
 });
@@ -5318,7 +5543,7 @@ section('leftovers', async () => {
     ok(/Not looked at:\n {2}- open pull request and issue bodies: gh is not installed/.test(unread.text), 'what could not be read is named', unread.text);
 
     // Settling one item takes it, and only it, off the list.
-    write(repo, 'CLAUDE.md', '@AGENTS.md\n');
+    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n\n@AGENTS.md\n');
     const fewer = left.survey(aepDir, options);
     eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
     const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
@@ -5356,6 +5581,44 @@ section('leftovers', async () => {
     eq(changed(seen), undefined, 'a profile.md that is not AEP\'s is left alone');
     write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
     ok(left.survey(aepDir).unseen.some((line) => /CLAUDE\.md: it mixes two kinds of line endings/.test(line)), 'a file that cannot be written back byte for byte is named as not looked at');
+
+    // A CLAUDE.md that only imports AGENTS.md can go, while nothing else hides AGENTS.md.
+    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /holds only the import/.test(item.what)).map((item) => item.what.split(' ')[0]);
+    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    eq(spare(), [], 'a repository with no CLAUDE.md is offered nothing about one');
+    for (const [rel, text] of [['CLAUDE.md', '@AGENTS.md\n'], ['CLAUDE.md', '\uFEFF@./AGENTS.md\r\n'], ['.claude/CLAUDE.md', '@../AGENTS.md\n']]) {
+      write(repo, rel, text);
+      eq(spare(), [rel], `a ${rel} that is only the import is offered to go`);
+      fs.rmSync(path.join(repo, ...rel.split('/')));
+    }
+    write(repo, 'CLAUDE.md', '@AGENTS.md\n\nUse the tabs.\n');
+    eq(spare(), [], 'one with a word of its own is not');
+    write(repo, 'CLAUDE.md', '@AGENTS.md\n');
+    const above = path.dirname(repo);
+    for (const [folder, rel] of [[repo, 'CLAUDE.local.md'], [repo, '.claude/CLAUDE.md'], [above, 'CLAUDE.md'], [above, '.claude/CLAUDE.md'], [above, 'CLAUDE.local.md']]) {
+      write(folder, rel, 'Mine.\n');
+      eq(spare(), [], `nor one whose import ${folder === repo ? '' : 'a folder above with '}${rel} makes needed`);
+      // A worktree's main checkout is the same repository: the same file goes there too, and no other does.
+      if (folder === above) eq(spare({ at: above }), rel === 'CLAUDE.md' ? ['CLAUDE.md'] : [], `${rel === 'CLAUDE.md' ? 'while' : 'and so does'} the main checkout's own ${rel}${rel === 'CLAUDE.md' ? ' does not count' : ''}`);
+      fs.rmSync(path.join(folder, ...rel.split('/')));
+    }
+    for (const rel of ['packages/web/CLAUDE.md', 'packages/web/.claude/CLAUDE.md', 'packages/web/CLAUDE.local.md']) {
+      write(repo, 'packages/web/index.js', '\n');
+      git(repo, 'add', 'packages/web/index.js');
+      write(repo, rel, 'Web rules.\n');
+      eq(spare(), [], `nor one that a session started beside ${rel} needs`);
+      fs.rmSync(path.join(repo, ...rel.split('/')));
+    }
+    eq(spare(), ['CLAUDE.md'], 'and it is offered again once that is gone');
+    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    const sharedClaude = tempDir('leftovers-shared');
+    write(sharedClaude, 'CLAUDE.md', 'Shared rules.\n');
+    const own = path.join(repo, '.claude');
+    if (fs.existsSync(own)) fs.renameSync(own, `${own}-aside`);
+    fs.symlinkSync(sharedClaude, own, 'junction');
+    ok(/by hand/.test(left.survey(aepDir).items.find((item) => /does not import AGENTS\.md/.test(item.what))?.how ?? ''), 'a file in a linked .claude is one to change by hand, as the installer says');
+    fs.unlinkSync(own);
+    if (fs.existsSync(`${own}-aside`)) fs.renameSync(`${own}-aside`, own);
 
     // Links: told apart from a file, and one file behind two names is one change.
     write(repo, 'CLAUDE.md', 'AGENTS.md');
@@ -5713,9 +5976,10 @@ section('stamps', async () => {
 
 section('version', () => {
   const protocol = String(contract.readArtifact(path.join(SRC, 'protocol.md')).fields.version);
-  const plugin = json(read(path.join(SRC, 'adapters', 'claude', '.claude-plugin', 'plugin.json')))?.version;
   const specs = /^\*\*Version:\*\*\s*(\S+)/m.exec(read(path.join(REPO, 'specs.md')))?.[1];
-  eq(plugin, protocol, `the plugin manifest declares protocol.md's version (expected to differ until node src/scripts/release.mjs ${protocol} runs)`);
+  for (const file of ['claude/.claude-plugin/plugin.json', 'codex/plugin.json', 'antigravity/plugin.json', 'grok/plugin.json']) {
+    eq(json(read(path.join(SRC, 'adapters', ...file.split('/'))))?.version, protocol, `adapters/${file} declares protocol.md's version (expected to differ until node src/scripts/release.mjs ${protocol} runs)`);
+  }
   eq(specs, protocol, 'specs.md declares protocol.md\'s version');
   ok(read(path.join(REPO, 'CHANGELOG.md')).includes(protocol), `CHANGELOG.md has an entry for ${protocol}`);
 });
