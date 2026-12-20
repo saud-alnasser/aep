@@ -1,6 +1,7 @@
 ---
 status: accepted
-effort: medium
+effort: high
+build: 2
 merge: human
 bypass: never
 allow: []
@@ -10,9 +11,16 @@ rounds: 2
 
 # Outcome
 
-AEP 5.6.1: in a repository on AEP, Claude Code loads `AGENTS.md` itself at
-session start, through a `CLAUDE.md` that is the one line `@AGENTS.md`. Before,
-AEP wrote a sentence asking the agent to read it, and only with the adapter.
+AEP 5.7.0, two changes the human joined in one pull request:
+
+1. In a repository on AEP, Claude Code loads `AGENTS.md` itself at session
+   start, through a `CLAUDE.md` that is the one line `@AGENTS.md`. Before, AEP
+   wrote a sentence asking the agent to read it, and only with the adapter.
+2. Settings and preferences have one shape and one file name in three places,
+   read in this order, the later winning: `~/.aep/settings.md` (the human,
+   every project; was `profile.md`), `.aep/settings.md` (the team, this
+   project, committed) and `.aep/settings.local.md` (the human, this project,
+   gitignored). Values sit in the frontmatter, dated one-line preferences below.
 
 # Context
 
@@ -28,6 +36,13 @@ resolves from the file holding the import; and Claude Code reads `AGENTS.md` by
 itself only where there is no `CLAUDE.md`. So a `CLAUDE.md` without the import
 hides `AGENTS.md`.
 
+The second part came from the human on 2026-12-20: `~/.aep/profile.md` held
+lines about one project, since a project had no home for a person's own
+preferences. They chose this structure over a folder per project under `~/.aep/`
+and over a separate preferences file, asked that everything that can be
+overridden look the same in each place, and that a project always has its
+`.aep/.gitignore`.
+
 # Constraints
 
 - The file AEP writes is `@AGENTS.md` and a newline, nothing else.
@@ -35,6 +50,14 @@ hides `AGENTS.md`.
   with one only gains the import; every other byte stays.
 - The `@` form is Claude Code's. No other runtime's entry file gets it.
 - Word budgets are not raised.
+- Nothing a repository or a person already has stops working: `profile.md`, and
+  settings in `rules/version-control.md` and `rules/agents.md`, are read until 6.0.
+- An upgrade moves no file of the repository's or the human's by itself: a
+  command shows the moves, and makes them when asked.
+- The local file is the person's, never a way around the team: it cannot set
+  `tracker`, `base`, `setup`, `gate`, `stack`, `outside` or `long-paths`, raise
+  the cap, or grant anything. It is never committed, indexed or sent anywhere.
+- The gate, `base` and `outside` are still judged by the base branch's copy.
 
 # Checks
 
@@ -46,14 +69,26 @@ hides `AGENTS.md`.
 - [x] A second run of each changes nothing; `--dry-run` writes nothing: section entrypoint: second runs and dry runs compared by content
 - [x] The template, skills, specs, README, changelog and this repository's own `CLAUDE.md` say and do the same: sections entrypoint, version, stamps, budgets and links pass; a search for the old wording finds it only in the tests and history
 - [x] The release steps ran in order, `node src/scripts/verify.mjs` passes whole, and `node .aep/scripts/aep.mjs check` reports no failures: 2512 passed, 0 failed, 871.7s at cee4952, on Windows; later commits touch only the changelog and this spec; `aep check`: 70 artifacts, 0 failures
+- [ ] The three files are read in order, the later winning, values and preference lines alike; the local one is the main checkout's, also from a worktree
+- [ ] What a local file may not set is ignored and named by `aep status`, and `aep check` warns of it
+- [ ] With only the old files, every setting reads as in 5.6: gate, guard base and outside, tracker, cap, default tier, roster, disk limits
+- [ ] `aep settings` shows each value in force and where it comes from; `aep settings --move` moves a project's old settings with their comments, `--home` moves `profile.md`, each a dry run until `--apply`, and a second run changes nothing
+- [ ] `.aep/.gitignore` is written by every install and upgrade and ignores `*.local.md`; `aep check` fails where it is missing or does not, or where a local file is committed
+- [ ] A fresh install seeds `.aep/settings.md`; an upgrade seeds nothing over old settings and says how to move them
+- [ ] The session hook shows all three files' preferences, and says which file a new one goes in
+- [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
+- [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
 
 # Out of scope
 
 Any other behaviour: gate, trimming, hooks, review rules, the content of
 `AGENTS.md`. Other repositories and `~/.aep/`. Merging, and updating the
-installed plugin.
+installed plugin. Moving the human's own `~/.aep/profile.md` and the Worldline
+lines in it: both wait until every project in use runs 5.7.
 
 # Decisions
+
+- `build: 2`: the human extended this effort on 2026-12-20, after build 1's first review, with the settings files ("same pr, same effort, extended").
 
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
