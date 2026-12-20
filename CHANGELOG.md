@@ -1,5 +1,125 @@
 # Changelog
 
+## 5.7.0
+
+You can ask where things are at any time, or have it told to you on a timer.
+Work carries on after a usage limit resets. Everything AEP shows you looks the
+same. An upgrade brings along what older releases left. Settings live in one
+file of the same shape in three places, and Claude Code loads `AGENTS.md` by
+itself in every session.
+
+### Added
+
+- **`/aep:catchup`: where things are.** One short report, the same every time:
+  what changed since the last one, each effort's stage, checks and measures,
+  what needs you with a recommendation, and what stopped. It shows as a page in
+  the chat where your tool can, and as Markdown elsewhere. Asked by you, it only
+  reads.
+- **A heartbeat is that report on a timer.** `heartbeat: 1h`, or
+  `{ every, wake, report }`, in a vision, a spec or any settings file, the
+  nearest winning. A vision's is every 30 minutes unless you say otherwise; one
+  effort has none until you ask. A beat where nothing changed is one line. A
+  session that starts after a missed beat is told.
+- **One message for every heartbeat timer.** It comes from a template, names the
+  vision or effort, and never what is being worked on. Your project's additions
+  go in `.aep/references/heartbeat.md`, or in a `# Heartbeat` part of one vision
+  or spec, and are read on each beat, so a change needs no new timer.
+- **Stopped work carries on.** AEP's pages say how T3 Code, Claude Code and
+  Codex each continue after a usage limit resets. Behind them, a beat wakes a
+  thread that failed or whose limit reset and did not carry on. It never wakes
+  one you stopped, one it did not launch, or on another provider. Where every
+  thread waits on one limit, it sleeps until the reset.
+- **Measures.** `measures:` in a spec holds numbers with their targets, such as
+  a pass rate of at least 90%, and the reports show them with the run they came
+  from. No report shows a percentage nobody measured.
+- **`aep upgrade` lists what an older release left**, whichever upgrade left it:
+  contexts, rules and references that name something gone, settings in their old
+  place, open pull requests and issues in an older shape or style, missing
+  labels, and your own files on this machine. `/aep:manage` shows you the list
+  once and updates what you approve. What you decline is offered next time.
+- **Your `AGENTS.md`, `CLAUDE.md` and global instructions are offered too**, for
+  Claude Code, Codex and opencode. Since those words are yours, you see each
+  change as a diff, old to new, and nothing is written until you accept it. No
+  line of a global file is ever removed for you: those that may repeat AEP are
+  named, for you to judge.
+- **Threads have one kind of name**, `#42 · Invoice dates`: the number, and what
+  the effort is about, from `title:` in its spec. It stays the same whatever step
+  the work is at.
+
+- **Three settings files, read in order, the later winning.** `~/.aep/settings.md`
+  is yours in every project, `.aep/settings.md` is the team's, and
+  `.aep/settings.local.md` is yours in this project and never committed. Values
+  go on top, dated one-line preferences below. Before, a note about one project
+  had nowhere to go but `~/.aep/profile.md`, where every other project read it.
+- **The team's settings stay the team's.** A local file cannot set the tracker,
+  base branch, setup, gate, stacking, outside folders or the long-paths rule,
+  raise the cap, or grant a merge. `aep status` and `aep check` name one that
+  tries, and any setting whose name is misspelt. The shared board is built
+  without the local file.
+- **`aep settings`** prints every value in force and the file it came from.
+  `aep settings --move` moves a project's older settings into the new file, and
+  `--move --home` renames your `profile.md`. Both show the change first, and
+  write only with `--apply`.
+- **`aep check` fails** where `.aep/.gitignore` is missing or does not cover
+  `*.local.md`, or where git tracks such a file.
+
+### Changed
+
+- **One style for what AEP shows you.** Reports, the board, `aep status`, pull
+  requests and issues use the same five colours, always with the word, the same
+  bars, 24-hour local time and the same headings. Your project's own documents
+  are not touched. The heading for what needs you is now ✋.
+- **The board** shows waiting work in amber with what it waits on, and names
+  efforts by what they are about.
+- **`CLAUDE.md` imports `AGENTS.md`.** The file AEP writes is now the one line
+  `@AGENTS.md`, which Claude Code expands when a session starts
+  ([its documentation](https://code.claude.com/docs/en/memory#import-additional-files)).
+  AEP used to ask the agent to read it. Install and upgrade write it where there
+  is no `CLAUDE.md`, with or without the Claude adapter, and replace one that
+  holds only a pointer, such as the paragraph earlier releases wrote or "Read
+  `AGENTS.md`."
+- **A `CLAUDE.md` with text of its own is changed only when you say so.** An
+  upgrade prints one line when it lacks the import. `--claude-md` adds the
+  import and keeps the rest.
+- **A new repository's settings are in `.aep/settings.md`**, not in the
+  frontmatter of `rules/version-control.md`, and the CODEOWNERS file `/aep:repo`
+  offers names it, since it holds the gate.
+- **Each session is told which file a preference goes in**, by how far it
+  reaches, and is shown the preferences of all three.
+
+### Fixed
+
+- **The installer no longer writes through a `CLAUDE.md` that is a symlink**,
+  which would have changed the file it names. Windows often checks one out as a
+  text file, and that is recognised too.
+- **Adding to a `CLAUDE.md` keeps every byte already in it**, also where the
+  file is not UTF-8. A UTF-16 file is left alone, and the run says so.
+- **The push guard reads the base branch from the committed settings**, so an
+  uncommitted edit to `base:` cannot make a push to it pass unasked.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. It shows one list of what else could
+be brought along, and you pick. Nothing has to change:
+`profile.md` and
+settings in `rules/version-control.md` and `rules/agents.md` are read until 6.0,
+and an upgrade moves none of them.
+
+- To move a project's settings: `node .aep/scripts/aep.mjs settings --move`, then
+  the same with `--apply`, and commit it. If your CODEOWNERS names `.aep/rules/`,
+  add `.aep/settings.md`.
+- To rename your own file: `settings --move --home --apply`, once every
+  repository you work in runs 5.7, its open worktrees included. Older releases
+  read only `profile.md`, and the command refuses while it sees one.
+- Then move any preference that names one project into that project's
+  `.aep/settings.local.md`.
+- If your `CLAUDE.md` has text of its own that only repeats `AGENTS.md`, you can
+  replace it with the one line `@AGENTS.md`.
+
+Start Claude Code at the repository's root, or an effort's worktree. From a
+subfolder it counts `AGENTS.md` as an import from outside: it asks once before
+loading it, and `claude -p` goes on without it.
+
 ## 5.6.0
 
 AEP follows Claude's current best practices

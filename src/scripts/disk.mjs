@@ -16,7 +16,7 @@ import os from 'node:os';
 
 export const GB = 1024 ** 3;
 
-/** The defaults for the settings `rules/version-control.md` may give. */
+/** The defaults for the settings `settings.md` may give. */
 export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
@@ -99,7 +99,7 @@ export function diskGate(dir, limits) {
   if (limits.floor > 0 && free < limits.floor * GB) {
     return {
       ...base, level: 'refuse',
-      message: `${where}, below disk-floor ${limits.floor} GB, so AEP makes no new worktree. Free space first: aep status removes what finished efforts left. Or lower disk-floor in rules/version-control.md (AEP_DISK_FLOOR for this machine)`,
+      message: `${where}, below disk-floor ${limits.floor} GB, so AEP makes no new worktree. Free space first: aep status removes what finished efforts left. Or lower disk-floor in your .aep/settings.local.md, or ~/.aep/settings.md (AEP_DISK_FLOOR for this machine)`,
     };
   }
   if (limits.warn > 0 && free < limits.warn * GB) {
@@ -719,4 +719,25 @@ export function longPathsEnabled() {
   if (!answer.ok) return /unable to find/i.test(answer.stderr + answer.stdout) ? false : null;
   const value = /LongPathsEnabled\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(answer.stdout);
   return value ? parseInt(value[1], 16) !== 0 : null;
+}
+
+/** Where the link at `rel` leads, or null for anything else. Git checks a link out as its target's text where links are off. */
+export function linkTarget(repo, rel) {
+  const file = path.join(repo, rel);
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) return path.resolve(path.dirname(file), fs.readlinkSync(file));
+  if (!stat.isFile() || stat.size > 4096) return null;
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  // One bare path, which git calls a link, or which is the one link that is
+  // told without asking git: it answers nothing where it trusts no one here.
+  if (!text.trim() || /\n./.test(text)) return null;
+  const bare = /^(?:\.\.?\/)*AGENTS\.md$/.test(text);
+  if (!bare && !String(spawnSync('git', ['ls-files', '-s', '--', rel], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).stdout ?? '').startsWith('120000 ')) return null;
+  return path.resolve(path.dirname(file), text.trim());
 }

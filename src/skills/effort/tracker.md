@@ -1,10 +1,10 @@
 ---
-use-when: "tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops"
+use-when: "tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops"
 ---
 
 # The tracker
 
-Only where `tracker:` in `rules/version-control.md` is `github` or `gitlab`.
+Only where `tracker:` in `settings.md` is `github` or `gitlab`.
 With `tracker: none`, the default, an effort is a branch the human merges.
 
 The files are the plan and the record; the tracker is the human's window on

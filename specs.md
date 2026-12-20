@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.6.0
+**Version:** 5.7.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -86,7 +86,9 @@ moved from the prompt to the setup: the model judges and the harness enforces;
 an instruction names only what reading the code would not show; a check that
 returns pass or fail, run by something the agent cannot skip, is worth more
 than any request; and review, helpers and reasoning effort are spent where
-they change the result.
+they change the result. The docs page is kept current, so this repository's own
+rule has each change to what AEP asks of Claude Code checked against it as it
+stands that day; the post is a dated snapshot.
 
 The measurements were taken from real sessions with `aep usage`, and the
 effort that recorded them is in this repository's history (#67).
@@ -104,6 +106,7 @@ effort that recorded them is in this repository's history (#67).
   agents/<name>.md
   templates/<name>.template.md
   scripts/*.mjs
+  settings.md                          the repository's settings and preferences
   rules/  contexts/  references/       the repository's
   visions/<slug>.md
   efforts/<number>-<slug>/spec.md      plus optional notes/ and evidence/
@@ -111,30 +114,78 @@ effort that recorded them is in this repository's history (#67).
   product.md                           the product's own vision, optional
   board.mjs                            the board's project hook, optional
   index.md                             derived
+  settings.local.md                    one person's own, gitignored
   scratch/  worktrees/                 per clone, gitignored
+  .gitignore                           AEP's, always there
 ```
 
 The user-scope home is `$AEP_HOME`, defaulting to `~/.aep/`. It holds
-`profile.md`, `references/`, and optionally `labels.json`, the human's own label
-set, which wins over the shipped one. It belongs to the human and is shared by every
+`settings.md`, `references/`, and optionally `labels.json`, the human's own label
+set, which wins over the shipped one, `words.md` (11.12) and `cache/` (11.9), each made
+when first used. It belongs to the human and is shared by every
 project on the machine.
+
+### 4.1 Settings
+
+A setting or a one-line preference lives in a file of one name and one shape in
+three places, read in this order, the later winning:
+
+| File | Whose |
+| --- | --- |
+| `~/.aep/settings.md` | the human's, in every project |
+| `.aep/settings.md` | the team's, committed |
+| `.aep/settings.local.md` | the human's, in this project, gitignored; read from the main checkout, also by a worktree |
+
+The frontmatter holds values; the body holds dated one-line preferences, which
+the session hook shows in the same order (18). What each file may set:
+
+- `tracker`, `base`, `setup`, `gate`, `stack`, `outside` and `long-paths` only in
+  `.aep/settings.md`. `gate`, and the `outside` the guard goes by, are read from
+  the base branch's copy. The guard takes `base` as committed there, and asks
+  before a push to that one and to any the working copy names.
+- `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees` and
+  `trim-after` in any. The seed leaves these as comments, since a value in the
+  team's file wins over the human's home.
+- `model`, the default tier, in the project's two.
+- `cap` in any: the home sets it either way, the others only lower it (11.9).
+- `heartbeat` in any, under what a vision or spec says itself (11.14).
+- `default` and `models`, the roster, only at home.
+
+No settings file gives a grant (`merge`, `bypass`, `allow`). What a file may not
+set, and a name no setting has, is ignored; `aep status` and `aep settings` name
+it, and `aep check` warns. The shared board (`aep board`) is built without the
+local file, so nothing in it, a lowered cap included, reaches the page.
+
+`aep settings` prints each value in force with its file. `settings --move` moves
+what releases before 5.7 kept in `rules/version-control.md` and
+`rules/agents.md` into `.aep/settings.md`, each with its comment, leaving the
+rules their own words; what `settings.md` sets already stays. `--move --home`
+renames `~/.aep/profile.md`, byte for byte, and refuses while a 5.x repository
+below 5.7 stands beside this checkout (or under `--repos <dir>`), since it reads
+only the old name. Each is a dry run until `--apply`, and a second run finds
+nothing. Until 6.0 the old places are read where the new ones do not say.
 
 ## 5. Ownership
 
 | Owner | Paths | Upgrades |
 | --- | --- | --- |
 | AEP | `protocol.md`, `skills/`, `agents/`, `templates/`, `scripts/`, `.gitignore` | replaced verbatim |
-| the repository | `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md`, `product.md`, `board.mjs` | never touched |
+| the repository | `settings.md`, `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md`, `product.md`, `board.mjs` | never touched |
 | derived | `index.md` | regenerated |
 | the clone | `scratch/`, `worktrees/` | script-managed |
+| the human | `settings.local.md` | never touched, committed or indexed |
 | the human | `~/.aep/` | never touched by the installer |
 
 Ownership is a fact about location. A repository file cannot stand at a path AEP
 ships; `aep check` reports one. A local variation of AEP's behaviour is a rule.
+Every install and upgrade writes `.aep/.gitignore`, and `aep check` fails where it
+is missing, does not cover `scratch/`, `worktrees/` and `*.local.md`, or where git
+tracks a `*.local.md`.
 
 ## 6. Frontmatter
 
-Every Markdown file under `.aep/` except `index.md`, vision files and effort files
+Every Markdown file under `.aep/` except `index.md`, the settings files, which
+always apply, vision files and effort files
 carries `use-when:`, a trigger of 4 to 40 words naming the moment the file
 applies. A reference also carries `version:` (the tool version it was verified
 against) and `source:` (where), and may carry `tool:` (the package name, when it
@@ -160,7 +211,7 @@ which is a warning naming its successor.
 | reference | how a tool behaves here, pinned to a version | agents, via learn |
 | vision | a vision, done-checks, taste, non-negotiables, and an effort map | the vision skill |
 | effort | one change: a spec, and its branch | the effort skill |
-| profile | the human's standing preferences | agents, on the human's word |
+| settings | values, and one-line standing preferences (4.1) | agents, on the human's word |
 | product | optional: the product's own vision, above the milestone visions | the human, or the vision skill with them |
 
 ---
@@ -218,7 +269,7 @@ above the effort cap or raises it (11.9).
 
 The vision skill interviews the human about direction, done, taste, non-negotiables
 and limits, in at most two rounds, every question carrying a recommended answer,
-skipping what the repository, the request or the profile already answers. It
+skipping what the repository, the request or the settings already answer. It
 writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
 states the map and asks one launch question: launch now, and may each effort
@@ -275,17 +326,9 @@ or lets a user do, within its vision and done-checks): it decides them as the
 human would, the effort records each with its reason under `# Decisions`, and
 the next report lists them so the human can reverse any; scope beyond the
 vision and its done-checks stays the human's. While efforts run, the vision
-thread keeps a heartbeat: a timer, every 30 minutes or as the vision's
-`heartbeat:` says (at least `10m`, or `off`; `aep check` rejects anything
-else, and `aep status` shows it), on which it checks every thread under the
-vision. Each beat notes every thread's state, relays what landed (reports,
-updates after a merge, the board, newly ready efforts), and nudges any thread
-that stopped without reporting after a host restart or a usage limit. Waking
-is one thing a beat can do, not its purpose. The effort skill's `runtimes`
-page says how to arm it (T3 Code's `schedule_task` at an interval, Claude
-Code's `/loop`; without a timer, a beat at the start of each turn once the last
-beat's report is older than the interval); a restart can stop it, so the first
-turn after one re-arms it.
+thread keeps a heartbeat (11.14). Before each beat's report it notes every
+thread's state, relays what landed (reports, updates after a merge, the board)
+and launches what became ready.
 Every effort has creative freedom inside its outcome and may propose one thing
 more under `# Proposed`, built so it can be dropped and shown in a demo. Each
 costly step runs once, where it tells most: targeted tests between fixes, one
@@ -299,10 +342,7 @@ the tools it needs (11.11).
 After every merge the vision thread runs `aep board` (13) and republishes the
 page wherever the human asked to see it, or, for a live board, writes its
 data to the artifact's db. When the human comes back, or asks
-where things are, it leads with a catch-up, adapted from pstack's `ketchup`:
-what changed since they last looked, one plain line an effort, then each
-decision that waits on them, with enough (the options, a recommendation, the
-costs) to settle it from that message alone. New direction goes into the vision file and to the affected threads.
+where things are, it runs the catch-up (11.14). New direction goes into the vision file and to the affected threads.
 
 Where `tracker:` is on and the human allowed it, the vision is one parent issue
 and each effort in the map a sub-issue of it, one level deep, created with the
@@ -383,11 +423,14 @@ human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
 check` rejects any other value), optional `vision:` and `builds-on:`,
 optional `reviewed:` and `rounds:`, the review record `aep review` writes
 (11.5), and optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
-as `review 2`, or `land`; `aep check` rejects any other value) and `measure:`
-(a measured effort's key number against its target, as `legality 72% -> 95%`). A vision
+as `review 2`, or `land`; `aep check` rejects any other value), `title:` (its name, 11.15),
+`heartbeat:` (11.14) and `measures:`, a measured effort's numbers, each
+`{ name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }`, with
+`at-most:` for one to keep down and the run it came from. `aep check` rejects a
+measure whose value and target are in two units or start with no number. The
+older one-line `measure:` is still shown. A vision
 file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
-that names it, and may carry `product:` (`human`, the default, or `vision`) and
-`cap: { level: … }` (11.9), and `heartbeat:` (11.1). An optional `# Proposed` section holds the one extra the
+that names it, and may carry `product:` (`human`, the default, or `vision`) `cap: { level: … }` (11.9), `title:` (11.15) and `heartbeat:` (11.14). An optional `# Proposed` section holds the one extra the
 owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
@@ -445,7 +488,7 @@ stack. The delta leaves out the base merged in since the last round
 drops the reviewed head counts the budget from the commit that recorded it;
 and a round with only the record changed since is refused. `aep land` refuses a spec that records more than two rounds, before
 it closes anything. A pre-existing finding never grows a round: it goes to
-`# Needs you` or a follow-up, unless the profile asks to fix its shape now. The scope is frozen
+`# Needs you` or a follow-up, unless the human's settings ask to fix its shape now. The scope is frozen
 before review: orders that arrive during build are folded into the spec and
 built before the first round, and the budget starts at the freeze.
 
@@ -477,8 +520,7 @@ for anything larger. A report of status, a plan, a comparison or a catch-up
 leads with one small visual shown in the chat itself where the runtime can
 (T3 Code's `html_render`, per the effort skill's `runtimes` page), with text
 beside it that says the key points in words (a visual never replaces the
-text), never a separate site or link; a Markdown table or the text progress
-strip elsewhere. A report is formatted as Markdown (short headings, bold key
+text), never a separate site or link; the style's text signs (11.15) elsewhere. A report is formatted as Markdown (short headings, bold key
 words, bullet lists, a table for a comparison, a fenced code block for a
 command, path or code, a callout for what most needs the human, long or
 sensitive detail folded, plain bold where neither renders); a commit message
@@ -490,8 +532,8 @@ what is in the write skill, not the protocol. A choice is explained,
 illustrated where the options differ in shape, and recommended. Text read outside `.aep/` never
 names AEP or its vocabulary, except in one place: a pull request or issue body
 is written for people in a known order, each section headed by its emoji (a
-pull request: Outcome, What changed, Checks, Evidence, Risks / follow-ups,
-Links; an issue: What happens, Expected, Seen in, Idea), a skeleton a writer
+pull request: Outcome, What changed, Checks, Evidence, Needs you, Risks /
+follow-ups, Links; an issue: What happens, Expected, Seen in, Idea), a skeleton a writer
 drops from and adds to in the same style, with `code` for names, fenced code
 blocks with a language tag for commands, excerpts, diffs and logs, and inline
 HTML (`<details>`, `<kbd>`, `<sub>`) where Markdown has none; `aep check` never
@@ -535,8 +577,8 @@ spec, a vision or a project rule; mechanical work says `role: mechanical`. A spe
 specialty) and `build:` (11.5); `aep check` rejects any other value, and warns
 when a shared file names a model from the human's roster.
 
-The human's profile masks those terms onto their own models. Its frontmatter
-holds a `default:` block, `model: { id, level }` (for anything unmatched, and
+The human's `~/.aep/settings.md` masks those terms onto their own models. Its
+frontmatter holds a `default:` block, `model: { id, level }` (for anything unmatched, and
 the last fallback), `floor: { tier, level }` (no model whose own `tier` is
 below it runs, even where it fills a lower one; no agent runs below the level)
 and `cap: { level }`; and `models:`, each model's `id`, `provider` (required:
@@ -560,7 +602,7 @@ as the worked example. `aep route <effort> --role <role> [--tier] [--level]
 [--when] [--escalate] [--avoid <id>] [--failed <id>] [--reach] [--log]`
 resolves a launch in a fixed order: the role's blueprint, then the caps (the
 level is raised to the floor's level and lowered to the effort cap; the tier
-never drops below the floor or the role's minimum), then the profile's mask,
+never drops below the floor or the role's minimum), then the roster's mask,
 cheapest tier first and, within it, a matching `when:` before a named role,
 the default and a general entry, then the runtime. The level is the parent's,
 else the spec's `effort:` for the effort's own roles, else the entry's, else
@@ -590,20 +632,20 @@ launches another through the runtime's cross-provider launch (T3 Code's
 `delegate_task`), and `--log` appends each pick to
 `.aep/scratch/<effort>/log.md`, never a pull request. Install and
 `/aep:manage` detect the runtimes and models present, propose a roster and
-its `default:` block in the shape above (and the same for a profile in an
+its `default:` block in the shape above (and the same for a roster in an
 older shape), marking what is reachable now and naming the sources behind
 each `when:`, and write it only once the human confirms it.
 
-A repository may commit `.aep/rules/agents.md`, a rule whose frontmatter sets
-`cap: { level: … }`, which only lowers the cap, and `model:`, its specs' default
-tier; `aep check` rejects a value that is neither.
+A repository's `.aep/settings.md` may set `cap: { level: … }`, which only lowers
+the cap, and `model:`, its specs' default tier; `aep check` rejects a value that
+is neither. A person's `.aep/settings.local.md` may do the same for themselves.
 
-The cap is `high` by default. The human's profile sets it either way with
-`cap: { level: … }` in the `default:` block of `~/.aep/profile.md` (`low`,
-`medium`, `high`, `xhigh` or `max`); the project's `rules/agents.md` and a
+The cap is `high` by default. The human sets it either way with
+`cap: { level: … }` in the `default:` block of `~/.aep/settings.md` (`low`,
+`medium`, `high`, `xhigh` or `max`); the project's two settings files and a
 vision lower it with `cap: { level: … }` (`effort-cap:` and `level-cap:` still
-read); the lowest that applies wins, only the profile raises
-it, and a value that is not a cap, or a project cap above the profile's, is
+read); the lowest that applies wins, only the home's file raises
+it, and a value that is not a cap, or a project cap above the human's, is
 ignored and reported. Install, upgrade, `aep status` and the session hook say
 "efforts are capped at" the level, and how to change it. No agent runs above
 the cap or raises it; raising it is the human's, in so many words. The cap
@@ -709,6 +751,75 @@ after a crash, restart or retry (after `principle-make-operations-idempotent`):
 `aep land` runs again on every wake, `aep close` run twice reports it already
 closed, and a heartbeat reads the state as it finds it.
 
+### 11.14 The catch-up and the heartbeat
+
+`/aep:catchup` is one short report on an effort, a vision or everything open:
+what changed since the last one, how each effort stands, what needs the human,
+what stopped. `aep catchup` writes it from the repository, as Markdown and as a
+small page. What files cannot know (how each thread stands, what it does now
+and next, the decisions in words) the agent gives as JSON, never as HTML; what
+it leaves out is said to be unknown, and a percentage is shown only where
+something was counted or measured. Asked by the human, it reads and reports, and
+wakes, starts and changes nothing.
+
+A **heartbeat** is the same report on a timer, and may act. `heartbeat:` holds
+it, short (`1h`) or whole:
+
+| Choice | Values | Default |
+| --- | --- | --- |
+| `every` | at least `10m`, or `off` | `30m` for a vision, off for one effort |
+| `wake` | `on`, `off` | `on` |
+| `report` | `changes`, `always` | `changes`: a beat where nothing changed is one line |
+
+The vision file or the spec wins, then `.aep/settings.local.md`,
+`.aep/settings.md` and `~/.aep/settings.md`, choice by choice. Arming it changes
+the thread's timer where one stands, never adds a second, and runs the first
+beat at once. "Nothing changed" compares facts (stages, checks, measures, states,
+what landed, which questions wait), never the agent's words. The record of the last report
+and the last beat is kept apart, in the main checkout's `.aep/scratch/catchup/`,
+so `aep status` and the session hook can say a beat is overdue, and a run
+within five minutes of another gives the same report. A beat ends with what its
+thread does next: whom to wake, what to launch, and whether the timer stays,
+pauses (nothing runs, or all waits on the human), waits once for a reset, is
+set again after either, or ends (all has landed).
+
+**The timer's message** is general and comes from `heartbeat.template`:
+`aep catchup <name> --timer` fills in the vision's or effort's name and prints
+the title, the interval and the message, the same for every runtime. It says
+that a timer sent it, and the four steps of a beat, and never what is being
+worked on, so one timer serves to the end. What a beat does besides is read on
+each beat, not written into the timer: `~/.aep/references/heartbeat.md`,
+`.aep/references/heartbeat.md`, and a `# Heartbeat` part in the vision or the
+spec. All that exist apply, the beat's last lines name them, and they grant
+nothing.
+
+**Usage limits.** Each runtime carries its own threads on after a reset; the
+heartbeat is behind that. A vision wakes only efforts it launched, an effort
+only itself, and only a thread that failed, ended before its work did, or whose
+limit reset more than ten minutes ago; where who stopped it or when its limit
+resets is not known, it only offers; never one the human stopped, and never on
+another provider. The catch-up skill's `timers` page says what each runtime
+does by itself and how its timer is armed. Adapted in part from pstack's `ketchup`.
+
+### 11.15 One style, and names
+
+What AEP shows a person about the work looks the same in a report, on a page,
+on the board, in `aep` output, and in its pull request and issue text. The style
+is defined once, in `style.mjs`: five states, each a colour that always has its
+word beside it (🟢 done, 🔵 running, 🟡 waiting, 🔴 stopped, ⚪ not started); a stage as
+five squares, an amount as ten with its count; local 24-hour times, with the day
+when it is not today; and one emoji for each kind of heading, none elsewhere. The
+write skill's `visuals` page tells writers. A project's own documents and
+screens are not touched.
+
+An effort and a vision have one name, made by `aep` from the number and the
+`title:`, or from the slug's words where there is none: `#12 · CSV export`,
+`Vision closed-alpha · First playable`. `aep open`, `aep status`, the session
+hook, the board and the reports give the same one, and the thread or session
+that does the work carries it. It changes when the subject does, never for a step
+or a state. `aep check` rejects a title over 40 characters, or one that starts
+with a number of its own.
+
 ## 12. Knowledge
 
 | What | Where |
@@ -718,7 +829,9 @@ closed, and a heartbeat reads the state as it finds it.
 | facts about the machine | `~/.aep/references/machine.md` |
 | an area of the code | `.aep/contexts/<area>.md` |
 | a standing requirement here | `.aep/rules/<name>.md` |
-| a standing preference of the human | `~/.aep/profile.md` |
+| a preference of the human, everywhere | `~/.aep/settings.md` |
+| a preference of the human, in this project | `.aep/settings.local.md` |
+| a preference of the whole team | `.aep/settings.md` |
 | a word the human learned | `~/.aep/words.md`, through `aep word` |
 | how to drive the running app | `.aep/skills/effort/drive.md` |
 
@@ -728,14 +841,12 @@ reference's version differs, at major and minor, from the version the
 repository's manifest declares. Agents do not write runtime memory files or a
 runtime's global instructions file. AEP seeds no reference files.
 
-The learn skill's `home` page documents the AEP home in one place: `~/.aep/`,
-moved by `AEP_HOME`, holds `profile.md` (preferences in its body; the `default:` block and the
-model roster in its frontmatter), `cache/reach.json` and `references/`. For preferences the
-project's own instructions outrank the profile; for the cap the profile sets it
-and the project and a vision may only lower it; the protocol states the same.
+The learn skill's `home` page documents the settings files and the AEP home
+(`~/.aep/`, moved by `AEP_HOME`) in one place. The project's own instructions
+outrank every preference; the protocol states the same.
 `aep status` prints where the home is, why, what it holds, and every override
-in force (`AEP_HOME`, the profile's cap, `AEP_DISK_FLOOR` and
-`AEP_DISK_WARN`), each repository's `rules/agents.md`, and the roster's
+in force (`AEP_HOME`, the human's cap, `AEP_DISK_FLOOR` and
+`AEP_DISK_WARN`), each repository's own cap and default tier, and the roster's
 mapping for each role and tier in use, with its gaps; `--json` carries them as
 `home`, `project` and `models`.
 
@@ -760,7 +871,10 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `word <term> <meaning> [--source <link>] [--project <name>]` | append a term to the human's private `~/.aep/words.md`; never fails (11.12) |
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
+| `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
+| `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
+| `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
 | `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -781,7 +895,7 @@ opens, with a warning that it runs at the cap and should ask for a raise,
 11.9) with no upstream from the base (the default branch, the
 current branch when `stack: true`, or the `--on` effort's branch), creates the
 worktree `.aep/worktrees/<number>-<slug>`, moves `.aep/scratch/<slug>/spec.md`
-in, stamps `status: accepted`, commits once, runs `setup:` from `rules/version-control.md`, and lists the
+in, stamps `status: accepted`, commits once, runs `setup:` from `settings.md`, and lists the
 tracker steps where `tracker:` is on. Run inside a runtime-supplied worktree
 whose branch holds no effort, it adopts that worktree and branch instead. For an
 existing effort: re-enters its worktree, wherever it is checked out, or
@@ -857,7 +971,7 @@ repository is deleted; one only named for one of its efforts that is not open
 is reported, and `status --clear` deletes it.
 
 A project declares each folder it writes outside the checkout under `outside:`
-in `rules/version-control.md`: an absolute `path`, the `owner` that writes it,
+in `settings.md`: an absolute `path`, the `owner` that writes it,
 and the `cleanup` command that frees it. After a command removes worktrees,
 each distinct cleanup runs once in the main checkout, with the removed paths
 in `AEP_REMOVED` (joined by the path delimiter) and the main checkout in
@@ -900,7 +1014,7 @@ refusing one with uncommitted changes, a `git status` that fails, or
 commits on its head that no branch holds and the effort branch does not carry
 patch for patch, unless `--discard`.
 
-**gate.** `gate:` in `rules/version-control.md` names one command, the one CI
+**gate.** `gate:` in `.aep/settings.md` names one command, the one CI
 runs or its fast part; empty, the default, means none. It is read from the
 base's copy of that file (the primary remote's, where there is one), so a
 change cannot choose the command that judges it; a script that command calls is
@@ -967,7 +1081,7 @@ file where one is named, replacing an older fold or the bare comment of 5.1 to
 `reconcile.mjs` reads the effort from it first. A change to the keys is a new
 layout number. It holds only what the repository holds, true for every
 collaborator: the writer replaces an absolute, drive, network or home path, a
-scratch or worktree location, a thread or session id, or a profile cap with
+scratch or worktree location, a thread or session id, or a cap from the human's settings with
 `<local>`, and reports what it left out.
 
 **bodies.** Moves the open pull requests and issues (GitHub, `gh pr list` and
@@ -987,8 +1101,10 @@ tracker it stops and names the manual path.
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
 changing more than its spec and the index build, else plan) and what its
-`stage:` says, as a text strip (`■■■□□ review 1`) with its `measure:`; the
-JSON carries `stage`, `stage_round`, `stage_index` and `measure`. Progress is
+`stage:` says, as the stage strip (`🟩🟩🟩🟦⬜ Review 1/2`, 11.15) with its checks and
+measures, its state (🔵 open, 🟡 waits on you) and its name; the JSON carries
+`name`, `stage`, `stage_round`, `stage_index`, `measure`, `measures`, and `beat`,
+the heartbeat in force with its last one. Progress is
 by stage, not by ticks, because checks often sit at none ticked until late.
 Each open effort shows its `effort:` level, and one above the cap
 in force is listed as running at the cap until the human raises it; the board ends by saying where the
@@ -1007,11 +1123,12 @@ sizing, and its warning points to `status`.
 
 **board.** Writes `index.html` to the main checkout's `.aep/scratch/board/`
 (per clone, never committed), or to `--out <dir>`: each active vision's map and
-milestones, the efforts in flight with their checks and levels, the efforts
+milestones, the open efforts with their checks and levels, the efforts
 merged over the last 30 days, and what waits on the human. It reads files and
 git only, and the page loads nothing: its style and its one script are inline.
-Each effort in flight carries a five-segment stage bar and its `measure:`
-beside its checks, and each vision a bar of its efforts merged of all.
+Each open effort carries its name, a five-segment stage bar and its measures
+beside its checks, and each vision a bar of its efforts merged of all, in the
+colours of 11.15.
 A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
@@ -1029,8 +1146,8 @@ links. The vision thread publishes it once as an artifact declared `db`,
 writes the documents on every merge and heartbeat, the manifest last, and
 republishes only when the page changes.
 
-**check.** Frontmatter, `use-when`, links, a spec's `effort:` and a vision's
-`cap:`, `product:` and `heartbeat:` values, ownership, index freshness, reference
+**check.** Frontmatter, `use-when`, links, a spec's `effort:` and `measures:`, a vision's
+`cap:` and `product:`, and a `title:` or `heartbeat:` in any of them,  ownership, index freshness, reference
 version drift, links into retired paths (warnings), a drive page
 (`skills/effort/drive.md`) never verified, whose covered files no longer match
 its `verified:` fingerprint, or whose `paths:` match nothing (warnings, each
@@ -1045,11 +1162,11 @@ and any line of the protocol, a skill, an agent or a template, fences and
 code spans included, that names a tool only one runtime has (`html_render`,
 T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
 `watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
-Agent tool) outside the runtime pages: the effort skill's `runtimes` and the
-vision skill's `t3code` and `claude-code`. Those pages hold each runtime's
-level, model, inline visual, timer and checks wait, each with its fallback: a
-Markdown table or the text strip for a visual, a beat at each turn's start
-where there is no timer. Exits non-zero on errors.
+Agent tool) outside the runtime pages: the effort skill's `runtimes`, the
+vision skill's `t3code` and `claude-code`, and the catch-up skill's `timers`.
+Those pages hold each runtime's level, model, thread name, inline visual,
+timer, way past a usage limit and checks wait, each with its fallback: the text
+signs for a visual, a beat at the start of a turn where there is no timer. Exits non-zero on errors.
 
 **usage.** Reads Claude Code transcripts for the project and its worktrees
 (`~/.claude/projects/<mangled path>/`, sub-agents under `<session>/`). Per
@@ -1086,21 +1203,23 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; twelve skills (`vision`, `effort`, `review`, `learn`,
+The payload: `protocol.md`; thirteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); ten templates (`spec`, `vision`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`); the runtime scripts; `.gitignore`.
-Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
-`contexts/repository.md`, the label set, and the forge automation when offered.
+`scout`, `builder`); eleven templates (`spec`, `vision`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`); the runtime scripts; `.gitignore`.
+Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
+earlier release's rules still hold settings; the run says how to move them),
+`rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
 
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
 | effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
+| catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
-| manage | `upgrade-4`, `audit` |
+| manage | `upgrade`, `upgrade-4`, `audit` |
 
 ## 17. Runtime adapters
 
@@ -1130,16 +1249,18 @@ The Claude Code adapter ships:
 
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
   older release) and `session.mjs`, which adds context: the AEP version, a
-  pointer to `product.md` when it exists, the open efforts with their levels and active visions, the effort cap, the human's
-  profile (without its frontmatter, which the roster line already sums up, and
-  capped), and the names and
+  pointer to `product.md` when it exists, the open efforts with their levels and active visions, the effort cap, the
+  preferences in the three settings files in their order (without the
+  frontmatter, which the scripts read, each capped, and the project's two only
+  where they hold one), and the names and
   versions of user-scope references, the roster's mapping with the `aep route`
-command and any gap, each effort's stage, tier and role, and where knowledge is
-  written (the profile, the home's references, the repository's `.aep/`; never
-  the runtime's own memory). Outside an AEP repository it says what the tree's
+  command and any gap, each effort's stage, tier and role, the name its
+  thread carries, a heartbeat that missed its time, and where knowledge is
+  written (which settings file a preference goes in by how far it reaches, the
+  home's references, the repository's `.aep/`; never the runtime's own memory). Outside an AEP repository it says what the tree's
   layout calls for: `/aep:install`, offered once; `/aep:manage` for a 1.x
   layout or an `.aep/` without its protocol; no automated path for Tenure;
-  with the same profile, references and memory rule, so no global instructions
+  with the same preferences, references and memory rule, so no global instructions
   file has to carry AEP's rules. Outside any repository it offers nothing.
 - **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
@@ -1205,26 +1326,44 @@ the gate holds there too, at `close` and `land`.
 `install.mjs --into <repo>` installs; `--update` upgrades; `--adapters` and
 `--automation` write runtime adapters and forge automation on request;
 `--dry-run` prints without writing. An upgrade replaces AEP's files and never
-touches the repository's, then runs the installed `aep status`, whose sweep
+touches the repository's, `CLAUDE.md` below excepted, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
-An upgrade names each part of a runtime's global instructions file
-(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that repeats what AEP
+An upgrade names each paragraph and list item of a runtime's global instructions file
+(`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that may repeat what AEP
 now carries (the layout offers, the memory rule, the sub-agent model, the
 precedence line, shipping AEP), with its lines and where it lives now, for the
-human to delete; the human's own parts are never named.
-Both end by saying where the effort cap is and how to change it; while the
-profile has no model roster, that the agent should propose one for the human
+human to judge (19.2): a match is a hint, so AEP removes none of it. A pointer to
+`~/.aep/` is never named.
+Both end by saying where the effort cap is and how to change it; while
+there is no model roster, that the agent should propose one for the human
 to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
 while there is no `.aep/product.md`, that the agent should draft one for the
 human to confirm (11.12). `merge: ask` reads as `human`.
+
+Claude Code loads `AGENTS.md` through an import: install and upgrade write a
+`CLAUDE.md` holding the one line `@AGENTS.md` where there is none (unless
+`--adapters` names other runtimes only), and replace one that holds only a
+pointer, such as the paragraph AEP wrote before 5.7. A `CLAUDE.md` with any
+text of its own is the repository's. The run says in one line that it lacks the
+import, and adds it, every other byte kept, only under the human's grant:
+`--claude-md`, or `--adapters claude` where the file does not mention
+`AGENTS.md`. One that imports it already is left alone, with nothing printed.
+`.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A link is
+never written through: not a symlink, not the one line of text git checks one
+out as, not a linked `.claude` folder; where what it leads to imports already, no
+second file is written beside it. A file that cannot be added to safely is left,
+and the run says why: UTF-16, unreadable, or ending inside a fence or a comment,
+where an import would not be read. The `@` form is Claude Code's: every other
+target reads `AGENTS.md` itself and gets no pointer.
 
 An upgrade also removes what the running release retired since the one
 installed, such as the five effort pages retired in 5.6, keeps a note the
 repository wrote beside them or under one of their names (beside a skill that
 still ships, only content AEP shipped is removed), and reports each link into a retired page with
-its successor. `/aep:manage` then offers the upgrade's new settings, and an
+its successor. `/aep:manage` then shows what else an older release left (19.2),
+and offers an
 audit (its `audit` page): what every session loads, what can go, and for each
 hard rule that stays, the tool that should hold it, a gate, a deny rule, a hook
 or a required check. It changes only what the human agrees to.
@@ -1276,6 +1415,54 @@ The suite checks that the kit's files and its README agree, that no workflow
 lacks top-level permissions or uses `pull_request_target`, that the type
 lists match, and that every label named exists in `seed/labels.json`.
 
+### 19.2 What an older release left
+
+`aep upgrade` reads everything AEP has ever asked a repository or a person to
+write, and lists what still has an older shape, numbered, each with what to do.
+Without `--apply` it changes nothing, and it does not ask which release the repository came from, so
+it finds what an earlier upgrade left behind, and an item is gone once settled:
+
+- **the repository**: a `CLAUDE.md` without the import; an `AGENTS.md` with an
+  older template's words, with the template's blanks, or that never names
+  `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
+  vision, product page or entrypoint that names a file git once tracked and no
+  longer has, a command AEP no longer has, or `~/.aep/profile.md`, or that
+  `aep check` has something to say about; open efforts without a `title:`; a
+  pull request template AEP wrote with an older release's sections;
+- **the forge**, with `tracker: github`: open pull requests and issues AEP
+  wrote whose AEP section is not the fold, or whose part for people lacks the
+  headings of 11.15; labels of this release missing where the repository has
+  some of them. A body AEP did not write is never listed, nor a fold whose
+  values alone are behind, which `land` refreshes;
+- **the person's machine**: `~/.aep/profile.md`, once no repository beside this
+  one needs it; a missing or older roster; preferences that name this project;
+  a global instructions file that says `profile.md` once it is `settings.md`,
+  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`.
+
+An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
+with the change as a diff, old to new: only an older template's words are
+replaced, what is missing is added at the end, and every other line stays. An
+older template's words are whole paragraphs, word for word: one a person changed
+is theirs. Nothing is ever cut from a global file, for which AEP gave out no
+wording; its lines that may repeat what AEP carries are named, unnumbered.
+
+The list prints each change's name, `<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
+change, keeps the line endings, and refuses a bare `--apply`, a file with no
+change, and an id that is no longer the change's, since the human saw another.
+A link in the repository is never written through, and two global files that are
+one through a link are one item, under the file's own name.
+`CLAUDE.md` is the installer's to write (`--claude-md`). A file that is not
+plain UTF-8 text, or that mixes line endings, is named as not looked at.
+
+What only a reader can judge comes after, unnumbered: contexts and the product
+page whose code had ten commits or more since they were last edited, and, with
+`--from`, kit files that differ from this release's. What could not be read (no
+`gh`, another forge) is named as not looked at.
+
+`/aep:manage` replaces AEP's files, shows this list once, and updates what the
+human names, each kind by its own command or by hand, open efforts in their own
+surfaces. What they decline is listed again at the next upgrade.
+
 ## 20. Release
 
 `node src/scripts/release.mjs <version>` stamps every shipped artifact whose
@@ -1310,6 +1497,9 @@ upgrade notes.
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
+- `CLAUDE.md` is written where missing, replaced where only a pointer, kept to
+  the byte where it has text of its own and no grant, and unchanged by a second
+  run or where it imports `AGENTS.md` already;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the
   repository's own instructions, and not on one in a code block;
 - `open` and `builder` refuse below the disk floor and warn below the mark;
@@ -1324,7 +1514,7 @@ upgrade notes.
   merge, publish, release, ordinary commands, and writes inside and outside the
   project;
 - `check` rejects an `effort:` outside `low`, `medium` and `high`; the cap is
-  high by default, set by the profile, lowered by a vision, the lowest wins and
+  high by default, set by the human's settings, lowered by a vision, the lowest wins and
   a bad value is ignored and reported; `status`, install, upgrade and the
   session hook say it; `open` starts an effort above its cap at the cap, and
   `status` lists the ask to raise it;
@@ -1333,6 +1523,15 @@ upgrade notes.
 - `board --data` and `--live` round-trip: the live page's render of the
   documents equals `--out`'s page, a part past the size limit reads back
   whole, no document holds a local path, and the page never writes to the db;
+- `catchup` reports a running, waiting, stopped, failed and landed effort, an
+  at-least and an at-most measure, none, and a beat where nothing changed, the
+  same data drawn as Markdown and as a page that loads nothing; an input with
+  an unknown name or key is refused; who is woken, and what becomes of the timer,
+  follow 11.14; a second run in the same minutes says the same;
+- `heartbeat:` reads short and long, from a vision, a spec and each settings
+  file, the nearest winning choice by choice;
+- every colour, bar and heading mark that AEP's commands, templates, skills and
+  page use is one of 11.15's, and a name is the same wherever it is shown;
 - `check` warns on a drive page whose covered files changed since its
   `verified:` fingerprint, including across a squash merge, and is silent when
   it is fresh or absent; `close` and spec checks are as
@@ -1348,7 +1547,7 @@ upgrade notes.
   run, only the numbers `--apply` lists, and nothing on a second run, and no
   local path reaches what it writes;
 - the shipped skills carry the iteration kit, the drive page, the product
-  page, new words, catch-up, the ladder, the premise, the number, the
+  page, new words, the ladder, the premise, the number, the
   adversarial round, the arena and the lever, each pstack adaptation with its
   credit;
 - `usage` totals a fixture transcript correctly;
@@ -1381,8 +1580,15 @@ must stay.
 
 **Why the user-scope home.** Tool and machine knowledge was rediscovered in
 every repository and every session. Shared once, it is found without a search.
-The profile replaces per-project memory files that no other agent or runtime
-could see.
+The settings files replace per-project memory files that no other agent or
+runtime could see.
+
+**Why one settings file in three places.** One `profile.md` for everything put a
+note about one project in every other project's session, and settings sat in the
+frontmatter of two rules. One name and one shape, with `.local` for what is one
+person's, is the convention people know from their tools, and the question of
+where a line goes becomes how far it reaches. What decides whether a change may
+land stays with the team, because a file nobody else sees must not weaken it.
 
 **Why hooks.** A rule that must not bend is better enforced than repeated. An
 `ask` keeps the human in charge without blocking work they already allowed.

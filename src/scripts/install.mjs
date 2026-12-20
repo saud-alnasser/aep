@@ -4,7 +4,8 @@
 // The one rule that shapes every branch here: an upgrade may replace what the
 // protocol owns and never touches what the repository owns. Ownership is a fact
 // about location, so a target is overwritten exactly when the manifest in
-// `contract.mjs` names it and preserved otherwise.
+// `contract.mjs` names it and preserved otherwise. `CLAUDE.md` is the one
+// exception, and `installClaudeEntry` says what bounds it.
 //
 // The 5.0 upgrade removes more than earlier ones did, and each removal is
 // bounded by proof that the file is AEP's: a path a 4.x release shipped
@@ -14,7 +15,7 @@
 // reported for a person to decide.
 //
 //   node install.mjs --into <repo> [--update] [--adapters claude,opencode]
-//                     [--automation github] [--dry-run]
+//                     [--automation github] [--claude-md] [--dry-run]
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -23,11 +24,12 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
-  retiredSuccessor, toPosix, walk,
+  SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
-import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
-import { LONG_PATHS_COMMAND, longPathsEnabled, windowsLike } from './disk.mjs';
+import { movable } from './settings.mjs';
+import { LONG_PATHS_COMMAND, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
   AUTOMATIONS as AUTOMATION_SOURCES,
   GITIGNORE_SOURCE,
@@ -47,6 +49,7 @@ const report = {
   written: [], preserved: [], seeded: [], skipped: [], created: [], edited: [], strays: [],
   removed: [], seededReferences: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
   notices: [], warnings: [], adapters: [], pruned: [], pointed: [], automation: [],
+  unimported: null, oldSettings: null,
 };
 
 /** Writes a paragraph wrapped, every line under the same indent. */
@@ -146,6 +149,12 @@ function installSeeds(repo, from, aep, dryRun) {
     const target = path.join(seed.root ? repo : aep, ...seed.target.split('/'));
     if (fs.existsSync(target)) {
       report.skipped.push(`${seed.target} (already present)`);
+      continue;
+    }
+    // Settings kept in the rules are still read: a seeded file beside them would
+    // answer for the same keys with its defaults.
+    if (seed.target === SETTINGS_FILE && movable(aep).length) {
+      report.oldSettings = movable(aep);
       continue;
     }
     if (!dryRun) {
@@ -571,68 +580,95 @@ function offerAutomation(repo, aep, from, name, dryRun) {
 }
 
 /**
- * The paragraph a runtime entrypoint carries, and the whole of what one says.
+ * Claude Code's entry file, which imports the canonical one.
  *
- * It names the canonical entrypoint and nothing under `.aep/`. A pointer that
- * named the bootstrap directly would be a second thing to update the day the
- * canonical entry moves, and the two would disagree in the file a runtime
- * loads first.
+ * Every other runtime AEP targets reads `AGENTS.md` itself. Claude Code does
+ * too, but only in a repository with no `CLAUDE.md`, so one without the import
+ * hides it.
+ *
+ * AEP writes the file where there is none and replaces one that is only a
+ * pointer. Any other text is the repository's: `--claude-md`, or asking for the
+ * Claude adapter, is the human's grant to add the import to it, and without one
+ * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
+ * other home. A link is left alone, and so is a file reached through a linked
+ * folder: writing through one changes a file that may be outside `repo`.
  */
-function pointerTo(canonical) {
-  return [
-    '## Start here',
-    '',
-    `Read **\`${canonical}\`** in this directory. It is this repository's entrypoint,`,
-    'and it is not specific to any one runtime.',
-  ].join('\n');
+function installClaudeEntry(repo, requested, granted, dryRun) {
+  const entry = TARGETS.claude.entry;
+  const homes = [entry, `${TARGETS.claude.dir}/${entry}`];
+  const canonical = linkTarget(repo, CANONICAL_ENTRYPOINT);
+  if (canonical !== null && homes.some((rel) => samePath(path.join(repo, rel), canonical))) return;
+  const put = (rel, write) => {
+    try {
+      if (!dryRun) write(path.join(repo, rel));
+      return true;
+    } catch (error) {
+      report.warnings.push(`${rel} could not be written (${error.code ?? error.message}), so it does not import ${CANONICAL_ENTRYPOINT} yet`);
+      return false;
+    }
+  };
+
+  const read = (rel) => {
+    try {
+      return fs.readFileSync(path.join(repo, rel));
+    } catch (error) {
+      report.warnings.push(`${rel} could not be read (${error.code ?? error.message}), so it was left as it is`);
+      return null;
+    }
+  };
+  const found = homes.filter((rel) => entryAt(repo, rel));
+  const present = found.filter((rel) => !insideLink(repo, rel));
+  // Read through a link, never written through one: where the linked file has
+  // the import, a second file would load both.
+  const through = found.filter((rel) => insideLink(repo, rel));
+  if (through.some((rel) => importEntry(String(read(rel) ?? ''), { from: path.posix.dirname(rel) }).state === 'imported')) return;
+  if (present.length === 0) {
+    if (requested.length > 0 && !requested.includes('claude')) return;
+    if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
+    return;
+  }
+
+  const grant = granted ? 'full' : requested.includes('claude') ? 'adapter' : 'none';
+  const plans = [];
+  for (const rel of present) {
+    const file = path.join(repo, rel);
+    if (linkTarget(repo, rel) !== null || !fs.lstatSync(file).isFile()) return;
+    const bytes = read(rel);
+    if (bytes === null) return;
+    const from = path.posix.dirname(rel);
+    const sibling = from !== '.' && fs.existsSync(path.join(repo, from, CANONICAL_ENTRYPOINT));
+    plans.push({ rel, ...(bytes.includes(0) ? { state: 'utf16' } : importEntry(bytes.toString('utf8'), { from, grant, sibling })) });
+  }
+  if (plans.some((plan) => plan.state === 'imported')) return;
+  const { rel, state, text, append } = plans.find((plan) => plan.state === 'replaced') ?? plans.find((plan) => plan.state === 'added') ?? plans[0];
+  const missing = `${rel} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it.`;
+  if (state === 'ungranted') report.unimported = `${missing} With the human's yes, run this with --update --claude-md: it adds one line and keeps the rest`;
+  else if (state === 'open') report.unimported = `${missing} A code fence or a comment in it is never closed, so a line added at its end would not count. Close it, or add the import by hand`;
+  else if (state === 'utf16') report.unimported = `${missing} It looks like UTF-16, which is not edited here: save it as UTF-8, or add the import by hand`;
+  else if (state === 'replaced') {
+    if (put(rel, (file) => fs.writeFileSync(file, text))) report.pointed.push(`${rel} (was only a pointer, now imports ${CANONICAL_ENTRYPOINT})`);
+  } else if (put(rel, (file) => fs.appendFileSync(file, append))) report.pointed.push(`${rel} (import added, rest untouched)`);
 }
 
-/**
- * One entrypoint per targeted runtime, pointing at the canonical one.
- *
- * Three cases, and the third is the one worth writing down:
- *
- *   the runtime reads the canonical entry   nothing to write. A pointer from a
- *                                           file to itself is a loop
- *   its entrypoint does not exist           write the pointer, and only that
- *   its entrypoint exists                   append the pointer and change
- *                                           nothing else
- *
- * The third case is what makes this safe to run on a repository that had a
- * `CLAUDE.md` years before AEP. That file is the repository's, it may say
- * anything, and an installer that rewrites it destroys instructions nobody
- * asked it to touch. Appending is the only operation available on a file whose
- * contents are none of AEP's business.
- */
-function installEntrypoints(repo, requested, dryRun) {
-  const pointer = pointerTo(CANONICAL_ENTRYPOINT);
-  const written = new Set();
+/** Whether two paths are one place, by the platform's own rules on case. */
+function samePath(a, b) {
+  return path.relative(a, b) === '';
+}
 
-  for (const name of requested) {
-    const entry = TARGETS[name].entry;
-    if (!entry || entry === CANONICAL_ENTRYPOINT || written.has(entry)) continue;
-    written.add(entry);
-
-    const target = path.join(repo, entry);
-    const exists = fs.existsSync(target);
-    const before = exists ? fs.readFileSync(target, 'utf8') : '';
-
-    // Idempotent by content rather than by a marker: a marker is a thing to
-    // maintain, and an update that appends a second identical paragraph every
-    // run is the failure this guards.
-    if (before.includes(CANONICAL_ENTRYPOINT)) {
-      report.skipped.push(`${entry} (already points at ${CANONICAL_ENTRYPOINT})`);
-      continue;
-    }
-
-    const body = exists
-      ? `${before.replace(/\s+$/, '')}\n\n${pointer}\n`
-      : `${pointer}\n`;
-    if (!dryRun) fs.writeFileSync(target, body);
-    report.pointed.push(exists ? `${entry} (pointer added, rest untouched)` : entry);
+/** Whether anything stands at `rel`, a link that leads nowhere included. */
+function entryAt(repo, rel) {
+  try {
+    return fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return false; // its folder is a file
   }
 }
 
+/** Whether the folder holding `rel` is reached through a link. */
+function insideLink(repo, rel) {
+  const folder = path.dirname(rel);
+  return !samePath(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder));
+}
 
 function ensureDir(target, dryRun) {
   if (fs.existsSync(target)) return;
@@ -713,7 +749,7 @@ function main() {
   for (const dir of [...REPOSITORY_DIRS, ...PER_CLONE_DIRS]) ensureDir(path.join(aep, dir), dryRun);
 
   installSeeds(repo, from, aep, dryRun);
-  installEntrypoints(repo, requested, dryRun);
+  installClaudeEntry(repo, requested, args.includes('--claude-md'), dryRun);
   const ignoreTarget = path.join(aep, '.gitignore');
   if (!dryRun) fs.copyFileSync(path.join(from, GITIGNORE_SOURCE), ignoreTarget);
   report.written.push(ignoreTarget);
@@ -773,7 +809,7 @@ function main() {
   list(`runtime adapter${report.adapters.length === 1 ? '' : 's'} installed`, report.adapters, asIs);
   list('stale AEP wrappers removed from runtime directories', report.pruned, asIs);
   list('locally edited and replaced, recover from version control if wanted', report.edited);
-  list('runtime entrypoints pointing at the canonical one', report.pointed, asIs);
+  list('runtime entrypoint importing the canonical one', report.pointed, asIs);
   list('repository-owned starting points seeded, review each', report.seeded, asIs);
   list('seeds skipped', report.skipped, asIs);
   list('repository-owned files preserved', report.preserved);
@@ -825,13 +861,18 @@ function main() {
     }
   }
   // A global instructions file that kept AEP's cross-project rules before 5.4
-  // now repeats what AEP carries: each part is named, for the human to delete.
+  // may now repeat what AEP carries: each paragraph or item is named, and what
+  // goes is the human's to say.
   if (update) {
     for (const global of carriedGlobals()) {
-      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; you can delete these parts:\n`);
-      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
+      process.stdout.write(`\n${global.file} (${global.runtime}) may repeat what AEP now carries. These lines are yours, and nothing removes them:\n`);
+      for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (${part.heading})` : ''}: ${part.now.join('; ')}\n`);
     }
   }
+  if (report.oldSettings) {
+    process.stdout.write(`\n${report.oldSettings.map((rel) => `.aep/${rel}`).join(' and ')} hold${report.oldSettings.length > 1 ? '' : 's'} this project's settings, which are read there until 6.0 and now live in .aep/${SETTINGS_FILE}. See the move: node .aep/scripts/aep.mjs settings --move; --apply writes it, for a pull request\n`);
+  }
+  if (report.unimported) process.stdout.write(`\n${report.unimported}\n`);
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
   // The ceiling on reasoning effort is said at install and every upgrade, so
@@ -858,6 +899,7 @@ function main() {
     process.stdout.write('\nwrote .aep/index.md\n');
     if (update) sweepAfterUpdate(repo, aep);
     process.stdout.write('next: node .aep/scripts/aep.mjs check\n');
+    if (update) process.stdout.write(`then: node .aep/scripts/aep.mjs upgrade --from "${from.split(path.sep).join('/')}", what else has an older release's shape, for the human to approve\n`);
   }
 }
 

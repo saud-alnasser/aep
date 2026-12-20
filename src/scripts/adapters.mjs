@@ -306,6 +306,76 @@ export const TARGETS = {
 };
 
 /**
+ * What imports nothing: a fence, a comment and a code span, whichever starts
+ * first, so that one shown inside another is not read as its own. A fence may
+ * open on a list item's or a quote's own line. A fence left open runs to the
+ * end of the file, and so does a comment that starts a line; one inside a
+ * paragraph ends with it. Code by indentation is not told apart, since a list
+ * indents its text the same way.
+ */
+const END = '$(?![\\s\\S])';
+const ITEM = '^[ \\t]*(?:(?:[-*+]|\\d{1,9}[.)]|>)[ \\t]*)*';
+const NOT_PROSE = new RegExp([
+  `${ITEM}(\`{3,})[^\`\\n]*$[\\s\\S]*?(?:^[ \\t>]*\\1\`*[ \\t]*\\r?$|${END})`,
+  `${ITEM}(~{3,})[\\s\\S]*?(?:^[ \\t>]*\\2~*[ \\t]*\\r?$|${END})`,
+  `^[ \\t]*<!--[\\s\\S]*?(?:-->|${END})`,
+  '<!--(?:(?!\\n[ \\t]*\\r?\\n)[\\s\\S])*?-->',
+  '(?<!`)(`+)(?!`)[^\\n]*?(?<!`)\\3(?!`)',
+].join('|'), 'gm');
+
+/** Whether Claude Code would load the canonical entry from `text`, a file in `from`. */
+function importsCanonical(text, from) {
+  const prose = text.replace(NOT_PROSE, '`');
+  return [...prose.matchAll(/(?<!\S)@(\S+)/g)].some(([, target]) => path.posix.join(from, target) === CANONICAL_ENTRYPOINT);
+}
+
+/**
+ * Whether `text` does nothing but send its reader to the canonical entry: the
+ * paragraph AEP wrote before 5.7, or one line such as "Read `AGENTS.md`."
+ * Deliberately narrow, since what matches is replaced: any other word is the
+ * repository's, a heading's included.
+ */
+function onlyPoints(text) {
+  const words = text
+    .replace(/^\uFEFF?\s*#+ (?:Start here|CLAUDE(?:\.md)?|Claude Code)[ \t]*$/im, '')
+    .replace(/\[(`?)AGENTS\.md\1\]\((?:\.\/)?AGENTS\.md\)/g, 'AGENTS.md')
+    .replace(/[`*\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return words === '' || /^(?:Read|See) (?:\.\/)?AGENTS\.md(?: first)?(?: in this directory)?\.?(?: It is this repository's entrypoint, and it is not specific to any one runtime\.)?$/i.test(words);
+}
+
+/**
+ * What a `CLAUDE.md` calls for, so that Claude Code loads the canonical entry
+ * itself: it expands an `@path` line at session start, where a sentence asking
+ * the agent to read the file costs a step and can be skipped. The syntax is
+ * Claude Code's alone. `from` is the file's folder, since an import resolves
+ * from the file that holds it.
+ *
+ *   imported    nothing to do
+ *   replaced    the file held only a pointer, or nothing
+ *   added       the repository's own text, under `grant`: `full`, or `adapter`
+ *               where the file does not mention the canonical entry. `append`
+ *               is all that is written, so every byte before it stays
+ *   ungranted   the repository's own text, and no grant that covers it
+ *   open        a fence or a comment is never closed, so a line at the end
+ *               would be part of it
+ *
+ * `sibling` says another `AGENTS.md` sits beside the file, so a sentence
+ * naming it may mean that one.
+ */
+export function importEntry(text, { from = '.', grant = 'none', sibling = false } = {}) {
+  if (importsCanonical(text, from)) return { state: 'imported' };
+  const line = `@${path.posix.relative(from, CANONICAL_ENTRYPOINT)}`;
+  if (onlyPoints(text) && !(sibling && text.trim())) return { state: 'replaced', text: `${line}\n` };
+  if (grant !== 'full' && !(grant === 'adapter' && !text.includes(CANONICAL_ENTRYPOINT))) return { state: 'ungranted' };
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const blank = /\n\r?\n$/.test(text) ? '' : text.endsWith('\n') ? eol : eol + eol;
+  const append = `${blank}${line}${eol}`;
+  return importsCanonical(text + append, from) ? { state: 'added', append } : { state: 'open' };
+}
+
+/**
  * The reasoning effort an agent runs at where its role fixes one, as the
  * effort skill's levels page states it. A runtime that reads a level from an
  * agent's definition carries it; one that does not, carries nothing.

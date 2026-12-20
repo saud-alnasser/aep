@@ -6,3 +6,4 @@
 /.github/ @{{owner}}
 /.claude/ @{{owner}}
 /.aep/rules/ @{{owner}}
+/.aep/settings.md @{{owner}}

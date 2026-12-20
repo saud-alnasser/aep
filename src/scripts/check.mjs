@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { isMain, isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -133,10 +133,10 @@ export function checkOutsideWrites(root) {
  * so AEP runs the same under any provider or app; a runtime's tools, and what
  * to do where one is missing, live here.
  */
-export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md'];
+export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md', 'skills/catchup/timers.md'];
 
 /** Tool names only one runtime has: its MCP tools, its harness's own, and their raw prefix. */
-export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
+export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|(?:list|delete)_scheduled_tasks?|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_RETRY_WATCHDOG|autoContinueAtUsageLimit)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
 
 /** Lines outside the runtime pages that name a runtime-only tool, fences and code spans included. */
 export function checkRuntimeNeutral(root) {
@@ -153,10 +153,10 @@ export function checkRuntimeNeutral(root) {
 
 /**
  * Where a shared file names a model from this person's roster. The
- * repository speaks in roles, tiers and levels so that each person's profile
+ * repository speaks in roles, tiers and levels so that each person's roster
  * maps them to their own models; a model's id in a vision, spec, rule, context
  * or the product page pins everyone to one person's choice. Read from the
- * local profile, so a machine without a roster finds nothing.
+ * local roster, so a machine without one finds nothing.
  */
 export function checkModelNames(root, { home } = {}) {
   const ids = modelRoster(home ? { home } : {}).entries.map((entry) => entry.id).filter((id) => id.length >= 4);
@@ -165,19 +165,19 @@ export function checkModelNames(root, { home } = {}) {
   const pattern = new RegExp(`(?<![\\w.-])(?:${escaped.join('|')})(?![\\w-])`, 'i');
   const hits = [];
   const shared = ['visions', 'efforts', 'rules', 'contexts'];
-  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md')]
-    .filter((file) => file.endsWith('.md') && fs.existsSync(file));
+  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md'), path.join(root, SETTINGS_FILE)]
+    .filter((file) => file.endsWith('.md') && !isLocalFile(file) && fs.existsSync(file));
   for (const file of files) {
     fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
       const match = pattern.exec(line);
-      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your profile; shared files speak in roles, tiers and levels, which each person's profile maps to their own models`);
+      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your roster; shared files speak in roles, tiers and levels, which each person's roster maps to their own models`);
     });
   }
   return hits;
 }
 
 /**
- * What is wrong with this person's roster, read from the local profile: an
+ * What is wrong with this person's roster, read from their own settings: an
  * entry with no provider, a tier that is not one, a floor not in it. A warning,
  * never a failure: the roster is the person's, not the repository's.
  */
@@ -354,8 +354,9 @@ export function checkDriveLetters(root) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!(dir === root && DRIVE_SKIP.has(entry.name)) && !entry.name.startsWith('.')) visit(full);
-      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md') {
+      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md' && !isLocalFile(entry.name)) {
         // The friction log records what went wrong; it tells nobody to do it.
+        // A person's own file is never the repository's defect.
         const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
         let start = 0;
         let fenced = false;
@@ -504,13 +505,17 @@ function holdsHome(dir) {
 }
 
 /**
- * The version-control rule's `outside:` entries, each a folder outside the
- * checkout the project writes: an absolute `path`, the `owner` that writes
- * it, and the `cleanup` that frees it after worktrees go. One missing any of
- * them fails, and so does a `trim-after` that is not a number of hours.
+ * The `outside:` entries in settings.md, or in the version-control rule where
+ * an earlier release kept them, each a folder outside the checkout the project
+ * writes: an absolute `path`, the `owner` that writes it, and the `cleanup`
+ * that frees it after worktrees go. One missing any of them fails, and so does
+ * a `trim-after` that is not a number of hours.
  */
 export function checkOutsideDeclared(root) {
-  const rel = 'rules/version-control.md';
+  return [SETTINGS_FILE, 'rules/version-control.md'].flatMap((rel) => outsideDeclaredIn(root, rel));
+}
+
+function outsideDeclaredIn(root, rel) {
   const file = path.join(root, ...rel.split('/'));
   if (!fs.existsSync(file)) return [];
   const fields = readArtifact(file).fields;
@@ -536,6 +541,21 @@ export function checkOutsideDeclared(root) {
   return hits;
 }
 
+// --- a person's own files ---------------------------------------------------------
+
+/** Files named `*.local.md` that git tracks: they are one person's and never leave the machine. */
+export function checkLocalFiles(root) {
+  const listed = spawnSync('git', ['ls-files', '-z', '--', '*.local.md'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (listed.status !== 0) return [];
+  return listed.stdout.split('\0').filter(Boolean).map((rel) => `${rel}: committed, and it is one person's own. Take it out of git and keep the file: git rm --cached .aep/${rel}`);
+}
+
+/** What the settings files here say that is not read, such as a cap a local file raises. */
+export function checkSettings(root) {
+  const project = projectAgents(root);
+  return [...new Set([...project.problems, ...effortCap({ project }).problems])];
+}
+
 // --- the repository's own instructions ------------------------------------------------
 
 /** Lines past which an entrypoint is worth cutting: it is read in full, every session. */
@@ -553,7 +573,7 @@ export function checkInstructions(root) {
   if (path.basename(root) !== '.aep') return hits;
   const entrypoints = ENTRYPOINTS.filter((rel) => fs.existsSync(path.join(repository, ...rel.split('/'))));
   const own = ['rules', 'contexts'].flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : []))
-    .filter((file) => file.endsWith('.md')).map((file) => [toPosix(root, file), file]);
+    .filter((file) => file.endsWith('.md') && !isLocalFile(file)).map((file) => [toPosix(root, file), file]);
   for (const rel of entrypoints) {
     const file = path.join(repository, ...rel.split('/'));
     own.push([rel, file]);
@@ -591,6 +611,7 @@ export function runChecks(root) {
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
     ...folds,
     ...declared,
+    ...checkLocalFiles(root),
     ...neutral.map((hit) => `${hit.file}:${hit.at}: names ${hit.tool}, which only one runtime has; say it in words any runtime can follow, and put the tool in ${RUNTIME_PAGES[0]}: ${hit.line}`),
   ];
   const warnings = [
@@ -599,6 +620,7 @@ export function runChecks(root) {
     ...drivePage,
     ...modelNames,
     ...roster,
+    ...checkSettings(root),
     ...checkInstructions(root),
   ];
   return {

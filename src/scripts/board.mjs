@@ -61,7 +61,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { EFFORT_CAPS, STAGES, aepHome, stripLocal } from './contract.mjs';
+import { EFFORT_CAPS, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, stripLocal } from './contract.mjs';
 import { CSS, SCRIPT, dayOf, escape, renderPage, visionTitle } from './board-render.mjs';
 
 export { escape };
@@ -141,7 +141,7 @@ function mapRows(text) {
  * Each map row's state: merged, flight (an open effort holds it), blocked (a
  * dependency has not merged) or ready (not started, nothing in its way).
  */
-function mapOf(vision, open, mergedAll) {
+export function mapOf(vision, open, mergedAll) {
   const text = fs.existsSync(vision.file) ? fs.readFileSync(vision.file, 'utf8') : '';
   const rows = mapRows(text);
   const ownMerged = vision.merged ?? [];
@@ -337,11 +337,13 @@ function hookSections(file, context) {
 // --- the view ----------------------------------------------------------------
 
 /**
- * Text with the human's profile path written as `~/.aep/profile.md`: the page
- * is shared, and an absolute path names the person's account.
+ * Text with the path of the human's settings written as `~/.aep/settings.md`,
+ * or under the older name where that is the file meant:
+ * the page is shared, and an absolute path names the person's account.
  */
+const HOME_FILE = new RegExp(`(~/\\.aep/(?:${SETTINGS_FILE.replace('.', '\\.')}|${OLD_HOME_SETTINGS.replace('.', '\\.')}))`);
 function homeless(text) {
-  return String(text ?? '').split(path.join(aepHome(), 'profile.md')).join('~/.aep/profile.md');
+  return [SETTINGS_FILE, OLD_HOME_SETTINGS].reduce((out, name) => out.split(path.join(aepHome(), name)).join(`~/.aep/${name}`), String(text ?? ''));
 }
 
 /** What waits on the human: each effort's waiting items, the disk's warnings, and problems with the cap. */
@@ -362,7 +364,7 @@ function waitingOf(board) {
 /** An open effort as the page draws it: what the board reads, and nothing else. */
 function effortView(effort) {
   if (!effort) return null;
-  const keep = ['effort', 'effort_level', 'cap', 'last', 'branch', 'status', 'waiting', 'vision', 'checks', 'stage', 'stage_index', 'stage_label', 'stage_round', 'measure'];
+  const keep = ['effort', 'name', 'effort_level', 'cap', 'last', 'branch', 'status', 'waiting', 'vision', 'checks', 'stage', 'stage_index', 'stage_label', 'stage_round', 'measure', 'measures'];
   return Object.fromEntries(keep.filter((key) => effort[key] !== undefined).map((key) => [key, effort[key]]));
 }
 
@@ -439,8 +441,8 @@ function shareable(view, repo) {
   const clean = (value, key) => {
     if (typeof value === 'string') {
       if (key === 'html') return unplace(value);
-      // `~/.aep/profile.md` names no account, so it stays as the page says it.
-      return homeless(value).split('~/.aep/profile.md').map((piece) => stripLocal(piece).text).join('~/.aep/profile.md');
+      // The home's file written with `~` names no account, so it stays as the page says it.
+      return homeless(value).split(HOME_FILE).map((piece, at) => (at % 2 ? piece : stripLocal(piece).text)).join('');
     }
     if (Array.isArray(value)) return value.map((item) => clean(item, null));
     if (value && typeof value === 'object') {
@@ -617,7 +619,7 @@ setInterval(stampOf, 60000);
 export async function run(root, args = { positional: [], flags: {} }) {
   let board;
   try {
-    board = boardFor(path.dirname(root));
+    board = boardFor(path.dirname(root), { shared: true });
   } catch (error) {
     const reason = error?.message ?? String(error);
     return { code: 1, output: { stop: reason, summary: `stopped: ${reason}` } };

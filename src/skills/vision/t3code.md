@@ -20,16 +20,16 @@ After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
 
 ```
 t3_thread_launch
-  title:             "<effort>: <one-line outcome>"
+  title:             <the name aep open printed, "#12 · CSV export">
   workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
   modelSelection:    { instanceId, model: <tier's model>, options: { effort: <level> } }
   message:           <the launch prompt below>
-  delegatedFrom:     { environmentId, threadId, title: "Vision <vision>" }
+  delegatedFrom:     { environmentId, threadId, title: <the vision's name in aep status> }
 ```
 
 Pass `branch`, or T3's pull request features stay off for that thread.
 `<level>` is the spec's `effort:`, or the cap where the spec is above it, and
-`<tier's model>` the profile's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
+`<tier's model>` the roster's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
 turn.
 
 ### The launch prompt
@@ -83,10 +83,7 @@ Answer a thread with `t3_thread_send`, ending with the report-back
 paragraph again; where its worktree is gone, `aep open <effort>` from the main
 checkout first. Name a thread to the human by its `link`.
 
-Arm the heartbeat (`[[skills/vision/running]]`) with `schedule_task`:
-`schedule: { type: "interval", everyMs: <heartbeat in ms> }`,
-`bindToCurrentThread: true`, prompt `/aep:vision <slug>: heartbeat`. Pause it
-with `enabled: false` when no effort runs.
+Arm the heartbeat (`[[skills/catchup]]`) as `[[skills/catchup/timers]]` says.
 
 ## Continuing an effort elsewhere
 

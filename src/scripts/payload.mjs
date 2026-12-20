@@ -20,7 +20,7 @@ export const PAYLOAD_DIRS = ['skills', 'agents', 'templates'];
  * `usage.mjs` ships because `aep usage` delegates to it, and `disk.mjs`
  * because `aep.mjs` keeps a worktree's disk with it, as `gate.mjs` does for the
  * repository's own check; `board-render.mjs` is
- * `board.mjs`'s render code.
+ * `board.mjs`'s render code, and `style.mjs` how all of them show a state.
  */
 export const PAYLOAD_SCRIPTS = [
   'contract.mjs',
@@ -31,9 +31,13 @@ export const PAYLOAD_SCRIPTS = [
   'aep.mjs',
   'disk.mjs',
   'gate.mjs',
+  'settings.mjs',
+  'upgrade.mjs',
   'usage.mjs',
   'board.mjs',
   'board-render.mjs',
+  'catchup.mjs',
+  'style.mjs',
 ];
 
 /**
@@ -118,6 +122,17 @@ export const NOTICES = [
       'shared by every repository on the machine, and a release before 5.4.2 misreads the new shape: upgrade every repository the ' +
       'human works in before writing it.',
   },
+  {
+    since: '5.7.0',
+    check:
+      'Settings and one-line preferences live in one file name in three places, the later winning: ~/.aep/settings.md (the human, everywhere; was profile.md), ' +
+      '.aep/settings.md (the team, committed) and .aep/settings.local.md (the human, in this project, gitignored). The old files are read until 6.0. ' +
+      'Show the human node .aep/scripts/aep.mjs settings --move, and write it with --apply on their yes. ~/.aep/profile.md is shared: rename it with ' +
+      '--move --home --apply only once every repository they work in runs 5.7, then offer to move each preference that names one project into that ' +
+      'project\'s settings.local.md (skills/learn/home). A CODEOWNERS that names .aep/rules/ should name .aep/settings.md too, since it holds the gate. ' +
+      'node .aep/scripts/aep.mjs upgrade --from <aep> lists everything else that still has an older release\'s shape, here, on the forge and on this machine, ' +
+      'whichever upgrade left it: show it to the human once and update what they approve (skills/manage/upgrade).',
+  },
 ];
 
 /** The merge-time job each forge can carry, by forge. */
@@ -139,6 +154,7 @@ export const AUTOMATIONS = {
 export const SEEDS = [
   { source: 'seed/AGENTS.md', target: CANONICAL_ENTRYPOINT, root: true },
   { source: 'seed/contexts/repository.md', target: 'contexts/repository.md' },
+  { source: 'seed/settings.md', target: 'settings.md' },
   { source: 'seed/rules/version-control.md', target: 'rules/version-control.md' },
 ];
 

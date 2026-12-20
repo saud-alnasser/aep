@@ -32,13 +32,16 @@ Creating it is an outward act; push nothing until the human says so.
 node <aep>/scripts/install.mjs --into <repository>
 ```
 
-It writes AEP's files, seeds `AGENTS.md`, `rules/version-control.md` and
-`contexts/repository.md` only where missing, writes `.aep/.gitignore` and the
-index. Then:
+It writes AEP's files, seeds `AGENTS.md`, `settings.md`,
+`rules/version-control.md` and `contexts/repository.md` only where missing, writes `.aep/.gitignore` and the
+index, and points Claude Code's `CLAUDE.md` at `AGENTS.md` with an import. Where
+it says a `CLAUDE.md` of the repository's own lacks that import, ask the human,
+and on a yes run it again with `--update --claude-md`. Then:
 
-1. Correct `rules/version-control.md` against the repository's real history and
-   remote: base branch, commit convention (Conventional Commits unless the
-   history says otherwise), `tracker:`, `stack:`, `setup:` (the command that
+1. Correct `rules/version-control.md` against the repository's real history (its
+   commit convention: Conventional Commits unless the history says otherwise),
+   and `settings.md` against its remote and tools: `base:`, `tracker:`,
+   `stack:`, `setup:` (the command that
    prepares a fresh worktree, such as `pnpm install --frozen-lockfile`),
    `gate:` (the check command CI runs, or its fast part; run it once and time
    it before you write it down), and `outside:`, each folder a build writes outside the checkout with its owner
@@ -54,12 +57,12 @@ index. Then:
    design document. Distill a design document's core and link it for the
    detail; do not copy it. Show the draft to the human and write it only on
    their yes; on a no, write nothing.
-5. Where the install printed that the profile has no model roster (a first
+5. Where the install printed that there is no model roster (a first
    run on this machine), propose one as `[[skills/learn/models]]` says: the
    runtimes and models this person has, which are reachable now, each model's
    tiers, roles, levels, triggers and what it is good for (sources named), the
    floor and the cap. Write it to
-   `~/.aep/profile.md` only once they confirm or edit it.
+   `~/.aep/settings.md` only once they confirm or edit it.
 6. Offer the runtime adapters the repository needs (`--update --adapters
    claude`, `opencode`, or `agents`), saying what each writes; files outside
    `.aep/` are the repository's, so ask. Offer none for a runtime whose plugin

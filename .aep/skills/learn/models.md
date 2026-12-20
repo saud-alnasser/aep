@@ -4,9 +4,9 @@ use-when: "choosing which model an agent runs on, writing or changing the human'
 
 # Roles, tiers and the roster: why specs never name models
 
-The repository says what a job needs; each person's profile says which of
+The repository says what a job needs; each person's roster says which of
 their models does it. So two people on one repository run their own models
-from the same spec, and a new model is one line in one profile, not an edit to
+from the same spec, and a new model is one line in one file, not an edit to
 every spec.
 
 ## The shared terms
@@ -59,7 +59,7 @@ than a stronger model would have, so cost comes second, always:
 
 ## The roster masks the terms
 
-The human's `~/.aep/profile.md` lists the models they can reach;
+The human's `~/.aep/settings.md` lists the models they can reach;
 `[[skills/learn/roster]]` has its shape and a worked example. Pick each agent's
 model with `node .aep/scripts/aep.mjs route <effort> --role <role> --log`, then
 launch on it the way your runtime does (`[[skills/effort/runtimes]]`). Picks go
@@ -68,8 +68,8 @@ or a pull request.
 
 ## Choosing the roster
 
-The roster is the human's, per person. At install on a machine whose profile
-has none, and from `/aep:manage`:
+The roster is the human's, per person. At install on a machine without
+one, and from `/aep:manage`:
 
 1. Find what this person can reach: the runtimes installed, the models each
    offers, and which are signed in (`[[skills/effort/runtimes]]` says how to

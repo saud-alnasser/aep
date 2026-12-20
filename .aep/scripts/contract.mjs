@@ -50,7 +50,7 @@ export const REPOSITORY_DIRS = ['rules', 'contexts', 'references', 'efforts', 'v
  */
 export const PER_CLONE_DIRS = ['scratch', 'worktrees'];
 export const PROTOCOL_ROOT_FILES = ['protocol.md'];
-export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', 'board.mjs'];
+export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', 'settings.md', 'settings.local.md', 'board.mjs'];
 
 // generated:protocol-files. Run `node src/scripts/manifest.mjs`
 export const PROTOCOL_FILES = [
@@ -62,14 +62,20 @@ export const PROTOCOL_FILES = [
   'scripts/aep.mjs',
   'scripts/board-render.mjs',
   'scripts/board.mjs',
+  'scripts/catchup.mjs',
   'scripts/check.mjs',
   'scripts/contract.mjs',
   'scripts/disk.mjs',
   'scripts/gate.mjs',
   'scripts/index.mjs',
   'scripts/reconcile.mjs',
+  'scripts/settings.mjs',
+  'scripts/style.mjs',
+  'scripts/upgrade.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
+  'skills/catchup.md',
+  'skills/catchup/timers.md',
   'skills/ci.md',
   'skills/effort.md',
   'skills/effort/helpers.md',
@@ -93,6 +99,7 @@ export const PROTOCOL_FILES = [
   'skills/manage.md',
   'skills/manage/audit.md',
   'skills/manage/upgrade-4.md',
+  'skills/manage/upgrade.md',
   'skills/reframe.md',
   'skills/repo.md',
   'skills/review.md',
@@ -109,6 +116,7 @@ export const PROTOCOL_FILES = [
   'templates/agents.template.md',
   'templates/context.template.md',
   'templates/drive.template.md',
+  'templates/heartbeat.template.md',
   'templates/issue.template.md',
   'templates/product.template.md',
   'templates/pull-request.template.md',
@@ -154,17 +162,18 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The twelve skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
+/** The thirteen skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
+  catchup: ['timers'],
   review: ['survey'],
   learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
   handoff: [],
   write: ['visuals', 'reports'],
   install: [],
-  manage: ['upgrade-4', 'audit'],
+  manage: ['upgrade', 'upgrade-4', 'audit'],
   labels: [],
   ci: [],
   repo: [],
@@ -175,7 +184,7 @@ export const SKILL_PAGES = {
 export const AGENTS = ['reviewer', 'scout', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive'];
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
@@ -445,11 +454,15 @@ export const VISION_STATUSES = ['active', 'done'];
 /** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
 export const PRODUCT_MODES = ['human', 'vision'];
 /**
- * A vision's heartbeat: how often the vision thread checks every thread under
- * it, `<minutes>m` or `<hours>h`, at least 10 minutes, or `off`. 30 minutes
- * where unset.
+ * A heartbeat: how often a vision's thread, or an effort's, catches up by
+ * itself, `<minutes>m` or `<hours>h`, at least 10 minutes, or `off`. A vision
+ * has one unless told otherwise; an effort only where its spec asks for it.
  */
 export const DEFAULT_HEARTBEAT = '30m';
+/** Its choices and their defaults: how often, whether it may wake a stopped thread, and whether it reports when nothing changed. */
+export const HEARTBEAT = { every: DEFAULT_HEARTBEAT, wake: 'on', report: 'changes' };
+const HEARTBEAT_WORDS = { wake: ['on', 'off'], report: ['changes', 'always'] };
+export const HEARTBEAT_SAYS = 'a number of minutes or hours, at least 10m (30m, 1h), or off; or { every: 1h, wake: on or off, report: changes or always }';
 
 /**
  * The stages an open effort moves through, in order. Progress is shown by
@@ -494,17 +507,107 @@ export function stageLabel({ stage, round = null, build = null }) {
   return `${stage}${round ? ` ${round}/${REVIEW_ROUNDS}` : ''}${build > 1 ? ` (build ${build})` : ''}`;
 }
 
-/** A text strip for a stage: one filled segment per stage done, as `■■■□□ review 1/2`. */
-export function stageStrip({ stage, round = null, build = null, index }) {
-  return `${STAGES.map((_, at) => (at < index ? '\u25a0' : '\u25a1')).join('')} ${stageLabel({ stage, round, build })}`;
-}
-
 export function heartbeatMinutes(value) {
   if (value === 'off') return 0;
   const match = /^(\d+)(m|h)$/.exec(String(value ?? ''));
   if (!match) return null;
   const minutes = Number(match[1]) * (match[2] === 'h' ? 60 : 1);
   return minutes >= 10 ? minutes : null;
+}
+
+/**
+ * What a `heartbeat:` says, short (`1h`) or whole (`{ every: 1h, wake: off }`),
+ * as the choices it makes: null where it says something else, so a typo never
+ * reads as a choice.
+ */
+export function heartbeatParts(value) {
+  if (value === undefined) return {};
+  if (typeof value === 'string') return heartbeatMinutes(value) === null ? null : { every: value };
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length) return null;
+  for (const [key, said] of Object.entries(value)) {
+    if (key === 'every' ? heartbeatMinutes(said) === null : !HEARTBEAT_WORDS[key]?.includes(said)) return null;
+  }
+  return { ...value };
+}
+
+/**
+ * The heartbeat in force: the vision's or the spec's own choices over the
+ * settings', key by key, over the defaults. `on` is false for a single effort,
+ * which has none until its own spec asks. One that does not read is left out,
+ * and `aep check` names it.
+ */
+export function heartbeatOf(own, { settings, on = true } = {}) {
+  const mine = heartbeatParts(own) ?? {};
+  const all = { ...HEARTBEAT, ...(heartbeatParts(settings) ?? {}), ...mine };
+  if (!on && !Object.keys(mine).length) all.every = 'off';
+  return { ...all, minutes: heartbeatMinutes(all.every) };
+}
+
+/**
+ * A spec's `measures:`, each a number against its target and the run it came
+ * from: `{ name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }`.
+ * `met` is null where the two cannot be compared; nothing here is ever guessed.
+ */
+export function measuresOf(fields) {
+  const problems = [];
+  const measures = [];
+  const said = fields?.measures;
+  if (said === undefined || said === '') return { measures, problems };
+  for (const [at, item] of [].concat(said).entries()) {
+    const entry = typeof item === 'string' && /^\{.*\}$/.test(item.trim()) ? parseInlineMap(item.trim()) : item;
+    const name = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry.name : null;
+    if (!name || entry.value === undefined || entry.value === '') {
+      problems.push(`measures, item ${at + 1}: write { name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }`);
+      continue;
+    }
+    const extra = Object.keys(entry).filter((key) => !['name', 'value', 'at-least', 'at-most', 'run'].includes(key));
+    if (extra.length) problems.push(`measures, ${name}: ${extra.join(', ')} is not one of name, value, at-least, at-most, run`);
+    if (entry['at-least'] !== undefined && entry['at-most'] !== undefined) problems.push(`measures, ${name}: at-least or at-most, not both`);
+    const least = entry['at-least'] !== undefined;
+    const target = entry['at-least'] ?? entry['at-most'] ?? null;
+    const read = (value) => /^([-+]?\d+(?:\.\d+)?)\s*(.*)$/.exec(String(value ?? '').trim());
+    const [value, goal] = [read(entry.value), read(target)];
+    if (!value) problems.push(`measures, ${name}: value is "${entry.value}", which starts with no number`);
+    if (target !== null && !goal) problems.push(`measures, ${name}: its target is "${target}", which starts with no number`);
+    // Two units are not compared: 900 ms is not under 1 s by its number.
+    const same = value && goal && value[2] === goal[2];
+    if (value && goal && !same) problems.push(`measures, ${name}: its value is in "${value[2]}" and its target in "${goal[2]}": use one unit`);
+    measures.push({
+      name: String(name), value: String(entry.value), target: target === null ? null : String(target), kind: target === null ? null : least ? 'at least' : 'at most',
+      run: entry.run === undefined || entry.run === '' ? null : String(entry.run),
+      number: value ? Number(value[1]) : null, goal: goal ? Number(goal[1]) : null, percent: value?.[2] === '%',
+      met: same ? (least ? Number(value[1]) >= Number(goal[1]) : Number(value[1]) <= Number(goal[1])) : null,
+    });
+  }
+  return { measures, problems };
+}
+
+/** Where the last reports on `key` (a vision, an effort, or everything) are kept, in the main checkout's own `.aep/`, per clone. */
+export function catchupFile(aepDir, key) {
+  return path.join(aepDir, 'scratch', 'catchup', `${key}.json`);
+}
+
+/** What `aep catchup` last recorded on `key`, or null. */
+export function catchupRecord(aepDir, key) {
+  try {
+    const record = JSON.parse(fs.readFileSync(catchupFile(aepDir, key), 'utf8'));
+    return record && typeof record === 'object' ? record : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * When a heartbeat last beat, and whether it has missed one. A timer may run
+ * late and waits for a busy turn, so it is overdue at twice its interval. One
+ * never armed has no record, and one paused is not overdue.
+ */
+export function lastBeat(aepDir, key, { minutes }, now = Date.now()) {
+  const beat = catchupRecord(aepDir, key)?.beat;
+  if (!beat?.at) return null;
+  const until = Date.parse(beat.until ?? '') || null;
+  const due = until ?? (beat.timer === 'keep' ? beat.at + 2 * minutes * 60000 : null);
+  return { at: beat.at, timer: beat.timer ?? null, overdue: minutes > 0 && due !== null && now > due };
 }
 
 /**
@@ -579,16 +682,188 @@ export function tierRank(value) {
   return MODEL_TIERS.indexOf(value);
 }
 
-const PROJECT_RULE = '.aep/rules/agents.md';
+/**
+ * Settings and preferences have one file name and one shape in three places:
+ * values in the frontmatter, dated one-line preferences in the body. Read in
+ * this order, the later winning: `~/.aep/settings.md`, the human's for every
+ * project; `.aep/settings.md`, the team's, committed; and
+ * `.aep/settings.local.md` in the main checkout, the human's own for this
+ * project, gitignored.
+ */
+export const SETTINGS_FILE = 'settings.md';
+export const LOCAL_SETTINGS_FILE = 'settings.local.md';
+/** Any Markdown file under `.aep/` named so is one person's: ignored by git, not indexed, not checked. */
+export const LOCAL_SUFFIX = '.local.md';
+export function isLocalFile(name) {
+  return String(name).endsWith(LOCAL_SUFFIX);
+}
+
+/** Where they were before 5.7, read until 6.0: the home's file, and a project's rules, lowest first. */
+export const OLD_HOME_SETTINGS = 'profile.md';
+export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
+
+/** What only the team sets: how work lands, what judges it, and what a build here needs. */
+export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
+/** What fits a machine, so the home may set it for every project. */
+export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'heartbeat'];
+export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
+/** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
+const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };
+/** The cap's names: the one written now, and the older two, still read. */
+export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
+/** What else each file's frontmatter may hold without a word about it. */
+const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'use-when']);
+const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'model', 'floor', 'use-when']);
+/** The roster-wide settings in the home's `default:` block. */
+const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
+
+/** `heartbeat:` is read key by key, so a file that sets one choice leaves the others to the files before it. */
+function layered(key, before, said) {
+  if (key !== 'heartbeat') return said;
+  const [old, now] = [heartbeatParts(before), heartbeatParts(said)];
+  return now === null ? before : old && Object.keys(old).length ? { ...old, ...now } : said;
+}
+
+/** What is wrong with a `heartbeat:`, or null. */
+export function badHeartbeat(fields, where) {
+  return heartbeatParts(fields?.heartbeat) === null ? `heartbeat in ${where} is ignored: it takes ${HEARTBEAT_SAYS}` : null;
+}
+
+/** A `cap:` that says no level, which would lift the ceiling in silence, or null. */
+export function capWithoutLevel(fields, where) {
+  const said = fields?.cap;
+  if (said === undefined || capOf({ cap: said }) !== undefined) return null;
+  return `cap in ${where} says no level, so it is ignored: write cap: { level: ${EFFORT_CAPS.join(', ')} }, one of them`;
+}
+
+/** A key no settings file has, a typo most often, named so nobody believes it holds. */
+function unknownKeys(fields, known, where) {
+  return Object.keys(fields).filter((key) => !known.has(key)).map((key) => `${key} in ${where} is ignored: no setting has that name`);
+}
+
+/** The human's settings file in `home`: `settings.md`, else the `profile.md` an earlier release wrote. */
+export function homeSettings(home = aepHome()) {
+  const file = path.join(home, SETTINGS_FILE);
+  const old = path.join(home, OLD_HOME_SETTINGS);
+  return !fs.existsSync(file) && fs.existsSync(old) ? old : file;
+}
 
 /**
- * The cap a file sets: `cap: { level: high }`, as a vision, a project rule and
- * the profile's `default:` block write it; else the older `level-cap:` or
+ * The main checkout's `.aep/` for the one at `aepRoot`, read from the files git
+ * keeps: a linked worktree's `.git` is a file naming its place in the main one.
+ */
+export function mainAep(aepRoot) {
+  let top = path.dirname(path.resolve(aepRoot));
+  while (!fs.existsSync(path.join(top, '.git')) && path.dirname(top) !== top) top = path.dirname(top);
+  let common = null;
+  try {
+    const dir = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))?.[1];
+    // A submodule's names a folder in its parent's git directory too, and is
+    // a checkout of its own: only a worktree's sits under `worktrees/`.
+    const place = dir ? path.resolve(top, dir, '..') : '';
+    if (path.basename(place) === 'worktrees') common = path.dirname(place);
+  } catch {
+    return aepRoot; // a folder, so this is the main checkout, or there is no git here
+  }
+  return common && path.basename(common) === '.git' ? path.join(path.dirname(common), path.relative(top, path.resolve(aepRoot))) : aepRoot;
+}
+
+/**
+ * The settings the project commits, from `read(rel)`, which gives a file's text
+ * under `.aep/` or null: a working tree's, or a commit's. `from` names the file
+ * each value came from.
+ */
+export function committedSettings(read) {
+  const fields = Object.create(null);
+  const from = {};
+  const problems = [];
+  for (const rel of [...OLD_SETTINGS, SETTINGS_FILE]) {
+    const artifact = parseArtifact(read(rel) ?? '');
+    const said = { ...artifact.fields, cap: capOf(artifact.fields) };
+    for (const key of PROJECT_SETTINGS) {
+      if (said[key] === undefined) continue;
+      const value = layered(key, fields[key], said[key]);
+      if (value === undefined) continue;
+      fields[key] = value;
+      from[key] = rel;
+    }
+    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`));
+    if (rel !== SETTINGS_FILE) continue;
+    problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
+    for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
+    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`));
+  }
+  return { fields, from, problems: problems.filter(Boolean) };
+}
+
+/** A reader of the files under `root`, for `committedSettings`. */
+export function readerOf(root) {
+  return (rel) => {
+    try {
+      return fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+}
+
+/**
+ * Every setting in force for the project whose `.aep/` is `aepRoot`, with the
+ * file it came from. The human's own file may change what is theirs and is
+ * never a way around the team: what it may not set is ignored and named. Its
+ * cap is apart, in `ownCap`, since `effortCap` only lets it lower. With
+ * `shared`, what is read is for a page others see, so the human's file for the
+ * project is not read and nothing is said of the one at home.
+ */
+export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
+  const fields = Object.create(null);
+  const from = {};
+  const take = (said, keys, where) => {
+    for (const key of keys) {
+      if (said[key] === undefined) continue;
+      const value = layered(key, fields[key], said[key]);
+      if (value === undefined) continue;
+      fields[key] = value;
+      from[key] = where;
+    }
+  };
+  const general = readArtifactIf(homeSettings(home)).fields;
+  take(general, MACHINE_SETTINGS, 'home');
+  const team = committedSettings(readerOf(aepRoot));
+  for (const key of Object.keys(team.fields)) {
+    fields[key] = layered(key, fields[key], team.fields[key]);
+    from[key] = team.from[key];
+  }
+  if (shared) return { fields, from, ownCap: undefined, problems: team.problems };
+  const own = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE));
+  take(own.fields, [...MACHINE_SETTINGS, 'model'], LOCAL_SETTINGS_FILE);
+  const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
+  for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
+  for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
+  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badHeartbeat(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
+  const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
+  for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
+  for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
+  const wide = general.default && typeof general.default === 'object' && !Array.isArray(general.default) ? general.default : {};
+  problems.push(...unknownKeys(general, HOME_KNOWN, atHome), ...unknownKeys(wide, DEFAULT_KNOWN, `default: of ${atHome}`));
+  problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`), badHeartbeat(general, atHome));
+  // Two files under the two names would leave one unread and nobody told.
+  if (atHome.endsWith(SETTINGS_FILE) && fs.existsSync(path.join(home, OLD_HOME_SETTINGS))) problems.push(`~/.aep/${OLD_HOME_SETTINGS} is not read, since ${atHome} is there: carry over what it still says, then delete it`);
+  return { fields, from, ownCap: capOf(own.fields), problems: problems.filter(Boolean) };
+}
+
+function readArtifactIf(file) {
+  return fs.existsSync(file) ? readArtifact(file) : { fields: {}, errors: [], body: '' };
+}
+
+/**
+ * The cap a file sets: `cap: { level: high }`, as a vision, a project's settings
+ * and the home's `default:` block write it; else the older `level-cap:` or
  * `effort-cap:`, still read.
  */
 export function capOf(fields) {
   const said = fields?.cap;
-  if (said && typeof said === 'object' && !Array.isArray(said)) return said.level;
+  if (said && typeof said === 'object' && !Array.isArray(said) && said.level) return said.level;
   if (typeof said === 'string' && said) return said;
   return fields?.['level-cap'] ?? fields?.['effort-cap'];
 }
@@ -612,34 +887,36 @@ export function rosterDefaults(fields) {
 }
 
 /**
- * The project's own agent settings, from the optional `rules/agents.md` under
- * its `.aep/`: `cap: { level: … }`, which can only lower the cap, and `model:`, the
- * tier its specs default to. Being a rule, it tightens and never loosens.
- * Problems name the file by its repository path, never an absolute one.
+ * The project's agent settings, as its settings files give them: `cap: { level:
+ * … }`, which can only lower the cap, and `model:`, the tier its specs default
+ * to. The person's own file gives its cap apart, since it lowers what is left.
  */
-export function projectAgents(aepRoot) {
-  const file = aepRoot ? path.join(aepRoot, 'rules', 'agents.md') : null;
-  const problems = [];
-  if (!file || !fs.existsSync(file)) return { file: null, cap: undefined, model: undefined, problems };
-  const fields = readArtifact(file).fields;
-  let model = fields.model;
+export function projectAgents(aepRoot, { shared = false } = {}) {
+  const none = { file: null, cap: undefined, own: undefined, model: undefined, problems: [] };
+  if (!aepRoot) return none;
+  const settings = settingsOf(aepRoot, { shared });
+  const problems = [...settings.problems];
+  const named = (key) => `.aep/${settings.from[key]}`;
+  let model = settings.fields.model;
   if (model !== undefined && !isModelTier(model)) {
-    problems.push(`model "${model}" in ${PROJECT_RULE} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
+    problems.push(`model "${model}" in ${named('model')} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
     model = undefined;
   } else if (model !== undefined && tierRank(model) < tierRank(ROLES.builder.min)) {
-    problems.push(`model "${model}" in ${PROJECT_RULE} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts and mechanical work`);
+    problems.push(`model "${model}" in ${named('model')} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts and mechanical work`);
     model = undefined;
   }
-  return { file, cap: capOf(fields), model, problems };
+  const file = [settings.from.cap, settings.ownCap === undefined ? undefined : LOCAL_SETTINGS_FILE, settings.from.model].filter(Boolean);
+  return { file: file.length ? [...new Set(file)].join(' and ') : null, cap: settings.fields.cap, capIn: settings.from.cap, own: settings.ownCap, model, problems };
 }
 
 /**
- * The cap in force, and where it came from. The human's profile sets it either
- * way (`default: cap: { level: … }` in `~/.aep/profile.md`), else it is the
- * default; the project's `rules/agents.md` and a vision can only lower it. The
+ * The cap in force, and where it came from. The human's settings set it either
+ * way (`default: cap: { level: … }` in `~/.aep/settings.md`), else it is the
+ * default; the project's settings, the person's own for the project, and a
+ * vision can only lower it. The
  * lowest that applies wins. A value that is not a cap is ignored and named in
  * `problems`, so a typo never lifts the ceiling, and neither does a project.
- * `floor` is the profile's level floor (`default: floor: { level: … }`): no
+ * `floor` is the human's level floor (`default: floor: { level: … }`): no
  * agent runs below it, and where it is above the cap, the cap wins and the
  * misconfiguration is named.
  */
@@ -647,7 +924,7 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
   const problems = [];
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
-  const profile = path.join(home, 'profile.md');
+  const profile = homeSettings(home);
   const defaults = rosterDefaults(fs.existsSync(profile) ? readArtifact(profile).fields : {});
   const set = defaults.cap;
   if (set !== undefined) {
@@ -661,12 +938,14 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
     if (effortRank(defaults.floorLevel) >= 0) floor = defaults.floorLevel;
     else problems.push(`floor level "${defaults.floorLevel}" in ${profile} is not one of ${EFFORT_CAPS.join(', ')}, so no level floor holds`);
   }
-  if (project && project.cap !== undefined) {
-    if (effortRank(project.cap) < 0) problems.push(`cap "${project.cap}" in ${PROJECT_RULE} is not one of ${EFFORT_CAPS.join(', ')}`);
-    else if (effortRank(project.cap) > effortRank(level)) problems.push(`cap "${project.cap}" in ${PROJECT_RULE} is above the cap, ${level}: only the profile raises it`);
-    else if (effortRank(project.cap) < effortRank(level)) {
-      level = project.cap;
-      from = 'project';
+  for (const [said, rel, kind] of [[project?.cap, project?.capIn, 'project'], [project?.own, LOCAL_SETTINGS_FILE, 'local']]) {
+    if (said === undefined) continue;
+    const where = `.aep/${rel ?? SETTINGS_FILE}`;
+    if (effortRank(said) < 0) problems.push(`cap "${said}" in ${where} is not one of ${EFFORT_CAPS.join(', ')}`);
+    else if (effortRank(said) > effortRank(level)) problems.push(`cap "${said}" in ${where} is above the cap, ${level}: only ${profile} raises it`);
+    else if (effortRank(said) < effortRank(level)) {
+      level = said;
+      from = kind;
     }
   }
   if (vision && vision.cap !== undefined) {
@@ -676,16 +955,26 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
       from = `vision ${vision.slug}`;
     }
   }
-  if (floor && effortRank(floor) > effortRank(level)) problems.push(`the level floor, ${floor}, in ${profile} is above the cap, ${level} (${from === 'profile' ? 'set in the profile' : from}): the cap wins; lower the floor or raise the cap`);
+  if (floor && effortRank(floor) > effortRank(level)) problems.push(`the level floor, ${floor}, in ${profile} is above the cap, ${level} (${from === 'profile' ? 'set in the same file' : from}): the cap wins; lower the floor or raise the cap`);
   return { level, from, floor, profile, problems };
+}
+
+/**
+ * Where to ask for a higher cap. One the human's own file lowers is never
+ * asked about in a spec: that is committed, and the file is nobody else's.
+ */
+export function capAskPlace(cap) {
+  return cap.from === 'local'
+    ? 'ask the human in the next report alone, never in the spec, since the lower cap is in their own uncommitted file'
+    : 'ask the human to raise the cap, under # Needs you and in the next report';
 }
 
 /** The one sentence install, upgrade, status and the session hook say about the cap. */
 export function effortCapNotice(cap) {
-  const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your profile'
-    : cap.from === 'project' ? 'lowered by this project\'s rules/agents.md' : `lowered by ${cap.from}`;
+  const why = cap.from === 'default' ? 'the default' : cap.from === 'profile' ? 'set in your settings'
+    : cap.from === 'project' ? 'lowered by this project\'s settings' : cap.from === 'local' ? `lowered by your own .aep/${LOCAL_SETTINGS_FILE}` : `lowered by ${cap.from}`;
   return `efforts are capped at ${cap.level} (${why}): no agent runs above it on its own. ` +
-    `Change it with cap: { level: low, medium, high, xhigh or max } in the default: block of ${cap.profile ?? '~/.aep/profile.md'}; a project (rules/agents.md) or a vision can lower it with cap: { level: … } in its frontmatter`;
+    `Change it with cap: { level: low, medium, high, xhigh or max } in the default: block of ${cap.profile ?? `~/.aep/${SETTINGS_FILE}`}; a project (.aep/${SETTINGS_FILE}), your own .aep/${LOCAL_SETTINGS_FILE} or a vision can lower it with cap: { level: … } in its frontmatter`;
 }
 
 /**
@@ -710,7 +999,7 @@ export function effortCapNotice(cap) {
  * named too.
  */
 export function modelRoster({ home = aepHome() } = {}) {
-  const profile = path.join(home, 'profile.md');
+  const profile = homeSettings(home);
   const artifact = fs.existsSync(profile) ? readArtifact(profile) : { fields: {}, errors: [] };
   const fields = artifact.fields;
   // A roster the parser could not read is said, never taken for no roster.
@@ -1066,7 +1355,7 @@ export function triggerFires(entry, said) {
 export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER, when = null, reason = null, avoid = null, reach = null, failed = [] } = {}) {
   const trigger = when ?? reason ?? null;
   if (!roster.entries.length) {
-    return { role, tier, model: null, fallback: 'no model roster in the profile: the runtime\'s own model runs; propose a roster with /aep:manage', notes: [], trigger };
+    return { role, tier, model: null, fallback: 'no model roster in your settings: the runtime\'s own model runs; propose a roster with /aep:manage', notes: [], trigger };
   }
   const down = new Set([].concat(failed ?? []).filter(Boolean));
   // Asked lazily, so a probe runs only for a model routing would launch.
@@ -1221,7 +1510,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
     pick = at(rank, (entry) => entry.rare);
     if (pick) pick.how = 'rare';
   }
-  const where = filtered ? 'reachable from here' : 'in the profile';
+  const where = filtered ? 'reachable from here' : 'in your settings';
   const lift = start > asked
     ? (floorLift >= least && floorLift > asked
       ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start], floor: true }
@@ -1334,7 +1623,7 @@ export function levelUp(level, cap = DEFAULT_EFFORT_CAP) {
 
 /** One line for the roster: each model with what it serves, whether this machine reaches it, and the floor. */
 export function rosterText(roster, reach = null) {
-  if (!roster.entries.length) return 'none in the profile: each agent runs on its runtime\'s own model';
+  if (!roster.entries.length) return 'none in your settings: each agent runs on its runtime\'s own model';
   const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.default ? ', default' : ''}${entry.rare ? ', rare' : ''}${reach && !reach.reachable(entry.provider) ? ', not reachable' : ''}`;
   return `${roster.entries.map(one).join('; ')}${roster.floor ? `; floor ${roster.floor}` : ''}`;
 }
@@ -1357,14 +1646,14 @@ export function homeReport({ env = process.env } = {}) {
   }
   const overrides = [];
   if (env.AEP_HOME) overrides.push('AEP_HOME moves the home');
-  if (cap.from === 'profile' && cap.level !== DEFAULT_EFFORT_CAP) overrides.push(`cap ${cap.level}, from the profile`);
-  if (cap.floor) overrides.push(`level floor ${cap.floor}, from the profile`);
-  if (roster.entries.length) overrides.push(`a roster of ${roster.entries.length} ${roster.entries.length === 1 ? 'model' : 'models'}${roster.floor ? `, floor ${roster.floor}` : ''}, from the profile`);
+  if (cap.from === 'profile' && cap.level !== DEFAULT_EFFORT_CAP) overrides.push(`cap ${cap.level}, from your settings`);
+  if (cap.floor) overrides.push(`level floor ${cap.floor}, from your settings`);
+  if (roster.entries.length) overrides.push(`a roster of ${roster.entries.length} ${roster.entries.length === 1 ? 'model' : 'models'}${roster.floor ? `, floor ${roster.floor}` : ''}, from your settings`);
   for (const name of ['AEP_DISK_FLOOR', 'AEP_DISK_WARN']) if (env[name]) overrides.push(`${name}=${env[name]}`);
   return {
     path: home,
     from: env.AEP_HOME ? 'AEP_HOME' : 'default',
-    profile: fs.existsSync(path.join(home, 'profile.md')),
+    profile: fs.existsSync(homeSettings(home)),
     references,
     overrides,
   };
@@ -1373,7 +1662,7 @@ export function homeReport({ env = process.env } = {}) {
 /** The line status prints about the home. */
 export function homeLine(report) {
   const why = report.from === 'AEP_HOME' ? 'set by AEP_HOME' : 'the default; AEP_HOME moves it';
-  const holds = `${report.profile ? 'a profile' : 'no profile'} and ${report.references} ${report.references === 1 ? 'reference' : 'references'}`;
+  const holds = `${report.profile ? 'your settings' : 'no settings'} and ${report.references} ${report.references === 1 ? 'reference' : 'references'}`;
   return `AEP home: ${report.path} (${why}), with ${holds}. Overrides in force: ${report.overrides.length ? report.overrides.join('; ') : 'none'}`;
 }
 
@@ -1388,40 +1677,56 @@ export const GLOBAL_INSTRUCTIONS = [
   { runtime: 'opencode', file: ['.config', 'opencode', 'AGENTS.md'] },
 ];
 
-/** What AEP now carries, by the wording that gives it away, and where it lives now. */
+/**
+ * What AEP now carries, by the wording that gives it away, and where it lives
+ * now. A pointer to `~/.aep/` is not here: in a runtime with no session hook it
+ * is the one line that leads an agent to the human's preferences.
+ */
 export const CARRIED = [
   { pattern: /\/aep:(?:install|manage)\b|\.claude\/tenure\.md/i, now: 'which layout a repository has and what to offer: the session hook, in every repository' },
-  { pattern: /(?:~\/\.aep\/|AEP_HOME)\S*\s*(?:\S+\s+){0,6}?(?:profile|references)|~\/\.aep\/(?:profile|references)/i, now: 'where knowledge is written: the session hook and the learn skill (skills/learn/home)' },
-  { pattern: /sub-?agents?\b[^\n]*\b(?:opus|sonnet|haiku|fable)\b|model: "?(?:opus|sonnet|haiku|fable)\b/i, now: 'the model agents run on: the model roster (models:) in ~/.aep/profile.md' },
+  { pattern: /sub-?agents?\b[^\n]*\b(?:opus|sonnet|haiku|fable)\b|model: "?(?:opus|sonnet|haiku|fable)\b/i, now: 'the model agents run on: the model roster (models:) in ~/.aep/settings.md' },
   { pattern: /outranks? this file|own instructions outrank/i, now: 'which instructions win: the protocol\'s Memory section' },
   { pattern: /plugin marketplace update aep|plugin update aep@/i, now: 'shipping a change to AEP: AEP\'s own AGENTS.md' },
 ];
 
 /**
- * The parts of a global instructions file AEP now carries: each `##` section,
- * and each line before the first, that matches a carried rule, with its line
- * range. A part matching nothing is the human's and is never named.
+ * The paragraphs and list items of a global instructions file that may repeat what
+ * AEP now carries, each with its line range and the heading it stands under.
+ * In a code fence each line counts by itself. A match is a hint and never a
+ * licence to cut: a line that names a command may be the human's own rule about
+ * it, so only they say what goes.
  */
 export function carriedLines(text) {
   const lines = String(text ?? '').split(/\r?\n/);
   const parts = [];
-  let start = null;
+  let heading = null;
+  let fence = null;
+  let open = null;
   lines.forEach((line, index) => {
-    if (/^##\s/.test(line)) {
-      if (start !== null) parts.push({ from: start, to: index - 1 });
-      start = index;
-    } else if (start === null && line.trim()) parts.push({ from: index, to: index });
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && (!fence || (mark[0] === fence[0] && mark.length >= fence.length))) {
+      fence = fence ? null : mark;
+      open = null;
+    } else if (fence) {
+      if (line.trim()) parts.push({ from: index, to: index, heading });
+    } else if (/^#{1,6}\s/.test(line)) {
+      heading = line.replace(/^#+\s+/, '').trim();
+      open = null;
+    } else if (!line.trim()) {
+      open = null;
+    } else if (open && !/^\s*(?:[-*+]|\d+[.)])\s/.test(line)) {
+      open.to = index;
+    } else {
+      open = { from: index, to: index, heading };
+      parts.push(open);
+    }
   });
-  if (start !== null) parts.push({ from: start, to: lines.length - 1 });
-  const found = [];
-  for (const part of parts) {
-    let to = part.to;
-    while (to > part.from && !lines[to].trim()) to -= 1;
-    const body = lines.slice(part.from, to + 1).join('\n');
-    const now = [...new Set(CARRIED.filter((rule) => rule.pattern.test(body)).map((rule) => rule.now))];
-    if (now.length) found.push({ lines: part.from === to ? `${part.from + 1}` : `${part.from + 1}-${to + 1}`, heading: /^##\s+(.*)/.exec(lines[part.from])?.[1] ?? null, now });
-  }
-  return found;
+  return parts.flatMap((part) => {
+    const body = lines.slice(part.from, part.to + 1).join(' ').replace(/\s+/g, ' ').trim();
+    const now = CARRIED.filter((rule) => rule.pattern.test(body)).map((rule) => rule.now);
+    if (!now.length) return [];
+    return [{ lines: part.from === part.to ? `${part.from + 1}` : `${part.from + 1}-${part.to + 1}`, heading: part.heading, now }];
+  });
 }
 
 /** Each global instructions file under `home` that holds lines AEP carries. */
@@ -1536,11 +1841,11 @@ export const RETIRED_PER_CLONE_DIRS = ['position'];
  * Where an artifact needs no `use-when`.
  *
  * Every Markdown artifact under `.aep/` carries one, because selection depends
- * on it, except the derived index and what an effort or a vision holds: those are
+ * on it, except the derived index, the settings, which always apply, and what an effort or a vision holds: those are
  * found by their directory, not by a trigger.
  */
 export function useWhenRequired(relative) {
-  if (relative === 'index.md') return false;
+  if (relative === 'index.md' || relative === SETTINGS_FILE) return false;
   const top = topDirOf(relative);
   return top !== 'efforts' && top !== 'visions';
 }
@@ -1809,7 +2114,12 @@ export function readArtifact(file) {
 
   // An editor that saves UTF-8 with a byte-order mark (PowerShell 5's
   // Set-Content, some Windows editors) must not hide the frontmatter.
-  text = text.replace(/^\uFEFF/, '');
+  return parseArtifact(text);
+}
+
+/** The same, from text already read. */
+export function parseArtifact(source) {
+  const text = source.replace(/^\uFEFF/, '');
   const match = FRONTMATTER.exec(text);
   if (!match) {
     return { fields: {}, errors: [], body: text, hasFrontmatter: false };
@@ -1869,10 +2179,14 @@ export function aepFoldLast(body) {
 /**
  * One user's local setup, which a fold never carries, since every collaborator
  * reads it: an absolute, drive, network or home path; a scratch or worktree
- * location; a runtime thread or session id; and a cap from the profile.
+ * location; a runtime thread or session id; and a cap from the human's settings.
  */
 const LOCAL_DATA = [
   /(^|[\s(`'"=])file:\/\/[^\s`'"),;]*/gi,
+  // A person's own folder may have spaces in its name, `Users\Jane Doe\`: the words
+  // up to a backslash, or capitalised ones up to a slash or where the phrase ends.
+  // Other words after a bare home folder are the sentence's.
+  /(^|[\s(`'"=:])(?:[A-Za-z]:|\/[a-z](?=\/))?[\\/](?:[Uu]sers|home)[\\/][^\s\\/`'"),;]+(?:(?: [^\s\\/:`'"),;]+){1,3}(?=\\)|(?: [A-Z][^\s\\/:`'"),;]*){1,3}(?=[\\/`'"),;]|$))[^\s`'"),;]*/gm,
   /(^|[\s(`'"=:])[A-Za-z]:[\\/][^\s`'"),;]*/g,
   /(^|[\s(`'"=:])\\\\[^\s`'"),;]+/g,
   /(^|[\s(`'"=:])~[\w.-]*[\\/][^\s`'"),;]*/g,
@@ -1882,8 +2196,11 @@ const LOCAL_DATA = [
   /(^|[\s(`'"=])[^\s`'"(]*\.aep[\\/](?:scratch|worktrees)\b[^\s`'"),;]*/g,
   /(^|[^0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
   /(^|[\s(,;])(?:effort|level)-cap\b[^,;]*/gi,
-  /(^|[\s(,;])cap:\s*\{[^}]*\}\s*,?\s*from the profile\b/gi,
-  /(^|[\s(,;])(?:level floor|cap) [a-z]+, from the profile\b/gi,
+  /(^|[\s(,;])cap:\s*\{[^}]*\}\s*,?\s*from (?:the profile|your settings)\b/gi,
+  /(^|[\s(,;])(?:level floor|cap) [a-z]+, from (?:the profile|your settings)\b/gi,
+  // A cap from the human's own file for the project, as status, route and the notice say it.
+  /(^|[\s(,;])(?:the )?cap,? [a-z]+,? \(local\)/gi,
+  /(^|[\s(,;])(?:capped at [a-z]+ \()?lowered by your own \S*settings\.local\.md\b\)?/gi,
 ];
 
 /** `value` with one user's local data replaced by `<local>`, and what was taken out. */

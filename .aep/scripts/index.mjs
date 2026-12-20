@@ -14,7 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isMain, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { isLocalFile, isMain, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 
 // The em dash, as an escape: the shipped scripts are scanned for the character.
 const EM_DASH = '—';
@@ -56,7 +56,8 @@ function sectionLines(root, section) {
   const dir = path.join(root, section.dir);
   if (!fs.existsSync(dir)) return [];
   if (!section.nested) {
-    return walk(dir).filter((file) => file.endsWith('.md'))
+    // A person's own file is in no other clone, so the committed index never names it.
+    return walk(dir).filter((file) => file.endsWith('.md') && !isLocalFile(file))
       .map((file) => line(root, file, readArtifact(file).fields, section));
   }
   const out = [];

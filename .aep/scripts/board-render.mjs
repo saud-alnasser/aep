@@ -69,7 +69,7 @@ function when(at) {
 
 const STATE = {
   merged: 'Merged',
-  flight: 'In flight',
+  flight: 'Running',
   blocked: 'Blocked',
   ready: 'Not started',
 };
@@ -83,13 +83,14 @@ function checksBar(checks) {
   return `<span class="checks"><span class="meter" role="img" aria-label="${ticked} of ${total} checks ticked"><span style="width:${((100 * ticked) / total).toFixed(1)}%"></span></span><span><b>${ticked}</b> of ${plural(total, 'check')}</span></span>`;
 }
 
-/** Five segments, one per stage: done, the current one, to come; then the stage's name and the effort's key number. */
+/** Five segments, one per stage: done, the current one (amber where it waits on the human), to come; then the stage's name and the effort's key number. */
 function stageBar(effort, stages) {
   if (!effort?.stage) return '';
   const at = Number(effort.stage_index ?? stages.indexOf(effort.stage));
   const label = effort.stage_label ?? `${effort.stage}${effort.stage_round ? ` ${effort.stage_round}` : ''}`;
-  const segments = stages.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? 'now' : 'todo'}" title="${escape(stage)}"></span>`).join('');
-  const measure = effort.measure ? `<span class="measure">${escape(effort.measure)}</span>` : '';
+  const segments = stages.map((stage, i) => `<span class="${i < at ? 'done' : i === at ? `now${(effort.waiting ?? []).length ? ' waits' : ''}` : 'todo'}" title="${escape(stage)}"></span>`).join('');
+  const numbers = [effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? `, ${item.kind} ${item.target}` : ''}`)].filter(Boolean);
+  const measure = numbers.map((text) => `<span class="measure">${escape(text)}</span>`).join('');
   return `<span class="stage"><span class="stages" role="img" aria-label="stage ${at + 1} of ${stages.length}: ${escape(label)}">${segments}</span><b>${escape(label)}</b>${measure}</span>`;
 }
 
@@ -100,7 +101,7 @@ function renderHeader(data) {
   const mapMerged = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'merged').length, 0);
   const tiles = [
     visions.length ? ['map', mapMerged, `of ${mapTotal} mapped ${mapTotal === 1 ? 'effort' : 'efforts'} merged`] : null,
-    ['flight', board.efforts.length, `${board.efforts.length === 1 ? 'effort' : 'efforts'} in flight`],
+    ['flight', board.efforts.length, `${board.efforts.length === 1 ? 'effort' : 'efforts'} open`],
     ['waiting', waitingCount, waitingCount === 1 ? 'thing waits on you' : 'things wait on you'],
     ['merges', Number(win.count), `${Number(win.count) === 1 ? 'effort' : 'efforts'} merged in ${Number(data.windowDays)} days`],
   ].filter(Boolean);
@@ -185,15 +186,15 @@ function renderFlight(data) {
     const waits = (effort.waiting ?? []).length;
     const outcome = own(outcomes, effort.effort);
     return `<article class="card">
-<header><h3><code>${escape(effort.effort)}</code></h3><span class="status${ready ? ' good' : ''}">${escape(ready ? 'ready to merge' : effort.status)}</span></header>
+<header><h3>${effort.name ? escape(effort.name) : `<code>${escape(effort.effort)}</code>`}</h3><span class="status${ready ? ' good' : ''}">${escape(ready ? 'ready to merge' : effort.status)}</span></header>
 ${outcome ? `<p>${inline(outcome)}</p>` : ''}
 <div class="facts">${stageBar(effort, data.stages)}${checksBar(effort.checks)}${level}</div>
-<p class="meta">${effort.vision ? `vision <b>${escape(effort.vision)}</b>` : 'beside any vision'}${effort.branch && effort.branch !== effort.effort ? ` <span class="dotsep">·</span> branch <code>${escape(effort.branch)}</code>` : ''}${waits ? ` <span class="dotsep">·</span> <a href="#waiting">${plural(waits, 'thing')} for you</a>` : ''}</p>
+<p class="meta">${effort.vision ? `vision <b>${escape(effort.vision)}</b>` : 'beside any vision'} <span class="dotsep">·</span> <code>${escape(effort.effort)}</code>${effort.branch && effort.branch !== effort.effort ? ` <span class="dotsep">·</span> branch <code>${escape(effort.branch)}</code>` : ''}${waits ? ` <span class="dotsep">·</span> <a href="#waiting">${plural(waits, 'thing')} for you</a>` : ''}</p>
 ${last ? `<p class="meta last">last: <code>${escape(last.split(' ')[0])}</code> ${escape(last.split(' ').slice(1).join(' '))}${at ? `, ${when(at)}` : ''}</p>` : ''}
 </article>`;
   });
   return `<section id="flight" aria-labelledby="flight-h">
-<div class="head"><h2 id="flight-h">${board.efforts.length ? `${plural(board.efforts.length, 'effort')} in flight` : 'Nothing in flight'}</h2>
+<div class="head"><h2 id="flight-h">${board.efforts.length ? `${plural(board.efforts.length, 'effort')} open` : 'Nothing is open'}</h2>
 <p>Each open effort: its stage (plan, build, prove, review, land), its checks ticked, and the reasoning effort it runs at.</p></div>
 ${cards.length ? `<div class="cards">${cards.join('')}</div>` : '<p class="empty">No effort is open.</p>'}
 </section>`;
@@ -265,9 +266,9 @@ function renderProject(hook) {
 }
 
 const CSS = `
-:root{color-scheme:light;--bg:#f7f7f5;--surface:#fff;--sunk:#efeeeb;--rule:#e3e1dc;--text:#1b1b1a;--text-2:#5f5e5a;--act:#257de0;--act-soft:#e3eefb;--ink:#2a2a28;--warn:#8a5a00;--warn-bg:#fdf3dc;--good:#0d7a2f;--good-bg:#e2f4e7;
+:root{color-scheme:light;--bg:#f7f7f5;--surface:#fff;--sunk:#efeeeb;--rule:#e3e1dc;--text:#1b1b1a;--text-2:#5f5e5a;--act:#257de0;--act-soft:#e3eefb;--warn:#8a5a00;--warn-bg:#fdf3dc;--good:#0d7a2f;--good-bg:#e2f4e7;
 --g1:.25rem;--g2:.5rem;--g3:.75rem;--g4:1rem;--g5:1.5rem;--g6:2rem;--g7:3rem;--r:.625rem;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121314;--surface:#1b1c1e;--sunk:#242528;--rule:#2e3033;--text:#ececea;--text-2:#a3a29d;--act:#338ced;--act-soft:#1c2a3b;--ink:#e2e1dd;--warn:#f0b44a;--warn-bg:#3a2d12;--good:#4cc38a;--good-bg:#173022}}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121314;--surface:#1b1c1e;--sunk:#242528;--rule:#2e3033;--text:#ececea;--text-2:#a3a29d;--act:#338ced;--act-soft:#1c2a3b;--warn:#f0b44a;--warn-bg:#3a2d12;--good:#4cc38a;--good-bg:#173022}}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
@@ -303,15 +304,16 @@ h3.sub,h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:va
 .stage{display:inline-flex;align-items:center;gap:var(--g2);font-size:.85rem}
 .stages{display:inline-flex;gap:2px}
 .stages span{width:.9rem;height:.5rem;border-radius:2px;box-shadow:inset 0 0 0 1px var(--rule)}
-.stages .done{background:var(--ink);box-shadow:none}
+.stages .done{background:var(--good);box-shadow:none}
 .stages .now{background:var(--act);box-shadow:none}
+.stages .now.waits{background:var(--warn)}
 .measure{color:var(--text-2);font-variant-numeric:tabular-nums}
 .track{display:flex;gap:2px;height:.5rem}
 .track span{border-radius:3px}
 .legend{display:flex;flex-wrap:wrap;gap:var(--g2) var(--g4);font-size:.85rem;color:var(--text-2)}
 .legend span{display:inline-flex;align-items:center;gap:var(--g2)}
 .sw{width:.7rem;height:.7rem;border-radius:3px;display:inline-block}
-.s-merged{background:var(--ink)}
+.s-merged{background:var(--good)}
 .s-flight{background:var(--act)}
 .s-ready{background:transparent;box-shadow:inset 0 0 0 2px var(--text-2)}
 .s-blocked{background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--warn)}
@@ -326,7 +328,8 @@ h3.sub,h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:va
 .pill{display:inline-flex;align-items:center;gap:var(--g2);font-size:.8rem;font-weight:600;white-space:nowrap}
 .pill i{width:.65rem;height:.65rem;border-radius:50%;flex:none}
 .pill.s-merged,.pill.s-flight,.pill.s-ready,.pill.s-blocked{background:none;box-shadow:none}
-.pill.s-merged i{background:var(--ink)}
+.pill.s-merged i{background:var(--good)}
+.pill.s-merged{color:var(--good)}
 .pill.s-flight i{background:var(--act)}
 .pill.s-flight{color:var(--act)}
 .pill.s-ready i{box-shadow:inset 0 0 0 2px var(--text-2)}
@@ -335,7 +338,7 @@ h3.sub,h4{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:va
 .pill.s-blocked{color:var(--warn)}
 .checks{display:inline-flex;align-items:center;gap:var(--g2);white-space:nowrap}
 .meter{display:inline-block;width:4.5rem;height:.375rem;border-radius:3px;background:var(--sunk);overflow:hidden}
-.meter span{display:block;height:100%;background:var(--act);border-radius:3px}
+.meter span{display:block;height:100%;background:var(--good);border-radius:3px}
 .level{font-size:.8rem;padding:1px var(--g2);border-radius:999px;background:var(--sunk);white-space:nowrap}
 .level.warn,.status.warn{background:var(--warn-bg);color:var(--warn)}
 .milestones{display:grid;gap:var(--g2);margin-top:var(--g2)}

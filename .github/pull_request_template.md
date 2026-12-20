@@ -35,7 +35,7 @@ excerpt. Each name in `code`: an id, a path, a command, a setting.>
 
 </details>
 
-## 🙋 Needs you
+## ✋ Needs you
 
 > [!IMPORTANT]
 > <What a person must decide or do, and what happens meanwhile.>

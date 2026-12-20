@@ -72,7 +72,7 @@ full build, so builders share yours.
 
 Where one truly cannot share it, `aep builder <effort>` makes an isolated
 worktree beside the surface, after checking free space, capped by
-`builder-worktrees` in `rules/version-control.md` (default 1). That builder
+`builder-worktrees` in `settings.md` (default 1). That builder
 commits there; you cherry-pick its commits, then
 `aep builder <effort> --release <name>`. Close refuses while one holds work and
 removes the rest. A runtime's worktree isolation, or a `git worktree add` under
