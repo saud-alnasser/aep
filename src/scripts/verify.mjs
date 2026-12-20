@@ -500,6 +500,19 @@ section('adapters', async () => {
       }
     }
   }
+  // What a role may not do is a tool it does not have, and a setup skill is the human's to start.
+  const claudeFields = (rel) => contract.readArtifact(path.join(pluginRoot, ...rel.split('/'))).fields;
+  for (const name of SPEC_AGENTS) {
+    const denied = String(claudeFields(`agents/${name}.md`).disallowedTools ?? '').split(/,\s*/).filter(Boolean);
+    eq(denied, name === 'builder' ? [] : ['Edit', 'Write', 'NotebookEdit', 'Agent'], `the plugin's ${name} ${name === 'builder' ? 'keeps every tool' : 'has no tool that edits files or starts agents'}`);
+    const lead = contract.readArtifact(path.join(SRC, 'agents', `${name}.md`)).body.split(/\r?\n\r?\n/).find((part) => /^You /.test(part.trim())).replace(/\s+/g, ' ').trim();
+    const first = /^.*?\.(?=\s|$)/.exec(lead)[0];
+    ok(String(claudeFields(`agents/${name}.md`).description).startsWith(first), `the plugin's ${name} is described by its whole first sentence`, claudeFields(`agents/${name}.md`).description);
+  }
+  for (const name of Object.keys(SPEC_SKILLS)) {
+    eq(String(claudeFields(`skills/${name}/SKILL.md`)['disable-model-invocation'] ?? 'false'), String(['ci', 'labels', 'repo'].includes(name)), `the plugin's /aep:${name} is ${['ci', 'labels', 'repo'].includes(name) ? 'started by the human alone' : 'one the model may start'}`);
+  }
+
   const installWrapper = read(path.join(pluginRoot, 'skills', 'install', 'SKILL.md'));
   ok(/CLAUDE_PLUGIN_ROOT\}\/[^`]*skills\/install\.md/.test(installWrapper), 'the plugin\'s install wrapper falls back to the plugin\'s own copy, so it works with no .aep/');
 
@@ -2336,7 +2349,7 @@ section('land', () => {
   git(repo, 'push', '-q', 'hub', 'main');
   r = aep(offline, 'land', 'offline');
   ok(r.code === 0 && r.out.state === 'conflicts' && r.out.conflicts?.includes('README.md'), 'land behind its base, conflicting, reports conflicts and the files', r.out);
-  ok(/skills\/effort\/conflicts/.test(r.out.next ?? '') && /land again/.test(r.out.next ?? ''), 'and its next step is to resolve per the conflicts page and land again', r.out);
+  ok(/skills\/effort\/landing/.test(r.out.next ?? '') && /land again/.test(r.out.next ?? ''), 'and its next step is to resolve per the landing page and land again', r.out);
   ok(spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: offline, env: ENV }).status !== 0 && git(offline, 'status', '--porcelain') === '', 'and leaves no merge half-made', git(offline, 'status', '--porcelain'));
 
   // Behind its base, clean: merged in, and checked again before anything else.
@@ -3987,15 +4000,17 @@ section('woven', () => {
 
 section('hooks', () => {
   const hooks = json(read(path.join(HOOKS, 'hooks.json')))?.hooks ?? {};
-  eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart'], 'hooks.json registers SessionStart and PreToolUse only (no Stop, no SessionEnd)');
+  eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
   ok(start.some((c) => c.endsWith('/hooks/check-version.mjs')) && start.some((c) => c.endsWith('/hooks/session.mjs')), 'SessionStart runs check-version and session', start);
   const pre = hooks.PreToolUse ?? [];
   ok(pre.length > 0 && pre.every((entry) => (entry.hooks ?? []).every((h) => (h.args ?? []).join(' ').endsWith('/hooks/guard.mjs'))), 'PreToolUse runs the guard', pre);
+  const stop = (hooks.Stop ?? []).flatMap((entry) => entry.hooks ?? []);
+  ok(stop.length === 1 && (stop[0].args ?? []).join(' ').endsWith('/hooks/stop.mjs') && stop[0].timeout > Number(/const LIMIT = (\d+)/.exec(read(path.join(HOOKS, 'stop.mjs')))?.[1]), 'Stop runs the gate hook, with more time than the gate it starts', stop);
   const matched = pre.map((entry) => entry.matcher).join('|');
   for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
-  for (const file of ['check-version.mjs', 'session.mjs', 'guard.mjs']) {
+  for (const file of ['check-version.mjs', 'session.mjs', 'guard.mjs', 'stop.mjs']) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
     ok(imports.every((spec) => spec.startsWith('node:')), `${file} imports nothing but Node, so it runs from the plugin alone`, imports);
   }
@@ -4040,6 +4055,10 @@ section('hooks', () => {
   const version = contract.readArtifact(path.join(SRC, 'protocol.md')).fields.version;
   ok(context.includes(String(version)), 'the session context names the AEP version', context);
   ok(context.includes('Prefers small pull requests and plain words.'), 'the session context carries the profile', context);
+  const withRoster = `---\n${'# a note on the roster\n'.repeat(300)}---\n\n# Profile\n\nPrefers small pull requests and plain words.\n`;
+  write(home, 'profile.md', withRoster);
+  const rostered = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  ok(rostered.includes('Prefers small pull requests and plain words.') && !rostered.includes('a note on the roster') && !/cut at/.test(rostered), 'the roster in the profile\'s frontmatter does not push the preferences out', rostered.slice(0, 2000));
   ok(/never to this runtime's own memory/.test(context), 'the session context says where knowledge is written', context);
   ok(!/product\.md/.test(context), 'the session context names no product page where there is none', context);
   write(repo, '.aep/product.md', '---\nuse-when: "starting a vision or an effort"\n---\n\n# Product\n\nA queue.\n');
@@ -4061,6 +4080,141 @@ section('hooks', () => {
   write(plugin, '.claude-plugin/plugin.json', JSON.stringify({ name: 'aep', version: String(version) }));
   const same = node(path.join(HOOKS, 'check-version.mjs'), [], { cwd: repo, env: { ...ENV, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PROJECT_DIR: repo } });
   eq(same.stdout.trim(), '', 'check-version is silent when the releases match');
+});
+
+section('gate', () => {
+  const RULE = '.aep/rules/version-control.md';
+  const COUNT = 'const fs = require("fs"); fs.appendFileSync(require("path").join(process.env.AEP_TEST_RUNS, "runs"), "x"); process.exit(fs.existsSync("broken.txt") ? 1 : 0);\n';
+  const repo = installedRepo('gate');
+  const runsDir = tempDir('gate-runs');
+  const runs = () => (fs.existsSync(path.join(runsDir, 'runs')) ? read(path.join(runsDir, 'runs')).length : 0);
+  const env = { ...ENV, AEP_TEST_RUNS: runsDir };
+  const aep = (cwd, ...args) => {
+    const result = node(path.join(cwd, '.aep', 'scripts', 'aep.mjs'), args, { cwd, env });
+    return { code: result.code, out: json(result.stdout) ?? {}, text: `${result.stdout}${result.stderr}` };
+  };
+  const setGate = (root, command) => fs.writeFileSync(path.join(root, RULE), read(path.join(root, RULE)).replace(/^gate: .*$/m, () => `gate: ${JSON.stringify(command)}`), 'utf8');
+  ok(/^gate: ""$/m.test(read(path.join(repo, RULE))), 'the seeded settings carry an empty gate:');
+
+  // No gate: nothing runs and nothing refuses.
+  draft(repo, 'free', ['works']);
+  let r = aep(repo, 'open', 'free');
+  r = aep(repo, 'gate', 'free');
+  ok(r.code === 0 && r.out.state === 'none', 'aep gate with no gate set runs nothing', r.out);
+
+  // A branch that sets one proposes it; it is not in force until it merges.
+  const freeSurface = path.join(repo, '.aep', 'worktrees', '1-free');
+  write(freeSurface, 'gate.cjs', COUNT);
+  setGate(freeSurface, 'node gate.cjs');
+  r = aep(repo, 'gate', 'free');
+  ok(r.code === 0 && r.out.state === 'passed' && r.out.in_force === false && runs() === 1 && /counts once it has merged/.test(r.out.summary), 'a gate only the branch sets runs when asked, and says it is not in force', r.out);
+  write(freeSurface, 'broken.txt', 'x\n');
+  git(freeSurface, 'add', '-A');
+  tick(path.join(freeSurface, '.aep', 'efforts', '1-free', 'spec.md'));
+  git(freeSurface, 'commit', '-q', '-m', 'feat: a gate');
+  r = aep(repo, 'close', 'free');
+  ok(r.code === 0 && runs() === 1, 'close does not run a gate the base does not carry', r.out);
+
+  write(repo, 'gate.cjs', COUNT);
+  setGate(repo, 'node gate.cjs');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'chore: set the gate');
+
+  draft(repo, 'held', ['works']);
+  r = aep(repo, 'open', 'held');
+  const surface = r.out.surface;
+  const spec = path.join(surface, '.aep', 'efforts', r.out.effort, 'spec.md');
+  fs.rmSync(path.join(runsDir, 'runs'));
+
+  // The hook: silent until every check is ticked, then it holds the turn.
+  const stopHook = (cwd, more = {}) => {
+    const result = node(path.join(HOOKS, 'stop.mjs'), [], { cwd, env, input: JSON.stringify({ cwd, session_id: 's1', hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [], ...more }) });
+    return { code: result.code, text: result.stdout.trim(), out: json(result.stdout) };
+  };
+  write(surface, 'broken.txt', 'x\n');
+  let h = stopHook(surface);
+  ok(h.code === 0 && h.text === '' && runs() === 0, 'the Stop hook runs nothing while a check is unticked', h);
+  tick(spec);
+  h = stopHook(repo);
+  ok(h.code === 0 && h.text === '' && runs() === 0, 'nor in the main checkout', h);
+  h = stopHook(surface, { background_tasks: [{ id: 'b1' }] });
+  ok(h.text === '' && runs() === 0, 'nor while background work is still running', h);
+  h = stopHook(surface);
+  ok(h.code === 0 && h.out?.decision === 'block' && /node gate\.cjs/.test(h.out.reason) && /try 1 of 3/.test(h.out.reason) && runs() === 1, 'with every check ticked it runs the gate, and a failure holds the turn with the reason', h);
+  stopHook(surface, { stop_hook_active: true });
+  h = stopHook(surface, { stop_hook_active: true });
+  ok(h.out?.decision === 'block' && /try 3 of 3/.test(h.out.reason), 'and again, three times in a row', h);
+  h = stopHook(surface, { stop_hook_active: true });
+  ok(!h.out?.decision && /still fails after 3 tries/.test(h.out?.systemMessage ?? ''), 'the fourth failure ends the turn and tells the human', h);
+  h = stopHook(surface);
+  ok(h.out?.decision === 'block' && /try 1 of 3/.test(h.out.reason), 'a turn the human starts counts from one again', h);
+  const plain = makeRepo('gate-plain');
+  h = stopHook(plain);
+  ok(h.code === 0 && h.text === '', 'the Stop hook is silent outside AEP', h);
+
+  // close: refuses while it fails, on a committed tree, and --stop still stops.
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'feat: broken');
+  let before = runs();
+  r = aep(repo, 'close', 'held');
+  ok(r.code === 1 && r.out.gate?.state === 'failed' && /failed \(exit 1\)/.test(r.out.stop) && runs() === before + 1 && fs.existsSync(r.out.gate.log) && /^status: accepted$/m.test(read(spec)), 'close refuses while the gate fails, names the log, and stamps nothing', r.out);
+  // The branch cannot loosen it: the base's copy decides.
+  setGate(surface, '');
+  git(surface, 'commit', '-q', '-am', 'chore: drop the gate');
+  before = runs();
+  r = aep(repo, 'close', 'held');
+  ok(r.code === 1 && runs() === before + 1 && /This branch sets gate: empty, which counts once it has merged/.test(r.out.stop), 'a branch that empties the gate is still held to the base\'s', r.out);
+  git(surface, 'revert', '--no-edit', 'HEAD');
+
+  git(surface, 'rm', '-q', 'broken.txt');
+  git(surface, 'commit', '-q', '-m', 'fix: the cause');
+  before = runs();
+  h = stopHook(surface);
+  ok(h.text === '' && runs() === before + 1, 'a passing gate lets the turn end in silence', h);
+  fs.writeFileSync(spec, read(spec).replace('verified by the suite', 'verified again'), 'utf8');
+  h = stopHook(surface);
+  r = aep(surface, 'gate');
+  ok(h.text === '' && r.out.state === 'passed' && r.out.remembered === true && runs() === before + 1, 'a pass on the same tree is remembered, and the effort\'s records do not count as a change', r.out);
+  write(surface, 'more.txt', 'x\n');
+  r = aep(surface, 'gate');
+  ok(r.out.remembered === false && runs() === before + 2, 'a new file, even untracked, runs it again', r.out);
+  ok(git(surface, 'diff', '--cached', '--name-only') === '', 'and asking leaves the index as it was');
+  fs.rmSync(path.join(surface, 'more.txt'));
+
+  // A gate that writes files git sees has not judged what would be committed.
+  const wrote = aep(surface, 'gate').out;
+  ok(wrote.state === 'passed', 'the tree passes as committed', wrote);
+  before = runs();
+  r = aep(repo, 'close', 'held');
+  ok(r.code === 0 && r.out.closed === 'clean' && r.out.gate?.remembered === true && runs() === before, 'close takes the remembered pass and closes', r.out);
+
+  // land judges the head that lands, also where close ran before the last commit.
+  draft(repo, 'landed', ['works']);
+  r = aep(repo, 'open', 'landed');
+  const late = r.out.surface;
+  tick(path.join(late, '.aep', 'efforts', r.out.effort, 'spec.md'));
+  r = aep(repo, 'land', 'landed');
+  ok(r.code === 0 && r.out.state === 'ready', 'land closes and is ready where the gate passes', r.out);
+  before = runs();
+  r = aep(repo, 'land', 'landed');
+  ok(r.out.state === 'ready' && runs() === before, 'landing again costs no second run', r.out);
+  write(late, 'broken.txt', 'x\n');
+  git(late, 'add', '-A');
+  git(late, 'commit', '-q', '-m', 'fix: a late change');
+  r = aep(repo, 'land', 'landed');
+  ok(r.code === 1 && r.out.gate?.state === 'failed', 'land refuses a commit made after the close that breaks the gate', r.out);
+
+  // The limit stops what the command started, not its shell alone.
+  write(repo, 'gate.cjs', 'require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => require(\'fs\').writeFileSync(process.env.AEP_TEST_RUNS + \'/outlived\', \'x\'), 4000)"], { stdio: "inherit" }); setTimeout(() => {}, 60000);\n');
+  git(repo, 'commit', '-q', '-am', 'chore: a gate that hangs');
+  git(late, 'rm', '-q', 'broken.txt');
+  git(late, 'commit', '-q', '-m', 'fix: back');
+  git(late, 'merge', '-q', '--no-edit', 'main');
+  const started = Date.now();
+  r = aep(late, 'gate', '--limit', '1');
+  ok(r.code === 1 && r.out.timed_out === true && /stopped at 1 s/.test(r.out.stop) && Date.now() - started < 30000, 'a gate past its limit is stopped and says so', r.out);
+  spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 4500)']);
+  ok(!fs.existsSync(path.join(runsDir, 'outlived')), 'and so is what it had started');
 });
 
 section('usage', async () => {

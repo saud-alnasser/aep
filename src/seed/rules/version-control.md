@@ -4,6 +4,11 @@ use-when: "committing, branching, opening an effort, or preparing work to land"
 tracker: none
 # Run in every new worktree before work starts, e.g. pnpm install --frozen-lockfile.
 setup: ""
+# The check a finished change has to pass, e.g. pnpm check: the command CI runs,
+# or its fast part. aep close and land refuse until it passes, and the Stop hook
+# runs it before a turn ends on a finished effort. Read from the base branch, so
+# a change cannot loosen its own gate. Empty: none. Keep it under nine minutes.
+gate: ""
 # In a worktree a runtime created: auto skips setup where the runtime declares
 # its own; aep always runs it; runtime leaves it to the runtime.
 runtime-setup: auto

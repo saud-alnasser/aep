@@ -1,5 +1,5 @@
 {
-  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask.",
+  "description": "AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask; before a turn ends on an effort whose checks are all ticked, it runs the repository's own gate.",
   "hooks": {
     "SessionStart": [
       {
@@ -39,6 +39,18 @@
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"],
             "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/stop.mjs"],
+            "timeout": 600
           }
         ]
       }

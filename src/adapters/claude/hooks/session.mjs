@@ -170,8 +170,10 @@ function aepHome() {
 function profile(home) {
   const file = path.join(home, 'profile.md');
   const text = read(file);
-  if (!text?.trim()) return null;
-  const body = text.trim();
+  // The frontmatter is the roster, which the line above already sums up: it
+  // would push the preferences themselves past the limit.
+  const body = (text ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim();
+  if (!body) return null;
   return body.length > PROFILE_LIMIT ? `${body.slice(0, PROFILE_LIMIT)}\n(cut at ${PROFILE_LIMIT} characters; the rest is in ${file})` : body;
 }
 

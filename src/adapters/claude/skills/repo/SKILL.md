@@ -4,6 +4,7 @@ description: "The repository's own files. Use when a repository should get or up
 metadata:
   aep: adapter
   canonical: .aep/skills/repo.md
+disable-model-invocation: true
 ---
 
 If `.aep/skills/repo.md` does not exist, or `.aep/protocol.md` declares a `version:` below 5, this repository does not run this release of AEP.

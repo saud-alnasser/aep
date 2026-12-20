@@ -4,6 +4,7 @@ description: "Give the tracker the known label set. Use when a repository's trac
 metadata:
   aep: adapter
   canonical: .aep/skills/labels.md
+disable-model-invocation: true
 ---
 
 If `.aep/skills/labels.md` does not exist, or `.aep/protocol.md` declares a `version:` below 5, this repository does not run this release of AEP.

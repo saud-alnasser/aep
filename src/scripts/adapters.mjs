@@ -141,7 +141,7 @@ function describe(artifact, { isAgent }) {
   if (isAgent) {
     // An agent opens with a paragraph saying what it is; its first sentence is
     // the line a runtime lists.
-    const lead = /^#\s+.+\r?\n\r?\n([\s\S]*?)(?:\r?\n\r?\n|$)/m.exec(artifact.body);
+    const lead = /^#\s+.+\r?\n\r?\n([\s\S]*?)(?:\r?\n\r?\n|(?![\s\S]))/m.exec(artifact.body);
     if (lead) what = (/^[\s\S]*?[.!?](?=\s|$)/.exec(lead[1].trim())?.[0] ?? lead[1]).trim();
   } else {
     const heading = /^#\s+(.+)$/m.exec(artifact.body);
@@ -209,11 +209,16 @@ export const TARGETS = {
     // fixed level, so a dispatch that forgets the parameter still lands there;
     // a builder runs at its effort's level, which it inherits from the session
     // that spawned it, so it carries none.
+    //
+    // What a role may never do is taken away rather than asked for: a tool the
+    // reviewer does not have cannot be used in a hurry. A skill the human
+    // starts is out of the model's listing, which costs every session context.
     frontmatter: (kind, wrapped, description, canonical) => (kind === 'skill'
-      ? skillFrontmatter(wrapped, description, canonical)
+      ? [...skillFrontmatter(wrapped, description, canonical), ...(HUMAN_STARTED.includes(wrapped) ? ['disable-model-invocation: true'] : [])]
       : [
         `name: ${wrapped}`,
         `description: ${description}`,
+        ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${CLAUDE_WRITING_TOOLS.join(', ')}`] : []),
         ...(AGENT_EFFORT[wrapped] ? [`effort: ${AGENT_EFFORT[wrapped]}`] : []),
       ]),
     fallback: (kind, name, shape, canonical) => {
@@ -306,6 +311,17 @@ export const TARGETS = {
  * agent's definition carries it; one that does not, carries nothing.
  */
 export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
+
+/** The roles that read and never write or delegate, and the Claude Code tools that therefore go. */
+export const READ_ONLY_AGENTS = ['reviewer', 'scout'];
+const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
+
+/**
+ * Skills that set a repository or its forge up, once, because the human asked.
+ * `install` and `manage` do too, and stay: the session hook offers them, and a
+ * plain "yes" has to be enough.
+ */
+export const HUMAN_STARTED = ['ci', 'labels', 'repo'];
 
 /** The body every skill wrapper shares: the pointer, and nothing of the skill. */
 function pointer(canonical) {
