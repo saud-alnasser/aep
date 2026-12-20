@@ -5,8 +5,8 @@ build: 2
 merge: human
 bypass: never
 allow: []
-reviewed: 60798df8d21b09c7701946a0ad128f9823f79416
-rounds: 2
+reviewed: dbd721873dee91cda213104b9afaab9e866230b0
+rounds: 1
 ---
 
 # Outcome
