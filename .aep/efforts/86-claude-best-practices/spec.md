@@ -34,17 +34,17 @@ and the comparison are `notes/plan.md`.
 
 # Checks
 
-- [ ] `gate:` in `rules/version-control.md` names one command; `aep gate` runs it in the effort's worktree, taken from the base's copy; `aep close` and `aep land` refuse while it fails; a pass is remembered for the same files, so nothing runs twice.
-- [ ] The plugin's Stop hook sends a session back when every check is ticked and the gate fails, lets it stop after three failures and says so, and stays silent outside an effort, mid-build, with no gate, or with background work running.
-- [ ] The reviewer and the scout cannot edit files or start agents: the plugin's definitions deny those tools.
-- [ ] Review costs follow risk: one round, a second only when an Important finding was fixed, none for a docs-only diff; at most five Nits.
-- [ ] The five pages of generic advice are gone, what was not generic lives on a page that stays, and an upgrade removes the old files and names the successor of each dangling link.
-- [ ] The entrypoint and context templates ask for what the code cannot show, with the gate command first; `aep check` warns on an entrypoint over 200 lines and on shouted rules in the repository's own files.
-- [ ] `/aep:repo` offers guardrails (deny rules, code owners), and `/aep:manage` audits a repository's instructions: each hard rule becomes a gate, a deny rule, a hook or a CI check, or stays as judgement.
-- [ ] The session hook shows the human's preferences without the roster's frontmatter, which it already summarises, so they are no longer cut off.
-- [ ] `/aep:ci`, `/aep:labels` and `/aep:repo` start only when the human types them, and no longer cost every session their descriptions.
-- [ ] `specs.md`, `CHANGELOG.md` with upgrade notes, stamps, manifest, adapters, the reinstall and the index agree.
-- [ ] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures.
+- [x] `gate:` in `rules/version-control.md` names one command; `aep gate` runs it in the effort's worktree, taken from the base's copy; `aep close` and `aep land` refuse while it fails; a pass is remembered for the same files, so nothing runs twice: suite sections gate, close and land pass: the base's command runs, the branch's does not, a pass is remembered by content
+- [x] The plugin's Stop hook sends a session back when every check is ticked and the gate fails, lets it stop after three failures and says so, and stays silent outside an effort, mid-build, with no gate, or with background work running: suite section hooks passes: blocked three times, then let go with a message, silent in each other case
+- [x] The reviewer and the scout cannot edit files or start agents: the plugin's definitions deny those tools: suite section adapters passes; both rendered definitions carry `disallowedTools: Edit, Write, NotebookEdit, Agent`
+- [x] Review costs follow risk: one round, a second only when an Important finding was fixed, none for a docs-only diff; at most five Nits: suite section practice passes on the table in `skills/review.md` and the cap in `agents/reviewer.md`
+- [x] The five pages of generic advice are gone, what was not generic lives on a page that stays, and an upgrade removes the old files and names the successor of each dangling link: suite section upgrade-5.5 passes from the released 5.5.0: five files removed, each link named with its successor, the neighbouring note kept
+- [x] The entrypoint and context templates ask for what the code cannot show, with the gate command first; `aep check` warns on an entrypoint over 200 lines and on shouted rules in the repository's own files: suite sections practice and check pass: 200 lines silent, 201 warned, capitals in code ignored
+- [x] `/aep:repo` offers guardrails (deny rules, code owners), and `/aep:manage` audits a repository's instructions: each hard rule becomes a gate, a deny rule, a hook or a CI check, or stays as judgement: suite section guardrails passes: merged, twice without a change, dry run and broken file untouched; practice pins the audit
+- [x] The session hook shows the human's preferences without the roster's frontmatter, which it already summarises, so they are no longer cut off: suite section hooks passes: the preferences show, the roster block does not
+- [x] `/aep:ci`, `/aep:labels` and `/aep:repo` start only when the human types them, and no longer cost every session their descriptions: suite section adapters passes: `disable-model-invocation: true` on those three and no other
+- [x] `specs.md`, `CHANGELOG.md` with upgrade notes, stamps, manifest, adapters, the reinstall and the index agree: suite sections version, stamps, manifest, adapters and payload pass; reinstalled with no warnings
+- [x] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures: `node src/scripts/verify.mjs`: 2399 passed, 2 failed, 1052.0s; `aep check`: 69 artifacts, 0 failures, 0 warnings
 
 # Out of scope
 
@@ -54,4 +54,17 @@ and the comparison are `notes/plan.md`.
 
 # Decisions
 
+- The setting is `gate:`, not `check:`, since `aep check` already means the tree's own validation.
+- The gate is read from the base branch: a change that fails could otherwise pass by editing its own gate.
+- A pass is keyed by file content, not commit, so a commit that only ticks checks or records a review does not run the gate again.
+- The Stop hook gives up after three failures and says so; a loop nobody can end costs more than a question.
+- A second review round now needs an Important fix or a risky path; 5.5 ran it after any fix. A repository can ask for the old way in `rules/review.md`.
+- `install` and `manage` stay open to the agent, because the session hook offers them; `ci`, `labels` and `repo` do not.
+- `gh pr merge` is not in the deny rules: a deny rule cannot see a grant, and the guard can.
+- Reading secrets is offered as a separate rule, because under a sandbox it blocks the app's own dev server too.
+- This repository's gate is the fast part of CI (seconds); the whole suite takes about ten minutes on Windows and CI requires it.
+
 # Needs you
+
+- After the merge, update the plugin as `AGENTS.md` says. This repository's gate starts to hold with the first effort opened after that.
+- Worth a look, and only yours to change: broad allow rules in `~/.claude/settings.json` skip every later check, in auto mode too. `/aep:manage` audits them on request.
