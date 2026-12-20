@@ -41,7 +41,8 @@ function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
 }
 
-const REASONS = {
+// A refusal stays under 256 characters: some runtimes cut a longer one, and its end says what to do instead.
+export const REASONS = {
   allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
   granted: 'The human granted this in the effort\'s allow:, in its committed spec or its vision file.',
   merge: 'This merges a pull request, and merging is the human\'s call unless its effort grants merge: auto, in its spec or its vision file.',
@@ -55,10 +56,10 @@ const REASONS = {
   all: 'This pushes every branch or mirrors the repository, base branch included.',
   write: (target) => `This writes outside the project, the AEP home and the temp directory: ${target}.`,
   alias: 'This runs a git alias that expands to further aliases, which the guard does not follow, so it cannot tell what it does.',
-  drive: 'Mapping a drive letter is refused: each one shows as another copy of the drive in Explorer, and none is ever unmapped. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force. Removing a letter (subst X: /D) is always allowed.',
-  worktree: 'Worktrees under .aep/worktrees/ are made by aep open and aep builder only, which check free space and cap builders per effort. A builder works in the effort\'s own worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort>.',
-  isolation: 'In an AEP repository a sub-agent does not get its own worktree: each one carries a full build, and the runtime\'s branches from the default branch, not the effort branch. Let the builder work in the effort\'s worktree on files nobody else is touching; where it truly needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
-  enter: 'In an AEP repository a session does not make its own worktree: AEP makes them, checking free space first. Work in the effort\'s worktree (node .aep/scripts/aep.mjs open <effort> makes or names it); a builder that truly needs its own gets one from node .aep/scripts/aep.mjs builder <effort>.',
+  drive: 'Refused: a mapped letter outlives its build. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force',
+  worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
+  isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
+  enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
   unattended:'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 

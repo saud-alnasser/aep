@@ -15,8 +15,8 @@ and changes only on their word.
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It never touches the repository's own files, save `CLAUDE.md`: written as the
-one line `@AGENTS.md` where missing or only a pointer. It sweeps the worktrees
+It never touches the repository's own files, save a `CLAUDE.md` that is only a
+pointer, which becomes the one line `@AGENTS.md`. It sweeps the worktrees
 finished efforts left and any drive letter into the project, sets
 `core.longpaths` on Windows, and prints what it did.
 

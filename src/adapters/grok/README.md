@@ -26,6 +26,8 @@ Start a new session, open a repository and run `/aep:install`. It writes to that
 ## Good to know
 
 - Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository's `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.
+- Where you let Grok Build approve everything, it would answer AEP's questions for you too, so AEP refuses there what it would ask, and says what to run.
+- The first command says "already configured" where Grok Build has this marketplace from Claude Code. Go on with the next one.
 
 ## License
 

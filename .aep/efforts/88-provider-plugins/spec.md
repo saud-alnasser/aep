@@ -5,6 +5,7 @@ effort: high
 merge: auto
 bypass: never
 allow: []
+build: 2
 reviewed: 2c5243755fd9c359826e819a8ea6999597b59276
 rounds: 2
 ---
@@ -15,6 +16,9 @@ AEP 5.7.1 has a finished plugin for each of Claude Code, Codex, Antigravity and
 Grok Build. Each installs from a checkout or from GitHub with one to three
 commands an agent can run, carries all it needs, shows AEP's icon, and could be
 published as it stands. Nothing is published.
+
+A project needs only `AGENTS.md`: AEP writes no `CLAUDE.md`, and an upgrade
+offers to delete one that holds nothing but the import.
 
 The documentation says so, and no page names pstack any more.
 
@@ -34,6 +38,13 @@ The documentation says so, and no page names pstack any more.
 - The human then granted this merge, and the installs after it: "after you are
   done and merge, and update my local plugins and install all plugins for each
   provider in my system".
+- On `CLAUDE.md`, in the human's words: "maybe we don't need claude.md locally or
+  globally", later "we have only single global agents.md not claude.md", and "is that
+  in our plan to just use agents.md in a project ?", "and also globally use
+  agents.md". Claude Code reads `AGENTS.md` by itself since 2.1.277, where no
+  `CLAUDE.md` or `CLAUDE.local.md` is in the working directory or above it
+  (https://code.claude.com/docs/en/memory); a fresh session in a repository with
+  `AGENTS.md` alone was given its text.
 - Issue #83 is the publishing itself, which stays the human's.
 - The open standard is Agent Plugins (agent-plugins.org). Codex reads it, and
   refuses any version but 1.0.0. Antigravity and Claude Code have their own.
@@ -61,6 +72,7 @@ The documentation says so, and no page names pstack any more.
 - [ ] One page gives the install commands per runtime, local and from GitHub, without prompts; the suite asserts every plugin has its part.
 - [ ] The icon is in every plugin and the README, and a 1280 by 640 social preview is ready to upload.
 - [ ] No shipped text, page or script names pstack, past efforts' records aside; the suite asserts it.
+- [ ] An install or upgrade creates no `CLAUDE.md`, whatever its flags; `aep upgrade` offers to delete one that is only the import, and not where another file would then hide `AGENTS.md`.
 - [ ] README, specs.md, CONTRIBUTING.md, AGENTS.md and CHANGELOG.md describe 5.7.1 as built.
 - [ ] The whole suite, the manifest check and `aep check` pass.
 
@@ -77,6 +89,8 @@ The documentation says so, and no page names pstack any more.
 - The hooks keep one implementation. A small bridge turns each runtime's event into the one shape they read, and their answer into one the runtime obeys.
 - Where a runtime cannot ask the human from a hook, the guard refuses and says that the human runs it or grants it.
 - `--adapters opencode` and `--adapters agents` stay, since repositories use them; only the committed OpenCode folder goes.
+- Build 2: the human's word on `CLAUDE.md` came after build 1's first review, and changes the outcome.
+- `CLAUDE.md` is offered for deletion, never deleted by the installer: a team still on an older Claude Code needs it.
 
 # Needs you
 

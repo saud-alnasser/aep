@@ -113,8 +113,9 @@ node <checkout>/src/scripts/install.mjs --into <repository> --adapters agents
 ```
 
 `agents` writes the skills to `.agents/skills/`, where many coding agents look.
-`claude` writes them for Claude Code, and points `CLAUDE.md` at `AGENTS.md` so
-it loads every session. A `CLAUDE.md` you already have keeps all its text.
+`claude` writes them for Claude Code. AEP writes no `CLAUDE.md`, because Claude
+Code reads `AGENTS.md` by itself. One you already have keeps all its text, and
+gets the one line that loads `AGENTS.md`.
 
 </details>
 
@@ -396,7 +397,7 @@ change what decides whether work may land.
 flowchart LR
   subgraph S["Loaded for the agent"]
     direction TB
-    A["CLAUDE.md"] -- "imports" --> B["AGENTS.md<br/>what this project is,<br/>how to check a change"]
+    B["AGENTS.md<br/>what this project is,<br/>how to check a change"]
     H["Session hook"] --> I["open work, models,<br/>your preferences"]
   end
   subgraph R["Read when it applies"]
@@ -407,8 +408,8 @@ flowchart LR
   S --> R
 ```
 
-This is Claude Code, which has the import and the hook. Other agents read
-`AGENTS.md` themselves, and follow it to the same files.
+Claude Code, Codex and Antigravity have the hook. Every other agent reads
+`AGENTS.md`, and follows it to the same files.
 
 ### Upgrading
 
@@ -471,7 +472,6 @@ session from Claude Code's transcripts, so you can see what your runs cost.
 ```
 your-project/
 ├── AGENTS.md                  what this project is, and how to check a change
-├── CLAUDE.md                  one line, @AGENTS.md, so Claude Code loads it
 └── .aep/
     ├── protocol.md         🧭 the six rules and the loop: every agent starts here
     ├── skills/             🧭 how each kind of work is done
@@ -536,7 +536,7 @@ flowchart LR
 aep/
 ├── specs.md                   the specification
 ├── INSTALL.md                 how to install the plugin in each coding agent
-├── AGENTS.md                  the entrypoint, which CLAUDE.md imports
+├── AGENTS.md                  the entrypoint, which every agent reads
 ├── CONTRIBUTING.md            how to check a change and open a pull request
 ├── CHANGELOG.md               what each release changed
 ├── src/

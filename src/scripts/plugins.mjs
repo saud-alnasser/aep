@@ -65,6 +65,9 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 /** One event of a runtime whose hooks are shaped as Claude Code's are. */
 const group = (handlers, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: handlers });
 
+/** The tools with which Grok Build changes a file or starts an agent. */
+export const GROK_WRITING_TOOLS = ['search_replace', 'hashline_edit', 'write', 'apply_patch', 'Agent'];
+
 /**
  * The plugins.
  *
@@ -232,8 +235,8 @@ export const PACKAGES = {
     agent: (wrapped, description) => [
       `name: ${wrapped}`,
       `description: ${description}`,
-      // Grok Build reads Claude Code's names for its own tools here and in a matcher.
-      ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${CLAUDE_WRITING_TOOLS.join(', ')}`] : []),
+      // Its own names: Grok Build knows Claude Code's in a matcher and in a list of allowed tools, and not in this one.
+      ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${GROK_WRITING_TOOLS.join(', ')}`] : []),
     ],
     agentPath: (wrapped) => `agents/${wrapped}.md`,
     bridge: true,
@@ -264,7 +267,9 @@ export const PACKAGES = {
     update: () => ['grok plugin marketplace update', `grok plugin update ${NAME}`],
     check: 'grok plugin list',
     orients: false,
-    notes: ['Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository\'s `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.'],
+    notes: ['Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository\'s `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.',
+      'Where you let Grok Build approve everything, it would answer AEP\'s questions for you too, so AEP refuses there what it would ask, and says what to run.',
+      'The first command says "already configured" where Grok Build has this marketplace from Claude Code. Go on with the next one.'],
   },
 };
 

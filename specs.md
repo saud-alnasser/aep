@@ -1345,14 +1345,16 @@ differently.
 hooks read, runs them, and turns their answer into one that runtime obeys:
 
 - a session's start adds the same context, with each skill's command spelled as
-  that runtime spells it. Grok Build reads nothing a hook says there, so its
-  plugin has none, and `AGENTS.md` alone tells its session about AEP;
+  that runtime spells it. Grok Build's model hears nothing a hook says there, so
+  its plugin has none, and `AGENTS.md` alone tells its session about AEP;
 - a shell command and each file a write or a patch touches go through the same
   guard, and the strictest answer wins. Antigravity is told `force_ask` where
-  the guard asks. A Codex hook cannot ask, so there what the guard would ask it
+  the guard asks. A Codex hook cannot ask, and Grok Build set to approve
+  everything answers for the human, so there what the guard would ask it
   refuses, its reason saying that the human runs it or grants it. Grok Build
   shows a hook only the start of a call over 128 KB: a write is judged by the
-  path in it, and any other such call is asked;
+  paths in it, and any other such call is asked. A refusal stays under 256
+  characters, where Grok Build cuts it;
 - a turn's end runs the same gate, and not where the turn was stopped or failed,
   the session is closing, or background work still runs.
 
@@ -1383,21 +1385,22 @@ to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
 while there is no `.aep/product.md`, that the agent should draft one for the
 human to confirm (11.12). `merge: ask` reads as `human`.
 
-Claude Code loads `AGENTS.md` through an import: install and upgrade write a
-`CLAUDE.md` holding the one line `@AGENTS.md` where there is none (unless
-`--adapters` names other runtimes only), and replace one that holds only a
-pointer, such as the paragraph AEP wrote before 5.7. A `CLAUDE.md` with any
+Every target reads `AGENTS.md` itself, so AEP writes no `CLAUDE.md`. Claude Code
+(2.1.277 and later) reads it only where no `CLAUDE.md` or `CLAUDE.local.md`
+stands in the folder it starts in or above it, so one that is there has to
+import it. Install and upgrade turn one that holds only a pointer, such as the
+paragraph AEP wrote before 5.7, into the one line `@AGENTS.md`, and the list
+(19.2) then offers to delete it. A `CLAUDE.md` with any
 text of its own is the repository's. The run says in one line that it lacks the
 import, and adds it, every other byte kept, only under the human's grant:
 `--claude-md`, or `--adapters claude` where the file does not mention
 `AGENTS.md`. One that imports it already is left alone, with nothing printed.
 `.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A link is
 never written through: not a symlink, not the one line of text git checks one
-out as, not a linked `.claude` folder; where what it leads to imports already, no
-second file is written beside it. A file that cannot be added to safely is left,
+out as, not a linked `.claude` folder. Only where a file in such a folder hides
+`AGENTS.md` is a `CLAUDE.md` written beside it. A file that cannot be added to safely is left,
 and the run says why: UTF-16, unreadable, or ending inside a fence or a comment,
-where an import would not be read. The `@` form is Claude Code's: every other
-target reads `AGENTS.md` itself and gets no pointer.
+where an import would not be read.
 
 An upgrade also removes what the running release retired since the one
 installed, such as the five effort pages retired in 5.6, keeps a note the
@@ -1463,7 +1466,8 @@ write, and lists what still has an older shape, numbered, each with what to do.
 Without `--apply` it changes nothing, and it does not ask which release the repository came from, so
 it finds what an earlier upgrade left behind, and an item is gone once settled:
 
-- **the repository**: a `CLAUDE.md` without the import; an `AGENTS.md` with an
+- **the repository**: a `CLAUDE.md` without the import, or one that holds nothing
+  else while nothing but it hides `AGENTS.md`; an `AGENTS.md` with an
   older template's words, with the template's blanks, or that never names
   `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
@@ -1546,7 +1550,7 @@ upgrade notes.
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
-- `CLAUDE.md` is written where missing, replaced where only a pointer, kept to
+- `CLAUDE.md` is never created, is replaced where only a pointer, kept to
   the byte where it has text of its own and no grant, and unchanged by a second
   run or where it imports `AGENTS.md` already;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the

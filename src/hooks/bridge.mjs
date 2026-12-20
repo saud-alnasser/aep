@@ -12,10 +12,11 @@
 // The events are `session`, `tool` (a call about to run), and `stop` (a turn
 // about to end).
 //
-// Where a runtime cannot ask the human from a hook, what the guard would ask it
-// refuses, and says that the human runs it or grants it: an answer the runtime
-// does not know would let the call through. The guard's `allow` is not passed
-// on anywhere, because in some runtimes it would skip the human's own prompt.
+// Where a runtime cannot ask the human from a hook, or would answer for them,
+// what the guard would ask it refuses, and says that the human runs it or
+// grants it: an answer the runtime does not know would let the call through. The
+// guard's `allow` is not passed on anywhere, because in some runtimes it would
+// skip the human's own prompt.
 //
 // It imports nothing but Node and the hooks beside it, so it runs from the
 // plugin alone. A hook that cannot help stays out of the way: every failure is
@@ -35,9 +36,9 @@ const claudeStop = (reason) => ({ decision: 'block', reason });
 
 /**
  * One row per runtime: how it spells a skill's command, whether a hook can ask
- * the human, and its answers. `session` is null where a session cannot be told
- * anything as it starts, and `note`, a message for the human alone, where the
- * runtime has none.
+ * the human, when the runtime answers in the human's place, and its answers.
+ * `session` is null where a session cannot be told anything as it starts, and
+ * `note`, a message for the human alone, where the runtime has none.
  */
 export const RUNTIMES = {
   codex: {
@@ -67,7 +68,9 @@ export const RUNTIMES = {
     session: null,
     tool: (decision, reason) => ({ decision, reason }),
     stop: claudeStop,
-    note: null,
+    note: (text) => ({ systemMessage: text }),
+    // Told to approve everything, it answers a hook's question by itself.
+    answersItself: (event) => event.permissionMode === 'bypassPermissions' || event.permission_mode === 'bypassPermissions',
   },
 };
 
@@ -83,8 +86,8 @@ const PATHS = ['file_path', 'path', 'Path', 'TargetFile'];
 /** What the human is asked where a runtime shows a hook only the start of a long call. */
 const CUT = 'This call is too long to be shown in full to the check that runs before it, so what it does is not known.';
 
-/** The file a cut-off write names, when its path comes before the cut. */
-const cutPath = (text) => /"(?:file_path|path)":("(?:[^"\\]|\\.)*")/.exec(String(text))?.[1];
+/** The files a cut-off write names before the cut. Inside its text a quote is escaped, so a path there does not match. */
+const cutPaths = (text) => [...String(text).matchAll(/"(?:file_path|path)":("(?:[^"\\]|\\.)*")/g)].map((match) => JSON.parse(match[1]));
 
 /** The text a shell will read, from a string or from an argument list. */
 function commandText(value) {
@@ -93,9 +96,9 @@ function commandText(value) {
   return flag > 0 && value[flag + 1] !== undefined ? value.slice(flag + 1).join(' ') : value.join(' ');
 }
 
-/** The files a patch names: each one it adds, changes, deletes or moves. Codex takes such a line indented too. */
+/** The files a patch names: each one it adds, changes, deletes or moves. A runtime takes such a line after any white space. */
 function patchPaths(text) {
-  return [...String(text ?? '').matchAll(/^[ \t]*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)[ \t]*\r?$/gm)].map((match) => match[1]);
+  return [...String(text ?? '').matchAll(/^[^\S\n]*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)].map((match) => match[1]);
 }
 
 const folderOf = (event) => first(event.cwd, event.workspacePaths?.[0], process.cwd());
@@ -115,8 +118,8 @@ export function callsIn(event) {
   const given = first(event.tool_input, event.toolCall?.args);
   const bare = name.toLowerCase();
   if (event.toolInputTruncated) {
-    const named = WRITERS.has(bare) && bare !== 'apply_patch' ? cutPath(given) : null;
-    return named ? files([JSON.parse(named)]) : [{ cut: true }];
+    const named = WRITERS.has(bare) && bare !== 'apply_patch' ? cutPaths(given) : [];
+    return named.length ? files(named) : [{ cut: true }];
   }
   let input = given && typeof given === 'object' ? given : { command: given };
   // Grok Build names the tool a connected server has, and keeps its arguments one level down.
@@ -184,6 +187,9 @@ export function judge(runtime, event) {
   }
   if (!found) return null;
   const row = RUNTIMES[runtime];
+  if (row.answersItself?.(event)) {
+    return { decision: 'deny', reason: `${row.label} is approving everything by itself, so this is refused: the human runs it, or grants it in the effort's spec. ${spelled(runtime, found.reason)}` };
+  }
   if (row.asks) return { decision: 'ask', reason: spelled(runtime, found.reason) };
   return {
     decision: 'deny',

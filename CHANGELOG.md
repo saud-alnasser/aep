@@ -26,10 +26,16 @@ directory. None has been submitted to one.
 
 ### Changed
 
+- **AEP no longer writes a `CLAUDE.md`.** Claude Code 2.1.277 and later reads
+  `AGENTS.md` by itself. Where yours holds only the import, the upgrade list
+  offers to delete it, unless a `CLAUDE.local.md` or a `CLAUDE.md` in a folder
+  above would then hide `AGENTS.md`. One with words of its own stays, and still
+  gets the import when you say so.
 - The hooks live in `src/hooks/`, one copy for every runtime. A small bridge
   turns the other runtimes' events into what they read. A Codex hook cannot ask
-  you a question, so there AEP refuses what it would ask, and the agent tells
-  you what to run.
+  you a question, and Grok Build set to approve everything would answer it for
+  you, so there AEP refuses what it would ask, and the agent tells you what to
+  run.
 - The README, the specification and the contributor pages describe four
   plugins. The committed OpenCode folder is gone; `--adapters opencode` and
   `--adapters agents` still write into a repository.
@@ -39,8 +45,8 @@ directory. None has been submitted to one.
 - **`/aep:install` works from a plugin installed from GitHub.** Its skill looked
   for AEP two folders above the plugin, which a runtime does not keep. Every
   plugin now carries AEP itself.
-- The installer refuses an option it does not know. `--help` used to install AEP
-  into the folder you were in.
+- The installer refuses an option it does not know, or one left without its
+  value. `--help` used to install AEP into the folder you were in.
 
 ### Upgrading
 

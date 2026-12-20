@@ -580,14 +580,14 @@ function offerAutomation(repo, aep, from, name, dryRun) {
 }
 
 /**
- * Claude Code's entry file, which imports the canonical one.
+ * Claude Code's entry file, where a repository has one.
  *
- * Every other runtime AEP targets reads `AGENTS.md` itself. Claude Code does
- * too, but only in a repository with no `CLAUDE.md`, so one without the import
- * hides it.
+ * Every runtime AEP targets reads `AGENTS.md` itself, so AEP writes no
+ * `CLAUDE.md`. Claude Code reads it only where there is no `CLAUDE.md`, though,
+ * so one without the import hides it.
  *
- * AEP writes the file where there is none and replaces one that is only a
- * pointer. Any other text is the repository's: `--claude-md`, or asking for the
+ * AEP turns one that is only a pointer into the import, which `aep upgrade`
+ * then offers to delete. Any other text is the repository's: `--claude-md`, or asking for the
  * Claude adapter, is the human's grant to add the import to it, and without one
  * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
  * other home. A link is left alone, and so is a file reached through a linked
@@ -618,11 +618,12 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
   };
   const found = homes.filter((rel) => entryAt(repo, rel));
   const present = found.filter((rel) => !insideLink(repo, rel));
-  // Read through a link, never written through one: where the linked file has
-  // the import, a second file would load both.
+  // Read through a link, never written through one. Where the linked file has
+  // no import it hides `AGENTS.md`, and a file beside it is what loads it.
   const through = found.filter((rel) => insideLink(repo, rel));
   if (through.some((rel) => importEntry(String(read(rel) ?? ''), { from: path.posix.dirname(rel) }).state === 'imported')) return;
   if (present.length === 0) {
+    if (through.length === 0) return;
     if (requested.length > 0 && !requested.includes('claude')) return;
     if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
     return;
@@ -687,6 +688,12 @@ function main() {
   const stray = args.find((arg, at) => !SWITCHES.includes(arg) && !VALUES.includes(arg) && !VALUES.includes(args[at - 1]));
   if (stray !== undefined) {
     process.stderr.write(`${stray} is not an option. Known: ${[...VALUES, ...SWITCHES].join(', ')}\n`);
+    process.exit(2);
+  }
+
+  const bare = VALUES.find((flag) => args.includes(flag) && (value(flag) === undefined || value(flag).startsWith('--')));
+  if (bare !== undefined) {
+    process.stderr.write(`${bare} needs a value after it\n`);
     process.exit(2);
   }
 

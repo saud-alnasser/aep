@@ -34,9 +34,9 @@ node <aep>/scripts/install.mjs --into <repository>
 
 It writes AEP's files, seeds `AGENTS.md`, `settings.md`,
 `rules/version-control.md` and `contexts/repository.md` only where missing, writes `.aep/.gitignore` and the
-index, and points Claude Code's `CLAUDE.md` at `AGENTS.md` with an import. Where
-it says a `CLAUDE.md` of the repository's own lacks that import, ask the human,
-and on a yes run it again with `--update --claude-md`. Then:
+index. It writes no `CLAUDE.md`: Claude Code reads `AGENTS.md` by itself, unless
+a `CLAUDE.md` hides it. Where it says the repository's own `CLAUDE.md` does, ask
+the human, and on a yes run it again with `--update --claude-md`. Then:
 
 1. Correct `rules/version-control.md` against the repository's real history (its
    commit convention: Conventional Commits unless the history says otherwise),

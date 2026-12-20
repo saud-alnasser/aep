@@ -135,6 +135,8 @@ grok plugin update aep
 `grok plugin list` shows it is there. A skill's command is `/aep:<name>`, such as `/aep:effort`.
 
 - Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository's `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.
+- Where you let Grok Build approve everything, it would answer AEP's questions for you too, so AEP refuses there what it would ask, and says what to run.
+- The first command says "already configured" where Grok Build has this marketplace from Claude Code. Go on with the next one.
 
 ## Any other coding agent
 

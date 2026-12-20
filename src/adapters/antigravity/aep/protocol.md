@@ -125,7 +125,7 @@ the rest, and where AEP may be named.
 ## Ownership
 
 AEP's files, the tree's first line, are installed verbatim and replaced by
-upgrades, which touch nothing else but a missing or pointer-only `CLAUDE.md`. A local variation is a rule, not
+upgrades, which touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
 an edit to them.
 
 ## Memory

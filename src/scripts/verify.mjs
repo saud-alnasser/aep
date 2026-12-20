@@ -536,8 +536,9 @@ section('adapters', async () => {
   }
 
   for (const name of SPEC_AGENTS) {
-    const of = (id) => String(contract.readArtifact(path.join(SRC, 'adapters', id, 'agents', `${name}.md`)).fields.disallowedTools ?? '');
-    eq(of('grok'), of('claude'), `grok: its ${name} lacks the tools Claude Code's does`);
+    const denied = String(contract.readArtifact(path.join(SRC, 'adapters', 'grok', 'agents', `${name}.md`)).fields.disallowedTools ?? '');
+    // Its own names: it ignores Claude Code's `Edit` and `Write` here.
+    eq(denied, name === 'builder' ? '' : 'search_replace, hashline_edit, write, apply_patch, Agent', `grok: its ${name} ${name === 'builder' ? 'keeps every tool' : 'lacks each tool that edits a file or starts an agent'}`);
   }
 
   // The manifests, in the terms each runtime reads.
@@ -650,9 +651,14 @@ section('plugins', async () => {
     [grokCall('forge__merge_pull_request', { tool_name: 'forge__merge_pull_request', tool_input: { owner: 'me', repo: 'repo', pullNumber: 1 } }), 'a merge through a forge\'s tool'],
     [grokCall('write', ...long({ file_path: outsideProject, content: 'x'.repeat(900) })), 'a write outside the project too long to be shown whole'],
     [grokCall('run_terminal_command', ...long({ command: `echo ${'x'.repeat(900)}; git push --force` })), 'a command too long to be shown whole'],
+    [grokCall('write', ...long({ path: 'kept.txt', file_path: outsideProject, content: 'x'.repeat(900) })), 'a long write with a path outside the project behind one inside'],
+    ...['\f', '\v', '\u00a0', '\t '].map((space) => [grokCall('apply_patch', { patch: patch('kept.txt', outsideProject).replace(/^\*\*\* (?=Add|Update|Delete|Move)/gm, `${space}*** `) }), `a patch whose lines start with ${JSON.stringify(space)}`]),
   ]) {
     const { said } = fire('grok', 'PreToolUse', call);
     ok(said?.decision === 'ask' && said.reason.length > 0 && Object.keys(said).sort().join() === 'decision,reason', `grok: ${what} asks the human`, said);
+    // Set to approve everything, it would answer that question itself.
+    const alone = fire('grok', 'PreToolUse', { ...call, permissionMode: 'bypassPermissions', permission_mode: 'bypassPermissions' }).said;
+    ok(alone?.decision === 'deny' && /the human runs it, or grants it/.test(alone.reason.slice(0, 256)), `grok: ${what} is refused where it approves everything, saying who runs it before its cut`, alone);
   }
   // The guard reads a merge's own arguments, which Grok Build keeps one level down.
   const { callsIn } = await load(path.join(HOOKS, 'bridge.mjs'));
@@ -661,6 +667,7 @@ section('plugins', async () => {
     ['grok', grokCall('run_terminal_command', { command: 'git status' }), 'an ordinary command'],
     ['grok', grokCall('search_replace', { file_path: path.join(repo, 'kept.txt') }), 'an edit inside the project'],
     ['grok', grokCall('write', ...long({ file_path: path.join(repo, 'kept.txt'), content: 'x'.repeat(900) })), 'a long write inside the project'],
+    ['grok', { ...grokCall('run_terminal_command', { command: 'git status' }), permissionMode: 'bypassPermissions' }, 'an ordinary command where it approves everything'],
     ['grok', '{', 'an event it cannot read'],
     ['codex', codexCall('Bash', { command: 'git status' }), 'an ordinary command'],
     ['codex', codexCall('apply_patch', { command: patch('kept.txt') }), 'a patch inside the project'],
@@ -715,7 +722,9 @@ section('plugins', async () => {
   const held = grokEnds({}).said;
   ok(held?.decision === 'block' && /the gate broke/.test(held.reason), 'grok: and so does its turn', held);
   for (const [more, what] of [[{ reason: 'prompt_input_exit' }, 'a session that closes'], [{ backgroundTasks: [{ id: 'b', type: 'shell', status: 'running' }] }, 'a turn waiting on background work']]) eq(grokEnds(more).out, '', `grok: ${what} ends`);
-  eq([1, 2, 3].map(() => Boolean(grokEnds({ stopHookActive: true }).out)), [true, true, false], 'grok: a turn sent back three times ends');
+  const sentBack = [1, 2, 3].map(() => grokEnds({ stopHookActive: true }).said);
+  eq(sentBack.map((said) => said?.decision ?? null), ['block', 'block', null], 'grok: a turn sent back three times ends');
+  ok(Object.keys(sentBack[2] ?? {}).join() === 'systemMessage' && sentBack[2].systemMessage.length > 0, 'grok: and the human is told that its gate still fails', sentBack[2]);
   eq([RUNTIMES.grok.session, hooksOf('grok').SessionStart, /does not read what a hook says as a session starts/.test(read(path.join(roots.grok, 'README.md')))], [null, undefined, true], 'grok: no hook runs as a session starts, which it would not read, and its README says so');
 
   // plugins.mjs itself, in a copy of the repository: it catches what drifted, and converges.
@@ -993,6 +1002,10 @@ section('launch', () => {
 section('install', () => {
   // An option it does not know stops it before it writes: `--help` once installed AEP into the folder it ran in.
   const bystander = makeRepo('install-nothing');
+  for (const flags of [['--into'], ['--into', bystander, '--adapters'], ['--into', bystander, '--adapters', '--dry-run'], ['--from', '--into', bystander]]) {
+    const said = node(path.join(SRC, 'scripts', 'install.mjs'), flags, { cwd: bystander });
+    ok(said.code === 2 && /needs a value after it/.test(said.stderr) && !fs.existsSync(path.join(bystander, '.aep')), `install.mjs ${flags.filter((flag) => flag !== bystander).join(' ')} without its value is refused and writes nothing`, said);
+  }
   for (const flags of [['--help'], ['--into', bystander, '--updat']]) {
     const said = node(path.join(SCRIPTS, 'install.mjs'), flags, { cwd: bystander });
     ok(said.code === 2 && /is not an option\. Known: --into/.test(said.stderr) && !fs.existsSync(path.join(bystander, '.aep')), `install.mjs ${flags.at(-1)} is refused and writes nothing`, said);
@@ -1084,9 +1097,10 @@ section('install', () => {
   ok(unknown.code !== 0, 'a retired 4.x command is refused', unknown.stdout);
 });
 
-// Claude Code loads what CLAUDE.md imports, so AEP points it at AGENTS.md with
-// an import. The installer writes that line where nothing of the repository's
-// can be lost, and anywhere else only under the human's grant.
+// Claude Code reads AGENTS.md by itself, so AEP writes no CLAUDE.md. One that is
+// there hides AGENTS.md unless it imports it: the installer writes that line
+// where nothing of the repository's can be lost, and anywhere else only under
+// the human's grant.
 section('entrypoint', async () => {
   const { TARGETS, importEntry } = await load(path.join(SCRIPTS, 'adapters.mjs'));
   const LINE = '@AGENTS.md\n';
@@ -1127,17 +1141,15 @@ section('entrypoint', async () => {
   const clear = () => { for (const rel of ['CLAUDE.md', '.claude/CLAUDE.md']) fs.rmSync(path.join(repo, rel), { force: true }); };
   const run = (...flags) => node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, ...flags]);
   const about = (result) => result.stdout.split('\n').filter((line) => /CLAUDE\.md/.test(line) && !/may repeat what AEP/.test(line));
-  const dry = run('--dry-run');
-  ok(dry.code === 0 && bytes('CLAUDE.md') === null && about(dry).length === 1, 'a dry run names CLAUDE.md and writes none', dry.stdout);
   const fresh = run();
-  ok(fresh.code === 0 && bytes('CLAUDE.md') === LINE, 'a fresh install writes the import and nothing else', fresh.stderr || bytes('CLAUDE.md'));
+  ok(fresh.code === 0 && fs.existsSync(path.join(repo, 'AGENTS.md')) && bytes('CLAUDE.md') === null && about(fresh).length === 0, 'a fresh install writes AGENTS.md and no CLAUDE.md', fresh.stderr || fresh.stdout);
+  for (const flags of [[], ['--claude-md'], ['--adapters', 'claude'], ['--adapters', 'opencode,agents']]) {
+    const without = run('--update', ...flags);
+    ok(without.code === 0 && bytes('CLAUDE.md') === null && bytes('.claude/CLAUDE.md') === null && about(without).length === 0, `an upgrade brings none back (${flags.join(' ') || 'no flags'})`, about(without));
+  }
+  write(repo, 'CLAUDE.md', LINE);
   const still = run('--update');
-  ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves that file byte for byte, with nothing said', about(still));
-  clear();
-  run('--update', '--adapters', 'opencode,agents');
-  eq(bytes('CLAUDE.md'), null, 'an install for other runtimes alone writes none');
-  run('--update');
-  eq(bytes('CLAUDE.md'), LINE, 'an upgrade writes it where there is none');
+  ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves one that imports it byte for byte, with nothing said', about(still));
   write(repo, 'CLAUDE.md', OLD);
   const replaced = run('--update');
   ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
@@ -1250,7 +1262,7 @@ section('entrypoint', async () => {
   // The import is Claude Code's syntax: a runtime added with an entry file of
   // its own has to decide what it gets, and this is where that shows.
   eq(Object.entries(TARGETS).filter(([, target]) => target.entry !== contract.CANONICAL_ENTRYPOINT).map(([name]) => name), ['claude'], 'only Claude Code reads an entry file other than AGENTS.md');
-  eq(read(path.join(REPO, 'CLAUDE.md')), LINE, 'this repository\'s own CLAUDE.md is the import');
+  ok(!fs.existsSync(path.join(REPO, 'CLAUDE.md')), 'this repository has AGENTS.md alone');
   const template = read(path.join(SRC, 'templates', 'agents.template.md'));
   ok(/`@AGENTS\.md`/.test(template) && !/that file is one line pointing at/.test(template), 'the template gives Claude Code the import');
 });
@@ -2868,6 +2880,9 @@ section('disk', async () => {
       }
     }
     ok(/long paths/i.test(say('subst X: C:\\src').reason ?? '') && /New-ItemProperty/.test(say('subst X: C:\\src').reason ?? ''), 'the refusal says to turn on long paths, and how');
+    const { REASONS } = await load(path.join(HOOKS, 'guard.mjs'));
+    // A longer one loses its end, which says what to do, in a runtime that cuts it.
+    for (const kind of ['drive', 'worktree', 'isolation', 'enter']) ok(REASONS[kind].length <= 256, `the refusal "${kind}" fits where a runtime cuts it`, REASONS[kind].length);
     ok(say('subst X: C:\\src', 'Bash', { visionOf: () => null, allowedAt: () => ['write-outside', 'force-push'] }).decision === 'deny', 'no grant lifts it');
     eq(decide('Agent', { prompt: 'build it', isolation: 'worktree' }, ctx).decision, 'deny', 'the Agent tool\'s worktree isolation is refused in an AEP repository');
     ok(/aep\.mjs builder/.test(decide('Agent', { prompt: 'x', isolation: 'worktree' }, ctx).reason ?? ''), 'naming aep builder for a builder that truly needs one');
@@ -5511,7 +5526,7 @@ section('leftovers', async () => {
     ok(/Not looked at:\n {2}- open pull request and issue bodies: gh is not installed/.test(unread.text), 'what could not be read is named', unread.text);
 
     // Settling one item takes it, and only it, off the list.
-    write(repo, 'CLAUDE.md', '@AGENTS.md\n');
+    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n\n@AGENTS.md\n');
     const fewer = left.survey(aepDir, options);
     eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
     const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
@@ -5549,6 +5564,28 @@ section('leftovers', async () => {
     eq(changed(seen), undefined, 'a profile.md that is not AEP\'s is left alone');
     write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
     ok(left.survey(aepDir).unseen.some((line) => /CLAUDE\.md: it mixes two kinds of line endings/.test(line)), 'a file that cannot be written back byte for byte is named as not looked at');
+
+    // A CLAUDE.md that only imports AGENTS.md can go, while nothing else hides AGENTS.md.
+    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /holds only the import/.test(item.what)).map((item) => item.what.split(' ')[0]);
+    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    eq(spare(), [], 'a repository with no CLAUDE.md is offered nothing about one');
+    for (const [rel, text] of [['CLAUDE.md', '@AGENTS.md\n'], ['CLAUDE.md', '\uFEFF@./AGENTS.md\r\n'], ['.claude/CLAUDE.md', '@../AGENTS.md\n']]) {
+      write(repo, rel, text);
+      eq(spare(), [rel], `a ${rel} that is only the import is offered to go`);
+      fs.rmSync(path.join(repo, ...rel.split('/')));
+    }
+    write(repo, 'CLAUDE.md', '@AGENTS.md\n\nUse the tabs.\n');
+    eq(spare(), [], 'one with a word of its own is not');
+    write(repo, 'CLAUDE.md', '@AGENTS.md\n');
+    const above = path.dirname(repo);
+    for (const [folder, rel] of [[repo, 'CLAUDE.local.md'], [repo, '.claude/CLAUDE.md'], [above, 'CLAUDE.md'], [above, '.claude/CLAUDE.md'], [above, 'CLAUDE.local.md']]) {
+      write(folder, rel, 'Mine.\n');
+      eq(spare(), [], `nor one whose import ${folder === repo ? '' : 'a folder above with '}${rel} makes needed`);
+      // A worktree's main checkout is the same repository: its file goes with this one.
+      if (folder === above && rel !== 'CLAUDE.local.md') eq(spare({ at: above }), ['CLAUDE.md'], `while the main checkout's own ${rel} does not count`);
+      fs.rmSync(path.join(folder, ...rel.split('/')));
+    }
+    eq(spare(), ['CLAUDE.md'], 'and it is offered again once that is gone');
 
     // Links: told apart from a file, and one file behind two names is one change.
     write(repo, 'CLAUDE.md', 'AGENTS.md');

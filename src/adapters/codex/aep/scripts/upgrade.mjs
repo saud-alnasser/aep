@@ -140,6 +140,37 @@ function imports(repo) {
   return !entries.length || entries.some((rel) => linkTarget(repo, rel) !== null || /(?:^|\s)@\S*AGENTS\.md\b/m.test(outsideFences(read(path.join(repo, ...rel.split('/'))))));
 }
 
+/**
+ * The entry file that does nothing but import `AGENTS.md`, or null. Claude
+ * Code reads `AGENTS.md` by itself once no such file is in the folder it starts
+ * in or above it, so the import is kept while anything else there would hide
+ * `AGENTS.md`: the other entry file, a person's `CLAUDE.local.md`, or a
+ * `CLAUDE.md` above the repository. The main checkout of a worktree is the same
+ * repository, and `~/.claude/CLAUDE.md` hides nothing.
+ */
+function needlessEntry(repo, at) {
+  if (!fs.existsSync(path.join(repo, CANONICAL_ENTRYPOINT)) || linkTarget(repo, CANONICAL_ENTRYPOINT) !== null) return null;
+  const names = ['CLAUDE.md', '.claude/CLAUDE.md'];
+  const stands = (folder, rel) => fs.existsSync(path.join(folder, ...rel.split('/')));
+  const here = names.filter((rel) => stands(repo, rel));
+  if (here.length !== 1 || linkTarget(repo, here[0]) !== null) return null;
+  const [entry] = here;
+  const only = entry === 'CLAUDE.md' ? /^\uFEFF?\s*@(?:\.\/)?AGENTS\.md\s*$/ : /^\uFEFF?\s*@\.\.\/AGENTS\.md\s*$/;
+  if (!only.test(read(path.join(repo, ...entry.split('/'))) ?? '')) return null;
+  const same = (a, b) => path.relative(a, b) === '';
+  const homes = [os.homedir()];
+  try {
+    homes.push(os.userInfo().homedir); // the account's own, also where HOME names another folder
+  } catch { /* an account with no entry, as in some containers */ }
+  for (let folder = repo; ; folder = path.dirname(folder)) {
+    if (stands(folder, 'CLAUDE.local.md')) return null;
+    if (!same(folder, repo) && !same(folder, at)) {
+      if (names.some((rel) => stands(folder, rel) && !(rel !== 'CLAUDE.md' && homes.some((home) => same(folder, home))))) return null;
+    }
+    if (path.dirname(folder) === folder) return entry;
+  }
+}
+
 /** A page's own text of a file, without comments, blank lines and the values a repository fills in. */
 function bones(text) {
   return text.replace(/\r\n/g, '\n').split('\n').map((line) => line.replace(/(^|\s)#.*$/, '').trimEnd()).filter(Boolean);
@@ -413,6 +444,8 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
     const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
     add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
   }
+  const needless = needlessEntry(repo, at);
+  if (needless) add('repository', `${needless} holds only the import of AGENTS.md, which Claude Code 2.1.277 and later reads by itself`, `git rm ${needless}, once everyone here runs that version or newer`);
   const { out: texts, skipped, yours } = rewrites(repo);
   unseen.push(...skipped);
   look.push(...yours);
