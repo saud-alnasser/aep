@@ -6,6 +6,7 @@ bypass: never
 allow: []
 reviewed: 3c40ddb2d7e2a0b14d8a1942e2722b8760902285
 rounds: 2
+review: 2 rounds, 6 Important and 10 Nit, all fixed but one Nit declined; the round 2 fixes are covered by tests, not a third read
 ---
 
 # Outcome
@@ -46,7 +47,7 @@ and the comparison are `notes/plan.md`.
 - [x] The session hook shows the human's preferences without the roster's frontmatter, which it already summarises, so they are no longer cut off: suite section hooks passes: the preferences show, the roster block does not
 - [x] `/aep:ci`, `/aep:labels` and `/aep:repo` start only when the human types them, and no longer cost every session their descriptions: suite section adapters passes: `disable-model-invocation: true` on those three and no other
 - [x] `specs.md`, `CHANGELOG.md` with upgrade notes, stamps, manifest, adapters, the reinstall and the index agree: suite sections version, stamps, manifest, adapters and payload pass; reinstalled with no warnings
-- [ ] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures.
+- [x] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures: 2422 passed, 0 failed, 987.1s at d16627b, on Windows; `aep check`: 69 artifacts, 0 failures
 
 # Out of scope
 
