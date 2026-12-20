@@ -1,5 +1,6 @@
 ---
 status: accepted
+title: AEP 5.7 release
 effort: high
 build: 3
 merge: human
@@ -29,6 +30,8 @@ AEP 5.7.0, the changes the human joined in one pull request:
 5. Everything AEP itself shows a person (reports, the board, `aep` output, its
    pull request and issue text) uses one style: the same colours with a word,
    bars, time and headings. A project's own documents are not touched.
+6. A thread's name says which effort or vision it is and what it is about, in one
+   form, `#87 · AEP 5.7 release`, so a list of threads reads at a glance.
 
 # Context
 
@@ -65,6 +68,10 @@ documentation, read that day: an open session waits for its reset by itself
 reset"), and `claude -p` waits with `CLAUDE_CODE_RETRY_WATCHDOG=1`
 (https://code.claude.com/docs/en/errors, "Tune retry behavior").
 
+Part 6 came from the human the same day: thread names should be "simple and
+represent" what is worked on "on a general way", and "contain vision or effort
+number and be [systematic]".
+
 # Constraints
 
 - The file AEP writes is `@AGENTS.md` and a newline, nothing else.
@@ -84,7 +91,7 @@ reset"), and `claude -p` waits with `CLAUDE_CODE_RETRY_WATCHDOG=1`
 - A heartbeat never wakes a thread the human stopped, never one its own vision or
   effort did not launch, and never moves one to another provider.
 - No percentage is shown that nobody measured. A colour never stands without its word.
-- The report's page loads nothing from the network and names no path of the machine.
+- The report's page loads nothing from the network.
 - The agent gives the words, never HTML or CSS: one script draws both forms.
 
 # Checks
@@ -111,6 +118,7 @@ reset"), and `claude -p` waits with `CLAUDE_CODE_RETRY_WATCHDOG=1`
 - [ ] A fresh agent given only `/aep:vision <slug>: heartbeat` produces the report untold
 - [ ] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date
 - [ ] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark
+- [ ] An effort's or vision's name is made by code from its number and its `title:`, or its slug; `aep open`, `aep status`, the session hook and the reports give the same one, the runtime pages say how to set it on a thread, and `aep check` rejects a title that is too long or repeats the number
 - [ ] A problem in the human's own settings never puts their home path on the shared board
 - [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
 - [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
@@ -126,6 +134,7 @@ lines in it: both wait until every project in use runs 5.7.
 
 - `build: 2`: the human extended this effort on 2026-12-20, after build 1's first review, with the settings files ("same pr, same effort, extended").
 - `build: 3`: the human extended this effort again on 2026-12-20 with the catch-up, the heartbeat, resets and the one style ("i want to include in 5.7", "activated resume … begin your refined plan until the effort is done").
+- A thread's name is made by `aep`, not worded by each agent: one `title:` in the spec or vision, with the number in front, so the thread, the reports and the board cannot drift apart. It changes only when the title does, never with a step or a state.
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
 - The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.

@@ -66,6 +66,13 @@ function same(a, b) {
   return norm(a) === norm(b);
 }
 
+/** A heartbeat that missed its time, as a part of its line: the timer may have stopped with the session that held it. */
+function overdue(beat) {
+  const last = beat?.last;
+  if (!last?.overdue) return [];
+  return [`its heartbeat is overdue (every ${beat.every}, last ${new Date(last.at).toLocaleString()}): the thread that runs it arms the timer again`];
+}
+
 /** One line per open effort and active vision, from whatever `boardFor` returns. */
 function boardLines(board, top) {
   const lines = [];
@@ -80,6 +87,8 @@ function boardLines(board, top) {
     if (!name) continue;
     const parts = [`vision ${name}`];
     if (vision.title) parts.push(vision.title);
+    if (vision.name && vision.slug) parts.push(`its thread is named "${vision.name}"`);
+    parts.push(...overdue(vision.beat));
     if (vision.efforts !== undefined) {
       const e = vision.efforts;
       parts.push(typeof e === 'object' && e !== null && 'total' in e ? `${e.done ?? e.closed ?? 0}/${e.total} efforts done` : `efforts: ${Array.isArray(e) ? e.join(', ') : e}`);
@@ -102,6 +111,8 @@ function boardLines(board, top) {
       parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it runs at ${effort.cap} until the human raises the cap` : ''}`);
     }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
+    if (effort.name && effort.effort) parts.push(`its thread is named "${effort.name}"`);
+    parts.push(...overdue(effort.beat));
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
   }

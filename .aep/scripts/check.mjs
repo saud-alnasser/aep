@@ -166,7 +166,7 @@ export function checkModelNames(root, { home } = {}) {
   const hits = [];
   const shared = ['visions', 'efforts', 'rules', 'contexts'];
   const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md'), path.join(root, SETTINGS_FILE)]
-    .filter((file) => file.endsWith('.md') && fs.existsSync(file));
+    .filter((file) => file.endsWith('.md') && !isLocalFile(file) && fs.existsSync(file));
   for (const file of files) {
     fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
       const match = pattern.exec(line);
@@ -573,7 +573,7 @@ export function checkInstructions(root) {
   if (path.basename(root) !== '.aep') return hits;
   const entrypoints = ENTRYPOINTS.filter((rel) => fs.existsSync(path.join(repository, ...rel.split('/'))));
   const own = ['rules', 'contexts'].flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : []))
-    .filter((file) => file.endsWith('.md')).map((file) => [toPosix(root, file), file]);
+    .filter((file) => file.endsWith('.md') && !isLocalFile(file)).map((file) => [toPosix(root, file), file]);
   for (const rel of entrypoints) {
     const file = path.join(repository, ...rel.split('/'));
     own.push([rel, file]);

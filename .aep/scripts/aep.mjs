@@ -46,7 +46,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { isMain, aepFoldLast, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STATES, amountBar, clock, nameOf, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -1625,7 +1626,7 @@ function reenter(where, settings, effort, branch) {
   const out = (surface, opened, extra = {}, warnings = []) => {
     const spec = readSpec(path.join(aepIn(surface, where), 'efforts', effort));
     return {
-      effort, branch, base, surface, opened, status: spec.status ?? null,
+      effort, name: nameOf({ effort, title: spec.fields.title }), branch, base, surface, opened, status: spec.status ?? null,
       adopted: !inside(surface, worktreesDir(where)), ...extra, warnings, tracker: [],
       summary: `${effort} is open; ${opened} its surface at ${surface}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
     };
@@ -1724,9 +1725,7 @@ function open(root, args) {
   const project = projectAgents(aepIn(where.main, where));
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
   const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
-    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. ${cap.from === 'local'
-      ? 'The lower cap is the human\'s own, so ask in the next report alone: the spec is committed, and their file is nobody else\'s to read about'
-      : 'Ask the human to raise the cap, under # Needs you and in the next report'}`
+    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. So ${capAskPlace(cap)}`
     : null;
 
   // What it builds on decides where it starts. An effort waits for what it
@@ -1870,7 +1869,7 @@ function open(root, args) {
     ? `on ${branch}, the branch the runtime supplied`
     : onto ? `from ${base}, the branch of ${onto.effort}` : stackOn ? `from ${base}, the current branch (stack: true)` : `from ${base}`;
   return {
-    effort, number, branch, base: adopted && branch !== effort ? branch : base, surface, opened: 'created', adopted,
+    effort, name: nameOf({ effort, title: draftFields.title }), number, branch, base: adopted && branch !== effort ? branch : base, surface, opened: 'created', adopted,
     vision: args.flags.vision ?? draftFields.vision ?? null,
     merge: draftFields.merge === 'auto' ? 'auto' : 'human',
     builds_on: needs.map(({ effort: name, state }) => ({ effort: name, state })),
@@ -2988,20 +2987,27 @@ function bodyOf(text) {
   return String(text ?? '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
-/** Active visions, from the main checkout's `visions/`. */
-function visionsOf(aepDir) {
+/** A vision's subject: its `title:`, else its first heading. */
+const visionTitle = ({ fields, body }) => (typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : /^#\s+(.+)$/m.exec(body)?.[1]?.trim() ?? null);
+
+/** Active visions, from the main checkout's `visions/`; `heartbeat` is what the settings files say of it. */
+function visionsOf(aepDir, { heartbeat } = {}) {
   const dir = path.join(aepDir, 'visions');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().map((name) => {
     const artifact = readArtifact(path.join(dir, name));
+    const slug = name.replace(/\.md$/, '');
+    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat });
     return {
-      slug: name.replace(/\.md$/, ''),
+      slug,
       status: artifact.fields.status ?? null,
-      title: /^#\s+(.+)$/m.exec(artifact.body)?.[1]?.trim() ?? null,
+      title: visionTitle(artifact),
+      name: nameOf({ vision: slug, title: visionTitle(artifact) }),
       file: path.join(dir, name),
       cap: capOf(artifact.fields),
       product: artifact.fields.product ?? 'human',
-      heartbeat: artifact.fields.heartbeat ?? DEFAULT_HEARTBEAT,
+      heartbeat: beat.every,
+      beat: { ...beat, last: lastBeat(aepDir, `vision.${slug}`, beat) },
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -3050,8 +3056,10 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
   };
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
-  const visions = visionsOf(aepIn(where.main, where));
-  const project = projectAgents(aepIn(where.main, where), { shared });
+  const aepDir = aepIn(where.main, where);
+  const { heartbeat } = settingsOf(aepDir, { shared }).fields;
+  const visions = visionsOf(aepDir, { heartbeat });
+  const project = projectAgents(aepDir, { shared });
   const home = effortCap({ project });
   const capFor = (slug) => {
     const vision = visions.find((item) => item.slug === slug);
@@ -3089,10 +3097,14 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
       ? Number(git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
       : 0;
     const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
+    const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, on: false });
+    const { measures } = measuresOf(fields);
     efforts.push({
       effort,
+      name: nameOf({ effort, title: fields.title }),
       branch,
       status: fields.status ?? 'unknown',
+      merges: Boolean(grantsFor(where, fields).merge),
       vision: fields.vision ?? null,
       effort_level: level,
       cap: cap.level,
@@ -3110,6 +3122,8 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
       stage_label: stageLabel(stage),
       stage_index: stage.index,
       ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
+      ...(measures.length ? { measures } : {}),
+      ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
       waiting,
@@ -3359,6 +3373,16 @@ function sizeText(item) {
   return ` (${[sizeAmount(item), ...reach].join('; ')})`;
 }
 
+/** A heartbeat in words, with a missed one said: `, heartbeat every 30m, last at 13:00`. */
+function beatWords(beat) {
+  if (!beat?.minutes) return ', no heartbeat';
+  const last = beat.last ? `, last at ${clock(beat.last.at)}${beat.last.overdue ? ': overdue, arm its timer again' : ''}` : '';
+  return `, heartbeat every ${beat.every}${beat.wake === 'off' ? ', waking off' : ''}${last}`;
+}
+
+/** An open effort's state, as far as its files tell: whether it waits on the human or runs. */
+const stateOf = (effort) => ((effort.waiting ?? []).length ? 'waiting' : 'running');
+
 function renderBoard(boards) {
   const out = [];
   const waiting = [];
@@ -3370,18 +3394,19 @@ function renderBoard(boards) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      const beat = vision.heartbeat === 'off' ? ', no heartbeat' : `, heartbeat every ${vision.heartbeat ?? DEFAULT_HEARTBEAT}`;
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${beat})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
     }
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
-      const checks = effort.checks.total ? `${effort.checks.ticked}/${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
+      const checks = effort.checks.total ? `${amountBar(effort.checks.ticked, effort.checks.total)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
       const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`;
-      out.push(`  ${effort.effort.padEnd(30)} ${String(effort.status).padEnd(11)} ${checks}${level}${effort.vision ? `, vision ${effort.vision}` : ''}`);
-      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index })}${effort.measure ? `; ${effort.measure}` : ''}`);
+      const state = stateOf(effort);
+      out.push(`  ${effort.effort.padEnd(30)} ${STATES[state].dot} ${state === 'waiting' ? 'waits on you' : 'open'}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
+      if (effort.name) out.push(`  ${''.padEnd(30)} named ${effort.name}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);
@@ -3500,7 +3525,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
+const BOOLEAN_FLAGS = ['beat', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3717,7 +3742,7 @@ function route(root, args) {
       : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
   }
   if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
-  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
+  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
   const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
   const hint = pick.model?.when?.length ? `; for: ${pick.model.when.join('; ')}` : pick.model?.good_for ? `; for: ${pick.model.good_for}` : '';
   const fell = pick.fell_back ? `; fell back from ${pick.fell_back.from} (${pick.fell_back.why}) to ${pick.fell_back.via}` : '';
@@ -3998,9 +4023,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
   }
   if (command === 'usage') return usage(rest);
   if (command === 'word') return word(rest);
-  if (command === 'board') return boardCommand(rest, cwdRoot);
+  if (command === 'board' || command === 'catchup') return pageCommand(`${command}.mjs`, rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   removals.clear();
   try {
@@ -4041,10 +4066,10 @@ function withRemovals(output) {
 }
 
 /**
- * `board` is `board.mjs`'s, imported only when asked for, like `usage`. Its
- * `run(root, args)` returns `{ code, output }`.
+ * `board` is `board.mjs`'s and `catchup` is `catchup.mjs`'s, each imported only
+ * when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
  */
-async function boardCommand(argv, cwdRoot) {
+async function pageCommand(file, argv, cwdRoot) {
   let args;
   try {
     args = parseArgs(argv);
@@ -4054,7 +4079,7 @@ async function boardCommand(argv, cwdRoot) {
   }
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
-  const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'board.mjs')).href);
+  const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href);
   return build(root, args);
 }
 
@@ -4067,6 +4092,9 @@ const USAGE = [
   '  status [--json] [--repos <dir>] [--clear]             the board: visions, open efforts and the disk;',
   '                                                        sweeps what finished efforts left first; --clear',
   '                                                        also removes build output only likely theirs',
+  '  catchup [<vision|effort>|all] [--input <file|->]      where things are, as one short report: what changed',
+  '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
+  '                                                        page and Markdown. --beat: a heartbeat\'s',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
@@ -4114,7 +4142,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'check', 'bodies', 'settings'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'check', 'bodies', 'settings'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

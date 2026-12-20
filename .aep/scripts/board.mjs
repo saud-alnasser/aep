@@ -141,7 +141,7 @@ function mapRows(text) {
  * Each map row's state: merged, flight (an open effort holds it), blocked (a
  * dependency has not merged) or ready (not started, nothing in its way).
  */
-function mapOf(vision, open, mergedAll) {
+export function mapOf(vision, open, mergedAll) {
   const text = fs.existsSync(vision.file) ? fs.readFileSync(vision.file, 'utf8') : '';
   const rows = mapRows(text);
   const ownMerged = vision.merged ?? [];

@@ -20,7 +20,7 @@ export const PAYLOAD_DIRS = ['skills', 'agents', 'templates'];
  * `usage.mjs` ships because `aep usage` delegates to it, and `disk.mjs`
  * because `aep.mjs` keeps a worktree's disk with it, as `gate.mjs` does for the
  * repository's own check; `board-render.mjs` is
- * `board.mjs`'s render code.
+ * `board.mjs`'s render code, and `style.mjs` how all of them show a state.
  */
 export const PAYLOAD_SCRIPTS = [
   'contract.mjs',
@@ -35,6 +35,8 @@ export const PAYLOAD_SCRIPTS = [
   'usage.mjs',
   'board.mjs',
   'board-render.mjs',
+  'catchup.mjs',
+  'style.mjs',
 ];
 
 /**

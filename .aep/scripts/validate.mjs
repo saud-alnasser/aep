@@ -42,7 +42,9 @@ import {
   roleMinimum,
   tierRank,
   PRODUCT_MODES,
-  heartbeatMinutes,
+  badHeartbeat,
+  HEARTBEAT_SAYS,
+  measuresOf,
   parseStage,
   STAGES,
   isNonEmptyString,
@@ -58,6 +60,7 @@ import {
   walk,
   wikiLinks,
 } from './contract.mjs';
+import { badTitle } from './style.mjs';
 import { render as renderIndex } from './index.mjs';
 
 /** Resolves a `[[link]]` against the tree: a `.md` file, or a directory. */
@@ -226,9 +229,12 @@ function checkArtifact(root, file, out) {
   if (isVision && capOf(fields) !== undefined && !EFFORT_CAPS.includes(capOf(fields))) {
     out.fail(rel, `cap is "${capOf(fields)}", a level, one of: ${EFFORT_CAPS.join(', ')} (cap: { level: high })`);
   }
-  if (isVision && fields.heartbeat !== undefined && heartbeatMinutes(fields.heartbeat) === null) {
-    out.fail(rel, `heartbeat is "${fields.heartbeat}": a number of minutes or hours, at least 10m (30m, 1h), or off`);
+  if ((isVision || isSpec || rel === SETTINGS_FILE) && badHeartbeat(fields, rel)) {
+    const said = typeof fields.heartbeat === 'string' ? fields.heartbeat : JSON.stringify(fields.heartbeat);
+    out.fail(rel, `heartbeat is "${said}": ${HEARTBEAT_SAYS}`);
   }
+  if ((isVision || isSpec) && badTitle(fields.title)) out.fail(rel, badTitle(fields.title));
+  if (isSpec) for (const problem of measuresOf(fields).problems) out.fail(rel, problem);
   if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
     out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);
   }
