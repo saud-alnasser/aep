@@ -80,4 +80,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/87-claude-md-import/spec]] (accepted)
 - 11 implemented, under efforts/
