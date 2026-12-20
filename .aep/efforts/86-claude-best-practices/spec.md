@@ -46,7 +46,7 @@ and the comparison are `notes/plan.md`.
 - [x] The session hook shows the human's preferences without the roster's frontmatter, which it already summarises, so they are no longer cut off: suite section hooks passes: the preferences show, the roster block does not
 - [x] `/aep:ci`, `/aep:labels` and `/aep:repo` start only when the human types them, and no longer cost every session their descriptions: suite section adapters passes: `disable-model-invocation: true` on those three and no other
 - [x] `specs.md`, `CHANGELOG.md` with upgrade notes, stamps, manifest, adapters, the reinstall and the index agree: suite sections version, stamps, manifest, adapters and payload pass; reinstalled with no warnings
-- [x] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures: `node src/scripts/verify.mjs`: 2399 passed, 2 failed, 1052.0s; `aep check`: 69 artifacts, 0 failures, 0 warnings
+- [ ] `node src/scripts/verify.mjs` passes and `node .aep/scripts/aep.mjs check` reports no failures.
 
 # Out of scope
 
@@ -69,4 +69,3 @@ and the comparison are `notes/plan.md`.
 # Needs you
 
 - After the merge, update the plugin as `AGENTS.md` says. This repository's gate starts to hold with the first effort opened after that.
-- Worth a look, and only yours to change: broad allow rules in `~/.claude/settings.json` skip every later check, in auto mode too. `/aep:manage` audits them on request.
