@@ -2163,7 +2163,7 @@ function close(root, args, { keep = false } = {}) {
     if (behind) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
-    const gated = gateRun(where, { effort, surface });
+    const gated = gateRun(where, { effort, surface, exact: true });
     if (gated.state === 'failed') throw gateStop(effort, gated);
     if (gated.state === 'passed') gatePassed = gated;
   }
@@ -2182,6 +2182,10 @@ function close(root, args, { keep = false } = {}) {
   }
   writeIndex(aepIn(surface, where));
   const commit = commitRecords(surface, where, stopReason ? `docs(${effort}): stopped` : `docs(${effort}): close`);
+
+  // What was committed since the pass is this command's own stamp, index and
+  // friction lines, so the pass stands for the closed branch too.
+  if (gatePassed) rememberGate(where, effort, gateKeys(where, effort, gatePassed.command, { tree: where.repo, ref: branch }), gatePassed);
 
   const outcome = { effort, branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
   if (stopReason) outcome.reason = stopReason;
@@ -2235,7 +2239,7 @@ const GATE_LIMIT = 540;
 
 /**
  * The repository's `gate:`, the command a finished change has to pass. Read
- * from the base, not the branch, so the change being judged cannot loosen it;
+ * from the base, not the branch, so the change being judged cannot choose it;
  * `proposed` is the branch's own where it differs, which takes effect once merged.
  */
 function gateOf(where, surface = null) {
@@ -2253,41 +2257,39 @@ function gateRecord(where, effort) {
   return path.join(aepIn(where.main, where), 'scratch', effort, 'gate.json');
 }
 
-/** What the gate judges, as a hash: the work without this effort's own records, so ticking a check costs no second run. */
-function gateKey(where, effort, command, at) {
-  return treeKey(at.tree, command, { ref: at.ref, except: [`${where.aepRel}/efforts/${effort}`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`] });
-}
-
 /**
- * True where the gate has already passed on this tree: a worktree as it
- * stands, or a branch's tip. The key leaves this effort's records out, and a
- * gate may read them (`aep check` does), so in a worktree a pass stands only
- * while they fail nothing that it did not fail when the gate passed.
+ * What the gate judges, as a hash, in two forms. `whole` is every file, and is
+ * what `close` and `land` go by: a gate may read anything. `work` leaves out
+ * this effort's own records, so `aep gate` and the Stop hook do not run it
+ * again for each check ticked and each decision written.
  */
-function gateRemembered(where, effort, command, { tree, ref, surface = null, key = gateKey(where, effort, command, { tree, ref }) }) {
-  const pass = key === null ? null : readPass(gateRecord(where, effort));
-  if (pass?.key !== key) return false;
-  const known = new Set(pass.failing ?? []);
-  return !surface || failingRecords(where, surface).every((failure) => known.has(failure));
+function gateKeys(where, effort, command, at) {
+  const key = (except) => treeKey(at.tree, command, { ref: at.ref, except });
+  return { whole: key([]), work: key([`${where.aepRel}/efforts/${effort}`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`]) };
 }
 
-/** What `aep check` fails in a worktree now. */
-function failingRecords(where, surface) {
-  return runChecks(aepIn(surface, where)).failures;
+/** True where the gate has already passed on these files: all of them where `exact`, else all but the effort's records. */
+function gateRemembered(where, effort, keys, exact) {
+  const form = exact ? 'whole' : 'work';
+  return keys[form] !== null && readPass(gateRecord(where, effort))?.[form] === keys[form];
+}
+
+function rememberGate(where, effort, keys, about) {
+  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString() });
 }
 
 /**
  * Runs the gate in an effort's worktree, or answers from the record where it
- * has passed on the same tree. A gate only the branch sets runs where the
+ * has passed on the same files. A gate only the branch sets runs where the
  * caller asks for it with `proposals`; it never refuses a close.
  */
-function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false }) {
+function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false, exact = false }) {
   const { command, proposed } = gateOf(where, surface);
   const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
   if (!about.command) return { state: 'none', ...about };
   const inForce = Boolean(command);
-  const key = gateKey(where, effort, about.command, { tree: surface });
-  if (gateRemembered(where, effort, about.command, { tree: surface, surface, key })) return { state: 'passed', remembered: true, in_force: inForce, ...about };
+  const keys = gateKeys(where, effort, about.command, { tree: surface });
+  if (gateRemembered(where, effort, keys, exact)) return { state: 'passed', remembered: true, in_force: inForce, ...about };
   const log = path.join(aepIn(surface, where), 'scratch', effort, 'gate.log');
   const before = new Set(dirtyPaths(surface));
   const result = runGate(about.command, surface, { limit, log });
@@ -2295,13 +2297,16 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   if (!result.ok) return { state: 'failed', ...ran, timed_out: result.timedOut, limit, status: result.status, tail: result.tail };
   const wrote = dirtyPaths(surface).filter((file) => !before.has(file));
   if (wrote.length) return { state: 'failed', ...ran, wrote, tail: result.tail };
-  if (key && gateKey(where, effort, about.command, { tree: surface }) === key) writePass(gateRecord(where, effort), { key, failing: failingRecords(where, surface), command: about.command, at: new Date().toISOString(), seconds: result.seconds });
+  const after = gateKeys(where, effort, about.command, { tree: surface });
+  if (after[exact ? 'whole' : 'work'] !== keys[exact ? 'whole' : 'work']) return { state: 'failed', ...ran, moved: true, tail: result.tail };
+  if (after.whole === keys.whole) rememberGate(where, effort, keys, about);
   return { state: 'passed', ...ran };
 }
 
 /** Why a failed gate stops, in one line; the output's tail travels beside it. */
 function gateReason(gated) {
   if (gated.wrote) return `the gate \`${gated.command}\` passed but left files git sees: ${gated.wrote.join(', ')}. Commit them, or have git ignore them`;
+  if (gated.moved) return `the gate \`${gated.command}\` passed, but files changed while it ran, so it did not judge what is here now. Run it again`;
   if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate`;
   return `the gate \`${gated.command}\` failed (exit ${gated.status}). Fix what it names; the whole output is in ${gated.log}`;
 }
@@ -2749,15 +2754,18 @@ function land(root, args) {
   // a review fix. The gate answers for the head that lands, and costs nothing
   // where it has passed on this tree.
   const asked = gateOf(where).command;
-  if (asked && holder) {
+  if (asked) {
+    const remembered = gateRemembered(where, effort, gateKeys(where, effort, asked, { tree: where.repo, ref: branch }), true);
     // The worktree is what gets judged and the branch's tip is what lands: an
-    // uncommitted fix would pass here and leave the broken commit to land.
-    const dirty = dirtyPaths(holder.path);
-    if (dirty.length) throw new Stop(`${effort} has uncommitted changes, so the gate cannot answer for what lands: ${dirty.join(', ')}. Commit or remove them, then land again`, { dirty });
-  }
-  if (asked && !gateRemembered(where, effort, asked, { tree: where.repo, ref: branch, surface: holder?.path })) {
-    const gated = gateRun(where, { effort, surface: surfaceOf() });
-    if (gated.state === 'failed') throw gateStop(effort, gated);
+    // uncommitted change, setup's in a worktree made here included, could pass
+    // and leave a broken commit to land.
+    const surface = remembered ? holder?.path : surfaceOf();
+    const dirty = surface ? surfaceDirt(where, effort, surface) : [];
+    if (dirty.length) throw new Stop(`${effort} has uncommitted changes in ${surface}, so the gate cannot answer for what lands: ${dirty.join(', ')}. Commit or remove them, then land again`, { dirty });
+    if (!remembered) {
+      const gated = gateRun(where, { effort, surface, exact: true });
+      if (gated.state === 'failed') throw gateStop(effort, gated);
+    }
   }
 
   // With no tracker nothing leaves the clone: pushing is the human's too.

@@ -436,7 +436,7 @@ export function renderAdapter(distributionRoot, target, shape) {
 const LOSES_WORK = [
   'git reset --hard', 'git reset --hard *', 'git clean *', 'git stash drop', 'git stash drop *', 'git stash clear',
   'git checkout .', 'git checkout -- *', 'git checkout * -- *', 'git checkout -f *', 'git checkout --force *', 'git restore *',
-  'git -C * reset --hard', 'git -C * reset --hard *', 'git -C * clean *', 'git -C * restore *',
+  'git -C * reset --hard', 'git -C * reset --hard *',
 ];
 
 const GIT_RULES = ['Bash', 'PowerShell'].flatMap((tool) => LOSES_WORK.map((command) => `${tool}(${command})`));

@@ -911,14 +911,15 @@ for nine minutes at most: past the limit its whole process tree is stopped and
 the gate has failed. A pass is recorded in the main checkout's
 `.aep/scratch/<effort>/gate.json` under a key made from the command and the
 content of every file it could read (tracked, changed and untracked, not
-ignored), leaving out this effort's own records, the index and the friction log,
-so the same files are never checked twice and a commit that only records the
-work does not ask for another run. Because a gate may read those records, a
-pass stands only while `aep check` fails nothing it did not fail at the pass. A failure is never remembered. `close` runs
-it once the branch is up to date with its base, and not on a `--stop`; `land`
-runs it on the files that land, so under a gate it refuses a worktree with
-uncommitted changes. Both refuse while it fails, with the end of the
-output. `--when-ticked` is the Stop hook's form (18): it does nothing until
+ignored), so the same files are never checked twice. A failure is never
+remembered, and neither is a run during which files changed. `close` runs it
+once the branch is up to date with its base, and not on a `--stop`; `land` runs
+it on the files that land, so under a gate it refuses a worktree with
+uncommitted changes, one it made itself included. Both go by a pass on every
+file, save the status, index and friction lines `close` itself then commits,
+and refuse while the gate fails, with the end of the output. `aep gate` and the
+Stop hook also accept a pass that differs only in this effort's own records,
+the index and the friction log, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
 **close.** Refuses while a check is unticked, while the branch lacks commits

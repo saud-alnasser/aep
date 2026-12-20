@@ -48,8 +48,8 @@ never paper over it in the page. Then commit, and set `verified:` to the value
 
 Run each costly step once, where it tells most: targeted tests between fixes,
 the full suite once on the final head, one rebless or export just before
-landing. `aep gate` remembers the tree it passed on, so closing and landing cost
-no second run. Tick from what that run showed; never paste output blocks into the
+landing. A pass of the gate is remembered for the same files: write the spec's last
+words first, and closing and landing cost no second run. Tick from what that run showed; never paste output blocks into the
 spec. A check only the human can run (a live server, a device, a licence) goes
 to `# Needs you` as a step for them, not a blocker for you.
 

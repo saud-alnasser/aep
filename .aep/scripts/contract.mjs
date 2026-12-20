@@ -292,10 +292,12 @@ export function isRetiredFile(root, relative) {
 /** True where the module at `url` is the script node was started on, through a symlink or junction too. */
 export function isMain(url) {
   if (!process.argv[1]) return false;
+  const self = fileURLToPath(url);
   try {
-    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(fileURLToPath(url));
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(self);
   } catch {
-    return false;
+    // Some virtual drives cannot answer, and node -e has no script to find.
+    return path.resolve(process.argv[1]) === self;
   }
 }
 

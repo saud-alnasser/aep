@@ -58,9 +58,9 @@ and the comparison are `notes/plan.md`.
 
 - The setting is `gate:`, not `check:`, since `aep check` already means the tree's own validation.
 - The gate is read from the base branch: a change that fails could otherwise pass by editing its own gate.
-- A pass is keyed by file content, not commit, so a commit that only ticks checks or records a review does not run the gate again.
-- A remembered pass also needs `aep check` to fail nothing new, since the key leaves this effort's records out and a gate may read them (review, round 1).
-- `land` under a gate refuses uncommitted changes: the worktree is judged and the branch's tip lands (review, round 1).
+- A pass is keyed by file content, not commit, so the same files never run the gate twice.
+- `close` and `land` go by a pass on every file; `aep gate` and the Stop hook also accept one that differs only in this effort's records, so a tick costs no run (review, rounds 1 and 2).
+- `land` under a gate refuses uncommitted changes, in a worktree it made itself too: the worktree is judged and the branch's tip lands (review, rounds 1 and 2).
 - A retired page beside a skill that still ships is removed only where its content is one AEP shipped; `review/findings` and `review/smells`, retired in 5.0, had the same fault (review, round 1).
 - No install or upgrade adds the git deny rules; `--guardrails` does, when the human asks (review, round 1).
 - Declined from round 1: a gate that leaves an untracked file fails once and passes the next time. The file is then part of the tree it judges, and close and land both refuse it uncommitted.

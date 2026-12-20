@@ -1563,7 +1563,18 @@ function main() {
   if (output) process.stdout.write(JSON.stringify(output));
 }
 
-if (process.argv[1] && fs.realpathSync.native(fileURLToPath(import.meta.url)) === fs.realpathSync.native(process.argv[1])) {
+/** True where this file is the script node was started on, through a symlink or junction too. */
+function isMain() {
+  if (!process.argv[1]) return false;
+  const self = fileURLToPath(import.meta.url);
+  try {
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(self);
+  } catch {
+    return path.resolve(process.argv[1]) === self;
+  }
+}
+
+if (isMain()) {
   try {
     main();
   } catch {

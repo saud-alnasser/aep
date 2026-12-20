@@ -38,8 +38,8 @@ goes where a mistake would cost something.
   first led to a fix for an Important finding or the change touches what
   `rules/review.md` calls risky. It ran after any fix before. A reviewer reports
   at most five Nits, and a test weakened to pass is an Important finding.
-- **The reviewer and the scout cannot edit files or start agents** in the
-  plugin with the edit tools, which are now denied, not just discouraged.
+- **The reviewer and the scout are denied the tools** that edit files or start
+  agents, in the plugin. Before, they were only told not to.
 - **`/aep:ci`, `/aep:labels` and `/aep:repo` start only when you type them**,
   and no longer cost every session their descriptions.
 - **Tests come first.** A check that can be a test is written before the code,

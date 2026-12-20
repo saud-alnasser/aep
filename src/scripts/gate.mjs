@@ -76,11 +76,11 @@ export function treeKey(tree, command, { ref = null, except = [] } = {}) {
   }
 }
 
-/** The last pass recorded in `file`: `{ key, command, at, seconds }`, or null. */
+/** The last pass recorded in `file`: `{ whole, work, command, at }`, or null. */
 export function readPass(file) {
   try {
     const pass = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return typeof pass?.key === 'string' ? pass : null;
+    return typeof pass?.whole === 'string' ? pass : null;
   } catch {
     return null;
   }

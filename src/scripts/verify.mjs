@@ -4265,7 +4265,7 @@ section('gate', () => {
   ok(wrote.state === 'passed', 'the tree passes as committed', wrote);
   before = runs();
   r = aep(repo, 'close', 'held');
-  ok(r.code === 0 && r.out.closed === 'clean' && r.out.gate?.remembered === true && runs() === before, 'close takes the remembered pass and closes', r.out);
+  ok(r.code === 0 && r.out.closed === 'clean' && r.out.gate?.remembered === true && runs() === before, 'close takes the remembered pass on the same files and closes', r.out);
 
   // land judges the head that lands, also where close ran before the last commit.
   draft(repo, 'landed', ['works']);
@@ -4302,9 +4302,49 @@ section('gate', () => {
   ok(r.out.state === 'passed' && r.out.remembered === true, 'and is remembered once a check is ticked', r.out);
   const sound = read(keptSpec);
   fs.writeFileSync(keptSpec, sound.replace(/^status: .*$/m, '$&\neffort: banana'), 'utf8');
-  r = aep(kept, 'gate');
-  ok(r.code === 1 && r.out.state === 'failed' && /banana/.test(r.out.tail), 'a record that aep check now fails runs it again, and it fails', r.out);
+  r = aep(repo, 'close', 'records');
+  ok(r.code === 1 && r.out.gate?.state === 'failed' && /banana/.test(r.out.gate.tail), 'close goes by every file: a record the gate reads and now fails refuses it', r.out);
   fs.writeFileSync(keptSpec, sound, 'utf8');
+  r = aep(repo, 'close', 'records');
+  ok(r.code === 0 && r.out.gate?.remembered === false, 'and runs it once more for records it has not judged', r.out);
+  const stamped = fs.statSync(path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json')).mtimeMs;
+  r = aep(repo, 'land', 'records');
+  ok(r.code === 0 && r.out.state === 'ready' && fs.statSync(path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json')).mtimeMs === stamped, 'landing then takes that pass for the closed branch', r.out);
+
+  // land may make the worktree itself, and setup may change files there that the branch does not hold.
+  write(repo, 'source.txt', '1\n');
+  write(repo, 'generated.txt', '1\n');
+  write(repo, 'generate.cjs', 'const fs = require("fs"); fs.copyFileSync("source.txt", "generated.txt");\n');
+  write(repo, 'same.cjs', 'const fs = require("fs"); process.exit(fs.readFileSync("source.txt", "utf8") === fs.readFileSync("generated.txt", "utf8") ? 0 : 1);\n');
+  setGate(repo, 'node same.cjs');
+  fs.writeFileSync(path.join(repo, RULE), read(path.join(repo, RULE)).replace(/^setup: .*$/m, 'setup: "node generate.cjs"'), 'utf8');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'chore: a setup that generates');
+  draft(repo, 'made', ['works']);
+  r = aep(repo, 'open', 'made');
+  const made = r.out;
+  tick(path.join(made.surface, '.aep', 'efforts', made.effort, 'spec.md'));
+  r = aep(repo, 'close', 'made');
+  ok(r.code === 0 && !fs.existsSync(made.surface), 'the effort closes and its worktree goes', r.out);
+  const elsewhere = path.join(tempDir('gate-late'), 'tree');
+  git(repo, 'worktree', 'add', '-q', elsewhere, made.branch);
+  write(elsewhere, 'source.txt', '2\n');
+  git(elsewhere, 'commit', '-q', '-am', 'feat: a late source, its output forgotten');
+  git(repo, 'worktree', 'remove', '--force', elsewhere);
+  r = aep(repo, 'land', 'made');
+  ok(r.code === 1 && r.out.dirty?.includes('generated.txt'), 'land refuses what setup changed in the worktree it made, since the branch does not hold it', r.out);
+
+  // A commit made while the gate runs was not judged.
+  fs.writeFileSync(path.join(repo, RULE), read(path.join(repo, RULE)).replace(/^setup: .*$/m, 'setup: ""'), 'utf8');
+  write(repo, 'moves.cjs', 'const { execFileSync } = require("child_process"); require("fs").appendFileSync("source.txt", "x"); execFileSync("git", ["commit", "-q", "-am", "moved"]);\n');
+  setGate(repo, 'node moves.cjs');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'chore: a gate that commits');
+  draft(repo, 'moved', ['works']);
+  r = aep(repo, 'open', 'moved');
+  tick(path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md'));
+  r = aep(repo, 'close', 'moved');
+  ok(r.code === 1 && r.out.gate?.moved === true && /changed while it ran/.test(r.out.stop), 'a pass on files that changed while it ran does not count', r.out);
 
   setGate(repo, 'node gate.cjs');
   // The limit stops what the command started, not its shell alone.
