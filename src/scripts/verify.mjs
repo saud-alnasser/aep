@@ -870,6 +870,106 @@ section('install', () => {
   ok(unknown.code !== 0, 'a retired 4.x command is refused', unknown.stdout);
 });
 
+// Claude Code loads what CLAUDE.md imports, so AEP points it at AGENTS.md with
+// an import. The installer writes that line where nothing of the repository's
+// can be lost, and anywhere else only under the human's grant.
+section('entrypoint', async () => {
+  const { TARGETS, importEntry } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const LINE = '@AGENTS.md\n';
+  const OLD = '## Start here\n\nRead **`AGENTS.md`** in this directory. It is this repository\'s entrypoint,\nand it is not specific to any one runtime.\n';
+  const OWN = '# House rules\n\nUse the tabs.  \n\n\n';
+  const named = (text) => JSON.stringify(text).slice(0, 44);
+
+  // What one file's text calls for. Imported already: nothing.
+  for (const text of [LINE, '@AGENTS.md', '@AGENTS.md\r\n', '@./AGENTS.md\n', `# Ours\n\nSee @AGENTS.md first.\n\n${OWN}`]) {
+    for (const grant of ['none', 'adapter', 'full']) eq(importEntry(text, { grant }), { state: 'imported' }, `${named(text)} already imports it (grant: ${grant})`);
+  }
+  // Only a pointer, or nothing: replaced, since nothing of the repository's is in it.
+  for (const text of [OLD, OLD.replace(/\n/g, '\r\n'), `\uFEFF${OLD}`, 'Read `AGENTS.md`.', 'Read AGENTS.md first.\n', 'See [AGENTS.md](AGENTS.md).\n', '# CLAUDE.md\n\nRead `AGENTS.md`.\n', '', '\n\n']) {
+    eq(importEntry(text), { state: 'replaced', text: LINE }, `the pointer ${named(text)} becomes the import`);
+  }
+  // Its own text: kept without a grant, only added to with one, and once.
+  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', '```\nnever closed\n', '<!-- never closed\n']) {
+    eq(importEntry(text), { state: 'ungranted' }, `${named(text)} is the repository's, and waits for a grant`);
+    const added = importEntry(text, { grant: 'full' });
+    const blank = text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
+    eq(added, { state: 'added', text: `${text}${blank}${LINE}` }, `${named(text)} gains the import after a blank line, the rest kept`);
+    eq(importEntry(added.text, { grant: 'full' }), { state: 'imported' }, `${named(text)} gains it once`);
+  }
+  eq(importEntry('# Ours\r\n\r\nUse the tabs.\r\n', { grant: 'full' }).text, '# Ours\r\n\r\nUse the tabs.\r\n\r\n@AGENTS.md\r\n', 'the added line keeps the file\'s line endings');
+  eq(importEntry(OWN, { grant: 'adapter' }).state, 'added', 'asking for the Claude adapter adds it to a file that does not mention AGENTS.md');
+  eq(importEntry(`${OWN}Read \`AGENTS.md\`.\n`, { grant: 'adapter' }), { state: 'ungranted' }, 'and leaves one that does');
+  // From `.claude/` the path climbs out; one that does not is another file.
+  eq(importEntry(OLD, { from: '.claude' }), { state: 'replaced', text: '@../AGENTS.md\n' }, 'from .claude/ the import resolves to the root');
+  eq(importEntry('@../AGENTS.md\n', { from: '.claude' }), { state: 'imported' }, 'and is known there');
+  eq(importEntry(LINE, { from: '.claude' }), { state: 'ungranted' }, 'where @AGENTS.md names another file');
+
+  // The installer, end to end.
+  const repo = makeRepo('entrypoint');
+  const bytes = (rel) => (fs.existsSync(path.join(repo, rel)) ? read(path.join(repo, rel)) : null);
+  const clear = () => { for (const rel of ['CLAUDE.md', '.claude/CLAUDE.md']) fs.rmSync(path.join(repo, rel), { force: true }); };
+  const run = (...flags) => node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, ...flags]);
+  const about = (result) => result.stdout.split('\n').filter((line) => /CLAUDE\.md/.test(line) && !/repeats what AEP/.test(line));
+  const dry = run('--dry-run');
+  ok(dry.code === 0 && bytes('CLAUDE.md') === null && about(dry).length === 1, 'a dry run names CLAUDE.md and writes none', dry.stdout);
+  const fresh = run();
+  ok(fresh.code === 0 && bytes('CLAUDE.md') === LINE, 'a fresh install writes the import and nothing else', fresh.stderr || bytes('CLAUDE.md'));
+  const still = run('--update');
+  ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves that file byte for byte, with nothing said', about(still));
+  clear();
+  run('--update', '--adapters', 'opencode,agents');
+  eq(bytes('CLAUDE.md'), null, 'an install for other runtimes alone writes none');
+  run('--update');
+  eq(bytes('CLAUDE.md'), LINE, 'an upgrade writes it where there is none');
+  write(repo, 'CLAUDE.md', OLD);
+  const replaced = run('--update');
+  ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
+  write(repo, 'CLAUDE.md', OWN);
+  const kept = run('--update');
+  ok(bytes('CLAUDE.md') === OWN && about(kept).length === 1 && /--claude-md/.test(about(kept)[0]), 'an upgrade leaves the repository\'s own text, and one line names the grant', about(kept));
+  const tried = run('--update', '--claude-md', '--dry-run');
+  ok(bytes('CLAUDE.md') === OWN && about(tried).length === 1, 'a dry run under the grant writes nothing', about(tried));
+  run('--update', '--claude-md');
+  eq(bytes('CLAUDE.md'), `${OWN}${LINE}`, '--claude-md adds the import');
+  const twice = run('--update', '--claude-md');
+  ok(bytes('CLAUDE.md') === `${OWN}${LINE}` && about(twice).length === 0, 'and a second run has nothing to do', about(twice));
+  write(repo, 'CLAUDE.md', OWN);
+  run('--update', '--adapters', 'claude');
+  eq(bytes('CLAUDE.md'), `${OWN}${LINE}`, 'so does --adapters claude');
+
+  // `.claude/CLAUDE.md` is the same file in its other home.
+  clear();
+  write(repo, '.claude/CLAUDE.md', OLD);
+  run('--update');
+  ok(bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n' && bytes('CLAUDE.md') === null, 'a pointer in .claude/CLAUDE.md is replaced there, and no second file appears', bytes('.claude/CLAUDE.md'));
+  write(repo, 'CLAUDE.md', OWN);
+  const both = run('--update');
+  ok(bytes('CLAUDE.md') === OWN && about(both).length === 0, 'an import in either file is enough', about(both));
+
+  // A link is never written through: it can lead to AGENTS.md, or out of here.
+  clear();
+  write(repo, 'CLAUDE.md', 'AGENTS.md');
+  ok(about(run('--update', '--claude-md')).length === 0 && bytes('CLAUDE.md') === 'AGENTS.md', 'a symlink git checked out as text is left alone');
+  clear();
+  let linked = true;
+  try {
+    fs.symlinkSync('missing.md', path.join(repo, 'CLAUDE.md'), 'file');
+  } catch {
+    linked = false; // Windows without the right to make links
+  }
+  if (linked) {
+    run('--update', '--claude-md');
+    ok(!fs.existsSync(path.join(repo, 'missing.md')), 'a link is not written through');
+  }
+
+  // The import is Claude Code's syntax: a runtime added with an entry file of
+  // its own has to decide what it gets, and this is where that shows.
+  eq(Object.entries(TARGETS).filter(([, target]) => target.entry !== contract.CANONICAL_ENTRYPOINT).map(([name]) => name), ['claude'], 'only Claude Code reads an entry file other than AGENTS.md');
+  eq(read(path.join(REPO, 'CLAUDE.md')), LINE, 'this repository\'s own CLAUDE.md is the import');
+  const template = read(path.join(SRC, 'templates', 'agents.template.md'));
+  ok(/`@AGENTS\.md`/.test(template) && !/that file is one line pointing at/.test(template), 'the template gives Claude Code the import');
+});
+
 section('open', () => {
   const repo = installedRepo('open', { 'warm.js': "require('fs').writeFileSync('warmed.txt', String(Date.now()));\n" });
   const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
