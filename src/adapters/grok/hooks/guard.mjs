@@ -41,13 +41,13 @@ function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
 }
 
-// A refusal stays under 256 characters: some runtimes cut a longer one, and its end says what to do instead.
+// One that names another way stays under 256 characters, where some runtimes cut it.
 export const REASONS = {
   allow: 'The human granted this merge in its effort\'s spec or vision file, and the guard verified the grant at the pull request\'s head.',
   granted: 'The human granted this in the effort\'s allow:, in its committed spec or its vision file.',
   merge: 'This merges a pull request, and merging is the human\'s call unless its effort grants merge: auto, in its spec or its vision file.',
   bypass: 'This merges past the repository\'s rules, which needs bypass: allowed beside merge: auto, in the effort\'s spec or its vision file.',
-  shape: 'The guard cannot verify this merge as written: it is chained with other commands, armed to merge later, merges a stack, points the forge elsewhere, or names its pull request unclearly. Run the merge as a command of its own (after a cd <dir> && and piped to head or tail is fine), or use aep land.',
+  shape: 'The guard cannot verify this merge: it is chained, armed for later, a stack, for another forge, or names its pull request unclearly. Run it as a command of its own (after a cd <dir> && and piped to head or tail is fine), or use aep land.',
   publish: 'This publishes a package, which cannot be taken back.',
   release: 'This creates a release, which the human owns.',
   force: 'This force-pushes, which can overwrite work on the remote.',
@@ -60,7 +60,7 @@ export const REASONS = {
   worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
   isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
-  unattended:'This effort runs unattended under a vision, so nobody is here to approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
+  unattended: 'This effort runs unattended, so nobody can approve it: record it under # Needs you, report it to the vision, and carry on. A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
 
 // --- context ------------------------------------------------------------------

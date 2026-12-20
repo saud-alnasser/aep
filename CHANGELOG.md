@@ -28,8 +28,8 @@ directory. None has been submitted to one.
 
 - **AEP no longer writes a `CLAUDE.md`.** Claude Code 2.1.277 and later reads
   `AGENTS.md` by itself. Where yours holds only the import, the upgrade list
-  offers to delete it, unless a `CLAUDE.local.md` or a `CLAUDE.md` in a folder
-  above would then hide `AGENTS.md`. One with words of its own stays, and still
+  offers to delete it, unless a `CLAUDE.local.md`, or a `CLAUDE.md` in a folder
+  above or inside, would then hide `AGENTS.md`. One with words of its own stays, and still
   gets the import when you say so.
 - The hooks live in `src/hooks/`, one copy for every runtime. A small bridge
   turns the other runtimes' events into what they read. A Codex hook cannot ask

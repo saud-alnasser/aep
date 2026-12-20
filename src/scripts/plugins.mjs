@@ -66,7 +66,7 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 const group = (handlers, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: handlers });
 
 /** The tools with which Grok Build changes a file or starts an agent. */
-export const GROK_WRITING_TOOLS = ['search_replace', 'hashline_edit', 'write', 'apply_patch', 'Agent'];
+export const GROK_WRITING_TOOLS = ['search_replace', 'hashline_edit', 'edit', 'write', 'apply_patch', 'Agent'];
 
 /**
  * The plugins.
@@ -248,7 +248,7 @@ export const PACKAGES = {
           description: `AEP: ${GUARD_SAYS}`,
           hooks: {
             // Names alone are an exact list, each with the tools it is another name for; anything else is a pattern.
-            PreToolUse: [group([run('tool')], 'Bash|monitor|Edit|Write|apply_patch|Agent'), group([run('tool')], `${MERGES}$`)],
+            PreToolUse: [group([run('tool')], 'Bash|monitor|Edit|edit|Write|apply_patch|Agent'), group([run('tool')], `${MERGES}$`)],
             Stop: [group([run('stop')])],
           },
         }),
@@ -268,7 +268,7 @@ export const PACKAGES = {
     check: 'grok plugin list',
     orients: false,
     notes: ['Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository\'s `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.',
-      'Where you let Grok Build approve everything, it would answer AEP\'s questions for you too, so AEP refuses there what it would ask, and says what to run.',
+      'Where you let Grok Build approve everything, it would answer AEP\'s questions for you too. So AEP refuses there what it would ask, in plan mode and in an agent it started as well, and says what to run.',
       'The first command says "already configured" where Grok Build has this marketplace from Claude Code. Go on with the next one.'],
   },
 };

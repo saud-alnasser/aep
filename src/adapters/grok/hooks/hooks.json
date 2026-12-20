@@ -3,7 +3,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|monitor|Edit|Write|apply_patch|Agent",
+        "matcher": "Bash|monitor|Edit|edit|Write|apply_patch|Agent",
         "hooks": [
           {
             "type": "command",

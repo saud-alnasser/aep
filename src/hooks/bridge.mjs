@@ -69,8 +69,10 @@ export const RUNTIMES = {
     tool: (decision, reason) => ({ decision, reason }),
     stop: claudeStop,
     note: (text) => ({ systemMessage: text }),
-    // Told to approve everything, it answers a hook's question by itself.
-    answersItself: (event) => event.permissionMode === 'bypassPermissions' || event.permission_mode === 'bypassPermissions',
+    // Told to approve everything, it answers a hook's question by itself. The
+    // event names only its plan mode where both are on, and an agent it started
+    // may name the mode from before it was told, so only the others count.
+    answersItself: (event) => !['default', 'auto'].includes(event.permission_mode ?? event.permissionMode) || Boolean(event.subagentType),
   },
 };
 
@@ -81,13 +83,20 @@ const first = (...values) => values.find((value) => value !== undefined && value
 /** What runtimes call a shell and a tool that writes files, lower case. */
 const SHELLS = new Set(['bash', 'powershell', 'shell', 'shell_command', 'local_shell', 'exec_command', 'run_command', 'run_terminal_command', 'run_terminal_cmd', 'monitor', 'manage_task']);
 const WRITERS = new Set(['apply_patch', 'edit', 'write', 'write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'search_replace', 'hashline_edit']);
-const PATHS = ['file_path', 'path', 'Path', 'TargetFile'];
+const PATHS = ['file_path', 'filePath', 'path', 'Path', 'TargetFile'];
 
 /** What the human is asked where a runtime shows a hook only the start of a long call. */
 const CUT = 'This call is too long to be shown in full to the check that runs before it, so what it does is not known.';
 
-/** The files a cut-off write names before the cut. Inside its text a quote is escaped, so a path there does not match. */
-const cutPaths = (text) => [...String(text).matchAll(/"(?:file_path|path)":("(?:[^"\\]|\\.)*")/g)].map((match) => JSON.parse(match[1]));
+/**
+ * The files a cut-off write names before the cut, or none where the argument
+ * that decides, `file_path`, is not among them. Inside its text a quote is
+ * escaped, so a path there does not match.
+ */
+function cutPaths(text) {
+  const named = [...String(text).matchAll(/"(file_path|filePath|path)":("(?:[^"\\]|\\.)*")/g)];
+  return named.some(([, key]) => key !== 'path') ? named.map((match) => JSON.parse(match[2])) : [];
+}
 
 /** The text a shell will read, from a string or from an argument list. */
 function commandText(value) {
@@ -188,7 +197,7 @@ export function judge(runtime, event) {
   if (!found) return null;
   const row = RUNTIMES[runtime];
   if (row.answersItself?.(event)) {
-    return { decision: 'deny', reason: `${row.label} is approving everything by itself, so this is refused: the human runs it, or grants it in the effort's spec. ${spelled(runtime, found.reason)}` };
+    return { decision: 'deny', reason: `${row.label} may answer this for the human, so it is refused: the human runs it, or grants it in the effort's spec. ${spelled(runtime, found.reason)}` };
   }
   if (row.asks) return { decision: 'ask', reason: spelled(runtime, found.reason) };
   return {

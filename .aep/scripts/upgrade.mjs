@@ -144,9 +144,10 @@ function imports(repo) {
  * The entry file that does nothing but import `AGENTS.md`, or null. Claude
  * Code reads `AGENTS.md` by itself once no such file is in the folder it starts
  * in or above it, so the import is kept while anything else there would hide
- * `AGENTS.md`: the other entry file, a person's `CLAUDE.local.md`, or a
- * `CLAUDE.md` above the repository. The main checkout of a worktree is the same
- * repository, and `~/.claude/CLAUDE.md` hides nothing.
+ * `AGENTS.md`: the other entry file, a person's `CLAUDE.local.md`, a `CLAUDE.md`
+ * above the repository, or one in a folder of it, for a session started there.
+ * In a worktree's main checkout the same file goes too, and any other counts.
+ * `~/.claude/CLAUDE.md` hides nothing.
  */
 function needlessEntry(repo, at) {
   if (!fs.existsSync(path.join(repo, CANONICAL_ENTRYPOINT)) || linkTarget(repo, CANONICAL_ENTRYPOINT) !== null) return null;
@@ -157,6 +158,11 @@ function needlessEntry(repo, at) {
   const [entry] = here;
   const only = entry === 'CLAUDE.md' ? /^\uFEFF?\s*@(?:\.\/)?AGENTS\.md\s*$/ : /^\uFEFF?\s*@\.\.\/AGENTS\.md\s*$/;
   if (!only.test(read(path.join(repo, ...entry.split('/'))) ?? '')) return null;
+  const inside = new Set();
+  for (const file of (git(repo, ['ls-files', '-z']) ?? '').split('\0')) {
+    for (let folder = path.posix.dirname(file); folder !== '.' && folder !== '.claude' && !inside.has(folder); folder = path.posix.dirname(folder)) inside.add(folder);
+  }
+  if ([...inside].some((folder) => ['CLAUDE.local.md', ...names].some((rel) => stands(path.join(repo, folder), rel)))) return null;
   const same = (a, b) => path.relative(a, b) === '';
   const homes = [os.homedir()];
   try {
@@ -164,8 +170,8 @@ function needlessEntry(repo, at) {
   } catch { /* an account with no entry, as in some containers */ }
   for (let folder = repo; ; folder = path.dirname(folder)) {
     if (stands(folder, 'CLAUDE.local.md')) return null;
-    if (!same(folder, repo) && !same(folder, at)) {
-      if (names.some((rel) => stands(folder, rel) && !(rel !== 'CLAUDE.md' && homes.some((home) => same(folder, home))))) return null;
+    if (!same(folder, repo)) {
+      if (names.some((rel) => stands(folder, rel) && !(same(folder, at) && rel === entry) && !(rel !== 'CLAUDE.md' && homes.some((home) => same(folder, home))))) return null;
     }
     if (path.dirname(folder) === folder) return entry;
   }

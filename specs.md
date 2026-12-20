@@ -1350,11 +1350,12 @@ hooks read, runs them, and turns their answer into one that runtime obeys:
 - a shell command and each file a write or a patch touches go through the same
   guard, and the strictest answer wins. Antigravity is told `force_ask` where
   the guard asks. A Codex hook cannot ask, and Grok Build set to approve
-  everything answers for the human, so there what the guard would ask it
+  everything answers for the human (its plan mode and the agents it starts do not
+  show whether it is), so there what the guard would ask it
   refuses, its reason saying that the human runs it or grants it. Grok Build
   shows a hook only the start of a call over 128 KB: a write is judged by the
-  paths in it, and any other such call is asked. A refusal stays under 256
-  characters, where Grok Build cuts it;
+  paths in it, and any other such call is asked. A refusal that names another
+  way stays under 256 characters, where Grok Build cuts it;
 - a turn's end runs the same gate, and not where the turn was stopped or failed,
   the session is closing, or background work still runs.
 
@@ -1397,8 +1398,8 @@ import, and adds it, every other byte kept, only under the human's grant:
 `AGENTS.md`. One that imports it already is left alone, with nothing printed.
 `.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A link is
 never written through: not a symlink, not the one line of text git checks one
-out as, not a linked `.claude` folder. Only where a file in such a folder hides
-`AGENTS.md` is a `CLAUDE.md` written beside it. A file that cannot be added to safely is left,
+out as, not a linked `.claude` folder. Where a file in such a folder hides
+`AGENTS.md`, the run says what to add. A file that cannot be added to safely is left,
 and the run says why: UTF-16, unreadable, or ending inside a fence or a comment,
 where an import would not be read.
 

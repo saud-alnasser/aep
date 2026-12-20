@@ -587,9 +587,9 @@ function offerAutomation(repo, aep, from, name, dryRun) {
  * so one without the import hides it.
  *
  * AEP turns one that is only a pointer into the import, which `aep upgrade`
- * then offers to delete. Any other text is the repository's: `--claude-md`, or asking for the
- * Claude adapter, is the human's grant to add the import to it, and without one
- * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
+ * then offers to delete. Any other text is the repository's: `--claude-md`, or
+ * asking for the Claude adapter, is the human's grant to add the import to it,
+ * and without one the run says what is missing. `.claude/CLAUDE.md` is the same file in its
  * other home. A link is left alone, and so is a file reached through a linked
  * folder: writing through one changes a file that may be outside `repo`.
  */
@@ -618,14 +618,11 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
   };
   const found = homes.filter((rel) => entryAt(repo, rel));
   const present = found.filter((rel) => !insideLink(repo, rel));
-  // Read through a link, never written through one. Where the linked file has
-  // no import it hides `AGENTS.md`, and a file beside it is what loads it.
+  // Read through a link, never written through one.
   const through = found.filter((rel) => insideLink(repo, rel));
   if (through.some((rel) => importEntry(String(read(rel) ?? ''), { from: path.posix.dirname(rel) }).state === 'imported')) return;
   if (present.length === 0) {
-    if (through.length === 0) return;
-    if (requested.length > 0 && !requested.includes('claude')) return;
-    if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
+    if (through.length > 0) report.unimported = `${through[0]} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it. Its folder is a link, which is not written through: add the import there by hand, or a ${entry} with the one line @${CANONICAL_ENTRYPOINT}`;
     return;
   }
 
@@ -691,7 +688,7 @@ function main() {
     process.exit(2);
   }
 
-  const bare = VALUES.find((flag) => args.includes(flag) && (value(flag) === undefined || value(flag).startsWith('--')));
+  const bare = VALUES.find((flag) => args.includes(flag) && (!value(flag) || value(flag).startsWith('--')));
   if (bare !== undefined) {
     process.stderr.write(`${bare} needs a value after it\n`);
     process.exit(2);
