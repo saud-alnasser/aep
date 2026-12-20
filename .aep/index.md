@@ -80,5 +80,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/86-claude-best-practices/spec]] (accepted)
-- 10 implemented, under efforts/
+- 11 implemented, under efforts/
