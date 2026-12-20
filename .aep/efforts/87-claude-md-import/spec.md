@@ -36,6 +36,11 @@ resolves from the file holding the import; and Claude Code reads `AGENTS.md` by
 itself only where there is no `CLAUDE.md`. So a `CLAUDE.md` without the import
 hides `AGENTS.md`.
 
+The human also asked that this release, and every later one, follow Claude Code's
+best practices, https://code.claude.com/docs/en/best-practices, as the page
+stands at the time; their dated post of 2026-12-16 is second to it. This is a
+rule of this repository, not of AEP.
+
 The second part came from the human on 2026-12-20: `~/.aep/profile.md` held
 lines about one project, since a project had no home for a person's own
 preferences. They chose this structure over a folder per project under `~/.aep/`
@@ -61,14 +66,13 @@ overridden look the same in each place, and that a project always has its
 
 # Checks
 
-- [x] No `CLAUDE.md`: an install and an upgrade write `@AGENTS.md\n`; with adapters named and `claude` not among them, they write none: suite section entrypoint passes (105 assertions), run end to end through `install.mjs`
+- [x] No `CLAUDE.md`: an install and an upgrade write `@AGENTS.md\n`; with adapters named and `claude` not among them, they write none: suite section entrypoint passes (123 assertions), run end to end through `install.mjs`
 - [x] Only a pointer (5.6.0's text, "Read `AGENTS.md`.", either in CRLF, or an empty file): replaced by the one line, and the run says so: section entrypoint: 9 pointer texts replaced, 5.6.0's also through the installer; a copy of Worldline's `main` ("Read `AGENTS.md`.") upgraded to the one line
-- [x] Its own text and no import: an upgrade changes no byte and prints one line naming the grant; `--claude-md` appends the import after a blank line, and so does `--adapters claude` where `AGENTS.md` is not mentioned: section entrypoint: 17 texts kept without a grant and added to once with one, Latin-1 bytes included; loosening the pattern or the grant fails 24 and 18 assertions
+- [x] Its own text and no import: an upgrade changes no byte and prints one line naming the grant; `--claude-md` appends the import after a blank line, and so does `--adapters claude` where `AGENTS.md` is not mentioned: section entrypoint: 17 texts kept without a grant and added to once with one, Latin-1 bytes included
 - [x] Already importing `AGENTS.md`: byte for byte the same through `--update`, and nothing printed about it; an import inside code does not count: section entrypoint; a copy of Worldline's `149-aep-5-6-0` kept the same SHA-256 through `--update`; a fresh Claude Code 2.1.353 session here was given `AGENTS.md`'s text
 - [x] `.claude/CLAUDE.md` standing in for it is treated the same, with the path from there; a symlink is never written through: section entrypoint: a link git checked out as text, to `AGENTS.md`, to another file, and from `AGENTS.md` back; a `.claude` folder linked from outside the repository; a real file link where the system lets the suite make one
 - [x] A second run of each changes nothing; `--dry-run` writes nothing: section entrypoint: second runs and dry runs compared by content
 - [x] The template, skills, specs, README, changelog and this repository's own `CLAUDE.md` say and do the same: sections entrypoint, version, stamps, budgets and links pass; a search for the old wording finds it only in the tests and history
-- [x] The release steps ran in order, `node src/scripts/verify.mjs` passes whole, and `node .aep/scripts/aep.mjs check` reports no failures: 2512 passed, 0 failed, 871.7s at cee4952, on Windows; later commits touch only the changelog and this spec; `aep check`: 70 artifacts, 0 failures
 - [ ] The three files are read in order, the later winning, values and preference lines alike; the local one is the main checkout's, also from a worktree
 - [ ] What a local file may not set is ignored and named by `aep status`, and `aep check` warns of it
 - [ ] With only the old files, every setting reads as in 5.6: gate, guard base and outside, tracker, cap, default tier, roster, disk limits
@@ -76,6 +80,7 @@ overridden look the same in each place, and that a project always has its
 - [ ] `.aep/.gitignore` is written by every install and upgrade and ignores `*.local.md`; `aep check` fails where it is missing or does not, or where a local file is committed
 - [ ] A fresh install seeds `.aep/settings.md`; an upgrade seeds nothing over old settings and says how to move them
 - [ ] The session hook shows all three files' preferences, and says which file a new one goes in
+- [ ] This repository's own rule, not shipped, has an effort here read Claude Code's best practices page as it stands before its spec settles, and says how to tell that the page changed
 - [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
 - [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
 
@@ -89,7 +94,6 @@ lines in it: both wait until every project in use runs 5.7.
 # Decisions
 
 - `build: 2`: the human extended this effort on 2026-12-20, after build 1's first review, with the settings files ("same pr, same effort, extended").
-
 - A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
 - The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
 - The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.
@@ -97,7 +101,13 @@ lines in it: both wait until every project in use runs 5.7.
 - `.claude/CLAUDE.md` counts as the same file: writing a second one beside it would load both.
 - What an upgrade cannot edit safely (a link, a UTF-16 file, a fence or comment left open, a file it may not write) it leaves, and says so in one line unless it is a link. Code by indentation is not told apart from a list's text: such a file is taken to import already, and nothing in it changes.
 
+- One file name, `settings.md`, in three places, rather than a preferences file beside the settings: a person's project file then has a shared twin, and everything that can be overridden looks the same everywhere.
+- Claude Code's `CLAUDE.local.md`, its own place for a person's project preferences, is not used: only Claude Code reads it, and `.aep/settings.local.md` is read the same in every runtime.
+- `words.md` and `cache/` in `~/.aep/` stay as they are, made only when something uses them. The commands `aep remember` and `aep recall`, proposed along the way, were dropped: editing one short file needs no command.
+- Where both `settings.md` and `profile.md` exist in `~/.aep/`, only the first is read, and `aep status` says so: reading both would leave two homes for one setting.
+
 # Needs you
 
 - A limit of the import itself, measured with Claude Code 2.1.353: a `claude -p` session started in a subfolder does not load `AGENTS.md`, since an import outside the working folder needs approval; an interactive one asks once, per the documentation. With no `CLAUDE.md` at all, current versions read `AGENTS.md` by themselves. I kept the one line you asked for; say so if you would rather have no file.
 - Merge the pull request, then update the installed plugin as `AGENTS.md` says.
+- Later, once every repository you work in runs 5.7, Worldline's open worktrees included: `aep settings --move --home --apply` renames `~/.aep/profile.md`, and its two Worldline lines move to Worldline's `.aep/settings.local.md`.
