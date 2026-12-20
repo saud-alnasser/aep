@@ -14,7 +14,7 @@
 
 [Quick start](#-quick-start) •
 [How it works](#-how-it-works) •
-[Layout](#%EF%B8%8F-repository-layout) •
+[Files](#%EF%B8%8F-where-everything-lives) •
 [Specification](specs.md) •
 [Changelog](CHANGELOG.md)
 
@@ -106,30 +106,43 @@ session. A `CLAUDE.md` you already have keeps all its text.
 
 ## 🧩 How it works
 
+In every drawing below, yellow is a step that is yours, green is finished, and
+red is where the work stops and says why. The rest is the agent's.
+
 ### Where a request starts
 
-```
-/aep:effort <description> ──▶ open issue matches? ──yes──▶ work that issue
-          │                          │no
-          │                          ▼
-          │                  fits one pull request? ──no──▶ /aep:vision
-          │                          │yes
-          ▼                          ▼
-/aep:effort #<n> ──▶ closed, claimed, blocked or a parent? ──▶ say why, stop
-                             │no
-                             ▼
-                      claim it, and build
+```mermaid
+flowchart TD
+  A["/aep:effort, with a description"]:::you --> B{"An open issue<br/>already asks for it?"}
+  N["/aep:effort #42"]:::you --> C{"Closed, claimed<br/>or blocked?"}
+  B -- "yes, and you agree" --> C
+  B -- no --> D{"Fits one<br/>pull request?"}
+  C -- yes --> S["Say why, and stop"]:::stop
+  C -- no --> D
+  D -- no --> V["/aep:vision"]
+  D -- yes --> E["Claim it, and build"]:::done
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
 ### A vision
 
-```
-interview ──▶ vision ──▶ effort map ──▶ "Launch the efforts now?"
-                                          │yes              │no
-                                          ▼                 ▼
-                          orchestrate until all merged    stop; later
-                          (parallel where safe,           /aep:vision #<n>
-                           blocked-by honoured)           picks it up
+```mermaid
+flowchart TD
+  A["/aep:vision"]:::you --> B["Interview: what it is for,<br/>what done looks like, your taste"]:::you
+  B --> C["Write the vision and<br/>its map of efforts"]
+  C --> D{"Launch now? May efforts<br/>merge themselves?"}:::you
+  D -- later --> P["Stop. /aep:vision #40<br/>picks it up"]
+  D -- yes --> E["Launch every effort that is ready,<br/>each in its own thread"]
+  E --> H["Wait for reports, with a timer<br/>that checks every thread"]
+  H -- "a thread stopped" --> R["Tell it to carry on"] --> H
+  H -- "an effort merged" --> F{"Is everything in<br/>Done when true?"}
+  F -- no --> E
+  F -- yes --> G["Report, and close the vision"]:::done
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
 The orchestrator launches every effort that is ready: its dependencies merged,
@@ -139,16 +152,37 @@ unmerged branch unless the vision file or the spec says `allow: [stack]`.
 
 ### One effort
 
+```mermaid
+flowchart LR
+  A["<b>Plan</b><br/>a spec with checks<br/>someone else can run"] --> B["<b>Build</b><br/>own branch<br/>and worktree"]
+  B --> C["<b>Prove</b><br/>each check ticked<br/>with its evidence"]
+  C --> D["<b>Review</b><br/>an agent that did<br/>not write it"]
+  D -- "real findings" --> B
+  D -- clean --> E["<b>Land</b><br/>gate passes, ready<br/>to merge"]
+  E --> M["<b>Merge</b><br/>yours, unless you<br/>granted it"]:::you
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
-spec ──▶ build ──▶ verify ──▶ review ──▶ land
-                                          │
-           merge in the latest default ◀──┘
-          branch, resolve conflicts, close, mark ready
-                                          │
-                       merge granted? ──yes──▶ wait for checks, merge
-                                          │no
-                                          ▼
-                                     you merge
+
+Landing is one command, and it is safe to run again:
+
+```mermaid
+flowchart TD
+  A["aep land"] --> B["Merge in the latest default branch"]
+  B --> C{"Conflicts?"}
+  C -- yes --> X["Resolve them, and run it again"] --> A
+  C -- no --> D{"Every check ticked,<br/>and the gate passes?"}
+  D -- no --> Y["Refuse, and say what is open"]:::stop
+  D -- yes --> E["Push, and mark the<br/>pull request ready"]
+  E --> F{"Did you grant<br/>the merge?"}
+  F -- no --> G["You merge"]:::you
+  F -- yes --> H["Wait for required checks,<br/>then merge"]
+  G --> Z["Delete the worktree<br/>and the local branch"]:::done
+  H --> Z
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
 Name your check command as `gate:` in `.aep/settings.md`, and a
@@ -156,12 +190,23 @@ change cannot close or land until it passes. In Claude Code, a Stop hook also
 runs it, in a session working in the change's worktree, before the agent may
 call a finished change done.
 
-Review follows risk: none for docs a machine checked, one round for most
-changes, and a second, adversarial one after a fix for an important finding or
-on a risky path. At most two rounds per build, started with `aep review`: the
-first reads the whole branch, the second only what changed since the head last
-reviewed. Only a change to the spec itself buys a fresh
-pair, and rounds never stack, so at most two are ever owed.
+Review follows risk:
+
+```mermaid
+flowchart LR
+  A{"What changed?"} -- "docs a machine checked" --> N["No review"]:::done
+  A -- "anything else" --> R1["<b>Round 1</b><br/>the whole branch"]
+  R1 -- "nothing important,<br/>not a risky path" --> L["Land"]:::done
+  R1 -- "an important finding fixed,<br/>or a risky path" --> R2["<b>Round 2</b><br/>only what changed since"]
+  R2 --> L
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
+```
+
+At most two rounds per build, each started with `aep review`. Only a change to
+the spec itself buys a fresh pair, and rounds never stack, so at most two are
+ever owed.
 
 You are asked once whether a merge is granted: at the start of
 `/aep:effort`, at a vision's launch, or at `/aep:vision #<n>`. With the grant,
@@ -248,16 +293,60 @@ model that cannot run now (no usable plan, probed at each launch, or not in
 
 One file name, one shape, three places, the later winning:
 
-| File | Whose | For example |
-| --- | --- | --- |
-| `~/.aep/settings.md` | yours, in every project | your models, the cap, "plain words, please" |
-| `.aep/settings.md` | the team's, committed | the tracker, the gate, the base branch |
-| `.aep/settings.local.md` | yours, in this project, gitignored | a lower cap, "don't touch billing this week" |
+```mermaid
+flowchart LR
+  A["<b>~/.aep/settings.md</b><br/>yours, in every project"] --> B["<b>.aep/settings.md</b><br/>the team's, committed"]
+  B --> C["<b>.aep/settings.local.md</b><br/>yours, in this project,<br/>never committed"]
+  C --> D["What is in force"]:::done
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
+```
 
-Values go on top, dated one-line preferences below. Your agent writes a
-preference to the file it belongs to when you state it, and each session shows
-all three. A local file cannot change what decides whether work may land.
+| File | For example |
+| --- | --- |
+| `~/.aep/settings.md` | your models, the cap, "plain words, please" |
+| `.aep/settings.md` | the tracker, the gate, the base branch |
+| `.aep/settings.local.md` | a lower cap, "don't touch billing this week" |
+
+Values go on top, dated one-line preferences below:
+
+```markdown
+---
+gate: npm test
+base: main
+---
+
+# Settings
+
+- 2026-12-01: Write pull requests in British English.
+```
+
+Your agent writes a preference to the file it belongs to when you state it, and
+each Claude Code session shows all three. What needs a page rather than a line,
+or matters only for some work, is a rule in `.aep/rules/`. A local file cannot
+change what decides whether work may land.
 `node .aep/scripts/aep.mjs settings` shows every value and where it came from.
+
+### What a session knows when it starts
+
+```mermaid
+flowchart LR
+  subgraph S["Loaded for the agent"]
+    direction TB
+    A["CLAUDE.md"] -- "imports" --> B["AGENTS.md<br/>what this project is,<br/>how to check a change"]
+    H["Session hook"] --> I["open work, models,<br/>your preferences"]
+  end
+  subgraph R["Read when it applies"]
+    direction TB
+    P[".aep/protocol.md<br/>the rules and the loop"] --> X[".aep/index.md<br/>one line on when<br/>to read each page"]
+    X --> Y["the rule, context, reference<br/>or skill the work needs"]
+  end
+  S --> R
+```
+
+This is Claude Code, which has the import and the hook. Other agents read
+`AGENTS.md` themselves, and follow it to the same files.
 
 ### Seeing progress and the real app
 
@@ -280,33 +369,91 @@ session from Claude Code's transcripts, so you can see what your runs cost.
 
 ---
 
-## 🗂️ Repository layout
+## 🗂️ Where everything lives
 
-What AEP installs:
+### In your project
 
 ```
-.aep/
-  protocol.md skills/ agents/ templates/ scripts/   AEP's, replaced by upgrades
-  settings.md  rules/ contexts/ references/         yours
-  visions/<slug>.md                                 a vision and its effort map
-  efforts/<n>-<slug>/spec.md                        one change
-  friction.md  index.md
-  product.md  board.mjs                             yours, optional
-  settings.local.md  scratch/  worktrees/           local, gitignored
-~/.aep/  settings.md  references/                   yours, shared by every project
+your-project/
+├── AGENTS.md                  what this project is, and how to check a change
+├── CLAUDE.md                  one line, @AGENTS.md, so Claude Code loads it
+└── .aep/
+    ├── protocol.md         🧭 the six rules and the loop: every agent starts here
+    ├── skills/             🧭 how each kind of work is done
+    ├── agents/             🧭 the reviewer, the builder and the scout
+    ├── templates/          🧭 what a spec, a vision and the rest start from
+    ├── scripts/            🧭 the aep commands and what they use
+    ├── .gitignore          🧭 keeps the local files below out of git
+    │
+    ├── settings.md         👥 the gate, tracker, base branch, team preferences
+    ├── rules/              👥 how work is done here, with the reasons
+    ├── contexts/           👥 what to know about an area of the code
+    ├── references/         👥 how a tool behaves, pinned to its version
+    ├── product.md          👥 the product's own vision, optional
+    ├── board.mjs           👥 your sections on the board, optional
+    │
+    ├── visions/<slug>.md   📌 a vision and its map of efforts
+    ├── efforts/
+    │   └── <n>-<slug>/
+    │       └── spec.md     📌 one change: outcome, checks, evidence, decisions
+    ├── friction.md         📌 what got in the way, so it can be fixed
+    ├── index.md            📌 generated: when to read each page
+    │
+    ├── settings.local.md   🔒 your own settings for this project
+    ├── scratch/            🔒 drafts, logs and caches
+    └── worktrees/          🔒 one checkout for each open effort
 ```
+
+| | Whose | In git | On an upgrade |
+| --- | --- | --- | --- |
+| 🧭 | AEP's | yes | replaced |
+| 👥 | your team's | yes | never touched |
+| 📌 | the record of the work | yes | kept; `index.md` is built again |
+| 🔒 | yours, on this machine | no | never touched |
+
+### In your home folder
+
+```
+~/.aep/                        yours, read by every project
+├── settings.md                your models, the cap and your preferences
+├── references/                how this machine and its tools behave
+├── words.md                   words you picked up, made when first used
+├── labels.json                your own label set, optional
+└── cache/                     made when first used, safe to delete
+```
+
+### This repository
 
 This repository is both AEP's source and one of its users:
 
+```mermaid
+flowchart LR
+  SP["specs.md<br/>what AEP must do"] --> SRC["<b>src/</b><br/>everything that ships"]
+  SRC -- "install.mjs" --> AEP[".aep/<br/>this repository's<br/>own copy"]
+  SRC -- "adapters.mjs" --> AD["src/adapters/<br/>Claude Code plugin,<br/>OpenCode"]
+  AD -- ".claude-plugin/" --> U["your projects"]:::done
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
-specs.md                  the specification
-AGENTS.md                 the entrypoint, which CLAUDE.md imports for Claude Code
-src/                      everything that ships: protocol, skills, agents,
-                          templates, scripts, seeds, the repository kit,
-                          and the runtime adapters
-.claude-plugin/           the marketplace that publishes the Claude Code plugin
-.github/                  this repository's checks, templates and owners
-.aep/                     this repository's own installation
+
+```
+aep/
+├── specs.md                   the specification
+├── AGENTS.md                  the entrypoint, which CLAUDE.md imports
+├── CONTRIBUTING.md            how to check a change and open a pull request
+├── CHANGELOG.md               what each release changed
+├── src/
+│   ├── protocol.md            the rules and the loop
+│   ├── skills/                one page each, with the pages they load
+│   ├── agents/  templates/    the helpers, and what files start from
+│   ├── scripts/               aep.mjs, the installer, the suite
+│   ├── seed/                  a new repository's first files
+│   ├── kit/                   CI, issue forms and the rest of /aep:repo
+│   └── adapters/              for Claude Code (the plugin) and OpenCode
+├── .claude-plugin/            the marketplace that publishes the plugin
+├── .github/                   this repository's checks, templates and owners
+└── .aep/                      this repository's own installation
 ```
 
 > [!WARNING]

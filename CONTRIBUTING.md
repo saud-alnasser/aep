@@ -23,6 +23,14 @@ cd aep
 from `src/`. Change `src/`, then reinstall: an edit made only under `.aep/` is
 overwritten by the next install.
 
+```mermaid
+flowchart LR
+  A["Change <b>src/</b><br/>and specs.md"] --> B["manifest.mjs"] --> C["install.mjs<br/>into this repository"]
+  C --> D["adapters.mjs"] --> E["index.mjs"] --> F["verify.mjs<br/>and aep check"]
+```
+
+[The README](README.md#this-repository) draws every folder here.
+
 `specs.md` is the specification. A change that alters behaviour updates it in
 the same pull request.
 
@@ -40,7 +48,12 @@ node src/scripts/verify.mjs
 node .aep/scripts/aep.mjs check
 ```
 
-The suite prints one line per section and exits non-zero on any failure.
+The suite prints one line per section and exits non-zero on any failure. It
+takes about ten minutes on Windows. While you work, run the part you changed:
+`node src/scripts/verify.mjs --section readme`.
+
+A change that people using AEP will notice adds a line to `CHANGELOG.md`, under
+the next release.
 
 ## Pull requests
 

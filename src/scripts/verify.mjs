@@ -1677,6 +1677,45 @@ section('readme', () => {
   ok(!/rebased on|rebase on/i.test(readme) && /merged in, never a rebase/.test(readme) && /never rebase/.test(read(path.join(SRC, 'skills', 'effort', 'landing.md'))), 'the README says a change is brought up to date by a merge, as land does, never a rebase');
   const protocol = read(path.join(SRC, 'protocol.md'));
   ok((protocol.match(/^[1-6]\. \*\*/gm) ?? []).length === 6 && (readme.match(/^[1-6]\. /gm) ?? []).length >= 6, 'the README\'s six rules are the protocol\'s six');
+  // The drawings: quoted labels, known classes, closed blocks, so GitHub draws them.
+  const drawings = [...(readme + read(path.join(REPO, 'CONTRIBUTING.md'))).matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
+  const broken = drawings.flatMap((drawing, index) => {
+    const faults = [];
+    if (!/^flowchart (TD|LR)\n/.test(drawing)) faults.push('its first line');
+    if ((drawing.match(/^ *subgraph /gm) ?? []).length !== (drawing.match(/^ *end$/gm) ?? []).length) faults.push('an open subgraph');
+    for (const [, name] of drawing.matchAll(/:::(\w+)/g)) if (!drawing.includes(`classDef ${name} `)) faults.push(`class ${name}`);
+    for (const line of drawing.split('\n')) {
+      if (/^\s*classDef /.test(line)) continue;
+      if ((line.match(/"/g) ?? []).length % 2) faults.push(`a quote: ${line}`);
+      const bare = line.replace(/"[^"]*"/g, '""').replace(/-- [\w ]+ -->/g, '-->');
+      if (!/^\s*(flowchart (TD|LR)|direction (TB|LR)|end|subgraph \w+\[""\]|[\w\s[\]{}":>-]*)$/.test(bare) || /[[{](?!"")/.test(bare)) faults.push(`a label without quotes: ${line}`);
+    }
+    return faults.map((fault) => `drawing ${index + 1}: ${fault}`);
+  });
+  ok(drawings.length >= 6, 'the README draws its workflows', drawings.length);
+  eq(broken, [], 'every drawing in the README and CONTRIBUTING is well formed');
+  // The trees: what they show is what is there.
+  const tree = (heading) => {
+    const block = new RegExp(`### ${heading}\\n[\\s\\S]*?\`\`\`\\n([a-z~][\\s\\S]*?)\`\`\``).exec(readme)?.[1] ?? '';
+    const stack = [];
+    return block.split('\n').slice(1).flatMap((line) => {
+      const at = /^((?:│   |    )*)[├└]── (.*)$/.exec(line);
+      if (!at) return [];
+      const depth = at[1].length / 4;
+      const names = at[2].split(/ {2,}/).filter((part, i) => i === 0 || /^[a-z]+\/$/.test(part));
+      stack.length = depth;
+      const shown = names.map((name) => [...stack, name].join('').trim());
+      stack[depth] = names[0].trim();
+      return shown;
+    });
+  };
+  const here = tree('This repository');
+  eq(here.filter((name) => !fs.existsSync(path.join(REPO, name))), [], 'every file the README draws in this repository exists');
+  eq(fs.readdirSync(SRC).filter((name) => fs.statSync(path.join(SRC, name)).isDirectory() && !here.includes(`src/${name}/`)), [], 'the README draws every folder of src/');
+  const yours = tree('In your project');
+  const fresh = installedRepo('readme-tree');
+  eq(fs.readdirSync(path.join(fresh, '.aep')).filter((name) => !yours.some((shown) => shown.startsWith(`.aep/${name}`))), [], 'the README draws everything an install puts in .aep/', yours);
+
   // The commands that only read or write scratch run.
   const out = tempDir('readme-board');
   const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--data', path.join(out, 'data'), '--live', path.join(out, 'live')], { cwd: REPO });
