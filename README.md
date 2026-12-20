@@ -151,7 +151,7 @@ spec ──▶ build ──▶ verify ──▶ review ──▶ land
                                      you merge
 ```
 
-Name your check command as `gate:` in `.aep/rules/version-control.md`, and a
+Name your check command as `gate:` in `.aep/settings.md`, and a
 change cannot close or land until it passes. In Claude Code, a Stop hook also
 runs it, in a session working in the change's worktree, before the agent may
 call a finished change done.
@@ -227,12 +227,12 @@ Each effort's spec says how hard the work is, `effort: low` to `max`, and
 every agent runs at the level its work needs: the effort and its builders at
 the spec's level, reviewers at high, scouts and the vision thread at medium.
 Nothing runs above a cap, high unless `cap:` in the `default:` block of
-`~/.aep/profile.md` says otherwise, and nothing below its level floor. The cap never stops work: an effort that
-needs more carries on at the cap and asks.
+`~/.aep/settings.md` says otherwise, and nothing below its level floor. The cap
+never stops work: an effort that needs more carries on at the cap and asks.
 
 The repository names only a tier (`fast` < `balanced` < `strong` < `frontier`) and a role
 (builder, reviewer, scout, or a specialist such as `ui`), never a model, so
-it reads the same to everyone. Your profile maps those onto your own models
+it reads the same to everyone. Your own settings map those onto your models
 with a `default:` block (the default model, the floor and the cap) and a
 `models:` roster, each model with the tiers it `fills:`, its roles and levels,
 a `when:` hint and an `only-when:` gate, which install and `/aep:manage`
@@ -242,8 +242,22 @@ needs, a costly model runs only when its `only-when:` gate matches, and a
 model that cannot run now (no usable plan, probed at each launch, or not in
 `--reach`) hands its jobs to its `fallback:`, else your default. Words you pick up go to a private
 `~/.aep/words.md` (`aep word`), on the side. A repository can lower the cap or set its default tier in
-`.aep/rules/agents.md`. `aep status` shows the cap, the mapping and any gap;
-the learn skill's `home` page says what `~/.aep/` (or `AEP_HOME`) holds.
+`.aep/settings.md`. `aep status` shows the cap, the mapping and any gap.
+
+### Settings and preferences
+
+One file name, one shape, three places, the later winning:
+
+| File | Whose | For example |
+| --- | --- | --- |
+| `~/.aep/settings.md` | yours, in every project | your models, the cap, "plain words, please" |
+| `.aep/settings.md` | the team's, committed | the tracker, the gate, the base branch |
+| `.aep/settings.local.md` | yours, in this project, gitignored | a lower cap, "don't touch billing this week" |
+
+Values go on top, dated one-line preferences below. Your agent writes a
+preference to the file it belongs to when you state it, and each session shows
+all three. A local file cannot change what decides whether work may land.
+`node .aep/scripts/aep.mjs settings` shows every value and where it came from.
 
 ### Seeing progress and the real app
 
@@ -273,13 +287,13 @@ What AEP installs:
 ```
 .aep/
   protocol.md skills/ agents/ templates/ scripts/   AEP's, replaced by upgrades
-  rules/ contexts/ references/                      yours
+  settings.md  rules/ contexts/ references/         yours
   visions/<slug>.md                                 a vision and its effort map
   efforts/<n>-<slug>/spec.md                        one change
   friction.md  index.md
   product.md  board.mjs                             yours, optional
-  scratch/  worktrees/                              local, gitignored
-~/.aep/  profile.md  references/                    yours, shared by every project
+  settings.local.md  scratch/  worktrees/           local, gitignored
+~/.aep/  settings.md  references/                   yours, shared by every project
 ```
 
 This repository is both AEP's source and one of its users:

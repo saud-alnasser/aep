@@ -68,6 +68,7 @@ export const PROTOCOL_FILES = [
   'scripts/gate.mjs',
   'scripts/index.mjs',
   'scripts/reconcile.mjs',
+  'scripts/settings.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
   'skills/ci.md',
@@ -762,6 +763,9 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
   const profile = homeSettings(home);
+  // Two files under the two names would leave one unread and nobody told.
+  const old = path.join(home, OLD_HOME_SETTINGS);
+  if (old !== profile && fs.existsSync(old)) problems.push(`${old} is not read, since ${profile} is there: carry over what it still says, then delete it`);
   const defaults = rosterDefaults(fs.existsSync(profile) ? readArtifact(profile).fields : {});
   const set = defaults.cap;
   if (set !== undefined) {

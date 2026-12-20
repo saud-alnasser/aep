@@ -57,8 +57,8 @@ denied them too. Merging stays out of the list, because AEP's guard already
 lets only a granted merge through.
 
 **CODEOWNERS** names an owner for what judges a change as well as for the code:
-the workflows, `.claude/`, `.aep/rules/`, the script `gate:` runs, and the
-acceptance tests. An agent that cannot meet a check must not be able to land a
+the workflows, `.claude/`, `.aep/rules/`, `.aep/settings.md`, the script `gate:`
+runs, and the acceptance tests. An agent that cannot meet a check must not be able to land a
 weaker one unseen.
 
 **Issue forms** use the 37 labels' exact names. Set the native issue type in a

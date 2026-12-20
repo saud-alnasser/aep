@@ -331,7 +331,7 @@ function importsCanonical(text, from) {
 
 /**
  * Whether `text` does nothing but send its reader to the canonical entry: the
- * paragraph AEP wrote before 5.6.1, or one line such as "Read `AGENTS.md`."
+ * paragraph AEP wrote before 5.7, or one line such as "Read `AGENTS.md`."
  * Deliberately narrow, since what matches is replaced: any other word is the
  * repository's, a heading's included.
  */

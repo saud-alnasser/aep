@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { isMain, isRepositoryNote, modelRoster, parseFold, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { SETTINGS_FILE, effortCap, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -153,10 +153,10 @@ export function checkRuntimeNeutral(root) {
 
 /**
  * Where a shared file names a model from this person's roster. The
- * repository speaks in roles, tiers and levels so that each person's profile
+ * repository speaks in roles, tiers and levels so that each person's roster
  * maps them to their own models; a model's id in a vision, spec, rule, context
  * or the product page pins everyone to one person's choice. Read from the
- * local profile, so a machine without a roster finds nothing.
+ * local roster, so a machine without one finds nothing.
  */
 export function checkModelNames(root, { home } = {}) {
   const ids = modelRoster(home ? { home } : {}).entries.map((entry) => entry.id).filter((id) => id.length >= 4);
@@ -165,19 +165,19 @@ export function checkModelNames(root, { home } = {}) {
   const pattern = new RegExp(`(?<![\\w.-])(?:${escaped.join('|')})(?![\\w-])`, 'i');
   const hits = [];
   const shared = ['visions', 'efforts', 'rules', 'contexts'];
-  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md')]
+  const files = [...shared.flatMap((dir) => (fs.existsSync(path.join(root, dir)) ? walk(path.join(root, dir)) : [])), path.join(root, 'product.md'), path.join(root, SETTINGS_FILE)]
     .filter((file) => file.endsWith('.md') && fs.existsSync(file));
   for (const file of files) {
     fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, index) => {
       const match = pattern.exec(line);
-      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your profile; shared files speak in roles, tiers and levels, which each person's profile maps to their own models`);
+      if (match) hits.push(`${toPosix(root, file)}:${index + 1}: names the model ${match[0]} from your roster; shared files speak in roles, tiers and levels, which each person's roster maps to their own models`);
     });
   }
   return hits;
 }
 
 /**
- * What is wrong with this person's roster, read from the local profile: an
+ * What is wrong with this person's roster, read from their own settings: an
  * entry with no provider, a tier that is not one, a floor not in it. A warning,
  * never a failure: the roster is the person's, not the repository's.
  */
@@ -504,13 +504,17 @@ function holdsHome(dir) {
 }
 
 /**
- * The version-control rule's `outside:` entries, each a folder outside the
- * checkout the project writes: an absolute `path`, the `owner` that writes
- * it, and the `cleanup` that frees it after worktrees go. One missing any of
- * them fails, and so does a `trim-after` that is not a number of hours.
+ * The `outside:` entries in settings.md, or in the version-control rule where
+ * an earlier release kept them, each a folder outside the checkout the project
+ * writes: an absolute `path`, the `owner` that writes it, and the `cleanup`
+ * that frees it after worktrees go. One missing any of them fails, and so does
+ * a `trim-after` that is not a number of hours.
  */
 export function checkOutsideDeclared(root) {
-  const rel = 'rules/version-control.md';
+  return [SETTINGS_FILE, 'rules/version-control.md'].flatMap((rel) => outsideDeclaredIn(root, rel));
+}
+
+function outsideDeclaredIn(root, rel) {
   const file = path.join(root, ...rel.split('/'));
   if (!fs.existsSync(file)) return [];
   const fields = readArtifact(file).fields;
@@ -534,6 +538,21 @@ export function checkOutsideDeclared(root) {
   }
   if (fields['trim-after'] !== undefined && !(Number(fields['trim-after']) >= 0)) hits.push(`${rel}: trim-after is ${fields['trim-after']}: give the hours before superseded build output is trimmed, or 0 for never`);
   return hits;
+}
+
+// --- a person's own files ---------------------------------------------------------
+
+/** Files named `*.local.md` that git tracks: they are one person's and never leave the machine. */
+export function checkLocalFiles(root) {
+  const listed = spawnSync('git', ['ls-files', '-z', '--', '*.local.md'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (listed.status !== 0) return [];
+  return listed.stdout.split('\0').filter(Boolean).map((rel) => `${rel}: committed, and it is one person's own. Take it out of git and keep the file: git rm --cached .aep/${rel}`);
+}
+
+/** What the settings files here say that is not read, such as a cap a local file raises. */
+export function checkSettings(root) {
+  const project = projectAgents(root);
+  return [...new Set([...project.problems, ...effortCap({ project }).problems])];
 }
 
 // --- the repository's own instructions ------------------------------------------------
@@ -591,6 +610,7 @@ export function runChecks(root) {
     ...drive.map((hit) => `${hit.file}:${hit.at}: tells agents to map a drive letter, which the guard refuses and which outlives the worktree; turn on Windows long paths instead: ${hit.line}`),
     ...folds,
     ...declared,
+    ...checkLocalFiles(root),
     ...neutral.map((hit) => `${hit.file}:${hit.at}: names ${hit.tool}, which only one runtime has; say it in words any runtime can follow, and put the tool in ${RUNTIME_PAGES[0]}: ${hit.line}`),
   ];
   const warnings = [
@@ -599,6 +619,7 @@ export function runChecks(root) {
     ...drivePage,
     ...modelNames,
     ...roster,
+    ...checkSettings(root),
     ...checkInstructions(root),
   ];
   return {

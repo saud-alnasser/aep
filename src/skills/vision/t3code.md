@@ -29,7 +29,7 @@ t3_thread_launch
 
 Pass `branch`, or T3's pull request features stay off for that thread.
 `<level>` is the spec's `effort:`, or the cap where the spec is above it, and
-`<tier's model>` the profile's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
+`<tier's model>` the roster's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
 turn.
 
 ### The launch prompt

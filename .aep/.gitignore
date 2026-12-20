@@ -5,6 +5,8 @@
 # the project so nothing is written outside it, and never committed.
 scratch/
 worktrees/
+# A person's own files for this project, such as settings.local.md.
+*.local.md
 # Retired in 5.0. Kept ignored for one major release, so a clone that has not
 # upgraded yet does not show its old position marker as untracked.
 position/

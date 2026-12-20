@@ -18,13 +18,15 @@ next agent will find it without searching.
 | a fact about this machine (paths, shells, long-path limits, env vars) | `~/.aep/references/machine.md` | every project on this machine |
 | how an area of the code fits together, and where to look | `.aep/contexts/<area>.md` | everyone on this repository |
 | something that must always be done here | `.aep/rules/<name>.md` | everyone on this repository |
-| a standing preference of the human | `~/.aep/profile.md` | every session the human runs |
+| a preference of the human, everywhere | `~/.aep/settings.md` | every session the human runs |
+| a preference of the human, in this project | `.aep/settings.local.md` in the main checkout | their sessions here; never committed |
+| a preference the whole team holds | `.aep/settings.md` | everyone on this repository |
 | the product's stable core: purpose, pillars, core rules, non-goals, look and feel; the human's to change | `.aep/product.md` (`[[templates/product.template]]`), optional | every vision and effort |
 | a word the human learned, with its source | `~/.aep/words.md`, through `aep word` (`[[skills/write]]`) | the human only: no agent loads it |
 | what an effort found out, as evidence | the effort's `evidence/` | that effort's reviewers |
 
 `~/.aep/` means `$AEP_HOME` when it is set; `[[skills/learn/home]]` says what
-it holds and which setting wins; `[[skills/learn/models]]` how the profile's
+it holds and which setting wins; `[[skills/learn/models]]` how the human's
 model roster masks the repository's tiers and roles, and `[[skills/learn/roster]]`
 the roster's shape, and `[[skills/learn/routing]]` why a model was picked and what runs when one cannot. Never write to a runtime's own memory (its
 memory files or tool, a global instructions file): no other agent or runtime
@@ -59,13 +61,16 @@ look. What it would find, leave out: a list of folders goes stale and tells it
 nothing. Facts and pointers, never instructions; an instruction belongs in a
 rule, with why.
 
-## The profile
+## A preference
 
-When the human states a preference that should hold across projects ("don't
-ask me mid-run", "fewer sub-agents", "make the call a good designer would"),
-add it to `~/.aep/profile.md` in their words, one line each, with the date.
-Remove a line they take back. Session hooks show the profile at start; in a
-runtime without hooks, read it yourself.
+When the human states one ("don't ask me mid-run", "fewer sub-agents"), add it in
+their words, one line with the date, under the settings of the file it belongs
+to (`~/.aep/profile.md` while the home's file still has that name; never both). Ask
+yourself how far it reaches: one that names a project, an effort or a
+board of one belongs in that project's `settings.local.md`, not in every other
+project's session. The team's file changes in a pull request, so use it only for
+what the human says is everyone's. Remove a line they take back, or whose end has
+come.
 
 ## Product documents
 

@@ -133,7 +133,7 @@ The fold holds only what is in the repository and true for every
 collaborator: repository-relative paths, the effort and vision, the checks,
 the grants its spec and vision file give, and the review. Never one user's
 local setup: no absolute, drive, network or home path, no worktree or scratch
-location, no runtime thread or session id, nothing from `~/.aep/` such as the
-profile or a cap it sets. The writer replaces any it finds with `<local>` and
+location, no runtime thread or session id, nothing from `~/.aep/` such as
+settings or a cap they set. The writer replaces any it finds with `<local>` and
 says so. `aep check` fails a template whose fold is missing, open,
 not last, or not this layout.

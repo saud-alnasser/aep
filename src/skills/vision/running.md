@@ -62,7 +62,7 @@ https://github.com/cursor/plugins/tree/main/pstack.
 
 New direction goes into the vision file, the map and the affected threads.
 Feedback on one effort's build goes to its thread; a standing principle goes
-to the profile.
+to their settings.
 
 ## The heartbeat
 

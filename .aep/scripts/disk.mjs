@@ -16,7 +16,7 @@ import os from 'node:os';
 
 export const GB = 1024 ** 3;
 
-/** The defaults for the settings `rules/version-control.md` may give. */
+/** The defaults for the settings `settings.md` may give. */
 export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
@@ -99,7 +99,7 @@ export function diskGate(dir, limits) {
   if (limits.floor > 0 && free < limits.floor * GB) {
     return {
       ...base, level: 'refuse',
-      message: `${where}, below disk-floor ${limits.floor} GB, so AEP makes no new worktree. Free space first: aep status removes what finished efforts left. Or lower disk-floor in rules/version-control.md (AEP_DISK_FLOOR for this machine)`,
+      message: `${where}, below disk-floor ${limits.floor} GB, so AEP makes no new worktree. Free space first: aep status removes what finished efforts left. Or lower disk-floor in your .aep/settings.local.md, or ~/.aep/settings.md (AEP_DISK_FLOOR for this machine)`,
     };
   }
   if (limits.warn > 0 && free < limits.warn * GB) {

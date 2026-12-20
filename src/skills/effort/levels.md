@@ -14,7 +14,7 @@ A spec carries `effort:` in its frontmatter, `low`, `medium` or `high` (and
 `balanced`, `strong` or `frontier`, and `role:`, the kind of work, where it is a
 specialist's (`3d`, `ui`). These are general terms, never a tool's setting or
 a model's name: `[[skills/learn/models]]` says why, and how each person's
-profile maps them. Whoever drafts the spec fills them from this table; the
+roster maps them. Whoever drafts the spec fills them from this table; the
 human may overrule it.
 
 | The work | Level | Tier |
@@ -38,7 +38,7 @@ vision thread at medium on strong. Fast and balanced never review and never
 design: a balanced effort that turns up design work switches to strong for it.
 
 Launch every agent the same way: its role's blueprint, then the caps, then the
-profile's mask (`aep route`, which picks the model and logs it), then the
+roster's mask (`aep route`, which picks the model and logs it), then the
 runtime (`[[skills/effort/runtimes]]`). Each level is lowered to the cap where
 the cap is lower, an effort's own too: `aep open` starts a spec above the cap
 at the cap, and `aep status` shows the ask to raise it.
@@ -46,18 +46,17 @@ at the cap, and `aep status` shows the ask to raise it.
 ## The cap
 
 Efforts are capped at high unless the human says otherwise. The human sets it
-with `cap: { level: … }` in the `default:` block of `~/.aep/profile.md`
+with `cap: { level: … }` in the `default:` block of `~/.aep/settings.md`
 (`low`, `medium`, `high`, `xhigh` or `max`); the project can lower it in
-`.aep/rules/agents.md`, which may also set `model:`, its default tier; a vision
-can lower it for its efforts with `cap: { level: … }` in its file. The lowest
-cap that applies wins (`effort-cap:` still reads). `aep status`, install and
-upgrade say where it is. The block's `floor: { level: … }` is the other end:
+`.aep/settings.md`, which may also set `model:`, its default tier, and a person
+in `.aep/settings.local.md`; a vision can lower it for its efforts with `cap: { level: … }` in its file. The lowest
+cap wins. `aep settings` says where it is. The block's `floor: { level: … }` is the other end:
 no agent runs below it; where it is above the cap, the cap wins, and `aep
 status` says so.
 
 No agent runs above the cap, and none raises it. Raising it is the human's
 call, made in so many words, and written at once where the binding cap lives:
-that lower file, else the profile, which alone raises it.
+that lower file, else `~/.aep/settings.md`, which alone raises it.
 
 The cap never stops work. When the work needs more than the cap allows, keep
 working at the cap and ask the human to raise it: say under `# Needs you` what

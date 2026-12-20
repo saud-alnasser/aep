@@ -1,10 +1,10 @@
 ---
-use-when: "writing or reading the human's model roster in their profile, or reading why aep route picked a model"
+use-when: "writing or reading the human's model roster in their settings, or reading why aep route picked a model"
 ---
 
 # The roster: each person's models, and how a job finds one
 
-The roster lives in the frontmatter of `~/.aep/profile.md`. Shared files never
+The roster lives in the frontmatter of `~/.aep/settings.md`. Shared files never
 name a model (`[[skills/learn/models]]`); this is the one place that does.
 
 ## A worked example
@@ -58,7 +58,7 @@ job finds its model.
 | --- | --- |
 | `default.model` | the model for anything unmatched, and the last fallback |
 | `default.floor` | no model whose own tier is below `tier` runs, even where it fills a lower one; no agent runs below `level` |
-| `default.cap` | the highest level any agent runs at; a vision or `.aep/rules/agents.md` may only lower it, with `cap: { level: … }` |
+| `default.cap` | the highest level any agent runs at; a vision or a project's settings may only lower it, with `cap: { level: … }` |
 | `id` | the model, exactly as the runtime lists it |
 | `provider` | who serves it; required |
 | `tier`, `fills` | what the model is; the tiers it serves, `[tier]` when unsaid. Every tier must be filled |
@@ -76,7 +76,7 @@ level floor above the cap.
 Older shapes still read: a flat `effort-cap:`, `level-cap:`, `floor:` (a tier,
 or a model id, holding as it did) or `default:`; `default: true`; `use: rare`
 with `when:` as its gate; `good-for:`; `tier:` as a list. `/aep:manage`
-proposes this shape for the human to confirm. The profile is shared by every
+proposes this shape for the human to confirm. The file is shared by every
 repository on the machine, and a release before 5.4.2 misreads this shape:
 upgrade them all before writing it.
 

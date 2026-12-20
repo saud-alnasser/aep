@@ -79,7 +79,7 @@ const SPEC_SKILLS = SHIPS.pages;
 const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
-const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
+const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
@@ -428,7 +428,7 @@ section('payload', () => {
   const ignore = read(path.join(SRC, payload.GITIGNORE_SOURCE));
   ok(/^\/?scratch\/?$/m.test(ignore) && /^\/?worktrees\/?$/m.test(ignore), '.gitignore ignores scratch/ and worktrees/', ignore);
   for (const seed of SPEC_SEEDS) ok(fs.existsSync(path.join(SRC, ...seed.split('/'))), `seed ${seed} exists`);
-  eq(payload.SEEDS.map((s) => s.source).sort(), SPEC_SEEDS.filter((s) => s.endsWith('.md')).sort(), 'the seed list names the three Markdown seeds');
+  eq(payload.SEEDS.map((s) => s.source).sort(), SPEC_SEEDS.filter((s) => s.endsWith('.md')).sort(), 'the seed list names every Markdown seed');
   eq(Object.values(payload.AUTOMATIONS).sort(), ['seed/automation/github.yml', 'seed/automation/gitlab.yml'], 'forge automation is offered for github and gitlab');
   ok(fs.existsSync(path.join(SRC, payload.LABEL_SEED)), 'the label set ships');
   ok(Array.isArray(json(read(path.join(SRC, payload.LABEL_SEED)))) || typeof json(read(path.join(SRC, payload.LABEL_SEED))) === 'object', 'the label set is JSON');
@@ -526,7 +526,7 @@ section('adapters', async () => {
 
 section('frontmatter', () => {
   for (const { rel, lands } of shippedMarkdown()) {
-    if (lands === null) continue; // the root AGENTS.md seed is not under .aep/
+    if (lands === null || !contract.useWhenRequired(lands)) continue; // the root AGENTS.md seed is not under .aep/, and settings.md always applies
     const artifact = contract.readArtifact(path.join(SRC, ...rel.split('/')));
     const useWhen = typeof artifact.fields['use-when'] === 'string' ? artifact.fields['use-when'].trim() : '';
     const n = useWhen ? useWhen.split(/\s+/).length : 0;
@@ -1146,6 +1146,10 @@ section('settings', async () => {
   ok(homeMove.code === 0 && !fs.existsSync(path.join(home, 'profile.md')) && read(path.join(home, 'settings.md')) === bytes, 'profile.md becomes settings.md, byte for byte', homeMove.stdout);
   ok(aepRun(repo, 'settings', '--move', '--home', '--apply', '--repos', empty).code === 0 && read(path.join(home, 'settings.md')) === bytes, 'and once');
 
+  write(home, 'profile.md', '# Profile\n');
+  ok(/profile\.md is not read/.test(aepRun(repo, 'status').stdout) && aepRun(repo, 'settings', '--move', '--home', '--apply', '--repos', empty).code === 0 && read(path.join(home, 'settings.md')) === bytes, 'both names at once: status says the old one is not read, and the move overwrites nothing');
+  fs.rmSync(path.join(home, 'profile.md'));
+
   // The ignore file is always there, and a local file never leaves the machine.
   const ignore = path.join(aep, '.gitignore');
   ok(/^\*\.local\.md$/m.test(read(ignore)), 'the ignore file covers local files');
@@ -1177,7 +1181,7 @@ section('settings', async () => {
 
 section('open', () => {
   const repo = installedRepo('open', { 'warm.js': "require('fs').writeFileSync('warmed.txt', String(Date.now()));\n" });
-  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  const vc = path.join(repo, '.aep', 'settings.md');
   fs.writeFileSync(vc, read(vc).replace(/^setup: .*$/m, 'setup: node warm.js'), 'utf8');
   git(repo, 'commit', '-q', '-am', 'setup command');
   const aep = aepIn(repo);
@@ -1406,7 +1410,7 @@ section('resume', () => {
   ok(r.code === 1 && /--number needs a value/.test(r.out.stop ?? ''), 'a value flag with no value stops', r.out);
 
   // stack: true starts a new effort from the current branch.
-  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  const vc = path.join(repo, '.aep', 'settings.md');
   fs.writeFileSync(vc, read(vc).replace(/^stack: .*$/m, 'stack: true'), 'utf8');
   git(repo, 'commit', '-q', '-am', 'stack');
   const below = path.join(repo, '.aep', 'worktrees', '1-first');
@@ -1796,7 +1800,7 @@ section('disk', async () => {
     };
   };
   const setting = (repo, field, value) => {
-    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const vc = path.join(repo, '.aep', 'settings.md');
     const text = read(vc);
     fs.writeFileSync(vc, new RegExp(`^${field}:`, 'm').test(text) ? text.replace(new RegExp(`^${field}: .*$`, 'm'), `${field}: ${value}`) : text.replace(/\n---\n/, `\n${field}: ${value}\n---\n`), 'utf8');
     git(repo, 'commit', '-q', '-am', `${field}: ${value}`);
@@ -2077,7 +2081,7 @@ section('disk', async () => {
   ].join('\n');
   // Declares folders outside the checkout in the version-control rule, committed.
   const declareOutside = (repo, entries) => {
-    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const vc = path.join(repo, '.aep', 'settings.md');
     const list = entries.map((item) => `  - path: ${item.path.replace(/\\/g, '/')}\n    owner: ${item.owner}\n    cleanup: ${item.cleanup}\n`).join('');
     fs.writeFileSync(vc, read(vc).replace(/\n---\n/, `\noutside:\n${list}---\n`), 'utf8');
     git(repo, 'commit', '-q', '-am', 'outside: declared');
@@ -2426,7 +2430,7 @@ section('disk', async () => {
   // aep check fails an outside: entry without a path, an owner or a cleanup.
   {
     const repo = installedRepo('disk-outside-check');
-    const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+    const vc = path.join(repo, '.aep', 'settings.md');
     const clean = read(vc);
     const withOutside = (lines) => fs.writeFileSync(vc, clean.replace(/\n---\n/, `\n${lines}---\n`), 'utf8');
     withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
@@ -2565,7 +2569,7 @@ section('remotes', async () => {
 
   // A claim held on a remote not named origin is still seen.
   const claimed = installedRepo('remotes-claim');
-  const vc = path.join(claimed, '.aep', 'rules', 'version-control.md');
+  const vc = path.join(claimed, '.aep', 'settings.md');
   fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github'), 'utf8');
   git(claimed, 'commit', '-q', '-am', 'tracker on');
   const hub = path.join(TMP, 'remotes-claim-hub.git');
@@ -2650,7 +2654,7 @@ if (args[0] === 'api') {
 
 section('land', () => {
   const repo = installedRepo('land');
-  const vc = path.join(repo, '.aep', 'rules', 'version-control.md');
+  const vc = path.join(repo, '.aep', 'settings.md');
   fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github'), 'utf8');
   git(repo, 'commit', '-q', '-am', 'tracker on');
   const hub = path.join(TMP, 'land-hub.git');
@@ -2861,7 +2865,7 @@ section('land', () => {
   ok(r.code === 0 && r.out.state === 'ready' && /nothing is pushed/.test(r.out.summary ?? '') && !git(hub, 'for-each-ref', `refs/heads/${delta.effort}`)
     && read(path.join(delta.surface, '.aep', 'efforts', delta.effort, 'spec.md')).includes('status: implemented'),
     'with tracker: none, land closes, pushes nothing, and leaves the merge to the human', r.out);
-  git(repo, 'checkout', '--', '.aep/rules/version-control.md');
+  git(repo, 'checkout', '--', '.aep/settings.md');
 
   // A vision derives its progress from status: its merged and open efforts.
   const status = aep(repo, 'status', '--json');
@@ -2924,7 +2928,7 @@ section('land', () => {
     r = aep(repo, 'bodies');
     ok(r.code === 1 && new RegExp(`tracker is ${tracker}`).test(r.out.stop ?? '') && /by hand: aep fold <effort> --body <file>/.test(r.out.stop ?? '') && edits().length === editsAtStart + 3, `with tracker: ${tracker}, aep bodies stops and names the manual path`, r.out);
   }
-  git(repo, 'checkout', '--', '.aep/rules/version-control.md');
+  git(repo, 'checkout', '--', '.aep/settings.md');
 });
 
 section('guard', async () => {
@@ -3530,25 +3534,26 @@ section('guard', async () => {
   git(repo, 'switch', '-q', '-c', 'feature-y');
   eq(live('git push -u origin feature-y'), null, 'live: a feature branch push does not ask');
   eq(decide('Write', { file_path: path.join(repo, 'x.txt') }, { cwd: repo, aepHome, tmp: [] }).decision, null, 'live: a write inside the repository');
-  // A folder the rule declares under outside:, as merged on the base's remote
+  // A folder settings.md, or the rule an earlier release kept it in, declares
+  // under outside:, as merged on the base's remote
   // copy, is the project's to write; the working copy, which an agent can
   // edit, declares nothing, and neither does a folder too wide to be a build's.
-  {
-    const declaredRepo = makeRepo('guard-outside');
+  for (const [named, holds] of [['settings', '.aep/settings.md'], ['rule', '.aep/rules/version-control.md']]) {
+    const declaredRepo = makeRepo(`guard-outside-${named}`);
     const declared = path.join(home, 'aep-verify-declared');
     const rule = (paths) => `---\nuse-when: "committing or branching in this repository"\nbase: main\noutside:\n${paths.map((dir) => `  - path: ${dir.replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n`).join('')}---\n`;
-    write(declaredRepo, '.aep/rules/version-control.md', rule([declared, path.parse(home).root, path.dirname(home)]));
+    write(declaredRepo, holds, rule([declared, path.parse(home).root, path.dirname(home)]));
     git(declaredRepo, 'add', '-A');
     git(declaredRepo, 'commit', '-q', '-m', 'outside: declared');
     git(declaredRepo, 'branch', '-M', 'main');
-    git(declaredRepo, 'remote', 'add', 'origin', path.join(TMP, 'guard-outside-origin.git'));
+    git(declaredRepo, 'remote', 'add', 'origin', path.join(TMP, `guard-outside-${named}-origin.git`));
     git(declaredRepo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
     const writeAt = (target) => decide('Write', { file_path: target }, { cwd: declaredRepo, aepHome, tmp: [] }).decision;
-    eq(writeAt(path.join(declared, 't', '7-x', 'a.bin')), null, 'live: a write into a folder outside: declares on the base is allowed');
-    eq(writeAt(path.join(home, 'aep-verify-declared-not', 'a.bin')), 'ask', 'live: a sibling that only shares its prefix is still asked');
-    eq(writeAt(path.join(home, '.bashrc')), 'ask', 'live: a declared root or a folder holding the home folder widens nothing');
-    write(declaredRepo, '.aep/rules/version-control.md', rule([declared, path.join(home, 'aep-verify-sneaked')]));
-    eq(writeAt(path.join(home, 'aep-verify-sneaked', 'a.bin')), 'ask', 'live: an entry only in the working copy declares nothing');
+    eq(writeAt(path.join(declared, 't', '7-x', 'a.bin')), null, `live, ${named}: a write into a folder outside: declares on the base is allowed`);
+    eq(writeAt(path.join(home, 'aep-verify-declared-not', 'a.bin')), 'ask', `live, ${named}: a sibling that only shares its prefix is still asked`);
+    eq(writeAt(path.join(home, '.bashrc')), 'ask', `live, ${named}: a declared root or a folder holding the home folder widens nothing`);
+    write(declaredRepo, holds, rule([declared, path.join(home, 'aep-verify-sneaked')]));
+    eq(writeAt(path.join(home, 'aep-verify-sneaked', 'a.bin')), 'ask', `live, ${named}: an entry only in the working copy declares nothing`);
   }
 
   // With no base: field, the base is the repository's default branch, as aep.mjs finds it.
@@ -3658,7 +3663,7 @@ section('effort', async () => {
   const namesHome = tempDir('effort-names-home');
   write(namesHome, 'profile.md', '---\nmodels:\n  - id: claude-opus-5-5\n    tier: strong\n---\n');
   const nameCheck = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo, env: { ...ENV, AEP_HOME: namesHome } });
-  ok(!/9-levels\/spec\.md: /.test(nameCheck.stdout) && /efforts\/9-levels\/spec\.md:\d+: names the model claude-opus-5-5 from your profile/.test(nameCheck.stdout), 'check warns, without failing, where a shared file names a model from the roster', nameCheck.stdout);
+  ok(!/9-levels\/spec\.md: /.test(nameCheck.stdout) && /efforts\/9-levels\/spec\.md:\d+: names the model claude-opus-5-5 from your roster/.test(nameCheck.stdout), 'check warns, without failing, where a shared file names a model from the roster', nameCheck.stdout);
   ok(/warnings[\s\S]*model claude-opus-5-5 in [^\n]*names no provider/.test(nameCheck.stdout) && /no model in [^\n]* fills fast/.test(nameCheck.stdout), 'check warns, without failing, about the roster: an entry without a provider and a tier no model fills', nameCheck.stdout);
   ok(!/names the model/.test(check().stdout), 'a machine without a roster finds no model names', check().stdout);
   write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: lots\nmodel: sonnet\n---\n\n# Agents\n\nMechanical.\n');
@@ -3719,11 +3724,11 @@ section('effort', async () => {
   project = contract.projectAgents(projectRoot);
   eq([project.cap, project.model], ['low', 'frontier'], 'the project rule carries a cap and a default tier');
   eq([contract.effortCap({ home, project }).level, contract.effortCap({ home, project }).from], ['low', 'project'], 'a project lowers the cap below the profile\'s');
-  ok(/lowered by this project's rules\/agents\.md/.test(contract.effortCapNotice(contract.effortCap({ home, project }))), 'the notice names the project rule that lowered it');
+  ok(/lowered by this project's settings/.test(contract.effortCapNotice(contract.effortCap({ home, project }))), 'the notice says the project lowered it');
   agentsRule('effort-cap: max\nmodel: opus\n');
   project = contract.projectAgents(projectRoot);
   const raised = contract.effortCap({ home, project });
-  ok(raised.level === 'medium' && raised.from === 'profile' && raised.problems.some((p) => /only the profile raises it/.test(p)), 'a project never raises the cap, and says so', raised);
+  ok(raised.level === 'medium' && raised.from === 'profile' && raised.problems.some((p) => /: only .*profile\.md raises it/.test(p)), 'a project never raises the cap, and says so', raised);
   ok(project.model === undefined && project.problems.some((p) => /model "opus"/.test(p)), 'a project model that is no tier is ignored and named', project);
   eq(contract.effortCap({ home, project: contract.projectAgents(tempDir('effort-no-project')) }).from, 'profile', 'without the rule the profile\'s cap holds');
 
@@ -3744,14 +3749,14 @@ section('effort', async () => {
   ok(same.model.id === 'gpt-x' && same.notes.some((note) => /the same model runs this round too/.test(note)), 'with no other model, the same one reviews again and says so', same);
   eq(pickOf({ role: '3d', tier: 'strong' }).model.id, 'blender-pro', 'a specialist runs on the entry that names it');
   const ui = pickOf({ role: 'ui', tier: 'strong' });
-  ok(ui.model.id === 'claude-sonnet' && /no model in the profile names the role ui: claude-sonnet serves it as a general strong model/.test(ui.fallback), 'a specialist nobody names runs on a general model, and says so', ui);
+  ok(ui.model.id === 'claude-sonnet' && /no model in your settings names the role ui: claude-sonnet serves it as a general strong model/.test(ui.fallback), 'a specialist nobody names runs on a general model, and says so', ui);
   const frontier = pickOf({ role: 'builder', tier: 'frontier' });
   ok(frontier.model.id === 'claude-max' && frontier.notes.some((note) => /record why/.test(note)), 'frontier asked for without a reason runs a rare model only as the last that serves, and asks why', frontier);
   const frontierWhy = pickOf({ role: 'builder', tier: 'frontier', reason: 'strong failed twice' });
   ok(frontierWhy.model.id === 'claude-max' && !frontierWhy.notes.length && !frontierWhy.fallback, 'frontier asked for with a reason opens a rare model\'s gate', frontierWhy);
   const thin = { ...roster, floor: null, floorRank: 0, entries: roster.entries.filter((entry) => ['claude-haiku', 'claude-max'].includes(entry.id)) };
   const stretched = contract.routeModel(thin, { role: 'builder', tier: 'strong' });
-  ok(stretched.model.id === 'claude-max' && /no model in the profile serves builder at strong: claude-max, the nearest stronger, runs/.test(stretched.fallback) && stretched.notes.some((note) => /rare use: it runs because nothing else serves; record why/.test(note)), 'a missing tier takes the nearest stronger model, and a rare one asks for its reason', stretched);
+  ok(stretched.model.id === 'claude-max' && /no model in your settings serves builder at strong: claude-max, the nearest stronger, runs/.test(stretched.fallback) && stretched.notes.some((note) => /rare use: it runs because nothing else serves; record why/.test(note)), 'a missing tier takes the nearest stronger model, and a rare one asks for its reason', stretched);
   ok(!contract.routeModel(thin, { role: 'builder', tier: 'strong', reason: 'strong is missing' }).notes.length, 'a reason lets a rare model run without a note');
   const kept = { entries: [{ id: 'pricey', provider: 'x', tiers: ['strong'], roles: [], rare: true, good_for: '' }, { id: 'top', provider: 'x', tiers: ['frontier'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] };
   eq([contract.routeModel(kept, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(kept, { role: 'builder', tier: 'strong', reason: 'asked by name' }).model.id], ['top', 'pricey'], 'a rare model is passed over without a reason, and runs with one');
@@ -3767,9 +3772,9 @@ section('effort', async () => {
   const lifted = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }], floor: 'claude-opus', floorRank: 2, problems: [] }, { role: 'scout', tier: 'fast' });
   ok(lifted.model.id === 'claude-opus' && !lifted.fallback && lifted.notes.some((note) => /the floor, claude-opus, lifts scout from fast to strong/.test(note)), 'where the floor lifts a tier, the pick says the floor did, as a note: the human\'s own floor is no gap', lifted);
   const weak = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'reviewer', tier: 'frontier' });
-  ok(weak.model.id === 'claude-sonnet' && /no model in the profile serves reviewer at frontier or above: claude-sonnet, at strong, runs instead/.test(weak.fallback), 'a weaker model runs only when nothing stronger is listed, and the pick says so', weak);
+  ok(weak.model.id === 'claude-sonnet' && /no model in your settings serves reviewer at frontier or above: claude-sonnet, at strong, runs instead/.test(weak.fallback), 'a weaker model runs only when nothing stronger is listed, and the pick says so', weak);
   const onlyFast = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'reviewer', tier: 'frontier' });
-  ok(onlyFast.model === null && /no model in the profile serves reviewer at strong or above: the runtime's own model runs/.test(onlyFast.fallback), 'a role that judges never falls to a fast model: the runtime\'s own runs instead, said', onlyFast);
+  ok(onlyFast.model === null && /no model in your settings serves reviewer at strong or above: the runtime's own model runs/.test(onlyFast.fallback), 'a role that judges never falls to a fast model: the runtime\'s own runs instead, said', onlyFast);
   const barred = contract.routeModel({ entries: [{ id: 'gem', provider: 'google', tiers: ['strong'], roles: ['ui'], rare: false, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'builder', tier: 'strong' });
   ok(/serves builder at strong or above: gem \(kept for ui\)/.test(barred.fallback ?? ''), 'a model kept for another role runs only as a named gap', barred);
   const rareFirst = contract.routeModel({ entries: [{ id: 'claude-haiku', provider: 'claude', tiers: ['fast'], roles: [], rare: false, good_for: '' }, { id: 'pricey', provider: 'x', tiers: ['strong'], roles: [], rare: true, good_for: '' }], floor: null, floorRank: 0, problems: [] }, { role: 'builder', tier: 'strong' });
@@ -3826,7 +3831,7 @@ section('effort', async () => {
   eq([H({ role: 'reviewer', tier: 'strong', when: 'adversarial review' }).model.id, H({ role: 'builder', tier: 'strong', when: 'design arena' }).model.id, H({ role: 'reviewer', tier: 'strong', when: 'adversarial review of 3d or art work for the castle' }).model.id], ['claude-opus-5-5', 'claude-opus-5-5', 'gpt-6-3-astra'], 'a part of a trigger never fires it; the whole trigger inside a longer account does');
   eq(contract.parseFrontmatterBlock("when: [the human's call, strong failed twice, a reviewer's finding]\nnote: it's fine # aside").fields, Object.assign(Object.create(null), { when: ["the human's call", 'strong failed twice', "a reviewer's finding"], note: "it's fine" }), 'an apostrophe inside a word is no quote: list items stay apart and a comment still ends the value');
   eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: strong\n    levels:\n      builder: high\n      scout: medium\n    good-for: x\n  - id: b\n    tier: fast').fields.models, [{ id: 'a', tier: 'strong', levels: { builder: 'high', scout: 'medium' }, 'good-for': 'x' }, { id: 'b', tier: 'fast' }], 'levels: reads as a block map too');
-  ok(/no model in the profile serves scout at fast: only, the nearest stronger, runs/.test(contract.routeModel(R([E('only', ['strong'], { default: true })]), { role: 'scout', tier: 'fast' }).fallback ?? ''), 'a default model above the asked tier is a gap, said');
+  ok(/no model in your settings serves scout at fast: only, the nearest stronger, runs/.test(contract.routeModel(R([E('only', ['strong'], { default: true })]), { role: 'scout', tier: 'fast' }).fallback ?? ''), 'a default model above the asked tier is a gap, said');
   eq([H({ role: 'builder', tier: 'strong', when: 'strong' }).model.id, contract.routeModel(R([E('pricey', ['strong'], { rare: true, when: ['the boss asks'] }), E('top', ['frontier'])]), { role: 'builder', tier: 'strong', when: 'it felt hard to do' }).model.id], ['claude-opus-5-5', 'top'], 'a trigger fires only whole, and one that names no trigger leaves a rare model out');
   eq([H({ role: 'reviewer', tier: 'strong', when: '(castle) adversarial review of 3d or art work: the towers' }).model.id, H({ role: 'builder', tier: 'strong', when: 'Design arena for a decision hard to reverse (public contract, data at rest, architecture): the save format' }).model.id, H({ role: 'builder', tier: 'strong', when: 'design arena for a decision hard to reverse' }).model.id], ['gpt-6-3-astra', 'claude-fable-5-2', 'claude-opus-5-5'], 'punctuation around or inside a trigger never decides whether it fires');
   eq(contract.parseFrontmatterBlock('models:\n  - id: a\n    tier: strong\n    levels:\n      3d: high\n      art: medium\n    roles: [3d]').fields.models, [{ id: 'a', tier: 'strong', levels: { '3d': 'high', art: 'medium' }, roles: ['3d'] }], 'a block-map key may start with a digit, as the role 3d');
@@ -4094,20 +4099,20 @@ section('effort', async () => {
 
   // status says the roster, the mapping, its gaps, the home and every override.
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/Models, your profile's roster: none in the profile/.test(text) && /Waiting on you:[\s\S]*no model roster in your profile: propose one with \/aep:manage/.test(text), 'with no roster, status says so and asks for one', text);
-  ok(text.includes(`AEP home: ${home} (set by AEP_HOME), with a profile and 0 references. Overrides in force: AEP_HOME moves the home`), 'status says where the home is, why, and what moves it', text);
+  ok(/Models, your roster: none in your settings/.test(text) && /Waiting on you:[\s\S]*no model roster in your settings: propose one with \/aep:manage/.test(text), 'with no roster, status says so and asks for one', text);
+  ok(text.includes(`AEP home: ${home} (set by AEP_HOME), with your settings and 0 references. Overrides in force: AEP_HOME moves the home`), 'status says where the home is, why, and what moves it', text);
   ok(/easy-thing[^\n]*effort medium, model strong/.test(text), 'status shows an effort\'s tier, strong by default', text);
   write(repo, '.aep/rules/agents.md', '---\nuse-when: "choosing the level or tier an agent runs at here"\neffort-cap: medium\nmodel: frontier\n---\n\n# Agents\n\nMostly hard.\n');
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'agents rule');
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/efforts are capped at medium \(lowered by this project's rules\/agents\.md\)/.test(text), 'status says a project lowered the cap', text);
+  ok(/efforts are capped at medium \(lowered by this project's settings\)/.test(text), 'status says a project lowered the cap', text);
   ok(/rules\/agents\.md: cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model frontier/.test(text), 'an effort without model: runs the project\'s default tier', text);
-  ok(/Models, your profile's roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
-  ok(/Waiting on you:[\s\S]*no model in the profile serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your profile/.test(text), 'status lists each gap as waiting on the human', text);
-  ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from the profile/.test(text), 'status lists every override in force', text);
+  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
+  ok(/Waiting on you:[\s\S]*no model in your settings serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your settings/.test(text), 'status lists each gap as waiting on the human', text);
+  ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from your settings/.test(text), 'status lists every override in force', text);
   const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
   const builderMap = homeBoard?.models?.mapping?.find((item) => item.role === 'builder');
   eq([homeBoard?.home?.path, homeBoard?.home?.from, homeBoard?.models?.default_tier, builderMap?.model, builderMap?.ran_tier, homeBoard?.project?.cap], [home, 'AEP_HOME', 'frontier', 'claude-opus', 'strong', 'medium'], 'status --json carries the home, the project\'s settings and the mapping');
@@ -4119,7 +4124,7 @@ section('effort', async () => {
   ok(reviewer?.logged && /scratch/.test(reviewer.logged) && read(reviewer.logged).includes('reviewer: claude-opus'), 'route --log appends the pick to the effort\'s local log', reviewer);
   eq(json(route('--role', 'reviewer', '--tier', 'fast').stdout)?.tier, 'strong', 'a parent never sets a reviewer below its blueprint');
   const scout = json(route('--role', 'scout').stdout);
-  ok(scout?.tier === 'strong' && /no model in the profile serves scout at fast: claude-opus, the nearest stronger, runs/.test(scout?.summary ?? ''), 'a tier the roster lacks runs the nearest stronger model, and says so', scout);
+  ok(scout?.tier === 'strong' && /no model in your settings serves scout at fast: claude-opus, the nearest stronger, runs/.test(scout?.summary ?? ''), 'a tier the roster lacks runs the nearest stronger model, and says so', scout);
   const pushed = json(route('--level', 'max').stdout);
   ok(pushed?.level === 'medium' && pushed?.notes?.some((note) => /level max is above the cap, medium/.test(note)), 'a builder\'s level above the cap runs at the cap and asks for a raise', pushed);
   ok(route('--role', 'Big').code !== 0 && route('--level', 'banana').code !== 0, 'route refuses a role that is not a role word, and a level that is not a level');
@@ -4183,10 +4188,10 @@ section('effort', async () => {
   const said = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   ok(/efforts are capped at high/.test(said) && /effort high, above its cap, medium: it runs at medium until the human raises the cap/.test(said) && /easy-thing[^\n]*effort medium(?!,)/.test(said), 'the session hook says the cap, each effort\'s level, and which wait above their cap', said);
   ok(said.indexOf('efforts are capped at') < said.indexOf('Open work:'), 'the session hook says the cap ahead of the efforts, where a long board cannot cut it', said);
-  ok(/Models, the profile's roster: none in the profile/.test(said) && /aep\.mjs route <effort> --role <role> --log/.test(said) && /models: no model roster in the profile: propose one with \/aep:manage/.test(said), 'the session hook says the roster, how to route each agent, and asks for a roster when there is none', said);
+  ok(/Models, from your roster: none in your settings/.test(said) && /aep\.mjs route <effort> --role <role> --log/.test(said) && /models: no model roster in your settings: propose one with \/aep:manage/.test(said), 'the session hook says the roster, how to route each agent, and asks for a roster when there is none', said);
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   const saidGap = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
-  ok(/models: no model in the profile serves scout at fast: claude-opus, the nearest stronger, runs/.test(saidGap) && !/no model roster/.test(saidGap) && /Models in use: [^\n]*scout fast \u2192 claude-opus at strong/.test(saidGap), 'the session hook shows the mapping and names each gap in the roster', saidGap);
+  ok(/models: no model in your settings serves scout at fast: claude-opus, the nearest stronger, runs/.test(saidGap) && !/no model roster/.test(saidGap) && /Models in use: [^\n]*scout fast \u2192 claude-opus at strong/.test(saidGap), 'the session hook shows the mapping and names each gap in the roster', saidGap);
   profile('# Profile\n\nNo cap set.\n');
 
   // install and upgrade say it.
@@ -4195,7 +4200,7 @@ section('effort', async () => {
   ok(/efforts are capped at high/.test(installed.stdout), 'install says efforts are capped at high', installed.stdout.slice(-600));
   profile('---\neffort-cap: medium\n---\n');
   const upgraded = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env });
-  ok(/efforts are capped at medium \(set in your profile\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
+  ok(/efforts are capped at medium \(set in your settings\)/.test(upgraded.stdout), 'an upgrade says the cap the profile set', upgraded.stdout.slice(-600));
 
   // An upgrade names the parts of a global instructions file AEP now carries,
   // and never the human's own.
@@ -4207,7 +4212,7 @@ section('effort', async () => {
   write(userHome, '.claude/CLAUDE.md', globalText);
   const userEnv = { ...env, HOME: userHome, USERPROFILE: userHome };
   const named = node(path.join(SCRIPTS, 'install.mjs'), ['--into', fresh, '--update'], { env: userEnv });
-  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; you can delete these parts:`) && /line 3: which instructions win/.test(named.stdout) && /lines 7-9 \(## AEP\): which layout a repository has/.test(named.stdout) && /lines 11-13 \(## Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/profile\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
+  ok(named.stdout.includes(`${path.join(userHome, '.claude', 'CLAUDE.md')} (Claude Code) repeats what AEP now carries; you can delete these parts:`) && /line 3: which instructions win/.test(named.stdout) && /lines 7-9 \(## AEP\): which layout a repository has/.test(named.stdout) && /lines 11-13 \(## Sub-agent model\): the model agents run on: the model roster \(models:\) in ~\/\.aep\/settings\.md/.test(named.stdout) && !/Mine/.test(named.stdout), 'an upgrade names each part of the global file AEP carries, and where it lives now', named.stdout.slice(-1500));
   ok(!/repeats what AEP now carries/.test(node(path.join(SCRIPTS, 'install.mjs'), ['--into', makeRepo('effort-install-global')], { env: userEnv }).stdout), 'a fresh install says nothing of the global file');
 
   // A spec saved with a byte-order mark and an empty frontmatter is stamped
@@ -4230,7 +4235,7 @@ section('effort', async () => {
   ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /## A timer/.test(runtimes) && /check at the start of each turn/.test(runtimes) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
   ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
-  ok(/its role's blueprint, then the caps, then the\s+profile's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
+  ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
   ok(/\| reviewer \| strong, and never below the builder it reviews \| high \| strong \|/.test(models) && /\| mechanical \| fast \| medium \| fast \|/.test(models) && /`\.aep\/scratch\/<effort>\/log\.md`/.test(models) && /write it only on their yes/.test(models) && /Mark which models are\s+reachable now/.test(models) && /name the sources/.test(models), 'the models page documents the blueprints and their minimums, the local log, and a confirmed roster marked for reach and sourced');
@@ -4242,7 +4247,7 @@ section('effort', async () => {
   ok(ROSTER_542.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
   const routingPage = read(path.join(SRC, 'skills', 'learn', 'routing.md'));
   ok(/`--avoid <model>`/.test(routingPage) && /fresh context/.test(routingPage) && /usable\s+plan/.test(routingPage) && /--failed <model>/.test(routingPage) && /--when/.test(routingPage) && /`default\.model`/.test(routingPage) && /never kept/.test(routingPage), 'the routing page documents gates, the second round, reachability and the fallback order');
-  ok(/`\.aep\/rules\/agents\.md`/.test(levels) && /which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the profile raise it');
+  ok(/the project can lower it in\s+`\.aep\/settings\.md`/.test(levels) && /`~\/\.aep\/settings\.md`, which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the human\'s own settings raise it');
   ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
   ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
@@ -4262,7 +4267,7 @@ section('effort', async () => {
   ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes, or as the vision\s+file's `heartbeat:` says/.test(running) && /Waking\s+a\s+thread\s+is\s+one\s+thing\s+a\s+beat\s+can\s+do,\s+not\s+its\s+purpose/.test(running) && /Nudge every thread that stopped/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   ok(/schedule: \{ type: "interval", everyMs: <heartbeat in ms> \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /\/loop <heartbeat> \/aep:vision <slug>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each runtime page says how to arm the heartbeat');
   ok(/modelSelection:\s+\{ instanceId, model: <tier's model>, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort and its tier\'s model');
-  ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the profile's model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
+  ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the (?:profile|roster)'s model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
   ok(/^# model: strong\s+# optional: balanced, strong or frontier, a tier and never a model/m.test(specTemplate) && /^# role: /m.test(specTemplate) && /^# build: /m.test(specTemplate), 'the spec template offers model:, a tier, role: and build:');
   ok(/^effort: medium\s+#/m.test(specTemplate) && /^# Proposed$/m.test(specTemplate) && /creative freedom/.test(specTemplate), 'the spec template carries effort:, creative freedom, and a proposed extra');
@@ -4289,7 +4294,7 @@ section('practice', () => {
     ['skills/repo.md', /adapters\.mjs --guardrails <repository>/, '/aep:repo offers the guardrails'],
     ['skills/manage.md', /\[\[skills\/manage\/audit\]\]/, '/aep:manage reaches the audit page'],
     ['skills/manage/audit.md', /\| shows up when a command runs \| `gate:`[^|]*\| \| cannot be taken back, even once \| a deny rule or a hook/, 'the audit sorts each hard rule by the tool that holds it'],
-    ['seed/rules/version-control.md', /gate: ""/, 'the seeded settings have no gate until someone names one'],
+    ['seed/settings.md', /gate: ""/, 'the seeded settings have no gate until someone names one'],
     ['skills/vision/claude-code.md', /--permission-mode auto/, 'an unattended claude -p launch runs in auto mode'],
   ];
   for (const [rel, pattern, what] of says) ok(pattern.test(src(rel)), `${what} (${rel})`);
@@ -4407,7 +4412,7 @@ section('hooks', () => {
   const outside = (cwd) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, env, input: JSON.stringify({ cwd }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   let away = outside(plain);
   ok(/AEP does not run in this repository\. Offer \/aep:install once; if the human declines, work normally and do not offer it again this session\./.test(away), 'outside AEP the hook offers install once', away);
-  ok(away.includes(`Write standing preferences to ${path.join(home, 'profile.md')}, machine and tool facts to ${path.join(home, 'references')}`) && /never to this runtime's own memory/.test(away), 'and says where knowledge is written, never the runtime\'s memory', away);
+  ok(away.includes(`Write standing preferences to ${path.join(home, 'settings.md')}`) && away.includes(`Machine and tool facts go to ${path.join(home, 'references')}`) && /never to this runtime's own memory/.test(away), 'and says where knowledge is written, never the runtime\'s memory', away);
   write(plain, '.claude/decisions/one.md', '# One\n');
   away = outside(plain);
   ok(/This repository runs AEP 1\.x \(\.claude\/decisions\)\. Offer \/aep:manage, which upgrades it through 4\.15 first\./.test(away) && !/aep:install/.test(away), 'a 1.x layout gets the manage offer instead', away);
@@ -4467,7 +4472,7 @@ section('hooks', () => {
 });
 
 section('gate', () => {
-  const RULE = '.aep/rules/version-control.md';
+  const RULE = '.aep/settings.md';
   const COUNT = 'const fs = require("fs"); fs.appendFileSync(require("path").join(process.env.AEP_TEST_RUNS, "runs"), "x"); process.exit(fs.existsSync("broken.txt") ? 1 : 0);\n';
   const repo = installedRepo('gate');
   const runsDir = tempDir('gate-runs');
@@ -4479,6 +4484,32 @@ section('gate', () => {
   };
   const setGate = (root, command) => fs.writeFileSync(path.join(root, RULE), read(path.join(root, RULE)).replace(/^gate: .*$/m, () => `gate: ${JSON.stringify(command)}`), 'utf8');
   ok(/^gate: ""$/m.test(read(path.join(repo, RULE))), 'the seeded settings carry an empty gate:');
+
+  // A base that still keeps its gate in the version-control rule holds the
+  // branch that moves it to settings.md.
+  {
+    const older = installedRepo('gate-older');
+    fs.rmSync(path.join(older, RULE));
+    write(older, 'gate.cjs', COUNT);
+    const rule = path.join(older, '.aep', 'rules', 'version-control.md');
+    fs.writeFileSync(rule, read(rule).replace(/\n---\n/, '\ngate: "node gate.cjs"\n---\n'), 'utf8');
+    git(older, 'add', '-A');
+    git(older, 'commit', '-q', '-m', 'chore: settings as 5.6 kept them');
+    draft(older, 'moves', ['works']);
+    const surface = aep(older, 'open', 'moves').out.surface;
+    ok(aep(surface, 'settings', '--move', '--apply').code === 0 && /^gate: "node gate\.cjs"$/m.test(read(path.join(surface, RULE))) && !/^gate:/m.test(read(path.join(surface, '.aep', 'rules', 'version-control.md'))), 'a branch moves the gate to settings.md');
+    tick(path.join(surface, '.aep', 'efforts', '1-moves', 'spec.md'));
+    write(surface, 'broken.txt', 'x\n');
+    git(surface, 'add', '-A');
+    git(surface, 'commit', '-q', '-m', 'chore: one settings file');
+    let closed = aep(older, 'close', 'moves');
+    ok(closed.code === 1 && closed.out.gate?.state === 'failed' && closed.out.gate.proposed === undefined, 'and is still held to the base\'s gate, the same one', closed.out);
+    git(surface, 'rm', '-q', 'broken.txt');
+    git(surface, 'commit', '-q', '-m', 'fix: the cause');
+    closed = aep(older, 'close', 'moves');
+    ok(closed.code === 0 && closed.out.gate?.command === 'node gate.cjs' && closed.out.gate.remembered === false, 'which lets it close once it passes', closed.out);
+    fs.rmSync(path.join(runsDir, 'runs'), { force: true });
+  }
 
   // No gate: nothing runs and nothing refuses.
   draft(repo, 'free', ['works']);

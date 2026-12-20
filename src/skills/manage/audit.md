@@ -1,5 +1,5 @@
 ---
-use-when: "instructions, rules or permissions have piled up in a repository or a profile, and the human wants to know what can go and what a tool should enforce instead"
+use-when: "instructions, rules or permissions have piled up in a repository or a person's settings, and the human wants to know what can go and what a tool should enforce instead"
 ---
 
 # Audit: what the setup still carries
@@ -12,11 +12,11 @@ one table, and change only what the human agrees to.
 ## 1. What is loaded
 
 List what an agent here reads before it starts: `AGENTS.md` and the runtime's
-own entrypoint, the human's global instructions and `~/.aep/profile.md`,
-`.aep/rules/`, `.aep/contexts/`, and the repository's own skills and hooks. Say
-how long each is. `aep check` names an entrypoint over 200 lines and rules that
+own entrypoint, the human's global instructions, the three settings files
+(`[[skills/learn/home]]`), `.aep/rules/`, `.aep/contexts/`, and the repository's
+own skills and hooks. Say how long each is. `aep check` names an entrypoint over 200 lines and rules that
 shout. Claude Code adds two views of its own: `/context` for what each part
-costs, and `/doctor` for a review of the prompt text.
+costs, and `/doctor prompt-audit` for instructions written for older models.
 
 ## 2. What can go
 
@@ -37,7 +37,7 @@ that remains:
 
 | If breaking it | Then it lives in |
 | --- | --- |
-| shows up when a command runs | `gate:` in `rules/version-control.md`, and CI |
+| shows up when a command runs | `gate:` in `settings.md`, and CI |
 | cannot be taken back, even once | a deny rule or a hook (`[[skills/repo]]`, guardrails) |
 | has to be caught whoever wrote the change | a required check on the default branch, its files owned in CODEOWNERS |
 | is a matter of judgement | one line in `rules/`, with why |

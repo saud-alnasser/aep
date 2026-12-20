@@ -27,7 +27,7 @@ Where only the launcher can, the launcher does: the vision, or the human.
 
 ## Model
 
-Pass the model `aep route` picked from the profile's roster
+Pass the model `aep route` picked from the human's roster
 (`[[skills/learn/models]]`).
 
 | Tool | Set it |

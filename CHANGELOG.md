@@ -1,21 +1,45 @@
 # Changelog
 
-## 5.6.1
+## 5.7.0
 
-Claude Code loads `AGENTS.md` itself, in every session. AEP used to ask the
-agent to read it.
+Settings and preferences live in one file of the same shape in three places, and
+Claude Code loads `AGENTS.md` by itself in every session.
+
+### Added
+
+- **Three settings files, read in order, the later winning.** `~/.aep/settings.md`
+  is yours in every project, `.aep/settings.md` is the team's, and
+  `.aep/settings.local.md` is yours in this project and never committed. Values
+  go on top, dated one-line preferences below. Before, a note about one project
+  had nowhere to go but `~/.aep/profile.md`, where every other project read it.
+- **The team's settings stay the team's.** A local file cannot set the tracker,
+  base branch, setup, gate, stacking, outside folders or the long-paths rule,
+  raise the cap, or grant a merge. `aep status` and `aep check` name one that
+  tries.
+- **`aep settings`** prints every value in force and the file it came from.
+  `aep settings --move` moves a project's older settings into the new file, and
+  `--move --home` renames your `profile.md`. Both show the change first, and
+  write only with `--apply`.
+- **`aep check` fails** where `.aep/.gitignore` is missing or does not cover
+  `*.local.md`, or where git tracks such a file.
 
 ### Changed
 
 - **`CLAUDE.md` imports `AGENTS.md`.** The file AEP writes is now the one line
   `@AGENTS.md`, which Claude Code expands when a session starts
   ([its documentation](https://code.claude.com/docs/en/memory#import-additional-files)).
-  Install and upgrade write it where there is no `CLAUDE.md`, with or without
-  the Claude adapter, and replace one that holds only a pointer, such as the
-  paragraph earlier releases wrote or "Read `AGENTS.md`."
+  AEP used to ask the agent to read it. Install and upgrade write it where there
+  is no `CLAUDE.md`, with or without the Claude adapter, and replace one that
+  holds only a pointer, such as the paragraph earlier releases wrote or "Read
+  `AGENTS.md`."
 - **A `CLAUDE.md` with text of its own is changed only when you say so.** An
   upgrade prints one line when it lacks the import. `--claude-md` adds the
   import and keeps the rest.
+- **A new repository's settings are in `.aep/settings.md`**, not in the
+  frontmatter of `rules/version-control.md`, and the CODEOWNERS file `/aep:repo`
+  offers names it, since it holds the gate.
+- **Each session is told which file a preference goes in**, by how far it
+  reaches, and is shown the preferences of all three.
 
 ### Fixed
 
@@ -27,9 +51,20 @@ agent to read it.
 
 ### Upgrading
 
-Run `/aep:manage` and ask it to upgrade. Nothing has to change. If your
-`CLAUDE.md` has text of its own that only repeats `AGENTS.md`, you can replace
-it with the one line `@AGENTS.md`.
+Run `/aep:manage` and ask it to upgrade. Nothing has to change: `profile.md` and
+settings in `rules/version-control.md` and `rules/agents.md` are read until 6.0,
+and an upgrade moves none of them.
+
+- To move a project's settings: `node .aep/scripts/aep.mjs settings --move`, then
+  the same with `--apply`, and commit it. If your CODEOWNERS names `.aep/rules/`,
+  add `.aep/settings.md`.
+- To rename your own file: `settings --move --home --apply`, once every
+  repository you work in runs 5.7, its open worktrees included. Older releases
+  read only `profile.md`, and the command refuses while it sees one.
+- Then move any preference that names one project into that project's
+  `.aep/settings.local.md`.
+- If your `CLAUDE.md` has text of its own that only repeats `AGENTS.md`, you can
+  replace it with the one line `@AGENTS.md`.
 
 Start Claude Code at the repository's root, or an effort's worktree. From a
 subfolder it counts `AGENTS.md` as an import from outside: it asks once before

@@ -12,7 +12,7 @@ the human can answer, once, up front. Then run.
 
 Read the repository first: `index.md`, `product.md`, the product documents
 (`[[skills/learn/product-docs]]`), existing visions, open efforts
-(`aep status`), the human's profile, and the issue the vision started from, if
+(`aep status`), the human's settings, and the issue the vision started from, if
 any. Never ask what they already answer.
 
 Then ask about the human's column only, in at most two rounds:
@@ -39,7 +39,7 @@ checkout, so give each effort its absolute path. Offer to commit it to the base
 branch, recommended where others will work its efforts.
 
 Where `.aep/product.md` exists, the vision is one milestone of it: link it.
-A standing preference the human states goes to the profile
+A standing preference the human states goes to their settings
 (`[[skills/learn]]`), not the vision.
 
 ## 3. Map the efforts

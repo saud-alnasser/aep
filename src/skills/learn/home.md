@@ -1,65 +1,73 @@
 ---
-use-when: "reading or changing what AEP keeps for the human across projects: the profile, the cap, the model roster and floor, the references, or where they live"
+use-when: "reading or changing a setting or a standing preference, at home, for a project or for one person in it, or what AEP keeps in ~/.aep/"
 ---
 
-# The AEP home: what holds in every project
+# Settings: one file, three places
 
-AEP keeps one folder for the human, outside every repository: `~/.aep/`, or
-the folder `AEP_HOME` names when it is set, which moves all of it. Nothing in
-it is committed, and nothing from it goes into a pull request or an issue: the
-fold strips it (`[[templates/pull-request.template]]`). `aep status` prints where
-the home is and every override in force; the session hook shows the profile
-and the references at start.
+A setting or a preference lives in a file of the same name and shape wherever it
+holds. They are read in this order, the later one winning:
 
-## What it holds
-
-| Path | Holds | Written by |
+| File | Whose | Committed |
 | --- | --- | --- |
-| `profile.md`, its body | standing preferences, one line each with the date, in the human's words | an agent, when the human states one (`[[skills/learn]]`) |
-| `profile.md`, `default:` | the roster-wide settings: `model` (for anything unmatched, the last fallback), `floor` (the lowest tier a model may be, the lowest level an agent runs at) and `cap` (the highest level, `low` to `max`; `high` without one) | the human, or an agent on their word |
-| `profile.md`, `models:` | the model roster: each model this person lists, its provider, what tier it is and which it fills, its roles and levels, when to pick it, when a costly one may run, and who runs when it cannot | the human confirms it; an agent proposes it (`[[skills/learn/roster]]`) |
-| `cache/reach.json` | which providers could start a model this session | `aep route`; delete it freely |
-| `words.md` | words the human learned along the way, one a line: date, term, meaning, project, source | `aep word`; nothing reads it, and nothing fails without it |
-| `references/<tool>.md` | how a tool behaves anywhere, at a version | an agent (`[[skills/learn]]`) |
-| `references/machine.md` | this machine: paths, shells, environment variables | an agent |
+| `~/.aep/settings.md` | the human's, in every project | never; it is outside every repository |
+| `.aep/settings.md` | the team's, in this project | yes |
+| `.aep/settings.local.md` | the human's, in this project | never; `.aep/.gitignore` covers `*.local.md` |
 
-The `default:` block and the roster sit in the profile's frontmatter; their
-shape is on `[[skills/learn/roster]]`. Without a roster each agent runs on its
-runtime's own model, and `aep status` asks for one. A value that is not a
-level, a tier or a model of the roster is ignored, and `aep status` names it.
-
-## Which setting wins
-
-| Setting | Order |
-| --- | --- |
-| a preference | the project's own instructions (its `AGENTS.md`, `.aep/rules/`) over the profile, which fills what they leave open |
-| the cap | the profile's `default.cap` sets it; the project's `.aep/rules/agents.md` and a vision may only lower it, with `cap: { level: … }`; the lowest wins |
-| the level floor | the profile's `default.floor.level`; the cap wins where they cross |
-| an effort's tier | its spec's `model:`, else the project's `model:` in `.aep/rules/agents.md`, else `strong` |
-| a role's tier | its blueprint (`[[skills/learn/models]]`): a reviewer is never below its builder |
-| the model behind a role and tier | the profile's roster alone; nothing shared names a model |
-
-The project's settings are a rule like any other, committed and shared:
+Values go on top, as frontmatter, and preferences below, one line each with the
+date, in the human's words:
 
 ```markdown
 ---
-use-when: "choosing the level or the model tier an agent runs at in this repository"
-cap: { level: medium }
-model: frontier
+trim-after: 2
 ---
 
-# Agents
+# Settings
 
-Efforts here tune models, where strong has failed twice, so they default to
-frontier and run at most at medium. A spec that needs more names it.
+- 2026-03-02: Ask before touching the billing code, I am mid-review there.
 ```
+
+`aep settings` prints every value in force and the file it came from. The local
+file sits in the main checkout alone, and every worktree reads it there. The
+session hook shows the preferences; read the files yourself in a runtime without
+hooks. A rule longer than a line goes in `rules/`, whose files hold no values.
+
+## What each may set
+
+| Setting | Where |
+| --- | --- |
+| `tracker`, `base`, `setup`, `gate`, `stack`, `outside`, `long-paths` | `.aep/settings.md` alone: the team's, since they decide what may land and where |
+| `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`, `trim-after` | any of the three |
+| `model`, the default tier | a project's two files; a spec's own wins |
+| `cap: { level: … }` | any: `~/.aep/settings.md` sets it either way; a project's files and a vision only lower it, and the lowest wins |
+| `default:`, `models:` | `~/.aep/settings.md` alone: the model roster (`[[skills/learn/roster]]`) |
+
+Anything else a file says is ignored, and `aep check` and `aep status` name it: a
+local `gate:`, a project cap above the human's, a grant. `merge:` and `allow:` are
+given in a spec or a vision, never here. The project's own instructions (its
+`AGENTS.md`, `rules/`) outrank every preference.
+
+## The AEP home
+
+`~/.aep/`, or the folder `AEP_HOME` names. Nothing in it goes into a pull request
+or an issue: the fold strips it (`[[templates/pull-request.template]]`).
+
+| Path | Holds | Written by |
+| --- | --- | --- |
+| `settings.md` | the file above | an agent, when the human states something; they confirm the roster |
+| `references/<tool>.md`, `references/machine.md` | how a tool or this machine behaves, anywhere | an agent (`[[skills/learn]]`) |
+| `words.md` | only once the human keeps a word: date, term, meaning, source | `aep word` |
+| `cache/` | which providers answered this session | `aep route`; delete it freely |
+
+## Older names
+
+Until 6.0, `~/.aep/profile.md`, and settings in `rules/version-control.md` and
+`rules/agents.md`, are read: the first only while there is no `~/.aep/settings.md`, so
+write to the one that is there and never start the other beside it. `aep settings
+--move`
+moves a project's, and with `--home` the human's; both show the move until
+`--apply`.
 
 ## The runtime's own memory
 
-Runtimes keep memory of their own: files under their folder, a memory tool,
-a global instructions file. Do not write there: no other runtime or agent sees
-it. A standing preference goes to the profile, a machine or tool fact to
-`references/`, project knowledge to the repository's `.aep/`. Where a
-runtime's memory or global file already holds such lines, `/aep:manage` folds
-them in, and the upgrade report names the lines AEP now carries, which the
-human can then delete.
+Do not write there: no other runtime or agent sees it. Where it, or a global
+instructions file, already holds such lines, `/aep:manage` folds them in.

@@ -31,7 +31,7 @@ more than 4,000 characters, and keeps the session working until a separate
 model judges the condition met. So the prompt stays this short: the brief
 lives in the draft spec and the vision file. Pass `--effort <level>`, the
 spec's `effort:`, or the cap where the spec is above it, and `--model` with
-the profile's model for its tier (`[[skills/effort/levels]]`). Check
+the roster's model for its tier (`[[skills/effort/levels]]`). Check
 `claude --help` on this machine for the flags that set the permission mode and
 output format, and pass the human's current mode, never a broader one. Where
 they work in auto mode, say so with `--permission-mode auto`: a headless session

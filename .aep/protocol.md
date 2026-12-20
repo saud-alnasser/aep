@@ -1,5 +1,5 @@
 ---
-version: 5.6.1
+version: 5.7.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -29,7 +29,7 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
 3. **Write only inside the project**: the checkout and its `.aep/worktrees/`,
    a worktree the runtime gave this effort and you stand in, the AEP home
    (`$AEP_HOME`, default `~/.aep/`), the OS temp dir through its API, and the
-   folders `rules/version-control.md` declares under `outside:`. Make no
+   folders `settings.md` declares under `outside:`. Make no
    folder outside these, a drive root included. Read anywhere; another
    repository is read, never written. *Why: the human can see and undo
    everything you did.*
@@ -61,8 +61,8 @@ Ask about the left column up front, and after that only when rule 6 stops you. D
 yourself, and record significant choices with one line of why.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
-unless the human's profile says otherwise; a project or a vision may only lower
-it. Work that needs more runs at the cap and asks the human to raise it; it
+unless the human's own settings say otherwise; a project or a vision may only
+lower it. Work that needs more runs at the cap and asks the human to raise it; it
 never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ## The loop
@@ -80,15 +80,16 @@ request. Small work is small: a one-screen spec and one commit. Use helpers only
 ```
 .aep/
   protocol.md  skills/  agents/  templates/  scripts/   AEP's, replaced by upgrades
-  rules/  contexts/  references/  visions/  efforts/        the repository's
+  settings.md  rules/  contexts/  references/  visions/  efforts/   the repository's
   friction.md  product.md  board.mjs                      the repository's
   index.md                                                derived; regenerate, never edit
-  scratch/  worktrees/                                    per clone, gitignored
-~/.aep/  profile.md  references/                          the human's, shared by every project
+  settings.local.md  scratch/  worktrees/                 per clone, gitignored
+~/.aep/  settings.md  references/                         the human's, shared by every project
 ```
 
 | Kind | Holds |
 | --- | --- |
+| settings | values, then one-line preferences; `.aep/` wins over `~/.aep/`, `.local` over both |
 | rules | what must be done here; a rule may tighten this protocol, never loosen it |
 | contexts | what to know about an area of the code, and where to look |
 | references | how a tool is used here, pinned to the version it was verified on |
@@ -96,8 +97,8 @@ request. Small work is small: a one-screen spec and one commit. Use helpers only
 | efforts | one change: `spec.md`, and `notes/` or `evidence/` when they earn it |
 | product | optional: what the product is for its whole life, above the visions; read it when it exists |
 
-New files copy their shape from `templates/`. Every Markdown file carries
-`use-when:`, the moment it applies.
+New files copy their shape from `templates/` and carry `use-when:`, the
+moment they apply.
 
 ## Finding what applies
 
@@ -124,14 +125,13 @@ the rest, and where AEP may be named.
 ## Ownership
 
 AEP's files, the tree's first line, are installed verbatim and replaced by
-upgrades; an upgrade touches nothing else but a missing or pointer-only `CLAUDE.md`. A local variation is a rule, not
-an edit to AEP's files.
+upgrades, which touch nothing else but a missing or pointer-only `CLAUDE.md`. A local variation is a rule, not
+an edit to them.
 
 ## Memory
 
 Durable knowledge lives in files, never in a runtime's own memory: what you
 had to look up, write down once with `[[skills/learn]]`. The project's own
-instructions (its `AGENTS.md`, `rules/`) outrank the human's profile and any
-global instructions file, except that only the profile raises the cap; the
-profile fills what they leave open. `[[skills/learn/home]]` says what
-`~/.aep/` holds.
+instructions (`AGENTS.md`, `rules/`) outrank the human's settings, which fill
+what they leave open; only `~/.aep/settings.md` raises the cap.
+`[[skills/learn/home]]` has the order.

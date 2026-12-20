@@ -20,7 +20,7 @@ references that apply, and the code you will change. If the effort comes from a 
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
-profile if the session did not already show it.
+settings files if the session did not already show them.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each

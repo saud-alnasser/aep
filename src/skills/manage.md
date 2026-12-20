@@ -31,22 +31,28 @@ a file only the human can vouch for, such as 5.4's `.aep/product.md`, is
 drafted, shown, and written only on their yes. Where the human asked
 for it merged, its spec says `merge: auto`, the grant the guard reads.
 
+**Settings in one file.** From 5.7 they live in `.aep/settings.md`
+(`[[skills/learn/home]]`). Show the human `aep settings --move`; on their yes add
+`--apply` in the upgrade's surface. Their `profile.md` is shared, so `--move
+--home --apply` waits until every repository they work in runs 5.7. Then offer
+to move each preference that names one project to its `settings.local.md`.
+
 The upgrade leaves every open effort as it is: its spec, branch and worktree
 carry on, and `aep open <effort>` re-enters it; its worktree keeps the old
 `.aep/` until the upgrade is merged into its branch, as `aep land` does. Upgrading to 5.4 asks two more
 things of the human, and is not finished until both are settled:
 
-- **The model roster.** Where `~/.aep/profile.md` has none, propose one
+- **The model roster.** Where the human's settings have none, propose one
   (`[[skills/learn/models]]`): providers, models, which are reachable now, and
   for each its `provider:`, `tier:`, the tiers it `fills:` (all four filled),
   roles, levels, `when:` hints (with the sources behind them), `only-when:`
   gates and `fallback:`; and the `default:` block (model, floor, cap). Where
-  the profile holds an older shape (a flat `effort-cap:`, `level-cap:`,
+  they hold an older shape (a flat `effort-cap:`, `level-cap:`,
   `floor:` or `default:`, `default: true`, `use: rare`, `good-for:`, a `tier:`
   list, an entry without `provider:`, or a tier left unfilled), propose the
   same entries in the shape `[[skills/learn/roster]]` shows. Write it only once
   they confirm or edit it, and only once every repository they work in runs
-  5.4.2 or later: the profile is shared, and an older release misreads it.
+  5.4.2 or later: the file is shared, and an older release misreads it.
 - **Open issue and pull request bodies.** `aep bodies` shows, as a dry run,
   the `AEP` fold it would add or rewrite at the end of each body AEP created,
   and touches nothing a person or another tool wrote. Show the human the dry
@@ -70,7 +76,7 @@ layout straight to 5; it would orphan its decisions.
 
 Answer from `protocol.md`: the rules, who decides what, and the loop. Point the
 human at `/aep:vision` for anything bigger than one pull request and
-`/aep:effort` for one change. Keep it to a screen.
+`/aep:effort` for one change.
 
 ## Audit
 
@@ -102,8 +108,8 @@ most, and to decide what AEP should stop doing. Weights: input 1, cache write
 When the human asks, fold runtime memory files (for Claude Code,
 `~/.claude/projects/*/memory/*.md`) and global instructions files (such as
 `~/.claude/CLAUDE.md`) into AEP's homes (`[[skills/learn/home]]`): standing
-preferences into `~/.aep/profile.md`, the model agents run on into its tier
-map, tool and machine facts into `~/.aep/references/`, project decisions into
+preferences into the settings file they reach, the model agents run on into the
+roster, tool and machine facts into `~/.aep/references/`, project decisions into
 the repository's rules, contexts or visions. Show the plan first; move nothing
 the human did not agree to; leave the originals for the human to delete. An
 upgrade names the parts of a global file AEP already carries.

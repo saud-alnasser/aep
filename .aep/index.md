@@ -14,20 +14,20 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/runtimes]]: setting a level or a model, showing a visual, arming a timer, waiting on checks, or launching an agent on another provider, in the runtime you are in
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
-  - [[skills/effort/tracker]]: tracker is github or gitlab in rules/version-control.md, and an effort or a vision opens, closes, or stops
+  - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
 - [[skills/learn]]: you had to look something up about a tool, an area of the code, or the human's preferences, and the next agent should not have to look again
-  - [[skills/learn/home]]: reading or changing what AEP keeps for the human across projects: the profile, the cap, the model roster and floor, the references, or where they live
+  - [[skills/learn/home]]: reading or changing a setting or a standing preference, at home, for a project or for one person in it, or what AEP keeps in ~/.aep/
   - [[skills/learn/models]]: choosing which model an agent runs on, writing or changing the human's model roster, or wondering why a spec never names a model
   - [[skills/learn/product-docs]]: reading or updating a product document the human wrote: a specs.md, a design document, a technical design PDF, wireframes, or a brief
-  - [[skills/learn/roster]]: writing or reading the human's model roster in their profile, or reading why aep route picked a model
+  - [[skills/learn/roster]]: writing or reading the human's model roster in their settings, or reading why aep route picked a model
   - [[skills/learn/routing]]: reading why aep route picked a model, or what runs when a model cannot
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
-  - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a profile, and the human wants to know what can go and what a tool should enforce instead
+  - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a person's settings, and the human wants to know what can go and what a tool should enforce instead
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
@@ -65,6 +65,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 ## Rules
 
 - [[rules/authoring]]: changing anything under src/, the files AEP ships
+- [[rules/claude-code]]: changing what AEP tells an agent, or anything made for Claude Code: hooks, CLAUDE.md, settings, skills, subagents, adapters, guardrails
 - [[rules/review]]: reviewing a diff in this repository
 - [[rules/version-control]]: committing, branching, opening an effort, or preparing work to land
 

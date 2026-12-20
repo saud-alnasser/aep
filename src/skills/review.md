@@ -66,7 +66,7 @@ the code yourself:
 | Verdict | Do |
 | --- | --- |
 | real, in scope | fix it |
-| real, out of scope or pre-existing | put it under `# Needs you`, or propose a follow-up effort; it never grows a round, unless the profile asks to fix its shape now |
+| real, out of scope or pre-existing | put it under `# Needs you`, or propose a follow-up effort; it never grows a round, unless the human's settings say to fix it now |
 | wrong | decline it, with one line of why |
 | a matter of taste the human owns | put it under `# Needs you` |
 
