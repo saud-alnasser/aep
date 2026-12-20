@@ -15,7 +15,8 @@ Claude Code loads `AGENTS.md` by itself in every session.
 - **The team's settings stay the team's.** A local file cannot set the tracker,
   base branch, setup, gate, stacking, outside folders or the long-paths rule,
   raise the cap, or grant a merge. `aep status` and `aep check` name one that
-  tries.
+  tries, and any setting whose name is misspelt. The shared board is built
+  without the local file.
 - **`aep settings`** prints every value in force and the file it came from.
   `aep settings --move` moves a project's older settings into the new file, and
   `--move --home` renames your `profile.md`. Both show the change first, and
