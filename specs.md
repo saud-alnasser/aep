@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.6.0
+**Version:** 5.6.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1205,7 +1205,7 @@ the gate holds there too, at `close` and `land`.
 `install.mjs --into <repo>` installs; `--update` upgrades; `--adapters` and
 `--automation` write runtime adapters and forge automation on request;
 `--dry-run` prints without writing. An upgrade replaces AEP's files and never
-touches the repository's, then runs the installed `aep status`, whose sweep
+touches the repository's, `CLAUDE.md` below excepted, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
@@ -1219,6 +1219,18 @@ profile has no model roster, that the agent should propose one for the human
 to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
 while there is no `.aep/product.md`, that the agent should draft one for the
 human to confirm (11.12). `merge: ask` reads as `human`.
+
+Claude Code loads `AGENTS.md` through an import: install and upgrade write a
+`CLAUDE.md` holding the one line `@AGENTS.md` where there is none (unless
+`--adapters` names other runtimes only), and replace one that holds only a
+pointer, such as the paragraph AEP wrote before 5.6.1. A `CLAUDE.md` with any
+text of its own is the repository's. The run says in one line that it lacks the
+import, and adds it, every other byte kept, only under the human's grant:
+`--claude-md`, or `--adapters claude` where the file does not mention
+`AGENTS.md`. One that imports it already is left alone, with nothing printed.
+`.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`; a symlink is
+never written through. The `@` form is Claude Code's: every other target reads
+`AGENTS.md` itself and gets no pointer.
 
 An upgrade also removes what the running release retired since the one
 installed, such as the five effort pages retired in 5.6, keeps a note the
@@ -1310,6 +1322,9 @@ upgrade notes.
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
+- `CLAUDE.md` is written where missing, replaced where only a pointer, kept to
+  the byte where it has text of its own and no grant, and unchanged by a second
+  run or where it imports `AGENTS.md` already;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the
   repository's own instructions, and not on one in a code block;
 - `open` and `builder` refuse below the disk floor and warn below the mark;

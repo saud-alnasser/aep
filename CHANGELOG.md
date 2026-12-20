@@ -1,5 +1,33 @@
 # Changelog
 
+## 5.6.1
+
+Claude Code loads `AGENTS.md` itself, in every session. AEP used to ask the
+agent to read it.
+
+### Changed
+
+- **`CLAUDE.md` imports `AGENTS.md`.** The file AEP writes is now the one line
+  `@AGENTS.md`, which Claude Code expands when a session starts
+  ([its documentation](https://code.claude.com/docs/en/memory#import-additional-files)).
+  Install and upgrade write it where there is no `CLAUDE.md`, with or without
+  the Claude adapter, and replace one that holds only a pointer, such as the
+  paragraph earlier releases wrote or "Read `AGENTS.md`."
+- **A `CLAUDE.md` with text of its own is changed only when you say so.** An
+  upgrade prints one line when it lacks the import. `--claude-md` adds the
+  import and keeps the rest.
+
+### Fixed
+
+- **The installer no longer writes through a `CLAUDE.md` that is a symlink**,
+  which would have changed the file it names.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. Nothing has to change. If your
+`CLAUDE.md` has text of its own that only repeats `AGENTS.md`, you can replace
+it with the one line `@AGENTS.md`.
+
 ## 5.6.0
 
 AEP follows Claude's current best practices

@@ -14,7 +14,7 @@
 // reported for a person to decide.
 //
 //   node install.mjs --into <repo> [--update] [--adapters claude,opencode]
-//                     [--automation github] [--dry-run]
+//                     [--automation github] [--claude-md] [--dry-run]
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ import {
   CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
   retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
-import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
 import { LONG_PATHS_COMMAND, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
@@ -47,6 +47,7 @@ const report = {
   written: [], preserved: [], seeded: [], skipped: [], created: [], edited: [], strays: [],
   removed: [], seededReferences: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
   notices: [], warnings: [], adapters: [], pruned: [], pointed: [], automation: [],
+  unimported: null,
 };
 
 /** Writes a paragraph wrapped, every line under the same indent. */
@@ -571,68 +572,47 @@ function offerAutomation(repo, aep, from, name, dryRun) {
 }
 
 /**
- * The paragraph a runtime entrypoint carries, and the whole of what one says.
+ * Claude Code's entry file, which imports the canonical one.
  *
- * It names the canonical entrypoint and nothing under `.aep/`. A pointer that
- * named the bootstrap directly would be a second thing to update the day the
- * canonical entry moves, and the two would disagree in the file a runtime
- * loads first.
+ * Every other runtime AEP targets reads `AGENTS.md` itself. Claude Code does
+ * too, but only in a repository with no `CLAUDE.md`, so one without the import
+ * hides it.
+ *
+ * AEP writes the file where there is none and replaces one that is only a
+ * pointer. Any other text is the repository's: `--claude-md`, or asking for the
+ * Claude adapter, is the human's grant to add the import to it, and without one
+ * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
+ * other home. A symlink, or the text git checks one out as on Windows, is left
+ * alone: writing through it changes the file it names.
  */
-function pointerTo(canonical) {
-  return [
-    '## Start here',
-    '',
-    `Read **\`${canonical}\`** in this directory. It is this repository's entrypoint,`,
-    'and it is not specific to any one runtime.',
-  ].join('\n');
-}
-
-/**
- * One entrypoint per targeted runtime, pointing at the canonical one.
- *
- * Three cases, and the third is the one worth writing down:
- *
- *   the runtime reads the canonical entry   nothing to write. A pointer from a
- *                                           file to itself is a loop
- *   its entrypoint does not exist           write the pointer, and only that
- *   its entrypoint exists                   append the pointer and change
- *                                           nothing else
- *
- * The third case is what makes this safe to run on a repository that had a
- * `CLAUDE.md` years before AEP. That file is the repository's, it may say
- * anything, and an installer that rewrites it destroys instructions nobody
- * asked it to touch. Appending is the only operation available on a file whose
- * contents are none of AEP's business.
- */
-function installEntrypoints(repo, requested, dryRun) {
-  const pointer = pointerTo(CANONICAL_ENTRYPOINT);
-  const written = new Set();
-
-  for (const name of requested) {
-    const entry = TARGETS[name].entry;
-    if (!entry || entry === CANONICAL_ENTRYPOINT || written.has(entry)) continue;
-    written.add(entry);
-
-    const target = path.join(repo, entry);
-    const exists = fs.existsSync(target);
-    const before = exists ? fs.readFileSync(target, 'utf8') : '';
-
-    // Idempotent by content rather than by a marker: a marker is a thing to
-    // maintain, and an update that appends a second identical paragraph every
-    // run is the failure this guards.
-    if (before.includes(CANONICAL_ENTRYPOINT)) {
-      report.skipped.push(`${entry} (already points at ${CANONICAL_ENTRYPOINT})`);
-      continue;
-    }
-
-    const body = exists
-      ? `${before.replace(/\s+$/, '')}\n\n${pointer}\n`
-      : `${pointer}\n`;
-    if (!dryRun) fs.writeFileSync(target, body);
-    report.pointed.push(exists ? `${entry} (pointer added, rest untouched)` : entry);
+function installClaudeEntry(repo, requested, granted, dryRun) {
+  const entry = TARGETS.claude.entry;
+  const present = [entry, `${TARGETS.claude.dir}/${entry}`]
+    .map((rel) => ({ rel, file: path.join(repo, rel), stat: fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) }))
+    .filter(({ stat }) => stat);
+  if (present.length === 0) {
+    if (requested.length > 0 && !requested.includes('claude')) return;
+    if (!dryRun) fs.writeFileSync(path.join(repo, entry), importEntry('').text);
+    report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
+    return;
   }
-}
 
+  const grant = granted ? 'full' : requested.includes('claude') ? 'adapter' : 'none';
+  const plans = [];
+  for (const { rel, file, stat } of present) {
+    const text = stat.isFile() ? fs.readFileSync(file, 'utf8') : null;
+    if (text === null || /^(?:\.\.?\/)*AGENTS\.md$/.test(text)) return;
+    plans.push({ rel, file, ...importEntry(text, { from: path.posix.dirname(rel), grant }) });
+  }
+  if (plans.some((plan) => plan.state === 'imported')) return;
+  const { rel, file, state, text } = plans[0];
+  if (state === 'ungranted') {
+    report.unimported = `${rel} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it. With the human's yes, add --claude-md to this command: it adds one line and keeps the rest`;
+    return;
+  }
+  if (!dryRun) fs.writeFileSync(file, text);
+  report.pointed.push(state === 'replaced' ? `${rel} (was only a pointer, now imports ${CANONICAL_ENTRYPOINT})` : `${rel} (import added, rest untouched)`);
+}
 
 function ensureDir(target, dryRun) {
   if (fs.existsSync(target)) return;
@@ -713,7 +693,7 @@ function main() {
   for (const dir of [...REPOSITORY_DIRS, ...PER_CLONE_DIRS]) ensureDir(path.join(aep, dir), dryRun);
 
   installSeeds(repo, from, aep, dryRun);
-  installEntrypoints(repo, requested, dryRun);
+  installClaudeEntry(repo, requested, args.includes('--claude-md'), dryRun);
   const ignoreTarget = path.join(aep, '.gitignore');
   if (!dryRun) fs.copyFileSync(path.join(from, GITIGNORE_SOURCE), ignoreTarget);
   report.written.push(ignoreTarget);
@@ -773,7 +753,7 @@ function main() {
   list(`runtime adapter${report.adapters.length === 1 ? '' : 's'} installed`, report.adapters, asIs);
   list('stale AEP wrappers removed from runtime directories', report.pruned, asIs);
   list('locally edited and replaced, recover from version control if wanted', report.edited);
-  list('runtime entrypoints pointing at the canonical one', report.pointed, asIs);
+  list('runtime entrypoint importing the canonical one', report.pointed, asIs);
   list('repository-owned starting points seeded, review each', report.seeded, asIs);
   list('seeds skipped', report.skipped, asIs);
   list('repository-owned files preserved', report.preserved);
@@ -832,6 +812,7 @@ function main() {
       for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
     }
   }
+  if (report.unimported) process.stdout.write(`\n${report.unimported}\n`);
   if (report.longPaths) process.stdout.write(`\n${report.longPaths}\n`);
   for (const warning of report.warnings) process.stdout.write(`\nwarning: ${warning}\n`);
   // The ceiling on reasoning effort is said at install and every upgrade, so

@@ -17,7 +17,10 @@ surface:
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It replaces AEP's files and never touches the repository's, then sweeps the
+It replaces AEP's files and never touches the repository's, save `CLAUDE.md`:
+written as the one line `@AGENTS.md` where missing or only a pointer. Where it
+says one with text of its own lacks the import, ask the human, and on a yes add
+`--claude-md`. Then it sweeps the
 worktrees finished efforts left and any drive letter into the project, and on
 Windows sets `core.longpaths`, printing what it did. Then read the
 changelog's upgrade notes for every release in between, apply what they ask of

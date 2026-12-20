@@ -30,7 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CANONICAL_ENTRYPOINT, readArtifact, topLevel, walk } from './contract.mjs';
+import { CANONICAL_ENTRYPOINT, outsideFences, readArtifact, topLevel, walk } from './contract.mjs';
 
 /**
  * From an adapter's own root back to the payload it wraps.
@@ -304,6 +304,51 @@ export const TARGETS = {
     fallback: (kind, name, shape, canonical) => (kind === 'skill' ? absent(canonical) : null),
   },
 };
+
+/** Whether Claude Code would load the canonical entry from `text`, a file in `from`. Code and comments import nothing. */
+function importsCanonical(text, from) {
+  const prose = outsideFences(text).replace(/<!--[\s\S]*?-->/g, '').replace(/`[^`\n]*`/g, '');
+  return [...prose.matchAll(/(?<!\S)@(\S+)/g)].some(([, target]) => path.posix.join(from, target) === CANONICAL_ENTRYPOINT);
+}
+
+/**
+ * Whether `text` does nothing but send its reader to the canonical entry: the
+ * paragraph AEP wrote before 5.6.1, or one line such as "Read `AGENTS.md`."
+ * Deliberately narrow, since what matches is replaced: any other word is the
+ * repository's, a heading's included.
+ */
+function onlyPoints(text) {
+  const words = text
+    .replace(/^\uFEFF?\s*#+ (?:Start here|CLAUDE(?:\.md)?|Claude Code)[ \t]*$/im, '')
+    .replace(/\[(`?)AGENTS\.md\1\]\((?:\.\/)?AGENTS\.md\)/g, 'AGENTS.md')
+    .replace(/[`*\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return words === '' || /^(?:Read|See) (?:\.\/)?AGENTS\.md(?: first)?(?: in this directory)?\.?(?: It is this repository's entrypoint, and it is not specific to any one runtime\.)?$/i.test(words);
+}
+
+/**
+ * What a `CLAUDE.md` calls for, so that Claude Code loads the canonical entry
+ * itself: it expands an `@path` line at session start, where a sentence asking
+ * the agent to read the file costs a step and can be skipped. The syntax is
+ * Claude Code's alone. `from` is the file's folder, since an import resolves
+ * from the file that holds it.
+ *
+ *   imported    nothing to do
+ *   replaced    the file held only a pointer, or nothing
+ *   added       the repository's own text, under `grant`: `full`, or `adapter`
+ *               where the file does not mention the canonical entry
+ *   ungranted   the repository's own text, and no grant that covers it
+ */
+export function importEntry(text, { from = '.', grant = 'none' } = {}) {
+  if (importsCanonical(text, from)) return { state: 'imported' };
+  const line = `@${path.posix.relative(from, CANONICAL_ENTRYPOINT)}`;
+  if (onlyPoints(text)) return { state: 'replaced', text: `${line}\n` };
+  if (grant !== 'full' && !(grant === 'adapter' && !text.includes(CANONICAL_ENTRYPOINT))) return { state: 'ungranted' };
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const blank = /\n\r?\n$/.test(text) ? '' : text.endsWith('\n') ? eol : eol + eol;
+  return { state: 'added', text: `${text}${blank}${line}${eol}` };
+}
 
 /**
  * The reasoning effort an agent runs at where its role fixes one, as the

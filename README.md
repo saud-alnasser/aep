@@ -97,6 +97,9 @@ Run the installer from a checkout of this repository:
 node <checkout>/src/scripts/install.mjs --into <repository> --adapters claude
 ```
 
+It also points `CLAUDE.md` at `AGENTS.md`, so Claude Code loads it every
+session. A `CLAUDE.md` you already have keeps all its text.
+
 </details>
 
 ---
@@ -283,7 +286,7 @@ This repository is both AEP's source and one of its users:
 
 ```
 specs.md                  the specification
-AGENTS.md                 the entrypoint
+AGENTS.md                 the entrypoint, which CLAUDE.md imports for Claude Code
 src/                      everything that ships: protocol, skills, agents,
                           templates, scripts, seeds, the repository kit,
                           and the runtime adapters

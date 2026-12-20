@@ -27,7 +27,9 @@ Check a change with `<the command CI runs>`.
 <Optional, and short. Most things belong in a rule that loads when it applies.>
 ```
 
-For a runtime that reads another file, that file is one line pointing at
+For Claude Code, `CLAUDE.md` is the one line `@AGENTS.md`: it loads the file at
+session start, where a sentence asking the agent to read it can be skipped. For
+another runtime that reads its own file, that file is one line naming
 `AGENTS.md`.
 
 Point; do not restate the protocol here. A summary in an entrypoint is a second

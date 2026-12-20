@@ -889,7 +889,7 @@ section('entrypoint', async () => {
     eq(importEntry(text), { state: 'replaced', text: LINE }, `the pointer ${named(text)} becomes the import`);
   }
   // Its own text: kept without a grant, only added to with one, and once.
-  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', '```\nnever closed\n', '<!-- never closed\n']) {
+  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', 'See [AGENTS.md](docs/agents.md).\n', '```\nnever closed\n', '<!-- never closed\n']) {
     eq(importEntry(text), { state: 'ungranted' }, `${named(text)} is the repository's, and waits for a grant`);
     const added = importEntry(text, { grant: 'full' });
     const blank = text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
