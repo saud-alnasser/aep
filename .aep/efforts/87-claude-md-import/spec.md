@@ -53,4 +53,13 @@ installed plugin.
 
 # Decisions
 
+- A pointer-only `CLAUDE.md` is replaced, not only reported: the human's word over the brief's. "Only a pointer" is a narrow pattern, since what matches is lost; any other word, a heading's included, makes it the repository's.
+- The file is written with or without `--adapters claude`, since a repository on the plugin never asks for the adapter. Adapters named without `claude` mean no `CLAUDE.md`.
+- The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.
+- What a text calls for is a pure function beside the runtime targets, so the suite tests 30 texts without 30 installs.
+- `.claude/CLAUDE.md` counts as the same file: writing a second one beside it would load both.
+
 # Needs you
+
+- A limit of the import itself, measured with Claude Code 2.1.353: a `claude -p` session started in a subfolder does not load `AGENTS.md`, since an import outside the working folder needs approval; an interactive one asks once, per the documentation. With no `CLAUDE.md` at all, current versions read `AGENTS.md` by themselves. I kept the one line you asked for; say so if you would rather have no file.
+- Merge the pull request, then update the installed plugin as `AGENTS.md` says.

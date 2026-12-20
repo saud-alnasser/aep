@@ -28,6 +28,10 @@ Run `/aep:manage` and ask it to upgrade. Nothing has to change. If your
 `CLAUDE.md` has text of its own that only repeats `AGENTS.md`, you can replace
 it with the one line `@AGENTS.md`.
 
+Start Claude Code at the repository's root, or an effort's worktree. From a
+subfolder it counts `AGENTS.md` as an import from outside: it asks once before
+loading it, and `claude -p` goes on without it.
+
 ## 5.6.0
 
 AEP follows Claude's current best practices
