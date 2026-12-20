@@ -61,7 +61,7 @@ that lower file, else `~/.aep/settings.md`, which alone raises it.
 The cap never stops work. When the work needs more than the cap allows, keep
 working at the cap and ask the human to raise it: say under `# Needs you` what
 needs it and why, and in your next report (under a vision, to the vision
-thread). Never pause on the answer, and never exceed the cap. Adapted from
+thread). Where their own `settings.local.md` sets it, only the report. Never pause on the answer, and never exceed the cap. Adapted from
 pstack's `principle-never-block-on-the-human` by Lauren Tan (MIT licence),
 https://github.com/cursor/plugins/tree/main/pstack.
 
@@ -70,7 +70,7 @@ https://github.com/cursor/plugins/tree/main/pstack.
 When part of the work turns harder (a bug whose cause is unknown) or easier
 (only docs are left), change your level or tier for that part, within the cap,
 without asking. Record it under `# Decisions` when you change it, with why, and
-again when you return to the spec's level once that part is done. Leave
+again when you return to the spec's level. Leave
 `effort:` alone for a passing change; edit it only when the whole effort was
 misjudged, and say so there.
 

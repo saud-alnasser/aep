@@ -1189,17 +1189,22 @@ section('settings', async () => {
   const kept = ['Home', 'Team', 'Own'].map((word) => (full.match(new RegExp(`: ${word} `, 'g')) ?? []).length);
   ok(kept.every((count) => count >= 8) && kept[2] >= kept[0], 'and shows some of each file, the human\'s own for the project most', kept);
 
+  // One long last line is cut inside, not dropped back to the line before it.
+  write(home, 'settings.md', block('', `\n- 2026-01-01: Short.\n- 2026-01-01: ${'word '.repeat(560)}\n`));
+  const long = session(repo);
+  ok(long.length > 9000 && long.length <= 9600 && (long.match(/\bword\b/g) ?? []).length >= 180, 'and a part is cut by what the whole is over, not by far more', [long.length, (long.match(/\bword\b/g) ?? []).length]);
+
   // A project on an earlier release has no such files, and nothing ignores one there.
   fs.writeFileSync(ignore, 'scratch/\nworktrees/\n');
   ok(!/settings\.local\.md where|as a change to commit/.test(session(repo)) && session(repo).includes(`Write standing preferences to ${path.join(home, 'settings.md')}`), 'a repository whose ignore file does not cover local files is not offered one', session(repo).slice(-600));
   fs.writeFileSync(ignore, 'scratch/\nworktrees/\n*.local.md\n');
 
   // Any *.local.md is one person's: not indexed, and no defect of the repository's.
-  write(repo, '.aep/rules/mine.local.md', 'Run subst W: C:/deep first.\n');
+  write(repo, '.aep/rules/mine.local.md', 'Run subst W: C:/deep first.\n\nYou MUST ALWAYS do it.\n');
   write(repo, '.aep/settings.local.md', block('', '\n- 2026-01-03: subst W: here.\n'));
   node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo, env });
   const private_ = aepRun(repo, 'check');
-  ok(private_.code === 0 && !read(path.join(aep, 'index.md')).includes('mine.local'), 'a person\'s own file is neither checked nor indexed', private_.stdout);
+  ok(private_.code === 0 && !/mine\.local/.test(private_.stdout) && !read(path.join(aep, 'index.md')).includes('mine.local'), 'a person\'s own file is neither checked nor indexed', private_.stdout);
   fs.rmSync(path.join(aep, 'rules', 'mine.local.md'));
 
   // What the home may not set, and a name no setting has, are named too.
@@ -1209,15 +1214,33 @@ section('settings', async () => {
   ok(['gate', 'model', 'merge', 'trim-aftr'].every((key) => named.some((line) => line.startsWith(`${key} in ~/.aep/settings.md is ignored`))) && named.some((line) => line.startsWith('trim-aftr in .aep/settings.local.md')) && named.length === 5, 'a setting in the wrong file and a misspelt one are named', named);
   ok(/trim-aftr in ~\/\.aep\/settings\.md/.test(aepRun(repo, 'status').stdout) && /trim-aftr in ~\/\.aep\/settings\.md/.test(aepRun(repo, 'check').stdout), 'by status and by check');
 
+  // A cap that says no level would lift the ceiling in silence, so it is named.
+  const unclear = (file, text) => {
+    for (const rel of ['settings.md', 'settings.local.md']) write(repo, `.aep/${rel}`, block(''));
+    write(home, 'settings.md', block(''));
+    write(file === 'home' ? home : repo, file === 'home' ? 'settings.md' : `.aep/${file}`, block(text));
+    return contract.settingsOf(aep, { home }).problems;
+  };
+  for (const [file, text, named] of [
+    ['settings.md', 'cap: { levle: low }\n', /^cap in \.aep\/settings\.md says no level/], ['settings.local.md', 'cap:\n  levle: low\n', /^cap in \.aep\/settings\.local\.md says no level/],
+    ['settings.md', 'cap: [low]\n', /says no level/], ['settings.md', 'cap:\n', /says no level/],
+    ['home', 'default:\n  cap: { levle: low }\n', /^cap in default: of ~\/\.aep\/settings\.md says no level/], ['home', 'default:\n  cpa: { level: low }\n', /^cpa in default: of ~\/\.aep\/settings\.md is ignored/],
+  ]) ok(unclear(file, text).length === 1 && named.test(unclear(file, text)[0]), `a cap that says no level is named: ${file}, ${JSON.stringify(text)}`, unclear(file, text));
+  eq([unclear('settings.md', 'cap: low\n'), unclear('home', 'floor: strong\ndefault: claude-opus-5-5\nlevel-cap: high\nuse-when: "x"\n')], [[], []], 'and every shape that reads is not');
+
   // Nothing of the local file is on the page others see.
   write(repo, '.aep/settings.local.md', block('cap: { level: low }\ndisk-warn: 999999\nmodel: frontier\n'));
   draft(repo, 'hard', ['works'], 'effort: high\n');
   const asked = aepRun(repo, 'open', 'hard');
-  ok(asked.code === 0 && /in the next report alone/.test(asked.stdout) && !/under # Needs you/.test(asked.stdout), 'a cap only the human\'s own file lowers is never asked about in a committed spec', asked.stdout);
+  ok(asked.code === 0 && /in the next report alone/.test(asked.stdout) && !/under # Needs you/.test(asked.stdout) && /only the report\./.test(read(path.join(SRC, 'skills', 'effort', 'levels.md'))), 'a cap only the human\'s own file lowers is never asked about in a committed spec', asked.stdout);
+  for (const line of ['runs at cap low (local)', 'above the cap, low (local): it runs at low', 'efforts are capped at low (lowered by your own .aep/settings.local.md)']) ok(!/\blow \(|settings\.local/.test(contract.stripLocal(line).text), `a pull request's fold drops it: ${line}`, contract.stripLocal(line).text);
+  eq(contract.stripLocal('capped the list at ten (local) entries; cap medium, from the vision').taken, [], 'and keeps what is not a person\'s cap');
+  write(home, 'profile.md', '# Profile\n');
   const pages = tempDir('settings-board');
   for (const flag of ['--out', '--data']) ok(aepRun(repo, 'board', flag, path.join(pages, flag.slice(2))).code === 0, `aep board ${flag} builds`);
   const page = listFiles(pages).map((file) => read(path.join(pages, file))).join('\n');
-  ok(page.includes('hard') && /capped at high/.test(page) && !/lowered by your own|999999|low \(local\)|"cap":\s*"low"/.test(page), 'the shared board is built without the local file', /[^\n]{0,80}(lowered by your own|999999|low \(local\))[^\n]{0,80}/.exec(page)?.[0]);
+  ok(page.includes('hard') && /capped at high/.test(page) && !/lowered by your own|999999|low \(local\)|"cap":\s*"low"|profile\.md/.test(page), 'the shared board is built without the local file', /[^\n]{0,80}(lowered by your own|999999|low \(local\))[^\n]{0,80}/.exec(page)?.[0]);
+  fs.rmSync(path.join(home, 'profile.md'));
   ok(/low \(local\)/.test(aepRun(repo, 'status').stdout), 'while status, which only the human sees, says it');
 
   // A submodule is a checkout of its own: its parent's local file is not its.
@@ -1243,6 +1266,7 @@ section('settings', async () => {
     'a blank line inside a list': [`outside:\n${entry('C')}\n${entry('E')}tracker: none\nuse-when: "x"\n`],
     'a list at the margin': ['outside:\n- path: C:/t\n  owner: tool\n  cleanup: clean\nuse-when: "x"\n'],
     'an older cap name against the newer, in another file': ['use-when: "x"\neffort-cap: high\n', 'use-when: "x"\ncap: { level: low }\n'],
+    'a key written twice': ['use-when: "x"\ngate: "a"\ntracker: none\ngate: "b"\n'],
     'a cap settings.md has': ['use-when: "x"\ncap: { level: low }\n', null, 'level-cap: medium\n'],
   };
   for (const [name, [vcs, agents, now]] of Object.entries(layouts)) {
@@ -1255,6 +1279,9 @@ section('settings', async () => {
     eq(readAll(), was, `the move keeps every value: ${name}`);
     eq(settingsScript.moveProject(tree2, { apply: true }).moved, [], 'and is done once');
   }
+  write(tree2, 'rules/version-control.md', block('use-when: "x"\ncap: {}\n', '\n# V\n'));
+  const stopped = settingsScript.moveProject(tree2, { apply: true });
+  ok(/says no level/.test(stopped.stop ?? '') && /^cap: \{\}$/m.test(read(path.join(tree2, 'rules', 'version-control.md'))), 'a cap that says no level holds the move until it is put right', stopped);
 });
 
 section('open', () => {
@@ -3632,6 +3659,29 @@ section('guard', async () => {
     eq(writeAt(path.join(home, '.bashrc')), 'ask', `live, ${named}: a declared root or a folder holding the home folder widens nothing`);
     write(declaredRepo, holds, rule([declared, path.join(home, 'aep-verify-sneaked')]));
     eq(writeAt(path.join(home, 'aep-verify-sneaked', 'a.bin')), 'ask', `live, ${named}: an entry only in the working copy declares nothing`);
+  }
+
+  // The working copy's base: is one edit from naming another branch: the
+  // committed one still asks, and what is outside is still read from it.
+  {
+    const moved = makeRepo('guard-base-edit');
+    const sneaked = path.join(home, 'aep-verify-sneaked');
+    const said = (base, dirs = []) => `---\nbase: ${base}\n${dirs.length ? 'outside:\n' : ''}${dirs.map((dir) => `  - path: ${dir.replace(/\\/g, '/')}\n    owner: x\n    cleanup: y\n`).join('')}---\n`;
+    git(moved, 'branch', '-M', 'main');
+    write(moved, '.aep/settings.md', said('develop'));
+    git(moved, 'add', '-A');
+    git(moved, 'commit', '-q', '-m', 'base: develop');
+    git(moved, 'remote', 'add', 'origin', path.join(TMP, 'guard-base-edit-origin.git'));
+    git(moved, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+    const push = (name) => decide('Bash', { command: `git push origin HEAD:${name}` }, { cwd: moved, aepHome, tmp: [] }).decision;
+    git(moved, 'switch', '-q', '-c', 'evil');
+    write(moved, '.aep/settings.md', said('evil', [sneaked]));
+    git(moved, 'commit', '-qam', 'outside: mine');
+    git(moved, 'update-ref', 'refs/remotes/origin/evil', 'HEAD');
+    git(moved, 'switch', '-q', 'main');
+    write(moved, '.aep/settings.md', said('evil', [sneaked]));
+    eq([push('develop'), push('evil'), push('topic')], ['ask', 'ask', null], 'live: an uncommitted edit of base: adds a branch to ask about and takes none away');
+    eq(decide('Write', { file_path: path.join(sneaked, 'a.bin') }, { cwd: moved, aepHome, tmp: [] }).decision, 'ask', 'live: and does not choose which branch declares what is outside');
   }
 
   // With no base: field, the base is the repository's default branch, as aep.mjs finds it.

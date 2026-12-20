@@ -49,6 +49,8 @@ Claude Code loads `AGENTS.md` by itself in every session.
   text file, and that is recognised too.
 - **Adding to a `CLAUDE.md` keeps every byte already in it**, also where the
   file is not UTF-8. A UTF-16 file is left alone, and the run says so.
+- **The push guard reads the base branch from the committed settings**, so an
+  uncommitted edit to `base:` cannot make a push to it pass unasked.
 
 ### Upgrading
 

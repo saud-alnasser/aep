@@ -396,7 +396,25 @@ export function resolveContext(context = {}) {
     const said = (root) => SETTINGS.map((rel) => frontmatterField(path.join(root, '.aep', ...rel.split('/')), 'base')).find(Boolean);
     out.base = said(out.mainRoot) ?? said(out.roots[0])
       ?? defaultBranch(cwd);
+    // The base as committed. The working copy above is one edit away from
+    // naming another branch, so a push is asked about for either, and what is
+    // judged by the base's copy goes by this one. Looked up once, and only when
+    // something asks: it costs git calls.
+    let known;
+    const look = () => {
+      if (known) return known;
+      const usual = defaultBranch(out.mainRoot);
+      const remote = usual && primaryRemote(out.mainRoot, usual);
+      const at = (ref) => SETTINGS.map((rel) => git(out.mainRoot, ['show', `${ref}:.aep/${rel}`])).filter((text) => text !== null);
+      const merged = remote ? at(`${remote}/${usual}`) : [];
+      const named = [merged, at('HEAD')].map((texts) => texts.map((text) => fieldIn(text, 'base')).find(Boolean)).filter(Boolean);
+      known = { merged: named[0] ?? (merged.length ? usual : out.base), all: [...named, out.base].filter(Boolean) };
+      return known;
+    };
+    out.mergedBase = () => look().merged;
+    out.bases = () => look().all;
   }
+  if (out.mergedBase === undefined) out.mergedBase = () => out.base;
   // Whether a directory belongs to a repository running AEP.
   if (out.aepRepo === undefined) out.aepRepo = () => out.roots.some((root) => fs.existsSync(path.join(root, '.aep', 'protocol.md')));
   if (out.aepHome === undefined) out.aepHome = process.env.AEP_HOME || path.join(os.homedir(), '.aep');
@@ -411,9 +429,10 @@ export function resolveContext(context = {}) {
     let declared;
     out.outside = () => {
       if (declared) return declared;
-      const remote = out.base && primaryRemote(out.mainRoot, out.base);
+      const base = out.mergedBase();
+      const remote = base && primaryRemote(out.mainRoot, base);
       // The first that has the key says it, as `committedSettings` reads them.
-      const text = remote ? SETTINGS.map((rel) => git(out.mainRoot, ['show', `${remote}/${out.base}:.aep/${rel}`])).find((said) => fieldsHave(said, 'outside')) : null;
+      const text = remote ? SETTINGS.map((rel) => git(out.mainRoot, ['show', `${remote}/${base}:.aep/${rel}`])).find((said) => fieldsHave(said, 'outside')) : null;
       const wide = [os.homedir(), out.aepHome, ...out.roots].filter(Boolean).map(canonical);
       declared = outsideIn(text ?? '').map((dir) => path.resolve(dir))
         .filter((dir) => path.dirname(dir) !== dir && !wide.some((held) => inside(held, canonical(dir))));
@@ -472,7 +491,7 @@ export function resolveContext(context = {}) {
   const efforts = new Map();
   const effort = (dir) => {
     const where = dir ?? cwd;
-    if (!efforts.has(where)) efforts.set(where, effortAt(where, out.base));
+    if (!efforts.has(where)) efforts.set(where, effortAt(where, out.mergedBase()));
     return efforts.get(where);
   };
   if (out.visionOf === undefined) out.visionOf = (dir) => effort(dir)?.vision ?? null;
@@ -1050,7 +1069,7 @@ function checkLand(words, context) {
   if (!/^node(\.exe)?$/.test(words[0] ?? '') || words[2] !== 'land') return null;
   const script = words[1] ?? '';
   if (!/(^|[\\/])aep\.mjs$/i.test(script)) return null;
-  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd, context.base);
+  const own = typeof context.aepScripts === 'function' ? context.aepScripts(context.cwd) : ownAepScripts(context.cwd, context.mergedBase?.() ?? context.base);
   const resolved = canonical(path.resolve(context.cwd, script));
   if (!(own ?? []).some((file) => canonical(file) === resolved)) return null;
   let admin = false;
@@ -1275,7 +1294,7 @@ function checkGit(args, context) {
   if (force) hits.push('force');
   if (all) hits.push('all');
   if (tags) hits.push('tags');
-  const bases = new Set(['main', 'master', ...(context.base ? [context.base] : [])]);
+  const bases = new Set(['main', 'master', ...(context.bases?.() ?? [context.base])].filter(Boolean));
   const refspecs = positional.slice(1);
   const current = () => (typeof context.branch === 'function' ? context.branch(dir) : context.branch) ?? null;
   if (!refspecs.length) {

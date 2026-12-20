@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, aepHome, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { isMain, aepFoldLast, aepHome, capAskPlace, DEFAULT_HEARTBEAT, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, stageStrip, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -1724,9 +1724,7 @@ function open(root, args) {
   const project = projectAgents(aepIn(where.main, where));
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
   const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
-    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. ${cap.from === 'local'
-      ? 'The lower cap is the human\'s own, so ask in the next report alone: the spec is committed, and their file is nobody else\'s to read about'
-      : 'Ask the human to raise the cap, under # Needs you and in the next report'}`
+    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. So ${capAskPlace(cap)}`
     : null;
 
   // What it builds on decides where it starts. An effort waits for what it
@@ -3717,7 +3715,7 @@ function route(root, args) {
       : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
   }
   if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
-  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ask the human to raise the cap`);
+  if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
   const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
   const hint = pick.model?.when?.length ? `; for: ${pick.model.when.join('; ')}` : pick.model?.good_for ? `; for: ${pick.model.good_for}` : '';
   const fell = pick.fell_back ? `; fell back from ${pick.fell_back.from} (${pick.fell_back.why}) to ${pick.fell_back.via}` : '';

@@ -612,6 +612,15 @@ export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
 /** What else each file's frontmatter may hold without a word about it. */
 const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'use-when']);
 const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'model', 'floor', 'use-when']);
+/** The roster-wide settings in the home's `default:` block. */
+const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
+
+/** A `cap:` that says no level, which would lift the ceiling in silence, or null. */
+export function capWithoutLevel(fields, where) {
+  const said = fields?.cap;
+  if (said === undefined || capOf({ cap: said }) !== undefined) return null;
+  return `cap in ${where} says no level, so it is ignored: write cap: { level: ${EFFORT_CAPS.join(', ')} }, one of them`;
+}
 
 /** A key no settings file has, a typo most often, named so nobody believes it holds. */
 function unknownKeys(fields, known, where) {
@@ -662,12 +671,13 @@ export function committedSettings(read) {
       fields[key] = said[key];
       from[key] = rel;
     }
+    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`));
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
     problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`));
   }
-  return { fields, from, problems };
+  return { fields, from, problems: problems.filter(Boolean) };
 }
 
 /** A reader of the files under `root`, for `committedSettings`. */
@@ -710,12 +720,16 @@ export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
   const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
   for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
   for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
-  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`));
+  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
   const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
   for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
   for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
-  problems.push(...unknownKeys(general, HOME_KNOWN, atHome));
-  return { fields, from, ownCap: capOf(own.fields), problems };
+  const wide = general.default && typeof general.default === 'object' && !Array.isArray(general.default) ? general.default : {};
+  problems.push(...unknownKeys(general, HOME_KNOWN, atHome), ...unknownKeys(wide, DEFAULT_KNOWN, `default: of ${atHome}`));
+  problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`));
+  // Two files under the two names would leave one unread and nobody told.
+  if (atHome.endsWith(SETTINGS_FILE) && fs.existsSync(path.join(home, OLD_HOME_SETTINGS))) problems.push(`~/.aep/${OLD_HOME_SETTINGS} is not read, since ${atHome} is there: carry over what it still says, then delete it`);
+  return { fields, from, ownCap: capOf(own.fields), problems: problems.filter(Boolean) };
 }
 
 function readArtifactIf(file) {
@@ -729,7 +743,7 @@ function readArtifactIf(file) {
  */
 export function capOf(fields) {
   const said = fields?.cap;
-  if (said && typeof said === 'object' && !Array.isArray(said)) return said.level;
+  if (said && typeof said === 'object' && !Array.isArray(said) && said.level) return said.level;
   if (typeof said === 'string' && said) return said;
   return fields?.['level-cap'] ?? fields?.['effort-cap'];
 }
@@ -791,9 +805,6 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
   let level = DEFAULT_EFFORT_CAP;
   let from = 'default';
   const profile = homeSettings(home);
-  // Two files under the two names would leave one unread and nobody told.
-  const old = path.join(home, OLD_HOME_SETTINGS);
-  if (old !== profile && fs.existsSync(old)) problems.push(`${old} is not read, since ${profile} is there: carry over what it still says, then delete it`);
   const defaults = rosterDefaults(fs.existsSync(profile) ? readArtifact(profile).fields : {});
   const set = defaults.cap;
   if (set !== undefined) {
@@ -826,6 +837,16 @@ export function effortCap({ home = aepHome(), project = null, vision = null } = 
   }
   if (floor && effortRank(floor) > effortRank(level)) problems.push(`the level floor, ${floor}, in ${profile} is above the cap, ${level} (${from === 'profile' ? 'set in the same file' : from}): the cap wins; lower the floor or raise the cap`);
   return { level, from, floor, profile, problems };
+}
+
+/**
+ * Where to ask for a higher cap. One the human's own file lowers is never
+ * asked about in a spec: that is committed, and the file is nobody else's.
+ */
+export function capAskPlace(cap) {
+  return cap.from === 'local'
+    ? 'ask the human in the next report alone, never in the spec, since the lower cap is in their own uncommitted file'
+    : 'ask the human to raise the cap, under # Needs you and in the next report';
 }
 
 /** The one sentence install, upgrade, status and the session hook say about the cap. */
@@ -2037,6 +2058,9 @@ const LOCAL_DATA = [
   /(^|[\s(,;])(?:effort|level)-cap\b[^,;]*/gi,
   /(^|[\s(,;])cap:\s*\{[^}]*\}\s*,?\s*from (?:the profile|your settings)\b/gi,
   /(^|[\s(,;])(?:level floor|cap) [a-z]+, from (?:the profile|your settings)\b/gi,
+  // A cap from the human's own file for the project, as status, route and the notice say it.
+  /(^|[\s(,;])(?:the )?cap,? [a-z]+,? \(local\)/gi,
+  /(^|[\s(,;])(?:capped at [a-z]+ \()?lowered by your own \S*settings\.local\.md\b\)?/gi,
 ];
 
 /** `value` with one user's local data replaced by `<local>`, and what was taken out. */

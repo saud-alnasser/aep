@@ -16,8 +16,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  CAP_SETTINGS, LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, OLD_SETTINGS, PROJECT_SETTINGS, SETTINGS_FILE,
-  aepHome, effortCap, homeSettings, parseArtifact, projectAgents, readArtifact, settingsOf,
+  CAP_SETTINGS, capWithoutLevel, LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, OLD_SETTINGS, PROJECT_SETTINGS, SETTINGS_FILE,
+  aepHome, effortCap, homeSettings, parseArtifact, projectAgents, readArtifact, readerOf, settingsOf,
 } from './contract.mjs';
 
 /** The release that reads the files where they are now. */
@@ -28,7 +28,7 @@ const FRONTMATTER = /^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
 /** Every spelling of a setting an old rule may hold. */
 const MOVES = [...new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS])];
 
-/** Settings the gate and the guard read from the base branch, never from the change they judge. */
+/** Settings the gate and the guard take from what is committed on the base, never from the change they judge. */
 const JUDGES = ['gate', 'base', 'outside'];
 
 function oneLine(value) {
@@ -132,11 +132,14 @@ function plan(root) {
     let last = null;
     // The cap has three names and one value: any of them in a file read later settles it.
     if (CAP_SETTINGS.some((key) => known.has(key))) for (const key of CAP_SETTINGS) known.add(key);
-    for (const block of blocksOf(match[2].replace(/\r\n/g, '\n'))) {
+    const blocks = blocksOf(match[2].replace(/\r\n/g, '\n'));
+    for (const [index, block] of blocks.entries()) {
       const goes = block.key === null ? last : MOVES.includes(block.key);
       last = goes;
       if (!goes) kept.push(...block.lines);
-      else if (block.key !== null && known.has(block.key)) dropped.push(`${block.key} in .aep/${rel}`);
+      // Of a key written twice in one file the last one is in force.
+      else if (block.key !== null && blocks.slice(index + 1).some((later) => later.key === block.key)) dropped.push(`${block.key} in .aep/${rel}, the first of two: removed, since the last is the one in force`);
+      else if (block.key !== null && known.has(block.key)) dropped.push(`${block.key} in .aep/${rel}: removed, since .aep/${SETTINGS_FILE} sets it`);
       else {
         add.push(...block.lines);
         if (block.key) {
@@ -159,10 +162,13 @@ function plan(root) {
 
 /** `aep settings --move`: the project's old settings into `.aep/settings.md`. */
 export function moveProject(root, { apply = false } = {}) {
+  // Which cap is in force turns on one that says no level, so that is settled first.
+  const unclear = movable(root).length ? [SETTINGS_FILE, ...OLD_SETTINGS].map((rel) => capWithoutLevel(parseArtifact(readerOf(root)(rel) ?? '').fields, `.aep/${rel}`)).find(Boolean) : null;
+  if (unclear) return { moved: [], dropped: [], written: [], stop: `nothing moved: ${unclear}`, text: `nothing moved: ${unclear}\n`, summary: `nothing moved: ${unclear}` };
   const { files, moved, dropped } = plan(root);
   const lines = [
     ...moved.map((item) => `${item.key}: ${item.from} -> .aep/${SETTINGS_FILE}`),
-    ...dropped.map((item) => `${item}: removed, since .aep/${SETTINGS_FILE} sets it`),
+    ...dropped,
   ];
   // The file that gains the settings is written first: a run that stops here
   // leaves them in both, where the new file wins, and the next run finishes.

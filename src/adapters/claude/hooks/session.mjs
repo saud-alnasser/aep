@@ -243,7 +243,7 @@ async function main() {
   if (read(path.join(top, '.aep', 'product.md')) !== null) sections.push('The product\'s own vision is .aep/product.md: read it before a vision or an effort starts.');
 
   const { rows, cap } = await board(top);
-  if (cap.length) sections.push({ keep: 'cap', text: cap.join('\n') });
+  if (cap.length) sections.push({ keep: 'cap', text: cap.join('\n'), rest: 'node .aep/scripts/aep.mjs status shows it' });
   if (rows.length) {
     let text = rows.join('\n');
     if (text.length > BOARD_LIMIT) text = `${text.slice(0, BOARD_LIMIT)}\n(cut; node .aep/scripts/aep.mjs status shows the rest)`;
@@ -264,14 +264,14 @@ function standing(sections, home, top = null) {
     if (own && /^[-*] /m.test(own)) sections.push({ keep, text: `${whose}, which win over those above, from ${file}:\n${own}` });
   }
   const refs = references(home);
-  if (refs.length) sections.push({ keep: 'references', text: `User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.` });
+  if (refs.length) sections.push({ keep: 'references', text: `User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`, rest: 'that folder has the others' });
   sections.push(memoryNote(home, top));
 }
 
 /**
  * The sections as one text within the limit. A plain section stays whole; a
- * part with `keep` is cut at a line, in `KEEP`'s order, only by as much as the
- * whole is over, so the preferences that win and the note on where to write
+ * part with `keep` is cut, in `KEEP`'s order, by about as much as the whole is
+ * over and at the end of a line or a word where one is near, so the preferences that win and the note on where to write
  * the next one are never what falls off the end.
  */
 function fitted(sections) {
@@ -281,11 +281,13 @@ function fitted(sections) {
     const part = parts.find((item) => item.keep === name);
     const over = length() - CONTEXT_LIMIT;
     if (!part || over <= 0) continue;
-    const note = `\n(cut to fit; ${part.rest ?? 'the file it came from has the rest'})`;
+    const note = `\n(cut to fit; ${part.rest ?? 'its file has the rest'})`;
     const room = Math.max(KEEP[name], part.text.length - over - note.length);
     if (room + note.length >= part.text.length) continue;
-    const at = part.text.lastIndexOf('\n', room);
-    part.text = `${part.text.slice(0, at > KEEP[name] / 2 ? at : room)}${note}`;
+    // Never below what always stays, and never far back for a long line's start.
+    const least = Math.max(KEEP[name], room - 200);
+    const at = ['\n', ' '].map((mark) => part.text.lastIndexOf(mark, room)).find((index) => index >= least) ?? room;
+    part.text = `${part.text.slice(0, at)}${note}`;
   }
   return parts.map((part) => part.text).join('\n\n');
 }

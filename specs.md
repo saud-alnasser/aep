@@ -140,8 +140,9 @@ The frontmatter holds values; the body holds dated one-line preferences, which
 the session hook shows in the same order (18). What each file may set:
 
 - `tracker`, `base`, `setup`, `gate`, `stack`, `outside` and `long-paths` only in
-  `.aep/settings.md`. `gate`, and the `base` and `outside` the guard goes by, are
-  read from the base branch's copy.
+  `.aep/settings.md`. `gate`, and the `outside` the guard goes by, are read from
+  the base branch's copy. The guard takes `base` as committed there, and asks
+  before a push to that one and to any the working copy names.
 - `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees` and
   `trim-after` in any. The seed leaves these as comments, since a value in the
   team's file wins over the human's home.
