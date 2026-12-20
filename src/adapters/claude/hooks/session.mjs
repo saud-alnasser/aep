@@ -23,6 +23,9 @@ import { pathToFileURL } from 'node:url';
 const CONTEXT_LIMIT = 9500;
 const PREFERENCES_LIMIT = 3000;
 const BOARD_LIMIT = 4000;
+// Where a full session would pass the limit, what is cut first, and how much of
+// each part always stays. The human's own words for this project go last.
+const KEEP = { board: 1500, home: 1000, team: 1000, cap: 1200, references: 500, own: 1500 };
 // AEP's reasoning-effort scale, lowest first, as contract.mjs has it (this hook imports nothing but Node).
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -114,7 +117,7 @@ function capLines(board) {
   const cap = board?.effort_cap;
   if (typeof cap?.notice !== 'string') return [];
   const problems = Array.isArray(cap.problems) ? cap.problems.filter((item) => typeof item === 'string') : [];
-  const lines = [cap.notice, ...problems.map((problem) => `effort cap: ${problem}`)];
+  const lines = [cap.notice, ...problems.map((problem) => `settings: ${problem}`)];
   const models = board?.models;
   if (typeof models?.text === 'string') {
     lines.push(`Models, from your roster: ${models.text}. Shared files name roles, tiers and levels, never a model: pick each agent's model with node .aep/scripts/aep.mjs route <effort> --role <role> --log, which logs it in the effort's local log.`);
@@ -145,9 +148,18 @@ function layoutNote(top) {
   return 'AEP does not run in this repository. Offer /aep:install once; if the human declines, work normally and do not offer it again this session.';
 }
 
+/**
+ * Whether this project takes settings files: its release reads them from 5.7,
+ * when its `.aep/.gitignore` began to cover a person's own. Anywhere else that
+ * file would be one `git add -A` away from a commit.
+ */
+function takesSettings(top) {
+  return [top, mainCheckout(top)].every((at) => /^\*\.local\.md[ \t]*\r?$/m.test(read(path.join(at, '.aep', '.gitignore')) ?? ''));
+}
+
 /** Where knowledge goes, for every runtime: never into the runtime's own memory. */
 function memoryNote(home, top) {
-  const preference = top
+  const preference = top && takesSettings(top)
     ? `Write a preference of the human's as one dated line under the settings: in ${homeSettings(home)} where it holds in every project, in ${path.join(mainCheckout(top), '.aep', 'settings.local.md')} where it is theirs for this project, and in .aep/settings.md, as a change to commit, where it is the whole team's.`
     : `Write standing preferences to ${homeSettings(home)}, one dated line each.`;
   return `${preference} Machine and tool facts go to ${path.join(home, 'references')} and project knowledge to the repository's .aep/; never to this runtime's own memory, which no other runtime or agent sees.`;
@@ -231,11 +243,11 @@ async function main() {
   if (read(path.join(top, '.aep', 'product.md')) !== null) sections.push('The product\'s own vision is .aep/product.md: read it before a vision or an effort starts.');
 
   const { rows, cap } = await board(top);
-  if (cap.length) sections.push(cap.join('\n'));
+  if (cap.length) sections.push({ keep: 'cap', text: cap.join('\n') });
   if (rows.length) {
     let text = rows.join('\n');
     if (text.length > BOARD_LIMIT) text = `${text.slice(0, BOARD_LIMIT)}\n(cut; node .aep/scripts/aep.mjs status shows the rest)`;
-    sections.push(`Open work:\n${text}`);
+    sections.push({ keep: 'board', text: `Open work:\n${text}`, rest: 'node .aep/scripts/aep.mjs status shows it' });
   }
 
   standing(sections, home, top);
@@ -245,19 +257,41 @@ async function main() {
 /** The preferences, general ones first so a project's own come last and win; the references; the memory rule. */
 function standing(sections, home, top = null) {
   const text = preferences(homeSettings(home));
-  if (text) sections.push(`The human's standing preferences, from ${homeSettings(home)}:\n${text}`);
+  if (text) sections.push({ keep: 'home', text: `The human's standing preferences, from ${homeSettings(home)}:\n${text}` });
   // A project's files are shown where they hold a preference, not for a heading alone.
-  for (const [file, whose] of top ? [[path.join(top, '.aep', 'settings.md'), 'This project\'s preferences'], [path.join(mainCheckout(top), '.aep', 'settings.local.md'), 'The human\'s own for this project']] : []) {
+  for (const [file, whose, keep] of top ? [[path.join(top, '.aep', 'settings.md'), 'This project\'s preferences', 'team'], [path.join(mainCheckout(top), '.aep', 'settings.local.md'), 'The human\'s own for this project', 'own']] : []) {
     const own = preferences(file);
-    if (own && /^[-*] /m.test(own)) sections.push(`${whose}, which win over those above, from ${file}:\n${own}`);
+    if (own && /^[-*] /m.test(own)) sections.push({ keep, text: `${whose}, which win over those above, from ${file}:\n${own}` });
   }
   const refs = references(home);
-  if (refs.length) sections.push(`User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.`);
+  if (refs.length) sections.push({ keep: 'references', text: `User-scope references in ${path.join(home, 'references')}, to read when the tool comes up: ${refs.join(', ')}.` });
   sections.push(memoryNote(home, top));
 }
 
+/**
+ * The sections as one text within the limit. A plain section stays whole; a
+ * part with `keep` is cut at a line, in `KEEP`'s order, only by as much as the
+ * whole is over, so the preferences that win and the note on where to write
+ * the next one are never what falls off the end.
+ */
+function fitted(sections) {
+  const parts = sections.map((item) => (typeof item === 'string' ? { text: item } : { ...item }));
+  const length = () => parts.reduce((sum, part) => sum + part.text.length + 2, 0);
+  for (const name of Object.keys(KEEP)) {
+    const part = parts.find((item) => item.keep === name);
+    const over = length() - CONTEXT_LIMIT;
+    if (!part || over <= 0) continue;
+    const note = `\n(cut to fit; ${part.rest ?? 'the file it came from has the rest'})`;
+    const room = Math.max(KEEP[name], part.text.length - over - note.length);
+    if (room + note.length >= part.text.length) continue;
+    const at = part.text.lastIndexOf('\n', room);
+    part.text = `${part.text.slice(0, at > KEEP[name] / 2 ? at : room)}${note}`;
+  }
+  return parts.map((part) => part.text).join('\n\n');
+}
+
 function emit(sections) {
-  let context = sections.join('\n\n');
+  let context = fitted(sections);
   if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut)`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }));
 }

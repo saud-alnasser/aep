@@ -269,8 +269,8 @@ export const RUNTIME_SETUP_MODES = ['auto', 'aep', 'runtime'];
  * `longPaths` (`warn` or `required`), from the settings files `settingsOf`
  * reads in order.
  */
-export function readSettings(root) {
-  const { fields } = settingsOf(root);
+export function readSettings(root, { shared = false } = {}) {
+  const { fields } = settingsOf(root, { shared });
   const tracker = ['github', 'gitlab'].includes(fields.tracker) ? fields.tracker : 'none';
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -1724,7 +1724,9 @@ function open(root, args) {
   const project = projectAgents(aepIn(where.main, where));
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
   const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
-    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. Ask the human to raise the cap, under # Needs you and in the next report`
+    ? `${slug} asks for effort: ${draftFields.effort}, above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level} meanwhile. ${cap.from === 'local'
+      ? 'The lower cap is the human\'s own, so ask in the next report alone: the spec is committed, and their file is nobody else\'s to read about'
+      : 'Ask the human to raise the cap, under # Needs you and in the next report'}`
     : null;
 
   // What it builds on decides where it starts. An effort waits for what it
@@ -3018,11 +3020,13 @@ const SIZE_ITEM_MS = 25000;
  *
  * A spec is read from the surface where one holds the branch, so a tick not yet
  * committed still counts, and from the branch otherwise.
+ * `shared` is for a page others see: the human's own file for the project
+ * changes nothing in it.
  */
-export function boardFor(repoDir, { sizes = false } = {}) {
+export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
   const root = path.join(repoDir, '.aep');
   const where = locate(root);
-  const settings = readSettings(root);
+  const settings = readSettings(root, { shared });
   const trees = worktreeList(where.repo);
   const index = effortIndex(where);
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
@@ -3047,7 +3051,7 @@ export function boardFor(repoDir, { sizes = false } = {}) {
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
   const visions = visionsOf(aepIn(where.main, where));
-  const project = projectAgents(aepIn(where.main, where));
+  const project = projectAgents(aepIn(where.main, where), { shared });
   const home = effortCap({ project });
   const capFor = (slug) => {
     const vision = visions.find((item) => item.slug === slug);

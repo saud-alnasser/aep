@@ -61,7 +61,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { EFFORT_CAPS, LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, stripLocal } from './contract.mjs';
+import { EFFORT_CAPS, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, stripLocal } from './contract.mjs';
 import { CSS, SCRIPT, dayOf, escape, renderPage, visionTitle } from './board-render.mjs';
 
 export { escape };
@@ -337,12 +337,13 @@ function hookSections(file, context) {
 // --- the view ----------------------------------------------------------------
 
 /**
- * Text with the path of the human's settings written as `~/.aep/settings.md`:
+ * Text with the path of the human's settings written as `~/.aep/settings.md`,
+ * or under the older name where that is the file meant:
  * the page is shared, and an absolute path names the person's account.
  */
-const HOME_FILE = `~/.aep/${SETTINGS_FILE}`;
+const HOME_FILE = new RegExp(`(~/\\.aep/(?:${SETTINGS_FILE.replace('.', '\\.')}|${OLD_HOME_SETTINGS.replace('.', '\\.')}))`);
 function homeless(text) {
-  return [SETTINGS_FILE, OLD_HOME_SETTINGS].reduce((out, name) => out.split(path.join(aepHome(), name)).join(HOME_FILE), String(text ?? ''));
+  return [SETTINGS_FILE, OLD_HOME_SETTINGS].reduce((out, name) => out.split(path.join(aepHome(), name)).join(`~/.aep/${name}`), String(text ?? ''));
 }
 
 /** What waits on the human: each effort's waiting items, the disk's warnings, and problems with the cap. */
@@ -353,8 +354,7 @@ function waitingOf(board) {
   }
   const disk = board.disk?.warnings ?? [];
   if (disk.length) groups.push({ name: 'Disk', items: disk });
-  // The person's own file for the project is nobody else's to read about.
-  const cap = (board.effort_cap?.problems ?? []).filter((item) => !item.includes(LOCAL_SETTINGS_FILE)).map(homeless);
+  const cap = (board.effort_cap?.problems ?? []).map(homeless);
   if (cap.length) groups.push({ name: 'Effort cap', items: cap });
   return groups;
 }
@@ -442,7 +442,7 @@ function shareable(view, repo) {
     if (typeof value === 'string') {
       if (key === 'html') return unplace(value);
       // The home's file written with `~` names no account, so it stays as the page says it.
-      return homeless(value).split(HOME_FILE).map((piece) => stripLocal(piece).text).join(HOME_FILE);
+      return homeless(value).split(HOME_FILE).map((piece, at) => (at % 2 ? piece : stripLocal(piece).text)).join('');
     }
     if (Array.isArray(value)) return value.map((item) => clean(item, null));
     if (value && typeof value === 'object') {
@@ -619,7 +619,7 @@ setInterval(stampOf, 60000);
 export async function run(root, args = { positional: [], flags: {} }) {
   let board;
   try {
-    board = boardFor(path.dirname(root));
+    board = boardFor(path.dirname(root), { shared: true });
   } catch (error) {
     const reason = error?.message ?? String(error);
     return { code: 1, output: { stop: reason, summary: `stopped: ${reason}` } };

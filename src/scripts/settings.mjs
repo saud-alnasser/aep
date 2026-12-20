@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, OLD_SETTINGS, PROJECT_SETTINGS, SETTINGS_FILE,
+  CAP_SETTINGS, LOCAL_SETTINGS_FILE, OLD_HOME_SETTINGS, OLD_SETTINGS, PROJECT_SETTINGS, SETTINGS_FILE,
   aepHome, effortCap, homeSettings, parseArtifact, projectAgents, readArtifact, settingsOf,
 } from './contract.mjs';
 
@@ -26,7 +26,10 @@ const SINCE = [5, 7];
 const FRONTMATTER = /^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
 
 /** Every spelling of a setting an old rule may hold. */
-const MOVES = [...PROJECT_SETTINGS, 'level-cap', 'effort-cap'];
+const MOVES = [...new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS])];
+
+/** Settings the gate and the guard read from the base branch, never from the change they judge. */
+const JUDGES = ['gate', 'base', 'outside'];
 
 function oneLine(value) {
   if (value === '') return '""';
@@ -61,6 +64,7 @@ export function showSettings(root) {
   const lines = [
     `Settings in force here, the later file winning: ~/.aep/${SETTINGS_FILE}, .aep/${SETTINGS_FILE}, .aep/${LOCAL_SETTINGS_FILE}`,
     ...values.map((item) => `  ${item.key.padEnd(wide)}  ${shown(oneLine(item.value)).padEnd(far)}  ${item.from}`),
+    `What judges a change, its ${JUDGES.join(', ').replace(/, ([^,]+)$/, ' and $1')}, counts from the base branch's copy, once merged there`,
     ...problems.map((line) => `ignored: ${line}`),
     ...pending,
   ];
@@ -77,8 +81,9 @@ export function movable(root) {
 
 /**
  * A frontmatter's top-level keys, each with the comment lines above it and
- * everything nested under it, so a key moves whole. `key` is null for comments
- * at the end, which belong to the key before them.
+ * everything nested under it, so a key moves whole: a comment or a blank line
+ * inside a list belongs to the list. `key` is null for comments at the end,
+ * which belong to the key before them.
  */
 function blocksOf(text) {
   const blocks = [];
@@ -88,9 +93,12 @@ function blocksOf(text) {
     if (key) {
       blocks.push({ key, lines: [...held, line] });
       held = [];
-    } else if (/^\s*#/.test(line) && !/^\s+#/.test(line)) held.push(line);
-    else if (line.trim() === '' || !blocks.length || held.length) held.push(line);
-    else blocks[blocks.length - 1].lines.push(line);
+    } else if (!blocks.length || line.trim() === '' || /^#/.test(line) || (held.length && /^\s+#/.test(line))) held.push(line);
+    else {
+      // More of the value above, so what was held since it is inside it.
+      blocks[blocks.length - 1].lines.push(...held, line);
+      held = [];
+    }
   }
   if (held.length) blocks.push({ key: null, lines: held });
   return blocks;
@@ -122,6 +130,8 @@ function plan(root) {
     const match = FRONTMATTER.exec(text);
     const kept = [];
     let last = null;
+    // The cap has three names and one value: any of them in a file read later settles it.
+    if (CAP_SETTINGS.some((key) => known.has(key))) for (const key of CAP_SETTINGS) known.add(key);
     for (const block of blocksOf(match[2].replace(/\r\n/g, '\n'))) {
       const goes = block.key === null ? last : MOVES.includes(block.key);
       last = goes;

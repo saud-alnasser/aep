@@ -27,7 +27,8 @@ trim-after: 2
 ```
 
 `aep settings` prints every value in force and the file it came from. The local
-file sits in the main checkout alone, and every worktree reads it there. The
+file sits in the main checkout alone, and every worktree reads it there; write it
+only where that checkout's `.aep/.gitignore` covers it, as any from 5.7 on does. The
 session hook shows the preferences; read the files yourself in a runtime without
 hooks. A rule longer than a line goes in `rules/`, whose files hold no values.
 
@@ -42,8 +43,8 @@ hooks. A rule longer than a line goes in `rules/`, whose files hold no values.
 | `default:`, `models:` | `~/.aep/settings.md` alone: the model roster (`[[skills/learn/roster]]`) |
 
 Anything else a file says is ignored, and `aep check` and `aep status` name it: a
-local `gate:`, a project cap above the human's, a grant. `merge:` and `allow:` are
-given in a spec or a vision, never here. The project's own instructions (its
+`gate:` outside the team's file, a cap above the human's, a grant, a misspelt
+name. `merge:` and `allow:` are given in a spec or a vision, never here. The project's own instructions (its
 `AGENTS.md`, `rules/`) outrank every preference.
 
 ## The AEP home
@@ -62,10 +63,9 @@ or an issue: the fold strips it (`[[templates/pull-request.template]]`).
 
 Until 6.0, `~/.aep/profile.md`, and settings in `rules/version-control.md` and
 `rules/agents.md`, are read: the first only while there is no `~/.aep/settings.md`, so
-write to the one that is there and never start the other beside it. `aep settings
---move`
-moves a project's, and with `--home` the human's; both show the move until
-`--apply`.
+write to the one that is there and never start the other beside it. The command
+`aep settings --move` moves a project's, and with `--home` the human's; both
+show the move until `--apply`.
 
 ## The runtime's own memory
 

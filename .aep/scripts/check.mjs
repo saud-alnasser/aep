@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { SETTINGS_FILE, effortCap, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -354,8 +354,9 @@ export function checkDriveLetters(root) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!(dir === root && DRIVE_SKIP.has(entry.name)) && !entry.name.startsWith('.')) visit(full);
-      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md') {
+      } else if (entry.name.endsWith('.md') && entry.name !== 'friction.md' && !isLocalFile(entry.name)) {
         // The friction log records what went wrong; it tells nobody to do it.
+        // A person's own file is never the repository's defect.
         const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
         let start = 0;
         let fenced = false;

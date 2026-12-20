@@ -150,7 +150,9 @@ the session hook shows in the same order (18). What each file may set:
 - `default` and `models`, the roster, only at home.
 
 No settings file gives a grant (`merge`, `bypass`, `allow`). What a file may not
-set is ignored; `aep status` and `aep settings` name it, and `aep check` warns.
+set, and a name no setting has, is ignored; `aep status` and `aep settings` name
+it, and `aep check` warns. The shared board (`aep board`) is built without the
+local file, so nothing in it, a lowered cap included, reaches the page.
 
 `aep settings` prints each value in force with its file. `settings --move` moves
 what releases before 5.7 kept in `rules/version-control.md` and

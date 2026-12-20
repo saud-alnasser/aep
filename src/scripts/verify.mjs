@@ -1046,6 +1046,7 @@ section('entrypoint', async () => {
 // the last can never loosen what the team set.
 section('settings', async () => {
   const aepScript = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const settingsScript = await load(path.join(SCRIPTS, 'settings.mjs'));
   const home = tempDir('settings-home');
   const env = { ...ENV, AEP_HOME: home };
   const repo = installedRepo('settings');
@@ -1177,6 +1178,83 @@ section('settings', async () => {
   const at = ['Everywhere.', 'The team\'s.', 'Mine.'].map((line) => said.indexOf(line));
   ok(at.every((index) => index > 0) && at[0] < at[1] && at[1] < at[2], 'a session is shown all three files\' preferences in order', at);
   ok(said.includes('settings.local.md') && !/profile\.md/.test(said), 'and told where each kind of preference goes', said.slice(-700));
+
+  // Files too long for one session lose lines evenly, and never the note or a whole file.
+  const many = (word, count) => Array.from({ length: count }, (_, i) => `- 2026-01-01: ${word} ${i} ${'x'.repeat(70)}\n`).join('');
+  write(home, 'settings.md', block('', `\n${many('Home', 60)}`));
+  write(repo, '.aep/settings.md', block('tracker: none\n', `\n${many('Team', 60)}`));
+  write(repo, '.aep/settings.local.md', block('', `\n${many('Own', 60)}`));
+  const full = session(repo);
+  ok(full.length <= 9600 && full.endsWith('no other runtime or agent sees.'), 'a full session still ends with where to write', [full.length, full.slice(-300)]);
+  const kept = ['Home', 'Team', 'Own'].map((word) => (full.match(new RegExp(`: ${word} `, 'g')) ?? []).length);
+  ok(kept.every((count) => count >= 8) && kept[2] >= kept[0], 'and shows some of each file, the human\'s own for the project most', kept);
+
+  // A project on an earlier release has no such files, and nothing ignores one there.
+  fs.writeFileSync(ignore, 'scratch/\nworktrees/\n');
+  ok(!/settings\.local\.md where|as a change to commit/.test(session(repo)) && session(repo).includes(`Write standing preferences to ${path.join(home, 'settings.md')}`), 'a repository whose ignore file does not cover local files is not offered one', session(repo).slice(-600));
+  fs.writeFileSync(ignore, 'scratch/\nworktrees/\n*.local.md\n');
+
+  // Any *.local.md is one person's: not indexed, and no defect of the repository's.
+  write(repo, '.aep/rules/mine.local.md', 'Run subst W: C:/deep first.\n');
+  write(repo, '.aep/settings.local.md', block('', '\n- 2026-01-03: subst W: here.\n'));
+  node(path.join(aep, 'scripts', 'index.mjs'), [], { cwd: repo, env });
+  const private_ = aepRun(repo, 'check');
+  ok(private_.code === 0 && !read(path.join(aep, 'index.md')).includes('mine.local'), 'a person\'s own file is neither checked nor indexed', private_.stdout);
+  fs.rmSync(path.join(aep, 'rules', 'mine.local.md'));
+
+  // What the home may not set, and a name no setting has, are named too.
+  write(home, 'settings.md', block('gate: "pnpm check"\nmodel: frontier\nmerge: auto\ntrim-aftr: 3\ndefault:\n  cap: { level: high }\n'));
+  write(repo, '.aep/settings.local.md', block('trim-aftr: 3\n'));
+  const named = contract.settingsOf(aep, { home }).problems;
+  ok(['gate', 'model', 'merge', 'trim-aftr'].every((key) => named.some((line) => line.startsWith(`${key} in ~/.aep/settings.md is ignored`))) && named.some((line) => line.startsWith('trim-aftr in .aep/settings.local.md')) && named.length === 5, 'a setting in the wrong file and a misspelt one are named', named);
+  ok(/trim-aftr in ~\/\.aep\/settings\.md/.test(aepRun(repo, 'status').stdout) && /trim-aftr in ~\/\.aep\/settings\.md/.test(aepRun(repo, 'check').stdout), 'by status and by check');
+
+  // Nothing of the local file is on the page others see.
+  write(repo, '.aep/settings.local.md', block('cap: { level: low }\ndisk-warn: 999999\nmodel: frontier\n'));
+  draft(repo, 'hard', ['works'], 'effort: high\n');
+  const asked = aepRun(repo, 'open', 'hard');
+  ok(asked.code === 0 && /in the next report alone/.test(asked.stdout) && !/under # Needs you/.test(asked.stdout), 'a cap only the human\'s own file lowers is never asked about in a committed spec', asked.stdout);
+  const pages = tempDir('settings-board');
+  for (const flag of ['--out', '--data']) ok(aepRun(repo, 'board', flag, path.join(pages, flag.slice(2))).code === 0, `aep board ${flag} builds`);
+  const page = listFiles(pages).map((file) => read(path.join(pages, file))).join('\n');
+  ok(page.includes('hard') && /capped at high/.test(page) && !/lowered by your own|999999|low \(local\)|"cap":\s*"low"/.test(page), 'the shared board is built without the local file', /[^\n]{0,80}(lowered by your own|999999|low \(local\))[^\n]{0,80}/.exec(page)?.[0]);
+  ok(/low \(local\)/.test(aepRun(repo, 'status').stdout), 'while status, which only the human sees, says it');
+
+  // A submodule is a checkout of its own: its parent's local file is not its.
+  const inner = makeRepo('settings-inner');
+  write(inner, '.aep/protocol.md', '---\nversion: 5.7.0\n---\n');
+  git(inner, 'add', '-A');
+  git(inner, 'commit', '-q', '--allow-empty', '-m', 'inner');
+  git(repo, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', inner, 'sub');
+  const sub = path.join(repo, 'sub', '.aep');
+  write(repo, '.aep/settings.local.md', block('trim-after: 77\n'));
+  write(repo, 'sub/.aep/settings.local.md', block('trim-after: 3\n'));
+  eq(contract.settingsOf(sub, { home }).fields['trim-after'], '3', 'a submodule reads its own local file, not its parent\'s');
+
+  // Layouts a move could tear: each reads the same afterwards.
+  const tree2 = tempDir('settings-layouts');
+  const readAll = () => {
+    const settings = contract.settingsOf(tree2, { home: tempDir('settings-nobody') });
+    return [settings.fields, contract.parseArtifact(contract.readerOf(tree2)('rules/version-control.md')).errors];
+  };
+  const entry = (letter) => `  - path: ${letter}:/t\n    owner: tool\n    cleanup: clean\n`;
+  const layouts = {
+    'a comment at the margin inside a list': [`outside:\n${entry('C')}#  - path: D:/old\n${entry('E')}use-when: "x"\n`],
+    'a blank line inside a list': [`outside:\n${entry('C')}\n${entry('E')}tracker: none\nuse-when: "x"\n`],
+    'a list at the margin': ['outside:\n- path: C:/t\n  owner: tool\n  cleanup: clean\nuse-when: "x"\n'],
+    'an older cap name against the newer, in another file': ['use-when: "x"\neffort-cap: high\n', 'use-when: "x"\ncap: { level: low }\n'],
+    'a cap settings.md has': ['use-when: "x"\ncap: { level: low }\n', null, 'level-cap: medium\n'],
+  };
+  for (const [name, [vcs, agents, now]] of Object.entries(layouts)) {
+    for (const rel of ['settings.md', 'rules/agents.md']) fs.rmSync(path.join(tree2, rel), { force: true });
+    write(tree2, 'rules/version-control.md', block(vcs, '\n# V\n'));
+    if (agents) write(tree2, 'rules/agents.md', block(agents, '\n# A\n'));
+    if (now) write(tree2, 'settings.md', block(now, '\n# S\n'));
+    const was = readAll();
+    settingsScript.moveProject(tree2, { apply: true });
+    eq(readAll(), was, `the move keeps every value: ${name}`);
+    eq(settingsScript.moveProject(tree2, { apply: true }).moved, [], 'and is done once');
+  }
 });
 
 section('open', () => {

@@ -17,12 +17,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  LOCAL_SUFFIX,
+  isLocalFile,
   isMain,
   FORBIDDEN_DIRS,
   VISION_STATUSES,
   PER_CLONE_DIRS,
   PROTOCOL_DIRS,
-  LOCAL_SETTINGS_FILE,
   REFERENCE_FIELDS,
   REPOSITORY_DIRS,
   SETTINGS_FILE,
@@ -114,7 +115,7 @@ function checkArtifact(root, file, out) {
     }
   }
   // A person's own file is never the repository's defect: check warns of what it may not set.
-  if (!rel.endsWith('.md') || rel === LOCAL_SETTINGS_FILE) return;
+  if (!rel.endsWith('.md') || isLocalFile(rel)) return;
 
   const artifact = readArtifact(file);
   const { fields } = artifact;
@@ -244,7 +245,7 @@ function checkArtifact(root, file, out) {
 }
 
 /** What a person keeps for themselves in a project, by name, as .gitignore covers it. */
-const LOCAL_FILES = '*.local.md';
+const LOCAL_FILES = `*${LOCAL_SUFFIX}`;
 
 function checkStructure(root, out) {
   for (const forbidden of FORBIDDEN_DIRS) {

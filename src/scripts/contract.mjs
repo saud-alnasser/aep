@@ -590,6 +590,11 @@ export function tierRank(value) {
  */
 export const SETTINGS_FILE = 'settings.md';
 export const LOCAL_SETTINGS_FILE = 'settings.local.md';
+/** Any Markdown file under `.aep/` named so is one person's: ignored by git, not indexed, not checked. */
+export const LOCAL_SUFFIX = '.local.md';
+export function isLocalFile(name) {
+  return String(name).endsWith(LOCAL_SUFFIX);
+}
 
 /** Where they were before 5.7, read until 6.0: the home's file, and a project's rules, lowest first. */
 export const OLD_HOME_SETTINGS = 'profile.md';
@@ -602,6 +607,16 @@ export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'bu
 export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
 /** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
 const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };
+/** The cap's names: the one written now, and the older two, still read. */
+export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
+/** What else each file's frontmatter may hold without a word about it. */
+const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'use-when']);
+const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'model', 'floor', 'use-when']);
+
+/** A key no settings file has, a typo most often, named so nobody believes it holds. */
+function unknownKeys(fields, known, where) {
+  return Object.keys(fields).filter((key) => !known.has(key)).map((key) => `${key} in ${where} is ignored: no setting has that name`);
+}
 
 /** The human's settings file in `home`: `settings.md`, else the `profile.md` an earlier release wrote. */
 export function homeSettings(home = aepHome()) {
@@ -620,7 +635,10 @@ export function mainAep(aepRoot) {
   let common = null;
   try {
     const dir = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))?.[1];
-    if (dir) common = path.resolve(top, dir, '..', '..');
+    // A submodule's names a folder in its parent's git directory too, and is
+    // a checkout of its own: only a worktree's sits under `worktrees/`.
+    const place = dir ? path.resolve(top, dir, '..') : '';
+    if (path.basename(place) === 'worktrees') common = path.dirname(place);
   } catch {
     return aepRoot; // a folder, so this is the main checkout, or there is no git here
   }
@@ -647,6 +665,7 @@ export function committedSettings(read) {
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
+    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`));
   }
   return { fields, from, problems };
 }
@@ -666,9 +685,11 @@ export function readerOf(root) {
  * Every setting in force for the project whose `.aep/` is `aepRoot`, with the
  * file it came from. The human's own file may change what is theirs and is
  * never a way around the team: what it may not set is ignored and named. Its
- * cap is apart, in `ownCap`, since `effortCap` only lets it lower.
+ * cap is apart, in `ownCap`, since `effortCap` only lets it lower. With
+ * `shared`, what is read is for a page others see, so the human's file for the
+ * project is not read and nothing is said of the one at home.
  */
-export function settingsOf(aepRoot, { home = aepHome() } = {}) {
+export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
   const fields = Object.create(null);
   const from = {};
   const take = (said, keys, where) => {
@@ -678,15 +699,22 @@ export function settingsOf(aepRoot, { home = aepHome() } = {}) {
       from[key] = where;
     }
   };
-  take(readArtifactIf(homeSettings(home)).fields, MACHINE_SETTINGS, 'home');
+  const general = readArtifactIf(homeSettings(home)).fields;
+  take(general, MACHINE_SETTINGS, 'home');
   const team = committedSettings(readerOf(aepRoot));
   Object.assign(fields, team.fields);
   Object.assign(from, team.from);
+  if (shared) return { fields, from, ownCap: undefined, problems: team.problems };
   const own = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE));
   take(own.fields, [...MACHINE_SETTINGS, 'model'], LOCAL_SETTINGS_FILE);
   const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
   for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
   for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
+  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`));
+  const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
+  for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
+  for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
+  problems.push(...unknownKeys(general, HOME_KNOWN, atHome));
   return { fields, from, ownCap: capOf(own.fields), problems };
 }
 
@@ -729,10 +757,10 @@ export function rosterDefaults(fields) {
  * … }`, which can only lower the cap, and `model:`, the tier its specs default
  * to. The person's own file gives its cap apart, since it lowers what is left.
  */
-export function projectAgents(aepRoot) {
+export function projectAgents(aepRoot, { shared = false } = {}) {
   const none = { file: null, cap: undefined, own: undefined, model: undefined, problems: [] };
   if (!aepRoot) return none;
-  const settings = settingsOf(aepRoot);
+  const settings = settingsOf(aepRoot, { shared });
   const problems = [...settings.problems];
   const named = (key) => `.aep/${settings.from[key]}`;
   let model = settings.fields.model;
