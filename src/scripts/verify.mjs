@@ -1898,7 +1898,7 @@ section('disk', async () => {
     draft(repo, 'shared');
     const shared = aep(repo, 'open', 'shared').out;
     r = aep(repo, 'builder', shared.effort);
-    ok(r.code === 1 && /builder-worktrees: 0/.test(r.out.stop ?? ''), 'builder-worktrees: 0 refuses every isolated builder', r.out);
+    ok(r.code === 1 && /builder-worktrees is 0 in the settings/.test(r.out.stop ?? ''), 'builder-worktrees: 0 refuses every isolated builder', r.out);
     setting(repo, 'builder-worktrees', '1');
     r = run(repo, { AEP_DISK_FLOOR: '999999' })(repo, 'builder', shared.effort);
     ok(r.code === 1 && /disk-floor/.test(r.out.stop ?? '') && !fs.existsSync(path.join(repo, '.aep', 'worktrees', `${shared.effort}.b1`)), 'a builder worktree is refused below the floor', r.out);
@@ -5332,10 +5332,10 @@ section('board', async () => {
   ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 3, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
-  // The cap notice names the profile as ~/.aep/profile.md, never the
+  // The cap notice names the human's file as ~/.aep/settings.md, never the
   // person's own path, since the page is shared.
   const noticed = read(page);
-  ok(noticed.includes('~/.aep/profile.md') && !noticed.includes(path.join(ENV.AEP_HOME, 'profile.md')), 'the page names the profile as ~/.aep/profile.md, not its absolute path');
+  ok(noticed.includes('~/.aep/settings.md') && !noticed.includes(ENV.AEP_HOME), 'the page names the human\'s settings as ~/.aep/settings.md, not their absolute path');
 
   // A flag with no value stops, as every command does.
   r = aep(repo, 'board', '--out');
