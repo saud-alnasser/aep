@@ -38,11 +38,11 @@ hides `AGENTS.md`.
 
 # Checks
 
-- [x] No `CLAUDE.md`: an install and an upgrade write `@AGENTS.md\n`; with adapters named and `claude` not among them, they write none: suite section entrypoint passes (90 assertions), run end to end through `install.mjs`
+- [x] No `CLAUDE.md`: an install and an upgrade write `@AGENTS.md\n`; with adapters named and `claude` not among them, they write none: suite section entrypoint passes (105 assertions), run end to end through `install.mjs`
 - [x] Only a pointer (5.6.0's text, "Read `AGENTS.md`.", either in CRLF, or an empty file): replaced by the one line, and the run says so: section entrypoint: 9 pointer texts replaced, 5.6.0's also through the installer; a copy of Worldline's `main` ("Read `AGENTS.md`.") upgraded to the one line
-- [x] Its own text and no import: an upgrade changes no byte and prints one line naming the grant; `--claude-md` appends the import after a blank line, and so does `--adapters claude` where `AGENTS.md` is not mentioned: section entrypoint: 14 texts kept without a grant and added to once with one; loosening the pattern or the grant fails 24 and 18 assertions
+- [x] Its own text and no import: an upgrade changes no byte and prints one line naming the grant; `--claude-md` appends the import after a blank line, and so does `--adapters claude` where `AGENTS.md` is not mentioned: section entrypoint: 17 texts kept without a grant and added to once with one, Latin-1 bytes included; loosening the pattern or the grant fails 24 and 18 assertions
 - [x] Already importing `AGENTS.md`: byte for byte the same through `--update`, and nothing printed about it; an import inside code does not count: section entrypoint; a copy of Worldline's `149-aep-5-6-0` kept the same SHA-256 through `--update`; a fresh Claude Code 2.1.353 session here was given `AGENTS.md`'s text
-- [x] `.claude/CLAUDE.md` standing in for it is treated the same, with the path from there; a symlink is never written through: section entrypoint; the symlink git checks out as text is covered everywhere, a real link where the system lets the suite make one
+- [x] `.claude/CLAUDE.md` standing in for it is treated the same, with the path from there; a symlink is never written through: section entrypoint: a link git checked out as text, to `AGENTS.md`, to another file, and from `AGENTS.md` back; a `.claude` folder linked from outside the repository; a real file link where the system lets the suite make one
 - [x] A second run of each changes nothing; `--dry-run` writes nothing: section entrypoint: second runs and dry runs compared by content
 - [x] The template, skills, specs, README, changelog and this repository's own `CLAUDE.md` say and do the same: sections entrypoint, version, stamps, budgets and links pass; a search for the old wording finds it only in the tests and history
 - [x] The release steps ran in order, `node src/scripts/verify.mjs` passes whole, and `node .aep/scripts/aep.mjs check` reports no failures: 2512 passed, 0 failed, 871.7s at cee4952, on Windows; later commits touch only the changelog and this spec; `aep check`: 70 artifacts, 0 failures
@@ -60,6 +60,7 @@ installed plugin.
 - The grant is a flag, `--claude-md`, so the agent asks the human first and the installer never guesses. `--adapters claude` keeps its 5.6.0 reach: it adds the import only where `AGENTS.md` is not mentioned.
 - What a text calls for is a pure function beside the runtime targets, so the suite tests 30 texts without 30 installs.
 - `.claude/CLAUDE.md` counts as the same file: writing a second one beside it would load both.
+- What an upgrade cannot edit safely (a link, a UTF-16 file, a fence or comment left open, a file it may not write) it leaves, and says so in one line unless it is a link. Code by indentation is not told apart from a list's text: such a file is taken to import already, and nothing in it changes.
 
 # Needs you
 

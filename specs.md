@@ -1228,8 +1228,10 @@ text of its own is the repository's. The run says in one line that it lacks the
 import, and adds it, every other byte kept, only under the human's grant:
 `--claude-md`, or `--adapters claude` where the file does not mention
 `AGENTS.md`. One that imports it already is left alone, with nothing printed.
-`.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`; a symlink is
-never written through. The `@` form is Claude Code's: every other target reads
+`.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A
+link is never written through: not a symlink, not the text git checks one out
+as, not a linked `.claude` folder. A file that cannot be added to safely
+(UTF-16, or a fence or comment left open) is left, and the run says why. The `@` form is Claude Code's: every other target reads
 `AGENTS.md` itself and gets no pointer.
 
 An upgrade also removes what the running release retired since the one

@@ -20,7 +20,10 @@ agent to read it.
 ### Fixed
 
 - **The installer no longer writes through a `CLAUDE.md` that is a symlink**,
-  which would have changed the file it names.
+  which would have changed the file it names. Windows often checks one out as a
+  text file, and that is recognised too.
+- **Adding to a `CLAUDE.md` keeps every byte already in it**, also where the
+  file is not UTF-8. A UTF-16 file is left alone, and the run says so.
 
 ### Upgrading
 

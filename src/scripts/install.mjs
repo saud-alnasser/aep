@@ -4,7 +4,8 @@
 // The one rule that shapes every branch here: an upgrade may replace what the
 // protocol owns and never touches what the repository owns. Ownership is a fact
 // about location, so a target is overwritten exactly when the manifest in
-// `contract.mjs` names it and preserved otherwise.
+// `contract.mjs` names it and preserved otherwise. `CLAUDE.md` is the one
+// exception, and `installClaudeEntry` says what bounds it.
 //
 // The 5.0 upgrade removes more than earlier ones did, and each removal is
 // bounded by proof that the file is AEP's: a path a 4.x release shipped
@@ -582,36 +583,71 @@ function offerAutomation(repo, aep, from, name, dryRun) {
  * pointer. Any other text is the repository's: `--claude-md`, or asking for the
  * Claude adapter, is the human's grant to add the import to it, and without one
  * the run says what is missing. `.claude/CLAUDE.md` is the same file in its
- * other home. A symlink, or the text git checks one out as on Windows, is left
- * alone: writing through it changes the file it names.
+ * other home. A link is left alone, and so is a file reached through a linked
+ * folder: writing through one changes a file that may be outside `repo`.
  */
 function installClaudeEntry(repo, requested, granted, dryRun) {
   const entry = TARGETS.claude.entry;
-  const present = [entry, `${TARGETS.claude.dir}/${entry}`]
-    .map((rel) => ({ rel, file: path.join(repo, rel), stat: fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) }))
-    .filter(({ stat }) => stat);
+  const homes = [entry, `${TARGETS.claude.dir}/${entry}`];
+  const canonical = linkTarget(repo, CANONICAL_ENTRYPOINT);
+  if (canonical !== null && homes.some((rel) => samePath(path.join(repo, rel), canonical))) return;
+  const put = (rel, write) => {
+    try {
+      if (!dryRun) write(path.join(repo, rel));
+      return true;
+    } catch (error) {
+      report.warnings.push(`${rel} could not be written (${error.code ?? error.message}), so it does not import ${CANONICAL_ENTRYPOINT} yet`);
+      return false;
+    }
+  };
+
+  const present = homes.filter((rel) => fs.lstatSync(path.join(repo, rel), { throwIfNoEntry: false }) && !insideLink(repo, rel));
   if (present.length === 0) {
     if (requested.length > 0 && !requested.includes('claude')) return;
-    if (!dryRun) fs.writeFileSync(path.join(repo, entry), importEntry('').text);
-    report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
+    if (put(entry, (file) => fs.writeFileSync(file, importEntry('').text))) report.pointed.push(`${entry} (new, imports ${CANONICAL_ENTRYPOINT})`);
     return;
   }
 
   const grant = granted ? 'full' : requested.includes('claude') ? 'adapter' : 'none';
   const plans = [];
-  for (const { rel, file, stat } of present) {
-    const text = stat.isFile() ? fs.readFileSync(file, 'utf8') : null;
-    if (text === null || /^(?:\.\.?\/)*AGENTS\.md$/.test(text)) return;
-    plans.push({ rel, file, ...importEntry(text, { from: path.posix.dirname(rel), grant }) });
+  for (const rel of present) {
+    const file = path.join(repo, rel);
+    if (linkTarget(repo, rel) !== null || !fs.lstatSync(file).isFile()) return;
+    const bytes = fs.readFileSync(file);
+    const from = path.posix.dirname(rel);
+    const sibling = from !== '.' && fs.existsSync(path.join(repo, from, CANONICAL_ENTRYPOINT));
+    plans.push({ rel, ...(bytes.includes(0) ? { state: 'utf16' } : importEntry(bytes.toString('utf8'), { from, grant, sibling })) });
   }
   if (plans.some((plan) => plan.state === 'imported')) return;
-  const { rel, file, state, text } = plans[0];
-  if (state === 'ungranted') {
-    report.unimported = `${rel} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it. With the human's yes, add --claude-md to this command: it adds one line and keeps the rest`;
-    return;
-  }
-  if (!dryRun) fs.writeFileSync(file, text);
-  report.pointed.push(state === 'replaced' ? `${rel} (was only a pointer, now imports ${CANONICAL_ENTRYPOINT})` : `${rel} (import added, rest untouched)`);
+  const { rel, state, text, append } = plans.find((plan) => plan.state === 'replaced') ?? plans.find((plan) => plan.state === 'added') ?? plans[0];
+  const missing = `${rel} does not import ${CANONICAL_ENTRYPOINT}, so Claude Code does not load it.`;
+  if (state === 'ungranted') report.unimported = `${missing} With the human's yes, run this with --update --claude-md: it adds one line and keeps the rest`;
+  else if (state === 'open') report.unimported = `${missing} A code fence or a comment in it is never closed, so a line added at its end would not count. Close it, or add the import by hand`;
+  else if (state === 'utf16') report.unimported = `${missing} It looks like UTF-16, which is not edited here: save it as UTF-8, or add the import by hand`;
+  else if (state === 'replaced') {
+    if (put(rel, (file) => fs.writeFileSync(file, text))) report.pointed.push(`${rel} (was only a pointer, now imports ${CANONICAL_ENTRYPOINT})`);
+  } else if (put(rel, (file) => fs.appendFileSync(file, append))) report.pointed.push(`${rel} (import added, rest untouched)`);
+}
+
+/** Whether two paths are one place, by the platform's own rules on case. */
+function samePath(a, b) {
+  return path.relative(a, b) === '';
+}
+
+/** Whether the folder holding `rel` is reached through a link. */
+function insideLink(repo, rel) {
+  const folder = path.dirname(rel);
+  return !samePath(fs.realpathSync(path.join(repo, folder)), path.join(fs.realpathSync(repo), folder));
+}
+
+/** Where the link at `rel` leads, or null for anything else. Git checks a link out as its target's text where links are off. */
+function linkTarget(repo, rel) {
+  const file = path.join(repo, rel);
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) return path.resolve(path.dirname(file), fs.readlinkSync(file));
+  if (!stat.isFile() || !gitIn(repo, ['ls-files', '-s', '--', rel])?.startsWith('120000 ')) return null;
+  return path.resolve(path.dirname(file), fs.readFileSync(file, 'utf8').trim());
 }
 
 function ensureDir(target, dryRun) {

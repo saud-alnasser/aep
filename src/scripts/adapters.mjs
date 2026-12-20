@@ -30,7 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CANONICAL_ENTRYPOINT, outsideFences, readArtifact, topLevel, walk } from './contract.mjs';
+import { CANONICAL_ENTRYPOINT, readArtifact, topLevel, walk } from './contract.mjs';
 
 /**
  * From an adapter's own root back to the payload it wraps.
@@ -305,9 +305,23 @@ export const TARGETS = {
   },
 };
 
-/** Whether Claude Code would load the canonical entry from `text`, a file in `from`. Code and comments import nothing. */
+/**
+ * What imports nothing: a fence, a comment and a code span, whichever starts
+ * first, so that one shown inside another is not read as its own. A fence or a
+ * comment left open runs to the end of the file. Code by indentation is not
+ * told apart, since a list indents its text the same way.
+ */
+const END = '$(?![\\s\\S])';
+const NOT_PROSE = new RegExp([
+  `^[ \\t]*(\`{3,})[^\`\\n]*$[\\s\\S]*?(?:^[ \\t]*\\1\`*[ \\t]*\\r?$|${END})`,
+  `^[ \\t]*(~{3,})[\\s\\S]*?(?:^[ \\t]*\\2~*[ \\t]*\\r?$|${END})`,
+  `<!--[\\s\\S]*?(?:-->|${END})`,
+  '(?<!`)(`+)(?!`)[^\\n]*?(?<!`)\\3(?!`)',
+].join('|'), 'gm');
+
+/** Whether Claude Code would load the canonical entry from `text`, a file in `from`. */
 function importsCanonical(text, from) {
-  const prose = outsideFences(text).replace(/<!--[\s\S]*?-->/g, '').replace(/`[^`\n]*`/g, '');
+  const prose = text.replace(NOT_PROSE, '`');
   return [...prose.matchAll(/(?<!\S)@(\S+)/g)].some(([, target]) => path.posix.join(from, target) === CANONICAL_ENTRYPOINT);
 }
 
@@ -337,17 +351,24 @@ function onlyPoints(text) {
  *   imported    nothing to do
  *   replaced    the file held only a pointer, or nothing
  *   added       the repository's own text, under `grant`: `full`, or `adapter`
- *               where the file does not mention the canonical entry
+ *               where the file does not mention the canonical entry. `append`
+ *               is all that is written, so every byte before it stays
  *   ungranted   the repository's own text, and no grant that covers it
+ *   open        a fence or a comment is never closed, so a line at the end
+ *               would be part of it
+ *
+ * `sibling` says another `AGENTS.md` sits beside the file, so a sentence
+ * naming it may mean that one.
  */
-export function importEntry(text, { from = '.', grant = 'none' } = {}) {
+export function importEntry(text, { from = '.', grant = 'none', sibling = false } = {}) {
   if (importsCanonical(text, from)) return { state: 'imported' };
   const line = `@${path.posix.relative(from, CANONICAL_ENTRYPOINT)}`;
-  if (onlyPoints(text)) return { state: 'replaced', text: `${line}\n` };
+  if (onlyPoints(text) && !(sibling && text.trim())) return { state: 'replaced', text: `${line}\n` };
   if (grant !== 'full' && !(grant === 'adapter' && !text.includes(CANONICAL_ENTRYPOINT))) return { state: 'ungranted' };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const blank = /\n\r?\n$/.test(text) ? '' : text.endsWith('\n') ? eol : eol + eol;
-  return { state: 'added', text: `${text}${blank}${line}${eol}` };
+  const append = `${blank}${line}${eol}`;
+  return importsCanonical(text + append, from) ? { state: 'added', append } : { state: 'open' };
 }
 
 /**

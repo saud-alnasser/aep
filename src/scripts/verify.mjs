@@ -889,20 +889,23 @@ section('entrypoint', async () => {
     eq(importEntry(text), { state: 'replaced', text: LINE }, `the pointer ${named(text)} becomes the import`);
   }
   // Its own text: kept without a grant, only added to with one, and once.
-  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', 'See [AGENTS.md](docs/agents.md).\n', '```\nnever closed\n', '<!-- never closed\n']) {
+  for (const text of [OWN, `${OWN}Read \`AGENTS.md\`.\n`, `${OLD}\nUse the tabs.\n`, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n', 'Read `AGENTS.md`, then ask before any deploy.\n', '```\n@AGENTS.md\n```\n', 'Write `@AGENTS.md` here.\n', '<!-- @AGENTS.md -->\n', '@docs/AGENTS.md\n', '@AGENTS.md.bak\n', 'mail@AGENTS.md', 'See [AGENTS.md](docs/agents.md).\n', '~~~\n@AGENTS.md\n~~~\n', '````\n```\n@AGENTS.md\n```\n````\n', 'A `<!--` in code.\n']) {
     eq(importEntry(text), { state: 'ungranted' }, `${named(text)} is the repository's, and waits for a grant`);
     const added = importEntry(text, { grant: 'full' });
     const blank = text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
-    eq(added, { state: 'added', text: `${text}${blank}${LINE}` }, `${named(text)} gains the import after a blank line, the rest kept`);
-    eq(importEntry(added.text, { grant: 'full' }), { state: 'imported' }, `${named(text)} gains it once`);
+    eq(added, { state: 'added', append: `${blank}${LINE}` }, `${named(text)} gains the import after a blank line, the rest kept`);
+    eq(importEntry(text + added.append, { grant: 'full' }), { state: 'imported' }, `${named(text)} gains it once`);
   }
-  eq(importEntry('# Ours\r\n\r\nUse the tabs.\r\n', { grant: 'full' }).text, '# Ours\r\n\r\nUse the tabs.\r\n\r\n@AGENTS.md\r\n', 'the added line keeps the file\'s line endings');
+  eq(importEntry('# Ours\r\n\r\nUse the tabs.\r\n', { grant: 'full' }).append, '\r\n@AGENTS.md\r\n', 'the added line keeps the file\'s line endings');
+  // Added inside an open block it would load nothing, and every run would add one more.
+  for (const text of ['```\nnever closed\n', '<!-- never closed\n']) eq(importEntry(text, { grant: 'full' }), { state: 'open' }, `${named(text)} cannot take the import at its end`);
   eq(importEntry(OWN, { grant: 'adapter' }).state, 'added', 'asking for the Claude adapter adds it to a file that does not mention AGENTS.md');
   eq(importEntry(`${OWN}Read \`AGENTS.md\`.\n`, { grant: 'adapter' }), { state: 'ungranted' }, 'and leaves one that does');
   // From `.claude/` the path climbs out; one that does not is another file.
   eq(importEntry(OLD, { from: '.claude' }), { state: 'replaced', text: '@../AGENTS.md\n' }, 'from .claude/ the import resolves to the root');
   eq(importEntry('@../AGENTS.md\n', { from: '.claude' }), { state: 'imported' }, 'and is known there');
   eq(importEntry(LINE, { from: '.claude' }), { state: 'ungranted' }, 'where @AGENTS.md names another file');
+  eq(importEntry('See [AGENTS.md](./AGENTS.md).\n', { from: '.claude', sibling: true }), { state: 'ungranted' }, 'a pointer to .claude/AGENTS.md, where there is one, is the repository\'s');
 
   // The installer, end to end.
   const repo = makeRepo('entrypoint');
@@ -926,7 +929,7 @@ section('entrypoint', async () => {
   ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
   write(repo, 'CLAUDE.md', OWN);
   const kept = run('--update');
-  ok(bytes('CLAUDE.md') === OWN && about(kept).length === 1 && /--claude-md/.test(about(kept)[0]), 'an upgrade leaves the repository\'s own text, and one line names the grant', about(kept));
+  ok(bytes('CLAUDE.md') === OWN && about(kept).length === 1 && /--update --claude-md/.test(about(kept)[0]), 'an upgrade leaves the repository\'s own text, and one line names the grant', about(kept));
   const tried = run('--update', '--claude-md', '--dry-run');
   ok(bytes('CLAUDE.md') === OWN && about(tried).length === 1, 'a dry run under the grant writes nothing', about(tried));
   run('--update', '--claude-md');
@@ -946,10 +949,61 @@ section('entrypoint', async () => {
   const both = run('--update');
   ok(bytes('CLAUDE.md') === OWN && about(both).length === 0, 'an import in either file is enough', about(both));
 
-  // A link is never written through: it can lead to AGENTS.md, or out of here.
+  write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
+  run('--update');
+  ok(bytes('CLAUDE.md') === OWN && bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n', 'a pointer beside the repository\'s own text is the one replaced');
+  write(repo, '.claude/AGENTS.md', 'Real rules.\n');
+  write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
+  run('--update');
+  eq(bytes('.claude/CLAUDE.md'), 'Read `AGENTS.md`.\n', 'a pointer to an AGENTS.md beside it is kept');
+  fs.rmSync(path.join(repo, '.claude', 'AGENTS.md'));
+
+  // Every byte of the repository's text stays, whatever its encoding.
   clear();
-  write(repo, 'CLAUDE.md', 'AGENTS.md');
-  ok(about(run('--update', '--claude-md')).length === 0 && bytes('CLAUDE.md') === 'AGENTS.md', 'a symlink git checked out as text is left alone');
+  const latin = Buffer.from('# R\xe9gles\n\nTabs.\n', 'latin1');
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'), latin);
+  run('--update', '--claude-md');
+  ok(fs.readFileSync(path.join(repo, 'CLAUDE.md')).equals(Buffer.concat([latin, Buffer.from(`\n${LINE}`)])), 'text that is not UTF-8 keeps its bytes under the grant');
+  const wide = Buffer.from('\uFEFF# Rules\n', 'utf16le');
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'), wide);
+  const utf16 = run('--update', '--claude-md');
+  ok(fs.readFileSync(path.join(repo, 'CLAUDE.md')).equals(wide) && about(utf16).length === 1 && /UTF-16/.test(about(utf16)[0]), 'a UTF-16 file is left alone, and the run says why', about(utf16));
+  fs.writeFileSync(path.join(repo, 'CLAUDE.md'), OLD);
+  fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o444);
+  const locked = run('--update');
+  fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o644);
+  ok(locked.code === 0 && about(locked).length === 1, 'a file that cannot be written does not stop the upgrade', locked.stderr || about(locked));
+
+  // A link is never written through: it can lead to AGENTS.md, or out of here.
+  // Git checks one out as text where links are off, so its mode is asked.
+  const staged = (rel, target) => {
+    write(repo, rel, target);
+    git(repo, 'config', 'core.symlinks', 'false');
+    git(repo, 'update-index', '--add', '--cacheinfo', `120000,${git(repo, 'hash-object', '-w', rel)},${rel}`);
+  };
+  for (const target of ['AGENTS.md', 'docs/guide.md']) {
+    clear();
+    staged('CLAUDE.md', target);
+    const left = run('--update', '--claude-md');
+    ok(bytes('CLAUDE.md') === target && about(left).length === 0, `a link to ${target} that git checked out as text is left alone`, [bytes('CLAUDE.md'), about(left)]);
+  }
+  git(repo, 'update-index', '--force-remove', 'CLAUDE.md');
+  const agents = bytes('AGENTS.md');
+  staged('AGENTS.md', 'CLAUDE.md');
+  write(repo, 'CLAUDE.md', OWN);
+  const same = run('--update', '--claude-md');
+  ok(bytes('CLAUDE.md') === OWN && about(same).length === 0, 'an AGENTS.md that is a link to CLAUDE.md needs no import', about(same));
+  git(repo, 'update-index', '--force-remove', 'AGENTS.md');
+  write(repo, 'AGENTS.md', agents);
+  // A folder linked in from elsewhere is not the repository's to write in.
+  clear();
+  fs.rmSync(path.join(repo, '.claude'), { recursive: true, force: true });
+  const shared = tempDir('entrypoint-shared');
+  write(shared, 'CLAUDE.md', OLD);
+  fs.symlinkSync(shared, path.join(repo, '.claude'), 'junction');
+  run('--update', '--claude-md');
+  ok(read(path.join(shared, 'CLAUDE.md')) === OLD && bytes('CLAUDE.md') === LINE, 'a .claude linked to a folder outside is not written into');
+  fs.unlinkSync(path.join(repo, '.claude'));
   clear();
   let linked = true;
   try {
@@ -960,6 +1014,12 @@ section('entrypoint', async () => {
   if (linked) {
     run('--update', '--claude-md');
     ok(!fs.existsSync(path.join(repo, 'missing.md')), 'a link is not written through');
+    fs.unlinkSync(path.join(repo, 'CLAUDE.md'));
+    fs.rmSync(path.join(repo, 'AGENTS.md'));
+    write(repo, 'CLAUDE.md', OWN);
+    fs.symlinkSync('CLAUDE.md', path.join(repo, 'AGENTS.md'), 'file');
+    const one = run('--update', '--claude-md');
+    ok(bytes('CLAUDE.md') === OWN && about(one).length === 0, 'and neither is one the other way round', about(one));
   }
 
   // The import is Claude Code's syntax: a runtime added with an entry file of
