@@ -8,6 +8,7 @@ bypass: never
 allow: []
 reviewed: 823db5aca5e80f79704d623915c939ef2199a0e6
 rounds: 2
+review: build 3, 2 rounds, 13 Important and 8 Nit, all fixed
 ---
 
 # Outcome
@@ -111,28 +112,28 @@ prs/issues and so on contexts/ and so on things that was not updated before".
 - [x] `.claude/CLAUDE.md` standing in for it is treated the same, with the path from there; a symlink is never written through: section entrypoint: a link git checked out as text, to `AGENTS.md`, to another file, and from `AGENTS.md` back; a `.claude` folder linked from outside the repository; a real file link where the system lets the suite make one
 - [x] A second run of each changes nothing; `--dry-run` writes nothing: section entrypoint: second runs and dry runs compared by content
 - [x] The template, skills, specs, README, changelog and this repository's own `CLAUDE.md` say and do the same: sections entrypoint, version, stamps, budgets and links pass; a search for the old wording finds it only in the tests and history
-- [ ] The three files are read in order, the later winning, values and preference lines alike; the local one is the main checkout's, also from a worktree
-- [ ] What a local file may not set is ignored and named by `aep status`, and `aep check` warns of it
-- [ ] With only the old files, every setting reads as in 5.6: gate, guard base and outside, tracker, cap, default tier, roster, disk limits
-- [ ] `aep settings` shows each value in force and where it comes from; `aep settings --move` moves a project's old settings with their comments, `--home` moves `profile.md`, each a dry run until `--apply`, and a second run changes nothing
-- [ ] `.aep/.gitignore` is written by every install and upgrade and ignores `*.local.md`; `aep check` fails where it is missing or does not, or where a local file is committed
-- [ ] A fresh install seeds `.aep/settings.md`; an upgrade seeds nothing over old settings and says how to move them
-- [ ] The session hook shows all three files' preferences, and says which file a new one goes in
-- [ ] This repository's own rule, not shipped, has an effort here read Claude Code's best practices page as it stands before its spec settles, and says how to tell that the page changed
-- [ ] `aep catchup` shows each effort's state, stage, checks and measures, what changed since the last report, the vision's bar, what waits on the human and what stopped, as a page and as Markdown from the same data; tested for a running, waiting, stopped, failed and landed effort, an at-most measure, no measures, and nothing changed
-- [ ] The page reads well in light, in dark and at 390 px: looked at
-- [ ] `heartbeat:` works short (`1h`) and long (`{ every: 1h, wake: off, report: always }`) in a vision, a spec and each settings file, the nearest winning key by key; `aep check` rejects anything else, and `aep settings` shows it
-- [ ] A beat where nothing changed is one line; a beat says which threads to wake and which not, by the rules above, and what to do with the timer; a second run in the same minutes reports the same; a session that starts after a missed beat is told
-- [ ] `aep catchup <name> --timer` gives the timer's title, interval and message from one template, for a vision and for an effort, naming nothing that changes as the work goes; what the project, the person or the vision adds is named by each beat, and is never in the message
-- [ ] A fresh agent given only `/aep:vision <slug>: heartbeat` produces the report untold
-- [ ] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date
-- [ ] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark
-- [ ] An effort's or vision's name is made by code from its number and its `title:`, or its slug; `aep open`, `aep status`, the session hook and the reports give the same one, the runtime pages say how to set it on a thread, and `aep check` rejects a title that is too long or repeats the number
-- [ ] `aep upgrade` lists what still has an older release's shape in the repository, on the forge and on the machine, with no regard to which upgrade left it; it changes nothing, a second run says the same, a settled item is gone, and a body AEP did not write is never listed; `/aep:manage` shows it once and updates only what is approved
-- [ ] a project's `AGENTS.md` and `CLAUDE.md` and each global instructions file that is out of date is listed with a diff, old to new; `aep upgrade --apply` writes exactly that text for the files named, keeps every other line and the line endings, refuses a bare `--apply`, and has nothing left to write the second time
-- [ ] A problem in the human's own settings never puts their home path on the shared board
-- [ ] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same
-- [ ] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures
+- [x] The three files are read in order, the later winning, values and preference lines alike; the local one is the main checkout's, also from a worktree: section settings (83 assertions), read from a worktree too
+- [x] What a local file may not set is ignored and named by `aep status`, and `aep check` warns of it: section settings: each key tried in a local file, and a misspelt one
+- [x] With only the old files, every setting reads as in 5.6: gate, guard base and outside, tracker, cap, default tier, roster, disk limits: section settings: a 5.6 repository's files read to the same values; section gate (37) and guard (362) on both shapes
+- [x] `aep settings` shows each value in force and where it comes from; `aep settings --move` moves a project's old settings with their comments, `--home` moves `profile.md`, each a dry run until `--apply`, and a second run changes nothing: section settings: dry run, write, comments kept, second run unchanged
+- [x] `.aep/.gitignore` is written by every install and upgrade and ignores `*.local.md`; `aep check` fails where it is missing or does not, or where a local file is committed: sections settings, install and payload
+- [x] A fresh install seeds `.aep/settings.md`; an upgrade seeds nothing over old settings and says how to move them: sections install (32) and settings
+- [x] The session hook shows all three files' preferences, and says which file a new one goes in: section hooks (36); this session's own start showed them
+- [x] This repository's own rule, not shipped, has an effort here read Claude Code's best practices page as it stands before its spec settles, and says how to tell that the page changed: `.aep/rules/claude-code.md`, with the page's hash as read on 2026-12-20; it is not under `src/`
+- [x] `aep catchup` shows each effort's state, stage, checks and measures, what changed since the last report, the vision's bar, what waits on the human and what stopped, as a page and as Markdown from the same data; tested for a running, waiting, stopped, failed and landed effort, an at-most measure, no measures, and nothing changed: section catchup (81): each state, an at-most measure, none, and nothing changed
+- [x] The page reads well in light, in dark and at 390 px: looked at: rendered headless on 2026-12-20 at 820 px light, and at 390 px dark; looked at
+- [x] `heartbeat:` works short (`1h`) and long (`{ every: 1h, wake: off, report: always }`) in a vision, a spec and each settings file, the nearest winning key by key; `aep check` rejects anything else, and `aep settings` shows it: sections catchup and settings
+- [x] A beat where nothing changed is one line; a beat says which threads to wake and which not, by the rules above, and what to do with the timer; a second run in the same minutes reports the same; a session that starts after a missed beat is told: section catchup: the timer and waking cases, a wait on a limit or on checks beside a note for the human included; a repeated beat; the hook after a missed one
+- [x] `aep catchup <name> --timer` gives the timer's title, interval and message from one template, for a vision and for an effort, naming nothing that changes as the work goes; what the project, the person or the vision adds is named by each beat, and is never in the message: section catchup: the message for a vision and an effort, and the additions named by a beat
+- [x] A fresh agent given only `/aep:vision <slug>: heartbeat` produces the report untold: three fresh agents: the first two reworded the report, so the skill and the message now say to copy it; the third, given only the timer's message, printed it as it stands, did the project's extra step and named what was ready
+- [x] The runtime pages say how each tool carries on after a limit, each fact from its documentation or its own help, with the date: `skills/catchup/timers.md`, with its sources and 2026-12-20
+- [x] One style: defined once in code, used by the board, `aep status`, `aep catchup`, the reports and the templates; a test fails on another colour, bar or heading mark: section style (25)
+- [x] An effort's or vision's name is made by code from its number and its `title:`, or its slug; `aep open`, `aep status`, the session hook and the reports give the same one, the runtime pages say how to set it on a thread, and `aep check` rejects a title that is too long or repeats the number: section effort (328) and frontmatter (63); this thread and the board carry the same name
+- [x] `aep upgrade` lists what still has an older release's shape in the repository, on the forge and on the machine, with no regard to which upgrade left it; it changes nothing, a second run says the same, a settled item is gone, and a body AEP did not write is never listed; `/aep:manage` shows it once and updates only what is approved: section leftovers (59); run on this repository it listed two items and changed nothing
+- [x] a project's `AGENTS.md` and `CLAUDE.md` and each global instructions file that is out of date is listed with a diff, old to new; `aep upgrade --apply` writes exactly that text for the files named, keeps every other line and the line endings, refuses a bare `--apply`, and has nothing left to write the second time: section leftovers: the diff, the write, the refusals, links, and eleven texts of a person's own that are never offered to go
+- [x] A problem in the human's own settings never puts their home path on the shared board: section board (50)
+- [x] The protocol, skills, templates, specs, README, changelog and this repository's own settings say and do the same: sections version, budgets, links, woven, readme and stamps
+- [x] The release steps ran in order, the whole suite passes on the final code, and `aep check` reports no failures: 2877 passed, 0 failed on b64b317; `aep check` 76 artifacts, 0 failures, 0 warnings
 
 # Out of scope
 
