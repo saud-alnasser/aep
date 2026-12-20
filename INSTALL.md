@@ -4,13 +4,14 @@
 
 There is one plugin for each coding agent. Install yours, start a new session, open a repository and run the install skill.
 
-You need git and Node.js 20 or newer on the `PATH`. The commands ask nothing, so an agent can run them as they are.
+You need git and Node.js 20 or newer on the `PATH`. The commands ask nothing, so an agent can run them as they are, in any shell but Windows' old `cmd.exe`: use PowerShell there.
 
 | Coding agent | First command in a repository |
 | --- | --- |
 | [Claude Code](#claude-code) | `/aep:install` |
 | [Codex](#codex) | `$aep:install` |
 | [Antigravity](#antigravity) | `/aep-install` |
+| [Grok Build](#grok-build) | `/aep:install` |
 
 `<checkout>` is the full path of a clone of this repository. Use those commands to run AEP from your own copy, and the GitHub ones otherwise.
 
@@ -81,30 +82,59 @@ codex plugin add aep@aep-marketplace
 From GitHub:
 
 ```
-git clone https://github.com/saud-alnasser/aep.git ~/.aep/source
-agy plugin install ~/.aep/source/src/adapters/antigravity
+git clone https://github.com/saud-alnasser/aep.git "$HOME/.aep/source"
+agy plugin install "$HOME/.aep/source/src/adapters/antigravity"
 ```
 
 From a checkout:
 
 ```
-agy plugin install <checkout>/src/adapters/antigravity
+agy plugin install "<checkout>/src/adapters/antigravity"
 ```
 
 To update, from GitHub:
 
 ```
-git -C ~/.aep/source pull --ff-only
-agy plugin install ~/.aep/source/src/adapters/antigravity
+git -C "$HOME/.aep/source" pull --ff-only
+agy plugin install "$HOME/.aep/source/src/adapters/antigravity"
 ```
 
 From a checkout, after pulling it:
 
 ```
-agy plugin install <checkout>/src/adapters/antigravity
+agy plugin install "<checkout>/src/adapters/antigravity"
 ```
 
 `agy plugin list` shows it is there. A skill's command is `/aep-<name>`, such as `/aep-effort`.
+
+## Grok Build
+
+From GitHub:
+
+```
+grok plugin marketplace add saud-alnasser/aep
+grok plugin install aep --trust
+grok plugin enable aep
+```
+
+From a checkout:
+
+```
+grok plugin marketplace add <checkout>
+grok plugin install aep --trust
+grok plugin enable aep
+```
+
+To update, after pulling a checkout if you installed from one:
+
+```
+grok plugin marketplace update
+grok plugin update aep
+```
+
+`grok plugin list` shows it is there. A skill's command is `/aep:<name>`, such as `/aep:effort`.
+
+- Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository's `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.
 
 ## Any other coding agent
 

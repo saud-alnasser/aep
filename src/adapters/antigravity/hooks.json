@@ -9,7 +9,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "run_command|write_to_file|replace_file_content|multi_replace_file_content|.*(merge_pull_request|pull_request_merge|merge_merge_request)",
+        "matcher": "run_command|manage_task|write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|call_mcp_tool|.*(merge_pull_request|pull_request_merge|merge_merge_request)",
         "hooks": [
           {
             "type": "command",

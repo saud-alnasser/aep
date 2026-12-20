@@ -1,3 +1,3 @@
 # Read by ripgrep and the agents that search with it: each plugin holds a copy
-# of src/, so a search would find every line four times.
+# of src/, so a search would find every line five times.
 src/adapters/*/aep/

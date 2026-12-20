@@ -9,8 +9,8 @@ This is the [Agentic Engineering Protocol](https://github.com/saud-alnasser/aep)
 ## Install
 
 ```
-git clone https://github.com/saud-alnasser/aep.git ~/.aep/source
-agy plugin install ~/.aep/source/src/adapters/antigravity
+git clone https://github.com/saud-alnasser/aep.git "$HOME/.aep/source"
+agy plugin install "$HOME/.aep/source/src/adapters/antigravity"
 ```
 
 Start a new session, open a repository and run `/aep-install`. It writes to that repository's `.aep/` and `AGENTS.md`, and asks before any optional part.

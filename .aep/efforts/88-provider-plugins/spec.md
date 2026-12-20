@@ -2,7 +2,7 @@
 status: accepted
 title: A plugin for every provider
 effort: high
-merge: human
+merge: auto
 bypass: never
 allow: []
 reviewed: de41fbf3e7323171ad1685b11b676ba4e6c8c0a6
@@ -11,10 +11,10 @@ rounds: 1
 
 # Outcome
 
-AEP 5.7.1 has a finished plugin for each of Claude Code, Codex and Antigravity.
-Each installs from a checkout or from GitHub with one to three commands an agent
-can run, carries all it needs, shows AEP's icon, and could be published as it
-stands. Nothing is published.
+AEP 5.7.1 has a finished plugin for each of Claude Code, Codex, Antigravity and
+Grok Build. Each installs from a checkout or from GitHub with one to three
+commands an agent can run, carries all it needs, shows AEP's icon, and could be
+published as it stands. Nothing is published.
 
 The documentation says so, and no page names pstack any more.
 
@@ -27,7 +27,13 @@ The documentation says so, and no page names pstack any more.
   the icon in GitHub, the README and every plugin, and "remove mention of pstack
   since it was inspired not taken directly". Version 5.7.1.
 - The list began wider and the human cut it: "for now just support antigravity,
-  claude code, codex since others are just not worth it".
+  claude code, codex since others are just not worth it", then "also support
+  grok build".
+- Grok Build's source is public. Its own command-line tool checks a plugin folder
+  without installing it.
+- The human then granted this merge, and the installs after it: "after you are
+  done and merge, and update my local plugins and install all plugins for each
+  provider in my system".
 - Issue #83 is the publishing itself, which stays the human's.
 - The open standard is Agent Plugins (agent-plugins.org). Codex reads it, and
   refuses any version but 1.0.0. Antigravity and Claude Code have their own.
@@ -38,9 +44,9 @@ The documentation says so, and no page names pstack any more.
 
 # Constraints
 
-- Nothing is published, submitted, released or merged.
-- No plugin is installed in any runtime, a throwaway home included: the human
-  said "don't install it". Validators, the runtime's source and the hooks' own
+- Nothing is published, submitted or released.
+- Until the merge no plugin is installed in any runtime, a throwaway home
+  included: the human said "don't install it". Validators, the runtime's source and the hooks' own
   commands are the evidence.
 - The Claude plugin keeps its names (`/aep:effort`) and its hooks' behaviour.
 - Generated packages are produced from one source, and the suite proves it.
@@ -49,9 +55,9 @@ The documentation says so, and no page names pstack any more.
 
 - [ ] Every plugin holds its whole distribution and points at nothing outside its own folder; the suite asserts it and is shown to fail when it does not.
 - [ ] From a copy of each plugin alone, its install script sets up a new repository, and a second run changes nothing.
-- [ ] Antigravity's own validator passes its plugin under `--strict`, and Claude's passes its plugin and marketplace.
-- [ ] Codex's manifest, hooks and commands agree with Codex's source at a named release.
-- [ ] The guard stops a force-push in Codex and Antigravity: run by each plugin's own command with that runtime's documented event, the answer is one the runtime obeys.
+- [ ] Antigravity's own validator passes its plugin under `--strict`, Grok Build's passes its plugin, and Claude's passes its plugin and marketplace.
+- [ ] The manifests, hooks and commands of Codex and Grok Build agree with each one's source at a named commit.
+- [ ] The guard stops a force-push in Codex, Antigravity and Grok Build: run by each plugin's own command with that runtime's documented event, the answer is one the runtime obeys.
 - [ ] One page gives the install commands per runtime, local and from GitHub, without prompts; the suite asserts every plugin has its part.
 - [ ] The icon is in every plugin and the README, and a 1280 by 640 social preview is ready to upload.
 - [ ] No shipped text, page or script names pstack, past efforts' records aside; the suite asserts it.
@@ -61,8 +67,8 @@ The documentation says so, and no page names pstack any more.
 # Out of scope
 
 - Publishing anywhere, and any provider account or submission form.
-- Grok Build, OpenCode, GitHub Copilot CLI, Muse Code and Cursor, cut by the human.
-- Whether this repository or the human's home keeps a `CLAUDE.md`.
+- OpenCode, GitHub Copilot CLI, Muse Code and Cursor, cut by the human.
+- The human's own global instruction files, which follow the merge.
 
 # Decisions
 

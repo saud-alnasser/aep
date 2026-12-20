@@ -1215,15 +1215,16 @@ earlier release's rules still hold settings; the run says how to move them),
 
 ## 17. Plugins and adapters
 
-AEP ships one plugin for each runtime it supports: Claude Code, Codex and
-Antigravity. `plugins.mjs` builds them into `src/adapters/<runtime>/`, from the
-skills, the agents, the hooks in `src/hooks/` and one row a runtime; they are
-committed, never edited by hand, and `--check` exits non-zero when a file is
-not what it writes, is missing or is extra. It builds these too, from the same
-rows: the marketplaces at the repository's root (`.claude-plugin/` for Claude
-Code, `.agents/plugins/` for Codex) and `INSTALL.md`, which gives each runtime
-the commands to install from GitHub and from a checkout, to update and to see
-it is there, none of which asks a question, so an agent can run them.
+AEP ships one plugin for each runtime it supports: Claude Code, Codex,
+Antigravity and Grok Build. `plugins.mjs` builds them into
+`src/adapters/<runtime>/`, from the skills, the agents, the hooks in
+`src/hooks/` and one row a runtime; they are committed, never edited by hand,
+and `--check` exits non-zero when a file is not what it writes, is missing or
+is extra. It builds these too, from the same rows: the marketplaces at the
+repository's root (`.claude-plugin/` for Claude Code, `.agents/plugins/` for
+Codex, `.grok-plugin/` for Grok Build) and `INSTALL.md`, which gives each
+runtime the commands to install from GitHub and from a checkout, to update and
+to see it is there, none of which asks a question, so an agent can run them.
 
 **A plugin works wherever it is copied.** A runtime's cache holds the plugin's
 folder and nothing beside it, so each carries what it needs: its manifest, the
@@ -1232,16 +1233,16 @@ skills and agents as pointers to `.aep/`, the hooks, the icon
 `/aep:install` and `/aep:manage` read and install from. Nothing in it names a
 path outside its folder.
 
-| | Claude Code | Codex | Antigravity |
-| --- | --- | --- | --- |
-| manifest | `.claude-plugin/plugin.json` | `plugin.json`, Agent Plugins 1.0.0 with Codex's part under `com.openai` | `plugin.json` |
-| a skill | `/aep:effort` | `$aep:effort` | `/aep-effort` |
-| agents | three | none: a Codex plugin cannot carry them, so the skills name the role files | three |
-| hooks | native | through the bridge (18.1), once the human trusts them | through the bridge |
+| | Claude Code | Codex | Antigravity | Grok Build |
+| --- | --- | --- | --- | --- |
+| manifest | `.claude-plugin/plugin.json` | `plugin.json`, Agent Plugins 1.0.0 with Codex's part under `com.openai` | `plugin.json` | `plugin.json` |
+| a skill | `/aep:effort` | `$aep:effort` | `/aep-effort` | `/aep:effort` |
+| agents | three | none: a Codex plugin cannot carry them, so the skills name the role files | three | three |
+| hooks | native | through the bridge (18.1), once the human trusts them | through the bridge | through the bridge, less the session's start |
 
-In Claude Code `reviewer` and `scout` deny the tools that edit files or start
-agents, and `ci`, `labels` and `repo` start only when the human
-types them (`disable-model-invocation`), so their descriptions cost no session
+In Claude Code and Grok Build `reviewer` and `scout` deny the tools that edit
+files or start agents. In Claude Code `ci`, `labels` and `repo` start only when
+the human types them (`disable-model-invocation`), so their descriptions cost no session
 anything; `install` and `manage` stay open to the agent, which offers them.
 
 **In a repository.** `adapters.mjs` renders the same pointers into a repository
@@ -1338,20 +1339,25 @@ As Claude Code runs them:
 
 ### 18.1 The bridge
 
-Codex and Antigravity name their events, tools and answers differently.
+Codex, Antigravity and Grok Build name their events, tools and answers
+differently.
 `bridge.mjs <runtime> <event>` turns the runtime's event into the one shape the
 hooks read, runs them, and turns their answer into one that runtime obeys:
 
 - a session's start adds the same context, with each skill's command spelled as
-  that runtime spells it;
+  that runtime spells it. Grok Build reads nothing a hook says there, so its
+  plugin has none, and `AGENTS.md` alone tells its session about AEP;
 - a shell command and each file a write or a patch touches go through the same
   guard, and the strictest answer wins. Antigravity is told `force_ask` where
   the guard asks. A Codex hook cannot ask, so there what the guard would ask it
-  refuses, its reason saying that the human runs it or grants it;
+  refuses, its reason saying that the human runs it or grants it. Grok Build
+  shows a hook only the start of a call over 128 KB: a write is judged by the
+  path in it, and any other such call is asked;
 - a turn's end runs the same gate, and not where the turn was stopped or failed,
-  or background work still runs.
+  the session is closing, or background work still runs.
 
-An event the bridge cannot read stops nothing.
+An event the bridge cannot read stops nothing, and neither does what a runtime
+never shows a hook: Codex sends none for text typed into a shell already open.
 
 Runtimes without hooks rely on the protocol's text and the scripts' refusals:
 the gate holds there too, at `close` and `land`.

@@ -314,7 +314,7 @@ export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
 
 /** The roles that read and never write or delegate, and the Claude Code tools that therefore go. */
 export const READ_ONLY_AGENTS = ['reviewer', 'scout'];
-const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
+export const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
 
 /**
  * Skills that set a repository or its forge up, once, because the human asked.

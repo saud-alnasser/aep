@@ -12,7 +12,7 @@
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%EF%B8%8F-working-on-aep-itself)
 [![Runtime: Node](https://img.shields.io/badge/runtime-Node-339933.svg?logo=node.js&logoColor=white)](#%EF%B8%8F-working-on-aep-itself)
-[![Plugins: Claude Code, Codex, Antigravity](https://img.shields.io/badge/plugins-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity-38BDF8.svg)](INSTALL.md)
+[![Plugins: Claude Code, Codex, Antigravity, Grok Build](https://img.shields.io/badge/plugins-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20Build-38BDF8.svg)](INSTALL.md)
 
 [Quick start](#-quick-start) •
 [Install](INSTALL.md) •
@@ -39,7 +39,7 @@ only you can answer, once, at the start.
 | | |
 | --- | --- |
 | 📄 **Plain files** | Everything lives in `.aep/` as Markdown. No database, no service. Read it, diff it, commit it. |
-| 🤖 **Any agent** | Claude Code, Codex and Antigravity (a plugin each), and any other that reads `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
+| 🤖 **Any agent** | Claude Code, Codex, Antigravity and Grok Build (a plugin each), and any other that reads `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
 | 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
 | 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
 | ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot, and your repository's own `gate:` command has to pass before a change closes. |
@@ -58,7 +58,8 @@ only you can answer, once, at the start.
 | --- | --- |
 | **Claude Code** | `claude plugin marketplace add saud-alnasser/aep`<br>`claude plugin install aep@aep-marketplace` |
 | **Codex** | `codex plugin marketplace add saud-alnasser/aep`<br>`codex plugin add aep@aep-marketplace` |
-| **Antigravity** | `git clone https://github.com/saud-alnasser/aep.git ~/.aep/source`<br>`agy plugin install ~/.aep/source/src/adapters/antigravity` |
+| **Antigravity** | `git clone https://github.com/saud-alnasser/aep.git "$HOME/.aep/source"`<br>`agy plugin install "$HOME/.aep/source/src/adapters/antigravity"` |
+| **Grok Build** | `grok plugin marketplace add saud-alnasser/aep`<br>`grok plugin install aep --trust`<br>`grok plugin enable aep` |
 
 Then start a new session. [INSTALL.md](INSTALL.md) has the same from your own
 checkout, and how to update.
@@ -84,8 +85,8 @@ checkout, and how to update.
 /aep:catchup
 ```
 
-That is how Claude Code spells a command. Codex writes `$aep:effort`, and
-Antigravity `/aep-effort`.
+That is how Claude Code and Grok Build spell a command. Codex writes
+`$aep:effort`, and Antigravity `/aep-effort`.
 
 | Command | Does |
 | --- | --- |
@@ -524,7 +525,7 @@ This repository is both AEP's source and one of its users:
 flowchart LR
   SP["specs.md<br/>what AEP must do"] --> SRC["<b>src/</b><br/>everything that ships"]
   SRC -- "install.mjs" --> AEP[".aep/<br/>this repository's<br/>own copy"]
-  SRC -- "plugins.mjs" --> AD["src/adapters/<br/>the plugins: Claude Code,<br/>Codex, Antigravity"]
+  SRC -- "plugins.mjs" --> AD["src/adapters/<br/>the plugins: Claude Code, Codex,<br/>Antigravity, Grok Build"]
   AD -- "INSTALL.md" --> U["your projects"]:::done
   classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
   classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
@@ -547,9 +548,10 @@ aep/
 │   ├── kit/                   CI, issue forms and the rest of /aep:repo
 │   ├── hooks/                 what the plugins run at each step of a session
 │   ├── assets/                the icon
-│   └── adapters/              the plugins: Claude Code, Codex and Antigravity
+│   └── adapters/              the plugins: Claude Code, Codex, Antigravity and Grok Build
 ├── .claude-plugin/            the marketplace for Claude Code
 ├── .agents/                   the marketplace for Codex
+├── .grok-plugin/              the marketplace for Grok Build
 ├── .github/                   this repository's checks, templates and owners
 └── .aep/                      this repository's own installation
 ```

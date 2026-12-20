@@ -2,34 +2,35 @@
 
 ## 5.7.1
 
-AEP has a finished plugin for each of Claude Code, Codex and Antigravity. Each
-installs today from a checkout or from GitHub, with one to three commands an
-agent can run by itself, and each is ready for its runtime's directory. None
-has been submitted to one.
+AEP has a finished plugin for each of Claude Code, Codex, Antigravity and Grok
+Build. Each installs today from a checkout or from GitHub, with one to three
+commands an agent can run by itself, and each is ready for its runtime's
+directory. None has been submitted to one.
 
 ### Added
 
-- **A plugin for Codex and one for Antigravity**, beside Claude Code's. Each
-  brings the thirteen skills, the hooks that orient a session, guard a merge, a
-  release and a push, and run your gate, and an icon. Antigravity also gets the
-  three agents, which a Codex plugin cannot carry. A command is
-  `/aep:effort`, `$aep:effort` or `/aep-effort`, and what AEP says to you is
-  spelled for the tool you are in.
+- **A plugin each for Codex, Antigravity and Grok Build**, beside Claude Code's.
+  Each brings the thirteen skills, the hooks that guard a merge, a release and a
+  push and run your gate, and an icon. All but Grok Build's also tell a new
+  session where the work stands, which Grok Build has no way to hear. All but
+  Codex's carry the three agents, which a Codex plugin cannot. A command is
+  `/aep:effort`, `$aep:effort` in Codex or `/aep-effort` in Antigravity, and
+  what AEP says to you is spelled for the tool you are in.
 - **`INSTALL.md`**: the commands to install, update and check each plugin, from
   GitHub or your own copy. Give an agent its link and it can install AEP for
   itself. None of the commands asks a question.
 - **`plugins.mjs` builds it all** from `src/`: the plugins, the marketplaces
-  for Claude Code and Codex, and `INSTALL.md`. `--check` fails on a file that
-  is stale, missing or extra.
+  for Claude Code, Codex and Grok Build, and `INSTALL.md`. `--check` fails on a
+  file that is stale, missing or extra.
 - **An icon**, on the plugins and the README.
 
 ### Changed
 
 - The hooks live in `src/hooks/`, one copy for every runtime. A small bridge
-  turns Codex's and Antigravity's events into what they read. A Codex hook
-  cannot ask you a question, so there AEP refuses what it would ask, and the
-  agent tells you what to run.
-- The README, the specification and the contributor pages describe three
+  turns the other runtimes' events into what they read. A Codex hook cannot ask
+  you a question, so there AEP refuses what it would ask, and the agent tells
+  you what to run.
+- The README, the specification and the contributor pages describe four
   plugins. The committed OpenCode folder is gone; `--adapters opencode` and
   `--adapters agents` still write into a repository.
 
@@ -38,6 +39,8 @@ has been submitted to one.
 - **`/aep:install` works from a plugin installed from GitHub.** Its skill looked
   for AEP two folders above the plugin, which a runtime does not keep. Every
   plugin now carries AEP itself.
+- The installer refuses an option it does not know. `--help` used to install AEP
+  into the folder you were in.
 
 ### Upgrading
 

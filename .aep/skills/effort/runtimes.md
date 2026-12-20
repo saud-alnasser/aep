@@ -20,6 +20,7 @@ your own runtime does.
 | Claude Code | `/aep:effort` | agents the plugin carries |
 | Codex | `$aep:effort` | no plugin agents: give a sub-agent its `.aep/agents/` file to read first |
 | Antigravity | `/aep-effort` | agents the plugin carries, as `aep-reviewer` |
+| Grok Build | `/aep:effort` | agents the plugin carries, as `aep:reviewer` |
 
 ## Reasoning level
 

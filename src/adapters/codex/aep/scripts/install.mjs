@@ -676,9 +676,19 @@ function ensureDir(target, dryRun) {
   report.created.push(target);
 }
 
+/** The options that take a value, and those that do not. */
+const VALUES = ['--into', '--from', '--adapters', '--automation'];
+const SWITCHES = ['--update', '--dry-run', '--migrate', '--claude-md'];
+
 function main() {
   const args = process.argv.slice(2);
   const value = (flag, fallback) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback);
+  // An option this does not know is refused: with --into left out it would set up the folder it was run from.
+  const stray = args.find((arg, at) => !SWITCHES.includes(arg) && !VALUES.includes(arg) && !VALUES.includes(args[at - 1]));
+  if (stray !== undefined) {
+    process.stderr.write(`${stray} is not an option. Known: ${[...VALUES, ...SWITCHES].join(', ')}\n`);
+    process.exit(2);
+  }
 
   const repo = path.resolve(value('--into', process.cwd()));
   const from = path.resolve(value('--from', distributionRoot()));

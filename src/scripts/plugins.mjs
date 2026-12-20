@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain, readArtifact, topLevel, walk } from './contract.mjs';
-import { TARGETS, missing, renderAdapter, skillFrontmatter } from './adapters.mjs';
+import { CLAUDE_WRITING_TOOLS, READ_ONLY_AGENTS, TARGETS, missing, renderAdapter, skillFrontmatter } from './adapters.mjs';
 import { GITIGNORE_SOURCE, PAYLOAD_DIRS, PAYLOAD_FILES, PLUGIN_SCRIPTS } from './payload.mjs';
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -35,7 +35,8 @@ const URL = `https://github.com/${OWNER}`;
 const AUTHOR = { name: 'SAUD ALNASSER' };
 const SUMMARY = 'Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.';
 const MARKET_SAYS = 'Publishes the Agentic Engineering Protocol from the repository that builds it.';
-const HOOKS_SAY = 'AEP: orients each session, and asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask; before a turn ends on an effort whose checks are all ticked, it runs the repository\'s own gate.';
+const GUARD_SAYS = 'asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask; before a turn ends on an effort whose checks are all ticked, it runs the repository\'s own gate.';
+const HOOKS_SAY = `AEP: orients each session, and ${GUARD_SAYS}`;
 
 /** The manifest every runtime's own one starts from. */
 const manifest = (version) => ({
@@ -82,6 +83,7 @@ const group = (handlers, matcher) => ({ ...(matcher ? { matcher } : {}), hooks: 
  *   install    what to run; `from` is the checkout or GitHub
  *   update     what to run after AEP moved on; a checkout is pulled first
  *   check      what lists the plugin once it is there
+ *   orients    false where a session cannot be told anything as it starts
  *   notes      what a person has to know after installing
  */
 export const PACKAGES = {
@@ -200,13 +202,15 @@ export const PACKAGES = {
     agentPath: (wrapped) => `agents/${wrapped}.md`,
     bridge: true,
     files: (version) => {
+      // The tools it documents, and the older names of the two that write.
+      const tools = ['run_command', 'manage_task', 'write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'call_mcp_tool', `.*${MERGES}`].join('|');
       const run = (event) => ({ type: 'command', command: `node ./hooks/bridge.mjs antigravity ${event}`, timeout: TIMEOUT[event] });
       return {
         'plugin.json': json({ $schema: 'https://antigravity.google/schemas/v1/plugin.json', ...manifest(version), logo: 'assets/icon.png' }),
         'hooks.json': json({
           [NAME]: {
             SessionStart: [run('session')],
-            PreToolUse: [group([run('tool')], `run_command|write_to_file|replace_file_content|multi_replace_file_content|.*${MERGES}`)],
+            PreToolUse: [group([run('tool')], tools)],
             Stop: [run('stop')],
           },
         }),
@@ -217,6 +221,50 @@ export const PACKAGES = {
     update: (from) => [...from.pull, `agy plugin install ${from.folder}`],
     check: 'agy plugin list',
     notes: [],
+  },
+
+  grok: {
+    label: 'Grok Build',
+    prefix: '',
+    command: '/aep:',
+    copy: null,
+    skill: skillFrontmatter,
+    agent: (wrapped, description) => [
+      `name: ${wrapped}`,
+      `description: ${description}`,
+      // Grok Build reads Claude Code's names for its own tools here and in a matcher.
+      ...(READ_ONLY_AGENTS.includes(wrapped) ? [`disallowedTools: ${CLAUDE_WRITING_TOOLS.join(', ')}`] : []),
+    ],
+    agentPath: (wrapped) => `agents/${wrapped}.md`,
+    bridge: true,
+    files: (version) => {
+      const run = (event) => ({ type: 'command', command: `node "\${GROK_PLUGIN_ROOT}/hooks/bridge.mjs" grok ${event}`, timeout: TIMEOUT[event] });
+      return {
+        'plugin.json': json(manifest(version)),
+        'hooks/hooks.json': json({
+          description: `AEP: ${GUARD_SAYS}`,
+          hooks: {
+            // Names alone are an exact list, each with the tools it is another name for; anything else is a pattern.
+            PreToolUse: [group([run('tool')], 'Bash|monitor|Edit|Write|apply_patch|Agent'), group([run('tool')], `${MERGES}$`)],
+            Stop: [group([run('stop')])],
+          },
+        }),
+      };
+    },
+    market: {
+      path: '.grok-plugin/marketplace.json',
+      contents: (dir, version) => ({
+        name: MARKETPLACE,
+        description: MARKET_SAYS,
+        owner: AUTHOR,
+        plugins: [{ name: NAME, version, description: SUMMARY, category: 'development', source: { type: 'local', path: `./${dir}` }, homepage: URL }],
+      }),
+    },
+    install: (from) => [`grok plugin marketplace add ${from.repository}`, `grok plugin install ${NAME} --trust`, `grok plugin enable ${NAME}`],
+    update: () => ['grok plugin marketplace update', `grok plugin update ${NAME}`],
+    check: 'grok plugin list',
+    orients: false,
+    notes: ['Grok Build does not read what a hook says as a session starts, so a new session knows AEP from the repository\'s `AGENTS.md` alone. `/aep:catchup` tells you where the work stands.'],
   },
 };
 
@@ -290,13 +338,15 @@ const folder = (id) => `src/adapters/${id}`;
 
 /** The two places a plugin installs from. A runtime with no marketplace of its own needs a clone either way. */
 const CHECKOUT = { local: true, repository: '<checkout>', root: '<checkout>', clone: [], pull: [] };
+// `$HOME` in quotes, since Windows PowerShell hands a program `~` as it is, and git would make a folder of that name.
+const SOURCE = '$HOME/.aep/source';
 const GITHUB = {
   repository: OWNER,
-  root: '~/.aep/source',
-  clone: [`git clone ${URL}.git ~/.aep/source`],
-  pull: ['git -C ~/.aep/source pull --ff-only'],
+  root: SOURCE,
+  clone: [`git clone ${URL}.git "${SOURCE}"`],
+  pull: [`git -C "${SOURCE}" pull --ff-only`],
 };
-const placed = (from, id) => ({ ...from, folder: `${from.root}/${folder(id)}` });
+const placed = (from, id) => ({ ...from, folder: `"${from.root}/${folder(id)}"` });
 
 const fenced = (lines) => ['```', ...lines, '```'];
 
@@ -321,7 +371,7 @@ function packageReadme(id) {
     '',
     `- ${skillNames().length} skills: ${skillNames().map((name) => `\`${row.command}${name}\``).join(', ')}.`,
     ...(row.agent ? ['- Three agents: a builder, a reviewer and a scout.'] : []),
-    `- Hooks that tell each session where the repository's work stands, stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.`,
+    `- Hooks that ${row.orients === false ? '' : 'tell each session where the repository\'s work stands, '}stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.`,
     '- A copy of AEP, in `aep/`, which the install reads. Nothing is downloaded later.',
     '',
     ...(row.notes.length ? ['## Good to know', '', ...row.notes.map((note) => `- ${note}`), ''] : []),
@@ -351,7 +401,7 @@ export function installPage() {
     '',
     'There is one plugin for each coding agent. Install yours, start a new session, open a repository and run the install skill.',
     '',
-    'You need git and Node.js 20 or newer on the `PATH`. The commands ask nothing, so an agent can run them as they are.',
+    'You need git and Node.js 20 or newer on the `PATH`. The commands ask nothing, so an agent can run them as they are, in any shell but Windows\' old `cmd.exe`: use PowerShell there.',
     '',
     '| Coding agent | First command in a repository |',
     '| --- | --- |',
