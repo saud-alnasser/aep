@@ -39,7 +39,7 @@ only you can answer, once, at the start.
 | 🤖 **Any agent** | Claude Code (a plugin), OpenCode (an adapter), Codex, T3 Code and others through `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
 | 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
 | 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
-| ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot. |
+| ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot, and your repository's own `gate:` command has to pass before a change closes. |
 | 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits for what it builds on to merge, unless you grant `allow: [stack]`. |
 | 🔀 **Lands clean** | A finished change has the latest default branch merged in, never a rebase, free of conflicts, and green before it is ready. |
 | 🧠 **Learns once** | Tool knowledge is written down pinned to its version, and shared across your projects. |
@@ -148,9 +148,15 @@ spec ──▶ build ──▶ verify ──▶ review ──▶ land
                                      you merge
 ```
 
-Review is two rounds per build, the second adversarial, started with `aep
-review`: the first reads the whole branch, every later one only what changed
-since the head last reviewed. Only a change to the spec itself buys a fresh
+Name your check command as `gate:` in `.aep/rules/version-control.md`, and a
+change cannot close or land until it passes. In Claude Code, a Stop hook also
+runs it before the agent may call a finished change done.
+
+Review follows risk: none for docs a machine checked, one round for most
+changes, and a second, adversarial one after a fix for an important finding or
+on a risky path. At most two rounds per build, started with `aep review`: the
+first reads the whole branch, the second only what changed since the head last
+reviewed. Only a change to the spec itself buys a fresh
 pair, and rounds never stack, so at most two are ever owed.
 
 You are asked once whether a merge is granted: at the start of

@@ -172,7 +172,7 @@ function same(a, b) {
 }
 
 /**
- * Removes what earlier releases shipped and 5.0 retired. Every path removed is
+ * Removes what earlier releases shipped and AEP has retired. Every path removed is
  * one a release put there, so nothing here is anybody's work; a retired
  * directory still holding something else is left and reported.
  */
@@ -736,7 +736,7 @@ function main() {
         report.warnings.push(`${toPosix(repo, guard.file)} is not a JSON object, so the write guardrails were not merged into it. Add them by hand, or fix the file and install again`);
       } else if (guard.outcome !== 'present') {
         report.written.push(guard.file);
-        report.adapters.push(`${target.dir}/settings.json, ${guard.outcome}: sandbox where supported, ${guard.added.length} edit-deny rules outside the project`);
+        report.adapters.push(`${target.dir}/settings.json, ${guard.outcome}: sandbox where supported, ${guard.added.length} deny rules for edits outside the project and commands that lose uncommitted work`);
       }
     }
   }

@@ -23,7 +23,7 @@ you reconcile the repository's own files.
 
 1. **Rewrite the reported links** in rules, contexts and references to their
    successors (`policies/execution` becomes `protocol`, `skills/tdd` becomes
-   `skills/effort/tdd`, and so on, as the report says). A rule that only
+   `skills/effort/verify`, and so on, as the report says). A rule that only
    restated a 4.x policy can usually go.
 2. **Re-read the rules** for 4.x process the repository adopted: lanes, ticket
    shapes, review rounds, the controlled register. Keep what is genuinely this

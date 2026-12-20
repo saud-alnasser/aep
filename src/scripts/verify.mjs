@@ -82,6 +82,7 @@ const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
+const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
 
 // --- harness ------------------------------------------------------------------------
@@ -590,6 +591,49 @@ section('check', async () => {
   const neutral = check.runChecks(path.join(repo, '.aep')).failures.filter((line) => /only one runtime has/.test(line));
   ok(neutral.some((line) => line.startsWith('skills/effort/landing.md:') && line.includes('watch_pull_request')) && neutral.some((line) => line.startsWith('skills/effort/levels.md:') && line.includes('t3_thread_launch')), 'aep check fails a core page naming a runtime-only tool, in prose or a fence', neutral);
   ok(!neutral.some((line) => line.startsWith('skills/effort/runtimes.md')), 'a runtime page may name its tools', neutral);
+
+  // The repository's own instructions: warned about, never failed.
+  const own = installedRepo('check-own');
+  const ownCheck = await load(path.join(own, '.aep', 'scripts', 'check.mjs'));
+  const ownRoot = path.join(own, '.aep');
+  const about = () => ownCheck.runChecks(ownRoot).warnings.filter((line) => /read in full every session|shouts a rule/.test(line));
+  ok(about().length === 0, 'a fresh install gets no warning about its own instructions', about());
+  const filler = (count) => `${Array.from({ length: count }, (_, i) => `Line ${i + 1}.`).join('\n')}\n`;
+  write(own, 'CLAUDE.md', filler(200));
+  ok(about().length === 0, 'an entrypoint of exactly 200 lines gets no warning', about());
+  write(own, 'CLAUDE.md', filler(201));
+  ok(about().some((line) => line.startsWith('CLAUDE.md: 201 lines')), 'an entrypoint of 201 lines gets a warning', about());
+  write(own, 'CLAUDE.md', 'Use the tabs.\n\n```\nYou MUST see this\n```\n\nThe flag `NEVER` is a word in code.\n');
+  ok(about().length === 0, 'capitals inside a fence or inline code are not a shouted rule', about());
+  write(own, '.aep/rules/house.md', '---\nuse-when: "writing code in this repository, at any time"\n---\n\n# House\n\nYou MUST use tabs.\n');
+  ok(about().some((line) => line.startsWith('rules/house.md: shouts a rule in capitals on line 7')), 'a shouted rule in a repository rule gets a warning with its line', about());
+  ok(!ownCheck.runChecks(ownRoot).failures.some((line) => /house\.md|CLAUDE\.md/.test(line)), 'and never a failure', ownCheck.runChecks(ownRoot).failures);
+});
+
+section('guardrails', async () => {
+  const { CLAUDE_GUARDRAILS } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const repo = makeRepo('guardrails', { '.claude/settings.json': `${JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(npm test)'], deny: ['Read(**/.env)'] } }, null, 2)}\n` });
+  const file = path.join(repo, '.claude', 'settings.json');
+  const run = (...flags) => node(path.join(SCRIPTS, 'adapters.mjs'), ['--guardrails', repo, ...flags]);
+  const before = read(file);
+  let r = run('--dry-run');
+  ok(r.code === 0 && /would add \d+ deny rules/.test(r.stdout) && read(file) === before, 'a dry run lists the guardrails and writes nothing', r.stdout);
+  r = run();
+  const settings = JSON.parse(read(file));
+  ok(r.code === 0 && settings.model === 'opus' && settings.permissions.allow[0] === 'Bash(npm test)' && settings.permissions.deny[0] === 'Read(**/.env)', 'the guardrails merge in beside what is there', settings);
+  ok(CLAUDE_GUARDRAILS.deny.every((rule) => settings.permissions.deny.includes(rule)) && settings.sandbox.enabled === true, 'every deny rule is there and the sandbox is on', settings);
+  for (const tool of ['Bash', 'PowerShell']) {
+    for (const command of ['git reset --hard', 'git clean', 'git checkout -- ', 'git restore', 'git stash']) {
+      ok(settings.permissions.deny.some((rule) => rule.startsWith(`${tool}(${command}`)), `${tool} is denied ${command.trim()}`, settings.permissions.deny);
+    }
+  }
+  ok(!settings.permissions.deny.some((rule) => /merge/.test(rule)), 'merging is left to the guard, which knows the grants', settings.permissions.deny);
+  const once = read(file);
+  r = run();
+  ok(r.code === 0 && read(file) === once && /added 0 deny rules/.test(r.stdout), 'a second run adds nothing', r.stdout);
+  write(repo, '.claude/settings.json', '{ // a comment\n}\n');
+  r = run();
+  ok(r.code === 1 && /not a JSON object/.test(r.stderr) && read(file) === '{ // a comment\n}\n', 'a file that does not parse is reported and left alone', r.stderr);
 });
 
 section('links', () => {
@@ -3914,6 +3958,32 @@ section('effort', async () => {
   ok(/Two rounds per build is a budget, so review cannot loop/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome, constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /Rounds never\s+stack/.test(reviewSkill), 'the review budget says why, only a spec change after review started resets it, and rounds never stack');
 });
 
+section('practice', () => {
+  // What the text has to say for the scripts and limits around it to be used.
+  const src = (rel) => read(path.join(SRC, ...rel.split('/'))).replace(/\s+/g, ' ');
+  const says = [
+    ['skills/review.md', /\| docs, copy or settings whose every check a machine ran \| none;/, 'review asks no round of a machine-checked docs change'],
+    ['skills/review.md', /\| any other change \| one round \|/, 'one round of any other change'],
+    ['skills/review.md', /fix for an Important finding, or it touches what `rules\/review\.md` calls risky \| a second round/, 'and a second only after an Important fix or on a risky path'],
+    ['skills/review.md', /at most five Nits/, 'the review skill caps Nits at five'],
+    ['agents/reviewer.md', /five Nits/, 'and so does the reviewer'],
+    ['agents/reviewer.md', /weakened/, 'the reviewer looks for a test weakened to pass'],
+    ['skills/effort.md', /write that test first/, 'the effort skill writes a check\'s test first'],
+    ['skills/effort.md', /`aep gate <effort>`/, 'and names the gate'],
+    ['skills/effort/verify.md', /seen? (it )?fail|watch it fail|see it fail/, 'a test is seen to fail before the code'],
+    ['skills/install.md', /`gate:`/, 'install sets the gate'],
+    ['skills/repo.md', /adapters\.mjs --guardrails <repository>/, '/aep:repo offers the guardrails'],
+    ['skills/manage.md', /\[\[skills\/manage\/audit\]\]/, '/aep:manage reaches the audit page'],
+    ['skills/manage/audit.md', /\| shows up when a command runs \| `gate:`[^|]*\| \| cannot be taken back, even once \| a deny rule or a hook/, 'the audit sorts each hard rule by the tool that holds it'],
+    ['seed/rules/version-control.md', /gate: ""/, 'the seeded settings have no gate until someone names one'],
+    ['skills/vision/claude-code.md', /--permission-mode auto/, 'an unattended claude -p launch runs in auto mode'],
+  ];
+  for (const [rel, pattern, what] of says) ok(pattern.test(src(rel)), `${what} (${rel})`);
+  for (const rel of ['seed/AGENTS.md', 'seed/contexts/repository.md', 'templates/agents.template.md', 'templates/context.template.md']) {
+    ok(!/\| (Directory|Path) \|/.test(src(rel)), `${rel} asks for no tour of the folders`);
+  }
+});
+
 section('woven', () => {
   // pstack's ideas run inside the loop, each credited where it is adapted.
   const src = (rel) => read(path.join(SRC, ...rel.split('/')));
@@ -3923,12 +3993,12 @@ section('woven', () => {
     ['skills/vision/iteration.md', /`create-verification-skill`/],
     ['skills/vision/running.md', /`ketchup`/],
     ['skills/review.md', /`interrogate`/],
-    ['skills/effort/prototype.md', /`exhaust-the-design-space`/],
+    ['skills/effort/sharpen.md', /`exhaust-the-design-space`/],
     ['skills/learn.md', /`correct`/],
     ['skills/effort/helpers.md', /pstack's principles, `principle-make-operations-idempotent`/],
     ['skills/review.md', /`blast-radius`/],
-    ['skills/effort/debugging.md', /`principle-fix-root-causes`/],
-    ['skills/effort/tdd.md', /`principle-test-behavior-not-implementation`/],
+    ['skills/effort/verify.md', /`principle-fix-root-causes`/],
+    ['skills/effort/verify.md', /`principle-test-behavior-not-implementation`/],
     ['skills/effort/levels.md', /`principle-never-block-on-the-human`/],
   ];
   for (const [file, name] of credits) {
@@ -3941,7 +4011,6 @@ section('woven', () => {
   ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
   ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
   ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage) && /survives a squash merge/.test(verifyPage), 'the verify page writes and keeps the drive page');
-  ok(/attack the premise/.test(src('skills/effort/debugging.md')), 'debugging sends a twice-failed fix to the premise');
   const effortSkill = src('skills/effort.md');
   ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` where there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
   const drive = src('templates/drive.template.md');
@@ -3972,9 +4041,10 @@ section('woven', () => {
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /pstack's `blast-radius`/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
-  ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/debugging.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/debugging.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/debugging.md')), 'debugging fixes the root cause, and a guard only for a legitimate state');
+  ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')) && /`principle-fix-root-causes`/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
   ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /`principle-subtract-before-you-add`/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
-  ok(/Judge each test by two edits/.test(flat('skills/effort/tdd.md')) && /it must fail; change only the internals/.test(flat('skills/effort/tdd.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/tdd.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
+  ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
+  ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')) && /`principle-test-behavior-not-implementation`/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /`principle-make-operations-idempotent`/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/vision/running.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
   ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces the text/.test(visuals) && /one small\s+visual shown in the chat itself/.test(visuals) && /never a separate site/.test(visuals) && /`\[\[skills\/effort\/runtimes\]\]` says how each runtime\s+shows one/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
@@ -3982,15 +4052,15 @@ section('woven', () => {
   ok(/## The progress strip/.test(visuals) && /by stage,\s+not by ticks/.test(visuals) && /plan, build, prove, review, land/.test(visuals) && /merged of all/.test(visuals), 'the heartbeat report shows progress by stage, with a bar for the vision');
   ok(/report it with the progress strip/.test(src('skills/vision/running.md')), 'a heartbeat reports with the strip where something changed');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
-  ok(!/field's words|New word/.test(src('skills/effort/domain.md')) && !/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
+  ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
   const learn = src('skills/learn.md');
   ok(/## Structure over text/.test(learn) && /1\. a script/.test(learn) && /5\. prose/.test(learn), 'the learn skill climbs the ladder');
   const review = src('skills/review.md');
   ok(/The second round is adversarial/.test(review) && /## When the brief says adversarial/.test(src('agents/reviewer.md')), 'the second review round tries to break the fixes');
   ok(/freeze the scope before review/i.test(review) && /the budget\s+starts at the freeze/.test(review) && /roster's default with a\s+fresh context/.test(review), 'review freezes the scope first, counts the budget from the freeze, and runs the second round fresh on the default');
-  const prototype = src('skills/effort/prototype.md');
-  ok(/## The design arena/.test(prototype) && /high effort or above/.test(prototype) && /two or three prototypes/.test(prototype), 'the design arena runs only for novel designs at high effort');
+  const arena = flat('skills/effort/sharpen.md');
+  ok(/## The design arena/.test(arena) && /high effort or above/.test(arena) && /two or three prototypes/.test(arena), 'the design arena runs only for novel designs at high effort');
   ok(/## Build the lever first/.test(src('skills/effort/helpers.md')), 'repeated work gets a script first');
   for (const stale of ['manual.md', 'manual.template']) {
     const hits = shippedMarkdown().filter(({ rel }) => read(path.join(SRC, ...rel.split('/'))).includes(stale)).map(({ rel }) => rel);
@@ -4315,7 +4385,7 @@ section('upgrade', () => {
   ok(read(path.join(aep, 'rules', 'house.md')) === rulesBefore, 'a repository rule is kept byte for byte');
   ok(fs.existsSync(path.join(aep, 'rules', 'version-control.md')), 'the 4.x version-control rule is kept');
   ok(/house\.md.*\[\[policies\/execution\]\].*\[\[protocol\]\]/.test(up.stdout), 'a link into policies/ is reported with its successor', up.stdout);
-  ok(/\[\[skills\/tdd\]\].*\[\[skills\/effort\/tdd\]\]/.test(up.stdout), 'a link into a retired skill is reported with its successor');
+  ok(/\[\[skills\/tdd\]\].*\[\[skills\/effort\/verify\]\]/.test(up.stdout), 'a link into a retired skill is reported with its successor');
   ok(/\.aep\/policies\/reporting\.md.*\.aep\/skills\/write\.md/.test(up.stdout), 'a path mention of a retired file is reported');
   ok(['spec.md', 'plan.md', 'tickets/01-a.md'].every((f) => fs.existsSync(path.join(aep, 'efforts', '12-old-thing', ...f.split('/')))), 'the 4.x effort is kept whole, as history');
   ok(!fs.existsSync(path.join(repo, '.claude', 'skills', 'specify')) && fs.existsSync(path.join(repo, '.claude', 'skills', 'effort')), 'claude wrappers are pruned and rewritten');
@@ -4416,6 +4486,39 @@ section('upgrade-5.3', () => {
   node(path.join(flying.surface, '.aep', 'scripts', 'index.mjs'), [], { cwd: flying.surface });
   const inTree = node(path.join(flying.surface, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: flying.surface });
   ok(inTree.code === 0, 'and passes this release\'s check', inTree.stdout);
+});
+
+// 5.5 to this release: the five pages of general craft go, a note beside them
+// stays, and a link to one names where its advice lives now.
+section('upgrade-5.5', () => {
+  if (spawnSync('git', ['cat-file', '-e', `${RELEASE_5_5}^{commit}`], { cwd: REPO, env: ENV }).status !== 0) {
+    ok(false, `the 5.5 fixture needs commit ${RELEASE_5_5} in this clone's history (fetch with --unshallow)`);
+    return;
+  }
+  const old = tempDir('aep-5.5');
+  untar(execFileSync('git', ['archive', '--format=tar', RELEASE_5_5, 'src'], { cwd: REPO, env: ENV, maxBuffer: 256 * 1024 * 1024 }), old);
+  const repo = makeRepo('upgrade-5.5', { '.gitignore': 'node_modules/\n', 'README.md': '# fixture\n' });
+  const before = node(path.join(old, 'src', 'scripts', 'install.mjs'), ['--into', repo, '--adapters', 'claude']);
+  ok(before.code === 0, 'the 5.5 installer runs', before.stderr);
+  const aep = path.join(repo, '.aep');
+  const successors = { tdd: 'verify', debugging: 'verify', prototype: 'sharpen', domain: 'sharpen', conflicts: 'landing' };
+  write(repo, '.aep/skills/effort/our-notes.md', '---\nuse-when: "deploying this repository\'s services to staging"\n---\n\n# Notes\n');
+  write(repo, '.aep/rules/house.md', `---\nuse-when: "writing code in this repository, at any time"\n---\n\n# House\n\n${Object.keys(successors).map((page) => `See [[skills/effort/${page}]].`).join('\n')}\n`);
+  const settingsBefore = read(path.join(aep, 'rules', 'version-control.md'));
+  const up = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+  ok(up.code === 0, 'the upgrade from 5.5 exits 0', up.stderr);
+  for (const [page, successor] of Object.entries(successors)) {
+    ok(!fs.existsSync(path.join(aep, 'skills', 'effort', `${page}.md`)), `the retired page ${page} is removed`);
+    ok(new RegExp(`\\[\\[skills/effort/${page}\\]\\].*\\[\\[skills/effort/${successor}\\]\\]`).test(up.stdout), `a link to ${page} is reported with its successor, ${successor}`, up.stdout);
+  }
+  ok(fs.existsSync(path.join(aep, 'skills', 'effort', 'our-notes.md')), 'a note the repository wrote beside them is kept');
+  ok(read(path.join(aep, 'rules', 'version-control.md')) === settingsBefore, 'the repository\'s settings are untouched, so no gate appears by itself');
+  const check = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+  ok(check.code === 0 && /skills\/effort\/tdd/.test(check.stdout), 'aep check passes and warns about the links', check.stdout);
+  const files = () => listFiles(aep).filter((f) => !f.startsWith('scratch')).map((f) => `${f}:${read(path.join(aep, ...f.split('/')))}`);
+  const once = files();
+  node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+  eq(files(), once, 'running the upgrade again changes nothing');
 });
 
 // The repository kit (section 19.1): plain text checks, since the suite carries

@@ -1,5 +1,74 @@
 # Changelog
 
+## 5.6.0
+
+AEP follows Claude's current best practices
+([Rethinking Claude Code best practices](https://claude.dev/blog/rethinking-claude-code-best-practices/),
+[the docs page](https://code.claude.com/docs/en/best-practices)): what must
+always hold is enforced by a script, a hook or a tool limit instead of asked
+for; what a current model does unasked is no longer written down; and review
+goes where a mistake would cost something.
+
+### Added
+
+- **A gate.** `gate:` in `.aep/rules/version-control.md` names the one command
+  a finished change must pass, the one CI runs or its fast part. `aep gate` runs
+  it, and `aep close` and `aep land` refuse while it fails. It is read from the
+  base branch, so a change cannot loosen its own gate, and a pass is remembered
+  for the same files, so nothing runs twice. Empty, the default, means none.
+- **A Stop hook** in the Claude Code plugin. Once every check of an effort is
+  ticked, the gate runs before the turn ends, and a failure sends the agent
+  back with the output. After three failures it lets go and tells you.
+- **Guardrails without the adapter.** `/aep:repo` offers deny rules for what
+  cannot be taken back, now including the git commands that drop uncommitted
+  work, for repositories that run the plugin
+  (`adapters.mjs --guardrails <repository> [--dry-run]`). They hold in every
+  permission mode.
+- **`/aep:manage` audits a setup**: what every session loads, what can go, and
+  for each hard rule that stays, the tool that should hold it.
+- **`aep check` warns** on an `AGENTS.md` or `CLAUDE.md` over 200 lines, and on
+  rules in capitals in a repository's own entrypoints, rules and contexts.
+
+### Changed
+
+- **Review follows risk.** Docs-only changes whose checks a machine ran need no
+  review, other changes get one round, and a second round runs only when the
+  first led to a fix for an Important finding or the change touches what
+  `rules/review.md` calls risky. It ran after any fix before. A reviewer reports
+  at most five Nits, and a test weakened to pass is an Important finding.
+- **The reviewer and the scout cannot edit files or start agents** in the
+  plugin: those tools are denied, not just discouraged.
+- **`/aep:ci`, `/aep:labels` and `/aep:repo` start only when you type them**,
+  and no longer cost every session their descriptions.
+- **Tests come first.** A check that can be a test is written before the code,
+  seen to fail, committed, and not weakened to pass.
+- **The session hook shows your preferences without the roster's settings**,
+  which it already sums up in one line, so the preferences are cut off later.
+- **Entrypoints and contexts hold what the code cannot show.** The seeds and
+  `/aep:install` ask for the check command, traps and local words, and no longer
+  for a tour of the folders.
+- **Unattended launches through `claude -p`** use `--permission-mode auto` with
+  a spending or turn limit.
+
+### Removed
+
+- **Five effort pages of general craft**: `tdd`, `debugging`, `prototype`,
+  `domain` and `conflicts`. What a model would not do unasked moved to `verify`,
+  `sharpen` and `landing`.
+
+### Upgrading
+
+Run `/aep:manage` and ask it to upgrade. Nothing has to change: without `gate:`,
+close and land behave as before. Then, each worth a minute:
+
+1. Set `gate:` in `.aep/rules/version-control.md` and merge it. It applies to
+   efforts once it is on the base branch.
+2. Ask `/aep:manage` for an audit, and `/aep:repo` for the guardrails.
+3. If you want the second review round after every fix, as before, say so in
+   `.aep/rules/review.md`.
+
+A link to one of the five removed pages gets a warning that names its successor.
+
 ## 5.5.0
 
 Closing an effort frees its disk, wherever the build put it. A worktree that

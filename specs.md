@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.5.0
+**Version:** 5.6.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -43,8 +43,9 @@ reversible.
    the same model given a procedure. Every instruction AEP ships must earn its
    tokens.
 2. **Few strict rules, enforced by machinery.** A rule that cannot bend is
-   enforced by a script or hook where the runtime allows; prose carries the
-   reason. Everything else is guidance the agent weighs.
+   enforced by a script, a hook or a tool limit where the runtime allows;
+   prose carries the reason. Everything else is guidance the agent weighs, and
+   what a current model does unasked is not written down.
 3. **Questions up front, autonomy after.** The human is asked about vision,
    taste and limits once, at the start. During the run the agent decides and
    records; it stops only for the three cases in rule 6.
@@ -75,6 +76,17 @@ no emphatic absolutes; hard rules in hooks; sub-agents only for large
 independent or read-only work and never to double-check; verification by
 runnable checks with evidence; one fresh reviewer; interview, then build; prune
 scaffolding as models improve.
+
+Release 5.6 follows two later sources, read in full on 2026-12-20:
+*Rethinking Claude Code best practices*
+(https://claude.dev/blog/rethinking-claude-code-best-practices/) and the best
+practices page of the Claude Code docs
+(https://code.claude.com/docs/en/best-practices). Both say that the practice
+moved from the prompt to the setup: the model judges and the harness enforces;
+an instruction names only what reading the code would not show; a check that
+returns pass or fail, run by something the agent cannot skip, is worth more
+than any request; and review, helpers and reasoning effort are spent where
+they change the result.
 
 The measurements were taken from real sessions with `aep usage`, and the
 effort that recorded them is in this repository's history (#67).
@@ -345,12 +357,20 @@ moves only the final status.
 
 One agent carries one effort from request to finished branch. It reads what
 applies, asks only human-column questions up front, sharpens the task (11.10),
-writes a spec sized to the change with its reasoning effort (11.9), opens the effort, builds, verifies every check with evidence through the running app (11.11),
-runs the review (11.5), a second adversarial round when the first changed
-anything, records its decisions, and closes. There are no ticket files and no
-lanes. Pages under `skills/effort/` cover UI, test-first work, debugging,
-prototyping, domain language, helpers, conflicts and the tracker, and load only
-when they apply.
+writes a spec sized to the change with its reasoning effort (11.9), opens the
+effort, builds, verifies every check with evidence through the running app
+(11.11), passes the repository's gate (13), runs the review its risk calls for
+(11.5), records its decisions, and closes. There are no ticket files and no
+lanes.
+
+Pages under `skills/effort/` load only when they apply, and carry what an agent
+would not do by itself: AEP's own mechanics, and the few habits that still pay
+to state. General craft a current model brings unasked has no page. What the
+five pages retired in 5.6 held beyond that lives on two that stayed. `verify`
+has tests first (a check that can be a test is written before the code, seen
+to fail, committed, and not weakened to pass), the root cause after a fix that
+did not hold, and the rule that two failed corrections of one problem end in a
+fresh start. `sharpen` has prototypes, `landing` has conflicts.
 
 ### 11.3 The effort spec
 
@@ -379,22 +399,31 @@ remain valid history.
 | Helper | When | Agent |
 | --- | --- | --- |
 | scout | a wide read-only question that would flood the owner's context | `scout` |
-| reviewer | the built effort needs eyes that did not write it | `reviewer` |
+| reviewer | the built effort needs eyes that did not write it (11.5) | `reviewer` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
 At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
 double-check the owner's work, per checklist item, or for design and UI. A
 builder works in the effort's surface on files it owns and does not commit; the
-owner commits.
+owner commits. The reviewer and the scout only read: where the runtime can deny
+an agent tools, theirs deny editing files and starting agents, so the limit is
+not a request.
 
 ### 11.5 Review
 
+How much review a change gets follows what a mistake in it would cost: none for
+docs, copy or settings whose every check a machine ran (`review:` says so); one
+round for any other change; a second when the first led to a fix for an
+Important finding, or the change touches what `rules/review.md` calls risky.
+That rule may ask for more or less, and so may the human.
+
 One fresh reviewer judges correctness first and standards second, reports every
-finding it believes with a severity (Important, Nit, Pre-existing) and the line
-it opened, and skips what linters enforce. The owner validates each finding:
+Important and Pre-existing finding it believes and at most five Nits, each with
+the line it opened, and skips what linters enforce. A test weakened to pass is
+an Important finding. The owner validates each finding:
 fixes the real ones, declines the wrong ones with a reason, and routes
-out-of-scope ones to `# Needs you`. A second fresh reviewer reviews the fixes
-whenever the first round changed anything, adversarially (11.13), on the
+out-of-scope ones to `# Needs you`. A second round, where there is one, is a second fresh reviewer
+over the fixes, adversarially (11.13), on the
 roster's default with a fresh context, a specialist only where a roster trigger
 brings one. The reviewer runs at least as strong as the builder it reviews. The two rounds are a budget,
 so an effort cannot loop between building and reviewing forever: fixes and
@@ -639,7 +668,16 @@ it silently. Agents read it when it exists, and nothing checks for it or warns
 without it. Install and the upgrade to 5.4 print a reminder while there is
 none, and the agent drafts it from the README, the visions and any design
 document (its stable core distilled, the rest linked) and writes it only on
-the human's yes. Learning the field's words is not part of AEP's structure
+the human's yes.
+
+An entrypoint and a context hold what the code cannot show. `AGENTS.md` names
+what the repository is, the command that checks a change, and where the rules
+start; a context names traps, words with a local meaning and decisions that
+still bind, never a tour of the folders. `aep check` warns on an entrypoint
+over 200 lines, and on a rule in capitals (MUST, NEVER, IMPORTANT, CRITICAL)
+in the repository's own entrypoints, rules and contexts.
+
+Learning the field's words is not part of AEP's structure
 and never gets in the way: `aep word <term> <meaning> [--source]` appends one
 line a term (date, term, meaning, project, source) to the human's private
 `~/.aep/words.md`, leaves a term already there, and never fails. Nothing reads
@@ -656,7 +694,7 @@ a novel UI or architecture in an effort at high effort or above is settled in
 a design arena, after `exhaust-the-design-space`, with two or three genuinely
 different prototypes compared in the demo; repeated or bulk work gets a script
 or codemod before it gets hands (build the lever); and a lesson is encoded as
-high on a ladder as it allows, script, check, structure, rule, then prose
+high on a ladder as it allows, script, gate or hook, structure, rule, then prose
 (after `correct`, encode-lessons-in-structure and no-prose), in the learn
 skill. The first review round maps the change's blast radius past the diff and
 proves the one fact its safety rests on by running real code (after
@@ -716,6 +754,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `status [--json] [--repos <dir>] [--clear]` | sweeps, then the active visions and open efforts, each with branch, surface and checks ticked, and the disk; `--repos` boards every repository under a folder; `--clear` also deletes build output that only looks left by closed efforts |
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
+| `gate [<effort>] [--when-ticked] [--limit <seconds>]` | runs the repository's `gate:` on the effort's files, or says they already passed |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--when <trigger>] [--escalate <why>] [--avoid <id>] [--failed <id>] [--reach <providers>] [--log]` | the model, tier and level for one agent, from the roster, on a model that can run now, else its fallback (11.9) |
@@ -862,9 +901,27 @@ refusing one with uncommitted changes, a `git status` that fails, or
 commits on its head that no branch holds and the effort branch does not carry
 patch for patch, unless `--discard`.
 
-**close.** Refuses while a check is unticked, or while the branch lacks commits
+**gate.** `gate:` in `rules/version-control.md` names one command, the one CI
+runs or its fast part; empty, the default, means none. It is read from the
+base's copy of that file (the primary remote's, where there is one), so a
+change cannot loosen its own gate; a command only the branch proposes is run by
+`aep gate`, which says so, and by nothing else. It runs in the effort's
+surface, with its output in the surface's `.aep/scratch/<effort>/gate.log`,
+for nine minutes at most: past the limit its whole process tree is stopped and
+the gate has failed. A pass is recorded in the main checkout's
+`.aep/scratch/<effort>/gate.json` under a key made from the command and the
+content of every file it could read (tracked, changed and untracked, not
+ignored), leaving out the effort's own records, the index and the friction log,
+so the same files are never checked twice and a commit that only records the
+work does not ask for another run. A failure is never remembered. `close` runs
+it once the branch is up to date with its base, and not on a `--stop`; `land`
+runs it on the files that land. Both refuse while it fails, with the end of the
+output. `--when-ticked` is the Stop hook's form (18): it does nothing until
+every check is ticked.
+
+**close.** Refuses while a check is unticked, while the branch lacks commits
 from its base (the unmerged branch it stacks on, else the default branch's
-remote copy, fetched first), unless `--stop`. Stamps
+remote copy, fetched first), or while the gate fails, unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
 regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, the command runs inside it (read through a mapped drive
@@ -1036,11 +1093,11 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tdd`, `debugging`, `prototype`, `domain`, `tracker`, `conflicts`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
-| manage | `upgrade-4` |
+| manage | `upgrade-4`, `audit` |
 
 ## 17. Runtime adapters
 
@@ -1048,7 +1105,20 @@ Seeds, written only where missing: `AGENTS.md`, `rules/version-control.md`,
 committed adapters under `src/adapters/` are regenerated whenever a skill or
 agent changes. The Claude Code plugin (`src/adapters/claude/`, published by
 `.claude-plugin/marketplace.json`) carries the skills as `/aep:<skill>`, the
-agents, and the hooks.
+agents, and the hooks. In it `reviewer` and `scout` deny the tools that edit
+files or start agents, and `ci`, `labels` and `repo` start only when the human
+types them (`disable-model-invocation`), so their descriptions cost no session
+anything; `install` and `manage` stay open to the agent, which offers them.
+
+`--adapters claude` also merges guardrails into the repository's
+`.claude/settings.json`, and `adapters.mjs --guardrails <repository>` merges
+them alone, for a repository that runs the plugin: a sandbox that limits writes
+to the project, and deny rules for what cannot be taken back, edits to shell
+profiles, keys and system folders, and the git commands that drop uncommitted
+work, in both shells. A deny rule holds in every permission mode. What is there
+is kept, a second run adds nothing, `--dry-run` writes nothing, and a file that
+does not parse is reported and left alone. Merging is not denied: the guard
+lets a granted merge through and asks about any other.
 
 ## 18. Hooks
 
@@ -1057,7 +1127,8 @@ The Claude Code adapter ships:
 - **SessionStart**: `check-version.mjs` (notice when the repository declares an
   older release) and `session.mjs`, which adds context: the AEP version, a
   pointer to `product.md` when it exists, the open efforts with their levels and active visions, the effort cap, the human's
-  profile (capped), and the names and
+  profile (without its frontmatter, which the roster line already sums up, and
+  capped), and the names and
   versions of user-scope references, the roster's mapping with the `aep route`
 command and any gap, each effort's stage, tier and role, and where knowledge is
   written (the profile, the home's references, the repository's `.aep/`; never
@@ -1113,7 +1184,15 @@ command and any gap, each effort's stage, tier and role, and where knowledge is
   in `allow:`, in its spec as committed at `HEAD` or in its vision file;
   outside an effort it is asked.
 
-Runtimes without hooks rely on the protocol's text and the scripts' refusals.
+- **Stop**: `stop.mjs`. Where the session's checkout holds an open effort whose
+  every check is ticked, it runs `aep gate --when-ticked` before the turn ends.
+  A failing gate sends the session back with the end of the output. After three
+  failures in a row it lets the session stop and tells the human. A gate that
+  ran out of time only warns. It is silent outside an effort, mid-build, with
+  no `gate:`, on a pass, and while background work still runs.
+
+Runtimes without hooks rely on the protocol's text and the scripts' refusals:
+the gate holds there too, at `close` and `land`.
 
 ## 19. Install and upgrade
 
@@ -1135,6 +1214,14 @@ to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
 while there is no `.aep/product.md`, that the agent should draft one for the
 human to confirm (11.12). `merge: ask` reads as `human`.
 
+An upgrade also removes what the running release retired since the one
+installed, such as the five effort pages retired in 5.6, keeps a note the
+repository wrote beside them, and reports each link into a retired page with
+its successor. `/aep:manage` then offers the upgrade's new settings, and an
+audit (its `audit` page): what every session loads, what can go, and for each
+hard rule that stays, the tool that should hold it, a gate, a deny rule, a hook
+or a required check. It changes only what the human agrees to.
+
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and `position/`; removes
 `references/*.md` files byte-identical to a 4.x seed, listing them; keeps every
@@ -1150,7 +1237,8 @@ A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
 and that `/aep:labels`, `/aep:ci` and `/aep:repo` offer alone: workflows
 (the `integration` check, the pull request title lint, the labeler, releases
 with changesets, `@claude`), Renovate (or Dependabot on request), issue forms,
-CODEOWNERS, SECURITY and CONTRIBUTING, the default-branch ruleset and the
+CODEOWNERS (which owns the workflows, `.claude/`, AEP's rules and the gate's
+script as well as the code), SECURITY and CONTRIBUTING, the default-branch ruleset and the
 settings calls, and a starting shape for an empty repository. The kit ships in the distribution and
 is never installed into `.aep/`; `~/.aep/kit/<same path>` overrides any file.
 `kit/README.md` lists every file, its `{{placeholders}}` and what to detect
@@ -1207,6 +1295,16 @@ upgrade notes.
   language and a `<details>` block, with the fold last;
 - `close` refuses an unticked check and a branch behind its base, stops with
   `--stop`, and removes a worktree holding a path longer than 260 characters;
+- `gate` runs the base's command and not the branch's, stops a whole process
+  tree at its limit, remembers a pass by content and never a failure; `close`
+  and `land` refuse while it fails; the Stop hook sends a session back three
+  times at most and is silent everywhere section 18 says;
+- `reviewer` and `scout` deny editing and starting agents, and the setup skills
+  start only when typed;
+- the guardrails merge into settings that exist, twice without a change, and
+  write nothing on a dry run or over a file that does not parse;
+- `check` warns on an entrypoint over 200 lines and on a shouted rule in the
+  repository's own instructions, and not on one in a code block;
 - `open` and `builder` refuse below the disk floor and warn below the mark;
   `builder` caps isolated worktrees and refuses releasing unkept work; a held
   removal is recorded and a later `status` finishes it without following a
@@ -1247,7 +1345,8 @@ upgrade notes.
   adversarial round, the arena and the lever, each pstack adaptation with its
   credit;
 - `usage` totals a fixture transcript correctly;
-- an upgrade of a 4.x fixture removes, keeps and reports as section 19 says;
+- upgrades of a 4.x, a 5.3 and a 5.5 fixture remove, keep and report as
+  section 19 says;
 - the release stamps match the content.
 
 ---
@@ -1280,6 +1379,23 @@ could see.
 
 **Why hooks.** A rule that must not bend is better enforced than repeated. An
 `ask` keeps the human in charge without blocking work they already allowed.
+
+**Why a gate and a Stop hook.** An agent that says the tests passed is asked to
+be honest; a script that runs them is not asked anything. The check an agent
+cannot skip is the one that lets a human look away. It reads the command from
+the base because a change that fails could otherwise pass by editing the
+command, and it lets go after three tries because a loop that cannot end costs
+more than a question.
+
+**Why one round of review by default.** A fresh reader finds most of what any
+number of readers find, and a reviewer asked for problems always returns some,
+so each further round costs a full read and tends to return matters of taste.
+A fix for an Important finding is new, unread code in a place already shown to
+be fragile; that is where the second round pays.
+
+**Why fewer pages.** A page of general craft was a fix for models that skipped
+it. Once the model does it unasked, the page costs tokens and, when its advice
+is a little wrong for the case at hand, quality too.
 
 **Why a visible cap on effort.** Measured on a vision of four parallel
 efforts, high reasoning effort paid for itself on design and hard bugs and was

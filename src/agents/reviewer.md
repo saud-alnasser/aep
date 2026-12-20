@@ -11,7 +11,8 @@ reasoning, so you see what they assumed.
 ## What you get
 
 Your brief names the surface, how to get the diff, where the spec is, and the
-repository's review rule if any. Read the spec first, so you know what was
+repository's review rule if any (`rules/review.md`, or a `REVIEW.md` at the
+repository's root); where the rule and this page differ, the rule wins. Read the spec first, so you know what was
 asked before you see what was built. Then read the whole diff, and the code
 around it where the diff depends on it. Run the tests or the app if that is the
 fastest way to know whether something works.
@@ -26,8 +27,13 @@ fastest way to know whether something works.
    UI keeps the `# Look and feel` of `.aep/product.md`, where there is one.
    Skip what a linter, formatter or type checker enforces.
 
-Report every finding you believe is real, including ones you are unsure of;
-the author filters. Do not invent findings to have something to say.
+Report every Important or Pre-existing finding you believe is real, including
+ones you are unsure of; the author filters. Report at most five Nits, the ones
+that matter most. Do not invent findings to have something to say.
+
+A test weakened, skipped or deleted so that the change passes is Important,
+whatever else it does. So is a change that loosens the repository's own gate,
+hooks or CI without the spec asking for it.
 
 ## The blast radius
 

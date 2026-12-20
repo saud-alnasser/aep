@@ -5,8 +5,8 @@ use-when: "a change is wanted that fits one pull request: a feature, a fix, a re
 # /aep:effort: one change, owned end to end
 
 You own this effort from request to finished branch: the design, the code, the
-tests, the evidence. Build it the way a strong senior engineer would, and make
-it something you would be proud to hand over.
+tests, the evidence. The steps below
+are the usual order; the checks decide when it is done.
 
 ## 1. Understand
 
@@ -59,8 +59,9 @@ started you, never by you; where one is set, it holds you to your checks.
 ## 3. Build
 
 You decide the architecture, structure, naming, design and UI, inside the
-vision's direction and the repository's rules. Match the code around you, or
-improve it properly. Subtract before you add: first remove the dead code,
+vision's direction and the repository's rules. Where a check can be a test,
+write that test first (`[[skills/effort/verify]]`). Match the code around you,
+or improve it properly. Subtract before you add: first remove the dead code,
 redundant checks and stale references the change touches (pstack's
 `principle-subtract-before-you-add`). Fix root causes. Keep the diff about
 this effort: note an unrelated problem under `# Needs you`.
@@ -70,12 +71,9 @@ Load a page when it applies:
 | When | Page |
 | --- | --- |
 | the work has UI | `[[skills/effort/ui]]` |
-| the rules ask for tests first, or a bug needs pinning | `[[skills/effort/tdd]]` |
-| a bug's cause is unknown | `[[skills/effort/debugging]]` |
-| a technical question will not settle on paper, or the design is novel | `[[skills/effort/prototype]]` |
-| the words for the problem are muddled | `[[skills/effort/domain]]` |
+| a choice will not settle on paper, or the design is novel | `[[skills/effort/sharpen]]` |
+| a fix did not hold | `[[skills/effort/verify]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
-| a rebase or merge conflicts | `[[skills/effort/conflicts]]` |
 | the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
 | a level, a model, a visual or a timer, in your runtime | `[[skills/effort/runtimes]]` |
 
@@ -85,7 +83,8 @@ had to learn about a tool with `[[skills/learn]]`.
 ## 4. Verify
 
 Verify per `[[skills/effort/verify]]`: against the running app, each costly
-step once. Tick each check with its evidence in one line:
+step once. `aep gate <effort>` runs the repository's own `gate:`, which `close`
+and `land` refuse without. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
 cannot meet stays unticked with what blocked it under `# Needs you`. Keep the
 spec's `stage:` current where ticks cannot show it (`review 2`), and a
@@ -94,9 +93,9 @@ measured effort's `measure:` (`legality 72% -> 95%`).
 ## 5. Review
 
 With the whole scope built and every check you can run ticked, run
-`[[skills/review]]`, each round started with `aep review <effort>`. Validate
-each finding yourself; fix the real ones, decline the wrong ones with a
-reason. A second, adversarial round reviews the fixes; two per build.
+`[[skills/review]]`, its round started with `aep review <effort>`. One round is
+enough for most changes; that page says which need none, or two. Validate each finding yourself; fix the real ones,
+decline the wrong ones with a reason.
 
 ## 6. Close
 
@@ -108,7 +107,7 @@ ready for review, and merged only under the human's grant:
 node .aep/scripts/aep.mjs land <effort>
 ```
 
-It closes the effort first, refusing unticked checks the way `close` does. With
+It closes the effort first, refusing an unticked check or a failing gate. With
 something genuinely blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
 `--friction "<what got in the way>"` to either.

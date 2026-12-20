@@ -4,9 +4,8 @@ use-when: "choosing the reasoning effort or the model tier a spec, a thread or a
 
 # Effort levels and model tiers: as hard as the work, never above the cap
 
-High reasoning effort and the strongest model pay off when designing a system
-or hunting a hard bug, and only spend usage on relays, merges, tooling and
-docs. So every agent runs at the level and tier its work needs.
+High effort and the strongest model pay off when designing a system or hunting
+a hard bug, and only spend usage on relays, merges and docs. So every agent runs at the level and tier its work needs.
 
 ## What a spec names
 
@@ -21,7 +20,7 @@ human may overrule it.
 | The work | Level | Tier |
 | --- | --- | --- |
 | designing or building a system, tuning a model, migrating data, a bug whose cause is unknown | high | strong |
-| tooling, CI, docs, polish, follow-ups, small fixes | medium | strong |
+| tooling, CI, docs, polish, follow-ups, small fixes, a feature in a pattern the code has | medium | strong |
 | a small change a check verifies end to end | low | balanced |
 | mechanical: a rename, a version bump, regenerating what a script writes | low | fast, by `role: mechanical` |
 
@@ -79,4 +78,4 @@ misjudged, and say so there.
 ## Setting it
 
 `[[skills/effort/runtimes]]` says how each tool sets a level and a model. Where
-a tool can set neither, work to the level's depth and say so in the report.
+a tool can set neither, work to it and say so.

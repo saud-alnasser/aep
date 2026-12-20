@@ -424,10 +424,22 @@ export function renderAdapter(distributionRoot, target, shape) {
  * working directory and a per-user temp directory on macOS, Linux, and WSL2,
  * and is skipped where the platform has none (native Windows), which is why
  * `failIfUnavailable` is never set here: it would stop the runtime starting.
+ *
+ * The git rules name commands that throw away work nobody committed, which no
+ * later step brings back. A deny rule holds in every permission mode and is
+ * judged by the command's text alone, so the list stays to what is never worth
+ * a try: an agent undoes its own edit by editing. A merge is not here, because
+ * the guard lets a granted one through.
  */
+const LOSES_WORK = [
+  'git reset --hard', 'git reset --hard *', 'git clean *', 'git stash drop', 'git stash drop *', 'git stash clear',
+  'git checkout .', 'git checkout -- *', 'git restore *',
+];
+
 export const CLAUDE_GUARDRAILS = {
   sandbox: { enabled: true },
   deny: [
+    ...['Bash', 'PowerShell'].flatMap((tool) => LOSES_WORK.map((command) => `${tool}(${command})`)),
     'Edit(~/.bashrc)',
     'Edit(~/.bash_profile)',
     'Edit(~/.zshrc)',
@@ -470,7 +482,7 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
   const deny = Array.isArray(permissions.deny) ? permissions.deny : [];
   const added = CLAUDE_GUARDRAILS.deny.filter((rule) => !deny.includes(rule));
   const sandboxSet = settings.sandbox && typeof settings.sandbox === 'object' && 'enabled' in settings.sandbox;
-  if (added.length === 0 && sandboxSet) return { file, outcome: 'present', added };
+  if (added.length === 0 && sandboxSet) return { file, outcome: 'present', added, sandbox: false };
 
   const next = {
     ...settings,
@@ -481,7 +493,7 @@ export function mergeGuardrails(targetDir, { dryRun = false } = {}) {
     fs.mkdirSync(targetDir, { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
   }
-  return { file, outcome: existed ? 'merged' : 'written', added };
+  return { file, outcome: existed ? 'merged' : 'written', added, sandbox: !sandboxSet };
 }
 
 /** Writes the adapter under `targetDir`, returning the paths written. */
@@ -536,11 +548,30 @@ export function distributionRoot() {
 
 // Regenerating the distribution's own committed adapters.
 //   node src/scripts/adapters.mjs [--target <name>] [--shape <shape>] [--to <dir>]
+// Merging the Claude Code guardrails alone into a repository whose skills come
+// from the plugin:
+//   node src/scripts/adapters.mjs --guardrails <repository> [--dry-run]
 if (process.argv[1] && path.basename(process.argv[1]) === 'adapters.mjs') {
   const args = process.argv.slice(2);
   const value = (flag, fallback) =>
     args.includes(flag) ? args[args.indexOf(flag) + 1] : fallback;
   const root = distributionRoot();
+
+  if (args.includes('--guardrails')) {
+    const repository = value('--guardrails', null);
+    if (!repository || repository.startsWith('--') || !fs.existsSync(repository)) {
+      process.stderr.write('--guardrails needs the path of a repository\n');
+      process.exit(2);
+    }
+    const dryRun = args.includes('--dry-run');
+    const result = mergeGuardrails(path.join(path.resolve(repository), TARGETS.claude.dir), { dryRun });
+    if (result.outcome === 'unparsed') {
+      process.stderr.write(`${result.file} is not a JSON object, so nothing was merged into it\n`);
+      process.exit(1);
+    }
+    process.stdout.write(`${dryRun ? 'would add' : 'added'} ${result.added.length} deny rules to ${result.file}${result.sandbox ? ', and turn the sandbox on where the platform has one' : ''}\n${result.added.map((rule) => `  ${rule}\n`).join('')}`);
+    process.exit(0);
+  }
 
   const only = value('--target', null);
   if (only && !(only in TARGETS)) {
