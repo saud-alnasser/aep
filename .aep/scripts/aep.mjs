@@ -52,7 +52,7 @@ import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
-import { survey } from './upgrade.mjs';
+import { rewrite, survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
@@ -3996,8 +3996,11 @@ function settings(root, args) {
  * `aep upgrade [--from <aep>] [--json]`: everything that still has an older
  * release's shape, numbered, for the human to approve from. It changes nothing.
  * `--from` is AEP's `src/`, whose kit and labels the repository's are read against.
+ * `--apply <file>,...` writes the new text it showed for an `AGENTS.md` or a
+ * global instructions file, for the files the human accepted, and nothing else.
  */
 function upgrade(root, args) {
+  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
   const where = locate(root);
   const from = args.flags.from ? path.resolve(args.flags.from) : null;
   if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names AEP's src/ folder, and there is no protocol.md in ${from}`);
@@ -4167,6 +4170,8 @@ const USAGE = [
   '                                                        --apply, which may list the numbers to write',
   '  upgrade [--from <aep>] [--json]                       what still has an older release\'s shape, numbered',
   '                                                        for the human to approve; it changes nothing',
+  '          --apply <file>,...                            writes the new AGENTS.md or global instructions',
+  '                                                        it showed as a diff, for the files named',
   '  check [--root <tree>] [--json]                        validate the .aep/ tree',
   '  usage [--project <dir>] [--since <date>]              weighted tokens, active time, sub-agents',
   '        [--session <id>] [--json]',

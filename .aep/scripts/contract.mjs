@@ -1676,10 +1676,13 @@ export const GLOBAL_INSTRUCTIONS = [
   { runtime: 'opencode', file: ['.config', 'opencode', 'AGENTS.md'] },
 ];
 
-/** What AEP now carries, by the wording that gives it away, and where it lives now. */
+/**
+ * What AEP now carries, by the wording that gives it away, and where it lives
+ * now. A pointer to `~/.aep/` is not here: in a runtime with no session hook it
+ * is the one line that leads an agent to the human's preferences.
+ */
 export const CARRIED = [
   { pattern: /\/aep:(?:install|manage)\b|\.claude\/tenure\.md/i, now: 'which layout a repository has and what to offer: the session hook, in every repository' },
-  { pattern: /(?:~\/\.aep\/|AEP_HOME)\S*\s*(?:\S+\s+){0,6}?(?:profile|settings|references)|~\/\.aep\/(?:profile|settings|references)/i, now: 'where knowledge is written: the session hook and the learn skill (skills/learn/home)' },
   { pattern: /sub-?agents?\b[^\n]*\b(?:opus|sonnet|haiku|fable)\b|model: "?(?:opus|sonnet|haiku|fable)\b/i, now: 'the model agents run on: the model roster (models:) in ~/.aep/settings.md' },
   { pattern: /outranks? this file|own instructions outrank/i, now: 'which instructions win: the protocol\'s Memory section' },
   { pattern: /plugin marketplace update aep|plugin update aep@/i, now: 'shipping a change to AEP: AEP\'s own AGENTS.md' },
@@ -1687,7 +1690,7 @@ export const CARRIED = [
 
 /**
  * The parts of a global instructions file AEP now carries: each `##` section,
- * and each line before the first, that matches a carried rule, with its line
+ * and each paragraph or list item before the first, that matches a carried rule, with its line
  * range. A part matching nothing is the human's and is never named.
  */
 export function carriedLines(text) {
@@ -1698,7 +1701,12 @@ export function carriedLines(text) {
     if (/^##\s/.test(line)) {
       if (start !== null) parts.push({ from: start, to: index - 1 });
       start = index;
-    } else if (start === null && line.trim()) parts.push({ from: index, to: index });
+    } else if (start === null && line.trim()) {
+      // A wrapped line belongs to the paragraph or item above it.
+      const last = parts.at(-1);
+      if (last && last.to === index - 1 && !/^\s*(?:[-*+]|\d+\.|#)\s/.test(line)) last.to = index;
+      else parts.push({ from: index, to: index });
+    }
   });
   if (start !== null) parts.push({ from: start, to: lines.length - 1 });
   const found = [];

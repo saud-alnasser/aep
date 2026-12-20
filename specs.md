@@ -861,7 +861,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
-| `upgrade [--from <aep>] [--json]` | lists what still has an older release's shape, numbered, and changes nothing (19.2) |
+| `upgrade [--from <aep>] [--apply <file>,...] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's (11.14) |
 | `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
@@ -1323,7 +1323,8 @@ An upgrade names each part of a runtime's global instructions file
 (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, opencode's) that repeats what AEP
 now carries (the layout offers, the memory rule, the sub-agent model, the
 precedence line, shipping AEP), with its lines and where it lives now, for the
-human to delete; the human's own parts are never named.
+human to delete or to have removed (19.2); the human's own parts, and a pointer
+to `~/.aep/`, are never named.
 Both end by saying where the effort cap is and how to change it; while
 there is no model roster, that the agent should propose one for the human
 to confirm (11.9); and, on a fresh install or an upgrade from below 5.4.0
@@ -1407,11 +1408,12 @@ lists match, and that every label named exists in `seed/labels.json`.
 
 `aep upgrade` reads everything AEP has ever asked a repository or a person to
 write, and lists what still has an older shape, numbered, each with what to do.
-It changes nothing and does not ask which release the repository came from, so
+Without `--apply` it changes nothing, and it does not ask which release the repository came from, so
 it finds what an earlier upgrade left behind, and an item is gone once settled:
 
-- **the repository**: a `CLAUDE.md` without the import; settings still in the
-  old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
+- **the repository**: a `CLAUDE.md` without the import; an `AGENTS.md` with an
+  older template's words, with the template's blanks, or that never names
+  `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
   longer has, a command AEP no longer has, or `~/.aep/profile.md`, or that
   `aep check` has something to say about; open efforts without a `title:`; a
@@ -1423,7 +1425,17 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   values alone are behind, which `land` refreshes;
 - **the person's machine**: `~/.aep/profile.md`, once no repository beside this
   one needs it; a missing or older roster; preferences that name this project;
-  lines of a global instructions file AEP carries.
+  a global instructions file that repeats what AEP carries, says `profile.md`
+  once it is `settings.md`, or, in a runtime with no AEP session hook, does not
+  lead to `~/.aep/`.
+
+An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
+with the change as a diff, old to new: only an older template's words are
+replaced, what is missing is added at the end, and every other line stays.
+`aep upgrade --apply <file>,...` writes exactly that for the files named, keeps
+their line endings, and refuses a bare `--apply` or a file with no new text.
+`CLAUDE.md` is the installer's to write (`--claude-md`). A file that is not
+plain UTF-8 text, or that mixes line endings, is left out.
 
 What only a reader can judge comes after, unnumbered: contexts and the product
 page whose code had ten commits or more since they were last edited, and, with

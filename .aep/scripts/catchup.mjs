@@ -306,7 +306,7 @@ export function renderMarkdown(report) {
 /** The theme's colours, each with one of ours, light and dark, for where the page is shown outside it. */
 const THEME = {
   ok: ['success', '#0d7a2f', '#4cc38a'], go: ['info', '#1f6fd0', '#5aa7f5'], wait: ['warning', '#a86a00', '#f0b44a'], bad: ['destructive', '#c62f2f', '#f2716b'],
-  rule: ['border', '#d9d7d2', '#3a3c40'], off: ['secondary', '#e6e4df', '#2c2e32'], ink: ['foreground', '#1b1b1a', '#ececea'], dim: ['muted-foreground', '#5f5e5a', '#a3a29d'],
+  rule: ['border', '#d9d7d2', '#3a3c40'], off: ['border', '#e6e4df', '#2c2e32'], ink: ['foreground', '#1b1b1a', '#ececea'], dim: ['muted-foreground', '#5f5e5a', '#a3a29d'],
 };
 const themed = (at) => Object.entries(THEME).map(([name, value]) => `--${name}:var(--${value[0]},${value[at]})`).join(';');
 const CSS = `:root{color-scheme:light dark;${themed(1)}}@media(prefers-color-scheme:dark){:root{${themed(2)}}}

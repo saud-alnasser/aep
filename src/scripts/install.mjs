@@ -882,10 +882,11 @@ function main() {
     }
   }
   // A global instructions file that kept AEP's cross-project rules before 5.4
-  // now repeats what AEP carries: each part is named, for the human to delete.
+  // now repeats what AEP carries: each part is named. `aep upgrade` shows it as a
+  // diff and writes it once the human accepts.
   if (update) {
     for (const global of carriedGlobals()) {
-      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; you can delete these parts:\n`);
+      process.stdout.write(`\n${global.file} (${global.runtime}) repeats what AEP now carries; delete these parts, or let aep upgrade show the change first:\n`);
       for (const part of global.parts) process.stdout.write(`  line${part.lines.includes('-') ? 's' : ''} ${part.lines}${part.heading ? ` (## ${part.heading})` : ''}: ${part.now.join('; ')}\n`);
     }
   }

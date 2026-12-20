@@ -8,16 +8,21 @@
 // earlier upgrade left behind is found the same way, since nothing here asks
 // which release the repository came from.
 //
+// A file that is a person's (an entrypoint, their global instructions) comes with
+// the new text as a diff, so they judge it before it is written, and `--apply`
+// writes exactly that, for the files they name.
+//
 // An item is something this release knows the new form of. What only a reader
 // can judge (a page about code that moved on, a kit file edited since) is
 // listed after the items, unnumbered.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  CANONICAL_ENTRYPOINT, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
-  aepHome, carriedGlobals, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
+  CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
+  aepHome, carriedLines, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
 import { movable, moveHome } from './settings.mjs';
@@ -189,6 +194,139 @@ function projectLines(repo) {
   return body.split(/\r?\n/).filter((line) => new RegExp(`^- (?:\\d{4}-\\d{2}-\\d{2}: )?${name}:`, 'i').test(line));
 }
 
+// --- files that are a person's ------------------------------------------------------
+
+/** The entrypoint's way in, as the template has it. */
+const START = 'Read `.aep/protocol.md`: the rules, who decides what, the loop, and where\nthings live. Everything else loads when it applies.\n';
+
+/** What the entrypoints AEP wrote before 5.0 said, each with what says it now. */
+const OLD_ENTRY = [
+  [/Read `\.aep\/protocol\.md`\.\s+It is the\s+bootstrap[\s\S]*?`use-when`\s+fires[^\n]*\n(?:(?!\n)[^\n]*\n)*/, START],
+  [/\n?Nothing about the protocol is restated in this file\. A summary in an entrypoint\s+is a second home for the rules, and it is the copy that drifts\.\n/, ''],
+  [/\n?## About this file\n\nAEP wrote it because[\s\S]*?until it\s+applies\.\n/, ''],
+];
+
+/** What a runtime with no session hook needs in its global file to find the person's preferences. */
+const pointerTo = (name) => [
+  'What holds in every project lives in `~/.aep/`, which every runtime shares.', '',
+  `- \`~/.aep/${name}\`: standing preferences and the model roster. Read it`,
+  '  before starting work.',
+  '- `~/.aep/references/`: how this machine and its tools behave. Read the file',
+  '  for a tool before using it.', '',
+  'In a repository with `.aep/`, start at `.aep/protocol.md`.', '',
+].join('\n');
+
+/** `text` with a block added at its end, after one blank line. */
+function ended(text, block) {
+  return `${text.replace(/\s*$/, '')}${text.trim() ? '\n\n' : ''}${block}`;
+}
+
+/** A text file as `{ text, eol }`, LF inside, or null where writing it back could lose a byte. */
+function plain(file) {
+  let bytes;
+  try {
+    bytes = fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+  const text = bytes.toString('utf8');
+  if (bytes.includes(0) || !Buffer.from(text, 'utf8').equals(bytes)) return null;
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+  // Mixed line endings would come back as one kind.
+  if (eol === '\r\n' && /(?<!\r)\n/.test(text)) return null;
+  return { text: text.replace(/\r\n/g, '\n'), eol };
+}
+
+/** The project's `AGENTS.md`: why it is out of date, and the text it would become. */
+function entryPlan(text) {
+  const why = [];
+  let next = text;
+  for (const [old, now] of OLD_ENTRY) next = next.replace(old, now);
+  if (next !== text) why.push('has the words of an older release\'s template');
+  if (!next.includes('.aep/protocol.md')) {
+    why.push('does not lead to .aep/protocol.md, so an agent that reads it finds no AEP');
+    next = ended(next, `## Start here\n\n${START}`);
+  }
+  return { why, next };
+}
+
+/** A global instructions file: what AEP carries goes, old names change, and where no hook speaks for AEP a pointer is added. */
+function globalPlan(text, { moved, home, hook }) {
+  const why = [];
+  const carried = carriedLines(text);
+  let next = text;
+  if (carried.length) {
+    why.push(`repeats what AEP carries (${carried.flatMap((part) => part.now).map((now) => now.split(':')[0]).join('; ')})`);
+    const gone = new Set(carried.flatMap((part) => {
+      const [from, to = from] = part.lines.split('-').map(Number);
+      return Array.from({ length: to - from + 1 }, (_, at) => from + at);
+    }));
+    next = `${text.split('\n').filter((_, at) => !gone.has(at + 1)).join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`;
+  }
+  if (moved && /\bprofile\.md\b/.test(next)) {
+    why.push('says profile.md, which is now settings.md');
+    next = next.replace(/(~\/\.aep\/|`)profile\.md\b/g, '$1settings.md');
+  }
+  if (home && !hook && !/~\/\.aep\//.test(next)) {
+    why.push('does not say where your preferences are, and this runtime has no AEP hook to say it');
+    next = ended(next, pointerTo(home));
+  }
+  return { why, next };
+}
+
+/** The lines that differ between two texts, as a unified diff with two lines around each change. */
+export function diffOf(before, after) {
+  const [a, b] = [before, after].map((text) => text.replace(/\n$/, '').split('\n'));
+  const size = a.map(() => new Array(b.length + 1).fill(0));
+  size.push(new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i -= 1) for (let j = b.length - 1; j >= 0; j -= 1) size[i][j] = a[i] === b[j] ? size[i + 1][j + 1] + 1 : Math.max(size[i + 1][j], size[i][j + 1]);
+  const lines = [];
+  for (let i = 0, j = 0; i < a.length || j < b.length;) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      lines.push(` ${a[i]}`);
+      i += 1;
+      j += 1;
+    } else if (i < a.length && (j >= b.length || size[i + 1][j] >= size[i][j + 1])) lines.push(`-${a[i++]}`);
+    else lines.push(`+${b[j++]}`);
+  }
+  const near = (at) => lines.slice(Math.max(0, at - 2), at + 3).some((line) => line[0] !== ' ');
+  return lines.flatMap((line, at) => (near(at) ? [line] : at > 0 && near(at - 1) && lines.slice(at).some((later) => later[0] !== ' ') ? ['...'] : []));
+}
+
+/** Every file of a person's this release has a new text for: `{ file, name, where, why, text, next, eol }`. */
+function rewrites(repo) {
+  const out = [];
+  const add = (where, name, file, planOf) => {
+    const found = plain(file);
+    if (!found) return;
+    const { why, next } = planOf(found.text);
+    if (why.length && next !== found.text) out.push({ where, name, file, why, ...found, next });
+  };
+  add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), entryPlan);
+  const home = [SETTINGS_FILE, OLD_HOME_SETTINGS].find((name) => fs.existsSync(path.join(aepHome(), name)));
+  const moved = home === SETTINGS_FILE;
+  for (const { runtime, file } of GLOBAL_INSTRUCTIONS) add('machine', `~/${file.join('/')}`, path.join(os.homedir(), ...file), (text) => globalPlan(text, { moved, home, hook: runtime === 'Claude Code' }));
+  return out;
+}
+
+/** `aep upgrade --apply <file>,...`: writes the new text of the files named, each as the list showed it. */
+export function rewrite(root, names) {
+  const all = rewrites(path.dirname(root));
+  const wanted = String(names === true ? '' : names ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+  const known = all.map((item) => item.name);
+  const unknown = wanted.filter((name) => !known.includes(name));
+  if (!wanted.length || unknown.length) {
+    const stop = `nothing was written: ${unknown.length ? `${unknown.join(', ')} ${unknown.length > 1 ? 'have' : 'has'} no new text` : '--apply names the files the human accepted'}. ${known.length ? `Those with one: ${known.join(', ')}` : 'No file has one'}`;
+    return { stop, text: `${stop}\n`, summary: stop };
+  }
+  const chosen = all.filter((item) => wanted.includes(item.name));
+  for (const item of chosen) fs.writeFileSync(item.file, item.next.replace(/\n/g, item.eol), 'utf8');
+  const summary = `wrote ${chosen.map((item) => item.name).join(', ')}`;
+  return { written: chosen.map((item) => item.name), text: `${chosen.flatMap((item) => [`${item.name}:`, ...diffOf(item.text, item.next).map((line) => `  ${line}`), '']).join('\n')}\n${summary}\n`, summary };
+}
+
+// --- the list -----------------------------------------------------------------------
+
 /**
  * The list. `at` is the main checkout; `efforts` the open ones and `visions` the
  * unfinished, as the board has them; `bodies` the dry run's items with each
@@ -203,7 +341,15 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const add = (where, what, how, extra = {}) => items.push({ where, what, how, ...extra });
 
   // The repository's files.
-  if (!imports(repo)) add('repository', 'CLAUDE.md does not import AGENTS.md, so Claude Code does not load it', 'install.mjs --update --claude-md adds the one line, every other byte kept');
+  if (!imports(repo)) {
+    const entry = fs.existsSync(path.join(repo, 'CLAUDE.md')) ? 'CLAUDE.md' : '.claude/CLAUDE.md';
+    const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
+    add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
+  }
+  const texts = rewrites(repo);
+  const offer = (item) => add(item.where, `${item.name} ${item.why.join(', and ')}`, `aep upgrade --apply ${item.name}`, { file: item.name, diff: diffOf(item.text, item.next) });
+  texts.filter((item) => item.where === 'repository').forEach(offer);
+  if (/^_(?:Replace this line with|Name the command that checks)/m.test(read(path.join(repo, CANONICAL_ENTRYPOINT)) ?? '')) add('repository', 'AGENTS.md still has the blanks AEP left in it', 'say what this repository is and the command that checks a change', { file: CANONICAL_ENTRYPOINT });
   const old = movable(root);
   if (old.length) add('repository', `${old.map((rel) => `.aep/${rel}`).join(' and ')} still hold${old.length > 1 ? '' : 's'} settings, read there until 6.0`, `aep settings --move --apply moves them into .aep/${SETTINGS_FILE}`);
   if (!settingsOf(root).fields.gate) add('repository', 'no gate: is set, so nothing runs the repository\'s own check before an effort closes', `set it in .aep/${SETTINGS_FILE}, the command CI runs, timed here first`);
@@ -261,7 +407,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   else if (roster.problems.length) add('machine', `the model roster has an older shape: ${some(roster.problems, 2)}`, 'propose the same entries as skills/learn/roster shows them');
   const mine = projectLines(at);
   if (mine.length) add('machine', `${plural(mine.length, 'preference')} in ~/.aep/${path.basename(homeSettings())} ${mine.length > 1 ? 'are' : 'is'} about this project alone`, 'move each to .aep/settings.local.md here');
-  for (const global of carriedGlobals()) add('machine', `${global.file.split(path.sep).join('/')} repeats what AEP carries, on line${global.parts.length > 1 || global.parts[0].lines.includes('-') ? 's' : ''} ${global.parts.map((part) => part.lines).join(', ')}`, 'the human deletes those lines');
+  texts.filter((item) => item.where === 'machine').forEach(offer);
 
   return report(items.map((item, at) => ({ n: at + 1, ...item })), look, unseen);
 }
@@ -273,7 +419,7 @@ function report(items, look, unseen) {
   for (const [where, heading] of Object.entries(PLACES)) {
     const group = items.filter((item) => item.where === where);
     if (!group.length) continue;
-    lines.push(`${heading}:`, ...group.flatMap((item) => [`  ${item.n}. ${item.what}`, `     to update: ${item.how}`]), '');
+    lines.push(`${heading}:`, ...group.flatMap((item) => [`  ${item.n}. ${item.what}`, `     to update: ${item.how}`, ...(item.diff ?? []).map((line) => `       ${line}`.trimEnd())]), '');
   }
   if (look.length) lines.push('Worth a look, yours to judge:', ...look.map((line) => `  - ${line}`), '');
   if (unseen.length) lines.push('Not looked at:', ...unseen.map((line) => `  - ${line}`), '');

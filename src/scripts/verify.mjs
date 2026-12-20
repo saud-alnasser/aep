@@ -4374,7 +4374,8 @@ section('effort', async () => {
   // and never the human's own.
   const globalText = ['# Global', '', 'A project\'s own instructions outrank this file.', '', 'Prefer tabs.', '', '## AEP', '', 'Offer /aep:install once.', '', '## Sub-agent model', '', 'Every sub-agent runs on Opus: pass model: "opus".', '', '## Mine', '', 'Keep commits small.', ''].join('\n');
   eq(contract.carriedLines(globalText).map((part) => [part.lines, part.heading]), [['3', null], ['7-9', 'AEP'], ['11-13', 'Sub-agent model']], 'carriedLines finds the precedence line, the layout section and the model section, and nothing of the human\'s');
-  eq(contract.carriedLines('## Shipping\n\nclaude plugin update aep@aep-marketplace\n\n## Memory\n\nWrite to ~/.aep/profile.md, never the memory directory.\n').map((part) => part.now.length), [1, 1], 'it knows the shipping and memory sections too');
+  eq(contract.carriedLines('## Shipping\n\nclaude plugin update aep@aep-marketplace\n\n## Memory\n\nWrite to ~/.aep/profile.md, never the memory directory.\n').map((part) => part.heading), ['Shipping'], 'it knows the shipping section too, and leaves a pointer to ~/.aep/, which a runtime with no hook needs');
+  eq(contract.carriedLines('# Global\n\n- A project\'s own instructions\n  outrank this file.\n- Prefer tabs.\n').map((part) => part.lines), ['3-4'], 'a wrapped item is named whole');
   eq(contract.carriedLines('## Testing\n\nRun the tests before you push.\n\n## Git\n\nKeep commits small; opus or not, say why.\n\n## Models\n\nPrefer the model the task needs.\n'), [], 'the human\'s own sections that only mention a model or AEP\'s words are never named');
   const userHome = tempDir('effort-user-home');
   write(userHome, '.claude/CLAUDE.md', globalText);
@@ -5212,6 +5213,7 @@ section('leftovers', async () => {
     clean('---\ngate: node check.mjs\n---\n\n# Settings\n');
     write(repo, '.aep/product.md', '---\nuse-when: "deciding what the product is"\n---\n\n# Product\n\nA fixture.\n');
     fs.rmSync(path.join(repo, 'src', 'old.ts'));
+    write(repo, 'AGENTS.md', read(path.join(repo, 'AGENTS.md')).replace(/^_.*(?:\n(?!\n).*)*/gm, 'A fixture; `node check.mjs` checks it.'));
     commit('settle');
     const base = left.survey(aepDir);
     eq(base.items.map((item) => item.what), [], 'a repository in this release\'s shape has nothing on the list');
@@ -5230,7 +5232,9 @@ section('leftovers', async () => {
     for (let n = 0; n < 10; n += 1) { fs.appendFileSync(path.join(repo, 'src', 'kept.ts'), `${n}\n`); commit(`work ${n}`); }
     const name = path.basename(repo);
     write(home, '.aep/settings.md', `---\ncap: { level: high }\n---\n\n- 2026-12-15: ${name}: the board is on hold.\n- 2026-12-15: Plain words about ${name} come late.\n`);
-    write(home, '.claude/CLAUDE.md', '# Mine\n\nNever write to runtime memory; AEP homes hold knowledge.\n\nAfter a merge run claude plugin marketplace update aep-marketplace.\n');
+    write(home, '.claude/CLAUDE.md', '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/profile.md`.\r\n\r\nAfter a merge run claude plugin marketplace update aep-marketplace.\r\n');
+    write(home, '.codex/AGENTS.md', '# Mine too\n');
+    write(repo, 'AGENTS.md', '# This repository\n\n_Replace this line with what this repository is and who it is for._\n\n## Start here\n\nRead `.aep/protocol.md`.\n\nIt is the bootstrap: the primitives, where state lives, how to discover what is\nrelevant, the workflow, and the invariants that hold on every turn. Everything\nelse loads when its `use-when` fires \u2014 nothing here needs to list it.\n\nNothing about the protocol is restated in this file. A summary in an entrypoint\nis a second home for the rules, and it is the copy that drifts.\n\n## Ours\n\nThese words are ours.\n');
     const fold = contract.renderFold({ effort: '1-a', checks: '0/1', decisions: 0 });
     const body = (text) => `${text}\n\n${fold}\n`;
     const before = listFiles(repo, (file) => !file.startsWith('.git/')).map((file) => [file, fs.readFileSync(path.join(repo, ...file.split('/')), 'utf8')]);
@@ -5263,7 +5267,13 @@ section('leftovers', async () => {
     ok(!/#8|#10/.test(run.text), 'a fold whose values alone are behind, and a body AEP did not write, are not', run.text);
     has(/no model roster/, 'a missing roster is listed');
     has(/^1 preference in ~\/\.aep\/settings\.md is about this project alone/, 'a preference that starts with this project\'s name is listed, one that only mentions it is not');
-    has(/\.claude\/CLAUDE\.md repeats what AEP carries/, 'a global file that repeats AEP is listed');
+    has(/^~\/\.claude\/CLAUDE\.md repeats what AEP carries \(shipping a change to AEP\), and says profile\.md, which is now settings\.md/, 'a global file that repeats AEP and has an old name is listed, with why');
+    has(/^~\/\.codex\/AGENTS\.md does not say where your preferences are/, 'a global file of a runtime with no hook is offered a pointer to them');
+    has(/^AGENTS\.md has the words of an older release's template/, 'an AGENTS.md with an older template\'s words is listed');
+    has(/^AGENTS\.md still has the blanks/, 'and one whose blanks nobody filled');
+    const of = (pattern) => run.items.find((item) => pattern.test(item.what))?.diff ?? [];
+    eq([of(/^CLAUDE\.md does not/), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' ', ' Run the checks.', '+', '+@AGENTS.md'], ['-Preferences go in `~/.aep/profile.md`.', '-After a merge run claude plugin marketplace update aep-marketplace.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
+    ok(of(/^AGENTS\.md has/).includes('-Nothing about the protocol is restated in this file. A summary in an entrypoint') && of(/^AGENTS\.md has/).includes('+Read `.aep/protocol.md`: the rules, who decides what, the loop, and where') && !of(/^AGENTS\.md has/).some((line) => /^-.*ours/.test(line)) && run.text.includes('       -Nothing about the protocol'), 'the older template\'s words change, and the repository\'s own stay', of(/^AGENTS\.md has/));
     ok(run.look.some((line) => /contexts\/area\.md \(10 commits\)/.test(line)), 'a context whose code moved on is named to reread, unnumbered', run.look);
     eq(run.items.map((item) => item.n), run.items.map((_, at) => at + 1), 'the items are numbered from 1');
     ok(run.items.every((item) => item.how && run.text.includes(`${item.n}. ${item.what}`)) && /In the repository:[\s\S]*On the forge:[\s\S]*On your machine/.test(run.text), 'each item says how to update it, grouped by where it is', run.text);
@@ -5277,6 +5287,15 @@ section('leftovers', async () => {
     write(repo, 'CLAUDE.md', '@AGENTS.md\n');
     const fewer = left.survey(aepDir, options);
     eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
+    const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
+    const apply = (...names) => node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--apply', ...names], { cwd: repo, env });
+    const refused = [apply(), apply('CLAUDE.md,AGENTS.md')];
+    ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, and one naming a file with no new text, write nothing', refused.map((result) => result.stdout));
+    ok(apply('AGENTS.md,~/.claude/CLAUDE.md').code === 0, 'an accepted file is written');
+    eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n', 'as the diff showed it, its line endings kept');
+    ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept');
+    eq(read(path.join(home, '.codex', 'AGENTS.md')), '# Mine too\n', 'and one not accepted is left');
+    ok(apply('AGENTS.md').code === 1, 'a second --apply finds no new text');
     const cli = node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--from', SRC], { cwd: repo, env: { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home } });
     ok(cli.code === 0 && /^In the repository:/.test(cli.stdout) && /things from an older release/.test(cli.stdout), 'the installed aep upgrade prints the list', cli.stdout || cli.stderr);
   } finally {

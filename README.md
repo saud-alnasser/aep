@@ -416,6 +416,16 @@ The list finds what earlier upgrades left too, since it looks at what is there
 and not at which release you came from. `node .aep/scripts/aep.mjs upgrade`
 prints it any time, and changes nothing.
 
+Your `AGENTS.md`, `CLAUDE.md` and global instructions files hold your own words,
+so a change to one is shown as a diff first, and written only if you accept it:
+
+```diff
+ # Mine
+ 
+-Preferences go in `~/.aep/profile.md`.
++Preferences go in `~/.aep/settings.md`.
+```
+
 ### Seeing progress and the real app
 
 `node .aep/scripts/aep.mjs board` writes one self-contained page: each
