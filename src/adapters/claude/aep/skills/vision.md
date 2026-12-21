@@ -95,7 +95,7 @@ Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
 - **Merged**, or closed under `allow: [stack]`: bring the efforts it touches
-  up to date, rebuild the board, and launch every effort it unblocked.
+  up to date, and launch every effort it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the

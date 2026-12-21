@@ -30,6 +30,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/learn/routing]]: reading why aep route picked a model, or what runs when a model cannot
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a person's settings, and the human wants to know what can go and what a tool should enforce instead
+  - [[skills/manage/fresh]]: the human wants a repository brought to this release as if it had started on it, rather than only what an older release left put right
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
   - [[skills/manage/upgrade]]: a repository on AEP 5 declares an older release, or the human asks whether everything is up to date: what to replace, what to show them, and how to update what they approve
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
@@ -40,11 +41,11 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
   - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
-  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
+  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
-  - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, time or heading to use
+  - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, card, time or heading to use
 
 ## Agents
 

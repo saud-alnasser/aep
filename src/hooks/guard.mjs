@@ -1614,12 +1614,7 @@ export function hookOutput(result) {
 }
 
 function main() {
-  let event = {};
-  try {
-    event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
-  } catch {
-    return;
-  }
+  const event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   const result = decide(event.tool_name, event.tool_input, { cwd: event.cwd || process.cwd() });
   const output = hookOutput(result);
   if (output) process.stdout.write(JSON.stringify(output));
@@ -1640,6 +1635,9 @@ if (isMain()) {
   try {
     main();
   } catch {
-    // A guard that fails says nothing; the normal permission flow still runs.
+    // A guard that fails decides nothing: the normal permission flow runs, and the
+    // runtime says the hook failed. Where the hook is set to block on failure, as
+    // for a merge, the call stops.
+    process.exitCode = 1;
   }
 }

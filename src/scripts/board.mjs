@@ -483,7 +483,9 @@ export async function run(root, args = { positional: [], flags: {} }) {
   const now = Date.now();
   const repo = board.repo;
   const top = git(path.dirname(root), ['rev-parse', '--show-toplevel']);
-  const aepRel = top ? path.relative(top, root).split(path.sep).join('/') || '.aep' : '.aep';
+  // Git may name the folder by its long name where Windows was given the short one.
+  const real = (folder) => fs.realpathSync.native(folder);
+  const aepRel = top ? path.relative(real(top), real(root)).split(path.sep).join('/') || '.aep' : '.aep';
   const aep = path.join(repo, ...aepRel.split('/'));
   if (flags.end) {
     const ended = await end(aep);

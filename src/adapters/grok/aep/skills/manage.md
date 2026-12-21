@@ -16,6 +16,10 @@ everything else that still has an older release's shape, whichever upgrade left
 it: the repository's pages, open pull requests and issues, and the human's own
 files. The human says which to update, once, and you update those.
 
+To bring a repository to this release as if it had started on it, its pages
+rewritten from the code and its finished efforts gone:
+`[[skills/manage/fresh]]`.
+
 From 4.x, which has no `aep open`, follow `[[skills/manage/upgrade-4]]`. A 1.x,
 2.x or 3.x layout (protocol files, `policies/` or `decisions/` under
 `.claude/`) upgrades to 4.x first: check out AEP 4.15.0 from its history (the

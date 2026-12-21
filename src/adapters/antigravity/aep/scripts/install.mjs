@@ -23,10 +23,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
   SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
-import { importEntry, mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
+import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
 import { movable } from './settings.mjs';
 import { LONG_PATHS_COMMAND, insideLink, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
@@ -586,10 +586,11 @@ function offerAutomation(repo, aep, from, name, dryRun) {
  * `CLAUDE.md`. Claude Code reads it only where there is no `CLAUDE.md`, though,
  * so one without the import hides it.
  *
- * AEP turns one that is only a pointer into the import, which `aep upgrade`
- * then offers to delete. Any other text is the repository's: `--claude-md`, or
- * asking for the Claude adapter, is the human's grant to add the import to it,
- * and without one the run says what is missing. `.claude/CLAUDE.md` is the same file in its
+ * An update touches none by itself: `aep upgrade` shows what would become of it
+ * as a diff, and the human accepts that. `--claude-md`, or asking for the Claude
+ * adapter, is their grant to put the import in it here, in place of a mere
+ * pointer or after the repository's own words, and without one the run says what
+ * is missing. `.claude/CLAUDE.md` is the same file in its
  * other home. A link is left alone, and so is a file reached through a linked
  * folder: writing through one changes a file that may be outside `repo`.
  */
@@ -643,6 +644,7 @@ function installClaudeEntry(repo, requested, granted, dryRun) {
   if (state === 'ungranted') report.unimported = `${missing} With the human's yes, run this with --update --claude-md: it adds one line and keeps the rest`;
   else if (state === 'open') report.unimported = `${missing} A code fence or a comment in it is never closed, so a line added at its end would not count. Close it, or add the import by hand`;
   else if (state === 'utf16') report.unimported = `${missing} It looks like UTF-16, which is not edited here: save it as UTF-8, or add the import by hand`;
+  else if (state === 'replaced' && !granted && !requested.includes('claude')) report.unimported = `${rel} only points at ${CANONICAL_ENTRYPOINT}, which Claude Code reads by itself once it is gone. aep upgrade shows its removal, for the human to accept`;
   else if (state === 'replaced') {
     if (put(rel, (file) => fs.writeFileSync(file, text))) report.pointed.push(`${rel} (was only a pointer, now imports ${CANONICAL_ENTRYPOINT})`);
   } else if (put(rel, (file) => fs.appendFileSync(file, append))) report.pointed.push(`${rel} (import added, rest untouched)`);

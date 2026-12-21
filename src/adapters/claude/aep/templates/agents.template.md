@@ -28,8 +28,8 @@ Check a change with `<the command CI runs>`.
 ```
 
 Claude Code (2.1.277 and later) reads `AGENTS.md` only where no `CLAUDE.md`
-hides it, so write none. One the repository keeps for words of its own also
-holds the line `@AGENTS.md`, which loads the file at session start. For another
+hides it, so write none, and move the words of one that is there into this file.
+One the human keeps holds the line `@AGENTS.md`, which loads this file. For another
 runtime that reads its own file, that file is one line naming `AGENTS.md`.
 
 Point; do not restate the protocol here. A summary in an entrypoint is a second

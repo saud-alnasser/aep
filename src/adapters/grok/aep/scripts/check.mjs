@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, rosterLimits, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -178,11 +178,14 @@ export function checkModelNames(root, { home } = {}) {
 
 /**
  * What is wrong with this person's roster, read from their own settings: an
- * entry with no provider, a tier that is not one, a floor not in it. A warning,
+ * entry with no provider, a tier that is not one, a floor not in it, and
+ * whatever in it holds its own models back. A warning,
  * never a failure: the roster is the person's, not the repository's.
  */
 export function checkRoster({ home } = {}) {
-  return modelRoster(home ? { home } : {}).problems;
+  const where = home ? { home } : {};
+  const roster = modelRoster(where);
+  return [...roster.problems, ...rosterLimits(roster, effortCap(where))];
 }
 
 // --- reference drift -------------------------------------------------------------

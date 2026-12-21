@@ -4029,7 +4029,7 @@ section('guard', async () => {
   const quiet = hook({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo });
   ok(quiet.code === 0 && quiet.stdout.trim() === '', 'the guard hook prints nothing for an ordinary command', quiet);
   const garbage = node(path.join(HOOKS, 'guard.mjs'), [], { cwd: repo, input: 'not json' });
-  ok(garbage.code === 0 && garbage.stdout.trim() === '', 'the guard hook stays silent on bad input');
+  ok(garbage.code === 1 && garbage.stdout.trim() === '', 'the guard hook decides nothing on bad input, and fails so that the runtime says so');
 });
 
 section('spec-fields', async () => {
@@ -5090,6 +5090,7 @@ section('catchup', async () => {
 section('hooks', () => {
   const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
   eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
+  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
   ok(start.some((c) => c.endsWith('/hooks/check-version.mjs')) && start.some((c) => c.endsWith('/hooks/session.mjs')), 'SessionStart runs check-version and session', start);
@@ -6234,6 +6235,11 @@ section('board', async () => {
   r = aepIn(plain)(plain, 'board');
   const plainPage = path.join(plain, '.aep', 'scratch', 'board', 'index.html');
   ok(r.code === 0 && fs.existsSync(plainPage) && /<h1>All quiet<\/h1>/.test(read(plainPage)) && /Nothing is under way/.test(read(plainPage)), 'a repository with no vision gets a page that says so', r.out);
+  // A question written as a paragraph needs the human as much as a bullet does.
+  draft(plain, 'asked', ['it works']);
+  const askedAt = path.join(aepIn(plain)(plain, 'open', 'asked').out.surface, '.aep', 'efforts', '1-asked', 'spec.md');
+  const needs = (text) => { fs.writeFileSync(askedAt, read(askedAt).replace(/# Needs you\n[\s\S]*$/, `# Needs you\n\n${text}\n`)); return aepIn(plain)(plain, 'status', '--json').out.boards[0].efforts[0].waiting; };
+  eq(['**Which limit** should warn?\nI suggest 22 knots.', '- one\n  more\n- two\n\nAn aside.', 'None.', 'Nothing yet.', 'What only the human can settle or run. Empty means nothing.', '```\ncode\n```', '<!-- a note -->'].map(needs), [['**Which limit** should warn? I suggest 22 knots.'], ['one more', 'two'], [], [], [], [], []], 'what needs the human is read from bullets, or from paragraphs where there are none');
   const empty = tempDir('board-empty');
   git(empty, 'init', '-q', '-b', 'main');
   node(path.join(SCRIPTS, 'install.mjs'), ['--into', empty, '--adapters', 'claude']);

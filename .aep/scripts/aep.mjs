@@ -46,8 +46,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
-import { STATES, amountBar, clock, nameOf, stageStrip } from './style.mjs';
+import { outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -466,11 +466,19 @@ export function checksOf(body) {
   return { ticked, open, total: ticked + open.length, legacy, found: checks !== null };
 }
 
-/** The lines under `# Needs you`, without template placeholders. */
-/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
+/**
+ * The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to
+ * it; in a section with no bullet, one per paragraph, so that a question
+ * written as prose is never lost. Template placeholders are none.
+ */
 function needsYou(body) {
   const items = [];
-  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+  const text = (section(body, 'Needs you') ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  if (!/^\s*[-*]\s+\S/m.test(text)) {
+    return outsideFences(text).split(/\r?\n\s*\r?\n/).map((block) => block.replace(/\s+/g, ' ').trim())
+      .filter((block) => /^[\p{L}\p{N}*_`[\u201c"]/u.test(block) && !/^(?:none|nothing|n\/a|empty)\b/i.test(block) && !block.startsWith('What only the human can settle or run.'));
+  }
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
     else if (!line) items.push(null);
@@ -516,7 +524,7 @@ function appendToSection(file, heading, line) {
  * Adding is the test, not touching. The default branch holds nothing, and an
  * effort that has merged into it is no longer open, so no branch holds it.
  */
-function effortIndex(where) {
+function effortIndex(where, { remember = false } = {}) {
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
@@ -524,40 +532,97 @@ function effortIndex(where) {
   const copy = knownBase(where);
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
-  const late = new Set();
-  const landed = (branch, effort) => {
+  const landed = (branch, effort, late) => {
     let squashed = false;
     for (const ref of copy !== base ? [base, copy] : [base]) {
-      const how = mergedHow(where, ref, branch, effort);
+      const seen = {};
+      const how = mergedHow(where, ref, branch, effort, seen);
       if (how === 'squash') {
-        if (carriedBy(where, ref, branch, effort)) return true;
+        if (carriedBy(where, ref, branch, effort, seen)) return true;
         squashed = true;
       } else if (how) return true;
     }
-    if (squashed) late.add(branch);
+    if (squashed) late.push(effort);
     return false;
   };
+  // What one branch holds follows from three commits: its own and the base's
+  // two copies. It is read once for them where the caller only shows it.
+  const kept = remember ? recalled(where, base, copy) : null;
+  const read = (name, of) => (kept ? kept.once(name, of) : of());
   const index = new Map();
   const named = new Set();
   const merged = new Set();
   for (const name of refs) {
-    if (name.includes('/') || !specOn(where, name, name)) continue;
-    if (landed(name, name)) merged.add(name);
-    else named.add(name);
+    if (name.includes('/')) continue;
+    const own = read(name, () => {
+      const late = [];
+      return specOn(where, name, name) ? { merged: landed(name, name, late), late } : null;
+    });
+    if (!own) continue;
+    if (own.merged) merged.add(name);
+    else {
+      named.add(name);
+      index.set(name, [{ branch: name, claims: 1, ...(own.late.length ? { late: true } : {}) }]);
+    }
   }
-  for (const name of named) index.set(name, [{ branch: name, claims: 1, ...(late.has(name) ? { late: true } : {}) }]);
 
   for (const name of refs) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
-    const claim = effortsAddedBy(where, base, name);
-    for (const effort of claim) {
-      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || landed(name, effort)) continue;
-      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length, ...(late.has(name) ? { late: true } : {}) }]);
+    const other = read(`${name} claims`, () => {
+      const late = [];
+      const claim = effortsAddedBy(where, base, name);
+      return { claim, late, open: claim.filter((effort) => specOn(where, name, effort) && !landed(name, effort, late)) };
+    });
+    for (const effort of other.open) {
+      if (named.has(effort) || merged.has(effort)) continue;
+      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: other.claim.length, ...(other.late.includes(effort) ? { late: true } : {}) }]);
     }
   }
+  kept?.keep();
   // The branches named for an effort that has merged, for the sweep.
   Object.defineProperty(index, 'merged', { value: [...merged] });
   return index;
+}
+
+/** Raised when how a branch is judged changes, so an older answer is not used. */
+const RECALL = 1;
+
+/**
+ * What was already read of each branch, kept in the main checkout's scratch and
+ * keyed by the commits it follows from, so a commit or a fetch asks again and
+ * nothing else does. Only for what is shown (`boardFor`): whatever deletes a
+ * branch or a worktree reads git itself.
+ */
+function recalled(where, base, copy) {
+  const file = path.join(aepIn(where.main, where), 'scratch', 'branches.json');
+  let old = {};
+  try {
+    const said = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (said.version === RECALL) old = said.branches;
+  } catch { /* none yet, or not whole: read again */ }
+  const at = new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).map((line) => line.split(' ')));
+  const under = [where.aepRel, at.get(base), at.get(copy)];
+  const now = {};
+  return {
+    once(name, of) {
+      const tip = at.get(name.split(' ')[0]);
+      const key = [tip, ...under].join(' ');
+      const told = Object.hasOwn(old, name) ? old[name] : null;
+      const answer = tip && told?.key === key ? told.answer : of();
+      now[name] = { key, answer };
+      return answer;
+    },
+    keep() {
+      const text = JSON.stringify({ version: RECALL, branches: now });
+      if (text === JSON.stringify({ version: RECALL, branches: old })) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(`${file}.${process.pid}`, text, 'utf8');
+        fs.renameSync(`${file}.${process.pid}`, file);
+      } catch { /* a checkout that cannot be written reads git each time */ }
+    },
+  };
 }
 
 /** Local branches named for their effort whose effort has merged into the base. */
@@ -587,14 +652,16 @@ function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
 }
 
-/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. */
-function mergedHow(where, base, branch, effort) {
+/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. `seen` keeps what it read, for `carriedBy`. */
+function mergedHow(where, base, branch, effort, seen = {}) {
   if (!base) return null;
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
   if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
   // Stamped, it is judged by the stamp alone; `carriedBy` is what shows nothing came after.
-  return squashCommit(where, base, effort, branch) ? 'squash' : null;
+  seen.changed = changedOn(where, base, branch);
+  seen.squash = squashCommit(where, base, effort, branch, seen.changed);
+  return seen.squash ? 'squash' : null;
 }
 
 /**
@@ -607,13 +674,12 @@ function mergedHow(where, base, branch, effort) {
  * commit. Null where none of these is there, and at once where the base does
  * not carry the spec, as for every effort still open.
  */
-function squashCommit(where, base, effort, branch) {
+function squashCommit(where, base, effort, branch, changed = changedOn(where, base, branch)) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
   if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (commits.length === 0) return null;
   const stamped = () => commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
-  const changed = changedOn(where, base, branch);
   if (changed === null) return stamped();
   if (changed.length === 0) return commits[0];
   const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
@@ -642,12 +708,10 @@ function changedOn(where, base, branch) {
  * commit, not the base's tip, so later merges touching the same files do not
  * make a merged branch look unmerged.
  */
-function carriedBy(where, base, branch, effort) {
-  const changed = changedOn(where, base, branch);
+function carriedBy(where, base, branch, effort, { changed = changedOn(where, base, branch), squash = squashCommit(where, base, effort, branch, changed) } = {}) {
   // Where git cannot compare them, nothing shows the base carries the branch.
   if (changed === null) return false;
   if (changed.length === 0) return true;
-  const squash = squashCommit(where, base, effort, branch);
   return squash ? carriesAt(where, squash, branch, changed) : false;
 }
 
@@ -3035,7 +3099,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
   const where = locate(root);
   const settings = readSettings(root, { shared });
   const trees = worktreeList(where.repo);
-  const index = effortIndex(where);
+  const index = effortIndex(where, { remember: true });
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
   // Sizing a large build folder takes tens of seconds: each folder gets a
   // share of the budget, and one cut short says "at least".
@@ -3181,7 +3245,7 @@ function modelsFor(efforts, project) {
   // is kept for that no open effort uses yet, each only where that role would
   // pick it.
   const misses = mapping.filter((item) => item.unreachable).map((item) => ({ role: item.role, id: item.unreachable, stand: item.model }));
-  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider, entry.id));
   if (reachable.length) {
     for (const entry of roster.entries.filter((item) => !reachable.includes(item))) {
       for (const role of entry.roles.filter((name) => !misses.some((miss) => miss.role === name))) {
@@ -3207,6 +3271,7 @@ function modelsFor(efforts, project) {
     default_tier: project.model ?? roleTier('builder'),
     gaps,
     problems: [...roster.problems, ...project.problems],
+    limits: rosterLimits(roster, effortCap()),
   };
 }
 
@@ -3385,7 +3450,7 @@ function beatWords(beat) {
 /** An open effort's state, as far as its files tell: whether it waits on the human or runs. */
 const stateOf = (effort) => ((effort.waiting ?? []).length ? 'waiting' : 'running');
 
-function renderBoard(boards) {
+function renderBoard(boards, colour = colours()) {
   const out = [];
   const waiting = [];
   for (const board of boards) {
@@ -3403,11 +3468,11 @@ function renderBoard(boards) {
     }
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
-      const checks = effort.checks.total ? `${amountBar(effort.checks.ticked, effort.checks.total)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
+      const checks = effort.checks.total ? `${paint(amountBar(effort.checks.ticked, effort.checks.total), 'done', colour)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
       const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`;
       const state = stateOf(effort);
-      out.push(`  ${effort.effort.padEnd(30)} ${STATES[state].dot} ${state === 'waiting' ? 'waits on you' : 'open'}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
-      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
+      out.push(`  ${effort.effort.padEnd(30)} ${paint(state === 'waiting' ? 'waits on you' : 'open', state, colour)}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${paint(stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state), state, colour)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
       if (effort.name) out.push(`  ${''.padEnd(30)} named ${effort.name}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
@@ -3444,7 +3509,7 @@ function renderBoard(boards) {
     const mapping = boards.length === 1 ? models.mapping : [];
     if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
     if (models.from === 'none') waiting.push('no model roster in your settings: propose one with /aep:manage, from the models you can reach, and confirm it');
-    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);    for (const limit of models.limits ?? []) out.push(`  your settings hold a model back: ${limit}`);
   }
   const home = boards.find((board) => board.home)?.home;
   if (home) out.push(homeLine(home));
@@ -3527,7 +3592,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3684,9 +3749,11 @@ function fold(root, args) {
  * `AEP_REACH`, else a probe of a usable plan) or whose launch failed
  * (`--failed <model>`) hands the job to its fallback, which is logged.
  * `--when <line>` names a hint or opens an `only-when:` gate (`--reason` is
- * its other name); `--escalate <why>` redoes failed work a tier up and logs
- * why; `--avoid <model>` asks for another model; `--log` records the pick in
- * the effort's local log, never a shared file.
+ * its other name); `--escalate <why>` redoes failed work on a stronger model,
+ * else on the same one a level higher, with `--tier` and `--level` saying what
+ * it ran at where that was not the role's own, and logs why; `--avoid <model>`
+ * asks for another model; `--log` records the pick in the effort's local log,
+ * never a shared file.
  */
 function route(root, args) {
   const where = locate(root);
@@ -3713,42 +3780,55 @@ function route(root, args) {
   const minimum = roleMinimum(role);
   const lowered = tierRank(tier) < tierRank(minimum) ? tier : null;
   if (lowered) tier = minimum;
-  // Work that failed, hedged or traced to its model is redone a tier up, and
-  // the escalation is recorded: a model-traced failure is a routing bug.
+  // Work that failed, hedged or traced to its model is redone by something
+  // stronger, and recorded: a model-traced failure is a routing bug.
   const escalate = flag('escalate');
-  const from = tier;
-  if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
   const avoid = flag('avoid');
   const roster = modelRoster();
   const reach = providerReach({ list: flag('reach') });
   const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
-  const trigger = flag('when') ?? flag('reason') ?? escalate;
+  const trigger = flag('when') ?? flag('reason');
   // A launch that failed on access or billing: that model sits out, and its fallback runs.
   const failed = (flag('failed') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach, failed });
-  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level, floor: cap.floor });
-  // Escalation tops out where the roster does, not only at the last tier.
-  const topped = escalate && tierRank(pick.tier) <= tierRank(from);
+  const options = { role, when: trigger, avoid: avoidEntry, reach, failed };
+  let pick = routeModel(roster, { ...options, tier });
+  const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
+  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
+  // Frontier asked for where the model that serves strong serves it too: the
+  // most that model can do is the frontier, so it runs at the cap.
+  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
+  if (alone) level = cap.level;
+  let step = null;
+  if (escalate) {
+    const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };
+    const up = escalateModel(roster, { ...options, ran, cap: cap.level, level: levelOf, why: escalate });
+    step = { ran, from: `${pick.model?.id ?? 'the runtime\'s own model'} at ${ran.level}`, to: up.to, model: up.pick.model?.id ?? pick.model?.id ?? 'the runtime\'s own model' };
+    pick = up.pick;
+    level = up.level;
+  }
   const notes = [...pick.notes];
-  if (pick.raise && !wantedLevel) {
+  if (alone && !escalate) notes.push(`${pick.model.id} serves strong and frontier, so frontier runs it at the cap, ${level}`);
+  if (pick.raise && !wantedLevel && !escalate) {
     const raised = levelUp(level, cap.level);
     if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
     level = raised;
   }
   if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is only for scouts and mechanical work`);
   if (escalate) {
-    notes.push(topped
-      ? `${tier === from ? `no tier above ${from}` : `no model in the roster above ${from} for ${role}`} to escalate to: ${escalate}. It runs again on ${pick.tier}; if the model is the cause, the roster needs a stronger one`
-      : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+    const next = `If this fails too, escalate with --tier ${pick.tier} --level ${level}`;
+    notes.push({
+      model: `escalated from ${step.from} to ${step.model} at ${level}: ${escalate}. ${next}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`,
+      level: `escalated from ${step.from} to ${level} on the same model, the strongest the roster has for ${role}: ${escalate}. ${next}`,
+    }[step.to] ?? `nothing stronger is left for ${role} than ${step.from}: ${escalate}. Running it again changes nothing: change the approach, split the problem, or ask the human for a higher cap or a stronger model`);
   }
-  if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
+  if (flag('level') && !own && !escalate) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
-  const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
+  const why = pick.trigger && !escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
   const hint = pick.model?.when?.length ? `; for: ${pick.model.when.join('; ')}` : pick.model?.good_for ? `; for: ${pick.model.good_for}` : '';
   const fell = pick.fell_back ? `; fell back from ${pick.fell_back.from} (${pick.fell_back.why}) to ${pick.fell_back.via}` : '';
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${topped ? 'rerun at the top the roster reaches' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${step.to ? `escalated from ${step.from}` : 'nothing stronger is left'}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
   if (args.flags.log || escalate || pick.fell_back) {
     logged = path.join(root, 'scratch', effort, 'log.md');
@@ -3766,7 +3846,8 @@ function route(root, args) {
     ...(pick.trigger ? { trigger: pick.trigger } : {}),
     ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
     ...(pick.fell_back ? { fell_back: pick.fell_back } : {}),
-    ...(escalate ? { escalated: { from, to: pick.tier, why: escalate } } : {}),
+    ...(step?.to ? { escalated: { from: step.ran, to: { tier: pick.tier, level }, by: step.to, why: escalate } } : {}),
+    ...(step && !step.to ? { topped: true } : {}),
     reach: reach.from,
     notes,
     ...(logged ? { logged } : {}),
@@ -3998,12 +4079,14 @@ function settings(root, args) {
  * `--from` is the folder holding AEP's files, whose kit and labels the
  * repository's are read against.
  * `--apply "<file>@<id>,..."` writes the new text it showed for an `AGENTS.md`
- * or a global instructions file, for the files the human accepted; the id is the
- * change's own, so a text that moved on since is refused, not written.
+ * or a global instructions file, and removes a `CLAUDE.md` whose words
+ * `AGENTS.md` holds, for the files the human accepted; the id is the change's
+ * own, so a text that moved on since is refused, not written. A text drafted
+ * under `.aep/scratch/upgrade/` is shown and written the same way.
  */
 function upgrade(root, args) {
-  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
   const where = locate(root);
+  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply, { at: where.main });
   const from = args.flags.from ? path.resolve(args.flags.from) : null;
   if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names the folder holding AEP's files, and there is no protocol.md in ${from}`);
   const board = boardFor(where.main);
@@ -4024,6 +4107,39 @@ function upgrade(root, args) {
   return survey(root, { at: where.main, efforts: board.efforts, visions: board.visions, bodies: items, labels, from, ...(args.flags.repos ? { repos: path.resolve(args.flags.repos) } : {}) });
 }
 
+/** The most characters a note may have: one line beside the effort's name. */
+const NOTE_MAX = 140;
+/** The least time between two notes on one effort, unless its stage or its ticks moved. */
+const NOTE_EVERY_MS = 10 * 60000;
+
+/**
+ * `aep note <effort> <words>`: what the effort is doing now, one line that the
+ * board shows on its lane until the next one. It is the only part a model has
+ * in the board, so it is rationed here, not by asking: one line, and one in ten
+ * minutes unless the effort moved on. One too soon is dropped with success, so
+ * nobody spends another turn on it. This machine's alone, in the main
+ * checkout's scratch; it runs no git.
+ */
+function note(root, args) {
+  const [name, ...words] = args.positional;
+  const text = words.join(' ').replace(/\s+/g, ' ').trim();
+  if (!name || !text) throw new Stop('usage: aep note <effort> "<what it is doing now>"');
+  if (text.length > NOTE_MAX) throw new Stop(`a note is one line, ${NOTE_MAX} characters at most; this is ${text.length}`);
+  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
+  const effort = pickEffort(known, name);
+  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
+  const { fields, body } = readSpec(path.join(root, 'efforts', effort));
+  const moved = [fields.status, fields.stage, fields.build, checksOf(body).ticked].join(' ');
+  const file = path.join(mainAep(root), 'scratch', effort, 'now.md');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  const [, before] = stat ? fs.readFileSync(file, 'utf8').split('\n') : [];
+  const wait = stat && before === moved ? NOTE_EVERY_MS - (Date.now() - stat.mtimeMs) : 0;
+  if (wait > 0) return { effort, kept: false, summary: `not needed: ${effort} has a note from the last ${NOTE_EVERY_MS / 60000} minutes and has not moved on. Carry on with the work` };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n${moved}\n`, 'utf8');
+  return { effort, kept: true, note: text, summary: `noted on ${effort}'s lane of the board` };
+}
+
 const COMMANDS = {
   status,
   route,
@@ -4037,6 +4153,7 @@ const COMMANDS = {
   fold,
   bodies,
   settings,
+  note,
   upgrade,
 };
 
@@ -4152,8 +4269,9 @@ const USAGE = [
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
   '                                                        milestones, efforts in flight, merges, what waits',
-  '        [--data <dir>] [--live <dir>]                  --data: its data as db documents and a manifest;',
-  '                                                        --live: the page that draws them from the db',
+  '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
+  '        --share <dir>                                   the page as it is now, to publish, nothing local',
+  '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',

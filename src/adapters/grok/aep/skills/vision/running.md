@@ -1,5 +1,5 @@
 ---
-use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit"
+use-when: "a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit"
 ---
 
 # Keeping a vision running
@@ -36,17 +36,26 @@ the final head, one rebless or export before landing.
 
 ## The board
 
-After every merge, run `node .aep/scripts/aep.mjs board` from the main
-checkout, and republish its page wherever the human asked to see it; in the
-chat, show a small summary (`[[skills/write/visuals]]`), never the page. A project that wants more on it
-(screens, eval scores) writes `.aep/board.mjs`, its own hook, which the page
-calls for extra sections; AEP never writes that file.
+`node .aep/scripts/aep.mjs board --serve`, run once from the main checkout,
+keeps the board live on this machine: it reads the repository itself, redraws
+when something changed, and costs no tokens, so nothing you do refreshes it.
+Give the human its address when the vision starts, or when they ask; `--end`
+stops it.
 
-A live board is an artifact: publish the page `board --live <dir>` writes once,
-and declare it `db`, writes for editors only
-(`{db:{rules:[{path:"",read:"view",write:"admin"}]}}`). On every merge and
-beat, write each document `board --data <dir>` lists to its db, the manifest
-last. Republish only when the page changes.
+What a model adds is one line an effort, and rarely: `aep note <effort>
+"<what it does now>"` when the step changes. The command keeps it to 140
+characters and once in ten minutes, and the guard refuses any other write to
+the board.
+
+To share how things stand now, and only when the human asks: `aep board --share
+<dir>` writes one page that loads nothing and names nothing of this machine.
+Publish it as an artifact, over the last one where there is one. Where it says
+nothing changed, publish nothing. In the chat, show a small summary
+(`[[skills/write/visuals]]`), never the page.
+
+A project that wants more on it (screens, eval scores) writes
+`.aep/board.mjs`, its own hook, which the page calls for extra sections; AEP
+never writes that file.
 
 ## New direction
 
@@ -64,8 +73,8 @@ before the report:
 
 1. Note each thread's state, from `aep status`, the pull requests and the
    runtime's thread list.
-2. Relay what landed: read new reports, bring the efforts a merge touches up to
-   date, and rebuild the board (and its live data).
+2. Relay what landed: read new reports, and bring the efforts a merge touches
+   up to date.
 3. Launch what became ready; the report names it.
 
 When the human comes back, or asks where things are, run the same report

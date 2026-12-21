@@ -43,13 +43,13 @@ Reports, questions, pull request and issue bodies, and commit messages are read
 in the middle of other work, often in a second language. Keep them short and
 straight to the point: the answer first, then only what the reader needs to act;
 no preamble, no restating the question, no padding. Short is not cryptic:
-keep every point the reader needs, in whole sentences. They take the core of
-Simplified Technical English (ASD-STE100), without its word list:
+keep every point the reader needs, in whole sentences that sound like a person
+explaining the work to a colleague:
 
-- one topic per sentence, about 20 words at most;
-- active voice, with the actor named: *the check failed*, *I merged it*;
-- the plain word first (*before*, not *prior to*; *start*, not *commence*), and
-  the same word for the same thing every time;
+- short sentences, each about one thing, varied so they do not read as a list;
+- who did what: *the check failed*, *I merged it*;
+- the everyday word (*before*, not *prior to*), and the same word for the same
+  thing;
 - an exact name (a file, a command, a setting, a term to notice) kept exactly
   and marked in backticks: `product.md`, `aep board`, `effort: high`.
 
@@ -80,9 +80,9 @@ characters, under the sentence it explains, and keep it within a screen. Use a
 table for a comparison. Where the runtime renders HTML or charts, use that for
 anything larger.
 
-A report of status, a plan, a comparison or a catch-up leads with one small
-visual in the chat itself where the runtime can render one, its key points
-still said in words beside it: `[[skills/write/visuals]]`.
+Progress is a bar and a state a coloured word. A report of status, a plan or a
+comparison leads with one small visual in the chat, its key points still in
+words; an answer needs none. `[[skills/write/visuals]]` has the balance.
 
 ```
 request --> queue --> worker --> done

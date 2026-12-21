@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.7.1
+**Version:** 5.8.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1303,7 +1303,9 @@ As Claude Code runs them:
   layout or an `.aep/` without its protocol; no automated path for Tenure;
   with the same preferences, references and memory rule, so no global instructions
   file has to carry AEP's rules. Outside any repository it offers nothing.
-- **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
+- **PreToolUse**: `guard.mjs`. Where it crashes or runs out of time it decides
+  nothing, and the runtime says so: a merge by a forge's tool then stops
+  (`onFailure: block`), any other call meets the normal permissions. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
   force-pushing, pushing the base branch, or pushing tags. A merge is allowed
   when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as

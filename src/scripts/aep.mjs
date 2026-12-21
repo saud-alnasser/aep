@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -466,11 +466,19 @@ export function checksOf(body) {
   return { ticked, open, total: ticked + open.length, legacy, found: checks !== null };
 }
 
-/** The lines under `# Needs you`, without template placeholders. */
-/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
+/**
+ * The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to
+ * it; in a section with no bullet, one per paragraph, so that a question
+ * written as prose is never lost. Template placeholders are none.
+ */
 function needsYou(body) {
   const items = [];
-  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+  const text = (section(body, 'Needs you') ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  if (!/^\s*[-*]\s+\S/m.test(text)) {
+    return outsideFences(text).split(/\r?\n\s*\r?\n/).map((block) => block.replace(/\s+/g, ' ').trim())
+      .filter((block) => /^[\p{L}\p{N}*_`[\u201c"]/u.test(block) && !/^(?:none|nothing|n\/a|empty)\b/i.test(block) && !block.startsWith('What only the human can settle or run.'));
+  }
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
     else if (!line) items.push(null);

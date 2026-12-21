@@ -1,5 +1,75 @@
 # Changelog
 
+## 5.8.0
+
+AEP stops holding back the models it runs on, and everything it shows you is
+redrawn. The board is live on your machine and costs no tokens. An upgrade
+touches no words of yours until you accept the diff.
+
+### Added
+
+- **A live board.** `aep board --serve` opens it on your machine and it redraws
+  itself when something changes. No model draws it. `aep board --share <dir>`
+  writes the same board as one file to publish or send, with no path of your
+  machine in it, and says when nothing changed since the last one.
+- **`aep note`**: one line from an agent on what it is doing now. It is held to
+  140 characters, once in ten minutes unless the work moved on, and a hook
+  refuses any other write to the board.
+- **A fresh start.** `/aep:manage` can bring a repository on any release from 4.0 to
+  this one as if it had begun here: its pages written again from the code, finished
+  efforts cleared, and no application code changed.
+- **The upgrade list reads Claude Code's own settings** for what holds an agent
+  back: an auto mode list without `"$defaults"`, settings for a model you no
+  longer use, an effort level that overrides every agent.
+- `aep check` and `aep status` name a model roster that blocks itself: nothing
+  stronger to turn to, a gate that can never open, a floor that cancels a lower
+  level.
+
+### Changed
+
+- **Work that failed really gets more.** The next attempt runs on a stronger
+  model, or on the same one a level higher, up to your cap. Before, it could run
+  the same model at the same level and log it as a step up.
+- **`xhigh` and `max` have a place**: `max` where `xhigh` fell short or being
+  right matters more than the cost. One model may be both `strong` and
+  `frontier`.
+- **One look everywhere.** Progress is a row of cells you can count, a state is a
+  word in its colour, and an emoji only heads a section. The board and the HTML
+  report are drawn in glass, in light and dark, with solid sheets where your
+  system asks for less transparency. Pull requests, issues, the catch-up and the
+  heartbeat follow the same order: what needs you first, detail folded.
+- **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
+  `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
+  upgrade by itself changes no `CLAUDE.md`.
+- The heartbeat's message is shorter and reads only the threads that moved.
+- The writing rules ask for plain, short sentences and no longer for a
+  controlled language, which made text stiff.
+- An unrelated defect met while building is fixed at once where your settings
+  say so. The skills used to forbid it.
+- The README is rewritten, with the long parts folded.
+
+### Fixed
+
+- The guard answers in about 0.12 seconds, from 0.5, and a second read of a
+  large repository's work is cached.
+- The Codex probe asks about the model being routed and reports its real error
+  (#80), and a model's roles come only from `roles:` (#81).
+- A question written under `# Needs you` as a paragraph reaches the board and
+  the reports. Only bullets did.
+- The board lists what landed where Windows gave the folder by its short name.
+- In Claude Code, a guard that crashes or runs out of time stops a merge made
+  through a forge's tool. Before, the merge went through.
+
+### Upgrading
+
+Update the plugin, restart, then run `/aep:manage` in each repository.
+
+- `aep board --data` and `--live` are gone. Use `--serve` to watch, and `--share`
+  to publish: publish over the page you already have, so its link stays.
+- Arm each heartbeat timer again, since its message changed.
+- An `AGENTS.md` or `CLAUDE.md` that is out of date is shown as a diff. Nothing
+  changes until you accept it.
+
 ## 5.7.1
 
 AEP has a finished plugin for each of Claude Code, Codex, Antigravity and Grok
