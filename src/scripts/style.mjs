@@ -30,32 +30,35 @@ export const HEADINGS = {
   resume: '\u{1F501}',
 };
 
-/** Cells in every bar, so bars under one another line up. */
+/** The most cells a bar has: up to this many things get one each, and past it a cell is a tenth. */
 export const BAR = 10;
 /** A cell that is done, one under way, and one ahead. */
 export const CELLS = { done: '\u2588', here: '\u2593', ahead: '\u2591' };
 
+/** Cells set apart, so each can be counted. */
+const row = (marks) => marks.join(' ');
+
 /**
- * An amount as a bar of ten cells, `████░░░░░░`. Started never reads as none,
- * and short of the whole never reads as full.
+ * An amount in cells, one for each thing up to ten: `█ █ █ ░` is 3 of 4. Past
+ * ten each cell is a tenth; started never reads as none, and short of the whole
+ * never reads as full.
  */
 export function amountBar(n, of) {
   const total = Number(of);
   const part = Math.max(0, Math.min(Number(n) || 0, total));
-  let filled = total > 0 ? Math.round((part / total) * BAR) : 0;
+  const size = Number.isInteger(total) && total > 0 && total <= BAR ? total : BAR;
+  let filled = total > 0 ? Math.round((part / total) * size) : 0;
   if (part > 0 && filled === 0) filled = 1;
-  if (part < total && filled === BAR) filled = BAR - 1;
-  return CELLS.done.repeat(filled) + CELLS.ahead.repeat(BAR - filled);
+  if (part < total && filled === size) filled = size - 1;
+  return row(Array.from({ length: size }, (_, i) => CELLS[i < filled ? 'done' : 'ahead']));
 }
 
 /**
- * The way through the five stages as one bar, two cells a stage: those behind
- * it full, the one it is in half-toned, those ahead empty. A landed effort is
- * full.
+ * The way through the five stages, a cell each: those behind it full, the one
+ * it is in half-toned, those ahead empty. A landed effort is full.
  */
 export function stageBar(index, state = 'running') {
-  if (state === 'done') return CELLS.done.repeat(BAR);
-  return STAGES.map((_, i) => CELLS[i < index ? 'done' : i === index ? 'here' : 'ahead'].repeat(BAR / STAGES.length)).join('');
+  return row(STAGES.map((_, i) => CELLS[state === 'done' || i < index ? 'done' : i === index ? 'here' : 'ahead']));
 }
 
 /** A bar in Markdown: a code span keeps its cells the same width and gives it a track. */
@@ -78,7 +81,7 @@ export function paint(text, state, on) {
 
 const capital = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** The stage bar with its words: `██████▓▓░░ Review 1/2`. */
+/** The stage bar with its words: `█ █ █ ▓ ░ Review 1/2`. */
 export function stageStrip({ stage, round = null, build = null, index }, state = 'running') {
   return `${stageBar(index, state)} ${capital(stageLabel({ stage, round, build }))}`;
 }

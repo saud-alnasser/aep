@@ -4542,7 +4542,7 @@ section('effort', async () => {
   const stageOf = (fields) => { const s = contract.effortStage(fields); return `${s.stage}${s.round ? ` ${s.round}` : ''}`; };
   eq([stageOf({}), stageOf({ commits: 2 }), stageOf({ commits: 2, ticked: 1, total: 3 }), stageOf({ ticked: 3, total: 3 }), stageOf({ status: 'implemented', ticked: 3, total: 3 })], ['plan', 'build', 'prove', 'review', 'land'], 'the stage follows the record: plan, build, prove, review, land');
   eq([stageOf({ ticked: 0, total: 11, stage: 'review 1' }), stageOf({ ticked: 3, total: 3, stage: 'build' }), stageOf({ stage: 'soon' })], ['review 1', 'review', 'plan'], 'stage: moves an effort on, never back, and a bad one is ignored');
-  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['██████▓▓░░ Review 1/2', '▓▓░░░░░░░░ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
+  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['█ █ █ ▓ ░ Review 1/2', '▓ ░ ░ ░ ░ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
   const rebuilt = contract.effortStage({ stage: 'review 1/2 (build 2)', build: 2 });
   eq([rebuilt.stage, rebuilt.round, rebuilt.build, contract.stageLabel(rebuilt), contract.stageLabel(contract.effortStage({ stage: 'review 2', build: 1 }))], ['review', 1, 2, 'review 1/2 (build 2)', 'review 2/2'], 'a spec changed mid-effort shows its build: review 1/2 (build 2)');
   eq(board?.efforts?.map((e) => [e.stage, e.stage_index]), [['plan', 0], ['plan', 0]], 'status --json carries each effort\'s stage: just opened is plan');
@@ -4555,7 +4555,7 @@ section('effort', async () => {
   const staged = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0]?.efforts?.find((e) => e.effort === '1-hard-thing');
   eq([staged?.stage, staged?.measure], ['build', 'legality 72% -> 95%'], 'a commit past opening is build, and measure: rides with it');
   const strip = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/██▓▓░{6} Build; ░{10} 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
+  ok(/█ ▓ ░ ░ ░ Build; ░ 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
 
   // A cap the profile alone sets holds an effort above it; a bad value is
   // reported where the human reads; a vision marked done no longer lowers it;
@@ -4875,9 +4875,9 @@ section('style', async () => {
   const { STATES, HEADINGS, TITLE_MAX } = style;
   eq(Object.values(STATES).map((state) => `${state.color} ${state.ansi} ${state.word}`), ['success 32 done', 'info 34 running', 'warning 33 waiting', 'destructive 31 stopped', 'border 90 not started'], 'five states, each a colour and its word');
   eq([style.amountBar(7, 17), style.amountBar(0, 5), style.amountBar(1, 400), style.amountBar(399, 400), style.amountBar(5, 5), style.amountBar(0, 0), style.amountBar(9, 5)],
-    [4, 0, 1, 9, 10, 0, 10].map((n) => '█'.repeat(n) + '░'.repeat(10 - n)), 'an amount is a bar of ten cells: started never reads as none, short of the whole never as full');
+    [[4, 10], [0, 5], [1, 10], [9, 10], [5, 5], [0, 10], [5, 5]].map(([n, of]) => [...'█'.repeat(n) + '░'.repeat(of - n)].join(' ')), 'an amount is a cell for each thing up to ten, then a cell for each tenth: started never reads as none, short of the whole never as full');
   eq([style.stageBar(3), style.stageBar(1, 'stopped'), style.stageBar(4, 'done'), style.stageBar(0, 'todo')],
-    ['██████▓▓░░', '██▓▓░░░░░░', '██████████', '▓▓░░░░░░░░'], 'a stage is a bar as long as an amount\'s, the current one half-toned');
+    ['█ █ █ ▓ ░', '█ ▓ ░ ░ ░', '█ █ █ █ █', '▓ ░ ░ ░ ░'], 'a stage is a cell of five, the current one half-toned');
   eq([style.colours({ isTTY: true }, {}), style.colours({ isTTY: false }, {}), style.colours({ isTTY: true }, { NO_COLOR: '1' }), style.colours({ isTTY: false }, { FORCE_COLOR: '1' }), style.colours({ isTTY: true }, { FORCE_COLOR: '0' }), style.paint('running', 'running', true), style.paint('running', 'running', false)],
     [true, false, false, true, false, '\u001b[34mrunning\u001b[39m', 'running'], 'a terminal is coloured and a pipe is not, unless told');
   eq(style.straysOf('## 👋 Catch-up\n### ⚠️ Risks\n<h2>✋ Needs you</h2><p>fine ©</p>\n- ✅ done\n**✋ Needs you**\n<h1>👋 One 🎯 two</h1>'), ['- ✅ done', '**✋ Needs you**', '<h1>👋 One 🎯 two</h1>'], 'an emoji anywhere but at the start of a heading is found');
@@ -4935,12 +4935,12 @@ section('catchup', async () => {
   ], 'a running, waiting, stopped, failed, asking and landed effort each get their state and words');
   const markdown = catchup.renderMarkdown(first);
   const html = catchup.renderHtml(first);
-  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 2 waiting · 2 stopped · 90 GB free\n\n`██░░░░░░░░` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
-  for (const text of ['### #2 · Run\n\n- `██▓▓░░░░░░` Build · **running**\n- `███░░░░░░░` 1 of 4 checks\n- `█████████░` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
+  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 2 waiting · 2 stopped · 90 GB free\n\n`█ ░ ░ ░ ░ ░` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
+  for (const text of ['### #2 · Run\n\n- `█ ▓ ░ ░ ░` Build · **running**\n- `█ ░ ░ ░` 1 of 4 checks\n- `█ █ █ █ █ █ █ █ █ ░` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
-  ok(/prefers-color-scheme:dark/.test(html) && /max-width:560px/.test(html) && /var\(--success,/.test(html), 'it has light, dark and narrow forms, in the runtime\'s own colours where it gives them');
+  ok(/color-scheme:light dark/.test(html) && /max-width:560px/.test(html) && /var\(--foreground,/.test(html) && /var\(--card,/.test(html) && !/body\{[^}]*background/.test(html), 'it has light, dark and narrow forms, takes the chat\'s own text and card colours where it gives them, and draws no background');
   eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], 'both are in the one style, an emoji only at the head of a section');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
   ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
@@ -5017,7 +5017,7 @@ section('catchup', async () => {
   const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
   const run = (cwd, ...args) => node(script, ['catchup', ...args], { cwd });
   let r = run(opened.out.surface);
-  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('### #1 · CSV export') && /`█████████░` rows [^\n]*not met/.test(r.stdout), 'in an effort\'s worktree it reports on that effort, a measure short of its target said so', r);
+  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('### #1 · CSV export') && /`█ █ █ █ █ █ █ █ █ ░` rows [^\n]*not met/.test(r.stdout), 'in an effort\'s worktree it reports on that effort, a measure short of its target said so', r);
   r = run(repo);
   ok(r.code === 0 && r.stdout.includes('**Vision alpha · First playable**') && /1 ready to start: sound/.test(r.stdout), 'in the main checkout it reports on the one vision', r);
   const inputFile = write(repo, '.aep/scratch/in.json', JSON.stringify({ efforts: { '1-csv-export': { thread: 'failed', by: 'error' } } }));
@@ -5025,7 +5025,9 @@ section('catchup', async () => {
   ok(r.code === 0 && r.stdout.startsWith('### 🫀 Heartbeat') && /^wake: 1-csv-export/m.test(r.stdout) && /^launch: sound$/m.test(r.stdout) && /^timer: keep$/m.test(r.stdout), 'a beat says whom to wake, what to launch and what becomes of the timer, apart from the report', r);
   eq(r.stdout.split('--- for you')[0].includes('timer:'), false, 'and none of it inside the report');
   const again = run(repo, 'alpha', '--beat', '--input', inputFile);
-  eq(again.stdout.replace(/\d\d:\d\d/g, ''), r.stdout.replace(/\d\d:\d\d/g, ''), 'the same beat run again says the same');
+  // The clock and the disk go on between two runs.
+  const timeless = (text) => text.replace(/\d\d:\d\d|\d+ GB free/g, '');
+  eq(timeless(again.stdout), timeless(r.stdout), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
   ok(/^show: the report above, copied line by line/m.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
 
@@ -5881,7 +5883,7 @@ section('reconcile', async () => {
   const body = exampleOf(template);
   const people = body.slice(0, body.indexOf('<details><summary>AEP'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
-  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ✋ Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
+  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## ✋ Needs you[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
   const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
   // A body rendered from each template, its fold written by script, shows the

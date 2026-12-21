@@ -50,8 +50,10 @@ same style, never a form.
 ````markdown
 ## 🐞 What happens
 
-<What is wrong, in plain words, a few lines; for a wanted change,
-`## ✨ What is wanted`. Each name in `code`.>
+**<What is wrong, in one sentence, as the person meets it.>**
+
+<A line or two more, each name in `code`. For a wanted change this section is
+`## ✨ What is wanted`.>
 
 ```text
 <the error or a short log, as it was seen>
@@ -63,7 +65,9 @@ same style, never a form.
 
 ## 📍 Seen in
 
-<Where: the version, the command, the page; `<kbd>` for a key pressed.>
+| Where | Version | How to see it |
+| --- | --- | --- |
+| <the page or command> | <the version> | <the steps; `<kbd>` for a key pressed> |
 
 ## 💡 Idea
 
@@ -71,7 +75,8 @@ same style, never a form.
 
 ## 📝 Notes
 
-<Anything that helps whoever picks this up.>
+- **After:** <what must land first>
+- **Not part of this:** <what it leaves alone>
 
 <details><summary>🧾 <What the full log shows></summary>
 

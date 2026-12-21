@@ -8,7 +8,7 @@
 // person reads down: what needs them, what is moving, what comes next, what
 // landed. Whatever they seldom need is folded. The material is `glass.mjs`'s.
 
-import { LENS, PARTS, TOKENS, sky, tube } from './glass.mjs';
+import { LENS, PARTS, TOKENS, badge, cells, sky, track } from './glass.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -92,7 +92,6 @@ function laneState(effort) {
 }
 
 /** A state as a badge: its colour, and always its word. */
-const badge = (state, text) => `<span class="badge s-${state}">${escape(text)}</span>`;
 
 /** An effort another names, as a chip: its number where it has one, its whole name on hover. */
 function chip(effort) {
@@ -101,9 +100,7 @@ function chip(effort) {
 }
 
 function meter(n, of, label) {
-  const total = Number(of) || 0;
-  const part = Number(n) || 0;
-  return tube([['done', total ? (100 * part) / total : 0]], `${part} of ${total} ${escape(label)}`);
+  return cells([['done', n]], of, `${Number(n) || 0} of ${Number(of) || 0} ${escape(label)}`, 12);
 }
 
 /** A question's point, and the rest of it: its bold opening, or its first sentence where it is long. */
@@ -131,7 +128,7 @@ function renderHeader(data) {
     const count = (state) => vision.rows.filter((row) => row.state === state).length;
     const tally = ['flight', 'ready', 'blocked'].filter(count).map((state) => `<span>${count(state)} ${MAP[state].word.toLowerCase()}</span>`).join('');
     return `<a class="strip" href="#map-${at + 1}"><p><b>${escape(visionTitle(vision))}</b><span><b>${count('merged')}</b> of ${total} landed</span>${tally}</p>
-${tube([['done', (100 * count('merged')) / total], ['running', (100 * count('flight')) / total]], `${escape(visionTitle(vision))}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}</a>`;
+${cells([['done', count('merged')], ['running', count('flight')]], total, `${escape(visionTitle(vision))}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}</a>`;
   }).join('\n');
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
   const tabs = [['waiting', 'Needs you', waiting], ['flight', 'Under way', open], ['next', 'Up next', next], ['merges', 'Landed', Number(win.count)]].filter(([, , n]) => n);
@@ -153,8 +150,11 @@ function renderWaiting(data) {
     n += 1;
     return `<li>${rest ? `<details id="ask-${n}"><summary>${inline(point)}</summary><p>${inline(rest)}</p></details>` : inline(point)}</li>`;
   }).join('')}</ul></article>`).join('');
-  return asks ? `<section class="bare" id="waiting" aria-labelledby="waiting-h"><h2 id="waiting-h">Needs you</h2><div class="asks">${asks}</div></section>` : '';
+  return asks ? section('waiting', 'Needs you', `<div class="asks">${asks}</div>`) : '';
 }
+
+/** One section, the same everywhere: its heading, then what it holds. */
+const section = (id, title, body, kind = '') => `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h">${title}</h2>\n${body}\n</section>`;
 
 /** The last piece of a lane, bending into the main line. */
 const joins = (state) => `<svg class="join ${state}" width="88" height="56" viewBox="0 0 88 56" aria-hidden="true"><path d="M0 12H34C62 12 56 46 88 46"/></svg>`;
@@ -184,13 +184,10 @@ function renderFlight(data) {
     return `<li class="lane s-${state}">
 <div class="who2"><h3>${escape(headed(name))}</h3>${note ? `<p class="note">${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}
 <details id="${key}"><summary>${badge(state, `${capital(label)}, ${word}`)}${total ? `<span class="checks">${meter(effort.checks.ticked, total, 'checks')} ${Number(effort.checks.ticked)} of ${plural(total, 'check')}</span>` : '<span>no checks yet</span>'}${numbers.map((text) => `<span class="measure">${escape(text)}</span>`).join('')}</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
-<div class="track" style="--at:${((100 * (at + 0.5)) / stages.length).toFixed(1)}%">${tube([[state, (100 * (at + 0.5)) / stages.length]], `stage ${at + 1} of ${stages.length}: ${escape(label)}`)}<b class="head" style="view-transition-name:${key}"></b></div>${joins('open')}
+${track(state, at, stages, escape(label), key)}${joins('open')}
 </li>`;
   }).join('\n');
-  const head = `<div class="stages" aria-hidden="true"><span></span><div>${stages.map((stage) => `<span>${escape(capital(stage))}</span>`).join('')}</div></div>`;
-  return `<section class="sheet" id="flight" aria-labelledby="flight-h"><h2 id="flight-h">${lanes ? 'Under way' : 'Nothing is under way'}</h2>
-${lanes ? `${head}<ol class="lanes">${lanes}</ol>` : '<p class="empty">Open an effort and its lane appears here.</p>'}
-</section>`;
+  return section('flight', lanes ? 'Under way' : 'Nothing is under way', `<div class="sheet">${lanes ? `<ol class="lanes">${lanes}</ol>` : '<p class="empty">Open an effort and its lane appears here.</p>'}</div>`);
 }
 
 /** What a vision has not started: what can start now, then what waits, and on what. */
@@ -202,9 +199,7 @@ function renderNext(data) {
   const ordered = [...rows.filter((row) => row.state === 'ready'), ...rows.filter((row) => row.state === 'blocked')];
   const shown = ordered.slice(0, 6).map(line).join('');
   const rest = ordered.slice(6).map(line).join('');
-  return `<section class="bare" id="next" aria-labelledby="next-h"><h2 id="next-h">Up next</h2>
-<ol class="nexts">${shown}</ol>${rest ? `<details id="next-rest"><summary>${plural(ordered.length - 6, 'more effort')} further on</summary><ol class="nexts">${rest}</ol></details>` : ''}
-</section>`;
+  return section('next', 'Up next', `<ol class="nexts">${shown}</ol>${rest ? `<details id="next-rest"><summary>${plural(ordered.length - 6, 'more effort')} further on</summary><ol class="nexts">${rest}</ol></details>` : ''}`);
 }
 
 /** Efforts landed a day, as columns. */
@@ -221,7 +216,7 @@ function renderChart(win) {
 
 function renderMerges(data) {
   const { window: win, commits, base } = data;
-  if (!base) return '<section class="sheet" id="merges" aria-labelledby="merges-h"><h2 id="merges-h">Nothing has landed</h2><p class="empty">No default branch resolves here, so there is nothing to land on.</p></section>';
+  if (!base) return section('merges', 'Nothing has landed', '<div class="sheet"><p class="empty">No default branch resolves here, so there is nothing to land on.</p></div>');
   const stops = commits.slice(0, 6).map((commit) => {
     const said = commit.subject.replace(/^\w+(?:\([^)]*\))?!?:\s*/, '');
     // The numbers a subject ends with, `(#143, #144) (#171)`, stand apart from its words.
@@ -229,10 +224,8 @@ function renderMerges(data) {
     const numbers = [...new Set([...(refs.match(/#\d+/g) ?? []), ...commit.efforts.map((effort) => /^(\d+)-/.exec(effort)?.[1]).filter(Boolean).map((n) => `#${n}`)])];
     return `<li class="stop"><span class="day">${escape(dayLabel(dayOf(commit.at)))}</span><p><span>${inline(capital(subject || said))}</span>${numbers.length ? `<span class="chips">${numbers.slice(0, 3).map((n) => `<span class="chip">${escape(n)}</span>`).join('')}</span>` : ''}</p>${joins('landed')}</li>`;
   }).join('');
-  return `<section class="bare" id="merges" aria-labelledby="merges-h"><h2 id="merges-h">Landed on <code>${escape(base.replace(/^origin\//, ''))}</code></h2>
-<div class="landed">${Number(win.count) ? `<div class="pace sheet"><p><b>${Number(win.count)}</b> landed in ${Number(data.windowDays)} days</p>${renderChart(win)}</div>` : ''}
-${stops ? `<ol class="stops sheet">${stops}</ol>` : '<p class="empty">No effort has landed yet.</p>'}</div>
-</section>`;
+  return section('merges', `Landed on <code>${escape(base.replace(/^origin\//, ''))}</code>`, `<div class="landed">${Number(win.count) ? `<div class="pace sheet"><p><b>${Number(win.count)}</b> landed in ${Number(data.windowDays)} days</p>${renderChart(win)}</div>` : ''}
+${stops ? `<ol class="stops sheet">${stops}</ol>` : '<div class="sheet"><p class="empty">No effort has landed yet.</p></div>'}</div>`);
 }
 
 function renderMilestones(vision) {
@@ -258,17 +251,14 @@ function renderMaps(data) {
       return `<li class="row r-${escape(row.state)} s-${MAP[row.state].state}"><span class="word">${MAP[row.state].word}</span><span><b data-slug="${escape(row.slug ?? '?')}">${escape(nameOf({ effort: row.effort ?? row.slug ?? '?' }))}</b> ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
     }).join('');
     const lowered = vision.effort_cap && data.board.effort_cap && vision.effort_cap !== data.board.effort_cap.level ? `<p class="soft">Its efforts run at ${escape(vision.effort_cap)} reasoning effort at most.</p>` : '';
-    return `<section class="vision sheet" id="map-${at}" aria-labelledby="map-${at}-h"><h2 id="map-${at}-h">${escape(visionTitle(vision))}</h2>${lowered}
+    return section(`map-${at}`, escape(visionTitle(vision)), `<div class="sheet">${lowered}
 ${renderMilestones(vision)}
-<details id="map-${at}-all"><summary>All ${plural(vision.rows.length, 'effort')} on the map</summary><ol class="map">${rows}</ol></details>
-</section>`;
+<details id="map-${at}-all"><summary>All ${plural(vision.rows.length, 'effort')} on the map</summary><ol class="map">${rows}</ol></details></div>`, 'vision');
   }).join('\n');
 }
 
 function renderProject(hook) {
-  return hook.sections.map((item, i) => `<section class="project sheet${item.failed ? ' failed' : ''}" id="project-${i + 1}" aria-labelledby="project-${i + 1}-h"><h2 id="project-${i + 1}-h">${escape(item.title)}</h2>
-<div class="body">${item.html}</div>
-</section>`).join('\n');
+  return hook.sections.map((item, i) => section(`project-${i + 1}`, escape(item.title), `<div class="sheet body">${item.html}</div>`, `project${item.failed ? ' failed' : ''}`)).join('\n');
 }
 
 function renderFooter(data) {
@@ -311,30 +301,23 @@ summary{cursor:pointer;width:fit-content}
 .strip p{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s5);margin-bottom:var(--s3);color:var(--ink-2)}
 .strip p>b{font:600 var(--t4)/1.3 var(--show);color:var(--ink)}
 .strip span b{color:var(--ink);font-weight:600}
-.strip .tube{height:30px}
+.strip .cells{height:var(--s5)}
 main{position:relative}
 main::before{content:"";position:absolute;z-index:-1;top:-200vh;bottom:0;right:0;width:var(--trunk);border-radius:99px;
 background:linear-gradient(90deg,#ffffff00 12%,#ffffffa6 24%,#ffffff1a 40%,#ffffff00 70%,#ffffff40 92%,#ffffff00),linear-gradient(90deg,var(--liquid-2),var(--liquid) 45%,var(--liquid-3));box-shadow:inset 0 0 0 2px light-dark(#ffffff8c,#ffffff33),0 8px 28px -6px var(--shade)}
-.line,.rest{display:grid;gap:var(--s5);padding-right:calc(var(--gap) + var(--trunk))}
-.rest{padding-top:var(--s5)}
+.line,.rest{display:grid;gap:var(--s7);padding-right:calc(var(--gap) + var(--trunk))}
+.rest:not(:empty){padding-top:var(--s7)}
 .sheet{position:relative;padding:var(--in)}
-.bare{padding-top:var(--s5)}
 .asks{display:grid;align-items:start;gap:var(--s5);grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
 .ask{padding-bottom:var(--s3);background:linear-gradient(180deg,color-mix(in oklab,var(--waiting-2),transparent 80%),transparent 7rem),var(--sheet)}
 .ask header{display:grid;justify-items:start;gap:var(--s3);margin-bottom:var(--s4)}
-.badge,.chip{display:inline-block;border-radius:99px;font-size:var(--t1);font-weight:600;line-height:1.3;white-space:nowrap}
-.badge{padding:var(--s1) var(--s3);color:var(--c);background:color-mix(in oklab,var(--c2),transparent 82%);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2),transparent 62%),inset 0 1px 0 var(--edge)}
-.chip{padding:var(--s1) var(--s2);font-weight:500;color:var(--ink-2);background:var(--well);box-shadow:inset 0 0 0 1px var(--rule)}
-.chips{display:inline-flex;gap:var(--s1)}
 .ask li{padding-block:var(--s3);border-top:1px solid var(--rule);line-height:1.45}
 .ask li p{margin-top:var(--s2);color:var(--ink-2);font-size:var(--t2)}
 .ask summary{width:auto;list-style:none;display:grid;grid-template-columns:1fr auto;gap:var(--s4)}
-.stages,.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:var(--s7)}
-.stages{font-size:var(--t1);color:var(--ink-2)}
-.stages div{display:grid;grid-template-columns:repeat(5,1fr);text-align:center}
+.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:var(--s7)}
 .lane{position:relative;padding-block:var(--s5)}
 .lane+.lane{border-top:1px solid var(--rule)}
-.lane:last-child{padding-bottom:0}
+.lane .track{margin-top:var(--s1)}.lane:first-child{padding-top:0}.lane:first-child .join{top:0}.lane:last-child{padding-bottom:0}
 .who2 p{color:var(--ink-2);font-size:var(--t2)}
 .who2 .note{color:var(--ink)}
 .who2 details{margin-top:var(--s2);font-size:var(--t2);color:var(--ink-2)}
@@ -344,15 +327,12 @@ background:linear-gradient(90deg,#ffffff00 12%,#ffffffa6 24%,#ffffff1a 40%,#ffff
 summary::-webkit-details-marker{color:var(--ink-2)}
 .who2 summary::-webkit-details-marker,.ask summary::-webkit-details-marker{display:none}
 .checks,.count{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}
-.checks .tube,.count .tube{width:5.5rem;height:8px}
+.checks .cells,.count .cells{width:7rem;height:var(--s3)}
 .who2 dl{display:grid;gap:var(--s1);margin-top:var(--s2)}
 .who2 dl div{display:grid;grid-template-columns:8.5rem 1fr}
 .who2 dd{color:var(--ink)}
-.track{position:relative;height:28px}
-.track .tube{top:7px;height:14px}
-.track .head{position:absolute;left:var(--at);top:0;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle at 34% 26%,#fff 0 9%,#ffffff00 32%),radial-gradient(circle at 50% 112%,color-mix(in oklab,var(--c2),#fff 60%),#ffffff00 58%),radial-gradient(circle,var(--c2),var(--c));box-shadow:inset 0 0 0 1.5px #ffffff8c,0 3px 10px -1px color-mix(in oklab,var(--c),transparent 45%)}
 .join{position:absolute;z-index:-1;right:calc(-88px);fill:none;overflow:visible;margin-right:calc(88px - var(--in) - var(--gap) - 1px)}
-.lane .join{top:calc(var(--s5) + 2px)}
+.lane .join{top:var(--s5)}
 .join path{stroke-linecap:round}
 .join.open path{stroke:var(--todo-2);stroke-width:2;stroke-dasharray:1 6}
 .join.landed path{stroke:var(--liquid);stroke-width:4}
@@ -361,8 +341,8 @@ summary::-webkit-details-marker{color:var(--ink-2)}
 .next .badge{margin-bottom:var(--s2)}
 .next p{color:var(--ink-2);font-size:var(--t2)}
 .next footer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);width:100%;margin-top:var(--s3);padding:var(--s3) 0 0;border-top:1px solid var(--rule);color:var(--ink-2);font-size:var(--t1)}
-#next>details{margin-top:var(--s4)}#next>details .nexts{margin-top:var(--s3)}.vision>details{margin-top:var(--s3)}
-#next>details>summary,.vision>details>summary{font-weight:600;padding-block:var(--s1)}
+#next>details{margin-top:var(--s4)}#next>details .nexts{margin-top:var(--s3)}.vision .milestones+details{margin-top:var(--s5)}
+#next>details>summary,.vision details>summary{font-weight:600;padding-block:var(--s1)}
 .stop{position:relative;display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:var(--s4);min-height:3.75rem;padding-block:var(--s1)}
 .stop .day{color:var(--ink-2)}
 .stop p{display:flex;align-items:center;gap:var(--s2) var(--s5);height:1.55em}
@@ -400,12 +380,12 @@ footer details p{margin-top:var(--s2);max-width:48rem}
 @media(max-width:52rem){
 :root{--trunk:12px;--gap:var(--s3);--in:var(--s5)}.sheet{border-radius:22px}
 .bar{overflow-x:auto;scrollbar-width:none;padding-left:var(--s2)}.bar>b{display:none}
-.stages{display:none}.lane{grid-template-columns:1fr;gap:var(--s4)}
+.lane{grid-template-columns:1fr;gap:var(--s4)}
 .landed,.row{grid-template-columns:1fr}.row>:last-child{text-align:left}
 .join,.stop p::after{display:none}
 .stop{min-height:0;padding-block:var(--s2);grid-template-columns:3.75rem minmax(0,1fr)}.stop p{height:auto;flex-wrap:wrap}.stop p>span:first-child{white-space:normal}
 .stop::after{width:8px;height:8px;right:calc(-1*var(--in) - var(--gap) - var(--trunk)/2 - 4px);top:1.1rem}
-.chart div{gap:2px}.strip .tube{height:24px}
+.chart div{gap:2px}.strip .cells{gap:2px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 `;
@@ -441,9 +421,7 @@ ${renderHeader(data)}
 <div class="line">
 ${[renderWaiting(data), renderFlight(data), renderNext(data), renderMerges(data)].filter(Boolean).join('\n')}
 </div>
-<div class="rest">
-${[renderMaps(data), renderProject(data.hook)].filter(Boolean).join('\n')}
-</div>
+<div class="rest">${[renderMaps(data), renderProject(data.hook)].filter(Boolean).join('\n')}</div>
 </main>
 ${renderFooter(data)}
 </div>`;
