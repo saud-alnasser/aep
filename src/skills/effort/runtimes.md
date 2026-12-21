@@ -96,8 +96,7 @@ only when the subject changes, never for a step or a state.
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without one, the same report carries a Markdown table or the text bars
-`aep status` prints (`[[skills/write/visuals]]`).
+Without one, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

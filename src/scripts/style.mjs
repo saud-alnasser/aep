@@ -32,14 +32,15 @@ export const HEADINGS = {
 
 /** The most cells a bar has: up to this many things get one each, and past it a cell is a tenth. */
 export const BAR = 10;
-/** A cell that is done, one under way, and one ahead. */
-export const CELLS = { done: '\u2588', here: '\u2593', ahead: '\u2591' };
-
-/** Cells set apart, so each can be counted. */
-const row = (marks) => marks.join(' ');
+/**
+ * A cell that is done, one under way, and one ahead. These three stand level
+ * and apart in the monospace fonts of GitHub, terminals and editors, where the
+ * shaded blocks come from another font than the full one.
+ */
+export const CELLS = { done: '\u25A0', here: '\u25E7', ahead: '\u25A1' };
 
 /**
- * An amount in cells, one for each thing up to ten: `█ █ █ ░` is 3 of 4. Past
+ * An amount in cells, one for each thing up to ten: `■■■□` is 3 of 4. Past
  * ten each cell is a tenth; started never reads as none, and short of the whole
  * never reads as full.
  */
@@ -50,7 +51,7 @@ export function amountBar(n, of) {
   let filled = total > 0 ? Math.round((part / total) * size) : 0;
   if (part > 0 && filled === 0) filled = 1;
   if (part < total && filled === size) filled = size - 1;
-  return row(Array.from({ length: size }, (_, i) => CELLS[i < filled ? 'done' : 'ahead']));
+  return CELLS.done.repeat(filled) + CELLS.ahead.repeat(size - filled);
 }
 
 /**
@@ -58,7 +59,7 @@ export function amountBar(n, of) {
  * it is in half-toned, those ahead empty. A landed effort is full.
  */
 export function stageBar(index, state = 'running') {
-  return row(STAGES.map((_, i) => CELLS[state === 'done' || i < index ? 'done' : i === index ? 'here' : 'ahead']));
+  return STAGES.map((_, i) => CELLS[state === 'done' || i < index ? 'done' : i === index ? 'here' : 'ahead']).join('');
 }
 
 /** A bar in Markdown: a code span keeps its cells the same width and gives it a track. */
@@ -81,7 +82,7 @@ export function paint(text, state, on) {
 
 const capital = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** The stage bar with its words: `█ █ █ ▓ ░ Review 1/2`. */
+/** The stage bar with its words: `■■■◧□ Review 1/2`. */
 export function stageStrip({ stage, round = null, build = null, index }, state = 'running') {
   return `${stageBar(index, state)} ${capital(stageLabel({ stage, round, build }))}`;
 }

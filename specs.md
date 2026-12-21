@@ -512,10 +512,10 @@ written back into a document's vision.
 ### 11.8 Writing for the human
 
 Text the human reads mid-task (reports, questions, pull request and issue
-bodies, commit messages) takes the core of ASD-STE100 without its word list:
-one topic per sentence, active voice with the actor named, the plain word
-first, one word per meaning, exact names in backticks, short and straight to
-the point. Structure is drawn: a fenced sketch, a table, or a rendered page
+bodies, commit messages) is short and plain, and sounds like a person: the
+answer first, whole sentences each about one thing, the actor named, the
+everyday word, one word per meaning, exact names in backticks. It follows no
+controlled language, which makes the current models stiff. Structure is drawn: a fenced sketch, a table, or a rendered page
 for anything larger. A report of status, a plan, a comparison or a catch-up
 leads with one small visual shown in the chat itself where the runtime can
 (T3 Code's `html_render`, per the effort skill's `runtimes` page), with text
@@ -620,8 +620,11 @@ runs its `fallback:` chain, else a reachable peer in its tier whose `when:` or
 of them able to run, the nearest that serves, up or across, a level higher
 across; never below the floor or the role's minimum. The pick says which and
 why and logs it; when nothing is reachable the finding is set aside.
-`--escalate <why>` redoes failed or hedged work a tier up and logs it as a
-routing bug. A tier the roster lacks takes the nearest stronger model and says
+`--escalate <why>` redoes failed or hedged work on a stronger model, or on the
+same one a level higher up to the cap where none is stronger, and logs it as a
+routing bug; at the top it says so and logs none. `aep check` and `aep status`
+name a roster that blocks itself: nothing to escalate to, a gate no ask can
+open, a floor that cancels a lower level. A tier the roster lacks takes the nearest stronger model and says
 so; `aep status` and the session hook list that gap as waiting on the human,
 and with no roster at all, ask for one, and name each role whose preferred
 model is not reachable. The floor lifting a role's tier is said as a note, not
@@ -798,10 +801,21 @@ does by itself and how its timer is armed.
 What AEP shows a person about the work looks the same in a report, on a page,
 on the board, in `aep` output, and in its pull request and issue text. The style
 is defined once, in `style.mjs`: five states, each a colour that always has its
-word beside it (🟢 done, 🔵 running, 🟡 waiting, 🔴 stopped, ⚪ not started); a stage as
-five squares, an amount as ten with its count; local 24-hour times, with the day
-when it is not today; and one emoji for each kind of heading, none elsewhere. The
-write skill's `visuals` page tells writers. A project's own documents and
+word beside it (green done, blue running, amber waiting, red stopped, grey not
+started); progress as a bar of cells that can be counted, one for each of the
+five stages (`■■■◧□`) or for each thing there is (`■■■□` 3 of 4), a tenth each
+past ten; the same order everywhere, what needs the human first; local 24-hour
+times, with the day when it is not today; and one emoji for each kind of
+heading, none elsewhere. The write skill's `visuals` page tells writers.
+
+Every page AEP draws takes its look from `glass.mjs`: sheets of thick glass over
+soft light coloured by the work's own state, clear glass on the navigation bar
+alone, one scale of eight spaces, seven text sizes and one corner. Text stands on
+a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A browser that
+cannot bend light blurs it, and a person who asks for less transparency, more
+contrast or less motion gets solid surfaces and none. Where a tracker removes
+styles, a card is a two-column table and a long part a fold; plain text keeps
+the cells and the words. A project's own documents and
 screens are not touched.
 
 An effort and a vision have one name, made by `aep` from the number and the
@@ -867,7 +881,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
-| `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
+| `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
+| `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -1093,8 +1108,8 @@ tracker it stops and names the manual path.
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
 changing more than its spec and the index build, else plan) and what its
-`stage:` says, as the stage strip (`🟩🟩🟩🟦⬜ Review 1/2`, 11.15) with its checks and
-measures, its state (🔵 open, 🟡 waits on you) and its name; the JSON carries
+`stage:` says, as the stage strip (`■■■◧□ Review 1/2`, 11.15) with its checks and
+measures, its state (open, or waits on you) and its name; the JSON carries
 `name`, `stage`, `stage_round`, `stage_index`, `measure`, `measures`, and `beat`,
 the heartbeat in force with its last one. Progress is
 by stage, not by ticks, because checks often sit at none ticked until late.
@@ -1114,29 +1129,36 @@ waits on them. The session hook reads the same board without sweeping or
 sizing, and its warning points to `status`.
 
 **board.** Writes `index.html` to the main checkout's `.aep/scratch/board/`
-(per clone, never committed), or to `--out <dir>`: each active vision's map and
-milestones, the open efforts with their checks and levels, the efforts
-merged over the last 30 days, and what waits on the human. It reads files and
+(per clone, never committed), or to `--out <dir>`: what waits on the human, the
+open efforts with their checks and levels, what each active vision has next, the
+efforts landed over the last 30 days, and each map and milestone. It reads files and
 git only, and the page loads nothing: its style and its one script are inline.
-Each open effort carries its name, a five-segment stage bar and its measures
-beside its checks, and each vision a bar of its efforts merged of all, in the
-colours of 11.15.
+Each open effort carries its name, its last note, a bar of five cells with each
+stage's name under its cell, its checks and its measures, and each vision a bar
+with a cell for every effort, in the look of 11.15.
 A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
-the board is still written. The vision thread runs it after every merge.
-The board runs live with two more flags. `--data <dir>` writes the same board's
-data, hook sections included, as JSON documents for an artifact's db (one per
-part, each under 200 KiB, a part past it cut into pieces) and a `manifest.json`
-naming them and the build each carries; every string but a hook's markup
-passes `stripLocal`. `--live <dir>` writes a static page that subscribes to
-the `board` collection, waits while the manifest or any document it names is
-missing or from another build, gives the data's base commit and age, and
-draws the view with `board-render.mjs`, the render code `--out` runs, embedded
-verbatim. It never writes, sanitizes the hook's markup, and keeps only https
-links. The vision thread publishes it once as an artifact declared `db`,
-writes the documents on every merge and heartbeat, the manifest last, and
-republishes only when the page changes.
+the board is still written.
+
+`--serve` keeps it live with no model and no tokens: one background server a
+project, on 127.0.0.1 alone and on a port of the project's own, which answers
+only GET and only its own host name. While a page is open it looks at the size
+and time of the files the board is drawn from every two seconds, rebuilds when
+one changed, and tells the page, which puts the new board in place with what was
+unfolded kept. It ends with `--end`, or after eight hours with no page open. Run
+again, it finds the one that runs. What an effort's git history says is read
+once and kept until a branch or the base moves.
+
+What a model adds is one line an effort, by `aep note`, which the command
+rations; the guard refuses any other write under `.aep/scratch/board/`, and no
+timer or heartbeat touches the board.
+
+`--share <dir>` writes the board as it is now for others: one page that loads
+nothing, is not live, and has had every string but a hook's markup through
+`stripLocal`. It says when nothing changed since the last one, and then nothing
+is published. The agent publishes it as an artifact only when the human asks,
+over the last one where there is one.
 
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and `measures:`, a vision's
 `cap:` and `product:`, and a `title:` or `heartbeat:` in any of them,  ownership, index freshness, reference

@@ -15,7 +15,8 @@
 /**
  * What every page is measured by: the colours, in light and in dark, where a
  * state's colour reads on a sheet at 4.5 to 1 or more; eight spaces (`--s1` to
- * `--s8`), five sizes of text (`--t1` to `--t5`) and one corner. A page takes
+ * `--s8`), seven sizes of text (`--t1` to `--t5` to read, `--t6` for a number
+ * alone, `--t7` for a page's title) and one corner. A page takes
  * its spaces and sizes from here and has none of its own, so a reader who has
  * learned one page knows the next.
  */
@@ -26,7 +27,7 @@ export const TOKENS = `
 --shade:light-dark(#2b41591f,#00000059);--well:light-dark(#17304a14,#0000004d);--shine:light-dark(#ffffff94,#ffffff38);--solid:light-dark(#f8fafc,#1b2532);
 --done:light-dark(#0c7040,#5fd99a);--running:light-dark(#0b5fc0,#79b8ff);--waiting:light-dark(#985000,#ffb866);--stopped:light-dark(#b8262c,#ff958d);--todo:light-dark(#525e6b,#8d9aa8);
 --done-2:light-dark(#34b97a,#2fa86c);--running-2:light-dark(#56a6ff,#3b83df);--waiting-2:light-dark(#ffa845,#dc8322);--stopped-2:light-dark(#ff7d76,#d9483f);--todo-2:light-dark(#a9b5c1,#5a6876);
---s1:.25rem;--s2:.5rem;--s3:.75rem;--s4:1rem;--s5:1.5rem;--s6:2rem;--s7:3rem;--s8:4rem;--t1:.875rem;--t2:.9375rem;--t3:1rem;--t4:1.125rem;--t5:1.625rem;--round:24px;
+--s1:.25rem;--s2:.5rem;--s3:.75rem;--s4:1rem;--s5:1.5rem;--s6:2rem;--s7:3rem;--s8:4rem;--t1:.875rem;--t2:.9375rem;--t3:1rem;--t4:1.125rem;--t5:1.625rem;--t6:4rem;--t7:clamp(2.6rem,1.7rem + 4vw,4.75rem);--code:.86em;--round:24px;
 --type:"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--show:"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
 --mono:ui-monospace,"Cascadia Code",SFMono-Regular,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}

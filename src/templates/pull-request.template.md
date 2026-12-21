@@ -45,7 +45,7 @@ in its place in the reading order.
 
 ## ✅ Checks
 
-`█ █ █ ░` 3 of 4
+`■■■□` 3 of 4
 
 - [x] <each check, as the spec words it>
 

@@ -19,11 +19,11 @@ keep their style.
 | not started | border, grey | not started, unknown |
 
 - **A bar is cells you can count**, one for each thing, in a code span in
-  Markdown and first on its line: `█` done, `▓` under way, `░` ahead. Never a
+  Markdown and first on its line: `■` done, `◧` under way, `□` ahead. Never a
   smooth one.
 - **A stage** is five cells, for plan, build, prove, review and land, then its
-  name and state: `█ █ █ ▓ ░` Review 1/2 · **running**.
-- **An amount** is a cell for each, then the count: `█ █ █ ░` 3 of 4. Past ten,
+  name and state: `■■■◧□` Review 1/2 · **running**.
+- **An amount** is a cell for each, then the count: `■■■□` 3 of 4. Past ten,
   a cell is a tenth. Only what was counted or measured gets a bar, never an
   estimate.
 - **A measure** names its target and the run it came from: `95%, at least 90%,
@@ -53,7 +53,7 @@ keep their style.
 
 `aep status`, `aep catchup` and `aep board` draw all of this: show what they
 print rather than drawing it again. A page takes its colours, its eight spaces,
-its five text sizes and its one corner from `.aep/scripts/glass.mjs`, and adds
+its seven text sizes and its one corner from `.aep/scripts/glass.mjs`, and adds
 none of its own.
 
 ## In the chat

@@ -264,15 +264,17 @@ your tool can do that (T3 Code's "Resume after usage limits", an open Claude
 Code session); the heartbeat is behind them for the rest.
 
 Reports, the board, thread names, pull requests and issues share one style, so
-you learn one set of signs:
+you learn it once. Progress is a bar of cells you can count, and a state is a
+word in its colour:
 
-| Sign | Means |
+| You see | It means |
 | --- | --- |
-| 🟢 🟩 | done |
-| 🔵 🟦 | running |
-| 🟡 🟨 | waiting, or needs you |
-| 🔴 🟥 | stopped |
-| ⚪ ⬜ | not started |
+| `■■◧□□` Prove | five stages, two done, the third under way |
+| `■■■□` 3 of 4 | one cell for each check, or for each effort of a vision |
+| **green** | done, landed |
+| **blue** | running |
+| **amber** | waiting, or needs you; always first |
+| **red** | stopped, with how to start it again |
 
 A thread is named for its number and what it is about, `#42 · Invoice dates`,
 and keeps that name to the end. The words come from `title:` in the spec.
@@ -306,8 +308,9 @@ Pull requests, issues, commits and the changelog are written for people: plain
 words, one topic per sentence, structure drawn as a sketch or a table, and every
 choice explained with a recommendation. A body follows a known, open-ended
 order, each section headed by its emoji (🎯 Outcome, 🔧 What changed, ✅
-Checks, 🧪 Evidence, ✋ Needs you, ⚠️ Risks / follow-ups, 🔗 Links), with `code`, tables,
-fenced code blocks and `<details>` where they help. What agents and scripts
+Checks, 🧪 Evidence, ⚠️ Risks / follow-ups, 🔗 Links), and what needs you right
+after the outcome. A before and after stand side by side as cards, and anything
+long is folded behind a click. What agents and scripts
 need goes last, in one closed fold at the bottom of a pull request or issue
 body.
 
@@ -337,6 +340,8 @@ the spec's level, reviewers at high, scouts and the vision thread at medium.
 Nothing runs above a cap, high unless `cap:` in the `default:` block of
 `~/.aep/settings.md` says otherwise, and nothing below its level floor. The cap
 never stops work: an effort that needs more carries on at the cap and asks.
+Work that failed gets more the next time: a stronger model, or the same one a
+level higher where nothing stronger is in your roster.
 
 The repository names only a tier (`fast` < `balanced` < `strong` < `frontier`) and a role
 (builder, reviewer, scout, or a specialist such as `ui`), never a model, so
@@ -446,12 +451,21 @@ so a change to one is shown as a diff first, and written only if you accept it:
 
 ### Seeing progress and the real app
 
-`node .aep/scripts/aep.mjs board` writes one self-contained page: each
-vision's map and milestones, the open efforts with their checks, recent
-merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
-For a live board, `board --live <dir>` writes a page to publish once as a
-Claude artifact with a database, and `board --data <dir>` writes the
-documents to send it after every merge.
+The board is one page: what needs you, the open efforts on their way to `main`,
+what comes next, and what landed.
+
+| Command | You get |
+| --- | --- |
+| `node .aep/scripts/aep.mjs board --serve` | the board live on your machine, redrawn by itself when something changes |
+| `aep board --share <dir>` | the board as it is now, one file to publish or send, with no path or name of your machine in it |
+| `aep board --end` | the live board stopped |
+
+The live board reads your repository and git. **No model draws it and it costs no
+tokens.** An agent may add one short line to its effort when its step changes
+(`aep note`), and AEP holds it to 140 characters, one in ten minutes; a hook
+refuses any other write to the board. Add your own sections with
+`.aep/board.mjs`.
+
 Efforts verify through the running app by your project's drive page,
 `.aep/skills/effort/drive.md`, and a new vision proposes an early effort that
 builds the tools to see a change in seconds. An optional `.aep/product.md`

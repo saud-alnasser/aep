@@ -4,15 +4,14 @@ use-when: "a change is wanted that fits one pull request: a feature, a fix, a re
 
 # /aep:effort: one change, owned end to end
 
-You own this effort from request to finished branch: design, code, tests,
-evidence. The steps are the usual order; the checks decide when it is done.
+You own this effort from request to finished branch. The steps are the usual
+order; the checks decide when it is done.
 
 ## 1. Understand
 
-First settle where the effort starts, per `[[skills/effort/start]]`: from a
-vision's launch, from an issue (`/aep:effort #<n>`), or from a description,
-which may match an open issue, or turn out to be a vision rather than one
-effort.
+First settle where the effort starts, per `[[skills/effort/start]]`: a
+vision's launch, an issue (`/aep:effort #<n>`), or a description, which may
+match an open issue or turn out to be a vision.
 
 Read `index.md`, `product.md` if there is one, the rules, contexts and
 references that apply, and the code to change. If the effort comes from a vision, read its vision file: the launch
@@ -78,8 +77,9 @@ Load a page when it applies:
 | a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
-Commit as you go, in the repository's commit convention; write down what you
-had to learn about a tool with `[[skills/learn]]`.
+Commit as you go, in the repository's convention; write down what you had to
+learn about a tool with `[[skills/learn]]`. When the step changes, say it on the
+human's board in one line: `aep note <effort> "<what you do now>"`.
 
 ## 4. Verify
 

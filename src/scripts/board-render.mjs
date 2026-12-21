@@ -273,11 +273,11 @@ ${notice ? `<details id="cap"><summary>Reasoning effort is capped${cap.level ? `
 const CSS = `${TOKENS}${PARTS}
 :root{--liquid:light-dark(#7a4bc4,#8b62d6);--liquid-2:light-dark(#b490ef,#b99af0);--liquid-3:light-dark(#54309a,#5f3fa6);--trunk:24px;--pad:clamp(var(--s4),4vw,var(--s7));--in:var(--s5);--gap:var(--s8)}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--s8);scroll-behavior:smooth}
-body{margin:0;background:var(--base);color:var(--ink);font:400 16px/1.55 var(--type);font-variant-numeric:tabular-nums;overflow-x:clip}
+body{margin:0;background:var(--base);color:var(--ink);font:400 var(--t3)/1.55 var(--type);font-variant-numeric:tabular-nums;overflow-x:clip}
 h1,h2,h3,h4,p,ol,ul,dl,dd,figure{margin:0;padding:0}
 ol,ul{list-style:none}
 a{color:inherit}
-code{font-family:var(--mono);font-size:.86em;overflow-wrap:anywhere}
+code{font-family:var(--mono);font-size:var(--code);overflow-wrap:anywhere}
 i{font-style:normal}
 :focus-visible{outline:3px solid var(--running);outline-offset:3px;border-radius:12px}
 #board{position:relative;max-width:78rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
@@ -290,7 +290,7 @@ box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-d
 .bar a.hot,.bar a.hot span{color:var(--waiting)}
 .bar a:hover{background:light-dark(#ffffffa6,#ffffff24);box-shadow:inset 0 1px 0 var(--rim)}
 #stamp{margin-left:var(--s3);padding-right:var(--s8);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
-h1{font:600 clamp(2.6rem,1.7rem + 4vw,4.75rem)/1.02 var(--show);letter-spacing:-.035em;text-wrap:balance}
+h1{font:600 var(--t7)/1.02 var(--show);letter-spacing:-.035em;text-wrap:balance}
 h2{font:600 var(--t5)/1.2 var(--show);letter-spacing:-.018em;margin-bottom:var(--s5);text-wrap:balance}
 h2 code{font:inherit}
 h3{font-size:var(--t4);font-weight:600;line-height:1.35;text-wrap:pretty}
@@ -322,7 +322,7 @@ background:linear-gradient(90deg,#ffffff00 12%,#ffffffa6 24%,#ffffff1a 40%,#ffff
 .who2 .note{color:var(--ink)}
 .who2 details{margin-top:var(--s2);font-size:var(--t2);color:var(--ink-2)}
 .who2 summary{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);list-style:none}
-.who2 summary::after,.ask summary::after{content:"+";font:400 1.3rem/1 var(--show);color:var(--ink-2)}
+.who2 summary::after,.ask summary::after{content:"+";font:400 var(--t5)/.8 var(--show);color:var(--ink-2)}
 .who2 [open] summary::after,.ask [open] summary::after{content:"\\2212"}
 summary::-webkit-details-marker{color:var(--ink-2)}
 .who2 summary::-webkit-details-marker,.ask summary::-webkit-details-marker{display:none}
@@ -354,7 +354,7 @@ summary::-webkit-details-marker{color:var(--ink-2)}
 .landed>:only-child{grid-column:1/-1}
 .pace{display:grid;align-content:space-between;gap:var(--s5)}
 .pace p{color:var(--ink-2)}
-.pace p b{display:block;color:var(--ink);font:600 4rem/1 var(--show);letter-spacing:-.03em}
+.pace p b{display:block;color:var(--ink);font:600 var(--t6)/1 var(--show);letter-spacing:-.03em}
 .chart div{display:flex;gap:4px;height:5rem;border-bottom:1px solid var(--rule)}
 .chart i{flex:1;display:flex;align-items:end}
 .chart i b{width:100%;max-width:18px;margin-inline:auto;border-radius:6px 6px 2px 2px;background:linear-gradient(90deg,var(--liquid-2),var(--liquid) 55%,var(--liquid-3));box-shadow:inset 0 1.5px 0 #ffffff80}

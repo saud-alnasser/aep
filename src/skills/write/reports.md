@@ -27,7 +27,7 @@ decoration; add no others.
 
 **Any table can now be saved as CSV.** #61, all 7 checks passed.
 
-`█ █ █ █ ░ ░` 4 of 6 landed in Vision alpha
+`■■■■□□` 4 of 6 landed in Vision alpha
 
 - **Unblocks:** #14 · Search, now launched
 ```
