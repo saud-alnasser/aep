@@ -11,7 +11,13 @@
 // (Chromium); elsewhere the bar is blurred, and it is solid for a person who
 // asks for less transparency or more contrast.
 
-/** The page's colours, in light and in dark. A state's colour reads on a sheet at 4.5 to 1 or more. */
+/**
+ * What every page is measured by: the colours, in light and in dark, where a
+ * state's colour reads on a sheet at 4.5 to 1 or more; eight spaces (`--s1` to
+ * `--s8`), five sizes of text (`--t1` to `--t5`) and one corner. A page takes
+ * its spaces and sizes from here and has none of its own, so a reader who has
+ * learned one page knows the next.
+ */
 export const TOKENS = `
 :root{color-scheme:light dark;
 --ink:light-dark(#17202b,#eef3f8);--ink-2:light-dark(#4c5968,#aab8c7);--rule:light-dark(#17202b1a,#ffffff1f);
@@ -19,6 +25,7 @@ export const TOKENS = `
 --shade:light-dark(#2b41591f,#00000059);--well:light-dark(#17304a14,#0000004d);--shine:light-dark(#ffffff94,#ffffff38);--solid:light-dark(#f8fafc,#1b2532);
 --done:light-dark(#0c7040,#5fd99a);--running:light-dark(#0b5fc0,#79b8ff);--waiting:light-dark(#985000,#ffb866);--stopped:light-dark(#b8262c,#ff958d);--todo:light-dark(#525e6b,#8d9aa8);
 --done-2:light-dark(#34b97a,#2fa86c);--running-2:light-dark(#56a6ff,#3b83df);--waiting-2:light-dark(#ffa845,#dc8322);--stopped-2:light-dark(#ff7d76,#d9483f);--todo-2:light-dark(#a9b5c1,#5a6876);
+--s1:.25rem;--s2:.5rem;--s3:.75rem;--s4:1rem;--s5:1.5rem;--s6:2rem;--s7:3rem;--s8:4rem;--t1:.875rem;--t2:.9375rem;--t3:1rem;--t4:1.125rem;--t5:1.625rem;--round:24px;
 --type:"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--show:"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
 --mono:ui-monospace,"Cascadia Code",SFMono-Regular,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -28,7 +35,7 @@ export const TOKENS = `
 /** The parts: the sky, a sheet, a tube. */
 export const PARTS = `
 *,*::before,*::after{box-sizing:border-box;min-width:0}
-.sheet{background:var(--sheet);border-radius:28px;box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--edge),0 1px 2px var(--shade),0 18px 48px -18px var(--shade)}
+.sheet{background:var(--sheet);border-radius:var(--round);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--edge),0 1px 2px var(--shade),0 18px 48px -18px var(--shade)}
 .tube{position:relative;display:flex;overflow:hidden;height:10px;border-radius:99px;background:var(--well);box-shadow:inset 0 1px 3px var(--shade),inset 0 0 0 1px var(--rule),0 1px 0 var(--edge)}
 .tube>i{height:100%;background:linear-gradient(180deg,color-mix(in oklab,var(--c2),#fff 38%),var(--c2) 46%,color-mix(in oklab,var(--c2),var(--c) 45%))}
 .tube>i:last-of-type{border-radius:0 99px 99px 0}
