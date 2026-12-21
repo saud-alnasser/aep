@@ -1,6 +1,6 @@
 // Runs the repository's gate before a session ends its turn on a finished
 // effort, so "done" means the repository's own check passed, not that the
-// agent said so.
+// agent said so, and that somebody went through what the work left behind.
 //
 //   node stop.mjs      Stop: reads the event on stdin; where the gate failed,
 //                      prints { decision: 'block', reason }, and the session
@@ -11,7 +11,9 @@
 // directory, every check ticked, and a `gate:` the base carries. A pass on the
 // same tree is remembered, so a turn that changed nothing costs no second run.
 // After three failures in a row it lets the turn end and tells the human
-// instead: an agent that cannot fix the gate in three tries needs a person. A
+// instead: an agent that cannot fix the gate in three tries needs a person.
+// `aep footprint --when-ticked` then lists the temporary files and programs the
+// effort left, and the session is sent back to remove each or say who needs it. A
 // hook that cannot help stays out of the way: every failure of its own is
 // silence, and `aep close` still refuses.
 
@@ -42,11 +44,19 @@ function main() {
   const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
   if (!fs.existsSync(script)) return;
 
-  const run = spawnSync(process.execPath, [script, 'gate', '--when-ticked', '--limit', String(LIMIT)], {
-    cwd: top, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024,
-  });
-  const gate = readJson(() => run.stdout);
-  if (gate?.state !== 'failed' || typeof gate.stop !== 'string') return;
+  const aep = (...args) => {
+    const run = spawnSync(process.execPath, [script, ...args], { cwd: top, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    return readJson(() => run.stdout);
+  };
+  const gate = aep('gate', '--when-ticked', '--limit', String(LIMIT));
+  if (gate?.state !== 'failed' || typeof gate.stop !== 'string') {
+    // Sent back once a turn: what it leaves after that, `aep close` refuses on.
+    const left = input.stop_hook_active ? null : aep('footprint', '--when-ticked');
+    if (left?.state === 'left') {
+      say({ decision: 'block', reason: `Every check of this effort is ticked. ${left.reason}.\n\nNothing is removed for you, since another agent may still need it: you decide on each. aep close refuses until every one has an answer.` });
+    }
+    return;
+  }
   if (gate.timed_out) {
     say({ systemMessage: `AEP: ${gate.stop}` });
     return;
@@ -74,5 +84,5 @@ function say(answer) {
 try {
   main();
 } catch {
-  // Silence: close and land run the gate too.
+  // Silence: close and land run the gate too, and close asks for the list too.
 }

@@ -1,10 +1,11 @@
 ---
 status: accepted
-title: Opus 5.6 unlimited, and clearer reports
+title: "AEP 5.8: live board, no model limits"
 effort: high
 merge: human
 bypass: never
 allow: []
+build: 2
 reviewed: ce8c29ccad05173dee136705c44c7fb5d1a0137c
 rounds: 2
 ---
@@ -21,6 +22,8 @@ heads a section.
 
 The board is live on the person's machine without using a model, and can be
 published as one page when they want to share it.
+
+An agent leaves nothing of its own on the machine when it is done.
 
 A repository on any older release can be brought to 5.8 as if it had started
 there: `AGENTS.md` alone, no `CLAUDE.md`, and nothing in a person's own
@@ -53,6 +56,20 @@ entrypoint changed before they accepted the diff.
 - "progress pars i don't like them segmented bars give indication at what stage".
 - "refine the readme please", and "optimize instructions in the heartbeat
   automation template".
+- "does v5.8 tells agents to remove their footprint after they are done in the
+  disk so there are no left overs ?" Until then only worktrees and build output
+  were covered, by `aep close`. "make sure footprint is by hooks or thing strict
+  and reliable tracked"; "it uses this list filtered by the agent in what to
+  delete it's just a way to force the agent to go through that process and not
+  forget things"
+- "ensure this a way to ensure threads are updated with a representing name by aep
+  5.8"
+- "the creation of toolkit debug and automatic testing and unit testing and agent
+  testing needs to emphasizes support for parallel automation and use with
+  interface or not interface cli or mcp and so on based on prefs of the project"
+- "testing when it tocuhes outside service watch for usage cost and qutoa set by
+  the user if not described in the ruleing it asks the user to help it have a manual
+  on how to use these"
 - After the merge the human wants the local plugins updated and every AEP
   repository beside this one upgraded. Those are their own efforts.
 
@@ -78,6 +95,10 @@ entrypoint changed before they accepted the diff.
 - [ ] `aep board --share` writes one page with no local path and no request in it, and says when nothing changed.
 - [ ] An agent's write to the board is refused, save `aep note`, which holds its length and rate.
 - [ ] The board and the HTML report share one set of colours, spaces and sizes, are readable in light, dark and narrow, and turn solid for reduced transparency.
+- [ ] A hook records the temporary files a command makes, `aep footprint` lists them with the programs still running from the worktree, and the Stop hook and `aep close` hold the effort until the agent has answered for each line. Nothing is removed without an answer. The suite clears what a killed run of its own left.
+- [ ] The kit page tells unit tests, automated runs and an agent's own drive apart, has every tool run as several instances at once, and takes the interface the project prefers.
+- [ ] No test calls an outside service without a manual that holds the human's limit, and where there is none the agent asks for it and writes it.
+- [ ] A session that starts in an effort's worktree gets the effort's name, and each later step says the name.
 - [ ] The upgrade page has a fresh start from 4.x or 5.x, and its steps are safe to run twice.
 - [ ] Claude Code's best-practices page was read whole again, and the rule file carries its new hash.
 - [ ] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes.
@@ -89,6 +110,11 @@ entrypoint changed before they accepted the diff.
 
 # Decisions
 
+- **Build 2**: the human asked, after review began, that agents clear their
+  footprint, held by hooks and tracked. It changes the outcome, so its review has
+  its own budget.
+- **The footprint is a list, never a cleaner.** A machine makes it and the agent
+  answers each line, since another agent may still need a file.
 - **Text sits on nearly solid sheets**; only the bar that floats over the page is
   true glass. Glass behind text falls under 4.5:1 contrast.
 - **Cells in Markdown are `■◧□`**, since `█▓░` drew uneven in GitHub's font on

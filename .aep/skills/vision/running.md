@@ -72,7 +72,8 @@ may be woken. What a vision adds, on each beat and on every wake between them,
 before the report:
 
 1. Note each thread's state, from `aep status`, the pull requests and the
-   runtime's thread list.
+   runtime's thread list. Rename one whose name is not what `aep status` gives
+   (`[[skills/effort/runtimes]]`).
 2. Relay what landed: read new reports, and bring the efforts a merge touches
    up to date.
 3. Launch what became ready; the report names it.

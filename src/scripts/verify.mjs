@@ -125,6 +125,15 @@ function cleanup() {
   }
 }
 process.on('exit', cleanup);
+// A run that was killed could not clean up: its folder goes once it is a day old.
+for (const name of fs.readdirSync(path.dirname(TMP)).filter((one) => /^aep-verify-[A-Za-z0-9]{6}$/.test(one))) {
+  const left = path.join(path.dirname(TMP), name);
+  try {
+    if (Date.now() - fs.statSync(left).mtimeMs > 24 * 60 * 60 * 1000) fs.rmSync(left, { recursive: true, force: true });
+  } catch {
+    // Another run took it, or something holds it.
+  }
+}
 
 // Git, isolated: a global config of our own, no system config, so signing,
 // hooks, `core.longpaths` and the default branch are what the suite says.
@@ -189,7 +198,10 @@ const ENV = {
   AEP_SCAN_ROOT: path.join(TMP, 'no-scan-root'),
   // Routing reaches what the test says, never this machine's sign-ins.
   AEP_REACH: 'claude',
+  // What runs on this machine is not the suite's to judge: a test says its own.
+  AEP_PROGRAMS: path.join(TMP, 'programs.json'),
 };
+fs.writeFileSync(ENV.AEP_PROGRAMS, '[]\n', 'utf8');
 delete ENV.CLAUDE_PROJECT_DIR;
 delete ENV.CLAUDE_PLUGIN_ROOT;
 delete ENV.AEP_WINDOWS_STATE;
@@ -480,6 +492,12 @@ section('payload', () => {
   for (const script of ['install.mjs', 'guard.mjs', 'release.mjs', 'verify.mjs', 'adapters.mjs', 'manifest.mjs']) {
     ok(payload.BUILD_ONLY_SCRIPTS.includes(script), `${script} does not ship into a repository`);
   }
+  // A program started from one with no console opens a window of its own on Windows, unless told not to.
+  const shows = [...scripts.filter((f) => f !== 'verify.mjs').map((f) => path.join(SCRIPTS, f)), ...listFiles(path.join(SRC, 'hooks'), (f) => f.endsWith('.mjs')).map((f) => path.join(SRC, 'hooks', f))].flatMap((file) => {
+    const text = read(file);
+    return [...text.matchAll(/(?<![.\w`])(?:spawn|spawnSync|execFile|execFileSync|execSync)\((?!\))/g)].filter((m) => !text.slice(m.index, m.index + 900).split(/\n\}/)[0].includes('windowsHide: true')).map((m) => `${path.basename(file)}:${text.slice(0, m.index).split('\n').length}`);
+  });
+  eq(shows, [], 'every program a script or a hook starts is started with no window');
   eq(contract.SKILLS.slice().sort(), Object.keys(SPEC_SKILLS).sort(), 'contract.mjs lists the skills of section 16');
   eq(contract.AGENTS.slice().sort(), SPEC_AGENTS.slice().sort(), 'contract.mjs lists the agents of section 16');
   eq(contract.TEMPLATES.slice().sort(), SPEC_TEMPLATES.slice().sort(), 'contract.mjs lists the templates of section 16');
@@ -3380,6 +3398,9 @@ section('guard', async () => {
   for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
   eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
 
+  for (const command of ['echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
+  for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
+
   // Only git, the runtime or the session's own folder says what is the project's.
   {
     const saved = process.env.CLAUDE_PROJECT_DIR;
@@ -4788,7 +4809,7 @@ section('effort', async () => {
   ok(/the project can lower it in\s+`\.aep\/settings\.md`/.test(levels) && /`~\/\.aep\/settings\.md`, which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the human\'s own settings raise it');
   ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
-  ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
+  ok(/runs at the cap, asks to raise it, and never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
   const sharpen = read(path.join(SRC, 'skills', 'effort', 'sharpen.md'));
   ok(/top professional/.test(sharpen) && /least processed source/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
   const reframe = read(path.join(SRC, 'skills', 'reframe.md'));
@@ -4869,6 +4890,12 @@ section('woven', () => {
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
+  ok(['| unit |', '| automated |', '| agent |'].every((kind) => iteration.includes(kind)) && /`--instance <n>`, gives a run its own port, data directory,\s+account and log/.test(iteration) && /headless/.test(iteration) && /two instances together/.test(iteration) && /an exit code that means pass or fail \| the default/.test(iteration) && /\| MCP server \| a live program holds the state/.test(iteration) && /a line in `\.aep\/settings\.md`/.test(iteration), 'and tells the kinds of test apart, runs many at once, and takes the interface the project prefers');
+  ok(/gives a run its own port, data and account/.test(drive) && /the interface this project\s+prefers/.test(drive) && src('skills/effort/verify.md').includes('[[skills/vision/iteration]]'), 'the drive page says how several run at once and through what, and verifying leads to the kit');
+  const services = src('skills/effort/services.md');
+  const manual = src('templates/service.template.md');
+  ok(/No page, or a page with no limit\? Do not call the service\./.test(services) && /ask the human once/.test(services) && /never its\s+value/.test(services) && /shared by every worktree, and refuses past the limit/.test(services) && /Never raise the limit yourself/.test(services) && /`# Needs you`/.test(services), 'no test calls an outside service without a manual that holds the human\'s limit');
+  ok(['The human\'s limit', 'The service\'s quota', 'What a call costs', 'Never from a test', '## Test without it'].every((part) => manual.includes(part)) && [src('skills/effort/verify.md'), iteration].every((text) => text.includes('[[skills/effort/services]]')), 'the manual asks for each of them, and verifying and the kit lead to the page');
   const visionSkill = src('skills/vision.md');
   ok(visionSkill.includes('[[skills/vision/iteration]]') && /\[\[skills\/vision\/running\]\]/.test(visionSkill) && /## The board/.test(read(path.join(SRC, 'skills', 'vision', 'running.md'))) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, leads to the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
@@ -5104,7 +5131,11 @@ section('catchup', async () => {
   ok(/last at [^\n]*: overdue, arm its timer again/.test(aep(repo, 'status').out), 'status says a beat is overdue', aep(repo, 'status').out);
   const session = () => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   let told = session();
-  ok(/vision alpha[^\n]*its thread is named "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread is named "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
+  ok(/vision alpha[^\n]*its thread's name: "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread's name: "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
+  const titled = (cwd, now) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, input: JSON.stringify({ cwd, ...(now ? { session_title: now } : {}) }) }).stdout)?.hookSpecificOutput ?? {};
+  const inWork = titled(opened.out.surface);
+  ok(inWork.sessionTitle === '#1 · CSV export' && /this thread's name: "#1 · CSV export"; where it has another, rename it now/.test(inWork.additionalContext), 'a session that starts in an effort\'s worktree is given its name, and told to rename a thread that has another', inWork);
+  eq([titled(opened.out.surface, '#1 · An older subject').sessionTitle, titled(opened.out.surface, 'my own words').sessionTitle, titled(opened.out.surface, '#1 · CSV export').sessionTitle, titled(repo).sessionTitle], ['#1 · CSV export', undefined, undefined, undefined], 'a name AEP gave follows the subject; one the person gave, the right one, and the main checkout\'s session are left');
   fs.writeFileSync(recordFile, JSON.stringify({ ...record, beat: { ...record.beat, at: record.beat.at - 3 * 60 * MIN, timer: 'pause' } }), 'utf8');
   told = session();
   ok(!/overdue/.test(told) && /its heartbeat is paused: once work runs again, run a beat/.test(told), 'a heartbeat that paused is not overdue, and a session is told what starts it again', told);
@@ -5207,6 +5238,172 @@ section('hooks', () => {
   write(plugin, 'aep/protocol.md', `---\nversion: ${version}\n---\n`);
   const same = node(path.join(HOOKS, 'check-version.mjs'), [], { cwd: repo, env: { ...ENV, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PROJECT_DIR: repo } });
   eq(same.stdout.trim(), '', 'check-version is silent when the releases match');
+});
+
+section('footprint', async () => {
+  const guard = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const foot = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const repo = installedRepo('footprint');
+  const aep = aepIn(repo);
+  draft(repo, 'tidy');
+  const opened = aep(repo, 'open', 'tidy');
+  const surface = opened.out.surface;
+  // This suite's own folder in the temp folder stands for what an agent makes there.
+  const made = tempDir('foot-made');
+  const near = (rel) => path.join(made, rel);
+  const slashed = (at) => at.replace(/\\/g, '/');
+  const said = (tool, input, cwd = SRC) => guard.makes(tool, input, cwd).map(rel);
+  // A path may come back by its folder's short name on Windows.
+  function rel(at) { return slashed(path.relative(made, path.join(fs.realpathSync.native(path.dirname(at)), path.basename(at)))); }
+
+  // What a command is about to make, however it names the place.
+  const tmp = slashed(path.relative(fs.realpathSync.native(os.tmpdir()), made));
+  eq(said('Bash', { command: `mkdir -p "${slashed(near('a/b/c'))}" && node x.mjs > ${slashed(near('out.txt'))} 2>&1` }), ['a', 'out.txt'], 'a command\'s new paths are read, each at its topmost new folder');
+  eq(said('Bash', { command: `D="$TEMP/${tmp}/clone"; git clone x "$D" && ls \${D}/src` }), ['clone'], 'through $TEMP and a variable the command sets');
+  eq(said('PowerShell', { command: `New-Item "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\ps" -ItemType Directory` }), ['ps'], 'and as PowerShell names it');
+  eq(said('Write', { file_path: near('note.md') }), ['note.md'], 'a file tool\'s new file too');
+  fs.writeFileSync(near('theirs.txt'), 'x', 'utf8');
+  eq(said('Bash', { command: `cat ${slashed(near('theirs.txt'))}; echo "${slashed(near(''))}"; ls src/temp $TEMP/${tmp}/*.log` }), [], 'what is there already, a pattern, and a path of the project are not');
+  eq(said('Bash', { command: 'touch one.txt 2>&1' }, made), ['one.txt'], 'from inside the temp folder a bare name counts');
+
+  // The hook writes it down, and only for a repository on AEP.
+  const hook = (tool, input, cwd = surface) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd }) }).stdout)?.hookSpecificOutput ?? null;
+  const ledger = path.join(repo, '.aep', 'scratch', 'footprint.jsonl');
+  const paths = () => (fs.existsSync(ledger) ? read(ledger).trim().split('\n').filter(Boolean).map((line) => [json(line).effort, rel(json(line).path)]) : []);
+  eq(hook('Bash', { command: `mkdir ${slashed(near('mine'))}` }), null, 'the guard says nothing about it');
+  eq(paths(), [['1-tidy', 'mine']], 'and writes it down for the effort whose worktree this is, in the main checkout');
+  hook('Bash', { command: `mkdir ${slashed(near('for-none'))}` }, repo);
+  hook('Bash', { command: `cd "${slashed(surface)}" && cp README.md ${slashed(near('from-main.md'))}` }, repo);
+  eq(paths().slice(1), [[null, 'for-none'], ['1-tidy', 'from-main.md']], 'one made from the main checkout is the effort\'s only where the command names its worktree');
+  const plain = makeRepo('footprint-plain');
+  hook('Bash', { command: `mkdir ${slashed(near('elsewhere'))}` }, plain);
+  ok(!fs.existsSync(path.join(plain, '.aep')), 'outside AEP nothing is written');
+  const bridged = await import(pathToFileURL(path.join(HOOKS, 'bridge.mjs')).href);
+  bridged.judge('codex', { tool_name: 'Bash', tool_input: { command: `mkdir ${slashed(near('by-codex'))}` }, cwd: surface });
+  ok(paths().some(([, at]) => at === 'by-codex'), 'another runtime\'s call is written down through the bridge');
+  for (const command of ['mktemp -d', 'D=$(mktemp)', 'mktemp -d "$TMPDIR/x.XXXX"', 'New-TemporaryFile']) ok(hook('Bash', { command })?.permissionDecision === 'deny', `a temporary file that names itself is refused: ${command}`);
+  ok(hook('Bash', { command: 'mktemp -p .aep/scratch' }) === null && hook('Bash', { command: 'mktemp -d' }, plain) === null, 'not in the worktree\'s scratch, nor outside AEP');
+
+  // What it lists is what the command made, and nothing that only shares a name.
+  for (const name of ['mine', 'for-none', 'by-codex']) fs.mkdirSync(near(name));
+  fs.writeFileSync(near('mine/deep.txt'), 'x', 'utf8');
+  const look = (...args) => aep(repo, 'footprint', ...args);
+  let r = look('1');
+  eq([r.out.state, r.out.left.map((item) => path.basename(item.id)).sort()], ['left', ['by-codex', 'mine']], 'the list holds what was made and is still there', r.out);
+  ok(/for-none/.test(look().out.summary) && look().out.left.length === 1, 'and, with no effort named in the main checkout, what no effort is named for', look().out);
+  const rows = () => read(ledger).trim().split('\n').map(json);
+  const later = (change) => fs.writeFileSync(ledger, `${rows().map((row) => JSON.stringify(change(row))).join('\n')}\n`, 'utf8');
+  const kept = read(ledger);
+  later((row) => ({ ...row, at: row.at + 60000 }));
+  eq(look('1').out.left, [], 'what was there before its record is somebody else\'s');
+  later((row) => ({ ...row, at: row.at - 60000 - 3 * 60 * 60000 }));
+  eq(look('1').out.left, [], 'and so is what came hours after');
+  fs.writeFileSync(ledger, `${kept}${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', path: repo })}\n${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', path: path.dirname(repo) })}\n${JSON.stringify({ at: 1, effort: '1-tidy', path: path.join(os.homedir(), 'x') })}\nnot json\n`, 'utf8');
+  eq(look('1').out.left.map((item) => path.basename(item.id)).sort(), ['by-codex', 'mine'], 'a record that names a checkout, a folder that holds one, or a place outside the temp folder is never on the list');
+  fs.appendFileSync(ledger, `${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', by: 'aep:reviewer', path: near('copy') })}\n`, 'utf8');
+  fs.mkdirSync(near('copy'));
+  ok(/copy \(made by aep:reviewer\)/.test(look('1').out.summary), 'what a helper made says so', look('1').out);
+
+  // Programs: which run from the worktree, read off a list.
+  const at = (dir) => slashed(dir);
+  const list = [
+    { pid: 1, parent: 0, started: 'a', command: 'explorer.exe' },
+    { pid: 10, parent: 1, started: 'a', command: `claude --add-dir ${surface}` },
+    { pid: 11, parent: 10, started: 'a', command: `bash -c "cd ${at(surface)} && node aep.mjs footprint"` },
+    { pid: 12, parent: 11, started: 'a', command: 'node aep.mjs footprint' },
+    { pid: 20, parent: 10, started: 'b', command: `bash -c 'cd "${at(surface)}" && npm run dev'` },
+    { pid: 21, parent: 20, started: 'b', command: `node ${surface}${path.sep}node_modules${path.sep}vite` },
+    { pid: 30, parent: 1, started: 'c', command: `node ${surface}.b1/server.js` },
+    { pid: 31, parent: 1, started: 'c', command: `node ${surface}-two/server.js` },
+    { pid: 32, parent: 1, started: 'c', command: `"C:\\Program Files\\Microsoft VS Code\\Code.exe" ${surface}` },
+    { pid: 33, parent: 1, started: 'c', command: 'node server.js', cwd: surface },
+  ];
+  eq(foot.programsIn([surface], list, { self: 12 }).map((one) => one.id), ['20', '30', '33'], 'a server, a builder\'s and one that only stands there are listed, each once; the asker, an agent, an editor and another effort\'s are not');
+  const docker = [{ ID: 'c1', Names: 'db', Image: 'postgres', Labels: `a=b,com.docker.compose.project.working_dir=${surface}` }, { ID: 'c2', Names: 'other', Image: 'redis', Labels: 'com.docker.compose.project.working_dir=/elsewhere' }];
+  eq(foot.containersIn([surface], `${docker.map((one) => JSON.stringify(one)).join('\n')}\n`).map((one) => [one.id, one.what]), [['c1', 'db (postgres)']], 'a container Docker started from the worktree is listed, and no other');
+
+  // Nobody gets past the list, nothing goes unless the agent says so, and each answer holds when given twice.
+  const running = (...items) => fs.writeFileSync(ENV.AEP_PROGRAMS, JSON.stringify(items), 'utf8');
+  const server = { pid: 4000001, parent: 1, started: 's1', command: `node ${surface}/dev-server.js` };
+  const editor = { pid: 4000002, parent: 1, started: 's1', command: `node ${surface}/watch.js` };
+  const spec = path.join(surface, '.aep', 'efforts', '1-tidy', 'spec.md');
+  const stop = (more = {}) => json(node(path.join(HOOKS, 'stop.mjs'), [], { cwd: surface, input: JSON.stringify({ cwd: surface, session_id: 's', stop_hook_active: false, ...more }) }).stdout);
+  running(server, editor);
+  eq(stop(), null, 'the Stop hook looks at nothing while a check is open');
+  tick(spec);
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'work');
+  const sent = stop();
+  ok(sent?.decision === 'block' && ['4000001', '4000002', 'mine', 'by-codex', 'copy', '--remove <id>', '--keep <id>', '--not-mine <id>'].every((part) => sent.reason.includes(part)), 'with every check ticked it sends the session back to go through the list, files and programs', sent);
+  eq(stop({ stop_hook_active: true }), null, 'once a turn');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 1 && /1-tidy left 5 things on this machine/.test(r.out.stop) && fs.existsSync(near('mine')), 'close refuses, and has removed nothing', r.out);
+  ok(aep(repo, 'land', '1').code === 1, 'and so does land');
+  ok(/needs --why/.test(look('1', '--keep', '4000001').out.stop ?? ''), 'keeping one needs a reason');
+  ok(/one at a time/.test(look('1', '--keep', '4000001', '--why', 'x', '--remove', 'all').out.stop ?? ''), 'one answer at a time');
+  look('1', '--not-mine', '4000002');
+  r = look('1', '--not-mine', '4000002');
+  ok(r.code === 0 && /already marked/.test(r.out.summary), 'said twice, it is said once', r.out);
+  look('1', '--keep', '4000001', '--why', 'the human looks at it');
+  r = look('1', '--keep', near('copy'), '--why', 'effort 2 reads it');
+  eq([r.out.left.map((one) => path.basename(one.id)).sort(), r.out.kept.map((one) => one.why).sort()], [['by-codex', 'mine'], ['effort 2 reads it', 'the human looks at it']], 'what another agent or the human needs is kept with why, and leaves the list');
+  running({ ...server, started: 's2' }, editor);
+  eq(look('1').out.left.filter((one) => one.kind === 'program').map((one) => one.id), ['4000001'], 'its number on a program started since is another program');
+  running(editor);
+  ok(/not on the list any more/.test(look('1', '--remove', '4000001').out.summary), 'removing what is gone is no failure');
+  look('1', '--remove', near('mine'));
+  ok(!fs.existsSync(near('mine')) && fs.existsSync(near('by-codex')), 'one named goes, and no other');
+  r = look('1', '--remove', 'all');
+  ok(!fs.existsSync(near('by-codex')) && fs.existsSync(near('copy')) && fs.existsSync(near('theirs.txt')) && fs.existsSync(near('for-none')) && r.out.state === 'kept', 'all is every file without an answer, and never one kept', r.out);
+  eq(stop(), null, 'with every line answered the turn ends');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.existsSync(near('copy')), 'and close goes through, leaving what was kept', r.out);
+  ok(aep(repo, 'close', '1').code === 0, 'and runs again');
+
+  // After the merge: AEP's own notes on the effort go, and what was kept is asked about again.
+  const scratch = path.join(repo, '.aep', 'scratch', '1-tidy');
+  for (const name of ['now.md', 'gate.json', 'gate.log', 'stop.json']) fs.writeFileSync(path.join(scratch, name), '{}', 'utf8');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', '1-tidy');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.readdirSync(scratch).join() === 'footprint.json' && fs.existsSync(near('copy')) && /it kept [^\n]*copy[^\n]*effort 2 reads it[^\n]*--remove/.test(r.out.summary), 'the tidy after a merge clears AEP\'s own notes, and names what was kept without touching it', r.out);
+  look('1', '--remove', near('copy'));
+  fs.writeFileSync(path.join(scratch, 'theirs.md'), 'x', 'utf8');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.readdirSync(scratch).join() === 'theirs.md', 'once nothing is kept the answers go too, and a file it does not know stays', r.out);
+
+  // What was made for no effort has the same three answers.
+  aep(repo, 'status');
+  eq(look().out.left.map((one) => path.basename(one.id)), ['for-none'], 'a file made for no effort stays on its own list');
+  look('--keep', near('for-none'), '--why', 'the vision reads it');
+  eq([look().out.left.length, look().out.kept.length], [0, 1], 'which takes the same answers');
+  look('--remove', near('for-none'));
+  ok(!fs.existsSync(near('for-none')) && look().out.state === 'clear', 'and clears');
+  const later5 = { now: Date.now() + 3 * 60 * 60000 };
+  ok(foot.forgetGone(path.dirname(scratch), later5) > 0 && foot.forgetGone(path.dirname(scratch), later5) === 0, 'records of what is gone are dropped, once');
+
+  // On this machine, with a real program.
+  const until = async (test) => { for (const end = Date.now() + 20000; Date.now() < end;) { const got = test(); if (got) return got; await new Promise((next) => setTimeout(next, 200)); } return null; };
+  const { spawn } = await import('node:child_process');
+  const lone = tempDir('foot-live');
+  const script = write(lone, 'server.mjs', "import { spawn } from 'node:child_process';\nif (process.argv[2]) spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true }).unref();\nsetInterval(() => {}, 1000);\n");
+  const child = spawn(process.execPath, [script, 'child'], { stdio: 'ignore', detached: true, windowsHide: true });
+  child.unref();
+  const faked = process.env.AEP_PROGRAMS;
+  delete process.env.AEP_PROGRAMS;
+  try {
+    const live = await until(() => foot.runningIn([lone]).items.find((one) => one.id === String(child.pid)));
+    ok(live, 'a real program started from a folder is found', foot.runningIn([lone]));
+    const children = foot.programs().filter((one) => one.parent === child.pid);
+    ok(live && foot.endOne({ ...live, started: 'another' }) && foot.programs().some((one) => one.pid === child.pid), 'one with the same number and another start is not ended');
+    ok(live && foot.endOne(live) && !foot.programs().some((one) => one.pid === child.pid || children.some((two) => two.pid === one.pid)) && children.length > 0, 'it is ended with what it started');
+    ok(live && foot.endOne(live), 'and ending it again is no failure');
+  } finally {
+    if (faked !== undefined) process.env.AEP_PROGRAMS = faked;
+    try { process.kill(child.pid); } catch { /* ended above */ }
+  }
+
+  const page = read(path.join(SRC, 'skills', 'effort', 'footprint.md'));
+  ok(/never\s+end\s+programs\s+by\s+name/.test(page) && /another agent may still need it/.test(page) && /no hook\s+sees/.test(page) && read(path.join(SRC, 'skills', 'effort.md')).includes('[[skills/effort/footprint]]') && read(path.join(SRC, 'agents', 'builder.md')).includes('[[skills/effort/footprint]]') && /\*\*Leave nothing behind\*\*/.test(read(path.join(SRC, 'protocol.md'))), 'the protocol, the effort skill and the builder say so, and the page says what the hook cannot see');
 });
 
 section('gate', () => {
@@ -5749,8 +5946,18 @@ section('leftovers', async () => {
     eq(moving(`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n`, '# Site\n\n## Never\n- push to main\n\n## Always do\n\n- lint\n').after, [`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n\n## Never\n\n- push to main\n`, false], 'words under a heading AGENTS.md has too move with that heading, never under another');
     eq(moving(START_HERE, '# CLAUDE.md\n\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n').after, [`${START_HERE}\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n`, false], 'a heading over a subheading stays, and so does a second one of the same name, in place');
     eq(moving(START_HERE, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n').after, [`${START_HERE}\n## Never deploy on a Friday\n`, false], 'a heading that is a rule by itself is words too');
-    eq(moving(START_HERE, 'Write it so:\n\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'an import shown in a code block is kept as shown');
-    for (const [text, rel] of [['@packages/api/AGENTS.md\n'], ['@~/shared/AGENTS.md\n'], ['Rules: @docs/style.md\n'], ['See [the style](docs/style.md).\n', '.claude/CLAUDE.md']]) {
+    eq(moving(START_HERE, 'Write it so:\n\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\n## From CLAUDE.md\n\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'an import shown in a code block is kept as shown');
+    eq(moving(START_HERE, 'Write it so:\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\n## From CLAUDE.md\n\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'also right under a line of words');
+    // Half a list, or the same list under another line, may say the opposite: it moves, whole and under its own heading.
+    const never = `${START_HERE}\n## Never\n\n- skip the tests\n`;
+    eq(moving('# Do\n\nRead `.aep/protocol.md`.\n\n## Start here\n\n- push to main\n\n# Never\n\n- skip the tests\n', '# Never\n\n- push to main\n').after, ['# Do\n\nRead `.aep/protocol.md`.\n\n## Start here\n\n- push to main\n\n# Never\n\n- skip the tests\n\n# Never\n\n- push to main\n', false], 'a rule the page has under the opposite title is not there already');
+    eq(moving(`${START_HERE}\n## Rules\n\n**Always**\n\n- lint\n- push\n\n**Never**\n\n- skip the tests\n`, '## Rules\n\n**Never**\n\n- lint\n- push\n').after[0].split('## Rules')[2], '\n\n**Never**\n\n- lint\n- push\n', 'nor is a list that stands under another line there, and the line goes with it');
+    for (const text of ['Ask before a deploy.\n', '# CLAUDE.md\n\nAsk before a deploy.\n', '# Claude Code\n\nAsk before a deploy.\n']) eq(moving(never, text).after, [`${never}\n## From CLAUDE.md\n\nAsk before a deploy.\n`, false], `words with no heading of their own never land under the page's last one: ${JSON.stringify(text)}`);
+    eq(moving(`${START_HERE}\n## Never\n\n- guess\n\n## Always\n\n- lint\n`, '# Never\n\n- push to main\n').after[0].split('- lint\n')[1], '\n## Never\n\n- push to main\n', 'and a title the page has as a section goes with its words');
+    eq(moving(START_HERE, '# Never do this\n\n## In production\n\n- restart the database\n').after, [`${START_HERE}\n## Never do this\n\n### In production\n\n- restart the database\n`, false], 'a heading stays above the one it was above');
+    eq(moving(never, '### Deploys\n\n- ask\n\n## Style\n\n- tabs\n').after, [`${never}\n## From CLAUDE.md\n\n### Deploys\n\n- ask\n\n## Style\n\n- tabs\n`, false], 'also where the file starts below its own level');
+    write(repo, 'README', 'x\n');
+    for (const [text, rel] of [['@README\n'], ['See [the style][s].\n\n[s]: ../docs/style.md\n', '.claude/CLAUDE.md'], ['<img src="logo.png">\n', '.claude/CLAUDE.md'], ['@packages/api/AGENTS.md\n'], ['@~/shared/AGENTS.md\n'], ['Rules: @docs/style.md\n'], ['See [the style](docs/style.md).\n', '.claude/CLAUDE.md']]) {
       const held = moving(START_HERE, text, rel);
       ok(held.after[0] === START_HERE && held.after[1] && !held.own && /which would not work from AGENTS\.md/.test(held.look), `what only works where it stands is never moved or dropped, but named: ${text.trim()}`, held);
     }
@@ -6427,6 +6634,10 @@ section('board-live', async () => {
   aep(repo, 'board', '--share', dir);
   const own2 = read(path.join(dir, 'index.html'));
   ok(/<p class="kept">read &lt;local&gt; and &lt;local&gt;<\/p>/.test(own2) && !/someone/.test(own2) && /http-equiv="Content-Security-Policy" content="default-src 'none'; [^"]*img-src data:"/.test(own2), 'a project section keeps its markup, loses its local paths, and may load nothing', own2.slice(own2.indexOf('kept') - 20, own2.indexOf('kept') + 200));
+  write(repo, '.aep/board.mjs', `export const sections = () => [{ title: 'Mine', html: ${JSON.stringify('<!-- C:/someone/z --><a href=/docs/guide/start>the guide</a><div class="card level-cap" title="a > b">x</div><style>/*card*/.a{color:red}</style><script>let a = "a b".replace(/\\s+/g, "-"); if (1 < 2) a += "C:/someone/k";</script>')} }];\n`);
+  aep(repo, 'board', '--share', dir);
+  const own3 = read(path.join(dir, 'index.html'));
+  ok(['>the guide</a>', '<div class="card level-cap" title="a > b">x</div>', '<style>/*card*/.a{color:red}</style>', '.replace(/\\s+/g, "-"); if (1 < 2) a += "local";</script>'].every((part) => own3.includes(part)) && !/someone/.test(own3), 'tags, styles and scripts come through whole, but for a path of this machine in them', own3.slice(own3.indexOf('the guide') - 60, own3.indexOf('the guide') + 420));
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
   // The live page: this machine's alone, current with no model, one per project.

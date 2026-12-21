@@ -286,6 +286,11 @@ merges only once the repository's required checks pass, and never around its
 protection. Name your check command as `gate:` in `.aep/settings.md`: no change
 closes or lands until it passes.
 
+Nothing is forgotten on your machine either. A hook writes down the temporary files
+an agent makes, and `aep footprint` lists them with the servers and containers still
+running from the change's folder. The agent removes each one or says who still needs
+it, and the change cannot close until every line has an answer.
+
 </details>
 
 ---

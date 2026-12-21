@@ -462,7 +462,7 @@ export function checkDrive(root) {
   if (!fs.existsSync(file)) return [];
   const repository = path.dirname(root);
   const run = (args) => {
-    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
     if (result.error?.code === 'ENOBUFS') return false;
     return result.error || result.status !== 0 ? null : result.stdout;
   };

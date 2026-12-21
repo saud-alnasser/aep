@@ -15,6 +15,22 @@ touches no words of yours until you accept the diff.
 - **`aep note`**: one line from an agent on what it is doing now. It is held to
   140 characters, once in ten minutes unless the work moved on, and a hook
   refuses an agent's other writes to the board.
+- **Nothing left behind.** A hook writes down each temporary file an agent's command
+  is about to make, and `aep footprint` lists them with the programs and containers
+  still running from an effort's folder. The agent goes through the list: remove it,
+  keep it and say who needs it, or it is not theirs. The effort cannot close until
+  every line has an answer, and nothing is ever removed without one.
+- **A test kit for many agents at once.** The kit page tells apart unit tests,
+  automated runs that use no model, and an agent driving the app. Each tool takes an
+  instance of its own, so several agents test side by side, and has the interface
+  your project prefers: a command line by default, or an MCP server.
+- **No surprise bills from tests.** Before a test calls a paid service or one with a
+  quota, the agent reads that service's manual. Where there is none, or it has no
+  limit from you, it asks you once and writes the manual. Repeated runs use a fake or
+  recorded answers, and the real calls are counted across every worktree.
+- **Threads keep their names.** A Claude Code session that starts in an effort's
+  folder is titled with the effort's name, unless you named it. Elsewhere the
+  agent is told the name at the start and at each later step.
 - **A fresh start.** `/aep:manage` can bring a repository on any release from 4.0 to
   this one as if it had begun here: its pages written again from the code, finished
   efforts cleared, and no application code changed.

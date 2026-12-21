@@ -27,7 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide } from './guard.mjs';
+import { decide, track } from './guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -207,6 +207,7 @@ export function judge(runtime, event) {
     const result = cut ? { decision: 'ask', reason: CUT } : decide(tool, input, { cwd });
     if (result.decision === 'deny') return { decision: 'deny', reason: spelled(runtime, result.reason) };
     if (result.decision === 'ask') found ??= result;
+    if (!cut) track(tool, input, { cwd });
   }
   if (!found) return null;
   if (row.answersItself?.(event)) {

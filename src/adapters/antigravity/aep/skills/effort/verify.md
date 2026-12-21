@@ -25,7 +25,10 @@ it: launch the app, run its doctor check, drive the feature the way a user
 would, capture the evidence, clean up. Prove the user's path, not an internal
 setter or a test-only endpoint; capture the action and the state it left, and
 the side effects (files, rows, messages) as well as the screen. Evidence goes
-under the effort's `evidence/` and outlives the cleanup.
+under the effort's `evidence/` and outlives the cleanup. Run journeys that
+share no state at the same time, each on its own instance; which kind of test
+a check needs is `[[skills/vision/iteration]]`. Before one calls a service that
+costs or has a quota, read `[[skills/effort/services]]`.
 
 No drive page yet, and the work has a surface a user touches: write one from
 `[[templates/drive.template]]`, grounded in what the repository shows (its own

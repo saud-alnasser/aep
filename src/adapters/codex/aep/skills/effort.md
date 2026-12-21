@@ -18,7 +18,7 @@ references that apply, and the code to change. If it comes from a vision, read i
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
-settings files if the session did not already show them.
+settings files if not already shown.
 
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
@@ -36,8 +36,8 @@ Sharpen the task first (`[[skills/effort/sharpen]]`), then write
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.
-- **Checks**: each one runnable or observable by someone else. These are how
-  you and the reviewer will know it works; make them sharp.
+- **Checks**: each one runnable or observable by someone else. They are how
+  you and the reviewer know it works: be sharp.
 - **Out of scope**.
 
 Size it to the change: a fix is five lines, a feature a page. Decide an
@@ -50,7 +50,7 @@ node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--num
 ```
 
 Work only in the `surface` it prints, and give your thread the `name` it
-prints (`[[skills/effort/runtimes]]`). Where `tracker:` is on, follow
+prints, now and whenever it changes (`[[skills/effort/runtimes]]`). Where `tracker:` is on, follow
 `[[skills/effort/tracker]]`.
 A completion condition (Claude Code's `/goal`) is set by the message that
 started you, never by you; where one is set, it holds you to your checks.
@@ -75,9 +75,11 @@ Load a page when it applies:
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
 | a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
+| you start a program, or write elsewhere | `[[skills/effort/footprint]]` |
+| a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
-Commit as you go, in the repository's convention; write down what you learned
+Commit as you go, in the repository's convention; keep what you learned
 about a tool with `[[skills/learn]]`. When the step changes, tell the board:
 `aep note <effort> "<what you do now>"`.
 
@@ -94,9 +96,9 @@ measured effort's numbers in `measures:`.
 ## 5. Review
 
 With the whole scope built and every check you can run ticked, run
-`[[skills/review]]`, its round started with `aep review <effort>`. One round is
-enough for most changes; that page says which need none, or two. Validate each finding yourself; fix the real ones,
-decline the wrong ones with a reason.
+`[[skills/review]]`, its round started with `aep review <effort>`. That page says
+which changes need no round, or two. Validate each finding yourself; fix the
+real ones, decline the others with a reason.
 
 ## 6. Close
 
@@ -108,14 +110,15 @@ review, and merged only under the human's grant:
 node .aep/scripts/aep.mjs land <effort>
 ```
 
-It closes the effort first, refusing an unticked check or a failing gate. With
+It closes the effort first, refusing an unticked check, a failing gate or
+something you left with no answer. With
 something genuinely blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
 `--friction "<what got in the way>"` to either.
 
 ## Report
 
-End with: what changed and why it matters, the evidence, your significant
+End with: what changed and why it matters, the evidence, your
 decisions, what needs the human, the branch or pull request, and at most one
 `New word:` line (`[[skills/write]]`).
 Where the message that started you names a thread or session to report to,
@@ -124,11 +127,11 @@ grant, report once `land` has closed the effort, and again once it merged.
 
 ## Resuming
 
-Run `aep open <effort>` again, from any runtime. The ticked checks and the
-branch's commits are the state: carry on from the first unticked check.
+Run `aep open <effort>` again, from any runtime, and carry on at the first
+unticked check.
 
 ## When the work grows
 
-If the effort turns out to be several pull requests, finish the coherent part,
-close it, and propose the rest as new efforts, or hand the whole to
-`[[skills/vision]]`. Scope grows only by the human's word.
+If the effort turns out to be several pull requests, finish the coherent
+part, propose the rest as new efforts, or hand it to
+`[[skills/vision]]`. Only the human grows the scope.

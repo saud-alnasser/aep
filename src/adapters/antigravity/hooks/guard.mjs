@@ -12,6 +12,7 @@
 // AEP repository (each carries a full build, and nothing capped them).
 //
 //   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
+//   track(toolName, toolInput, { cwd })    -> writes down the temporary files a call will make
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
 //
@@ -35,7 +36,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board', 'nameless']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -61,6 +62,7 @@ export const REASONS = {
   isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
   board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
+  nameless: 'Name the temporary file yourself, so it is on the list of what this effort made: a path under this worktree\'s .aep/scratch/, or, where it must be in the OS temp folder, a folder you name there.',
   unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
   later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
@@ -668,8 +670,8 @@ function splitPlain(src, marks) {
     }
     const sep = SEPARATORS.find((s) => src.startsWith(s, i));
     if (sep) {
-      // `2>&1` and `&>` are redirections, not the background operator.
-      if (sep === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) {
+      // `2>&1` and `&>` are redirections, not the background operator, and `>|` is no pipe.
+      if ((sep === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) || (sep === '|' && src[i - 1] === '>')) {
         word += ch;
         inWord = true;
         continue;
@@ -1386,6 +1388,7 @@ function checkWords(words, context, depth) {
   }
   const drive = checkDrive(name, args);
   if (drive) return drive;
+  if (isNameless(name, args) && context.aepRepo?.(context.cwd)) return 'nameless';
   if (name === 'git') return checkGit(args, context);
   if (name === 'node') return checkLand(words, context);
   const found = checkForge(name, args, context) ?? checkPublish(name, args);
@@ -1505,8 +1508,67 @@ function knownRoots(context) {
 }
 
 /** The board's own files, and the note `aep note` keeps, as a path or as where a command writes. */
-const BOARD_FILE = /[\\/]\.aep[\\/]scratch[\\/](?:board[\\/]|[^\\/]+[\\/]now\.md$)/i;
-const BOARD_WRITE = /(?:>{1,2}|\b(?:tee|set-content|add-content|out-file)\b[^|;&\n]*?)\s*["']?[^\s"'|;&<>]*\.aep[\\/]scratch[\\/](?:board[\\/]|[^\\/\s"']+[\\/]now\.md\b)/i;
+const BOARD_FILE = /[\\/]\.aep[\\/]scratch[\\/](?:board(?:[\\/]|$)|[^\\/]+[\\/]now\.md$)/i;
+
+/** Programs that write a file they name: which of their words it is, given those that are no option. */
+const WRITERS = {
+  tee: (plain) => plain,
+  cp: (plain) => plain.slice(1).slice(-1),
+  mv: (plain) => plain.slice(1).slice(-1),
+  'copy-item': (plain, named) => named.destination ?? plain.slice(1, 2),
+  'move-item': (plain, named) => named.destination ?? plain.slice(1, 2),
+  'set-content': (plain, named) => named.path ?? plain.slice(0, 1),
+  'add-content': (plain, named) => named.path ?? plain.slice(0, 1),
+  'out-file': (plain, named) => named.path ?? plain.slice(0, 1),
+  'new-item': (plain, named) => named.path ?? plain.slice(0, 1),
+  sed: (plain, named, args) => (args.some((arg) => /^(?:-[a-z]*i|--in-place)/.test(arg)) ? plain.slice(1) : []),
+};
+
+/** The files a shell command writes by a redirect or a program of `WRITERS`, read from its words, so a path it only quotes or reads is none. */
+function writtenBy(text, cwd, depth = 0) {
+  if (!depth && !/board|now\.md|scratch/i.test(`${text} ${cwd}`)) return [];
+  const out = [];
+  let dir = cwd;
+  for (const all of splitCommands(spellOut(String(text)))) {
+    const words = [];
+    const targets = [];
+    for (let at = 0; at < all.length; at += 1) {
+      const to = /\s/.test(all[at]) && !/^\d?&?>/.test(all[at]) ? null : /^([^<>]*?)\d?&?>{1,2}\|?(?!&)(.*)$/.exec(all[at]);
+      if (!to) {
+        if (!/^<|^\d?>&/.test(all[at])) words.push(all[at]);
+        else if (/^<+$/.test(all[at])) at += 1;
+        continue;
+      }
+      if (to[1]) words.push(to[1]);
+      const target = to[2] || all[at += 1];
+      if (target) targets.push(target);
+    }
+    const { words: command } = unwrap(words);
+    const into = cdTarget(command);
+    if (into) dir = path.resolve(dir, into);
+    if (command.length) {
+      const name = programName(command[0]);
+      const args = command.slice(1);
+      const script = depth < 3 ? nestedScript(name, args) : null;
+      if (script) out.push(...writtenBy(script, dir, depth + 1));
+      if (Object.hasOwn(WRITERS, name)) {
+        const plain = [];
+        const named = {};
+        for (let at = 0; at < args.length; at += 1) {
+          const key = /-(?:item|content|file)$/.test(name) && /^-([a-z]+)$/i.exec(args[at])?.[1].toLowerCase();
+          if (!key) {
+            if (!args[at].startsWith('-')) plain.push(args[at]);
+          } else if (!/^(?:force|recurse|nonewline|append|passthru|noclobber)$/.test(key)) {
+            named[/path$/.test(key) ? (name.startsWith('copy') || name.startsWith('move') ? 'from' : 'path') : key] = [args[at += 1]];
+          }
+        }
+        targets.push(...WRITERS[name](plain, named, args));
+      }
+    }
+    out.push(...targets.filter(Boolean).map((target) => path.resolve(dir, target)));
+  }
+  return out;
+}
 
 function checkWrite(target, context) {
   if (typeof target !== 'string' || !target) return null;
@@ -1521,6 +1583,127 @@ function checkWrite(target, context) {
   const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
   const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
   return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
+}
+
+// --- what a call will make ------------------------------------------------------
+
+/** True for a program that picks its temporary file's name itself, so nothing could tell later whose the file is. */
+function isNameless(name, args) {
+  if (name === 'new-temporaryfile') return true;
+  return name === 'mktemp' && !args.some((arg) => /\.aep[\\/]scratch/.test(arg));
+}
+
+/** A command with the names it has for the OS temp folder and the home folder written out as paths. */
+function spellOut(text) {
+  const slashed = (dir) => dir.replace(/\\/g, '/');
+  const tmp = slashed(os.tmpdir());
+  const start = '(^|[\\s"\'=>(])';
+  let out = text
+    .replace(/\$\{(?:env:)?(?:TEMP|TMP|TMPDIR)\}|\$(?:env:)?(?:TEMP|TMP|TMPDIR)\b|%(?:TEMP|TMP)%/gi, () => tmp)
+    .replace(new RegExp(`${start}~(?=[\\\\/])`, 'g'), (_, before) => `${before}${slashed(os.homedir())}`);
+  if (process.platform === 'win32') {
+    // Git Bash mounts the temp folder at /tmp, and writes C:/ as /c/.
+    out = out.replace(new RegExp(`${start}/tmp(?=/)`, 'g'), (_, before) => `${before}${tmp}`)
+      .replace(new RegExp(`${start}/([a-z])(?=/)`, 'gi'), (_, before, letter) => `${before}${letter}:`);
+  }
+  // A variable the command gives a path, and then uses.
+  for (const [, name, value] of out.matchAll(/(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)/g)) {
+    const said = value.replace(/^["']|["']$/g, '');
+    if (/[\\/]/.test(said) && !said.includes('$')) out = out.replace(new RegExp(`\\$\\{${name}\\}|\\$${name}\\b`, 'g'), () => said);
+  }
+  return out;
+}
+
+/** The AEP project `cwd` is in, from its files alone: `{ main, top }`, its main checkout and this one, or null. */
+function projectOf(cwd) {
+  for (let top = path.resolve(cwd); ; top = path.dirname(top)) {
+    if (fs.existsSync(path.join(top, '.aep', 'protocol.md'))) {
+      try {
+        // In a worktree `.git` is a file that names the folder git keeps for it.
+        const kept = /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))?.[1].trim();
+        const main = kept && /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(path.resolve(top, kept))?.[1];
+        return { main: main || top, top };
+      } catch {
+        return { main: top, top };
+      }
+    }
+    if (path.dirname(top) === top) return null;
+  }
+}
+
+/** The topmost part of `target` inside `root` that is not there yet, or null where all of it is. */
+function firstMissing(target, root) {
+  let missing = null;
+  for (let at = target; canonical(at) !== root && inside(canonical(at), root); at = path.dirname(at)) {
+    if (fs.lstatSync(at, { throwIfNoEntry: false })) break;
+    missing = at;
+  }
+  return missing;
+}
+
+/**
+ * What a call is about to make in the OS temp folder: each path it names there
+ * that does not exist yet. It does not judge what the program does: a file that
+ * was not there before a command that names it, and is there after, is the
+ * command's.
+ */
+export function makes(toolName, toolInput = {}, cwd = process.cwd()) {
+  const temps = [...new Set([os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR, ...(process.platform === 'win32' ? [] : ['/tmp'])].filter(Boolean).map(canonical))];
+  const rootOf = (dir) => temps.find((root) => inside(canonical(dir), root));
+  let from = cwd;
+  let targets = [];
+  if (WRITE_TOOLS.has(toolName)) targets = [toolInput.file_path ?? toolInput.notebook_path ?? toolInput.path];
+  else if (SHELL_TOOLS.has(toolName)) {
+    const command = spellOut(String(toolInput.command ?? ''));
+    from = commandDir(command, cwd);
+    const here = Boolean(rootOf(from));
+    const lower = command.replace(/\\/g, '/').toLowerCase();
+    if (!here && !/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase()))) return [];
+    // A path starts a word, or follows `>`, `=` or a quote in one. In a folder
+    // that is itself in the temp folder, any word but the program may be one.
+    targets = splitCommands(command).flatMap((words) => words.flatMap((word, place) => {
+      const said = /(?:^|[>='"])((?:[A-Za-z]:)?[\\/][^'"<>|]*)$/.exec(word)?.[1] ?? (here && place ? word.replace(/^\d?>{1,2}/, '') : '');
+      return said && !/[$*?]/.test(said) && !/^[-&]/.test(said) ? [said] : [];
+    }));
+  }
+  const found = targets.filter((target) => typeof target === 'string' && target).map((target) => {
+    const full = path.resolve(from, target);
+    const root = rootOf(full);
+    return root ? firstMissing(full, root) : null;
+  });
+  return [...new Set(found.filter(Boolean))];
+}
+
+/** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
+function effortOf({ main, top }, cwd, command) {
+  const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
+  if (named || canonical(main) === canonical(top)) return named ?? null;
+  const branch = git(top, ['symbolic-ref', '--short', '-q', 'HEAD'])?.split('/').pop();
+  return branch && fs.existsSync(path.join(top, '.aep', 'efforts', branch)) ? branch : null;
+}
+
+/**
+ * Writes down what a call is about to make, in the main checkout's
+ * `.aep/scratch/footprint.jsonl`, where `aep footprint` reads it. `by` is the
+ * helper that made the call, for whoever decides on the file. Outside an
+ * AEP repository it writes nothing, and a record that fails never stops a call.
+ */
+export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = {}) {
+  try {
+    const input = toolInput ?? {};
+    const paths = makes(toolName, input, cwd);
+    const project = paths.length ? projectOf(cwd) : null;
+    if (!project) return;
+    const own = [project.main, project.top].map(canonical);
+    const outside = paths.filter((target) => !own.some((root) => inside(canonical(target), root)));
+    if (!outside.length) return;
+    const effort = effortOf(project, cwd, String(input.command ?? ''));
+    const file = path.join(project.main, '.aep', 'scratch', 'footprint.jsonl');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, outside.map((target) => `${JSON.stringify({ at: Date.now(), effort, by, path: target })}\n`).join(''), 'utf8');
+  } catch {
+    // The call matters more than its record.
+  }
 }
 
 // --- decision -------------------------------------------------------------------
@@ -1577,7 +1760,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
     // the guard cannot see, so a merge in such a command is asked.
     ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
     found = checkShell(command, ctx);
-    if (!refused(found) && BOARD_WRITE.test(command)) found = 'board';
+    if (!refused(found) && writtenBy(command, ctx.cwd).some((target) => BOARD_FILE.test(canonical(target)))) found = 'board';
     if (found && found !== 'allow') dir = commandDir(command, ctx.cwd);
   } else if (WRITE_TOOLS.has(toolName)) {
     ctx = resolveContext(context);
@@ -1623,7 +1806,9 @@ export function hookOutput(result) {
 
 function main() {
   const event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
-  const result = decide(event.tool_name, event.tool_input, { cwd: event.cwd || process.cwd() });
+  const cwd = event.cwd || process.cwd();
+  const result = decide(event.tool_name, event.tool_input, { cwd });
+  if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
   const output = hookOutput(result);
   if (output) process.stdout.write(JSON.stringify(output));
 }

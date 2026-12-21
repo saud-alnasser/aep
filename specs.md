@@ -690,7 +690,20 @@ system adds the tools it needs. The kit is dev-only tools that show a change
 in seconds, by kind of project (a game's state editor, time jump and rewind,
 live tuning, inspector, AI and log viewer; a web app's seed data and state
 switcher; a CLI's fixtures and replay), and the drive page drives the app
-through it. Measured checks explain the number (what limits it, what else it
+through it. It sorts tests in three (unit, automated with no model, and an agent for
+what no script can judge), and turns a check an agent did twice into a script. Every
+tool takes an instance of its own (port, data, account), so agents in several
+worktrees test at once, runs headless, and sits behind the interface the project
+prefers: a command line with JSON out by default, an MCP server where a live program
+holds the state. The preference is a line in a settings file, not a key a script reads.
+
+A service outside the machine has a manual (`service` template, in `references/`):
+how to use it here, what a call costs, its quota, the limit the human set and what a
+test never does. With no manual, or none of the human's limit in it, no test calls
+the service: the agent fills in what is public, asks the human once for the rest and
+writes it down, and unattended it tests against a stand-in and asks under `# Needs
+you`. Repeated runs use a fake, a sandbox or recorded answers; the few real calls go
+through one client that counts for every worktree and refuses past the limit. Measured checks explain the number (what limits it, what else it
 could have measured, the spread over repeats), and after two failed fixes the
 effort attacks the premise the fixes shared before a third; both are on the
 effort skill's `verify` page.
@@ -823,7 +836,11 @@ An effort and a vision have one name, made by `aep` from the number and the
 `Vision closed-alpha · First playable`. `aep open`, `aep status`, the session
 hook, the board and the reports give the same one, and the thread or session
 that does the work carries it. It changes when the subject does, never for a step
-or a state. `aep check` rejects a title over 40 characters, or one that starts
+or a state. Three things keep a thread to it: in Claude Code the session hook sets
+it as the title of a session that starts in the effort's worktree, over an older
+name of AEP's and never over one the person gave; elsewhere the hook tells the
+thread to rename itself; and `aep review`, `close` and `land` print it as
+`thread`. A vision's thread renames its efforts' on each beat. `aep check` rejects a title over 40 characters, or one that starts
 with a number of its own.
 
 ## 12. Knowledge
@@ -1043,7 +1060,37 @@ Stop hook also accept a pass that differs only in this effort's own records,
 the index and the friction log, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
-**close.** Refuses while a check is unticked, while the branch lacks commits
+**footprint.** The list of what an effort left on this machine outside its worktree,
+and the agent's answer to each line. A machine makes the list, so nothing is
+forgotten; the agent decides what goes, since another agent or the human may still
+need a thing. Nothing here deletes or ends anything on its own.
+
+- **Files.** Before a call runs, the guard hook writes down every path in the OS
+  temp folder the call names that does not exist yet, with the effort whose
+  worktree it runs in or names and the helper that ran it, in the main checkout's
+  `.aep/scratch/footprint.jsonl`. A file there afterwards, born within two hours of
+  its record, is on the list. One outside the temp folder, one that was there
+  before, and one that is or holds a checkout never is. A program that picks its
+  file's name itself (`mktemp`, `New-TemporaryFile`) is refused in an AEP
+  repository, with where to put it instead. What a script writes there by itself is
+  not seen, and the skill page says so.
+- **Programs.** Those whose command line, or on Linux folder, is in the effort's
+  worktree or a builder's, and the containers Docker Compose or a dev container
+  started from it. Agents, editors, terminals and the command's own parents are
+  left out.
+
+Three answers: `--remove <id>,...` deletes a file, or ends a program with all it
+started once its start time still matches, and `--remove all` is every file without
+an answer, never a program; `--keep <id> --why` says who still needs it;
+`--not-mine <id>` leaves it alone for good. `close` refuses while a line has no
+answer, except on a `--stop`. The tidy after a merge clears AEP's own records in
+`.aep/scratch/<effort>/`, by name, and names what was kept or came since, without
+touching it. With no effort, the list is the files made for none. `--when-ticked`
+is the Stop hook's form (18). Where the machine will not list its programs, the
+command says so.
+
+**close.** Refuses while a check is unticked, while a line of the effort's
+footprint has no answer, while the branch lacks commits
 from its base (the unmerged branch it stacks on, else the default branch's
 remote copy, fetched first), or while the gate fails, unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
@@ -1148,8 +1195,8 @@ and time of the files the board is drawn from every two seconds, rebuilds when
 one changed, and tells the page, which puts the new board in place with what was
 unfolded kept. It ends with `--end`, or after eight hours with no page open. Run
 again, or twice at once, it finds the one that runs, also where its record was
-lost. What an effort's git history says is read
-once and kept until a branch or the base moves.
+lost, unless `--port` put it on another port. What an effort's git history says
+is read once and kept until a branch or the base moves.
 
 What a model adds is one line an effort, by `aep note`, which the command
 rations; the guard refuses an agent's other writes under `.aep/scratch/board/`
@@ -1221,8 +1268,8 @@ this section with the reason.
 
 The payload: `protocol.md`; thirteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); eleven templates (`spec`, `vision`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`); the runtime scripts; `.gitignore`.
+`scout`, `builder`); twelve templates (`spec`, `vision`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
@@ -1230,7 +1277,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
@@ -1355,7 +1402,9 @@ As Claude Code runs them:
   outside an effort it is asked.
 
 - **Stop**: `stop.mjs`. Where the session's checkout holds an open effort whose
-  every check is ticked, it runs `aep gate --when-ticked` before the turn ends.
+  every check is ticked, it runs `aep gate --when-ticked` before the turn ends,
+  then `aep footprint --when-ticked`, and sends the session back once a turn while
+  a line of that list has no answer.
   A failing gate sends the session back with the end of the output. After three
   failures in a row it lets the session stop and tells the human. A gate that
   ran out of time only warns. It is silent outside an effort, mid-build, with
@@ -1588,6 +1637,12 @@ upgrade notes.
   tree at its limit, remembers a pass by content and never a failure; `close`
   and `land` refuse while it fails; the Stop hook sends a session back three
   times at most and is silent everywhere section 18 says;
+- `footprint` lists what a command made and not what was there, a program that runs
+  from the worktree and not one that shares its name, removes only what it is told
+  to, and each of its answers holds when given twice; `close` and the Stop hook hold
+  the effort until every line has one;
+- a session that starts in an effort's worktree is given its name, and one a person
+  named is left;
 - `reviewer` and `scout` deny editing and starting agents, and the setup skills
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and

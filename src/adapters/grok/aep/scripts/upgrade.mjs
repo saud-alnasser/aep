@@ -48,7 +48,7 @@ const KIT = [
 const PR_TEMPLATES = ['.github/pull_request_template.md', '.github/PULL_REQUEST_TEMPLATE.md', 'pull_request_template.md', 'PULL_REQUEST_TEMPLATE.md', 'docs/pull_request_template.md'];
 
 function git(cwd, args) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
   return result.status === 0 ? result.stdout : null;
 }
 
@@ -295,6 +295,8 @@ function blocks(text) {
   for (const line of text.split('\n')) {
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
     const heading = fence === null && /^(#{1,6}) +\S/.exec(line);
+    // A fence is a block of its own, also right under a line of words.
+    if (mark && fence === null) open = null;
     if (mark) fence = fence === null ? mark : mark[0] === fence[0] && mark.length >= fence.length ? null : fence;
     if (heading || (fence === null && !line.trim())) open = null;
     if (heading) out.push({ level: heading[1].length, text: line.trim() });
@@ -321,52 +323,94 @@ function placed(text) {
 
 /** The words of a heading alone. */
 const title = (block) => said(block.text.replace(/^#+/, '')).toLowerCase();
+/** A title that names the file, not what its words are about. */
+const FILE_TITLE = /^(?:(?:claude|agents)(?:\.md)?|claude code)$/;
+/** A page title that turns the words under it round, so it is always part of them. */
+const TURNS = /\b(?:never|not|no|don.?t|avoid|without)\b/;
 
-/**
- * What an entry file says that `agents` does not, in its own words and under its
- * own headings: without the import of `AGENTS.md`, a pointer to it, an older
- * template's words, and what stands there already under the same headings. A
- * title becomes a section, since the page has one.
- */
-function ownWords(text, agents, from = '.') {
-  const there = placed(agents);
-  const titles = new Set(there.filter((block) => block.level).map(title));
-  // A page's title says whose page it is, so it is no part of the place, save one of the file's own words.
-  const place = ({ under }) => under.filter((one) => one.level > 1 || !generic(one)).map(title).join('\0');
-  const generic = (block) => /^(?:claude(?:\.md| code)?|start here)$/.test(title(block)) || titles.has(title(block));
-  const has = new Set(there.filter((block) => !block.level).map((block) => `${place(block)}\0\0${said(block.text)}`));
-  let left = text.replace(/^\uFEFF/, '');
-  for (const [old, now] of OLD_ENTRY) left = left.replace(old, now);
-  const out = [];
-  const written = new Set();
-  const write = (block) => {
-    if (!written.has(block)) out.push(block.text.replace(/^# (?=\S)/, '## '));
-    written.add(block);
-  };
-  for (const block of placed(left)) {
-    // The headings that give the words their meaning go with them; a title that only names the file does not.
-    const above = block.under.filter((one) => one.level > 1 || !generic(one));
-    if (block.level) {
-      if (!generic(block)) [...above, block].forEach(write);
-      continue;
-    }
-    const fenced = /^\s*(?:`{3,}|~{3,})/.test(block.text);
-    const words = fenced ? block.text : block.text.split('\n').filter((line) => {
-      const target = /^[ \t]*@(\S+)[ \t]*$/.exec(line)?.[1];
-      return !target || path.posix.join(from, target) !== CANONICAL_ENTRYPOINT;
-    }).join('\n');
-    if (!words.trim() || importEntry(words, { from }).state === 'replaced' || has.has(`${place(block)}\0\0${said(words)}`)) continue;
-    above.forEach(write);
-    out.push(words);
+/** An entry file as its sections: `{ heads, body }`, the paragraphs right under one heading, and every heading they stand under. */
+function sectionsOf(text) {
+  const out = [{ heads: [], body: [] }];
+  for (const block of placed(text)) {
+    if (block.level) out.push({ heads: [...block.under, block], body: [] });
+    else out.at(-1).body.push(block.text);
   }
-  return out.join('\n\n');
+  return out;
 }
 
-/** What only works where the entry file stands: an import of another file, which only Claude Code reads, or from `.claude/` a relative link. */
-function tied(text, from) {
+/**
+ * What an entry file says that `agents` does not, in its own words, ready to
+ * stand at the end of that page: without the import of `AGENTS.md`, a pointer to
+ * it, and an older template's words.
+ *
+ * A section is there already only where the page has all of it, word for word,
+ * under the same headings: half a list, or the same list under another line, may
+ * say the opposite. What moves keeps every heading above it, one level apart as
+ * before, and words with none get a heading that says where they came from, so
+ * nothing ends up under a heading it was not written for.
+ */
+function ownWords(text, agents, from = '.') {
+  const there = sectionsOf(agents);
+  const tops = there.filter(({ heads }) => heads.length === 1 && heads[0].level === 1).map(({ heads }) => title(heads[0]));
+  const page = tops.length === 1 ? tops[0] : null;
+  const same = (body) => body.map((part) => (/^\s*(?:`{3,}|~{3,})/.test(part) ? part : said(part))).join('\n');
+  const place = (heads, shared) => {
+    const titles = heads.map(title).filter((one, at) => !(heads[at].level === 1 && FILE_TITLE.test(one)));
+    // The page's own title says nothing of a section under it.
+    return (titles.length > 1 && titles[0] === page && (shared || !TURNS.test(page)) ? titles.slice(1) : titles).join('\0');
+  };
+  const has = new Set(there.map(({ heads, body }) => `${place(heads, false)}\0\0${same(body)}`));
+  let left = text.replace(/^\uFEFF/, '');
+  for (const [old, now] of OLD_ENTRY) left = left.replace(old, now);
+  const pointed = agents.includes('.aep/protocol.md');
+  const own = (body) => body.map((part) => (/^\s*(?:`{3,}|~{3,})/.test(part) ? part : part.split('\n').filter((line) => {
+    const target = /^[ \t]*@(\S+)[ \t]*$/.exec(line)?.[1];
+    return !target || path.posix.join(from, target) !== CANONICAL_ENTRYPOINT;
+  }).join('\n'))).filter((part) => part.trim() && importEntry(part, { from }).state !== 'replaced' && !(pointed && said(part) === said(START)));
+
+  const all = sectionsOf(left);
+  const out = [];
+  const written = new Set();
+  // A title that names the file goes, and so does the page's own, over a section of its own.
+  const carried = (heads) => heads.filter((one, at) => one.level > 1 || !(FILE_TITLE.test(title(one)) || (title(one) === page && at < heads.length - 1)));
+  all.forEach(({ heads, body }, at) => {
+    const words = own(body);
+    const last = heads.at(-1);
+    const parent = all[at + 1]?.heads.includes(last);
+    // A heading with nothing under it can be a rule by itself.
+    const bare = last && !words.length && !parent && !FILE_TITLE.test(title(last)) && title(last) !== 'start here' && title(last) !== page;
+    if ((!words.length && !bare) || has.has(`${place(heads, true)}\0\0${same(words)}`)) return;
+    const above = carried(heads);
+    if (!above.length) out.push({ level: 0, text: `# From ${CLAUDE_NAME}` });
+    for (const one of above) {
+      if (!written.has(one)) out.push({ level: one.level, text: one.text });
+      written.add(one);
+    }
+    out.push(...words.map((part) => ({ text: part })));
+  });
+  // At the end of a page with one title a section is a `##`; of one with several, a `#`.
+  const base = tops.length > 1 ? 1 : 2;
+  const levels = out.map((one) => one.level).filter(Boolean);
+  const shift = levels.length ? base - Math.min(...levels) : 0;
+  const levelOf = (one) => (one.level ? Math.min(6, one.level + shift) : base);
+  if (out.length && levelOf(out[0]) > base) out.unshift({ level: 0, text: `# From ${CLAUDE_NAME}` });
+  return out.map((one) => (one.level === undefined ? one.text : one.text.replace(/^#+/, '#'.repeat(levelOf(one))))).join('\n\n');
+}
+
+const CLAUDE_NAME = 'CLAUDE.md';
+
+/**
+ * What only works where the entry file stands: an import of another file, which
+ * only Claude Code reads, or from `.claude/` a relative link. A bare `@name` is
+ * an import where `there` finds such a file, and else somebody's name.
+ */
+function tied(text, from, there = () => false) {
   const prose = outsideFences(text).replace(/`[^`\n]*`/g, '');
-  const imported = [...prose.matchAll(/(?<!\S)@((?:~|\.{1,2})?[\w./-]*[\w-]\.\w+|~\/\S+)/g)].map((match) => match[1]).filter((target) => path.posix.join(from, target) !== CANONICAL_ENTRYPOINT);
-  const links = from === '.' ? [] : [...prose.matchAll(/\]\((?![a-z][a-z\d+.-]*:|#|\/)([^)\s]+)/gi)].map((match) => match[1]).filter((target) => path.posix.join(from, target) !== CANONICAL_ENTRYPOINT);
+  const other = (target) => path.posix.join(from, target) !== CANONICAL_ENTRYPOINT;
+  const imported = [...prose.matchAll(/(?<!\S)@((?:~|\.{1,2})?[\w./-]*[\w-]\.\w+|~\/\S+|[\w./-]*\w)/g)].map((match) => match[1]).filter((target) => other(target) && (/^~|\.\w+$/.test(target) || there(target)));
+  const local = '(?![a-z][a-z\\d+.-]*:|#|/)';
+  const links = from === '.' ? [] : [new RegExp(`\\]\\(${local}([^)\\s]+)`, 'gi'), new RegExp(`^ {0,3}\\[[^\\]]+\\]:\\s*${local}(\\S+)`, 'gim'), new RegExp(`\\b(?:src|href)\\s*=\\s*["']?${local}([^"'\\s>]+)`, 'gi')]
+    .flatMap((shape) => [...prose.matchAll(shape)]).map((match) => match[1]).filter(other);
   return [...new Set([...imported, ...links])];
 }
 
@@ -499,7 +543,7 @@ function rewrites(repo, at = repo) {
       more = ownWords(entry.text, text, from);
       if (!more) return plan;
       const drop = { name, file, text: entry.text };
-      const held = tied(more, from);
+      const held = tied(more, from, (target) => fs.existsSync(path.join(path.dirname(file), target)));
       if (held.length) {
         yours.push(`${name} names ${some(held)}, which would not work from ${CANONICAL_ENTRYPOINT}: draft ${CANONICAL_ENTRYPOINT} with its words in ${toPosix(repo, draftOf(repo, CANONICAL_ENTRYPOINT))}, and run this again for the diff`);
         const draft = plain(draftOf(repo, CANONICAL_ENTRYPOINT))?.text;

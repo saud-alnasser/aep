@@ -9,6 +9,7 @@
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs gate [<effort>] [--when-ticked] [--limit <seconds>]
+//   node .aep/scripts/aep.mjs footprint [<effort>] [--remove <id>,...|all | --keep <id> --why <why> | --not-mine <id>]
 //   node .aep/scripts/aep.mjs review <effort> [--whole]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
@@ -27,6 +28,7 @@
 // command, which it runs in a new surface because the repository asked for it,
 // its `gate:` command, run through `gate.mjs` in the effort's worktree, each `cleanup` its `outside:` declares, run in the main checkout after
 // worktrees go,
+// the programs and containers an effort left running, which `footprint.mjs` lists, and ends where told to,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
 // number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
@@ -54,6 +56,7 @@ import { runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
+import { deleteFiles, endOne, filesOf, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
   gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
@@ -75,6 +78,7 @@ function git(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = 
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
       // quiet: a network call that must never stop on a credential prompt or hang.
       ...(quiet ? { timeout } : {}),
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...(quiet ? { GIT_TERMINAL_PROMPT: '0' } : {}) },
@@ -206,6 +210,7 @@ export function forge(cwd, args, { timeout = 60000, input = null } = {}) {
     cwd,
     encoding: 'utf8',
     timeout,
+    windowsHide: true,
     ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
   });
@@ -422,7 +427,7 @@ function warm(where, settings, surface, { whenChanged = false, runtime = false }
 
 /** The one process start that is not git: the command the repository wrote into `setup:`. */
 function runSetup(command, cwd) {
-  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
   return { ok: result.status === 0, status: result.status, tail };
 }
@@ -1424,6 +1429,7 @@ export function sweep(where) {
   const out = { removed: [], pending: [], kept: [], letters: [], tidied: [], freed: [], trimmed: [] };
   try {
     let trees = worktreeList(where.repo);
+    forgetGone(scratchOf(where), { fence: trees.map((tree) => tree.path) });
     for (const record of readRemoving(where)) {
       if (!fs.existsSync(record.path)) {
         // The worktree went; build output judged its own may still be there.
@@ -2057,6 +2063,7 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
   if (leftovers.length === 0) return null;
 
   const trees = worktreeList(where.repo);
+  const footprint = settled(where, effort, trees.filter((tree) => leftovers.includes(tree.branch) && !same(tree.path, where.main)).map((tree) => tree.path));
   const removed = [];
   const deleted = [];
   const kept = [];
@@ -2124,9 +2131,10 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
     letters.length ? `released drive letter${letters.length > 1 ? 's' : ''} ${[...new Set(letters)].join(', ')}` : null,
     ...pending.map((item) => item.reason),
     ...kept.map((item) => `kept ${item.branch ?? item.surface}: ${item.reason}`),
+    footprint.line || null,
   ].filter(Boolean);
   return {
-    effort, closed: 'merged', already: true, deleted, removed, kept, pending, letters: [...new Set(letters)], tracker: [],
+    effort, closed: 'merged', already: true, deleted, removed, kept, pending, footprint, letters: [...new Set(letters)], tracker: [],
     summary: `${effort} has merged into ${upstream}; ${parts.join('; ')}`,
   };
 }
@@ -2156,7 +2164,10 @@ function close(root, args, { keep = false } = {}) {
     // A merged effort with nothing left locally: there is nothing to close.
     const base = resolveBase(where.repo);
     const done = pickEffort(mergedEfforts(where, base), wanted);
-    if (done) return { effort: done, closed: 'merged', already: true, tracker: [], summary: `${done} has merged into ${base}; there is nothing to close` };
+    if (done) {
+      const { line, ...footprint } = settled(where, done);
+      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${line || 'there is nothing to close'}` };
+    }
     throw new Stop(`no branch holds an effort named ${wanted}`);
   }
   const branch = branchFrom(index, effort);
@@ -2220,6 +2231,9 @@ function close(root, args, { keep = false } = {}) {
   if (held.length > 0 && !stopReason) {
     throw new Stop(`builder worktree${held.length > 1 ? 's' : ''} ${held.map((item) => `${item.tree.path} (${item.work})`).join('; ')} hold${held.length > 1 ? '' : 's'} work not on ${branch}. Bring it in, or release it with aep builder ${effort} --release <name> --discard, then close`, { builders: held.map((item) => item.tree.path) });
   }
+  // Done means someone went through what the work left on this machine.
+  const left = stopReason ? [] : footprintOf(scratchOf(where), effort, [...new Set([surface, ours])], fenceOf(where)).left;
+  if (left.length) throw new Stop(unanswered(effort, left), { left });
   // Ready for review means mergeable as it stands: the branch already carries
   // the newest commit of what its pull request merges into, and passes the
   // repository's own gate there.
@@ -2253,7 +2267,7 @@ function close(root, args, { keep = false } = {}) {
   // friction lines, so the pass stands for the closed branch too.
   if (gatePassed) rememberGate(where, effort, gateKeys(where, effort, gatePassed.command, { tree: where.repo, ref: branch }), gatePassed);
 
-  const outcome = { effort, branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
+  const outcome = { effort, thread: nameOf({ effort, title: spec.fields.title }), branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
   if (stopReason) outcome.reason = stopReason;
   if (gatePassed) outcome.gate = { command: gatePassed.command, remembered: gatePassed.remembered };
   // Building is done: builder worktrees holding no work go, and so do the
@@ -2384,6 +2398,43 @@ function gateStop(effort, gated) {
 }
 
 /**
+ * The open effort a command is about: the one named, else the one whose
+ * worktree it runs in. Where `soft`, no such effort is `{ idle }`, with why.
+ */
+function effortHere(where, wanted, { soft = false, usage }) {
+  const index = effortIndex(where);
+  let effort = null;
+  if (wanted) {
+    effort = pickEffort([...index.keys()], wanted);
+    if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
+  } else {
+    const here = git(where.repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true });
+    const held = here ? [...index.keys()].filter((name) => index.get(name).some((holder) => holder.branch === here) && branchFrom(index, name) === here) : [];
+    if (held.length !== 1) {
+      if (soft) return { idle: 'no open effort is worked on here' };
+      throw new Stop(`usage: ${usage}. With no name it runs in the effort's own worktree`);
+    }
+    [effort] = held;
+  }
+  const branch = branchFrom(index, effort);
+  const holder = holderOf(where, branch);
+  if (!holder) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
+  if (same(holder.path, where.main)) {
+    if (soft) return { idle: 'the main checkout is never an effort\'s surface' };
+    throw heldByMain(where, effort, branch);
+  }
+  return { effort, surface: holder.path };
+}
+
+/** Why an effort is not finished, or null: every check ticked, in one of the states given. */
+function unfinishedWork(where, { effort, surface }, states) {
+  const spec = readSpec(path.join(aepIn(surface, where), 'efforts', effort));
+  const checks = checksOf(spec.body);
+  return states.includes(spec.status) && checks.found && checks.total > 0 && checks.open.length === 0 ? null
+    : `${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`;
+}
+
+/**
  * `aep gate [<effort>] [--when-ticked] [--limit <seconds>]`: the repository's
  * own check, as `close` and `land` run it. With no name, the effort whose
  * worktree this runs in. `--when-ticked` is for a hook: it runs nothing until
@@ -2398,33 +2449,11 @@ function gate(root, args) {
   const whenTicked = Boolean(args.flags['when-ticked']);
   const idle = (reason) => ({ state: 'idle', reason, summary: `the gate did not run: ${reason}` });
   if (whenTicked && !gateOf(where).command) return idle('this repository sets no gate');
-  const index = effortIndex(where);
-  let effort = null;
-  if (wanted) {
-    effort = pickEffort([...index.keys()], wanted);
-    if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
-  } else {
-    const here = git(where.repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true });
-    const held = here ? [...index.keys()].filter((name) => index.get(name).some((holder) => holder.branch === here) && branchFrom(index, name) === here) : [];
-    if (held.length !== 1) {
-      if (whenTicked) return idle('no open effort is worked on here');
-      throw new Stop('usage: aep gate <effort> [--limit <seconds>]. With no name it runs in the effort\'s own worktree');
-    }
-    [effort] = held;
-  }
-  const branch = branchFrom(index, effort);
-  const holder = holderOf(where, branch);
-  if (!holder) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
-  if (same(holder.path, where.main)) {
-    if (whenTicked) return idle('the main checkout is never an effort\'s surface');
-    throw heldByMain(where, effort, branch);
-  }
-  if (whenTicked) {
-    const spec = readSpec(path.join(aepIn(holder.path, where), 'efforts', effort));
-    const checks = checksOf(spec.body);
-    if (spec.status !== 'accepted' || !checks.found || checks.total === 0 || checks.open.length > 0) return idle(`${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`);
-  }
-  const gated = gateRun(where, { effort, surface: holder.path, limit, proposals: true });
+  const at = effortHere(where, wanted, { soft: whenTicked, usage: 'aep gate <effort> [--limit <seconds>]' });
+  const early = whenTicked ? at.idle ?? unfinishedWork(where, at, ['accepted']) : null;
+  if (early) return idle(early);
+  const { effort, surface } = at;
+  const gated = gateRun(where, { effort, surface, limit, proposals: true });
   if (gated.state === 'none') return { effort, ...gated, summary: `${effort}: this repository sets no gate: in ${where.aepRel}/settings.md, so nothing ran` };
   const note = gated.in_force ? '' : '; the base sets none yet, so this one counts once it has merged';
   if (gated.state === 'failed') {
@@ -2758,7 +2787,7 @@ function review(root, args) {
   const scope = whole ? 'whole' : 'delta';
   const diff = whole ? `git diff ${from}...${head}` : against !== from ? `git diff ${against} ${head}` : `git diff ${from}..${head}`;
   return {
-    effort, build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
+    effort, thread: nameOf({ effort, title: readSpec(path.join(aepIn(tree, where), 'efforts', effort)).fields.title }), build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
     ...(against !== from ? { base_merged: merged } : {}),
     adversarial: round === REVIEW_ROUNDS,
     brief: whole
@@ -2796,7 +2825,7 @@ function land(root, args) {
   };
   const specRel = `${where.aepRel}/efforts/${effort}/spec.md`;
   const committed = () => frontmatterOf(showAt(where.repo, branch, specRel));
-  const out = (state, fields) => ({ effort, state, branch, ...fields });
+  const out = (state, fields) => ({ effort, thread: nameOf({ effort, title: committed().title }), state, branch, ...fields });
   const stopped = (reason, next, fields = {}) => out('stopped', { ...fields, stop: reason, summary: `stopped: ${reason}`, next });
 
   // Two review rounds per build: a third round's head never lands until the
@@ -4141,6 +4170,109 @@ function note(root, args) {
   return { effort, kept: true, note: text, summary: `noted on ${effort}'s lane of the board` };
 }
 
+// --- footprint --------------------------------------------------------------------------
+
+/** Where the answers for files made under no effort are kept. */
+const NO_EFFORT = 'no-effort';
+const scratchOf = (where) => path.join(aepIn(where.main, where), 'scratch');
+/** What clearing a footprint never touches, whatever a record says: this repository's own checkouts. */
+const fenceOf = (where) => ({ fence: worktreeList(where.repo).map((tree) => tree.path) });
+
+/** One thing left, in words, with which agent made it where a helper did. */
+const leftLine = (item) => (item.kind === 'file' ? `${item.id}${item.by ? ` (made by ${item.by})` : ''}` : `${item.kind} ${item.id}: ${item.what}`);
+
+/** What `aep close` and the Stop hook say of things that have no answer yet. */
+function unanswered(effort, left) {
+  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file listed); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
+}
+
+/**
+ * `aep footprint [<effort>]`: the list of what an effort left on this machine,
+ * and the agent's answers to it (`footprint.mjs`). `--when-ticked` is the Stop
+ * hook's: it looks only once every check is ticked.
+ */
+function footprint(root, args) {
+  const where = locate(root);
+  const scratch = scratchOf(where);
+  const [wanted] = args.positional;
+  const whenTicked = Boolean(args.flags['when-ticked']);
+  const acts = ['remove', 'keep', 'not-mine'].filter((name) => args.flags[name] !== undefined);
+  if (acts.length > 1) throw new Stop(`one at a time: ${acts.map((name) => `--${name}`).join(' or ')}`);
+  const [act] = acts;
+  const why = typeof args.flags.why === 'string' ? args.flags.why.trim() : '';
+  if (act === 'keep' && !why) throw new Stop('--keep needs --why "<who still needs it, and for what>"');
+  let effort;
+  let surface;
+  // An effort already merged has no branch, and may still have left something.
+  const gone = wanted && !pickEffort([...effortIndex(where).keys()], wanted)
+    ? pickEffort([...new Set([...namedIn(scratch), ...mergedEfforts(where, knownBase(where))])], wanted) : null;
+  if (gone) {
+    effort = gone;
+    surface = surfaceFor(where, gone);
+  } else {
+    const at = effortHere(where, wanted, { soft: !wanted, usage: 'aep footprint <effort>' });
+    const early = at.idle ?? (whenTicked ? unfinishedWork(where, at, ['accepted', 'implemented']) : null);
+    if (early && whenTicked) return { state: 'idle', reason: early, summary: `the footprint was not looked at: ${early}` };
+    // Outside an effort: the files made here that no effort is named for.
+    if (early) effort = null;
+    else ({ effort, surface } = at);
+  }
+  const key = effort ?? NO_EFFORT;
+  const roots = effort ? [...new Set([surface, surfaceFor(where, effort)])] : [];
+  const look = () => {
+    if (effort) return footprintOf(scratch, effort, roots, fenceOf(where));
+    const files = filesOf(scratch, null, fenceOf(where));
+    const about = (item) => saidOf(scratch, key).find((one) => one.id === item.id);
+    return { left: files.filter((item) => !about(item)), kept: files.filter((item) => about(item)?.mine).map((item) => ({ ...item, why: about(item).why })), unread: false };
+  };
+  let now = look();
+  const done = [];
+  if (act) {
+    const asked = String(args.flags[act]).trim();
+    const known = (id) => [...now.left, ...now.kept].find((one) => one.id === id || (one.kind === 'file' && same(one.id, id)));
+    const ids = act === 'remove' && asked === 'all' ? now.left.filter((item) => item.kind === 'file').map((item) => item.id)
+      : known(asked) ? [asked] : asked.split(',').map((part) => part.trim()).filter(Boolean);
+    for (const id of ids) {
+      const item = known(id);
+      if (!item) {
+        // Run twice, the first run removed it, or answered for it.
+        const answered = act === 'not-mine' && saidOf(scratch, key).some((one) => one.id === id && !one.mine);
+        done.push(answered ? `${id} is already marked as not this effort's` : `${id} is not on the list any more`);
+      } else if (act === 'remove') {
+        const removed = item.kind === 'file' ? deleteFiles([item]).stuck.length === 0 : endOne(item);
+        if (!removed) throw new Stop(`${leftLine(item)} is still there: ${item.kind === 'file' ? 'a program holds a file in it. End that program' : 'it did not stop. Stop it by hand'}, then run this again`);
+        done.push(`${item.kind === 'file' ? 'deleted' : 'ended'} ${id}`);
+      } else {
+        say(scratch, key, item, { mine: act === 'keep', why: why || null });
+        done.push(act === 'keep' ? `kept ${id}: ${why}` : `${id} is not this effort's, and is left alone`);
+      }
+    }
+    now = look();
+  }
+  const name = effort ?? 'no effort in particular';
+  const about = [
+    ...done,
+    now.left.length ? unanswered(name, now.left) : null,
+    now.kept.length ? `still needed: ${now.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}` : null,
+    now.unread ? 'this machine would not list its programs, so look for what you started yourself' : null,
+  ].filter(Boolean);
+  return {
+    effort, state: now.left.length ? 'left' : now.kept.length ? 'kept' : 'clear', ...now,
+    ...(now.left.length ? { reason: unanswered(name, now.left) } : {}),
+    summary: about.join('; ') || `${name}: nothing is left on this machine`,
+  };
+}
+
+/** What a merged effort still has on this machine, once AEP's own records of it are gone, and `line`, that in words. */
+function settled(where, effort, surfaces = []) {
+  const found = settle(scratchOf(where), effort, [...new Set([surfaceFor(where, effort), ...surfaces])], fenceOf(where));
+  const line = [
+    found.left.length ? unanswered(effort, found.left) : null,
+    found.kept.length ? `it kept ${found.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}: where nobody needs that any more, aep footprint ${effort} --remove <id>` : null,
+  ].filter(Boolean).join('; ');
+  return { ...found, line };
+}
+
 const COMMANDS = {
   status,
   route,
@@ -4148,6 +4280,7 @@ const COMMANDS = {
   close: swept((root, args) => close(root, args), 'after'),
   land,
   gate,
+  footprint,
   review,
   builder,
   check,
@@ -4263,6 +4396,13 @@ const USAGE = [
   '  gate [<effort>] [--limit <seconds>]                   run the repository\'s own check, its gate:, as',
   '       [--when-ticked]                                  close and land do; a pass on the same tree is',
   '                                                        remembered; --when-ticked waits for the ticks',
+  '  footprint [<effort>]                                  the list of what an effort left on this machine:',
+  '                                                        temporary files its agents made, programs and',
+  '                                                        containers still running from it; close refuses',
+  '                                                        until each has an answer',
+  '        --remove <id>,...|all                           delete those files, end those programs; all is',
+  '                                                        every file without an answer',
+  '        --keep <id> --why <why> | --not-mine <id>       someone still needs it | it is not this effort\'s',
   '  review <effort> [--whole]                             start a review round and record it: the whole',
   '                                                        branch in build 1, else the delta since reviewed:;',
   '                                                        two rounds per build',

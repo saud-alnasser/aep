@@ -78,6 +78,7 @@ function git(cwd, args) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     }).replace(/\s+$/, '');
   } catch {
@@ -430,6 +431,27 @@ function viewOf({ board, repo, now, base, baseSha, commits, win, visions, times,
 // --- the page to share --------------------------------------------------------
 
 /**
+ * The project's own markup with no one's local data. Words and the values of
+ * attributes are cleaned as any other; the markup around them is left as it is, and
+ * in a script or a style only a string that is a path on a machine changes, since
+ * code reads much like one.
+ */
+function cleanMarkup(html) {
+  const clean = (text, as) => stripLocal(text).text.replaceAll('<local>', as);
+  const bare = (quote, value) => `${quote}${/^(?:[A-Za-z]:[\\/]|\\\\|file:|\/(?:Users|home|mnt|tmp|var|opt|root|private|[a-z])\/)/.test(value) ? 'local' : value}${quote}`;
+  return html.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi, (part, open, name, code, close) => {
+    if (name) return `${cleanMarkup(open)}${code.replace(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g, (_, quote, value) => bare(quote, value))}${close}`;
+    if (part.startsWith('<!--')) return '';
+    if (part[0] !== '<') return clean(part, '&lt;local&gt;');
+    return part.replace(/([\w:-]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/g, (whole, key, is, value) => {
+      if (/^(?:class|id|for|role|type|rel)$/i.test(key)) return whole;
+      const quote = /^["']/.test(value) ? value[0] : '';
+      return `${key}${is}${quote}${clean(quote ? value.slice(1, -1) : value, 'local')}${quote}`;
+    });
+  });
+}
+
+/**
  * The view with no one's local data: every string through `stripLocal`, so no
  * absolute path, session id or profile setting leaves the machine. A hook
  * section's `html` is the project's own markup, so only the repository's own
@@ -449,7 +471,7 @@ function shareable(view, repo) {
   const clean = (value, key) => {
     if (typeof value === 'string') {
       // The project's own markup keeps its tags; the words and values in it are cleaned as any other.
-      if (key === 'html') return unplace(value).replace(/<[^>]*>|[^<]+/g, (part) => stripLocal(part).text.replaceAll('<local>', part[0] === '<' ? 'local' : '&lt;local&gt;'));
+      if (key === 'html') return cleanMarkup(unplace(value));
       // The home's file written with `~` names no account, so it stays as the page says it.
       return homeless(value).split(HOME_FILE).map((piece, at) => (at % 2 ? piece : stripLocal(piece).text)).join('');
     }

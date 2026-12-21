@@ -10,10 +10,12 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/catchup/timers]]: arming, changing or ending a heartbeat's timer, or a thread stopped at a usage limit, in the runtime you are in
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
+  - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
+  - [[skills/effort/services]]: a test, a tool or a check needs a service outside this machine: a paid API, a model, email, SMS, payments, cloud, or anything with a quota
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
@@ -39,7 +41,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
-  - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
+  - [[skills/vision/iteration]]: starting or growing the project's kit of debug and test tools, choosing between a unit test, an automated run and an agent driving the app, or making tools that several agents use at once
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
@@ -64,6 +66,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
 - [[templates/rule.template]]: adding something that must always be done in this repository
+- [[templates/service.template]]: writing the manual of an outside service this project calls: how to use it, what it costs and the limit the human set
 - [[templates/spec.template]]: writing an effort's spec.md
 - [[templates/vision.template]]: writing a vision file for /aep:vision
 

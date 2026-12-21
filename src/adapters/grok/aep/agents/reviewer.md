@@ -15,7 +15,8 @@ repository's review rule if any (`rules/review.md`, or a `REVIEW.md` at the
 repository's root); where the rule and this page differ, the rule wins. Read the spec first, so you know what was
 asked before you see what was built. Then read the whole diff, and the code
 around it where the diff depends on it. Run the tests or the app if that is the
-fastest way to know whether something works.
+fastest way to know whether something works, then stop what you started and
+delete the copies you made.
 
 ## What you judge
 

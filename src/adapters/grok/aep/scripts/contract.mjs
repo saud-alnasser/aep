@@ -67,6 +67,7 @@ export const PROTOCOL_FILES = [
   'scripts/check.mjs',
   'scripts/contract.mjs',
   'scripts/disk.mjs',
+  'scripts/footprint.mjs',
   'scripts/gate.mjs',
   'scripts/glass.mjs',
   'scripts/index.mjs',
@@ -80,10 +81,12 @@ export const PROTOCOL_FILES = [
   'skills/catchup/timers.md',
   'skills/ci.md',
   'skills/effort.md',
+  'skills/effort/footprint.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
   'skills/effort/runtimes.md',
+  'skills/effort/services.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
   'skills/effort/tracker.md',
@@ -125,6 +128,7 @@ export const PROTOCOL_FILES = [
   'templates/pull-request.template.md',
   'templates/reference.template.md',
   'templates/rule.template.md',
+  'templates/service.template.md',
   'templates/spec.template.md',
   'templates/vision.template.md',
 ];
@@ -187,7 +191,7 @@ export const SKILL_PAGES = {
 export const AGENTS = ['reviewer', 'scout', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat'];
+export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
