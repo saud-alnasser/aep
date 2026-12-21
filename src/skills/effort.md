@@ -14,7 +14,7 @@ vision's launch, an issue (`/aep:effort #<n>`), or a description, which may
 match an open issue or turn out to be a vision.
 
 Read `index.md`, `product.md` if there is one, the rules, contexts and
-references that apply, and the code to change. If the effort comes from a vision, read its vision file: the launch
+references that apply, and the code to change. If it comes from a vision, read its file: the launch
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
@@ -62,7 +62,7 @@ vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Match the code around you
 or improve it. Subtract before you add: first remove the dead code,
 redundant checks and stale references the change touches. Fix root causes. Keep
-the diff about this effort: note an unrelated problem under `# Needs you`,
+the diff on this effort: note an unrelated problem under `# Needs you`,
 unless the human's settings say to fix it now.
 
 Load a page when it applies:
@@ -77,9 +77,9 @@ Load a page when it applies:
 | a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
-Commit as you go, in the repository's convention; write down what you had to
-learn about a tool with `[[skills/learn]]`. When the step changes, say it on the
-human's board in one line: `aep note <effort> "<what you do now>"`.
+Commit as you go, in the repository's convention; write down what you learned
+about a tool with `[[skills/learn]]`. When the step changes, tell the board:
+`aep note <effort> "<what you do now>"`.
 
 ## 4. Verify
 

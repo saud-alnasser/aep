@@ -1233,7 +1233,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
-| manage | `upgrade`, `upgrade-4`, `audit` |
+| manage | `upgrade`, `upgrade-4`, `fresh`, `audit` |
 
 ## 17. Plugins and adapters
 
@@ -1394,7 +1394,7 @@ the gate holds there too, at `close` and `land`.
 `install.mjs --into <repo>` installs; `--update` upgrades; `--adapters` and
 `--automation` write runtime adapters and forge automation on request;
 `--dry-run` prints without writing. An upgrade replaces AEP's files and never
-touches the repository's, `CLAUDE.md` below excepted, then runs the installed `aep status`, whose sweep
+touches the repository's, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
@@ -1413,13 +1413,12 @@ human to confirm (11.12). `merge: ask` reads as `human`.
 Every target reads `AGENTS.md` itself, so AEP writes no `CLAUDE.md`. Claude Code
 (2.1.277 and later) reads it only where no `CLAUDE.md` or `CLAUDE.local.md`
 stands in the folder it starts in or above it, so one that is there has to
-import it. Install and upgrade turn one that holds only a pointer, such as the
-paragraph AEP wrote before 5.7, into the one line `@AGENTS.md`, and the list
-(19.2) then offers to delete it. A `CLAUDE.md` with any
-text of its own is the repository's. The run says in one line that it lacks the
-import, and adds it, every other byte kept, only under the human's grant:
-`--claude-md`, or `--adapters claude` where the file does not mention
-`AGENTS.md`. One that imports it already is left alone, with nothing printed.
+import it. A project needs `AGENTS.md` alone. An install or upgrade by itself
+changes no `CLAUDE.md`: it says in one line what the file lacks, and the list
+(19.2) offers the change as a diff. Under the human's grant, `--claude-md`, or
+`--adapters claude` where the file does not mention `AGENTS.md`, it makes one
+that holds only a pointer the one line `@AGENTS.md`, and adds that line to one
+with text of its own, every other byte kept. One that imports it already is left alone, with nothing printed.
 `.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A link is
 never written through: not a symlink, not the one line of text git checks one
 out as, not a linked `.claude` folder. Where a file in such a folder hides
@@ -1491,8 +1490,9 @@ write, and lists what still has an older shape, numbered, each with what to do.
 Without `--apply` it changes nothing, and it does not ask which release the repository came from, so
 it finds what an earlier upgrade left behind, and an item is gone once settled:
 
-- **the repository**: a `CLAUDE.md` without the import, or one that holds nothing
-  else while nothing but it hides `AGENTS.md`; an `AGENTS.md` with an
+- **the repository**: a `CLAUDE.md` that alone hides `AGENTS.md`, to go, its own
+  words moved into `AGENTS.md` first, or, where something else hides it too, one
+  without the import; an `AGENTS.md` with an
   older template's words, with the template's blanks, or that never names
   `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
@@ -1507,21 +1507,27 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
 - **the person's machine**: `~/.aep/profile.md`, once no repository beside this
   one needs it; a missing or older roster; preferences that name this project;
   a global instructions file that says `profile.md` once it is `settings.md`,
-  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`.
+  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`; in
+  Claude Code's own settings, an auto mode list without `"$defaults"`, model
+  settings for a model the roster does not name, `CLAUDE_CODE_EFFORT_LEVEL`,
+  AEP's old repository name, or a file that is not JSON.
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are
 replaced, what is missing is added at the end, and every other line stays. An
 older template's words are whole paragraphs, word for word: one a person changed
 is theirs. Nothing is ever cut from a global file, for which AEP gave out no
-wording; its lines that may repeat what AEP carries are named, unnumbered.
+wording; its lines that may repeat what AEP carries are named, unnumbered. An
+agent that would write one of these files anew drafts it under
+`.aep/scratch/upgrade/`, and the list shows that draft as the diff; an
+`AGENTS.md` not laid out as the template is named for one.
 
 The list prints each change's name, `<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
-change, keeps the line endings, and refuses a bare `--apply`, a file with no
+change, a `CLAUDE.md` whose words moved removed with it, keeps the line endings, and refuses a bare `--apply`, a file with no
 change, and an id that is no longer the change's, since the human saw another.
 A link in the repository is never written through, and two global files that are
 one through a link are one item, under the file's own name.
-`CLAUDE.md` is the installer's to write (`--claude-md`). A file that is not
+A file that is not
 plain UTF-8 text, or that mixes line endings, is named as not looked at.
 
 What only a reader can judge comes after, unnumbered: contexts and the product
@@ -1531,7 +1537,10 @@ page whose code had ten commits or more since they were last edited, and, with
 
 `/aep:manage` replaces AEP's files, shows this list once, and updates what the
 human names, each kind by its own command or by hand, open efforts in their own
-surfaces. What they decline is listed again at the next upgrade.
+surfaces. What they decline is listed again at the next upgrade. Its `fresh`
+page goes further, on request: the repository's own pages written again from the
+code as it is, finished efforts deleted once what still binds has a home, and no
+application code changed.
 
 ## 20. Release
 
@@ -1575,9 +1584,9 @@ upgrade notes.
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
-- `CLAUDE.md` is never created, is replaced where only a pointer, kept to
-  the byte where it has text of its own and no grant, and unchanged by a second
-  run or where it imports `AGENTS.md` already;
+- `CLAUDE.md` is never created, is kept to the byte without a grant, and
+  unchanged by a second run or where it imports `AGENTS.md` already; `aep upgrade`
+  moves its words into `AGENTS.md` and removes it only as the diff accepted;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the
   repository's own instructions, and not on one in a code block;
 - `open` and `builder` refuse below the disk floor and warn below the mark;
@@ -1598,9 +1607,11 @@ upgrade notes.
   `status` lists the ask to raise it;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
-- `board --data` and `--live` round-trip: the live page's render of the
-  documents equals `--out`'s page, a part past the size limit reads back
-  whole, no document holds a local path, and the page never writes to the db;
+- `board --serve` answers only this machine, sends a page that is open the
+  change when a file or a ref moves and nothing while none does, starts once,
+  and stops when told; `board --share` writes a page with no local path or
+  request in it, and says when nothing changed since the last; the guard refuses
+  an agent's write to the board's own files, and `aep note` keeps to its limits;
 - `catchup` reports a running, waiting, stopped, failed and landed effort, an
   at-least and an at-most measure, none, and a beat where nothing changed, the
   same data drawn as Markdown and as a page that loads nothing; an input with

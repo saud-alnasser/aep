@@ -4071,12 +4071,14 @@ function settings(root, args) {
  * `--from` is the folder holding AEP's files, whose kit and labels the
  * repository's are read against.
  * `--apply "<file>@<id>,..."` writes the new text it showed for an `AGENTS.md`
- * or a global instructions file, for the files the human accepted; the id is the
- * change's own, so a text that moved on since is refused, not written.
+ * or a global instructions file, and removes a `CLAUDE.md` whose words
+ * `AGENTS.md` holds, for the files the human accepted; the id is the change's
+ * own, so a text that moved on since is refused, not written. A text drafted
+ * under `.aep/scratch/upgrade/` is shown and written the same way.
  */
 function upgrade(root, args) {
-  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
   const where = locate(root);
+  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply, { at: where.main });
   const from = args.flags.from ? path.resolve(args.flags.from) : null;
   if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names the folder holding AEP's files, and there is no protocol.md in ${from}`);
   const board = boardFor(where.main);

@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
-  aepHome, carriedLines, homeSettings, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
+  aepHome, carriedLines, homeSettings, importEntry, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
 import { insideLink, linkTarget } from './disk.mjs';
@@ -141,23 +141,21 @@ function imports(repo) {
 }
 
 /**
- * The entry file that does nothing but import `AGENTS.md`, or null. Claude
- * Code reads `AGENTS.md` by itself once no such file is in the folder it starts
- * in or above it, so the import is kept while anything else there would hide
- * `AGENTS.md`: the other entry file, a person's `CLAUDE.local.md`, a `CLAUDE.md`
- * above the repository, or one in a folder of it, for a session started there.
- * In a worktree's main checkout the same file goes too, and any other counts.
- * `~/.claude/CLAUDE.md` hides nothing.
+ * The one entry file that keeps Claude Code from reading `AGENTS.md` by
+ * itself, or null. It reads `AGENTS.md` once no such file is in the folder it
+ * starts in or above it, so removing this one helps only while nothing else
+ * there would hide `AGENTS.md`: the other entry file, a person's
+ * `CLAUDE.local.md`, a `CLAUDE.md` above the repository, or one in a folder of
+ * it, for a session started there. In a worktree's main checkout the same file
+ * goes too, and any other counts. `~/.claude/CLAUDE.md` hides nothing.
  */
-function needlessEntry(repo, at) {
+function soleEntry(repo, at) {
   if (!fs.existsSync(path.join(repo, CANONICAL_ENTRYPOINT)) || linkTarget(repo, CANONICAL_ENTRYPOINT) !== null) return null;
   const names = ['CLAUDE.md', '.claude/CLAUDE.md'];
   const stands = (folder, rel) => fs.existsSync(path.join(folder, ...rel.split('/')));
   const here = names.filter((rel) => stands(repo, rel));
-  if (here.length !== 1 || linkTarget(repo, here[0]) !== null) return null;
+  if (here.length !== 1 || linkTarget(repo, here[0]) !== null || insideLink(repo, here[0])) return null;
   const [entry] = here;
-  const only = entry === 'CLAUDE.md' ? /^\uFEFF?\s*@(?:\.\/)?AGENTS\.md\s*$/ : /^\uFEFF?\s*@\.\.\/AGENTS\.md\s*$/;
-  if (!only.test(read(path.join(repo, ...entry.split('/'))) ?? '')) return null;
   const inside = new Set();
   for (const file of (git(repo, ['ls-files', '-z']) ?? '').split('\0')) {
     for (let folder = path.posix.dirname(file); folder !== '.' && folder !== '.claude' && !inside.has(folder); folder = path.posix.dirname(folder)) inside.add(folder);
@@ -239,6 +237,32 @@ function projectLines(repo) {
   return body.split(/\r?\n/).filter((line) => new RegExp(`^- (?:\\d{4}-\\d{2}-\\d{2}: )?${name}:`, 'i').test(line));
 }
 
+/** What AEP's own repository was called before. */
+const OLD_SOURCES = ['saud-alnasser/skills'];
+
+/** What in Claude Code's own settings holds an agent back or names what is gone, each as `[what, how]`. */
+function claudeSettings(roster) {
+  const file = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json');
+  const text = read(file);
+  if (text === null) return [];
+  let own;
+  try {
+    own = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return [['~/.claude/settings.json is not JSON, so Claude Code ignores it', 'show the human the line at fault']];
+  }
+  const out = [];
+  const bare = Object.entries(own?.autoMode ?? {}).filter(([, list]) => Array.isArray(list) && list.length && !list.includes('$defaults')).map(([name]) => `autoMode.${name}`);
+  if (bare.length) out.push([`~/.claude/settings.json sets ${bare.join(' and ')} without "$defaults", which throws away every built-in rule there`, `add "$defaults" as the first item of ${bare.length > 1 ? 'each' : 'it'}`]);
+  const known = roster.entries.map((entry) => entry.id);
+  const stale = known.length ? Object.keys(own?.modelSettings ?? {}).filter((id) => !known.includes(id.replace(/\[[^\]]*\]$/, ''))) : [];
+  if (stale.length) out.push([`~/.claude/settings.json has modelSettings for ${some(stale)}, which your roster does not name`, 'remove them, or give the model you use now its own, chosen again and not carried over']);
+  if (own?.env?.CLAUDE_CODE_EFFORT_LEVEL) out.push(['~/.claude/settings.json sets CLAUDE_CODE_EFFORT_LEVEL, which overrides the level of every agent AEP launches', 'remove it; the roster and each spec set the level']);
+  const old = OLD_SOURCES.filter((name) => text.includes(name));
+  if (old.length) out.push([`~/.claude/settings.json names ${old.join(', ')}, which is now saud-alnasser/aep`, 'write the new name']);
+  return out;
+}
+
 // --- files that are a person's ------------------------------------------------------
 
 /** The entrypoint's way in, as the template has it. */
@@ -252,13 +276,46 @@ const START = 'Read `.aep/protocol.md`: the rules, who decides what, the loop, a
 const OLD_ENTRY = [
   ['Read `.aep/protocol.md`. It is the bootstrap: the primitives, where state lives, how to discover what is relevant, the workflow, and the invariants that hold on every turn. Everything else loads when its `use-when` fires \u2014 nothing here needs to list it.', START],
   ['Read `.aep/protocol.md`. It is the bootstrap \u2014 the primitives, where state lives, how to discover what is relevant, the workflow, and the invariants that hold on every turn. Everything else loads when its `use-when` fires.', START],
+  ['Read `.aep/protocol.md`. It is the bootstrap: the primitives, where state lives, how to discover what is relevant, the workflow, and the invariants that hold on every turn. Everything else loads when its `use-when` fires, so nothing here needs to list it.', START],
+  ['Read `.aep/protocol.md` before anything else. It is the bootstrap; everything else loads when its `use-when` fires.', START],
   ['Nothing about the protocol is restated in this file. A summary in an entrypoint is a second home for the rules, and it is the copy that drifts.', ''],
   ['## About this file AEP wrote it because the repository had no entrypoint. **It is yours now** \u2014 no upgrade will touch it. Extend it with anything that must be true on every turn and genuinely cannot wait for a rule to load. Keep that list short. Anything conditional belongs in `.aep/rules/` with a `use-when`, where it costs nothing until it applies.', ''],
+  ['## About this file AEP wrote it because the repository had no entrypoint. **It is yours now**, and no upgrade will touch it. Extend it with anything that must be true on every turn and genuinely cannot wait for a rule to load. Keep that list short. Anything conditional belongs in `.aep/rules/` with a `use-when`, where it costs nothing until it applies.', ''],
 ].map(([words, now]) => {
   const said = words.split(' ').map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
   // Whole paragraphs, wrapped anywhere; one that goes takes the blank line above it.
   return [new RegExp(`(^|\\n)${now ? '' : '\\n?'}${said}[ \\t]*(?:\\n|$)(?=\\n|$)`, 'g'), (_, start) => `${start}${now}`];
 });
+
+/** `text` in paragraphs, a fenced block whole. */
+function paragraphs(text) {
+  const out = [[]];
+  let fence = null;
+  for (const line of text.split('\n')) {
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark) fence = fence === null ? mark : mark[0] === fence[0] && mark.length >= fence.length ? null : fence;
+    if (!line.trim() && fence === null) out.push([]);
+    else out.at(-1).push(line);
+  }
+  return out.map((lines) => lines.join('\n')).filter((block) => block.trim());
+}
+
+/**
+ * What an entry file says that `agents` does not, in its own words: without the
+ * import, a pointer to `AGENTS.md`, an older template's words, and what stands
+ * there already. A title becomes a section, since the page has one.
+ */
+function ownWords(text, agents) {
+  const same = (block) => block.replace(/\s+/g, ' ').trim();
+  const there = new Set(paragraphs(agents).map(same));
+  let left = text.replace(/^\uFEFF/, '');
+  for (const [old, now] of OLD_ENTRY) left = left.replace(old, now);
+  left = left.replace(/^[ \t]*@\S*AGENTS\.md[ \t]*$/gm, '');
+  const kept = paragraphs(left).filter((block) => !there.has(same(block)) && !(block.trim() && importEntry(block).state === 'replaced') && !/^# +(?:CLAUDE(?:\.md)?)$/i.test(block.trim()));
+  // A heading all of whose words went, goes.
+  const words = kept.filter((block, at) => !(/^#{1,6} [^\n]+$/.test(block.trim()) && (at === kept.length - 1 || /^#{1,6} /.test(kept[at + 1]))));
+  return words.map((block) => block.replace(/^# (?=\S)/, '## ')).join('\n\n');
+}
 
 /** What a runtime with no session hook needs in its global file to find the person's preferences. */
 const pointerTo = (name) => [
@@ -351,10 +408,11 @@ export function diffOf(before, after) {
  * lines only the human can judge as `yours`. `id` stands for this one
  * change, so that what is written is what was shown.
  */
-function rewrites(repo) {
+function rewrites(repo, at = repo) {
   const out = [];
   const skipped = [];
   const yours = [];
+  const idOf = (...texts) => createHash('sha256').update(texts.join('\0')).digest('hex').slice(0, 7);
   const add = (where, name, file, planOf, beside = '') => {
     const found = plain(file);
     if (!found) return;
@@ -362,11 +420,32 @@ function rewrites(repo) {
       skipped.push(`${name}: ${found.skip}, so it is not edited here`);
       return;
     }
-    const { why, next } = planOf(found.text);
-    if (why.length && next !== found.text) out.push({ where, name, beside, file, why, ...found, next, id: createHash('sha256').update(`${found.text}\0${next}`).digest('hex').slice(0, 7) });
+    const plan = planOf(found.text);
+    const { drop = null } = plan;
+    let { why, next } = plan;
+    // A text drafted for the human to read stands in place of the one made here.
+    const draft = plain(draftOf(repo, name));
+    if (draft && !draft.skip && draft.text !== found.text) {
+      if (name === CANONICAL_ENTRYPOINT && !draft.text.includes('.aep/protocol.md')) skipped.push(`${toPosix(repo, draftOf(repo, name))}: it does not lead to .aep/protocol.md, so it is not offered`);
+      else [why, next] = [[`has a new text drafted for it${drop ? `, and ${drop.name} goes with it` : ''}`], draft.text];
+    }
+    if (why.length && (next !== found.text || drop)) out.push({ where, name, beside, file, why, ...found, next, drop, id: idOf(found.text, next, ...(drop ? [drop.text] : [])) });
   };
   // A link to another file is that file's, and git keeps the link's text as its target.
-  if (linkTarget(repo, CANONICAL_ENTRYPOINT) === null) add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), entryPlan);
+  if (linkTarget(repo, CANONICAL_ENTRYPOINT) === null) {
+    const name = soleEntry(repo, at);
+    const file = name ? path.join(repo, ...name.split('/')) : null;
+    const entry = name ? plain(file) : null;
+    let words = '';
+    add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), (text) => {
+      const plan = entryPlan(text);
+      if (!plan.next.startsWith('# ') || !/^## Start here$/m.test(plan.next)) yours.push(`${CANONICAL_ENTRYPOINT} is not laid out as this release's template: draft it from templates/agents.template.md with every fact kept, in ${toPosix(repo, draftOf(repo, CANONICAL_ENTRYPOINT))}, and run this again for the diff`);
+      words = entry && !entry.skip ? ownWords(entry.text, plan.next) : '';
+      if (!words) return plan;
+      return { why: [...plan.why, `lacks what ${name} says, which moves into it: ${CANONICAL_ENTRYPOINT} alone is enough, since every runtime reads it once ${name} is gone`], next: ended(plan.next, `${words}\n`), drop: { name, file, text: entry.text } };
+    });
+    if (entry && !entry.skip && !words) out.push({ where: 'repository', name, beside: '', file, why: [`says nothing ${CANONICAL_ENTRYPOINT} does not, and Claude Code 2.1.277 and later reads ${CANONICAL_ENTRYPOINT} by itself once it is gone`], ...entry, next: null, drop: null, id: idOf(entry.text, 'removed') });
+  }
   const home = [SETTINGS_FILE, OLD_HOME_SETTINGS].find((name) => fs.existsSync(path.join(aepHome(), name)));
   // Two runtimes may read one file through a link: it is one change, and it serves both.
   const files = new Map();
@@ -393,9 +472,18 @@ function rewrites(repo) {
   return { out, skipped, yours };
 }
 
-/** `aep upgrade --apply "<file>@<id>,..."`: writes the new text of the files named, where it is still the change the list showed. */
-export function rewrite(root, names) {
-  const all = rewrites(path.dirname(root)).out;
+/** Where an agent drafts the new text of a person's file, for `aep upgrade` to show as a diff: never committed. */
+const draftOf = (repo, name) => path.join(repo, '.aep', 'scratch', 'upgrade', ...name.replace(/^~\//, 'home/').split('/'));
+
+/** The whole change of one item: its lines, then those of the file that goes with it. */
+const changeOf = (item) => [
+  ...(item.next === null ? [`${item.name}, removed:`, ...item.text.replace(/\n$/, '').split('\n').map((line) => `-${line}`)] : diffOf(item.text, item.next)),
+  ...(item.drop ? ['', `${item.drop.name}, removed:`, ...item.drop.text.replace(/\n$/, '').split('\n').map((line) => `-${line}`)] : []),
+];
+
+/** `aep upgrade --apply "<file>@<id>,..."`: writes the new text of the files named, or removes the file, where it is still the change the list showed. */
+export function rewrite(root, names, { at = path.dirname(root) } = {}) {
+  const all = rewrites(path.dirname(root), at).out;
   const said = (item) => `${item.name}@${item.id}`;
   const stop = (reason) => {
     const text = `nothing was written: ${reason}`;
@@ -417,15 +505,20 @@ export function rewrite(root, names) {
   const lines = [];
   for (const { item } of wanted) {
     try {
-      fs.writeFileSync(item.file, item.next.replace(/\n/g, item.eol), 'utf8');
+      if (item.next === null) fs.rmSync(item.file);
+      else fs.writeFileSync(item.file, item.next.replace(/\n/g, item.eol), 'utf8');
+      // Only once its words are in the file that keeps them.
+      if (item.drop) fs.rmSync(item.drop.file);
+      fs.rmSync(draftOf(path.dirname(root), item.name), { force: true });
     } catch (error) {
       const text = `${item.name} could not be written (${error.code ?? error.message})${written.length ? `; written before it: ${written.join(', ')}` : ', and nothing else was'}`;
       return { stop: text, text: `${lines.join('\n')}${text}\n`, summary: text };
     }
     written.push(item.name);
-    lines.push(`${item.name}:`, ...diffOf(item.text, item.next).map((line) => `  ${line}`), '');
+    lines.push(`${item.name}:`, ...changeOf(item).map((line) => `  ${line}`), '');
   }
-  const summary = `wrote ${written.join(', ')}`;
+  const gone = wanted.flatMap(({ item }) => [...(item.next === null ? [item.name] : []), ...(item.drop ? [item.drop.name] : [])]);
+  const summary = [written.length > wanted.filter(({ item }) => item.next === null).length ? `wrote ${wanted.filter(({ item }) => item.next !== null).map(({ item }) => item.name).join(', ')}` : '', gone.length ? `removed ${gone.join(', ')}` : ''].filter(Boolean).join('; ');
   return { written, text: `${lines.join('\n')}\n${summary}\n`, summary };
 }
 
@@ -445,17 +538,16 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const add = (where, what, how, extra = {}) => items.push({ where, what, how, ...extra });
 
   // The repository's files.
-  if (!imports(repo)) {
+  const { out: texts, skipped, yours } = rewrites(repo, at);
+  // Where something else would hide AGENTS.md still, the entry file stays, and imports it.
+  if (!imports(repo) && !texts.some((item) => item.next === null || item.drop)) {
     const entry = fs.existsSync(path.join(repo, 'CLAUDE.md')) ? 'CLAUDE.md' : '.claude/CLAUDE.md';
     const text = plain(path.join(repo, ...entry.split('/')))?.text ?? '';
     add('repository', `${entry} does not import AGENTS.md, so Claude Code does not load it`, insideLink(repo, entry) ? 'its folder is a link, which AEP does not write through: add the import there by hand, or a CLAUDE.md with the one line @AGENTS.md' : 'install.mjs --update --claude-md adds the one line, every other byte kept', { file: entry, diff: diffOf(text, ended(text, entry === 'CLAUDE.md' ? '@AGENTS.md\n' : '@../AGENTS.md\n')) });
   }
-  const needless = needlessEntry(repo, at);
-  if (needless) add('repository', `${needless} holds only the import of AGENTS.md, which Claude Code 2.1.277 and later reads by itself`, `git rm ${needless}, once everyone here runs that version or newer`);
-  const { out: texts, skipped, yours } = rewrites(repo);
   unseen.push(...skipped);
   look.push(...yours);
-  const offer = (item) => add(item.where, `${item.name}${item.beside ? ` (${item.beside})` : ''} ${item.why.join(', and ')}`, `aep upgrade --apply "${item.name}@${item.id}"`, { file: item.name, diff: diffOf(item.text, item.next) });
+  const offer = (item) => add(item.where, `${item.name}${item.beside ? ` (${item.beside})` : ''} ${item.why.join(', and ')}`, `aep upgrade --apply "${item.name}@${item.id}"`, { file: item.name, diff: changeOf(item) });
   texts.filter((item) => item.where === 'repository').forEach(offer);
   if (/^_(?:Replace this line with|Name the command that checks)/m.test(read(path.join(repo, CANONICAL_ENTRYPOINT)) ?? '')) add('repository', 'AGENTS.md still has the blanks AEP left in it', 'say what this repository is and the command that checks a change', { file: CANONICAL_ENTRYPOINT });
   const old = movable(root);
@@ -513,6 +605,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const roster = modelRoster();
   if (!roster.entries.length) add('machine', 'there is no model roster, so every agent runs on its runtime\'s own model', 'propose one (skills/learn/models) for the human to confirm');
   else if (roster.problems.length) add('machine', `the model roster has an older shape: ${some(roster.problems, 2)}`, 'propose the same entries as skills/learn/roster shows them');
+  for (const [what, how] of claudeSettings(roster)) add('machine', what, how);
   const mine = projectLines(at);
   if (mine.length) add('machine', `${plural(mine.length, 'preference')} in ~/.aep/${path.basename(homeSettings())} ${mine.length > 1 ? 'are' : 'is'} about this project alone`, 'move each to .aep/settings.local.md here');
   texts.filter((item) => item.where === 'machine').forEach(offer);

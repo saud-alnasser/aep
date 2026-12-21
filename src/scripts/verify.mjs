@@ -1153,7 +1153,8 @@ section('install', () => {
 // where nothing of the repository's can be lost, and anywhere else only under
 // the human's grant.
 section('entrypoint', async () => {
-  const { TARGETS, importEntry } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const { TARGETS } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const { importEntry } = contract;
   const LINE = '@AGENTS.md\n';
   const OLD = '## Start here\n\nRead **`AGENTS.md`** in this directory. It is this repository\'s entrypoint,\nand it is not specific to any one runtime.\n';
   const OWN = '# House rules\n\nUse the tabs.  \n\n\n';
@@ -1203,7 +1204,9 @@ section('entrypoint', async () => {
   ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves one that imports it byte for byte, with nothing said', about(still));
   write(repo, 'CLAUDE.md', OLD);
   const replaced = run('--update');
-  ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
+  ok(bytes('CLAUDE.md') === OLD && about(replaced).length === 1 && /aep upgrade shows its removal/.test(about(replaced)[0]), 'an upgrade leaves 5.6.0\'s pointer for the human to remove, and says where', about(replaced));
+  run('--update', '--claude-md');
+  eq(bytes('CLAUDE.md'), LINE, 'and replaces it under the grant');
   write(repo, 'CLAUDE.md', OWN);
   const kept = run('--update');
   ok(bytes('CLAUDE.md') === OWN && about(kept).length === 1 && /--update --claude-md/.test(about(kept)[0]), 'an upgrade leaves the repository\'s own text, and one line names the grant', about(kept));
@@ -1220,18 +1223,18 @@ section('entrypoint', async () => {
   // `.claude/CLAUDE.md` is the same file in its other home.
   clear();
   write(repo, '.claude/CLAUDE.md', OLD);
-  run('--update');
+  run('--update', '--claude-md');
   ok(bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n' && bytes('CLAUDE.md') === null, 'a pointer in .claude/CLAUDE.md is replaced there, and no second file appears', bytes('.claude/CLAUDE.md'));
   write(repo, 'CLAUDE.md', OWN);
   const both = run('--update');
   ok(bytes('CLAUDE.md') === OWN && about(both).length === 0, 'an import in either file is enough', about(both));
 
   write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
-  run('--update');
+  run('--update', '--claude-md');
   ok(bytes('CLAUDE.md') === OWN && bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n', 'a pointer beside the repository\'s own text is the one replaced');
   write(repo, '.claude/AGENTS.md', 'Real rules.\n');
   write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
-  run('--update');
+  run('--update', '--claude-md');
   eq(bytes('.claude/CLAUDE.md'), 'Read `AGENTS.md`.\n', 'a pointer to an AGENTS.md beside it is kept');
   fs.rmSync(path.join(repo, '.claude', 'AGENTS.md'));
 
@@ -1247,7 +1250,7 @@ section('entrypoint', async () => {
   ok(fs.readFileSync(path.join(repo, 'CLAUDE.md')).equals(wide) && about(utf16).length === 1 && /UTF-16/.test(about(utf16)[0]), 'a UTF-16 file is left alone, and the run says why', about(utf16));
   fs.writeFileSync(path.join(repo, 'CLAUDE.md'), OLD);
   fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o444);
-  const locked = run('--update');
+  const locked = run('--update', '--claude-md');
   fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o644);
   ok(locked.code === 0 && about(locked).length === 1, 'a file that cannot be written does not stop the upgrade', locked.stderr || about(locked));
 
@@ -5569,7 +5572,7 @@ section('leftovers', async () => {
 
     // One of each kind, as an older release or a busy year would leave them.
     write(repo, '.aep/settings.md', '---\ntracker: none\n---\n\n# Settings\n');
-    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n');
+    write(repo, 'CLAUDE.md', '# Checks\n\nRun the checks.\n');
     write(repo, '.aep/rules/version-control.md', '---\nuse-when: "committing"\nbase: main\n---\n\n# Version control\n');
     write(repo, '.aep/contexts/area.md', '---\nuse-when: "working on the area"\npaths:\n  - src/kept.ts\n---\n\n# Area\n\nStart at `src/old.ts`, then `src/kept.ts`. Plan with /aep:specify. Mine go in `~/.aep/profile.md`.\n');
     write(repo, '.aep/references/tool.md', '---\nuse-when: "using the tool"\nversion: "1.0"\nsource: https://example.com\n---\n\n# Tool\n\nSee [[skills/tdd]].\n');
@@ -5600,7 +5603,6 @@ section('leftovers', async () => {
     };
     const run = left.survey(aepDir, options);
     const has = (pattern, label) => ok(run.items.some((item) => pattern.test(item.what)), label, run.text);
-    has(/^CLAUDE\.md does not import AGENTS\.md/, 'a CLAUDE.md without the import is listed');
     has(/rules\/version-control\.md still holds settings/, 'settings left in a rule are listed');
     has(/^no gate: is set/, 'a repository with no gate is offered one');
     has(/no \.aep\/product\.md/, 'a missing product page is listed');
@@ -5618,10 +5620,10 @@ section('leftovers', async () => {
     has(/^~\/\.claude\/CLAUDE\.md says profile\.md, which is now settings\.md/, 'a global file with an old name is listed, with why');
     ok(run.look.some((line) => /^~\/\.claude\/CLAUDE\.md, line 7: may repeat what AEP carries now \(shipping a change to AEP\); those lines are yours to judge$/.test(line)), 'a line of it that may repeat AEP is named, unnumbered', run.look);
     has(/^~\/\.codex\/AGENTS\.md does not say where your preferences are/, 'a global file of a runtime with no hook is offered a pointer to them');
-    has(/^AGENTS\.md has the words of an older release's template/, 'an AGENTS.md with an older template\'s words is listed');
+    has(/^AGENTS\.md has the words of an older release's template, and lacks what CLAUDE\.md says/, 'an AGENTS.md with an older template\'s words is listed, with the CLAUDE.md whose words move into it');
     has(/^AGENTS\.md still has the blanks/, 'and one whose blanks nobody filled');
     const of = (pattern) => run.items.find((item) => pattern.test(item.what))?.diff ?? [];
-    eq([of(/^CLAUDE\.md does not/), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' ', ' Run the checks.', '+', '+@AGENTS.md'], ['-Preferences go in `~/.aep/profile.md`.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
+    eq([of(/^AGENTS\.md has/).slice(-10), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' These words are ours.', '+', '+## Checks', '+', '+Run the checks.', '', 'CLAUDE.md, removed:', '-# Checks', '-', '-Run the checks.'], ['-Preferences go in `~/.aep/profile.md`.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
     ok(of(/^AGENTS\.md has/).includes('-Nothing about the protocol is restated in this file. A summary in an entrypoint') && of(/^AGENTS\.md has/).includes('+Read `.aep/protocol.md`: the rules, who decides what, the loop, and where') && !of(/^AGENTS\.md has/).some((line) => /^-.*ours/.test(line)) && run.text.includes('       -Nothing about the protocol'), 'the older template\'s words change, and the repository\'s own stay', of(/^AGENTS\.md has/));
     ok(run.look.some((line) => /contexts\/area\.md \(10 commits\)/.test(line)), 'a context whose code moved on is named to reread, unnumbered', run.look);
     eq(run.items.map((item) => item.n), run.items.map((_, at) => at + 1), 'the items are numbered from 1');
@@ -5633,9 +5635,9 @@ section('leftovers', async () => {
     ok(/Not looked at:\n {2}- open pull request and issue bodies: gh is not installed/.test(unread.text), 'what could not be read is named', unread.text);
 
     // Settling one item takes it, and only it, off the list.
-    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n\n@AGENTS.md\n');
+    write(repo, '.aep/product.md', '---\nuse-when: "deciding what to build"\n---\n\n# Product\n\nTabs.\n');
     const fewer = left.survey(aepDir, options);
-    eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
+    eq(fewer.items.map((item) => item.what), run.items.map((item) => item.what).filter((what) => !/product\.md/.test(what)), 'a settled item is gone, and the rest stay');
     const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
     const apply = (...names) => node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--apply', ...names], { cwd: repo, env });
     const shown = (pattern) => /--apply "([^"]+)"/.exec(run.items.find((item) => pattern.test(item.what)).how)[1];
@@ -5645,7 +5647,8 @@ section('leftovers', async () => {
     ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, a file with no change, one without its change\'s name and one whose change moved on write nothing', refused.map((result) => result.stdout));
     ok(apply(`${entryName},${path.join(home, '.claude', 'CLAUDE.md')}${claudeName.slice(claudeName.indexOf('@'))}`).code === 0, 'an accepted file is written, by the name shown or the path a shell made of it');
     eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n\r\nAfter a merge run claude plugin marketplace update aep-marketplace.\r\n', 'as the diff showed it, its line endings kept');
-    ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept');
+    ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n\n## Checks\n\nRun the checks\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept, those of its CLAUDE.md among them');
+    ok(!fs.existsSync(path.join(repo, 'CLAUDE.md')), 'and that file is gone in the same accepted change');
     eq(read(path.join(home, '.codex', 'AGENTS.md')), '# Mine too\n', 'and one not accepted is left');
     ok(apply(entryName).code === 1, 'a second --apply finds no new text');
 
@@ -5672,9 +5675,8 @@ section('leftovers', async () => {
     write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
     ok(left.survey(aepDir).unseen.some((line) => /CLAUDE\.md: it mixes two kinds of line endings/.test(line)), 'a file that cannot be written back byte for byte is named as not looked at');
 
-    // A CLAUDE.md that only imports AGENTS.md can go, while nothing else hides AGENTS.md.
-    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /holds only the import/.test(item.what)).map((item) => item.what.split(' ')[0]);
-    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    // A CLAUDE.md that says nothing more than AGENTS.md can go, while nothing else hides AGENTS.md.
+    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /says nothing AGENTS\.md does not/.test(item.what)).map((item) => item.what.split(' ')[0]);
     eq(spare(), [], 'a repository with no CLAUDE.md is offered nothing about one');
     for (const [rel, text] of [['CLAUDE.md', '@AGENTS.md\n'], ['CLAUDE.md', '\uFEFF@./AGENTS.md\r\n'], ['.claude/CLAUDE.md', '@../AGENTS.md\n']]) {
       write(repo, rel, text);
@@ -5683,6 +5685,44 @@ section('leftovers', async () => {
     }
     write(repo, 'CLAUDE.md', '@AGENTS.md\n\nUse the tabs.\n');
     eq(spare(), [], 'one with a word of its own is not');
+    ok(left.survey(aepDir).items.some((item) => /^AGENTS\.md lacks what CLAUDE\.md says/.test(item.what) && item.diff.includes('+Use the tabs.') && item.diff.includes('-@AGENTS.md') && !item.diff.includes('+@AGENTS.md')), 'its words move into AGENTS.md instead, the import left behind');
+    write(repo, 'CLAUDE.md', '## Start here\n\nRead **`AGENTS.md`** in this directory. It is this repository\'s entrypoint,\nand it is not specific to any one runtime.\n');
+    eq(spare(), ['CLAUDE.md'], 'the pointer AEP wrote before 5.7 is offered to go');
+    const removal = left.survey(aepDir).items.find((item) => item.file === 'CLAUDE.md');
+    ok(removal.diff[0] === 'CLAUDE.md, removed:' && removal.diff.length === 5, 'with every line of it shown', removal.diff);
+    const removed = /--apply "([^"]+)"/.exec(removal.how)[1];
+    ok(apply(removed).code === 0 && !fs.existsSync(path.join(repo, 'CLAUDE.md')), 'and goes once accepted');
+    ok(apply(removed).code === 1, 'a second run finds nothing to remove');
+
+    // An agent's own draft goes through the same diff.
+    const draftAt = path.join(repo, '.aep', 'scratch', 'upgrade', 'AGENTS.md');
+    const held = read(path.join(repo, 'AGENTS.md'));
+    const better = '# Ours\n\nA tool for tabs.\n\n## Start here\n\nRead `.aep/protocol.md`.\n';
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', '# Ours\n\nNo way in.\n');
+    ok(left.survey(aepDir).unseen.some((line) => /does not lead to \.aep\/protocol\.md/.test(line)), 'a draft that leaves AEP out is not offered');
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', better);
+    const drafted = left.survey(aepDir).items.find((item) => /^AGENTS\.md has a new text drafted/.test(item.what));
+    ok(drafted?.diff.includes('+A tool for tabs.') && read(path.join(repo, 'AGENTS.md')) === held, 'a drafted AGENTS.md is shown as a diff, nothing written', drafted?.diff);
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', `${better}\nOne line more.\n`);
+    ok(apply(/--apply "([^"]+)"/.exec(drafted.how)[1]).code === 1 && read(path.join(repo, 'AGENTS.md')) === held, 'a draft that changed after it was shown is refused');
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', better);
+    ok(apply(/--apply "([^"]+)"/.exec(drafted.how)[1]).code === 0 && read(path.join(repo, 'AGENTS.md')) === better && !fs.existsSync(draftAt), 'the one shown is written, and its draft goes');
+    write(repo, 'AGENTS.md', held);
+
+    // Claude Code's own settings, where they hold an agent back.
+    const machine = (value) => { write(home, '.claude/settings.json', typeof value === 'string' ? value : JSON.stringify(value)); return left.survey(aepDir).items.filter((item) => /settings\.json/.test(item.what)).map((item) => item.what); };
+    const rosterAt = path.join(home, '.aep', 'settings.md');
+    const settingsText = read(rosterAt);
+    eq(machine({ autoMode: { environment: ['$defaults', 'mine'] }, env: { OTHER: '1' } }), [], 'settings that hold nothing back are not listed');
+    ok(/autoMode\.environment without "\$defaults"/.test(machine({ autoMode: { environment: ['mine'], allow: ['$defaults'] } }).join('\n')), 'an auto mode list without $defaults is listed');
+    ok(/CLAUDE_CODE_EFFORT_LEVEL/.test(machine({ env: { CLAUDE_CODE_EFFORT_LEVEL: 'high' } }).join('\n')), 'a level that overrides every agent is listed');
+    ok(/which is now saud-alnasser\/aep/.test(machine({ autoMode: { environment: ['$defaults', 'github.com/saud-alnasser/skills'] } }).join('\n')), 'the old name of AEP\'s repository is listed');
+    ok(/is not JSON/.test(machine('{ "a": ').join('\n')), 'a file Claude Code cannot read is listed');
+    eq(machine({ modelSettings: { 'gone-1': {} } }), [], 'with no roster, no model is called stale');
+    write(home, '.aep/settings.md', '---\nmodels:\n  - id: here-1\n    provider: anthropic\n    tier: strong\n    fills: [strong]\n    roles: [builder]\n---\n');
+    ok(/modelSettings for gone-1,/.test(machine({ modelSettings: { 'gone-1': {}, 'here-1[1m]': {} } }).join('\n')), 'settings of a model the roster does not name are listed, one it names is not');
+    write(home, '.aep/settings.md', settingsText);
+    fs.rmSync(path.join(home, '.claude', 'settings.json'));
     write(repo, 'CLAUDE.md', '@AGENTS.md\n');
     const above = path.dirname(repo);
     for (const [folder, rel] of [[repo, 'CLAUDE.local.md'], [repo, '.claude/CLAUDE.md'], [above, 'CLAUDE.md'], [above, '.claude/CLAUDE.md'], [above, 'CLAUDE.local.md']]) {
@@ -6187,7 +6227,7 @@ section('board', async () => {
   r = aep(repo, 'board');
   text = read(page);
   ok(r.code === 0 && text.includes('<a href="https://example.com/page">the web</a>') && text.includes('<a href="../docs/page.md">beside it</a>'), 'a link to http(s) or a relative path is kept');
-  ok(!/href="[^"]*(javascript|data:)/i.test(text) && !/href="\u0001/.test(text) && ['Scripted', 'Controlled', 'Inlined'].every((label) => text.includes(`>${label}</p>`)), 'a javascript:, a control-prefixed or a data: link keeps its words and loses its target', text.match(/href="[^"]*"/g));
+  ok(!/href="[^"]*(javascript|data:)/i.test(text) && !/href="\u0001/.test(text) && ['Scripted', 'Controlled', 'Inlined'].every((label) => new RegExp(`>${label}<`, 'i').test(text)), 'a javascript:, a control-prefixed or a data: link keeps its words and loses its target', text.match(/href="[^"]*"/g));
 
   // A repository with no vision, and one with no commit yet, still get a page.
   const plain = installedRepo('board-plain');
