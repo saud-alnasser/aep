@@ -46,7 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -516,7 +516,7 @@ function appendToSection(file, heading, line) {
  * Adding is the test, not touching. The default branch holds nothing, and an
  * effort that has merged into it is no longer open, so no branch holds it.
  */
-function effortIndex(where) {
+function effortIndex(where, { remember = false } = {}) {
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
@@ -524,40 +524,97 @@ function effortIndex(where) {
   const copy = knownBase(where);
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
-  const late = new Set();
-  const landed = (branch, effort) => {
+  const landed = (branch, effort, late) => {
     let squashed = false;
     for (const ref of copy !== base ? [base, copy] : [base]) {
-      const how = mergedHow(where, ref, branch, effort);
+      const seen = {};
+      const how = mergedHow(where, ref, branch, effort, seen);
       if (how === 'squash') {
-        if (carriedBy(where, ref, branch, effort)) return true;
+        if (carriedBy(where, ref, branch, effort, seen)) return true;
         squashed = true;
       } else if (how) return true;
     }
-    if (squashed) late.add(branch);
+    if (squashed) late.push(effort);
     return false;
   };
+  // What one branch holds follows from three commits: its own and the base's
+  // two copies. It is read once for them where the caller only shows it.
+  const kept = remember ? recalled(where, base, copy) : null;
+  const read = (name, of) => (kept ? kept.once(name, of) : of());
   const index = new Map();
   const named = new Set();
   const merged = new Set();
   for (const name of refs) {
-    if (name.includes('/') || !specOn(where, name, name)) continue;
-    if (landed(name, name)) merged.add(name);
-    else named.add(name);
+    if (name.includes('/')) continue;
+    const own = read(name, () => {
+      const late = [];
+      return specOn(where, name, name) ? { merged: landed(name, name, late), late } : null;
+    });
+    if (!own) continue;
+    if (own.merged) merged.add(name);
+    else {
+      named.add(name);
+      index.set(name, [{ branch: name, claims: 1, ...(own.late.length ? { late: true } : {}) }]);
+    }
   }
-  for (const name of named) index.set(name, [{ branch: name, claims: 1, ...(late.has(name) ? { late: true } : {}) }]);
 
   for (const name of refs) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
-    const claim = effortsAddedBy(where, base, name);
-    for (const effort of claim) {
-      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || landed(name, effort)) continue;
-      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length, ...(late.has(name) ? { late: true } : {}) }]);
+    const other = read(`${name} claims`, () => {
+      const late = [];
+      const claim = effortsAddedBy(where, base, name);
+      return { claim, late, open: claim.filter((effort) => specOn(where, name, effort) && !landed(name, effort, late)) };
+    });
+    for (const effort of other.open) {
+      if (named.has(effort) || merged.has(effort)) continue;
+      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: other.claim.length, ...(other.late.includes(effort) ? { late: true } : {}) }]);
     }
   }
+  kept?.keep();
   // The branches named for an effort that has merged, for the sweep.
   Object.defineProperty(index, 'merged', { value: [...merged] });
   return index;
+}
+
+/** Raised when how a branch is judged changes, so an older answer is not used. */
+const RECALL = 1;
+
+/**
+ * What was already read of each branch, kept in the main checkout's scratch and
+ * keyed by the commits it follows from, so a commit or a fetch asks again and
+ * nothing else does. Only for what is shown (`boardFor`): whatever deletes a
+ * branch or a worktree reads git itself.
+ */
+function recalled(where, base, copy) {
+  const file = path.join(aepIn(where.main, where), 'scratch', 'branches.json');
+  let old = {};
+  try {
+    const said = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (said.version === RECALL) old = said.branches;
+  } catch { /* none yet, or not whole: read again */ }
+  const at = new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).map((line) => line.split(' ')));
+  const under = [where.aepRel, at.get(base), at.get(copy)];
+  const now = {};
+  return {
+    once(name, of) {
+      const tip = at.get(name.split(' ')[0]);
+      const key = [tip, ...under].join(' ');
+      const told = Object.hasOwn(old, name) ? old[name] : null;
+      const answer = tip && told?.key === key ? told.answer : of();
+      now[name] = { key, answer };
+      return answer;
+    },
+    keep() {
+      const text = JSON.stringify({ version: RECALL, branches: now });
+      if (text === JSON.stringify({ version: RECALL, branches: old })) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(`${file}.${process.pid}`, text, 'utf8');
+        fs.renameSync(`${file}.${process.pid}`, file);
+      } catch { /* a checkout that cannot be written reads git each time */ }
+    },
+  };
 }
 
 /** Local branches named for their effort whose effort has merged into the base. */
@@ -587,14 +644,16 @@ function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
 }
 
-/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. */
-function mergedHow(where, base, branch, effort) {
+/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. `seen` keeps what it read, for `carriedBy`. */
+function mergedHow(where, base, branch, effort, seen = {}) {
   if (!base) return null;
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
   if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
   // Stamped, it is judged by the stamp alone; `carriedBy` is what shows nothing came after.
-  return squashCommit(where, base, effort, branch) ? 'squash' : null;
+  seen.changed = changedOn(where, base, branch);
+  seen.squash = squashCommit(where, base, effort, branch, seen.changed);
+  return seen.squash ? 'squash' : null;
 }
 
 /**
@@ -607,13 +666,12 @@ function mergedHow(where, base, branch, effort) {
  * commit. Null where none of these is there, and at once where the base does
  * not carry the spec, as for every effort still open.
  */
-function squashCommit(where, base, effort, branch) {
+function squashCommit(where, base, effort, branch, changed = changedOn(where, base, branch)) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
   if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (commits.length === 0) return null;
   const stamped = () => commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
-  const changed = changedOn(where, base, branch);
   if (changed === null) return stamped();
   if (changed.length === 0) return commits[0];
   const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
@@ -642,12 +700,10 @@ function changedOn(where, base, branch) {
  * commit, not the base's tip, so later merges touching the same files do not
  * make a merged branch look unmerged.
  */
-function carriedBy(where, base, branch, effort) {
-  const changed = changedOn(where, base, branch);
+function carriedBy(where, base, branch, effort, { changed = changedOn(where, base, branch), squash = squashCommit(where, base, effort, branch, changed) } = {}) {
   // Where git cannot compare them, nothing shows the base carries the branch.
   if (changed === null) return false;
   if (changed.length === 0) return true;
-  const squash = squashCommit(where, base, effort, branch);
   return squash ? carriesAt(where, squash, branch, changed) : false;
 }
 
@@ -3035,7 +3091,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
   const where = locate(root);
   const settings = readSettings(root, { shared });
   const trees = worktreeList(where.repo);
-  const index = effortIndex(where);
+  const index = effortIndex(where, { remember: true });
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
   // Sizing a large build folder takes tens of seconds: each folder gets a
   // share of the budget, and one cut short says "at least".
@@ -3528,7 +3584,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -4041,6 +4097,39 @@ function upgrade(root, args) {
   return survey(root, { at: where.main, efforts: board.efforts, visions: board.visions, bodies: items, labels, from, ...(args.flags.repos ? { repos: path.resolve(args.flags.repos) } : {}) });
 }
 
+/** The most characters a note may have: one line beside the effort's name. */
+const NOTE_MAX = 140;
+/** The least time between two notes on one effort, unless its stage or its ticks moved. */
+const NOTE_EVERY_MS = 10 * 60000;
+
+/**
+ * `aep note <effort> <words>`: what the effort is doing now, one line that the
+ * board shows on its lane until the next one. It is the only part a model has
+ * in the board, so it is rationed here, not by asking: one line, and one in ten
+ * minutes unless the effort moved on. One too soon is dropped with success, so
+ * nobody spends another turn on it. This machine's alone, in the main
+ * checkout's scratch; it runs no git.
+ */
+function note(root, args) {
+  const [name, ...words] = args.positional;
+  const text = words.join(' ').replace(/\s+/g, ' ').trim();
+  if (!name || !text) throw new Stop('usage: aep note <effort> "<what it is doing now>"');
+  if (text.length > NOTE_MAX) throw new Stop(`a note is one line, ${NOTE_MAX} characters at most; this is ${text.length}`);
+  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
+  const effort = pickEffort(known, name);
+  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
+  const { fields, body } = readSpec(path.join(root, 'efforts', effort));
+  const moved = [fields.status, fields.stage, fields.build, checksOf(body).ticked].join(' ');
+  const file = path.join(mainAep(root), 'scratch', effort, 'now.md');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  const [, before] = stat ? fs.readFileSync(file, 'utf8').split('\n') : [];
+  const wait = stat && before === moved ? NOTE_EVERY_MS - (Date.now() - stat.mtimeMs) : 0;
+  if (wait > 0) return { effort, kept: false, summary: `not needed: ${effort} has a note from the last ${NOTE_EVERY_MS / 60000} minutes and has not moved on. Carry on with the work` };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n${moved}\n`, 'utf8');
+  return { effort, kept: true, note: text, summary: `noted on ${effort}'s lane of the board` };
+}
+
 const COMMANDS = {
   status,
   route,
@@ -4054,6 +4143,7 @@ const COMMANDS = {
   fold,
   bodies,
   settings,
+  note,
   upgrade,
 };
 
@@ -4169,8 +4259,9 @@ const USAGE = [
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
   '                                                        milestones, efforts in flight, merges, what waits',
-  '        [--data <dir>] [--live <dir>]                  --data: its data as db documents and a manifest;',
-  '                                                        --live: the page that draws them from the db',
+  '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
+  '        --share <dir>                                   the page as it is now, to publish, nothing local',
+  '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',

@@ -35,7 +35,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -60,6 +60,7 @@ export const REASONS = {
   worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
   isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
+  board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
   unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
   later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
@@ -373,6 +374,22 @@ function effortAt(where, base) {
   return { vision, allow: [...allow] };
 }
 
+/** `value()` as a property of `out`, asked for when it is first read, and once. */
+function whenRead(out, name, value) {
+  Object.defineProperty(out, name, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const found = value();
+      Object.defineProperty(out, name, { value: found, writable: true, configurable: true, enumerable: true });
+      return found;
+    },
+  });
+}
+
+/** A context with some of it changed. A copy would read what `whenRead` puts off. */
+const over = (context, changed) => Object.assign(Object.create(context), changed);
+
 /**
  * Fills in what `decide` needs from the session's working directory: the
  * project's roots (the toplevel, the main checkout, every worktree), the base
@@ -384,23 +401,23 @@ function effortAt(where, base) {
 export function resolveContext(context = {}) {
   const cwd = context.cwd ?? process.cwd();
   const out = { ...context, cwd };
-  if (!out.roots) {
+  // Each git call costs a process, and most commands need none of these, so
+  // the checkouts and the base are looked up when a check first asks.
+  if (!out.roots) whenRead(out, 'roots', () => {
     const roots = [];
-    const top = git(cwd, ['rev-parse', '--show-toplevel']);
+    const [top, common] = (git(cwd, ['rev-parse', '--show-toplevel', '--path-format=absolute', '--git-common-dir']) ?? git(cwd, ['rev-parse', '--show-toplevel']) ?? '').split(/\r?\n/);
     if (top) roots.push(top);
-    const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
     if (common && path.basename(common) === '.git') roots.push(path.dirname(common));
     const list = git(cwd, ['worktree', 'list', '--porcelain']);
     for (const line of (list ?? '').split(/\r?\n/)) if (line.startsWith('worktree ')) roots.push(line.slice(9));
     if (process.env.CLAUDE_PROJECT_DIR) roots.push(process.env.CLAUDE_PROJECT_DIR);
     if (!roots.length) roots.push(cwd);
-    out.roots = roots;
-  }
-  if (!out.mainRoot) out.mainRoot = out.roots[1] ?? out.roots[0];
+    return roots;
+  });
+  if (!out.mainRoot) whenRead(out, 'mainRoot', () => out.roots[1] ?? out.roots[0]);
   if (out.base === undefined) {
     const said = (root) => SETTINGS.map((rel) => frontmatterField(path.join(root, '.aep', ...rel.split('/')), 'base')).find(Boolean);
-    out.base = said(out.mainRoot) ?? said(out.roots[0])
-      ?? defaultBranch(cwd);
+    whenRead(out, 'base', () => said(out.mainRoot) ?? said(out.roots[0]) ?? defaultBranch(cwd));
     // The base as committed. The working copy above is one edit away from
     // naming another branch, so a push is asked about for either, and what is
     // judged by the base's copy goes by this one. Looked up once, and only when
@@ -1200,7 +1217,7 @@ function checkAlias(name, alias, rest, context) {
     return /\bmerge\b/i.test(expansion) ? 'merge' : /\brelease\b/i.test(expansion) ? 'release' : null;
   }
   const words = splitCommands(expansion)[0] ?? [];
-  return checkForge(name, [...words, ...rest], { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 });
+  return checkForge(name, [...words, ...rest], over(context, { aliasDepth: (context.aliasDepth ?? 0) + 1 }));
 }
 
 /** A forge's REST or GraphQL call that merges a pull request or creates a release. */
@@ -1259,7 +1276,7 @@ function checkGit(args, context) {
   if (alias !== undefined) {
     // An alias of an alias of an alias is not followed further: asked.
     if ((context.aliasDepth ?? 0) >= 3) return 'alias';
-    const deeper = { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 };
+    const deeper = over(context, { aliasDepth: (context.aliasDepth ?? 0) + 1 });
     if (alias.startsWith('!')) {
       return checkShell(`${alias.slice(1)} ${args.slice(i + 1).join(' ')}`, { ...deeper, unclearWrap: true, granted: undefined });
     }
@@ -1341,7 +1358,7 @@ function checkWords(words, context, depth) {
     // Where the program starts is a guess: read every place it could start,
     // and any word that is a command line of its own (`su bob -c "…"`), with
     // any merge found asked as a shape the guard cannot read and nothing granted.
-    const ctx = { ...context, unclearWrap: true, granted: undefined };
+    const ctx = over(context, { unclearWrap: true, granted: undefined });
     for (let at = 0; at < command.length; at++) {
       const found = (depth < 3 && /\s/.test(command[at]) ? checkShell(command[at], ctx, depth + 1) : null) ?? checkWords(command.slice(at), ctx, depth);
       if (found) return found;
@@ -1362,7 +1379,7 @@ function checkWords(words, context, depth) {
         const found = checkShell(script, context, depth + 1);
         if (found) return found;
       } else {
-        const found = checkShell(script, { ...context, granted: undefined }, depth + 1);
+        const found = checkShell(script, over(context, { granted: undefined }), depth + 1);
         if (found) return found === 'allow' ? 'shape' : found;
       }
     }
@@ -1428,9 +1445,9 @@ function commandDir(text, cwd) {
  */
 function checkShell(text, context, depth = 0) {
   const lone = loneCommand(text, context.cwd);
-  if (lone) return checkWords(lone.words, lone.dir ? { ...context, cwd: lone.dir } : context, depth);
+  if (lone) return checkWords(lone.words, lone.dir ? over(context, { cwd: lone.dir }) : context, depth);
   const commands = splitCommands(text);
-  const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  const ctx = commands.length > 1 && !context.chained ? over(context, { chained: true }) : context;
   // What is refused wins over what is asked, wherever it sits in the line.
   let allowed = null;
   let first = null;
@@ -1474,14 +1491,25 @@ function inside(target, root) {
   return target === root || target.startsWith(`${root}/`);
 }
 
+/** The checkout `cwd` is in, by its `.git`, where git itself would look for it; null where the roots were passed in. */
+function checkoutOf(context) {
+  if (!Object.getOwnPropertyDescriptor(context, 'roots')?.get || process.env.GIT_DIR || process.env.GIT_WORK_TREE) return null;
+  for (let at = path.resolve(context.cwd); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, '.git'))) return at;
+    if (path.dirname(at) === at) return null;
+  }
+}
+
 function checkWrite(target, context) {
   if (typeof target !== 'string' || !target) return null;
   const absolute = canonical(path.resolve(context.cwd, target));
+  if (/\/\.aep\/scratch\/board\//.test(absolute)) return 'board';
   // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
-  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
-  if (allowed.some((root) => inside(absolute, root))) return null;
+  const allows = (roots) => roots.filter(Boolean).map(canonical).some((root) => inside(absolute, root));
+  // The checkout the session is in, found without git, holds nearly every write.
+  if (allows([context.aepHome, plans, checkoutOf(context), ...[context.tmp].flat()]) || allows(context.roots)) return null;
   // A folder the project's settings declare under outside: is the project's to write.
   const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
   const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
@@ -1563,7 +1591,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
   const kind = grantFor(found);
   const granted = kind && typeof ctx.allowedAt === 'function' ? new Set(ctx.allowedAt(where) ?? []) : null;
   if (granted?.has(kind)) {
-    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), { ...ctx, granted }) : null;
+    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), over(ctx, { granted })) : null;
     if (!rest || rest === 'allow') return { decision: 'allow', reason: REASONS.granted };
     found = rest;
   }
