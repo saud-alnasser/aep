@@ -57,9 +57,8 @@ the model that ran in the report.
 
 To propose a roster, ask each runtime what it offers: T3 Code's
 `orchestrator_capabilities` lists its providers and their models; Claude Code
-takes `opus`, `sonnet`, `haiku` or `fable`, or a full model id, and `/model`
-lists them; for Codex, check `codex --help` on this machine for how it lists
-its models.
+takes a family name (`opus`) or a full model id, and `/model` lists them; for
+Codex, `codex --help` says how it lists its models.
 
 ### Claude Code sub-agents
 
@@ -72,6 +71,9 @@ definition sets one; the plugin's reviewer and scout carry their levels, so a
 dispatch that forgets still lands at high and medium, and only the parameter
 can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
+
+A workflow (`ultracode`) runs only when the human asks for one, each of its
+agents on the model and level `aep route` picks.
 
 ## A thread's name
 
@@ -94,8 +96,8 @@ only when the subject changes, never for a step or a state.
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without one, the same report carries a Markdown table or the text progress
-strip `aep status` prints (`[[skills/write/visuals]]`).
+Without one, the same report carries a Markdown table or the text bars
+`aep status` prints (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

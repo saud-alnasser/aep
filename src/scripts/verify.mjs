@@ -329,6 +329,40 @@ const ROSTER_542 = [
   '',
 ].join('\n');
 
+// The roster page's worked example, verbatim: one model for strong and frontier.
+const ROSTER_580 = [
+  '---',
+  'default:                                         # the roster-wide settings, one block',
+  '  model: { id: claude-opus-5-6, level: medium }  # for anything unmatched; the last fallback',
+  '  floor: { tier: balanced }                      # no model whose own tier is lower',
+  '  cap: { level: max }                            # the highest level any agent runs at',
+  'models:',
+  '  - id: claude-sonnet-5-6',
+  '    provider: anthropic                          # required',
+  '    fallback: claude-opus-5-6                    # optional: an id, or a list tried in order',
+  '    tier: balanced                               # one value: what the model IS',
+  '    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]',
+  '    roles: [scout, mechanical, builder]          # optional: only these roles',
+  '    levels: { any: medium }                      # level per role; `any` for the rest',
+  '    when: [read-only scouting, mechanical edits] # a hint that breaks ties',
+  '  - id: claude-opus-5-6',
+  '    provider: anthropic',
+  '    tier: frontier',
+  '    fills: [strong, frontier]                    # the strongest there is serves both',
+  '    levels: { reviewer: high, any: medium }',
+  '    when: [nearly all work, the default for everything]',
+  '  - id: gpt-6-3-astra',
+  '    provider: openai',
+  '    fallback: claude-opus-5-6',
+  '    tier: frontier',
+  '    fills: [frontier]',
+  '    roles: [3d, art]',
+  '    levels: { any: high }',
+  '    only-when: [role is 3d or art, adversarial review of 3d or art work]   # a gate',
+  '---',
+  '',
+].join('\n');
+
 // The 5.4.0 shape, which still reads.
 const HUMAN_ROSTER = [
   '---',
@@ -3994,11 +4028,19 @@ section('guard', async () => {
   ok(garbage.code === 0 && garbage.stdout.trim() === '', 'the guard hook stays silent on bad input');
 });
 
-section('effort', async () => {
+section('spec-fields', async () => {
   // The field: a spec says low, medium or high, and check refuses anything else.
   const repo = installedRepo('effort-field');
-  const check = () => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
-  const reindex = () => node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  // One run per state of the repository, however many claims read it.
+  let seen = null;
+  const check = () => {
+    seen ??= node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+    return seen;
+  };
+  const reindex = () => {
+    seen = null;
+    return node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  };
   const spec = (effort) => write(repo, '.aep/efforts/9-levels/spec.md', `---\nstatus: accepted\neffort: ${effort}\n---\n\n# Outcome\n\nLevels.\n\n# Checks\n\n- [ ] one\n`);
   for (const level of contract.EFFORT_LEVELS) {
     spec(level);
@@ -4102,8 +4144,12 @@ section('effort', async () => {
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
   reindex();
   ok(check().code === 0, 'check accepts a vision\'s effort-cap: medium and product: vision', check().stdout);
-  fs.rmSync(path.join(repo, '.aep', 'efforts', '9-levels'), { recursive: true });
-  reindex();
+});
+
+section('effort', async () => {
+  const repo = installedRepo('effort-cap');
+  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
+  node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'vision');
 
@@ -4230,7 +4276,7 @@ section('effort', async () => {
     'model claude-fable-5-2 in <home>/profile.md names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id',
     'no model in <home>/profile.md fills balanced: add balanced to a model\'s fills: (one model may fill several tiers); until then a balanced ask runs on the nearest stronger',
   ], 'an older roster is reported for each entry with no provider and each tier it leaves empty');
-  eq([human.entries[0].levels.plan, human.entries[0].roles.includes('debug'), human.entries[3].levels.any, human.entries[3].when[1]], ['high', true, 'high', 'design arena for a decision hard to reverse (public contract, data at rest, architecture)'], 'levels read as a map whose keys are roles served, and a trigger keeps its parenthesis');
+  eq([human.entries[0].levels.plan, human.entries[0].roles, human.entries[3].levels.any, human.entries[3].when[1]], ['high', [], 'high', 'design arena for a decision hard to reverse (public contract, data at rest, architecture)'], 'levels read as a map that names no role, and a trigger keeps its parenthesis');
   const H = (options) => contract.routeModel(human, options);
   eq(['builder', 'reviewer', 'vision', 'plan', 'debug', 'ui', 'tune', 'writing'].map((role) => H({ role, tier: contract.roleTier(role) }).model.id), Array(8).fill('claude-opus-5-5'), 'every role that designs, builds, reviews or writes runs on the default');
   eq([H({ role: 'scout', tier: 'fast' }).model.id, H({ role: 'scout', tier: 'fast' }).model.level, H({ role: 'mechanical', tier: 'fast' }).model.id], ['claude-sonnet-5-5', 'medium', 'claude-opus-5-5'], 'scouts run on the fast model the roster names; mechanical work on the model the roster names for it');
@@ -4292,6 +4338,35 @@ section('effort', async () => {
   eq([inline.paths, inline.odd], [['a (b, c)', 'd'], ['x (y', 'z']], 'an inline list splits at top-level commas; an unbalanced one at every comma');
   const said0 = contract.rosterText(roster);
   ok(said0.startsWith('claude-haiku (claude): fast; claude-sonnet (claude): fast/strong;') && said0.includes('gpt-x (openai): strong, reviewer') && said0.includes('claude-max (claude): frontier, rare') && said0.endsWith('; floor claude-sonnet'), 'the roster reads as one line', said0);
+
+  // 5.8: one model for strong and frontier, so the step up is a level.
+  profile(ROSTER_580);
+  const single = contract.modelRoster({ home });
+  const singleCap = contract.effortCap({ home });
+  eq([single.problems, contract.rosterLimits(single, singleCap)], [[], []], 'the 5.8 example reads clean and holds nothing back');
+  const climb = (ran, options = {}) => {
+    const up = contract.escalateModel(options.roster ?? single, { role: options.role ?? 'builder', ran, cap: options.cap ?? 'max', level: (pick) => pick.model?.level ?? 'medium', why: options.why ?? 'its check failed' });
+    return [up.pick.model?.id, up.level, up.to];
+  };
+  eq([climb({ tier: 'balanced', level: 'medium' }), climb({ tier: 'strong', level: 'medium' }), climb({ tier: 'strong', level: 'high' }), climb({ tier: 'frontier', level: 'xhigh' }), climb({ tier: 'strong', level: 'max' })],
+    [['claude-opus-5-6', 'medium', 'model'], ['claude-opus-5-6', 'high', 'level'], ['claude-opus-5-6', 'xhigh', 'level'], ['claude-opus-5-6', 'max', 'level'], ['claude-opus-5-6', 'max', null]], 'failed work goes to a stronger model, then up a level at a time to the cap, then nowhere');
+  eq([climb({ tier: 'balanced', level: 'high' }), climb({ tier: 'strong', level: 'high' }, { cap: 'high' })], [['claude-opus-5-6', 'high', 'model'], ['claude-opus-5-6', 'high', null]], 'a stronger model never starts below the level that failed, and the cap still holds');
+  profile(ROSTER_542);
+  const gatedTop = contract.modelRoster({ home });
+  eq(climb({ tier: 'strong', level: 'high' }, { roster: gatedTop }), ['claude-fable-5-2', 'high', 'model'], 'where another model is the frontier, failed strong work opens its gate');
+  // What holds a roster's own models back is said, each with its way out.
+  const limitsOf = (text) => {
+    profile(text);
+    return contract.rosterLimits(contract.modelRoster({ home }), contract.effortCap({ home })).join('\n');
+  };
+  ok(/work that failed on claude-opus-5-6 at high has nothing stronger to go to[^\n]*the cap is high\. Raise the cap/.test(limitsOf(ROSTER_580.replace('level: max', 'level: high'))), 'a roster whose cap leaves failed work nowhere to go is named');
+  ok(/the gate "opus failed twice" of claude-fable-5-2 names a model \(opus\)/.test(limitsOf(ROSTER_542.replace('strong failed twice on the same problem', 'opus failed twice'))), 'a gate that names a model, which no ask does, is named');
+  ok(/the level floor, medium, cancels low:/.test(limitsOf(ROSTER_542)), 'a level floor that cancels low is named');
+  ok(/claude-opus-5-6 asks for xhigh, above the cap, high/.test(limitsOf(ROSTER_580.replace('level: max', 'level: high').replace('reviewer: high', 'reviewer: xhigh'))), 'a level above the cap is named');
+  const sonnetFirst = '---\ndefault:\n  model: { id: s }\nmodels:\n  - id: s\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n  - id: o\n    provider: anthropic\n    tier: strong\n    roles: [ui]\n  - id: f\n    provider: anthropic\n    tier: frontier\n    only-when: [strong failed twice]\n---\n';
+  ok(/only a gated model serves builder at strong, reviewer at strong, vision at strong/.test(limitsOf(sonnetFirst)), 'roles only a gated model serves are named');
+  const general = limitsOf(sonnetFirst.replace('    roles: [ui]\n', '    levels: { ui: high }\n'));
+  ok(!/only a gated model/.test(general), 'a model with levels for one role and no roles: serves every role', general);
 
   // The 5.4.2 roster: tier and fills apart, a floor that names a tier, a
   // default at the top, when: as a hint, only-when: as a gate, and fallbacks.
@@ -4404,6 +4479,13 @@ section('effort', async () => {
   ok(!unpaid.ok && /codex could not start a model: ERROR: your account has no plan that includes Codex/.test(unpaid.signal), 'a CLI that is signed in but has no usable plan fails the probe, and says why', unpaid);
   fs.writeFileSync(planFile, '', 'utf8');
   const paid = contract.probeProvider('openai', { env: probeEnv });
+  // The probe asks about the very model, and reports the CLI's error, never its notice about input.
+  if (process.platform === 'win32') write(fakeBin, 'codex.cmd', '@echo off\r\necho Reading additional input from stdin... 1>&2\r\necho ERROR: {"type":"error","error":{"message":"asked %6 %7"}} 1>&2\r\nexit /b 1\r\n');
+  else write(fakeBin, 'codex', '#!/bin/sh\necho "Reading additional input from stdin..." >&2\necho "ERROR: {\\"type\\":\\"error\\",\\"error\\":{\\"message\\":\\"asked $6 $7\\"}}" >&2\nexit 1\n');
+  const asked = contract.probeProvider('openai', { env: probeEnv, model: 'gpt-6-3-astra' });
+  ok(!asked.ok && /could not start a model: asked -m gpt-6-3-astra$/.test(asked.signal), 'the probe names the model being routed, and reports the real error', asked);
+  ok(!/-m /.test(contract.probeProvider('openai', { env: probeEnv, model: 'x & calc' }).signal), 'an id with shell characters never reaches the shell');
+  eq([contract.probeError('Reading prompt from stdin...\nplain words'), contract.probeError('{"message":"the \\"x\\" model is not supported"}'), contract.probeError('banner\nERROR: no plan')], ['plain words', 'the "x" model is not supported', 'ERROR: no plan'], 'an error is found past notices and banners, and inside JSON');
   ok(paid.ok && paid.signal === 'codex started a model', 'with a plan the same CLI passes the probe', paid);
   fs.rmSync(planFile);
   // A CLI that hangs is killed with everything it started, never left running.
@@ -4460,7 +4542,7 @@ section('effort', async () => {
   const stageOf = (fields) => { const s = contract.effortStage(fields); return `${s.stage}${s.round ? ` ${s.round}` : ''}`; };
   eq([stageOf({}), stageOf({ commits: 2 }), stageOf({ commits: 2, ticked: 1, total: 3 }), stageOf({ ticked: 3, total: 3 }), stageOf({ status: 'implemented', ticked: 3, total: 3 })], ['plan', 'build', 'prove', 'review', 'land'], 'the stage follows the record: plan, build, prove, review, land');
   eq([stageOf({ ticked: 0, total: 11, stage: 'review 1' }), stageOf({ ticked: 3, total: 3, stage: 'build' }), stageOf({ stage: 'soon' })], ['review 1', 'review', 'plan'], 'stage: moves an effort on, never back, and a bad one is ignored');
-  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['🟩🟩🟩🟦⬜ Review 1/2', '🟨⬜⬜⬜⬜ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
+  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['██████▓▓░░ Review 1/2', '▓▓░░░░░░░░ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
   const rebuilt = contract.effortStage({ stage: 'review 1/2 (build 2)', build: 2 });
   eq([rebuilt.stage, rebuilt.round, rebuilt.build, contract.stageLabel(rebuilt), contract.stageLabel(contract.effortStage({ stage: 'review 2', build: 1 }))], ['review', 1, 2, 'review 1/2 (build 2)', 'review 2/2'], 'a spec changed mid-effort shows its build: review 1/2 (build 2)');
   eq(board?.efforts?.map((e) => [e.stage, e.stage_index]), [['plan', 0], ['plan', 0]], 'status --json carries each effort\'s stage: just opened is plan');
@@ -4473,7 +4555,7 @@ section('effort', async () => {
   const staged = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0]?.efforts?.find((e) => e.effort === '1-hard-thing');
   eq([staged?.stage, staged?.measure], ['build', 'legality 72% -> 95%'], 'a commit past opening is build, and measure: rides with it');
   const strip = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/🟩🟨⬜⬜⬜ Build; ⬜{10} 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
+  ok(/██▓▓░{6} Build; ░{10} 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
 
   // A cap the profile alone sets holds an effort above it; a bad value is
   // reported where the human reads; a vision marked done no longer lowers it;
@@ -4507,7 +4589,7 @@ section('effort', async () => {
   const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
   fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/1-hard-thing\s+\u{1F535} open, accepted, effort high(?!, above)/u.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
+  ok(/1-hard-thing\s+open, accepted, effort high(?!, above)/u.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
   fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
 
   // status says the roster, the mapping, its gaps, the home and every override.
@@ -4553,16 +4635,16 @@ section('effort', async () => {
   const astraOn = json(route('--role', '3d', '--when', 'role is 3d or art', '--reach', 'claude,openai').stdout);
   eq([astraOn?.model?.id, astraOn?.trigger, astraOn?.reach], ['gpt-6-3-astra', 'role is 3d or art', '--reach'], 'with the provider reachable, the trigger runs the rare model and records it');
   const escalated = json(route('--role', 'scout', '--escalate', 'the scout hedged twice').stdout);
-  ok(escalated?.tier === 'strong' && escalated?.escalated?.from === 'fast' && escalated?.logged && read(escalated.logged).includes('escalated from fast: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work a tier up and logs it as a routing bug', escalated);
+  ok(escalated?.tier === 'strong' && escalated?.model?.id === 'claude-opus-5-5' && escalated?.escalated?.by === 'model' && escalated?.logged && read(escalated.logged).includes('escalated from claude-sonnet-5-5 at medium: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work on a stronger model and logs it as a routing bug', escalated);
   fs.rmSync(path.dirname(escalated.logged), { recursive: true, force: true });
   ok(json(route('--tier', 'fast').stdout)?.notes?.some((note) => /a builder runs on balanced or above, so --tier fast is not used/.test(note)), 'a parent cannot set a builder to fast');
   const topped = json(route('--tier', 'frontier', '--escalate', 'failed again').stdout);
-  ok(topped?.tier === 'frontier' && topped?.notes?.some((note) => /no tier above frontier to escalate to: failed again/.test(note)) && !topped?.notes?.some((note) => /escalated from frontier/.test(note)), 'escalating at the top tier says there is none above', topped);
+  ok(topped?.tier === 'frontier' && topped?.topped === true && !topped?.escalated && topped?.notes?.some((note) => /nothing stronger is left for builder than claude-fable-5-2 at medium: failed again/.test(note)) && !/escalated from/.test(read(topped.logged)), 'escalating at the top model and the cap says nothing stronger is left, and logs no escalation', topped);
   fs.rmSync(path.dirname(topped.logged), { recursive: true, force: true });
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   const roofed = json(route('--role', 'ui', '--escalate', 'failed again').stdout);
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
-  ok(roofed?.tier === 'strong' && roofed?.escalated?.to === 'strong' && roofed?.notes?.some((note) => /no model in the roster above strong for ui to escalate to: failed again\. It runs again on strong/.test(note)) && !roofed?.notes?.some((note) => /escalated from strong/.test(note)), 'escalating where the roster has nothing stronger for the role says so, not that it went up', roofed?.notes);
+  ok(roofed?.tier === 'strong' && roofed?.topped === true && !roofed?.escalated && roofed?.notes?.some((note) => /nothing stronger is left for ui than claude-opus at medium: failed again/.test(note)), 'escalating where the roster has nothing stronger for the role says so, not that it went up', roofed?.notes);
   fs.rmSync(path.dirname(roofed.logged), { recursive: true, force: true });
   const mapped = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/role 3d, art prefers gpt-6-3-astra, which is not reachable here: claude-opus-5-5 runs instead/.test(mapped) && /gpt-6-3-astra \(openai\): strong, 3d\/art, rare, not reachable/.test(mapped), 'status names a role whose preferred model is not reachable, and marks it in the roster', mapped);
@@ -4647,7 +4729,7 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text bars/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
   ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
@@ -4658,8 +4740,8 @@ section('effort', async () => {
   const rosterPage = read(path.join(SRC, 'skills', 'learn', 'roster.md'));
   const example = /```yaml\r?\n([\s\S]*?)```/.exec(rosterPage.replace(/\r\n/g, "\n"))?.[1] ?? '';
   const parsedExample = contract.parseFrontmatterBlock(example);
-  eq([parsedExample.errors, parsedExample.fields.models?.map((entry) => entry.id), parsedExample.fields.default], [[], ['claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-3-astra', 'claude-fable-5-2'], { model: { id: 'claude-opus-5-5', level: 'high' }, floor: { tier: 'balanced', level: 'medium' }, cap: { level: 'high' } }], 'the roster page\'s worked example is the human\'s roster, and it parses');
-  ok(ROSTER_542.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
+  eq([parsedExample.errors, parsedExample.fields.models?.map((entry) => entry.id), parsedExample.fields.default], [[], ['claude-sonnet-5-6', 'claude-opus-5-6', 'gpt-6-3-astra'], { model: { id: 'claude-opus-5-6', level: 'medium' }, floor: { tier: 'balanced' }, cap: { level: 'max' } }], 'the roster page\'s worked example parses');
+  ok(ROSTER_580.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
   const routingPage = read(path.join(SRC, 'skills', 'learn', 'routing.md'));
   ok(/`--avoid <model>`/.test(routingPage) && /fresh context/.test(routingPage) && /usable\s+plan/.test(routingPage) && /--failed <model>/.test(routingPage) && /--when/.test(routingPage) && /`default\.model`/.test(routingPage) && /never kept/.test(routingPage), 'the routing page documents gates, the second round, reachability and the fallback order');
   ok(/the project can lower it in\s+`\.aep\/settings\.md`/.test(levels) && /`~\/\.aep\/settings\.md`, which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the human\'s own settings raise it');
@@ -4764,11 +4846,11 @@ section('woven', () => {
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`, unless the human's settings say to fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
-  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /one small visual in the\s+chat itself/.test(visuals) && /never a separate site/.test(visuals) && /where the runtime can render one \(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /One visual a reply is the usual most/.test(visuals) && /words first, with a picture where it saves reading/.test(visuals) && !/ASD-STE|Simplified Technical/.test(write) && /never a separate site/.test(visuals) && /Where the runtime can render one\s+\(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
   ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
@@ -4791,11 +4873,14 @@ section('woven', () => {
 
 section('style', async () => {
   const { STATES, HEADINGS, TITLE_MAX } = style;
-  eq(Object.values(STATES).map((state) => `${state.dot}${state.square} ${state.word}`), ['🟢🟩 done', '🔵🟦 running', '🟡🟨 waiting', '🔴🟥 stopped', '⚪⬜ not started'], 'five states, each a dot, a square and its word');
+  eq(Object.values(STATES).map((state) => `${state.color} ${state.ansi} ${state.word}`), ['success 32 done', 'info 34 running', 'warning 33 waiting', 'destructive 31 stopped', 'border 90 not started'], 'five states, each a colour and its word');
   eq([style.amountBar(7, 17), style.amountBar(0, 5), style.amountBar(1, 400), style.amountBar(399, 400), style.amountBar(5, 5), style.amountBar(0, 0), style.amountBar(9, 5)],
-    [4, 0, 1, 9, 10, 0, 10].map((n) => '🟩'.repeat(n) + '⬜'.repeat(10 - n)), 'an amount is ten squares: started never reads as none, short of the whole never as full');
-  eq([style.stageSquares(3), style.stageSquares(3, 'waiting'), style.stageSquares(1, 'stopped'), style.stageSquares(4, 'done'), style.stageSquares(0, 'todo')],
-    ['🟩🟩🟩🟦⬜', '🟩🟩🟩🟨⬜', '🟩🟥⬜⬜⬜', '🟩🟩🟩🟩🟩', '🟦⬜⬜⬜⬜'], 'a stage is five squares, the current one coloured by its state');
+    [4, 0, 1, 9, 10, 0, 10].map((n) => '█'.repeat(n) + '░'.repeat(10 - n)), 'an amount is a bar of ten cells: started never reads as none, short of the whole never as full');
+  eq([style.stageBar(3), style.stageBar(1, 'stopped'), style.stageBar(4, 'done'), style.stageBar(0, 'todo')],
+    ['██████▓▓░░', '██▓▓░░░░░░', '██████████', '▓▓░░░░░░░░'], 'a stage is a bar as long as an amount\'s, the current one half-toned');
+  eq([style.colours({ isTTY: true }, {}), style.colours({ isTTY: false }, {}), style.colours({ isTTY: true }, { NO_COLOR: '1' }), style.colours({ isTTY: false }, { FORCE_COLOR: '1' }), style.colours({ isTTY: true }, { FORCE_COLOR: '0' }), style.paint('running', 'running', true), style.paint('running', 'running', false)],
+    [true, false, false, true, false, '\u001b[34mrunning\u001b[39m', 'running'], 'a terminal is coloured and a pipe is not, unless told');
+  eq(style.straysOf('## 👋 Catch-up\n### ⚠️ Risks\n<h2>✋ Needs you</h2><p>fine ©</p>\n- ✅ done\n**✋ Needs you**\n<h1>👋 One 🎯 two</h1>'), ['- ✅ done', '**✋ Needs you**', '<h1>👋 One 🎯 two</h1>'], 'an emoji anywhere but at the start of a heading is found');
   const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min).getTime();
   eq([style.clock(at(2026, 12, 20, 9, 5), at(2026, 12, 20, 13, 30)), style.clock(at(2026, 12, 19, 13, 30), at(2026, 12, 20, 13, 30)), style.clock(at(2025, 12, 19, 13, 30), at(2026, 12, 20, 13, 30))],
     ['09:05', '19 Dec 13:30', '19 Dec 2025 13:30'], 'a time is local and 24-hour, with its day where that is not today');
@@ -4807,14 +4892,17 @@ section('style', async () => {
   eq(['x'.repeat(TITLE_MAX + 1), '#12 CSV', '12: CSV', '12 · CSV', '<CSV export>'].map((title) => Boolean(style.badTitle(title))), [true, false, true, true, true], 'a title too long, numbered, or still the template\'s does not');
 
   // Nothing AEP writes about the work uses another colour, bar or mark.
-  eq(style.strangeMarks('🟩 ✋ plain · → ©'), [], 'the style\'s own marks, arrows and dots pass');
-  eq(style.strangeMarks('■□ ▓ 🙋 🟣'), ['■', '□', '▓', '🙋', '🟣'], 'another bar, mark or colour is seen');
+  eq(style.strangeMarks('█▓░ ✋ plain · → ©'), [], 'the style\'s own marks, arrows and dots pass');
+  eq(style.strangeMarks('■□ 🙋 🟩 🟢'), ['■', '□', '🙋', '🟩', '🟢'], 'another bar, mark or colour is seen');
   const shipped = [...listFiles(SRC, (f) => /^(?:skills|agents|templates)\/.*\.md$/.test(f) || f === 'protocol.md').map((f) => [f, read(path.join(SRC, ...f.split('/')))]),
     ['.github/pull_request_template.md', read(path.join(REPO, '.github', 'pull_request_template.md'))]];
   for (const script of ['aep.mjs', 'board.mjs', 'board-render.mjs', 'catchup.mjs', 'settings.mjs', 'check.mjs', 'reconcile.mjs']) shipped.push([`scripts/${script}`, read(path.join(SCRIPTS, script))]);
   eq(shipped.map(([f, text]) => [f, style.strangeMarks(text)]).filter(([, marks]) => marks.length), [], 'the skills, templates and commands use the one style\'s marks and no other');
+  // A heading a page quotes in code is a heading there too.
+  const prose = shipped.filter(([f]) => f.endsWith('.md')).map(([f, text]) => [f, style.straysOf(text.replace(/`#{2,3} [^`\n]*`/g, ''))]);
+  eq(prose.filter(([, lines]) => lines.length), [], 'no skill, agent or template puts an emoji anywhere but at the head of a section');
   const page = read(path.join(SRC, 'skills', 'write', 'visuals.md'));
-  for (const state of Object.values(STATES)) ok(page.includes(`| ${state.dot} ${state.square} | ${state.color} |`), `the style page gives ${state.word} its signs and its colour`);
+  for (const state of Object.values(STATES)) ok(page.includes(`| ${state.word} | ${state.color}, `), `the style page gives ${state.word} its colour`);
   const heads = [...listFiles(path.join(SRC, 'templates')).map((f) => read(path.join(SRC, 'templates', f))), read(path.join(SRC, 'skills', 'write', 'reports.md'))].join('\n');
   for (const [kind, mark] of Object.entries({ needs: '✋ Needs you', outcome: '🎯 Outcome', changed: '🔧 What changed', checks: '✅ Checks', evidence: '🧪 Evidence', catchup: '👋 Catch-up', heartbeat: '🫀 Heartbeat', landed: '✅ Landed', blocked: '⛔ Blocked', plan: '🧭 Plan' })) {
     ok(mark.startsWith(HEADINGS[kind]) && heads.includes(mark), `${mark} is one heading, in code and on the page`);
@@ -4847,18 +4935,17 @@ section('catchup', async () => {
   ], 'a running, waiting, stopped, failed, asking and landed effort each get their state and words');
   const markdown = catchup.renderMarkdown(first);
   const html = catchup.renderHtml(first);
-  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 🔵 1 running · 🟡 2 waiting · 🔴 2 stopped · 🟢 1 landed · 90 GB free'), 'it opens with the time, the vision and a count of each state', markdown);
-  for (const text of ['**#2 · Run** · 🔵 running\n\n- 🟩🟦⬜⬜⬜ Build · checks 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 1 of 4\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
-    '📏 legality 🟢 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 95%, at least 90%, met · nightly 12-20', '📏 turn time 🟡 900 ms, at most 800 ms, not met · bench 12-20',
-    '🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 1 of 6 landed · ⚪ 1 ready to start: sound, 1 waiting for others', '**✋ Needs you**\n\n1. Which separator? (#6 · Ask)', '🔁 Stopped threads', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
+  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 2 waiting · 2 stopped · 90 GB free\n\n`██░░░░░░░░` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
+  for (const text of ['### #2 · Run\n\n- `██▓▓░░░░░░` Build · **running**\n- `███░░░░░░░` 1 of 4 checks\n- `█████████░` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
+    '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
   ok(/prefers-color-scheme:dark/.test(html) && /max-width:560px/.test(html) && /var\(--success,/.test(html), 'it has light, dark and narrow forms, in the runtime\'s own colours where it gives them');
-  eq([style.strangeMarks(markdown), style.strangeMarks(html)], [[], []], 'both are in the one style');
+  eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], 'both are in the one style, an emoji only at the head of a section');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
   ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
   const alone = catchup.renderMarkdown(make({ input: {}, efforts: [effort('2-run')], merged: [], visions: [] }));
-  ok(/⚪ thread state unknown/.test(alone) && /Nothing needs you\./.test(alone) && !/📏/.test(alone), 'without the agent\'s words it is whole, says the thread\'s state is unknown, and shows no measure', alone);
+  ok(/\*\*thread state unknown\*\*/.test(alone) && /Nothing needs you\./.test(alone) && !/legality/.test(alone), 'without the agent\'s words it is whole, says the thread\'s state is unknown, and shows no measure', alone);
   const closed = make({ efforts: [effort('7-closed', { status: 'implemented', waiting: ['ready to merge'] })], input: {}, merged: [] });
   eq([closed.efforts[0].word, closed.decisions.map((item) => item.question)], ['ready to merge', ['Merge #7 · Closed? It is done and waits for your word.']], 'a closed effort asks for its merge once');
   const worded = make({ input: { ...input, decisions: [{ effort: '6-ask', question: 'Comma or tab?', options: ['comma', 'tab'], recommend: 'comma' }] } });
@@ -4901,7 +4988,7 @@ section('catchup', async () => {
   const same = make({ beat: true, now: NOW + 60 * MIN, record: one.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'other words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
   ok(!same.quiet && same.changes.some((item) => item.text === 'stopped → running'), 'a thread that runs again is a change');
   const still = make({ beat: true, now: NOW + 120 * MIN, record: same.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'newer words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
-  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 🔵 3 running · 🟡 2 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
+  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 3 running · 2 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
   ok(!make({ beat: true, now: NOW + 120 * MIN, record: same.record, heartbeat: beatOf({ report: 'always' }), input: { efforts: { ...input.efforts, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } }).quiet, 'report: always gives the whole report each time');
   const moved = make({ beat: true, now: NOW + 60 * MIN, record: one.record, merged: ['1-done', '3-wait'], efforts: [effort('2-run', { stage: 'review', stage_index: 3, stage_label: 'review 1/2', checks: { ticked: 4, total: 4 }, measures: [{ ...measures[0], value: '97%' }, measures[1]] }), ...five.slice(2)] });
   eq(moved.changes.slice(0, 2), [{ state: 'done', name: '3-wait', text: 'landed', title: '#3 · Wait' }, { state: 'running', name: '2-run', text: 'Build → Review 1/2, checks 1 → 4 of 4, legality 95% → 97%', title: '#2 · Run' }], 'a report names what landed, and each effort\'s stage, checks and measures from and to');
@@ -4930,7 +5017,7 @@ section('catchup', async () => {
   const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
   const run = (cwd, ...args) => node(script, ['catchup', ...args], { cwd });
   let r = run(opened.out.surface);
-  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('**#1 · CSV export**') && r.stdout.includes('rows 🟡 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜'.replace('🟩🟩🟩🟩🟩🟩🟩🟩🟩', '🟨🟨🟨🟨🟨🟨🟨🟨🟨')), 'in an effort\'s worktree it reports on that effort, a measure short of its target in amber', r);
+  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('### #1 · CSV export') && /`█████████░` rows [^\n]*not met/.test(r.stdout), 'in an effort\'s worktree it reports on that effort, a measure short of its target said so', r);
   r = run(repo);
   ok(r.code === 0 && r.stdout.includes('**Vision alpha · First playable**') && /1 ready to start: sound/.test(r.stdout), 'in the main checkout it reports on the one vision', r);
   const inputFile = write(repo, '.aep/scratch/in.json', JSON.stringify({ efforts: { '1-csv-export': { thread: 'failed', by: 'error' } } }));

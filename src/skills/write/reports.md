@@ -20,10 +20,10 @@ decoration; add no others.
 | Plan or proposal | `## 🧭 Plan · <name>` | the goal; the steps or slices; costs and risks; the decision asked |
 | Explainer | `## 📖 <topic>` | the short answer first; the visual; the detail, folded |
 
-Colours, bars, times and names are `[[skills/write/visuals]]`. Any kind may end with one `New word:`
+Bars, colours, times and names are `[[skills/write/visuals]]`. Any kind may end with one `New word:`
 line, after its last section, where a term truly helps. Write each with the Markdown of
 `[[skills/write]]`: headings, bold key words, lists, tables, callouts, folds,
 fenced code and exact names in backticks. Lead with a visual where the runtime
-renders one in the chat, else its text signs, and keep it short. A
+renders one in the chat, else its text bars, and keep it short. A
 report that fits no pattern borrows the nearest one's habits: the answer
 first, what needs the human in a callout, long detail folded.

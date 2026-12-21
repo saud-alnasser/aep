@@ -4,21 +4,22 @@
 // whoever writes a report, and the suite holds the two, the templates and the
 // board to it.
 //
-// A colour never stands without its word: a reader may not see colours, and a
-// terminal may not draw them.
+// Progress is a bar and a state is a word, coloured where colour can be drawn:
+// a page and a terminal. An emoji only heads a section. A colour never stands
+// without its word: a reader may not see colours, and Markdown has none.
 
 import { STAGES, stageLabel } from './contract.mjs';
 
 /**
- * The five states anything can be in: the mark and the square in text, the
- * theme's colour on a page, and the word that always goes with them.
+ * The five states anything can be in: the theme's colour on a page, the
+ * terminal's, and the word that always goes with them.
  */
 export const STATES = {
-  done: { dot: '\u{1F7E2}', square: '\u{1F7E9}', color: 'success', word: 'done' },
-  running: { dot: '\u{1F535}', square: '\u{1F7E6}', color: 'info', word: 'running' },
-  waiting: { dot: '\u{1F7E1}', square: '\u{1F7E8}', color: 'warning', word: 'waiting' },
-  stopped: { dot: '\u{1F534}', square: '\u{1F7E5}', color: 'destructive', word: 'stopped' },
-  todo: { dot: '\u26AA', square: '\u2B1C', color: 'border', word: 'not started' },
+  done: { color: 'success', ansi: 32, word: 'done' },
+  running: { color: 'info', ansi: 34, word: 'running' },
+  waiting: { color: 'warning', ansi: 33, word: 'waiting' },
+  stopped: { color: 'destructive', ansi: 31, word: 'stopped' },
+  todo: { color: 'border', ansi: 90, word: 'not started' },
 };
 
 /** The mark of each kind of heading AEP writes, in a report, a pull request or an issue; nothing else carries one. */
@@ -26,40 +27,60 @@ export const HEADINGS = {
   heartbeat: '\u{1FAC0}', catchup: '\u{1F44B}', landed: '\u2705', needs: '\u270B', blocked: '\u26D4', plan: '\u{1F9ED}', explainer: '\u{1F4D6}',
   outcome: '\u{1F3AF}', changed: '\u{1F527}', checks: '\u2705', evidence: '\u{1F9EA}', risks: '\u26A0\uFE0F', links: '\u{1F517}', fold: '\u{1F9FE}',
   happens: '\u{1F41E}', wanted: '\u2728', expected: '\u{1F3AF}', seen: '\u{1F4CD}', idea: '\u{1F4A1}', notes: '\u{1F4DD}',
-  measures: '\u{1F4CF}', resume: '\u{1F501}',
+  resume: '\u{1F501}',
 };
 
-/** Squares in a bar of an amount. */
+/** Cells in every bar, so bars under one another line up. */
 export const BAR = 10;
+/** A cell that is done, one under way, and one ahead. */
+export const CELLS = { done: '\u2588', here: '\u2593', ahead: '\u2591' };
 
 /**
- * An amount as ten squares, `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜`. Started never reads as none, and
- * short of the whole never reads as full.
+ * An amount as a bar of ten cells, `████░░░░░░`. Started never reads as none,
+ * and short of the whole never reads as full.
  */
-export function amountBar(n, of, state = 'done') {
+export function amountBar(n, of) {
   const total = Number(of);
   const part = Math.max(0, Math.min(Number(n) || 0, total));
   let filled = total > 0 ? Math.round((part / total) * BAR) : 0;
   if (part > 0 && filled === 0) filled = 1;
   if (part < total && filled === BAR) filled = BAR - 1;
-  return STATES[state].square.repeat(filled) + STATES.todo.square.repeat(BAR - filled);
+  return CELLS.done.repeat(filled) + CELLS.ahead.repeat(BAR - filled);
 }
 
 /**
- * Five squares, one a stage: those behind it done, the one it is in coloured
- * by its state, those ahead empty. A landed effort is all done.
+ * The way through the five stages as one bar, two cells a stage: those behind
+ * it full, the one it is in half-toned, those ahead empty. A landed effort is
+ * full.
  */
-export function stageSquares(index, state = 'running') {
-  if (state === 'done') return STATES.done.square.repeat(STAGES.length);
-  const at = STATES[state] && state !== 'todo' ? state : 'running';
-  return STAGES.map((_, i) => (i < index ? STATES.done.square : i === index ? STATES[at].square : STATES.todo.square)).join('');
+export function stageBar(index, state = 'running') {
+  if (state === 'done') return CELLS.done.repeat(BAR);
+  return STAGES.map((_, i) => CELLS[i < index ? 'done' : i === index ? 'here' : 'ahead'].repeat(BAR / STAGES.length)).join('');
+}
+
+/** A bar in Markdown: a code span keeps its cells the same width and gives it a track. */
+export const inMarkdown = (bar) => `\`${bar}\``;
+
+/**
+ * Whether to colour what goes to `stream`: a terminal, unless `NO_COLOR` is
+ * set, or anything where `FORCE_COLOR` is. An agent reads it plain.
+ */
+export function colours(stream = process.stdout, env = process.env) {
+  if (env.NO_COLOR) return false;
+  if (env.FORCE_COLOR !== undefined) return !['0', 'false'].includes(env.FORCE_COLOR);
+  return Boolean(stream?.isTTY) && env.TERM !== 'dumb';
+}
+
+/** `text` in a state's colour, for a terminal; as it is where `on` is false. */
+export function paint(text, state, on) {
+  return on && STATES[state] ? `\u001b[${STATES[state].ansi}m${text}\u001b[39m` : text;
 }
 
 const capital = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-/** The stage strip with its words: `🟩🟩🟩🟦⬜ Review 1/2`. */
+/** The stage bar with its words: `██████▓▓░░ Review 1/2`. */
 export function stageStrip({ stage, round = null, build = null, index }, state = 'running') {
-  return `${stageSquares(index, state)} ${capital(stageLabel({ stage, round, build }))}`;
+  return `${stageBar(index, state)} ${capital(stageLabel({ stage, round, build }))}`;
 }
 
 /** A local time as AEP writes it: `13:30`, with its day when that is not today (`19 Dec 13:30`). */
@@ -99,12 +120,26 @@ export function badTitle(title) {
   return /^#?\d+\s*(?:[\u00b7:-]|$)/.test(text) ? 'title starts with a number; AEP adds the effort\'s own, so write the subject alone' : null;
 }
 
+const MARK = /[\u25A0-\u25FF\u2580-\u259F]|\p{Extended_Pictographic}/gu;
+const TYPED = ['\u00A9', '\u00AE', '\u2122'];
+
 /**
  * Every mark in `text` that this style does not have, for a check: emoji and
- * geometric blocks outside `STATES` and `HEADINGS`.
+ * geometric blocks outside `CELLS` and `HEADINGS`.
  */
 export function strangeMarks(text) {
-  const own = new Set([...Object.values(STATES).flatMap((state) => [state.dot, state.square]), ...Object.values(HEADINGS)].map((mark) => mark.replace(/\uFE0F/g, '')));
-  const found = String(text).match(/[\u25A0-\u25FF\u2580-\u259F]|\p{Extended_Pictographic}/gu) ?? [];
-  return [...new Set(found)].filter((mark) => !own.has(mark) && !['\u00A9', '\u00AE', '\u2122'].includes(mark));
+  const own = new Set([...Object.values(CELLS), ...Object.values(HEADINGS)].map((mark) => mark.replace(/\uFE0F/g, '')));
+  return [...new Set(String(text).match(MARK) ?? [])].filter((mark) => !own.has(mark) && !TYPED.includes(mark));
+}
+
+/**
+ * The lines of a report, a page or a body where an emoji does a word's or a
+ * bar's work, for a check: any emoji that does not open a heading, in Markdown
+ * or HTML, or a fold's title.
+ */
+export function straysOf(text) {
+  return String(text).split(/\r?\n|(?<=<\/h[1-6]>)|(?=<h[1-6]>)/).filter((line) => {
+    const rest = line.replace(/^\s*(?:#{1,6} +|<h[1-6]>|(?:<details>)?<summary>)\p{Extended_Pictographic}\uFE0F? /u, '');
+    return (rest.match(/\p{Extended_Pictographic}/gu) ?? []).some((mark) => !TYPED.includes(mark));
+  }).map((line) => line.trim());
 }

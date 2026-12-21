@@ -41,7 +41,7 @@ Sharpen the task first (`[[skills/effort/sharpen]]`), then write
   you and the reviewer will know it works; make them sharp.
 - **Out of scope**.
 
-Size the spec to the change: a fix is five lines, a feature a page. Decide an
+Size it to the change: a fix is five lines, a feature a page. Decide an
 open approach in `notes/` or `# Decisions`.
 
 Then open it:
@@ -60,10 +60,11 @@ started you, never by you; where one is set, it holds you to your checks.
 
 You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
-write that test first (`[[skills/effort/verify]]`). Match the code around you,
-or improve it properly. Subtract before you add: first remove the dead code,
+write that test first (`[[skills/effort/verify]]`). Match the code around you
+or improve it. Subtract before you add: first remove the dead code,
 redundant checks and stale references the change touches. Fix root causes. Keep
-the diff about this effort: note an unrelated problem under `# Needs you`.
+the diff about this effort: note an unrelated problem under `# Needs you`,
+unless the human's settings say to fix it now.
 
 Load a page when it applies:
 

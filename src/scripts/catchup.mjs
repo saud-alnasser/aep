@@ -37,7 +37,7 @@ import { boardFor, knownBase } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
-import { HEADINGS, STATES, amountBar, clock, nameOf, stageSquares } from './style.mjs';
+import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
 const THREADS = ['running', 'waiting', 'ended', 'stopped', 'failed'];
 const STOPPERS = ['limit', 'human', 'error'];
@@ -259,7 +259,7 @@ const TITLES = { heartbeat: 'Heartbeat', catchup: 'Catch-up' };
 const wordOf = (state) => (state === 'done' ? 'landed' : STATES[state].word);
 /** `2 running`, `1 waiting`: each state with any, as `[state, words]`. */
 function tally(report) {
-  const parts = ['running', 'waiting', 'stopped', 'done'].filter((state) => report.counts[state]).map((state) => [state, `${report.counts[state]} ${wordOf(state)}`]);
+  const parts = ['done', 'running', 'waiting', 'stopped'].filter((state) => report.counts[state]).map((state) => [state, `${report.counts[state]} ${wordOf(state)}`]);
   if (report.unknown) parts.push(['todo', `${report.unknown} with the thread state unknown`]);
   return parts.length ? parts : [['todo', 'nothing open']];
 }
@@ -290,33 +290,46 @@ const single = (report) => report.scope.type === 'effort' && report.efforts.leng
 const named = (report, item) => (item.title && !single(report) && !item.question.includes(item.title) ? item.title : null);
 const said = (report, item) => (item.title && !single(report) ? item.title : null);
 
+/** A callout Markdown colours, around lines: amber for what needs the human, red for what stopped. */
+const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];
+
+/**
+ * The report in Markdown, which has no colour of its own: bars in code spans,
+ * one under another so they line up, each state as its word, and callouts for
+ * what the eye should find first.
+ */
 export function renderMarkdown(report) {
-  const dot = (state) => `${STATES[state].dot} `;
   const mark = HEADINGS[report.kind];
-  const line = [...tally(report).map(([state, words]) => `${dot(state)}${words}`), ...diskWords(report)].join(' \u00b7 ');
+  const sub = report.kind === 'heartbeat' ? '####' : '###';
+  const bar = (n, of) => inMarkdown(amountBar(n, of));
+  const line = [...tally(report).map(([, words]) => words), ...diskWords(report)].join(' \u00b7 ');
   const timer = timerWords(report);
   if (report.quiet) return [`${mark} ${clock(report.at, report.at)} \u00b7 nothing changed since ${clock(report.since, report.at)} \u00b7 ${line}`, timer].filter(Boolean).join('\n\n');
-  const out = [`${report.kind === 'heartbeat' ? '###' : '##'} ${mark} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}`, '', ...(single(report) ? [] : [`**${report.scope.title}** \u00b7 ${line}`, '']), `**${sinceWords(report)}**`, ''];
-  for (const change of report.changes) out.push(`- ${dot(change.state)}${said(report, change) ? `**${said(report, change)}** ` : ''}${change.text}`);
+  const out = [`${report.kind === 'heartbeat' ? '###' : '##'} ${mark} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}`, '', ...(single(report) ? [] : [`**${report.scope.title}** \u00b7 ${line}`, ''])];
+  for (const vision of report.visions.filter((item) => item.total)) {
+    const about = vision.title === report.scope.title ? '' : `**${vision.title}** `;
+    out.push(`${bar(vision.merged, vision.total)} ${about}${vision.merged} of ${vision.total} landed${notStarted(vision) ? ` \u00b7 ${notStarted(vision)}` : ''}`, '');
+  }
+  out.push(`${sub} ${sinceWords(report)}`, '');
+  for (const change of report.changes) out.push(`- ${said(report, change) ? `**${said(report, change)}** ` : ''}${change.text}`);
   if (report.changes.length) out.push('');
   for (const view of report.efforts) {
-    const checks = view.checks.total ? ` \u00b7 checks ${amountBar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${view.checks.total}` : '';
-    out.push(`**${view.title}** \u00b7 ${dot(view.state)}${view.word}`, '', `- ${stageSquares(view.index, view.state)} ${view.label}${checks}`);
+    out.push(`${sub} ${view.title}`, '', `- ${inMarkdown(stageBar(view.index, view.state))} ${view.label} \u00b7 **${view.word}**`);
+    if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
+    for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
+    if (view.measure) out.push(`- ${view.measure}`);
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
-    for (const item of view.measures) out.push(`- ${HEADINGS.measures} ${item.name} ${dot(measureState(item))}${item.percent ? `${amountBar(item.number, 100, item.met === false ? 'waiting' : 'done')} ` : ''}${measureWords(item)}`);
-    if (view.measure) out.push(`- ${HEADINGS.measures} ${view.measure}`);
     out.push('');
   }
-  for (const vision of report.visions.filter((item) => item.total)) {
-    out.push(`**${vision.title}** \u00b7 ${amountBar(vision.merged, vision.total)} ${vision.merged} of ${vision.total} landed${notStarted(vision) ? ` \u00b7 ${dot('todo')}${notStarted(vision)}` : ''}`, '');
-  }
-  out.push(`**${HEADINGS.needs} Needs you**`, '');
+  out.push(`${sub} ${HEADINGS.needs} Needs you`, '');
   if (!report.decisions.length) out.push('Nothing needs you.');
+  const asked = [];
   for (const [at, item] of report.decisions.entries()) {
-    out.push(`${at + 1}. ${item.question}${named(report, item) ? ` (${item.title})` : ''}`, ...item.options.map((option) => `   - ${option}`));
-    if (item.recommend) out.push(`   - **I recommend:** ${item.recommend}`);
+    asked.push(`${at + 1}. ${item.question}${named(report, item) ? ` (${item.title})` : ''}`, ...item.options.map((option) => `   - ${option}`));
+    if (item.recommend) asked.push(`   - **I recommend:** ${item.recommend}`);
   }
-  if (report.resume.length) out.push('', `**${HEADINGS.resume} Stopped threads**`, '', ...report.resume.map((item) => `- ${dot('stopped')}**${item.title}** ${item.why}; ${item.text}`));
+  if (asked.length) out.push(...callout('IMPORTANT', asked));
+  if (report.resume.length) out.push('', `${sub} ${HEADINGS.resume} Stopped threads`, '', ...callout('CAUTION', report.resume.map((item) => `- **${item.title}** ${item.why}; ${item.text}`)));
   if (timer) out.push('', timer);
   return out.join('\n');
 }
@@ -332,7 +345,9 @@ body{margin:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:var(--in
 h1{font-size:17px;margin:0}h2{font-size:15px;margin:0}p,ul,ol{margin:4px 0 0}ul,ol{padding-left:18px}ul.p{list-style:none;padding:0}small,.d{color:var(--dim)}
 section{padding:14px 0 0;margin-top:14px;border-top:1px solid var(--rule)}header{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
 .done{--c:var(--ok)}.running{--c:var(--go)}.waiting{--c:var(--wait)}.stopped{--c:var(--bad)}.todo{--c:var(--dim)}
-.s::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}.todo.s::before{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}.e{margin-left:auto}
+.s{color:var(--c);font-weight:600}.k{display:inline-block;padding:0 8px;border-radius:4px;background:color-mix(in srgb,var(--c) 16%,transparent)}.e{margin-left:auto}
+.a{display:flex;gap:3px;height:10px;margin:10px 0 6px}.a i{border-radius:4px;background:var(--c)}.a .todo{background:var(--off)}
+ul.p li{margin-top:4px}.w{background:color-mix(in srgb,var(--wait) 10%,transparent);border-radius:6px;padding:8px 12px;margin-top:8px}
 .g{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0;font-size:12px;color:var(--dim)}.g i,.t{display:block;height:8px;border-radius:4px;background:var(--off)}.g .f i{background:var(--ok)}.g .n i{background:var(--c)}.g .n{color:var(--ink);font-weight:600}
 dl{display:grid;grid-template-columns:44px 1fr;gap:2px 8px;margin:0}dt{color:var(--dim)}dd{margin:0}
 .r{display:grid;grid-template-columns:110px 1fr 250px;gap:10px;align-items:center;margin-top:8px;font-size:13px}.t{position:relative}.t b{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--c)}.t u{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink)}
@@ -340,9 +355,12 @@ dl{display:grid;grid-template-columns:44px 1fr;gap:2px 8px;margin:0}dt{color:var
 
 export function renderHtml(report) {
   const mark = (state, text) => `<span class="s ${state}">${escape(text)}</span>`;
+  const chip = (state, text) => `<span class="s k ${state}">${escape(text)}</span>`;
+  const every = [...['done', 'running', 'waiting', 'stopped'].map((state) => [state, report.counts[state]]), ['todo', report.unknown]].filter(([, n]) => n);
+  const overall = every.length ? `<div class="a">${every.map(([state, n]) => `<i class="${state}" style="flex:${Number(n)}"></i>`).join('')}</div>` : '';
   const at = (value) => Math.max(0, Math.min(100, value)).toFixed(0);
   const row = (name, part, state, words, goal = null) => `<div class="r"><span>${escape(name)}</span>${part === null ? '<span></span>' : `<span class="t ${state}"><b style="width:${at(part)}%"></b>${goal === null ? '' : `<u style="left:${at(goal)}%"></u>`}</span>`}<span>${words}</span></div>`;
-  const list = (items) => `<ul class="p">${items.map(([state, name, text]) => `<li>${mark(state, '')}${name ? `<b>${escape(name)}</b> ` : ''}${escape(text)}</li>`).join('')}</ul>`;
+  const list = (items) => `<ul class="p">${items.map(([state, name, text]) => `<li>${name ? `<span class="s ${state}">${escape(name)}</span> ${escape(text)}` : mark(state, text)}</li>`).join('')}</ul>`;
   const part = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   const effort = (view) => {
     const steps = STAGES.map((stage, i) => {
@@ -353,18 +371,18 @@ export function renderHtml(report) {
     const words = [['Done', view.done], ['Now', view.now], ['Next', view.next]].filter(([, text]) => text).map(([label, text]) => `<dt>${label}</dt><dd>${escape(text)}</dd>`).join('');
     const checks = view.checks.total ? row('Checks', (100 * view.checks.ticked) / view.checks.total, 'done', `${view.checks.ticked} of ${view.checks.total}`) : '';
     const measures = view.measures.map((item) => row(item.name, item.percent ? item.number : null, measureState(item), mark(measureState(item), measureWords(item)), item.percent ? item.goal : null)).join('');
-    return `<section><header><h2>${escape(view.title)}</h2><span class="e">${mark(view.state, view.word)}</span></header><div class="g">${steps}</div>${words ? `<dl>${words}</dl>` : ''}${checks}${measures}${view.measure ? `<p class="d">${escape(view.measure)}</p>` : ''}</section>`;
+    return `<section><header><h2>${escape(view.title)}</h2><span class="e">${chip(view.state, view.word)}</span></header><div class="g">${steps}</div>${words ? `<dl>${words}</dl>` : ''}${checks}${measures}${view.measure ? `<p class="d">${escape(view.measure)}</p>` : ''}</section>`;
   };
   const decisions = report.decisions.map((item) => `<li>${escape(item.question)}${named(report, item) ? ` <small>${escape(item.title)}</small>` : ''}${item.options.length ? `<ul>${item.options.map((one) => `<li>${escape(one)}</li>`).join('')}</ul>` : ''}${item.recommend ? `<p><b>I recommend:</b> ${escape(item.recommend)}</p>` : ''}</li>`).join('');
   const timer = timerWords(report);
   return [
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLES[report.kind]}</title><style>${CSS}</style>`,
     `<header><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1>${single(report) ? '' : `<span>${escape(report.scope.title)}</span>`}</header>`,
-    single(report) ? '' : `<header>${tally(report).map(([state, words]) => mark(state, words)).join('')}${diskWords(report).map((words) => `<span class="d">${words}</span>`).join('')}</header>`,
+    single(report) ? '' : `${overall}<header>${tally(report).map(([state, words]) => mark(state, words)).join('')}${diskWords(report).map((words) => `<span class="d">${words}</span>`).join('')}</header>`,
+    ...report.visions.filter((vision) => vision.total).map((vision) => part(escape(vision.title), `${row('Landed', (100 * vision.merged) / vision.total, 'done', `${vision.merged} of ${vision.total}`)}${notStarted(vision) ? `<p>${mark('todo', notStarted(vision))}</p>` : ''}`)),
     part(sinceWords(report), report.changes.length ? list(report.changes.map((change) => [change.state, said(report, change), change.text])) : ''),
     ...report.efforts.map(effort),
-    ...report.visions.filter((vision) => vision.total).map((vision) => part(escape(vision.title), `${row('Landed', (100 * vision.merged) / vision.total, 'done', `${vision.merged} of ${vision.total}`)}${notStarted(vision) ? `<p>${mark('todo', notStarted(vision))}</p>` : ''}`)),
-    part(`${HEADINGS.needs} Needs you`, decisions ? `<ol>${decisions}</ol>` : '<p>Nothing needs you.</p>'),
+    part(`${HEADINGS.needs} Needs you`, decisions ? `<div class="w"><ol>${decisions}</ol></div>` : '<p>Nothing needs you.</p>'),
     ...(report.resume.length ? [part(`${HEADINGS.resume} Stopped threads`, list(report.resume.map((item) => ['stopped', item.title, `${item.why}; ${item.text}`])))] : []),
     ...(timer ? [`<p class="d">${escape(timer)}</p>`] : []),
     '</html>', '',

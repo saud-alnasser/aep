@@ -985,7 +985,8 @@ export function effortCapNotice(cap) {
  * and `fills`, the tiers it serves here (`[tier]` when unsaid; the older
  * `tier: [fast, strong]` list fills those and is the highest of them); the
  * `role`s it serves (none: every base role); `levels:` per role (`any` for the
- * rest, the keys being roles it serves too); `only-when:`, a gate: a costly
+ * rest), which only set a level and never keep a model for a role;
+ * `only-when:`, a gate: a costly
  * model runs only when one of its lines matches the ask, or frontier is asked
  * for with a reason; `when:`, a hint that breaks ties between peers in one
  * tier, which `aep route` shows (`good-for` is read too, said beside it); and
@@ -1040,7 +1041,7 @@ export function modelRoster({ home = aepHome() } = {}) {
         else problems.push(`model ${id} in ${profile} gives ${role} the level "${level}", not one of ${EFFORT_CAPS.join(', ')}, so it is ignored`);
       }
     } else if (raw.levels !== undefined) problems.push(`model ${id} in ${profile} has levels that are not a map (levels: { builder: high }), so they are ignored`);
-    const roles = [...new Set([...list(raw.roles ?? raw.role), ...Object.keys(levels).filter((role) => role !== 'any')])];
+    const roles = [...new Set(list(raw.roles ?? raw.role))];
     const provider = raw.provider ? String(raw.provider).trim() : '';
     if (!provider) problems.push(`model ${id} in ${profile} names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id`);
     // only-when: is the gate; an older use: rare took when: as its gate.
@@ -1150,8 +1151,9 @@ export function floorAllows(roster, entry, rank) {
  * else for an hour); an unusable one never is, so a plan bought mid-session is
  * picked on the next route. `probe: false` (status, the session hook) reads
  * the cache and the sign-ins and starts nothing. A provider AEP does not know
- * is taken as reachable, since its launch is the only test there is.
- * `signal(provider)` says what decided it.
+ * is taken as reachable, since its launch is the only test there is. Each
+ * model is asked about by its own id, since a plan may reach one and not
+ * another. `signal(provider, model)` says what decided it.
  */
 const PROVIDER_ALIASES = { anthropic: 'claude', codex: 'openai', gpt: 'openai', gemini: 'google' };
 const SIGN_INS = {
@@ -1160,18 +1162,21 @@ const SIGN_INS = {
     files: (home, env) => [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude')],
     runtime: (env) => Boolean(env.CLAUDECODE),
     probe: ['claude', ['-p', 'Reply with the single word ok.', '--max-turns', '1']],
+    model: '--model',
   },
   openai: {
     keys: ['OPENAI_API_KEY', 'CODEX_API_KEY'],
     files: (home, env) => [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'auth.json')],
     runtime: (env) => Boolean(env.CODEX_THREAD_ID || env.CODEX_SANDBOX),
     probe: ['codex', ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', 'Reply with the single word ok.']],
+    model: '-m',
   },
   google: {
     keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
     files: (home) => [path.join(home, '.gemini', 'oauth_creds.json'), path.join(home, '.gemini', 'settings.json')],
     runtime: () => false,
     probe: ['gemini', ['-p', 'Reply with the single word ok.']],
+    model: '-m',
   },
 };
 const PROBE_TIMEOUT_MS = 60_000;
@@ -1182,15 +1187,32 @@ const providerKey = (provider) => {
 };
 const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
 
+/** A model id safe to hand a shell: letters, digits and the few marks real ids use. */
+const PLAIN_MODEL_ID = /^[A-Za-z0-9][\w.:/-]*$/;
+
 /**
- * Whether a provider's CLI starts a model now: run its one-line prompt and
- * read the exit. The command is fixed, never built from input, so a shell on
- * Windows (where the CLIs are `.cmd` shims) quotes only constants.
+ * The line of a CLI's output that says what went wrong: the message inside an
+ * error it printed as JSON, else a line that reads as an error, else the first
+ * that is no notice about its input.
  */
-export function probeProvider(provider, { env = process.env, cwd = os.tmpdir() } = {}) {
+export function probeError(said) {
+  const message = /"message"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(said);
+  if (message) return message[1].replace(/\\(["\\/])/g, '$1');
+  const lines = said.split(/\r?\n/).map((item) => item.trim()).filter((item) => item && !/^(?:warning|note)\b/i.test(item) && !/^reading (?:additional input|prompt) from stdin/i.test(item));
+  return lines.find((item) => /\berror\b|not supported|denied|unauthori[sz]ed|limit reached/i.test(item)) ?? lines[0] ?? null;
+}
+
+/**
+ * Whether a provider's CLI starts `model` now, or its own default without one:
+ * run its one-line prompt and read the exit. A shell on Windows (where the
+ * CLIs are `.cmd` shims) sees constants and a model id of plain characters
+ * only; an id with any other is left out.
+ */
+export function probeProvider(provider, { env = process.env, cwd = os.tmpdir(), model = null } = {}) {
   const known = SIGN_INS[providerKey(provider)];
   if (!known) return { ok: true, signal: `no probe for ${provider}; its launch is the test` };
-  const [bin, argv] = known.probe;
+  const [bin, fixed] = known.probe;
+  const argv = model && PLAIN_MODEL_ID.test(model) ? [...fixed, known.model, model] : fixed;
   const windows = process.platform === 'win32';
   // AEP_PROBE_TIMEOUT_MS shortens the wait, for tests.
   const ms = Number(env.AEP_PROBE_TIMEOUT_MS) > 0 ? Number(env.AEP_PROBE_TIMEOUT_MS) : PROBE_TIMEOUT_MS;
@@ -1202,7 +1224,7 @@ export function probeProvider(provider, { env = process.env, cwd = os.tmpdir() }
   if (missing) return { ok: false, signal: `${bin} is not installed` };
   if (result.error?.code === 'ETIMEDOUT' || result.signal) return { ok: false, signal: `${bin} did not answer within ${Math.round(ms / 1000)}s` };
   if (result.status === 0) return { ok: true, signal: `${bin} started a model` };
-  const line = said.split(/\r?\n/).map((item) => item.trim()).find((item) => item && !/^(?:warning|note)\b/i.test(item)) ?? `exit ${result.status}`;
+  const line = probeError(said) ?? `exit ${result.status}`;
   return { ok: false, signal: `${bin} could not start a model: ${line.slice(0, 160)}` };
 }
 
@@ -1276,11 +1298,12 @@ export function providerReach({ list = null, env = process.env, home = os.homedi
     }
   };
   const seen = new Map();
-  const decide = (provider) => {
-    const key = providerKey(provider);
-    if (!key) return { ok: true, signal: 'no provider named' };
+  const decide = (provider, model = null) => {
+    const name = providerKey(provider);
+    if (!name) return { ok: true, signal: 'no provider named' };
+    const key = model ? `${name} ${model}` : name;
     if (seen.has(key)) return seen.get(key);
-    const known = SIGN_INS[key];
+    const known = SIGN_INS[name];
     let answer;
     if (!known) answer = { ok: true, signal: `no known sign-in for ${provider}; its launch is the test` };
     else if (known.runtime(env)) answer = { ok: true, signal: 'the runtime this runs in' };
@@ -1290,7 +1313,7 @@ export function providerReach({ list = null, env = process.env, home = os.homedi
       if (fresh(hit)) answer = { ok: true, signal: `${hit.signal}, earlier this session` };
       else if (!probe) answer = { ok: true, signal: 'signed in, not probed yet' };
       else {
-        const probed = prober(key, { env });
+        const probed = prober(name, { env, model });
         answer = probed.ok ? probed : { ok: false, signal: `signed in, but ${probed.signal}` };
         if (answer.ok) remember(key, answer);
       }
@@ -1300,8 +1323,8 @@ export function providerReach({ list = null, env = process.env, home = os.homedi
   };
   return {
     from: probe ? 'probe' : 'sign-ins',
-    reachable: (provider) => !provider || decide(provider).ok,
-    signal: (provider) => decide(provider).signal,
+    reachable: (provider, model) => !provider || decide(provider, model).ok,
+    signal: (provider, model) => decide(provider, model).signal,
   };
 }
 
@@ -1359,8 +1382,8 @@ export function routeModel(roster, { role = 'builder', tier = DEFAULT_MODEL_TIER
   }
   const down = new Set([].concat(failed ?? []).filter(Boolean));
   // Asked lazily, so a probe runs only for a model routing would launch.
-  const usable = (entry) => !down.has(entry.id) && (!reach || reach.reachable(entry.provider));
-  const why = (entry) => (down.has(entry.id) ? 'its launch failed on access or billing' : `not reachable (${reach.signal ? reach.signal(entry.provider) : reach.from})`);
+  const usable = (entry) => !down.has(entry.id) && (!reach || reach.reachable(entry.provider, entry.id));
+  const why = (entry) => (down.has(entry.id) ? 'its launch failed on access or billing' : `not reachable (${reach.signal ? reach.signal(entry.provider, entry.id) : reach.from})`);
   const whyClause = (entry) => (down.has(entry.id) ? 'failed its launch on access or billing' : `is ${why(entry)}`);
   const preferred = routeAmong(roster, roster.entries, { role, tier, trigger, avoid, filtered: false });
   if (!preferred.entry || usable(preferred.entry)) return shapePick(role, preferred, trigger);
@@ -1621,10 +1644,61 @@ export function levelUp(level, cap = DEFAULT_EFFORT_CAP) {
   return effortRank(next) > effortRank(cap) ? (effortRank(level) > effortRank(cap) ? cap : level) : next;
 }
 
+/**
+ * The step up for work that failed: a stronger model where the roster has one,
+ * else the same model a level higher, up to the cap. `ran` is what failed: its
+ * tier and level. `level(pick)` is the level a pick would run the role at. A
+ * new model never starts below the level that failed. `to` is null at the top,
+ * where nothing stronger is left: rerunning the same thing is no escalation.
+ */
+export function escalateModel(roster, { role = 'builder', ran, cap = DEFAULT_EFFORT_CAP, level, why, ...options }) {
+  const before = routeModel(roster, { ...options, role, tier: ran.tier });
+  const same = (pick) => (pick.model?.id ?? null) === (before.model?.id ?? null);
+  for (let rank = tierRank(ran.tier) + 1; rank < MODEL_TIERS.length; rank += 1) {
+    const pick = routeModel(roster, { ...options, role, tier: MODEL_TIERS[rank], when: why });
+    if (!pick.model || same(pick) || tierRank(pick.tier) <= tierRank(ran.tier)) continue;
+    const own = level(pick);
+    return { pick, level: levelWithin(effortRank(own) > effortRank(ran.level) ? own : ran.level, { cap }), to: 'model' };
+  }
+  const higher = levelUp(ran.level, cap);
+  return { pick: before, level: higher, to: effortRank(higher) > effortRank(ran.level) ? 'level' : null };
+}
+
+/**
+ * Where the person's own settings hold their models back, each with what to
+ * change: nothing for failed work to go up to, a gate no ask can open, a level
+ * floor that cancels lower levels, a level the cap cuts, and a role only a
+ * gated model serves. Every one is allowed, so these are said and never enforced.
+ */
+export function rosterLimits(roster, cap) {
+  if (!roster.entries.length) return [];
+  const out = [];
+  const pickOf = (role, tier, when = null) => routeModel(roster, { role, tier, when });
+  const strong = pickOf('builder', 'strong').model;
+  const top = escalateModel(roster, { ran: { tier: 'strong', level: 'high' }, cap: cap.level, level: () => 'high', why: 'work that failed' });
+  if (strong && !top.to) out.push(`work that failed on ${strong.id} at high has nothing stronger to go to: no model is above it and the cap is ${cap.level}. Raise the cap to xhigh or max, or add a stronger model`);
+  for (const entry of roster.entries) {
+    for (const line of entry.rare ? entry.when : []) {
+      const word = triggerKey(line).split(' ').find((item) => MODEL_WORDS.test(item));
+      if (word) out.push(`the gate "${line}" of ${entry.id} names a model (${word}), and an agent asks by tier, so it never opens: say the tier, such as "strong failed twice on the same problem"`);
+    }
+    const cut = [...new Set(Object.values(entry.levels).filter((level) => effortRank(level) > effortRank(cap.level)))];
+    if (cut.length) out.push(`${entry.id} asks for ${cut.join(' and ')}, above the cap, ${cap.level}, so it runs at ${cap.level}`);
+  }
+  if (cap.floor && effortRank(cap.floor) > 0 && effortRank(cap.floor) <= effortRank(cap.level)) {
+    const below = EFFORT_CAPS.slice(0, effortRank(cap.floor)).join(' and ');
+    out.push(`the level floor, ${cap.floor}, cancels ${below}: small work that asks for less runs at ${cap.floor} all the same`);
+  }
+  const gated = Object.keys(ROLES).map((role) => ({ role, tier: roleTier(role) }))
+    .filter(({ role, tier }) => roster.entries.find((entry) => entry.id === pickOf(role, tier).model?.id)?.rare);
+  if (gated.length) out.push(`only a gated model serves ${gated.map(({ role, tier }) => `${role} at ${tier}`).join(', ')}: name a model without only-when: for it`);
+  return out;
+}
+
 /** One line for the roster: each model with what it serves, whether this machine reaches it, and the floor. */
 export function rosterText(roster, reach = null) {
   if (!roster.entries.length) return 'none in your settings: each agent runs on its runtime\'s own model';
-  const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.default ? ', default' : ''}${entry.rare ? ', rare' : ''}${reach && !reach.reachable(entry.provider) ? ', not reachable' : ''}`;
+  const one = (entry) => `${entry.id}${entry.provider ? ` (${entry.provider})` : ''}: ${entry.tiers.join('/')}${entry.roles.length ? `, ${entry.roles.join('/')}` : ''}${entry.default ? ', default' : ''}${entry.rare ? ', rare' : ''}${reach && !reach.reachable(entry.provider, entry.id) ? ', not reachable' : ''}`;
   return `${roster.entries.map(one).join('; ')}${roster.floor ? `; floor ${roster.floor}` : ''}`;
 }
 

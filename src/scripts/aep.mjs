@@ -46,8 +46,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
-import { STATES, amountBar, clock, nameOf, stageStrip } from './style.mjs';
+import { isMain, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { runChecks, renderReport } from './check.mjs';
@@ -3181,7 +3181,7 @@ function modelsFor(efforts, project) {
   // is kept for that no open effort uses yet, each only where that role would
   // pick it.
   const misses = mapping.filter((item) => item.unreachable).map((item) => ({ role: item.role, id: item.unreachable, stand: item.model }));
-  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider, entry.id));
   if (reachable.length) {
     for (const entry of roster.entries.filter((item) => !reachable.includes(item))) {
       for (const role of entry.roles.filter((name) => !misses.some((miss) => miss.role === name))) {
@@ -3207,6 +3207,7 @@ function modelsFor(efforts, project) {
     default_tier: project.model ?? roleTier('builder'),
     gaps,
     problems: [...roster.problems, ...project.problems],
+    limits: rosterLimits(roster, effortCap()),
   };
 }
 
@@ -3385,7 +3386,7 @@ function beatWords(beat) {
 /** An open effort's state, as far as its files tell: whether it waits on the human or runs. */
 const stateOf = (effort) => ((effort.waiting ?? []).length ? 'waiting' : 'running');
 
-function renderBoard(boards) {
+function renderBoard(boards, colour = colours()) {
   const out = [];
   const waiting = [];
   for (const board of boards) {
@@ -3403,11 +3404,11 @@ function renderBoard(boards) {
     }
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
-      const checks = effort.checks.total ? `${amountBar(effort.checks.ticked, effort.checks.total)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
+      const checks = effort.checks.total ? `${paint(amountBar(effort.checks.ticked, effort.checks.total), 'done', colour)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
       const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`;
       const state = stateOf(effort);
-      out.push(`  ${effort.effort.padEnd(30)} ${STATES[state].dot} ${state === 'waiting' ? 'waits on you' : 'open'}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
-      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
+      out.push(`  ${effort.effort.padEnd(30)} ${paint(state === 'waiting' ? 'waits on you' : 'open', state, colour)}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${paint(stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state), state, colour)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
       if (effort.name) out.push(`  ${''.padEnd(30)} named ${effort.name}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
@@ -3444,7 +3445,7 @@ function renderBoard(boards) {
     const mapping = boards.length === 1 ? models.mapping : [];
     if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
     if (models.from === 'none') waiting.push('no model roster in your settings: propose one with /aep:manage, from the models you can reach, and confirm it');
-    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);    for (const limit of models.limits ?? []) out.push(`  your settings hold a model back: ${limit}`);
   }
   const home = boards.find((board) => board.home)?.home;
   if (home) out.push(homeLine(home));
@@ -3684,9 +3685,11 @@ function fold(root, args) {
  * `AEP_REACH`, else a probe of a usable plan) or whose launch failed
  * (`--failed <model>`) hands the job to its fallback, which is logged.
  * `--when <line>` names a hint or opens an `only-when:` gate (`--reason` is
- * its other name); `--escalate <why>` redoes failed work a tier up and logs
- * why; `--avoid <model>` asks for another model; `--log` records the pick in
- * the effort's local log, never a shared file.
+ * its other name); `--escalate <why>` redoes failed work on a stronger model,
+ * else on the same one a level higher, with `--tier` and `--level` saying what
+ * it ran at where that was not the role's own, and logs why; `--avoid <model>`
+ * asks for another model; `--log` records the pick in the effort's local log,
+ * never a shared file.
  */
 function route(root, args) {
   const where = locate(root);
@@ -3713,42 +3716,55 @@ function route(root, args) {
   const minimum = roleMinimum(role);
   const lowered = tierRank(tier) < tierRank(minimum) ? tier : null;
   if (lowered) tier = minimum;
-  // Work that failed, hedged or traced to its model is redone a tier up, and
-  // the escalation is recorded: a model-traced failure is a routing bug.
+  // Work that failed, hedged or traced to its model is redone by something
+  // stronger, and recorded: a model-traced failure is a routing bug.
   const escalate = flag('escalate');
-  const from = tier;
-  if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
   const avoid = flag('avoid');
   const roster = modelRoster();
   const reach = providerReach({ list: flag('reach') });
   const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
-  const trigger = flag('when') ?? flag('reason') ?? escalate;
+  const trigger = flag('when') ?? flag('reason');
   // A launch that failed on access or billing: that model sits out, and its fallback runs.
   const failed = (flag('failed') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach, failed });
-  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level, floor: cap.floor });
-  // Escalation tops out where the roster does, not only at the last tier.
-  const topped = escalate && tierRank(pick.tier) <= tierRank(from);
+  const options = { role, when: trigger, avoid: avoidEntry, reach, failed };
+  let pick = routeModel(roster, { ...options, tier });
+  const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
+  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
+  // Frontier asked for where the model that serves strong serves it too: the
+  // most that model can do is the frontier, so it runs at the cap.
+  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
+  if (alone) level = cap.level;
+  let step = null;
+  if (escalate) {
+    const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };
+    const up = escalateModel(roster, { ...options, ran, cap: cap.level, level: levelOf, why: escalate });
+    step = { ran, from: `${pick.model?.id ?? 'the runtime\'s own model'} at ${ran.level}`, to: up.to, model: up.pick.model?.id ?? pick.model?.id ?? 'the runtime\'s own model' };
+    pick = up.pick;
+    level = up.level;
+  }
   const notes = [...pick.notes];
-  if (pick.raise && !wantedLevel) {
+  if (alone && !escalate) notes.push(`${pick.model.id} serves strong and frontier, so frontier runs it at the cap, ${level}`);
+  if (pick.raise && !wantedLevel && !escalate) {
     const raised = levelUp(level, cap.level);
     if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
     level = raised;
   }
   if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is only for scouts and mechanical work`);
   if (escalate) {
-    notes.push(topped
-      ? `${tier === from ? `no tier above ${from}` : `no model in the roster above ${from} for ${role}`} to escalate to: ${escalate}. It runs again on ${pick.tier}; if the model is the cause, the roster needs a stronger one`
-      : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+    const next = `If this fails too, escalate with --tier ${pick.tier} --level ${level}`;
+    notes.push({
+      model: `escalated from ${step.from} to ${step.model} at ${level}: ${escalate}. ${next}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`,
+      level: `escalated from ${step.from} to ${level} on the same model, the strongest the roster has for ${role}: ${escalate}. ${next}`,
+    }[step.to] ?? `nothing stronger is left for ${role} than ${step.from}: ${escalate}. Running it again changes nothing: change the approach, split the problem, or ask the human for a higher cap or a stronger model`);
   }
-  if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
+  if (flag('level') && !own && !escalate) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
-  const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
+  const why = pick.trigger && !escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
   const hint = pick.model?.when?.length ? `; for: ${pick.model.when.join('; ')}` : pick.model?.good_for ? `; for: ${pick.model.good_for}` : '';
   const fell = pick.fell_back ? `; fell back from ${pick.fell_back.from} (${pick.fell_back.why}) to ${pick.fell_back.via}` : '';
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${topped ? 'rerun at the top the roster reaches' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${step.to ? `escalated from ${step.from}` : 'nothing stronger is left'}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
   if (args.flags.log || escalate || pick.fell_back) {
     logged = path.join(root, 'scratch', effort, 'log.md');
@@ -3766,7 +3782,8 @@ function route(root, args) {
     ...(pick.trigger ? { trigger: pick.trigger } : {}),
     ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
     ...(pick.fell_back ? { fell_back: pick.fell_back } : {}),
-    ...(escalate ? { escalated: { from, to: pick.tier, why: escalate } } : {}),
+    ...(step?.to ? { escalated: { from: step.ran, to: { tier: pick.tier, level }, by: step.to, why: escalate } } : {}),
+    ...(step && !step.to ? { topped: true } : {}),
     reach: reach.from,
     notes,
     ...(logged ? { logged } : {}),

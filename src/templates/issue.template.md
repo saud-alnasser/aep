@@ -104,7 +104,7 @@ links: <links>
 - **Bullets, never checkboxes.** Checks are ticked in the effort's `spec.md`
   and shown in the pull request, never in the issue, so the two can never
   disagree.
-- **Omit a section that does not apply**, as `📍 Seen in` for an idea.
+- **Omit a section that does not apply**, as `## 📍 Seen in` for an idea.
 - **A roadmap item's fold is empty** until an effort opens for it: leave it
   out until then.
 - **Never the whole spec.** The spec lives in the repository; the issue says
