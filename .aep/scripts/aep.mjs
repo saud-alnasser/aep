@@ -476,7 +476,7 @@ function needsYou(body) {
   const text = (section(body, 'Needs you') ?? '').replace(/<!--[\s\S]*?-->/g, '');
   if (!/^\s*[-*]\s+\S/m.test(text)) {
     return outsideFences(text).split(/\r?\n\s*\r?\n/).map((block) => block.replace(/\s+/g, ' ').trim())
-      .filter((block) => /^[\p{L}\p{N}*_`[\u201c"]/u.test(block) && !/^(?:none|nothing|n\/a|empty)\b/i.test(block) && !block.startsWith('What only the human can settle or run.'));
+      .filter((block) => /^[\p{L}\p{N}*_`[\u201c"]/u.test(block) && !/^(?:none|nothing|n\/a|empty)(?: yet| for now| needed| needs you)?\.?$/i.test(block) && !block.startsWith('What only the human can settle or run.'));
   }
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
@@ -3509,7 +3509,8 @@ function renderBoard(boards, colour = colours()) {
     const mapping = boards.length === 1 ? models.mapping : [];
     if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
     if (models.from === 'none') waiting.push('no model roster in your settings: propose one with /aep:manage, from the models you can reach, and confirm it');
-    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);    for (const limit of models.limits ?? []) out.push(`  your settings hold a model back: ${limit}`);
+    for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+    for (const limit of models.limits ?? []) out.push(`  your settings hold a model back: ${limit}`);
   }
   const home = boards.find((board) => board.home)?.home;
   if (home) out.push(homeLine(home));

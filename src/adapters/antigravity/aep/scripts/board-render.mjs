@@ -428,7 +428,7 @@ ${renderFooter(data)}
 }
 
 /** The whole page `aep board` writes: one file that loads nothing. */
-function renderPage(data) {
+function renderPage(data, { shared = false } = {}) {
   const name = escape(data.repoName);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -436,7 +436,7 @@ function renderPage(data) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="AEP board">
-<title>${name}: progress</title>
+${shared ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">\n` : ''}<title>${name}: progress</title>
 <meta name="claude:search" content="A progress board for the software project ${name}: what needs a person, the efforts under way and the stage each has reached, what comes next, and what landed on the default branch. A status page, dashboard or roadmap tracker.">
 <style>${CSS}</style>
 </head>

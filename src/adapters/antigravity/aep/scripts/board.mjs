@@ -448,7 +448,8 @@ function shareable(view, repo) {
   const unplace = (text) => away(away(homeless(text), repo, '.'), os.homedir(), '~');
   const clean = (value, key) => {
     if (typeof value === 'string') {
-      if (key === 'html') return unplace(value);
+      // The project's own markup keeps its tags; the words and values in it are cleaned as any other.
+      if (key === 'html') return unplace(value).replace(/<[^>]*>|[^<]+/g, (part) => stripLocal(part).text.replaceAll('<local>', part[0] === '<' ? 'local' : '&lt;local&gt;'));
       // The home's file written with `~` names no account, so it stays as the page says it.
       return homeless(value).split(HOME_FILE).map((piece, at) => (at % 2 ? piece : stripLocal(piece).text)).join('');
     }
@@ -532,7 +533,7 @@ export async function run(root, args = { positional: [], flags: {} }) {
   let share = null;
   let same = false;
   if (flags.share) {
-    const html = renderPage(shareable(view, repo));
+    const html = renderPage(shareable(view, repo), { shared: true });
     const record = path.join(aep, 'scratch', 'board', 'shared');
     const drawn = drawnOf(html);
     same = fs.existsSync(record) && fs.readFileSync(record, 'utf8') === drawn;

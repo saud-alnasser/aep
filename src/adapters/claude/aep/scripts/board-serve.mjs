@@ -29,6 +29,8 @@ const LOOK_MS = 2000;
 const HOOK_MS = 10 * 60000;
 const IDLE_MS = Number(process.env.AEP_BOARD_IDLE_MS) || 8 * 3600000;
 const HOST = '127.0.0.1';
+/** How many ports past its own a server tries, where another program holds them. */
+const NEAR = 20;
 
 const boardDir = (aep) => path.join(aep, 'scratch', 'board');
 const recordOf = (aep) => path.join(boardDir(aep), 'serve.json');
@@ -49,19 +51,39 @@ async function serverAt(aep, port) {
   }
 }
 
-/** The server running for this project, by its record, else null. */
-export async function running(aep) {
+function record(aep, port, pid) {
+  fs.mkdirSync(boardDir(aep), { recursive: true });
+  fs.writeFileSync(recordOf(aep), `${JSON.stringify({ port, pid })}\n`, 'utf8');
+}
+
+/** The port the server wrote down, or null. */
+function recorded(aep) {
   try {
-    return await serverAt(aep, Number(JSON.parse(fs.readFileSync(recordOf(aep), 'utf8')).port));
+    return Number(JSON.parse(fs.readFileSync(recordOf(aep), 'utf8')).port) || null;
   } catch {
     return null;
   }
 }
 
+/** The server running for this project, by its record, else null. */
+export async function running(aep) {
+  const port = recorded(aep);
+  return port ? serverAt(aep, port) : null;
+}
+
+/** Every server of this project: the one written down, and any on the ports it would take, whose record was lost. */
+async function every(aep) {
+  const ports = new Set([recorded(aep), ...Array.from({ length: NEAR + 1 }, (_, at) => portOf(aep) + at)].filter(Boolean));
+  return (await Promise.all([...ports].map((port) => serverAt(aep, port)))).filter(Boolean);
+}
+
 /** Starts the server in the background, or answers with the one already there. */
 export async function start(aep, { port = null } = {}) {
-  const there = await running(aep);
-  if (there) return { ...there, started: false };
+  const [there] = await every(aep);
+  if (there) {
+    record(aep, there.port, there.pid);
+    return { ...there, started: false };
+  }
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), aep, String(port ?? portOf(aep)), port ? 'only' : 'near'], {
     cwd: path.dirname(aep), detached: true, stdio: 'ignore', windowsHide: true,
   });
@@ -69,20 +91,27 @@ export async function start(aep, { port = null } = {}) {
   let gone = false;
   child.on('error', () => { gone = true; });
   child.on('exit', () => { gone = true; });
-  for (let i = 0; i < 60 && !gone; i += 1) {
+  // A child that finds this project's board already there, started at the same
+  // moment by another, ends, and that one is the answer.
+  for (let i = 0, late = 0; i < 60 && late < 10; i += 1) {
     await new Promise((done) => setTimeout(done, 100));
     const up = await running(aep);
-    if (up) return { ...up, started: true };
+    if (up) return { ...up, started: up.pid === child.pid };
+    if (gone) late += 1;
   }
   return null;
 }
 
 /** Ends this project's server, and only that: the process that answers for it. */
 export async function end(aep) {
-  const there = await running(aep);
-  if (there) process.kill(there.pid);
+  const there = await every(aep);
+  for (const { pid } of there) {
+    try {
+      process.kill(pid);
+    } catch { /* it ended by itself */ }
+  }
   fs.rmSync(recordOf(aep), { force: true });
-  return there;
+  return there[0] ?? null;
 }
 
 // --- what changed ---------------------------------------------------------------
@@ -219,16 +248,17 @@ function serve(aep, port, near) {
     idleSince = Date.now();
     return response.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8' }).end(html);
   });
-  let left = near ? 20 : 0;
-  server.on('error', (error) => {
-    if (error.code !== 'EADDRINUSE' || left === 0) process.exit(1);
+  let left = near ? NEAR : 0;
+  server.on('error', async (error) => {
+    if (error.code !== 'EADDRINUSE') process.exit(1);
+    if (await serverAt(aep, port)) process.exit(0); // this project's own, started a moment before
+    if (left === 0) process.exit(1);
     left -= 1;
     port += 1;
     server.listen(port, HOST);
   });
   server.on('listening', () => {
-    fs.mkdirSync(boardDir(aep), { recursive: true });
-    fs.writeFileSync(recordOf(aep), `${JSON.stringify({ port: server.address().port, pid: process.pid })}\n`, 'utf8');
+    record(aep, server.address().port, process.pid);
     sent = drawn();
     setInterval(look, LOOK_MS);
     setInterval(() => { for (const viewer of viewers) viewer.write(':\n\n'); }, 25000);

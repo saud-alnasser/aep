@@ -1491,25 +1491,32 @@ function inside(target, root) {
   return target === root || target.startsWith(`${root}/`);
 }
 
-/** The checkout `cwd` is in, by its `.git`, where git itself would look for it; null where the roots were passed in. */
-function checkoutOf(context) {
-  if (!Object.getOwnPropertyDescriptor(context, 'roots')?.get || process.env.GIT_DIR || process.env.GIT_WORK_TREE) return null;
-  for (let at = path.resolve(context.cwd); ; at = path.dirname(at)) {
-    if (fs.existsSync(path.join(at, '.git'))) return at;
-    if (path.dirname(at) === at) return null;
-  }
+/**
+ * Folders that are in the project's roots whatever git says, so that most
+ * writes need no git: the project the runtime names, and the session's own
+ * folder, save where it lies outside that project. Never one read off a path,
+ * which git might not take for a checkout. None where the roots were passed in.
+ */
+function knownRoots(context) {
+  if (!Object.getOwnPropertyDescriptor(context, 'roots')?.get || process.env.GIT_DIR || process.env.GIT_WORK_TREE) return [];
+  const project = process.env.CLAUDE_PROJECT_DIR;
+  if (!project) return [context.cwd];
+  return inside(canonical(context.cwd), canonical(project)) ? [project, context.cwd] : [project];
 }
+
+/** The board's own files, and the note `aep note` keeps, as a path or as where a command writes. */
+const BOARD_FILE = /[\\/]\.aep[\\/]scratch[\\/](?:board[\\/]|[^\\/]+[\\/]now\.md$)/i;
+const BOARD_WRITE = /(?:>{1,2}|\b(?:tee|set-content|add-content|out-file)\b[^|;&\n]*?)\s*["']?[^\s"'|;&<>]*\.aep[\\/]scratch[\\/](?:board[\\/]|[^\\/\s"']+[\\/]now\.md\b)/i;
 
 function checkWrite(target, context) {
   if (typeof target !== 'string' || !target) return null;
   const absolute = canonical(path.resolve(context.cwd, target));
-  if (/\/\.aep\/scratch\/board\//.test(absolute)) return 'board';
+  if (BOARD_FILE.test(absolute)) return 'board';
   // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
   const allows = (roots) => roots.filter(Boolean).map(canonical).some((root) => inside(absolute, root));
-  // The checkout the session is in, found without git, holds nearly every write.
-  if (allows([context.aepHome, plans, checkoutOf(context), ...[context.tmp].flat()]) || allows(context.roots)) return null;
+  if (allows([context.aepHome, plans, ...knownRoots(context), ...[context.tmp].flat()]) || allows(context.roots)) return null;
   // A folder the project's settings declare under outside: is the project's to write.
   const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
   const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
@@ -1570,6 +1577,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
     // the guard cannot see, so a merge in such a command is asked.
     ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
     found = checkShell(command, ctx);
+    if (!refused(found) && BOARD_WRITE.test(command)) found = 'board';
     if (found && found !== 'allow') dir = commandDir(command, ctx.cwd);
   } else if (WRITE_TOOLS.has(toolName)) {
     ctx = resolveContext(context);

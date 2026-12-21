@@ -1147,16 +1147,18 @@ only GET and only its own host name. While a page is open it looks at the size
 and time of the files the board is drawn from every two seconds, rebuilds when
 one changed, and tells the page, which puts the new board in place with what was
 unfolded kept. It ends with `--end`, or after eight hours with no page open. Run
-again, it finds the one that runs. What an effort's git history says is read
+again, or twice at once, it finds the one that runs, also where its record was
+lost. What an effort's git history says is read
 once and kept until a branch or the base moves.
 
 What a model adds is one line an effort, by `aep note`, which the command
-rations; the guard refuses any other write under `.aep/scratch/board/`, and no
+rations; the guard refuses an agent's other writes under `.aep/scratch/board/`
+or to an effort's note, by a file tool or a shell redirect, and no
 timer or heartbeat touches the board.
 
 `--share <dir>` writes the board as it is now for others: one page that loads
-nothing, is not live, and has had every string but a hook's markup through
-`stripLocal`. It says when nothing changed since the last one, and then nothing
+nothing, by its own content policy too, is not live, and has had every string
+through `stripLocal`, the words and values of a project section's markup included. It says when nothing changed since the last one, and then nothing
 is published. The agent publishes it as an artifact only when the human asks,
 over the last one where there is one.
 
@@ -1522,7 +1524,11 @@ is theirs. Nothing is ever cut from a global file, for which AEP gave out no
 wording; its lines that may repeat what AEP carries are named, unnumbered. An
 agent that would write one of these files anew drafts it under
 `.aep/scratch/upgrade/`, and the list shows that draft as the diff; an
-`AGENTS.md` not laid out as the template is named for one.
+`AGENTS.md` not laid out as the template is named for one. Words that move from
+a `CLAUDE.md` keep the headings they stood under. One that imports another
+file, or has a relative link from `.claude/`, waits for such a draft, since
+neither would work from `AGENTS.md`, and none is offered to go while `AGENTS.md`
+could not be read.
 
 The list prints each change's name, `<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
 change, a `CLAUDE.md` whose words moved removed with it, keeps the line endings, and refuses a bare `--apply`, a file with no

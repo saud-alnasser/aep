@@ -340,7 +340,7 @@ Progress is a row of cells you can count, and a state is a word in its colour:
 
 The board reads your repository and git, so **it costs no tokens**. An agent may
 add one short line when its step changes (`aep note`): 140 characters at most, once
-in ten minutes. A hook refuses any other write to it.
+in ten minutes. A hook refuses its other writes to the board.
 
 ### The heartbeat
 

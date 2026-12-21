@@ -3371,6 +3371,43 @@ section('guard', async () => {
   });
   const shell = (command, branch, tool = 'Bash') => decide(tool, { command }, ctx(branch)).decision;
 
+  // No model writes the board, nor the note aep note rations.
+  for (const file of ['.aep/scratch/board/index.html', '.aep/scratch/board/serve.json', '.aep/scratch/3-x/now.md']) {
+    const result = decide('Write', { file_path: path.join(project, ...file.split('/')) }, ctx());
+    ok(result.decision === 'deny' && /no model draws the board/.test(result.reason) && /aep note/.test(result.reason), `a write to ${file} is refused, with what to do instead`, result);
+  }
+  for (const command of ['echo x > .aep/scratch/board/index.html', 'echo x | tee -a ./.aep/scratch/3-x/now.md', 'Set-Content -Path .aep\\scratch\\board\\index.html -Value x', 'npm test && echo hi >> "C:/p/.aep/scratch/3-x/now.md"']) eq(shell(command), 'deny', `and so is ${command}`);
+  for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
+  eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
+
+  // Only git, the runtime or the session's own folder says what is the project's.
+  {
+    const saved = process.env.CLAUDE_PROJECT_DIR;
+    const base = tempDir('guard-roots');
+    const say = (cwd, target) => decide('Write', { file_path: target }, { cwd, tmp: [], aepHome, visionOf: () => null }).decision ?? null;
+    try {
+      delete process.env.CLAUDE_PROJECT_DIR;
+      const fake = path.join(base, 'fake');
+      fs.mkdirSync(path.join(fake, '.git'), { recursive: true });
+      fs.mkdirSync(path.join(fake, 'in'));
+      eq([say(path.join(fake, 'in'), path.join(fake, 'out', 'x')), say(path.join(fake, 'in'), path.join(fake, 'in', 'x'))], ['ask', null], 'an empty .git above does not make its folder the project\'s');
+      const lost = path.join(base, 'lost');
+      write(lost, 'in/a.txt', 'a');
+      write(lost, 'in/.git', 'gitdir: /nowhere/at/all\n');
+      eq(say(path.join(lost, 'in'), path.join(lost, 'x')), 'ask', 'nor does a .git file that leads nowhere make its parent so');
+      const real = makeRepo('guard-roots-real');
+      const beyond = path.join(base, 'beyond');
+      fs.mkdirSync(beyond);
+      fs.symlinkSync(beyond, path.join(real, 'link'), 'junction');
+      eq([say(path.join(real, 'link'), path.join(real, 'x')), say(real, path.join(real, 'deep', 'x'))], ['ask', null], 'a session that a link took out of a repository is not in it');
+      fs.unlinkSync(path.join(real, 'link'));
+      process.env.CLAUDE_PROJECT_DIR = real;
+      eq([say(beyond, path.join(real, 'x')), say(beyond, path.join(beyond, 'x'))], [null, 'ask'], 'where the runtime names the project, a folder outside it is not the project\'s for being the session\'s');
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = saved;
+    }
+  }
+
   // A merge the human granted: the forge names the pull request, and every
   // effort spec its head commit adds grants it, in the spec or its vision.
   {
@@ -5695,6 +5732,34 @@ section('leftovers', async () => {
     ok(apply(removed).code === 0 && !fs.existsSync(path.join(repo, 'CLAUDE.md')), 'and goes once accepted');
     ok(apply(removed).code === 1, 'a second run finds nothing to remove');
 
+    // Words that move keep their headings, and nothing goes that was not read.
+    const agentsNow = read(path.join(repo, 'AGENTS.md'));
+    const moving = (agents, text, rel = 'CLAUDE.md') => {
+      write(repo, 'AGENTS.md', agents);
+      write(repo, rel, text);
+      const result = left.survey(aepDir);
+      const item = result.items.find((one) => /--apply "/.test(one.how) && one.file === 'AGENTS.md');
+      const own = result.items.find((one) => one.file === rel && /--apply "/.test(one.how));
+      if (item) apply(/--apply "([^"]+)"/.exec(item.how)[1]);
+      const after = [read(path.join(repo, 'AGENTS.md')), fs.existsSync(path.join(repo, ...rel.split('/')))];
+      fs.rmSync(path.join(repo, ...rel.split('/')), { force: true });
+      return { after, own, look: result.look.join('\n') };
+    };
+    const START_HERE = '# Site\n\nA site.\n\n## Start here\n\nRead `.aep/protocol.md`.\n';
+    eq(moving(`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n`, '# Site\n\n## Never\n- push to main\n\n## Always do\n\n- lint\n').after, [`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n\n## Never\n\n- push to main\n`, false], 'words under a heading AGENTS.md has too move with that heading, never under another');
+    eq(moving(START_HERE, '# CLAUDE.md\n\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n').after, [`${START_HERE}\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n`, false], 'a heading over a subheading stays, and so does a second one of the same name, in place');
+    eq(moving(START_HERE, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n').after, [`${START_HERE}\n## Never deploy on a Friday\n`, false], 'a heading that is a rule by itself is words too');
+    eq(moving(START_HERE, 'Write it so:\n\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'an import shown in a code block is kept as shown');
+    for (const [text, rel] of [['@packages/api/AGENTS.md\n'], ['@~/shared/AGENTS.md\n'], ['Rules: @docs/style.md\n'], ['See [the style](docs/style.md).\n', '.claude/CLAUDE.md']]) {
+      const held = moving(START_HERE, text, rel);
+      ok(held.after[0] === START_HERE && held.after[1] && !held.own && /which would not work from AGENTS\.md/.test(held.look), `what only works where it stands is never moved or dropped, but named: ${text.trim()}`, held);
+    }
+    const mixed = moving('# Site\r\n\nRead `.aep/protocol.md`.\n', 'Deploys need a yes from Ann.\n');
+    ok(mixed.after[1] && !mixed.own, 'a CLAUDE.md is never offered to go while AGENTS.md could not be read', mixed);
+    const pointerOnly = moving('# Site\n\nA site.\n', '# Site\n\n## Start here\n\nRead `.aep/protocol.md`: the rules, who decides what, the loop, and where\nthings live. Everything else loads when it applies.\n');
+    ok(!pointerOnly.own && !pointerOnly.after[1] && /\.aep\/protocol\.md/.test(pointerOnly.after[0]), 'the only way in to AEP is never offered to go alone', pointerOnly);
+    write(repo, 'AGENTS.md', agentsNow);
+
     // An agent's own draft goes through the same diff.
     const draftAt = path.join(repo, '.aep', 'scratch', 'upgrade', 'AGENTS.md');
     const held = read(path.join(repo, 'AGENTS.md'));
@@ -6239,7 +6304,7 @@ section('board', async () => {
   draft(plain, 'asked', ['it works']);
   const askedAt = path.join(aepIn(plain)(plain, 'open', 'asked').out.surface, '.aep', 'efforts', '1-asked', 'spec.md');
   const needs = (text) => { fs.writeFileSync(askedAt, read(askedAt).replace(/# Needs you\n[\s\S]*$/, `# Needs you\n\n${text}\n`)); return aepIn(plain)(plain, 'status', '--json').out.boards[0].efforts[0].waiting; };
-  eq(['**Which limit** should warn?\nI suggest 22 knots.', '- one\n  more\n- two\n\nAn aside.', 'None.', 'Nothing yet.', 'What only the human can settle or run. Empty means nothing.', '```\ncode\n```', '<!-- a note -->'].map(needs), [['**Which limit** should warn? I suggest 22 knots.'], ['one more', 'two'], [], [], [], [], []], 'what needs the human is read from bullets, or from paragraphs where there are none');
+  eq(['**Which limit** should warn?\nI suggest 22 knots.', '- one\n  more\n- two\n\nAn aside.', 'None.', 'Nothing yet.', 'What only the human can settle or run. Empty means nothing.', '```\ncode\n```', '<!-- a note -->', 'Nothing else merges until you pick a name.'].map(needs), [['**Which limit** should warn? I suggest 22 knots.'], ['one more', 'two'], [], [], [], [], [], ['Nothing else merges until you pick a name.']], 'what needs the human is read from bullets, or from paragraphs where there are none');
   const empty = tempDir('board-empty');
   git(empty, 'init', '-q', '-b', 'main');
   node(path.join(SCRIPTS, 'install.mjs'), ['--into', empty, '--adapters', 'claude']);
@@ -6318,6 +6383,23 @@ section('board-live', async () => {
   const surface = aep(repo, 'open', 'doing-thing').out.surface;
   const spec = path.join(surface, '.aep', 'efforts', '1-doing-thing', 'spec.md');
 
+  // What git was asked is kept until a branch or the base moves, and never past that.
+  const keptAt = path.join(repo, '.aep', 'scratch', 'branches.json');
+  const openNow = () => aep(repo, 'status', '--json').out.boards[0].efforts.map((e) => `${e.effort} ${e.checks.ticked}/${e.checks.total}`);
+  draft(repo, 'brief-thing', ['one']);
+  const brief = aep(repo, 'open', 'brief-thing').out.surface;
+  tick(path.join(brief, '.aep', 'efforts', '2-brief-thing', 'spec.md'));
+  git(brief, 'add', '-A');
+  git(brief, 'commit', '-q', '-m', 'feat: brief');
+  eq(openNow(), openNow(), 'a second read says what the first did');
+  ok(fs.existsSync(keptAt) && openNow().includes('2-brief-thing 1/1'), 'with what git said kept', openNow());
+  write(brief, 'stray.txt', 'not committed\n'); // so that no sweep takes the branch, and only the base moved
+  git(repo, 'merge', '-q', '--squash', '2-brief-thing');
+  git(repo, 'commit', '-q', '-m', 'feat: brief (#2)');
+  ok(!openNow().some((line) => line.startsWith('2-brief-thing')), 'a merge into the base is seen at once, though the branch itself did not move', openNow());
+  fs.writeFileSync(keptAt, '{ not json');
+  eq(openNow().length, 1, 'and a kept file that cannot be read is read again from git');
+
   // What a model adds: one line, rationed by the command.
   const note = (...words) => aep(surface, 'note', 'doing-thing', ...words);
   let r = note('Writing the parser <b>first</b>');
@@ -6341,6 +6423,10 @@ section('board-live', async () => {
   ok(/Now the export/.test(shared) && !/<html[^>]*data-live/.test(shared) && !/<(?:img|script|link|iframe)\b[^>]*\b(?:src|href)=/.test(shared), 'it shows what the board does, is not live, and loads nothing');
   r = aep(repo, 'board', '--share', dir);
   ok(r.code === 0 && r.out.changed === false && /nothing to publish/.test(r.out.summary), 'sharing again with nothing changed says there is nothing to publish', r.out);
+  write(repo, '.aep/board.mjs', 'export const sections = () => [{ title: \'Mine\', html: \'<p class="kept">read D:\\\\someone\\\\x and /srv/someone/y</p><img src="C:/someone/p.png"><img src="https://example.com/i.png">\' }];\n');
+  aep(repo, 'board', '--share', dir);
+  const own2 = read(path.join(dir, 'index.html'));
+  ok(/<p class="kept">read &lt;local&gt; and &lt;local&gt;<\/p>/.test(own2) && !/someone/.test(own2) && /http-equiv="Content-Security-Policy" content="default-src 'none'; [^"]*img-src data:"/.test(own2), 'a project section keeps its markup, loses its local paths, and may load nothing', own2.slice(own2.indexOf('kept') - 20, own2.indexOf('kept') + 200));
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
   // The live page: this machine's alone, current with no model, one per project.
@@ -6380,6 +6466,16 @@ section('board-live', async () => {
   ok(r.out.ended === true && await until(async () => (await call(first.live)).code === 0, 5000), 'aep board --end ends it', r.out);
   r = aep(repo, 'board', '--end');
   ok(r.code === 0 && r.out.ended === false, 'and run again finds nothing to end', r.out);
+  // Two starts at one moment, and a record lost, still make one server that ends.
+  const { start, end, running } = await load(path.join(repo, '.aep', 'scripts', 'board-serve.mjs'));
+  const home = path.join(repo, '.aep');
+  const both = await Promise.all([start(home), start(home), start(home)]);
+  ok(both.every((one) => one?.url === both[0].url) && both.filter((one) => one.started).length === 1, 'started three times at once, one server runs and each start names it', both);
+  fs.rmSync(path.join(home, 'scratch', 'board', 'serve.json'));
+  const found = await start(home);
+  ok(found.started === false && found.pid === both[0].pid, 'one whose record was lost is found, not joined by a second', found);
+  fs.rmSync(path.join(home, 'scratch', 'board', 'serve.json'));
+  ok((await end(home))?.pid === both[0].pid && await until(async () => (await call(both[0].url)).code === 0, 5000) && await running(home) === null, 'and ended');
 });
 
 section('drive', async () => {

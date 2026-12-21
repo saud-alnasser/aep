@@ -14,7 +14,7 @@ touches no words of yours until you accept the diff.
   machine in it, and says when nothing changed since the last one.
 - **`aep note`**: one line from an agent on what it is doing now. It is held to
   140 characters, once in ten minutes unless the work moved on, and a hook
-  refuses any other write to the board.
+  refuses an agent's other writes to the board.
 - **A fresh start.** `/aep:manage` can bring a repository on any release from 4.0 to
   this one as if it had begun here: its pages written again from the code, finished
   efforts cleared, and no application code changed.

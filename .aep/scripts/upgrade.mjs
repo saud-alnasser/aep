@@ -287,34 +287,87 @@ const OLD_ENTRY = [
   return [new RegExp(`(^|\\n)${now ? '' : '\\n?'}${said}[ \\t]*(?:\\n|$)(?=\\n|$)`, 'g'), (_, start) => `${start}${now}`];
 });
 
-/** `text` in paragraphs, a fenced block whole. */
-function paragraphs(text) {
-  const out = [[]];
+/** `text` as its headings and paragraphs in order, a fenced block whole: `{ level, text }`, level 0 for a paragraph. */
+function blocks(text) {
+  const out = [];
+  let open = null;
   let fence = null;
   for (const line of text.split('\n')) {
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    const heading = fence === null && /^(#{1,6}) +\S/.exec(line);
     if (mark) fence = fence === null ? mark : mark[0] === fence[0] && mark.length >= fence.length ? null : fence;
-    if (!line.trim() && fence === null) out.push([]);
-    else out.at(-1).push(line);
+    if (heading || (fence === null && !line.trim())) open = null;
+    if (heading) out.push({ level: heading[1].length, text: line.trim() });
+    else if (line.trim() || fence !== null) {
+      if (!open) out.push(open = { level: 0, text: line });
+      else open.text += `\n${line}`;
+    }
   }
-  return out.map((lines) => lines.join('\n')).filter((block) => block.trim());
+  return out;
 }
 
+const said = (text) => text.replace(/\s+/g, ' ').trim();
+
+/** Each block with the headings it stands under, the outermost first. */
+function placed(text) {
+  let under = [];
+  return blocks(text).map((block) => {
+    if (block.level) under = under.filter((one) => one.level < block.level);
+    block.under = under;
+    if (block.level) under = [...under, block];
+    return block;
+  });
+}
+
+/** The words of a heading alone. */
+const title = (block) => said(block.text.replace(/^#+/, '')).toLowerCase();
+
 /**
- * What an entry file says that `agents` does not, in its own words: without the
- * import, a pointer to `AGENTS.md`, an older template's words, and what stands
- * there already. A title becomes a section, since the page has one.
+ * What an entry file says that `agents` does not, in its own words and under its
+ * own headings: without the import of `AGENTS.md`, a pointer to it, an older
+ * template's words, and what stands there already under the same headings. A
+ * title becomes a section, since the page has one.
  */
-function ownWords(text, agents) {
-  const same = (block) => block.replace(/\s+/g, ' ').trim();
-  const there = new Set(paragraphs(agents).map(same));
+function ownWords(text, agents, from = '.') {
+  const there = placed(agents);
+  const titles = new Set(there.filter((block) => block.level).map(title));
+  // A page's title says whose page it is, so it is no part of the place, save one of the file's own words.
+  const place = ({ under }) => under.filter((one) => one.level > 1 || !generic(one)).map(title).join('\0');
+  const generic = (block) => /^(?:claude(?:\.md| code)?|start here)$/.test(title(block)) || titles.has(title(block));
+  const has = new Set(there.filter((block) => !block.level).map((block) => `${place(block)}\0\0${said(block.text)}`));
   let left = text.replace(/^\uFEFF/, '');
   for (const [old, now] of OLD_ENTRY) left = left.replace(old, now);
-  left = left.replace(/^[ \t]*@\S*AGENTS\.md[ \t]*$/gm, '');
-  const kept = paragraphs(left).filter((block) => !there.has(same(block)) && !(block.trim() && importEntry(block).state === 'replaced') && !/^# +(?:CLAUDE(?:\.md)?)$/i.test(block.trim()));
-  // A heading all of whose words went, goes.
-  const words = kept.filter((block, at) => !(/^#{1,6} [^\n]+$/.test(block.trim()) && (at === kept.length - 1 || /^#{1,6} /.test(kept[at + 1]))));
-  return words.map((block) => block.replace(/^# (?=\S)/, '## ')).join('\n\n');
+  const out = [];
+  const written = new Set();
+  const write = (block) => {
+    if (!written.has(block)) out.push(block.text.replace(/^# (?=\S)/, '## '));
+    written.add(block);
+  };
+  for (const block of placed(left)) {
+    // The headings that give the words their meaning go with them; a title that only names the file does not.
+    const above = block.under.filter((one) => one.level > 1 || !generic(one));
+    if (block.level) {
+      if (!generic(block)) [...above, block].forEach(write);
+      continue;
+    }
+    const fenced = /^\s*(?:`{3,}|~{3,})/.test(block.text);
+    const words = fenced ? block.text : block.text.split('\n').filter((line) => {
+      const target = /^[ \t]*@(\S+)[ \t]*$/.exec(line)?.[1];
+      return !target || path.posix.join(from, target) !== CANONICAL_ENTRYPOINT;
+    }).join('\n');
+    if (!words.trim() || importEntry(words, { from }).state === 'replaced' || has.has(`${place(block)}\0\0${said(words)}`)) continue;
+    above.forEach(write);
+    out.push(words);
+  }
+  return out.join('\n\n');
+}
+
+/** What only works where the entry file stands: an import of another file, which only Claude Code reads, or from `.claude/` a relative link. */
+function tied(text, from) {
+  const prose = outsideFences(text).replace(/`[^`\n]*`/g, '');
+  const imported = [...prose.matchAll(/(?<!\S)@((?:~|\.{1,2})?[\w./-]*[\w-]\.\w+|~\/\S+)/g)].map((match) => match[1]).filter((target) => path.posix.join(from, target) !== CANONICAL_ENTRYPOINT);
+  const links = from === '.' ? [] : [...prose.matchAll(/\]\((?![a-z][a-z\d+.-]*:|#|\/)([^)\s]+)/gi)].map((match) => match[1]).filter((target) => path.posix.join(from, target) !== CANONICAL_ENTRYPOINT);
+  return [...new Set([...imported, ...links])];
 }
 
 /** What a runtime with no session hook needs in its global file to find the person's preferences. */
@@ -436,15 +489,27 @@ function rewrites(repo, at = repo) {
     const name = soleEntry(repo, at);
     const file = name ? path.join(repo, ...name.split('/')) : null;
     const entry = name ? plain(file) : null;
-    let words = '';
+    const from = name ? path.posix.dirname(name) : '.';
+    // Judged against AGENTS.md alone where that could be read; else the entry file is left.
+    let more = null;
     add('repository', CANONICAL_ENTRYPOINT, path.join(repo, CANONICAL_ENTRYPOINT), (text) => {
       const plan = entryPlan(text);
       if (!plan.next.startsWith('# ') || !/^## Start here$/m.test(plan.next)) yours.push(`${CANONICAL_ENTRYPOINT} is not laid out as this release's template: draft it from templates/agents.template.md with every fact kept, in ${toPosix(repo, draftOf(repo, CANONICAL_ENTRYPOINT))}, and run this again for the diff`);
-      words = entry && !entry.skip ? ownWords(entry.text, plan.next) : '';
-      if (!words) return plan;
-      return { why: [...plan.why, `lacks what ${name} says, which moves into it: ${CANONICAL_ENTRYPOINT} alone is enough, since every runtime reads it once ${name} is gone`], next: ended(plan.next, `${words}\n`), drop: { name, file, text: entry.text } };
+      if (!entry || entry.skip) return plan;
+      more = ownWords(entry.text, text, from);
+      if (!more) return plan;
+      const drop = { name, file, text: entry.text };
+      const held = tied(more, from);
+      if (held.length) {
+        yours.push(`${name} names ${some(held)}, which would not work from ${CANONICAL_ENTRYPOINT}: draft ${CANONICAL_ENTRYPOINT} with its words in ${toPosix(repo, draftOf(repo, CANONICAL_ENTRYPOINT))}, and run this again for the diff`);
+        const draft = plain(draftOf(repo, CANONICAL_ENTRYPOINT))?.text;
+        return { ...plan, drop: draft?.includes('.aep/protocol.md') && draft !== text ? drop : null };
+      }
+      const words = ownWords(entry.text, plan.next, from);
+      if (!words) return { why: [...plan.why, `has all that ${name} says once it is, so that file goes with it`], next: plan.next, drop };
+      return { why: [...plan.why, `lacks what ${name} says, which moves into it: ${CANONICAL_ENTRYPOINT} alone is enough, since every runtime reads it once ${name} is gone`], next: ended(plan.next, `${words}\n`), drop };
     });
-    if (entry && !entry.skip && !words) out.push({ where: 'repository', name, beside: '', file, why: [`says nothing ${CANONICAL_ENTRYPOINT} does not, and Claude Code 2.1.277 and later reads ${CANONICAL_ENTRYPOINT} by itself once it is gone`], ...entry, next: null, drop: null, id: idOf(entry.text, 'removed') });
+    if (entry && !entry.skip && more === '') out.push({ where: 'repository', name, beside: '', file, why: [`says nothing ${CANONICAL_ENTRYPOINT} does not, and Claude Code 2.1.277 and later reads ${CANONICAL_ENTRYPOINT} by itself once it is gone`], ...entry, next: null, drop: null, id: idOf(entry.text, 'removed') });
   }
   const home = [SETTINGS_FILE, OLD_HOME_SETTINGS].find((name) => fs.existsSync(path.join(aepHome(), name)));
   // Two runtimes may read one file through a link: it is one change, and it serves both.
