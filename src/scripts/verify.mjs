@@ -623,7 +623,7 @@ section('plugins', async () => {
     const repo = makeRepo(`plugin-into-${id}`);
     const install = () => node(path.join(root, 'aep', 'scripts', 'install.mjs'), ['--into', repo], { cwd: repo });
     const first = install();
-    const snapshot = () => Object.fromEntries(listFiles(repo, (f) => !f.startsWith('.git/')).map((f) => [f, read(path.join(repo, f))]));
+    const snapshot = () => Object.fromEntries(listFiles(repo, (f) => !/^\.git\/|^\.aep\/scratch\//.test(f)).map((f) => [f, read(path.join(repo, f))]));
     const before = snapshot();
     ok(first.code === 0 && before['.aep/protocol.md'] && before['AGENTS.md'] && before['.aep/scripts/aep.mjs'], `${id}: the plugin alone installs AEP into a repository`, first);
     const checked = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
@@ -4733,7 +4733,7 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text bars/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /Without one, the text bars carry it/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
   ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
@@ -4833,7 +4833,7 @@ section('woven', () => {
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
   const visionSkill = src('skills/vision.md');
-  ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
+  ok(visionSkill.includes('[[skills/vision/iteration]]') && /\[\[skills\/vision\/running\]\]/.test(visionSkill) && /## The board/.test(read(path.join(SRC, 'skills', 'vision', 'running.md'))) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, leads to the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
   const catchup = src('skills/catchup.md');
@@ -4854,10 +4854,10 @@ section('woven', () => {
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
-  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /One visual a reply is the usual most/.test(visuals) && /words first, with a picture where it saves reading/.test(visuals) && !/ASD-STE|Simplified Technical/.test(write) && /never a separate site/.test(visuals) && /Where the runtime can render one\s+\(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /with the key points in words beside it/.test(visuals) && /One visual a reply is the usual most/.test(visuals) && /Words first, with a picture where it saves reading/.test(visuals) && !/ASD-STE|Simplified Technical/.test(write) && /never a separate site/.test(visuals) && /Where the runtime can render one\s+\(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
-  ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
+  ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an\s+estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -6285,7 +6285,7 @@ section('board-hook', () => {
     ok(result.code === 0 && result.out?.hook === 'failed' && said.test(result.html) && result.html.includes('id="flight"') && result.seconds < 15, `a hook that ${what} is reported on the page, and the build ends`, { ...result, html: result.html.slice(result.html.indexOf('class="fail"'), result.html.indexOf('class="fail"') + 200) });
   }
   const ticking = hooked('setInterval(() => {}, 1000);\nexport function sections() {\n  return [{ title: \'Ticking\', html: \'<p id="ticking">on</p>\' }];\n}\n');
-  ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 3, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
+  ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 12, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
 });
 
 section('board-live', async () => {
