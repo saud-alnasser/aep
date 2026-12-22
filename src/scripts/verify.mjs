@@ -6719,7 +6719,7 @@ section('upgrade', () => {
 // What an older release's folders held: brought over whole from the tree and from
 // the main checkout, and the originals gone only once their copies have merged.
 section('carry', async () => {
-  const { carryRetired, carriedNotes, homeOf } = await import(pathToFileURL(path.join(SCRIPTS, 'carry.mjs')).href);
+  const { carryRetired, carriedNotes, clearCarried, homeOf } = await import(pathToFileURL(path.join(SCRIPTS, 'carry.mjs')).href);
   eq([homeOf('position/a/b c.md'), homeOf('modes/x.md'), homeOf('tools/gh.md'), homeOf('position/gh.md', { version: '1', source: '--help' }), homeOf('position/shot.png')], ['contexts/a-b c.md', 'rules/x.md', 'references/gh.md', 'references/gh.md', 'contexts/shot.png'], 'each has a place in this release');
 
   const repo = installedRepo('carry');
@@ -6739,10 +6739,19 @@ section('carry', async () => {
   write(main, 'position/repository.md', '# Another repository page\n');
   write(main, 'position/private.md', '# A password\n');
   write(main, 'position/mine.local.md', '# Mine\n');
+  write(main, 'position/draft[1].md', '# A draft\n');
+  write(main, 'position/costs.md', '---\npaths: [src/**]\n---\n\n# Costs $\' now $& x\n');
+  fs.writeFileSync(path.join(main, 'position', 'old.md'), Buffer.from([35, 32, 233, 10]));
   fs.writeFileSync(path.join(main, 'position', 'shot.png'), png);
   write(main, 'contexts/repository.md', '---\nuse-when: "working anywhere in this repository"\n---\n\n# Repository\n');
   git(repo, 'add', '-A');
+  // Pages of the same name, there once and there still: neither is a copy that merged.
+  write(main, 'contexts/private.md', '---\nuse-when: "working on what was here before"\n---\n\n# Before\n');
+  write(main, 'contexts/draft1.md', '---\nuse-when: "working on the first draft"\n---\n\n# Draft\n');
+  git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'a page');
+  git(repo, 'rm', '-q', '.aep/contexts/private.md');
+  git(repo, 'commit', '-q', '-m', 'and gone');
   draft(repo, 'up', ['it works'], 'time: "1h (one file)"\n');
   const { surface } = aep(repo, 'open', 'up').out;
   const there = path.join(surface, '.aep');
@@ -6761,29 +6770,33 @@ section('carry', async () => {
   ok(/mine\.local\.md \(git ignores contexts\/mine\.local\.md\)/.test(up.stdout) && !fs.existsSync(path.join(there, 'contexts', 'mine.local.md')), 'what git would ignore there is named and left', up.stdout);
   node(path.join(there, 'scripts', 'index.mjs'), [], { cwd: surface });
   const check = node(path.join(there, 'scripts', 'aep.mjs'), ['check'], { cwd: surface });
-  ok(check.code === 0, 'check fails on none of them', check.stdout);
+  ok(/failures \(1\):\n  contexts\/old\.md: no frontmatter/.test(check.stdout) && /old\.md -> contexts\/old\.md[^\n]*not UTF-8 text/.test(up.stdout), 'check fails on none but the one that is not UTF-8, which the upgrade named', [check.stdout, up.stdout]);
+  ok(/^---\nuse-when: "working on what Costs \$' now \$& x covers, kept by an older AEP"\npaths: \[src\/\*\*\]\n---\n/.test(page('contexts/costs.md')), 'a heading with any sign in it stands in the use-when as it is', page('contexts/costs.md'));
 
-  // Fit to its template and moved on: a second run brings nothing back.
-  fs.rmSync(path.join(there, 'contexts', 'private.md'));
-  const tidy = () => { node(path.join(there, 'scripts', 'index.mjs'), [], { cwd: surface }); git(surface, 'add', '-A'); git(surface, 'commit', '-q', '-m', 'work'); };
+  // Fit to its template and moved on: a second run brings nothing back. Two are held back from the commit.
+  const held = ['contexts/private.md', 'contexts/draft[1].md'];
+  const tidy = () => { node(path.join(there, 'scripts', 'index.mjs'), [], { cwd: surface }); git(surface, 'add', '-A', '--', '.', ...held.map((rel) => `:(exclude,literal).aep/${rel}`)); git(surface, 'commit', '-q', '-m', 'work'); };
   tidy();
   fs.writeFileSync(path.join(there, 'contexts', 'book-design.md'), '---\nuse-when: "drawing anything a person sees"\n---\n\n# Design\n\nBlue, since red is an error.\n');
   fs.rmSync(path.join(there, 'contexts', 'plain.md'));
   tick(path.join(there, 'efforts', '1-up', 'spec.md'));
   tidy();
-  const notes = carriedNotes(main);
-  const twice = update();
-  eq([twice.code, git(surface, 'status', '--porcelain'), carriedNotes(main)], [0, '', notes], 'run again it changes nothing', git(surface, 'status', '--porcelain'));
+  const state = () => [git(surface, 'status', '--porcelain'), carriedNotes(main)];
+  const was = state();
+  eq([update().code, state()], [0, was], 'run again it changes nothing');
+  for (const rel of held) fs.rmSync(path.join(there, ...rel.split('/')));
+  const late = aep(surface, 'upgrade', '--json').out;
+  ok(late.items.some((item) => /3 files of yours are in a folder/.test(item.what) && ['draft[1]', 'mine.local', 'private'].every((name) => item.files.some((file) => file.endsWith(`${name}.md`)))), 'a copy thrown away before its commit is on the list again', late.items);
 
   // Merged: what was committed goes, what was held back or changed stays.
   write(main, 'position/own.md', '# Map, drawn again\n');
   git(repo, 'merge', '-q', '--squash', '1-up');
   git(repo, 'commit', '-q', '-m', 'upgrade (#1)');
   const closed = aep(repo, 'close', '1-up');
-  eq(listFiles(path.join(main, 'position')), ['marker.json', 'mine.local.md', 'own.md', 'private.md'], 'the originals whose copies merged are gone, and no other', closed);
-  ok(/now in this release's structure: position\/book\/design\.md, position\/plain\.md, position\/repository\.md, position\/shot\.png/.test(closed.out.summary) && /position\/own\.md: it changed since it was copied/.test(closed.out.summary) && /position\/private\.md: its copy was never committed/.test(closed.out.summary), 'and close says which stayed and why', closed);
+  eq(listFiles(path.join(main, 'position')), ['draft[1].md', 'marker.json', 'mine.local.md', 'own.md', 'plain.md', 'private.md'], 'the originals whose pages merged are gone, and no other', closed);
+  ok(/now in this release's structure: position\/book\/design\.md, position\/costs\.md, position\/old\.md, position\/repository\.md, position\/shot\.png/.test(closed.out.summary) && /position\/own\.md \(it changed since it was copied\)/.test(closed.out.summary) && ['plain', 'private', 'draft\\[1\\]'].every((name) => new RegExp(`position/${name}\\.md \\(no contexts/${name}\\.md is in what merged: remove it by hand once its words are in another page`).test(closed.out.summary)), 'and close says which stayed and why', closed);
   ok(!carriedNotes(main).length && !fs.existsSync(path.join(main, 'scratch', 'carried.json')), 'nothing waits any more');
-  for (const name of ['mine.local.md', 'own.md', 'private.md']) fs.rmSync(path.join(main, 'position', name));
+  for (const name of ['draft[1].md', 'mine.local.md', 'own.md', 'plain.md', 'private.md']) fs.rmSync(path.join(main, 'position', name));
   const last = aep(repo, 'close', '1-up');
   ok(!fs.existsSync(path.join(main, 'position')), 'and with only AEP\'s marker in it the folder goes', [last, read(path.join(main, '.gitignore'))]);
 
@@ -6797,7 +6810,37 @@ section('carry', async () => {
   ok(fs.existsSync(path.join(main, 'position', 'late.md')), 'a stopped effort takes no original');
   draft(repo, 'third', ['it works'], 'time: "1h (one file)"\n');
   const third = aep(repo, 'open', 'third').out.surface;
-  eq([bring(third).carried.map((one) => one.to), carriedNotes(main).length], [['contexts/late.md'], 1], 'and another surface takes it anew');
+  eq([bring(third).carried.map((one) => one.to), carriedNotes(main).length], [['contexts/late.md'], 2], 'and another surface takes it anew');
+  eq([bring(second).carried.length, bring(third).carried.length], [0, 0], 'neither undoes the other');
+
+  // Started again under the same name, it brings it again: what the first copied is gone with it.
+  git(repo, 'worktree', 'remove', '--force', second);
+  git(repo, 'branch', '-D', '2-again');
+  git(repo, 'worktree', 'add', '-q', '-b', '2-again', second);
+  eq(bring(second).carried.map((one) => one.to), ['contexts/late.md'], 'a branch made anew in the same place has none of it');
+
+  // Another effort merged from the worktree that carried it takes nothing.
+  git(third, 'add', '-A');
+  git(third, 'commit', '-q', '-m', 'carried');
+  git(third, 'switch', '-q', '-c', '9-other', 'main');
+  write(third, '.aep/efforts/9-other/spec.md', '---\nstatus: implemented\ntitle: Other\n---\n\n# Checks\n\n- [x] it works: yes\n');
+  git(third, 'add', '-A');
+  git(third, 'commit', '-q', '-m', 'other');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'other', '9-other');
+  const other = aep(repo, 'close', '9-other');
+  ok(other.out.closed === 'merged' && fs.existsSync(path.join(main, 'position', 'late.md')) && carriedNotes(main).length === 2, 'a merge takes only what its own branch carried', other);
+
+  // A folder that is a link itself leads to somebody's files.
+  const far = tempDir('far');
+  write(far, 'notes.md', '# Far\n');
+  write(far, 'marker.json', '{}');
+  write(far, 'execution.md', 'theirs\n');
+  const linked = installedRepo('carry-linked');
+  for (const dir of ['position', 'policies']) fs.symlinkSync(far, path.join(linked, '.aep', dir), 'junction');
+  const over = node(path.join(SCRIPTS, 'install.mjs'), ['--into', linked, '--update']);
+  clearCarried(path.join(linked, '.aep'));
+  eq([over.code, listFiles(far), /position \(it is a link\)/.test(over.stdout)], [0, ['execution.md', 'marker.json', 'notes.md'], true], 'it is named, and nothing behind it is touched');
+  ok(/position\/: holds position, a link/.test(node(path.join(linked, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: linked }).stdout), 'and check names it too');
 });
 
 // A 5.3 repository with efforts in flight, upgraded to this release: what an
@@ -6832,7 +6875,7 @@ section('leftovers', async () => {
     const theirs = () => left.survey(aepDir, { at: elsewhere }).items.filter((item) => /ha(?:s|ve) no use for/.test(item.what));
     const [found1] = theirs();
     ok(theirs().length === 1 && /1 file of yours is in a folder/.test(found1.what) && found1.files.join() === path.join(elsewhere, '.aep', 'position', 'book.md') && /install\.mjs --update brings each/.test(found1.how), 'a file of theirs in a retired folder is on the list, with what brings it over', found1);
-    write(elsewhere, '.aep/scratch/carried.json', JSON.stringify([{ from: 'position/book.md', sha256: 'x', to: 'contexts/book.md', branch: 'b', surface: 's' }]));
+    write(elsewhere, '.aep/scratch/carried.json', JSON.stringify([{ from: 'position/book.md', sha256: 'x', to: 'product.md', head: git(repo, 'rev-parse', 'HEAD'), branch: 'b', surface: repo }]));
     eq(theirs(), [], 'and is not once an upgrade copied it');
     // A page with the shape of a 4.x template, whatever it says.
     write(repo, '.aep/rules/house.md', '---\nuse-when: "writing code in this repository"\n---\n\n# Rule \u2014 house\n\nTabs, since the linter counts them.\n');

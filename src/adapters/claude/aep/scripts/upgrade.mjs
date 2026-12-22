@@ -25,7 +25,7 @@ import {
   CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, RETIRED_PER_CLONE, SETTINGS_FILE, SKILLS,
   aepHome, carriedLines, homeSettings, importEntry, isLocalFile, leftInRetired, modelRoster, olderShape, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
-import { carriedNotes } from './carry.mjs';
+import { carriedNotes, stillThere } from './carry.mjs';
 import { runChecks } from './check.mjs';
 import { insideLink, linkTarget } from './disk.mjs';
 import { movable, moveHome } from './settings.mjs';
@@ -651,7 +651,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   // What an older release's folders still hold that is not AEP's: git may have no copy, so the main checkout's count too.
   // One an upgrade copied from there goes by itself once that has merged.
   const main = path.join(at, path.basename(root));
-  const waits = new Set(carriedNotes(main).map((one) => one.from));
+  const waits = new Set(carriedNotes(main).filter((one) => (path.relative(one.surface, repo) === '' || path.relative(at, repo) === '') && stillThere(one)).map((one) => one.from));
   const kept = new Map((path.relative(main, root) === '' ? [] : leftInRetired(main, Object.keys(RETIRED_PER_CLONE)).filter((rel) => !waits.has(rel))).map((rel) => [rel, path.join(main, ...rel.split('/'))]));
   for (const rel of leftInRetired(root)) kept.set(rel, path.join(root, ...rel.split('/')));
   if (kept.size) add('repository', `${plural(kept.size, 'file')} of yours ${kept.size > 1 ? 'are' : 'is'} in a folder of .aep/ this release has no use for: ${some([...kept.values()])}`, 'install.mjs --update brings each into this release\'s structure, then fit it to its template', { files: [...kept.values()] });

@@ -51,6 +51,8 @@ AEP does; this says why the obvious other choice was turned down.
 - **Cargo libraries are never trimmed**: two current versions of one crate share a name.
 - **A program is known by its number and its start time.** Windows gives an ended
   program's number to another, and a reviewer once closed the human's browser by it.
+- **An original an upgrade copied waits for the merge, and for its page in it.** 4.x kept
+  `position/` out of git, so it is the only one; that a copy was once committed proves nothing.
 - **A removal is recorded before it starts**, so one killed midway is finished later.
 
 ## Runtimes

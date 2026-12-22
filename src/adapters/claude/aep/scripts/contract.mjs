@@ -2001,12 +2001,21 @@ export const RETIRED_PER_CLONE = { position: ['marker.json'] };
  * `root`, a `.aep/`: `position/`'s, and in the folders whose pages moved.
  */
 export function leftInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) {
-  return dirs.filter((dir) => fs.existsSync(path.join(root, dir))).flatMap((dir) => walk(path.join(root, dir)))
+  return dirs.filter((dir) => fs.existsSync(path.join(root, dir)) && !isLink(path.join(root, dir))).flatMap((dir) => walk(path.join(root, dir)))
     .map((file) => toPosix(root, file))
     .filter((rel) => !Object.hasOwn(RETIRED, rel) && !RETIRED_PER_CLONE[rel.split('/')[0]]?.includes(rel.split('/').slice(1).join('/'))).sort();
 }
 
-/** The links in the folders a release retired, which `walk` passes over: what one points at is somebody's, so it is named and never moved. */
+/** Whether `file` is a link or a junction itself, wherever it leads. */
+export function isLink(file) {
+  try {
+    return fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** The links in the folders a release retired, and such a folder that is one, which `walk` passes over: what one points at is somebody's, so it is named and never moved. */
 export function linksInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) {
   const found = [];
   const visit = (rel) => {
@@ -2021,7 +2030,10 @@ export function linksInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), 
       else if (!entry.isFile()) found.push(`${rel}/${entry.name}`);
     }
   };
-  dirs.forEach(visit);
+  for (const dir of dirs) {
+    if (isLink(path.join(root, dir))) found.push(dir);
+    else visit(dir);
+  }
   return found.sort();
 }
 

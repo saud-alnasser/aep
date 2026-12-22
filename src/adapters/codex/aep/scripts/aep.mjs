@@ -2258,7 +2258,7 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
   const trees = worktreeList(where.repo);
   const footprint = settled(where, effort, trees.filter((tree) => leftovers.includes(tree.branch) && !same(tree.path, where.main)).map((tree) => tree.path));
   // Read while the branch is there to say what it committed.
-  const brought = broughtBy(aepIn(where.main, where), { effort, surfaces: trees.filter((tree) => leftovers.includes(tree.branch)).map((tree) => tree.path) });
+  const brought = broughtBy(aepIn(where.main, where), { branches: leftovers, base: upstream });
   const removed = [];
   const deleted = [];
   const kept = [];
@@ -2364,7 +2364,7 @@ function close(root, args, { keep = false } = {}) {
     if (done) {
       const { line, ...footprint } = settled(where, done);
       const main = aepIn(where.main, where);
-      const originals = clearedLine(clearCarried(main, broughtBy(main, { effort: done, surfaces: [surfaceFor(where, done)] })));
+      const originals = clearedLine(clearCarried(main, broughtBy(main, { branches: [done], base: fetchedBase(where) ?? base })));
       return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${[originals, line].filter(Boolean).join('; ') || 'there is nothing to close'}` };
     }
     throw new Stop(`no branch holds an effort named ${wanted}`);

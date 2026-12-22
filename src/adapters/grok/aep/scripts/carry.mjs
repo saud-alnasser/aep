@@ -4,15 +4,16 @@
 //
 // 4.x kept `position/` out of git, so what stands there exists once, in the main
 // checkout, while an upgrade runs in a worktree. It is copied into the worktree
-// and noted, and the original goes only after the copy was committed and its
-// effort merged (`clearCarried`). Everything here says the same when run twice.
+// and noted, and the original goes only once a page made from it is in what that
+// worktree's branch merged (`clearCarried`): where there is any doubt it stays, and
+// the run says so. Everything here says the same when run twice.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  FORBIDDEN_DIRS, RETIRED_PER_CLONE, carriedLine, isNonEmptyString, leftInRetired, linksInRetired, readArtifact, toPosix, useWhenProblems, walk,
+  FORBIDDEN_DIRS, RETIRED_PER_CLONE, carriedLine, isLink, isNonEmptyString, leftInRetired, linksInRetired, readArtifact, toPosix, useWhenProblems, walk,
 } from './contract.mjs';
 
 /** Where the files of each retired folder go; a page pinned to a version and a source is a reference wherever it was. */
@@ -50,17 +51,17 @@ export function dressed(bytes, rel, to) {
   const when = `use-when: "${useWhenProblems(said).length ? `working on what ${name} covers, kept by an older AEP` : said}"`;
   const line = carriedLine(rel, `templates/${TEMPLATES[to.split('/')[0]]}.template.md`);
   if (!front) return Buffer.from(['---', when, '---', '', line, '', body].join(eol), 'utf8');
-  const kept = /^use-when\s*:/m.test(front[1]) ? front[0].replace(/\s*$/, '') : front[0].replace(/\s*$/, '').replace(/^---/, `---${eol}${when}`);
+  const kept = /^use-when\s*:/m.test(front[1]) ? front[0].replace(/\s*$/, '') : front[0].replace(/\s*$/, '').replace(/^---/, () => `---${eol}${when}`);
   return Buffer.from([kept, '', line, '', body.slice(front[0].length).replace(/^(?:\r?\n)+/, '')].join(eol), 'utf8');
 }
 
 const noteFile = (main) => path.join(main, 'scratch', 'carried.json');
 
-/** What was copied out of the main checkout and waits for its merge: `{ from, sha256, to, branch, surface }`. */
+/** What was copied out of the main checkout and waits for its merge: `{ from, sha256, to, head, branch, surface }`, `head` the commit it was copied onto. */
 export function carriedNotes(main) {
   try {
     const list = JSON.parse(fs.readFileSync(noteFile(main), 'utf8'));
-    return Array.isArray(list) ? list.filter((one) => one && [one.from, one.sha256, one.to, one.branch, one.surface].every(isNonEmptyString)) : [];
+    return Array.isArray(list) ? list.filter((one) => one && [one.from, one.sha256, one.to, one.head, one.branch, one.surface].every(isNonEmptyString)) : [];
   } catch {
     return [];
   }
@@ -74,9 +75,28 @@ function writeNotes(main, list) {
 
 /** Removes the empty folders under `dir`, and `dir` itself once it is one. */
 function prune(dir) {
-  if (!fs.existsSync(dir)) return;
+  if (!fs.existsSync(dir) || isLink(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) prune(path.join(dir, entry.name));
   if (!fs.readdirSync(dir).length) fs.rmdirSync(dir);
+}
+
+const same = (a, b) => path.relative(path.resolve(a), path.resolve(b)) === '';
+
+/** Whether a commit of `range` touched `rel`, a path under the `.aep/` at `aep`, by its very name. */
+function touched(aep, range, rel) {
+  const top = git(path.dirname(aep), ['rev-parse', '--show-prefix']).out;
+  return git(path.dirname(aep), ['log', '-1', '--format=%H', range, '--', `:(top,literal)${top}${path.basename(aep)}/${rel}`]).out !== '';
+}
+
+/**
+ * Whether the worktree a note names still has what was copied into it: the copy
+ * stands there, or was committed there since. A branch started again under the
+ * same name, or a copy thrown away before a commit, has it no more.
+ */
+export function stillThere(note) {
+  const aep = path.join(note.surface, '.aep');
+  if (!fs.existsSync(aep) || git(note.surface, ['merge-base', '--is-ancestor', note.head, 'HEAD']).code !== 0) return false;
+  return fs.existsSync(path.join(aep, ...note.to.split('/'))) || touched(aep, `${note.head}..HEAD`, note.to);
 }
 
 /** The path under `aep` a file takes: the one it has already, a free one, or a numbered one beside another file. */
@@ -93,20 +113,21 @@ function placeFor(aep, to, bytes) {
 /**
  * Brings the files of the retired folders of `aep`, and of those only the main
  * checkout's `.aep/` at `main` has, into this release's. Returns `{ carried:
- * [{ from, to, ignored }], kept: [{ rel, why }] }`; `ignored` marks what git
- * never had, which somebody reads before it is committed.
+ * [{ from, to, ignored, raw }], kept: [{ rel, why }] }`; `ignored` marks what git
+ * never had, which somebody reads before it is committed, and `raw` a page whose
+ * bytes are not text this can write into.
  */
 export function carryRetired(aep, { main = null, dryRun = false } = {}) {
   const carried = [];
   const kept = [];
-  const elsewhere = main && path.relative(path.resolve(main), path.resolve(aep)) !== '' && fs.existsSync(main);
+  const elsewhere = main && !same(main, aep) && fs.existsSync(main);
   const notes = elsewhere ? carriedNotes(main) : [];
   const surface = path.dirname(aep);
   const take = (from, rel, own) => {
     const source = path.join(from, ...rel.split('/'));
     const bytes = fs.readFileSync(source);
     const sha256 = sha(bytes);
-    if (!own && notes.some((one) => one.from === rel && one.sha256 === sha256 && path.relative(one.surface, surface) === '')) return;
+    if (!own && notes.some((one) => one.from === rel && one.sha256 === sha256 && same(one.surface, surface) && stillThere(one))) return;
     const to = homeOf(rel, rel.endsWith('.md') ? readArtifact(source).fields : {});
     const next = dressed(bytes, rel, to);
     const place = placeFor(aep, to, next);
@@ -118,17 +139,18 @@ export function carryRetired(aep, { main = null, dryRun = false } = {}) {
     if (!dryRun) {
       if (!place.there) {
         fs.mkdirSync(path.dirname(place.file), { recursive: true });
-        fs.writeFileSync(place.file, next);
+        fs.writeFileSync(place.file, next, { mode: fs.statSync(source).mode });
       }
       if (own) fs.rmSync(source);
       else {
         const branch = git(surface, ['rev-parse', '--abbrev-ref', 'HEAD']).out || 'HEAD';
-        const others = notes.filter((one) => one.from !== rel);
-        notes.splice(0, notes.length, ...others, { from: rel, sha256, to: place.rel, branch, surface });
+        const head = git(surface, ['rev-parse', 'HEAD']).out || 'none';
+        const others = notes.filter((one) => one.from !== rel || !same(one.surface, surface));
+        notes.splice(0, notes.length, ...others, { from: rel, sha256, to: place.rel, head, branch, surface });
         writeNotes(main, notes);
       }
     }
-    carried.push({ from: rel, to: place.rel, ignored: Object.hasOwn(RETIRED_PER_CLONE, rel.split('/')[0]) });
+    carried.push({ from: rel, to: place.rel, ignored: Object.hasOwn(RETIRED_PER_CLONE, rel.split('/')[0]), raw: rel.endsWith('.md') && next === bytes });
   };
   for (const rel of leftInRetired(aep)) take(aep, rel, true);
   if (!dryRun) for (const dir of [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) prune(path.join(aep, dir));
@@ -139,33 +161,41 @@ export function carryRetired(aep, { main = null, dryRun = false } = {}) {
 }
 
 /**
- * Before the branch of a merged effort is deleted: which of the originals it
- * brought in it also committed. What it never did may have been left out on
- * purpose, as private, so that original is not touched.
+ * Before the branches of a merged effort are deleted: the notes they carried,
+ * each with `merged`, whether the page made from it is in `base`, what they merged
+ * into, by a commit since the copy, and one on its own branch where that is
+ * there. A copy that was never committed, or was taken out again, as something
+ * private is, has no such page. A note whose branch is gone is among them only
+ * where it has.
  */
-export function carriedBy(main, { effort, surfaces = [] }) {
-  return carriedNotes(main)
-    .filter((one) => one.branch === effort || surfaces.some((surface) => path.relative(path.resolve(surface), path.resolve(one.surface)) === ''))
-    .map((one) => {
-      const top = git(path.dirname(main), ['rev-parse', '--show-prefix']).out;
-      return { ...one, committed: git(path.dirname(main), ['log', '--all', '-1', '--format=%H', '--', `:(top)${top}${path.basename(main)}/${one.to}`]).out !== '' };
-    });
+export function carriedBy(main, { branches = [], base }) {
+  const repo = path.dirname(main);
+  const has = (ref) => git(repo, ['rev-parse', '--verify', '--quiet', ref]).code === 0;
+  const top = git(repo, ['rev-parse', '--show-prefix']).out;
+  return carriedNotes(main).map((one) => {
+    const there = has(`refs/heads/${one.branch}`);
+    if (there && !branches.includes(one.branch)) return null;
+    const merged = Boolean(base) && has(`${base}:${top}${path.basename(main)}/${one.to}`) && touched(main, `${one.head}..${base}`, one.to)
+      && (!there || has(`refs/heads/${one.branch}:${top}${path.basename(main)}/${one.to}`))
+      && (!there || touched(main, `${one.head}..refs/heads/${one.branch}`, one.to));
+    return merged || branches.includes(one.branch) ? { ...one, merged } : null;
+  }).filter(Boolean);
 }
 
 /**
- * Removes the originals in the main checkout that a merged effort brought in:
- * those it committed whose bytes are still the ones it copied. AEP's own files
- * there go with them once that checkout runs a release with no such folder.
- * Returns `{ removed, kept }`, paths under `.aep/`.
+ * Removes the originals in the main checkout whose pages merged, where their bytes
+ * are still the ones copied. AEP's own files there go with them once that
+ * checkout runs a release with no such folder. Returns `{ removed, kept }`, paths
+ * under `.aep/`.
  */
 export function clearCarried(main, items = []) {
   const removed = [];
   const kept = [];
   for (const one of items) {
     const file = path.join(main, ...one.from.split('/'));
-    if (!fs.existsSync(file)) continue;
-    if (!one.committed) kept.push(`${one.from}: its copy was never committed`);
-    else if (sha(fs.readFileSync(file)) !== one.sha256) kept.push(`${one.from}: it changed since it was copied`);
+    if (!fs.existsSync(file) || isLink(path.join(main, one.from.split('/')[0]))) continue;
+    if (!one.merged) kept.push(`${one.from} (no ${one.to} is in what merged: remove it by hand once its words are in another page, or keep it where it was held back)`);
+    else if (sha(fs.readFileSync(file)) !== one.sha256) kept.push(`${one.from} (it changed since it was copied)`);
     else {
       fs.rmSync(file);
       removed.push(one.from);
@@ -175,7 +205,7 @@ export function clearCarried(main, items = []) {
   const { version = 0 } = readArtifact(path.join(main, 'protocol.md')).fields;
   for (const [dir, shipped] of Object.entries(RETIRED_PER_CLONE)) {
     const full = path.join(main, dir);
-    if (!fs.existsSync(full)) continue;
+    if (!fs.existsSync(full) || isLink(full)) continue;
     if (Number.parseInt(version, 10) >= 5 && walk(full).every((file) => shipped.includes(toPosix(full, file)))) {
       for (const name of shipped) fs.rmSync(path.join(full, name), { force: true });
     }

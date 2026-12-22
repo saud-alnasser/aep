@@ -24,7 +24,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, mainAep, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isLink, isRetiredFile, mainAep, outsideFences, readArtifact,
   SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -192,14 +192,15 @@ function same(a, b) {
 function retirePayload(aep, dryRun) {
   for (const rel of Object.keys(RETIRED).sort()) {
     const file = path.join(aep, ...rel.split('/'));
-    if (!fs.existsSync(file) || !isRetiredFile(aep, rel)) continue;
+    if (!fs.existsSync(file) || !isRetiredFile(aep, rel) || isLink(path.join(aep, rel.split('/')[0]))) continue;
     if (!dryRun) fs.rmSync(file);
     report.removed.push(`${rel}${RETIRED[rel] ? ` (now ${RETIRED[rel]})` : ' (retired, no successor)'}`);
     removeEmptyUp(path.dirname(file), aep, dryRun);
   }
   for (const { dir, since, was, shipped } of RETIRED_DIRS) {
     const full = path.join(aep, dir);
-    if (!fs.existsSync(full)) continue;
+    // What a link leads to is not this repository's to clear.
+    if (!fs.existsSync(full) || isLink(full)) continue;
     for (const name of shipped ?? []) {
       const file = path.join(full, name);
       if (!fs.existsSync(file)) continue;
@@ -210,7 +211,7 @@ function retirePayload(aep, dryRun) {
     removeEmptyUp(full, aep, dryRun);
   }
   const { carried, kept } = carryRetired(aep, { main: mainAep(aep), dryRun });
-  for (const one of carried) report.carried.push(`${one.from} -> ${one.to}${one.ignored ? ' (git never had it: read it before you commit it)' : ''}`);
+  for (const one of carried) report.carried.push(`${one.from} -> ${one.to}${one.ignored ? ' (git never had it: read it before you commit it)' : ''}${one.raw ? ' (not UTF-8 text: save it as UTF-8 and give it a use-when)' : ''}`);
   for (const one of kept) report.keptInRetired.push(`${one.rel} (${one.why})`);
   // A note the repository wrote beside a skill that is gone is reached by
   // nothing now. It is the repository's, so it moves only by a person's hand.
