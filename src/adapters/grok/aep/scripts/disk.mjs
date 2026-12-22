@@ -255,7 +255,7 @@ export function treeSize(dir, deadline = Infinity, known = null) {
     const entry = stack.pop();
     let names;
     try {
-      if (known && path.basename(entry) === 'incremental' && fs.existsSync(path.join(path.dirname(entry), '.fingerprint'))) {
+      if (known && path.basename(entry) === 'incremental' && isProfile(listedNames(path.dirname(entry)))) {
         cachesIn(entry);
         continue;
       }
@@ -485,14 +485,13 @@ function checkoutAbove(at) {
 // record (`.fingerprint/<package>-<hash>`) is gone Cargo can never use again,
 // so it goes even while a build runs, as an old cache does: the efforts that
 // build all day are the ones that grow. An older copy that still has its record
-// may be the one a test run is about to start, so while something builds it goes
-// only with two newer ones built with the same settings, which its record holds.
-// The newest copy of a name never goes. With nothing building, copies are one
+// may be the one a test run is about to start, however old it is, so it goes only
+// while nothing builds, and the newest copy of a name never does. Copies are one
 // executable's only where their dep-info (`<name>-<hash>.d`) names the same
 // crate root: two crates' `tests/integration.rs` share a name, not a root,
 // and both stay. One without dep-info is never trimmed.
 
-/** A profile a build wrote to within this long may have one running, so fewer of its older copies go. */
+/** A profile a build wrote to within this long may have one running, so its older copies stay. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
 
 /** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
@@ -514,7 +513,14 @@ function mtime(at) {
   }
 }
 
-/** The profile folders of a Cargo target (holding `deps` and `.fingerprint`), at its top or under a target triple. */
+/**
+ * Whether a folder holding `names` is a Cargo profile: `deps` and
+ * `.fingerprint` up to Cargo 1.99, and a build lock from 1.100, which keeps
+ * each unit's outputs and record together in `build/<package>/<hash>/`.
+ */
+const isProfile = (names) => (names.includes('deps') && names.includes('.fingerprint')) || names.includes('.cargo-build-lock');
+
+/** The profile folders of a Cargo target, at its top or under a target triple. */
 export function cargoProfiles(target) {
   const out = [];
   const look = (dir, depth) => {
@@ -525,7 +531,7 @@ export function cargoProfiles(target) {
       return;
     }
     const names = new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
-    if (names.has('deps') && names.has('.fingerprint')) {
+    if (isProfile(entries.map((entry) => entry.name))) {
       out.push(dir);
       return;
     }
@@ -540,9 +546,9 @@ export function cargoProfiles(target) {
  * Trims what Cargo no longer uses in the target at `target`, where it was last
  * written before `hours` ago: in each profile's `deps`, every executable or
  * debug file whose build record is gone, and every copy but the newest of its
- * name and crate root; in `incremental`, every cache. In a profile written to in
- * the last ten minutes, a copy goes only with two newer ones of its settings.
- * Returns `{ bytes, files, busy }`, where `busy` names each such profile.
+ * name and crate root; in `incremental`, every cache. A profile written to in the
+ * last ten minutes keeps every copy that has its record. Returns
+ * `{ bytes, files, busy }`, where `busy` names each such profile.
  * `dryRun` only counts.
  */
 export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
@@ -569,11 +575,18 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
       }
     };
     const deps = listed(path.join(profile, 'deps'));
+    // From Cargo 1.100 on: what each unit made, and when it was last started.
+    const units = folders(path.join(profile, 'build')).flatMap((dir) => folders(dir)).filter((dir) => /^[0-9a-f]{16}$/.test(path.basename(dir)))
+      .flatMap((dir) => {
+        const started = path.join(dir, 'fingerprint', 'invoked.timestamp');
+        const when = mtime(started);
+        return when ? [{ file: started, stats: { mtimeMs: when } }, ...listed(path.join(dir, 'out'))] : [];
+      });
     const caches = listed(path.join(profile, 'incremental')).filter((item) => item.entry.isDirectory());
     // A loop, not a spread: a large deps folder holds more entries than a call takes arguments.
     let recent = 0;
     for (const name of ['.', 'deps', '.fingerprint', 'build', 'incremental']) recent = Math.max(recent, mtime(path.join(profile, name)));
-    for (const item of [...deps, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
+    for (const item of [...deps, ...units, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
     const busy = now - recent < TRIM_QUIET_MS;
     if (busy) out.busy.push(profile);
     const take = ({ file, size }) => {
@@ -590,24 +603,32 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
       if (!match || !TRIMMED.has(match[2].toLowerCase())) return [];
       return [{ file, size: stats.size, when: stats.mtimeMs, name: match[1], extension: match[2], hash: entry.name.slice(match[1].length + 1).slice(0, 16) }];
     });
+    const together = units.flatMap(({ entry, file, stats }) => {
+      const extension = path.extname(file);
+      if (!entry?.isFile() || !TRIMMED.has(extension.toLowerCase())) return [];
+      // Its name may carry the hash or not, and its record says what kind it is: a program, or its tests.
+      const stem = path.basename(file, extension);
+      const kind = listedNames(path.join(path.dirname(file), '..', 'fingerprint')).find((name) => name.endsWith('.json')) ?? '';
+      return [{ file, size: stats.size, when: stats.mtimeMs, name: `${kind}/${stem.replace(/-[0-9a-f]{16}$/, '')}`, extension }];
+    });
     // Read only where the newest output has its record: a Cargo that names its
     // records another way would make every file look like one without.
-    const records = new Map(listedNames(path.join(profile, '.fingerprint')).map((name) => [name.slice(-16), name]));
+    const records = new Set(listedNames(path.join(profile, '.fingerprint')).map((name) => name.slice(-16)));
     const newest = outputs.reduce((best, item) => (best && best.when >= item.when ? best : item), null);
     const useless = newest && records.has(newest.hash) ? outputs.filter((item) => item.when < cutoff && !records.has(item.hash)) : [];
     useless.forEach(take);
     const groups = new Map();
-    for (const item of outputs.filter((one) => !useless.includes(one))) {
-      const same = busy ? builtWith(profile, records.get(item.hash)) : crateRoot(path.join(path.dirname(item.file), `${item.name}-${item.hash}.d`));
-      if (!same) continue;
-      const name = `${item.name}${item.extension}\0${same}`;
+    for (const item of busy ? [] : [...outputs.filter((one) => !useless.includes(one)), ...together]) {
+      const root = crateRoot(`${item.file.slice(0, item.file.length - item.extension.length)}.d`);
+      if (!root) continue;
+      const name = `${item.name}${item.extension}\0${root}`;
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(item);
     }
     for (const copies of groups.values()) {
       if (copies.length < 2) continue;
       copies.sort((a, b) => b.when - a.when);
-      copies.slice(busy ? 2 : 1).filter((copy) => copy.when < cutoff).forEach(take);
+      copies.slice(1).filter((copy) => copy.when < cutoff).forEach(take);
     }
     for (const { file: dir, stats } of caches) {
       if (stats.mtimeMs >= cutoff) continue;
@@ -621,21 +642,12 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   return out;
 }
 
-/**
- * What Cargo's record says one output was built from and with: its package and
- * target, features, profile and flags, without what changes as the code around
- * it does (its dependencies, its sources, the compiler). Null where it cannot
- * be read, and then its output is kept.
- */
-function builtWith(profile, record) {
-  if (!record) return null;
-  const dir = path.join(profile, '.fingerprint', record);
-  const file = listedNames(dir).find((name) => name.endsWith('.json'));
+/** The folders in `dir`, by full path. */
+function folders(dir) {
   try {
-    const { deps, local, rustc, ...settings } = JSON.parse(fs.readFileSync(longForm(path.join(dir, file)), 'utf8'));
-    return deps === undefined ? null : `${record.slice(0, -17)}/${file} ${JSON.stringify(settings)}`;
+    return fs.readdirSync(longForm(dir), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name));
   } catch {
-    return null;
+    return [];
   }
 }
 

@@ -1030,20 +1030,26 @@ and every `incremental` cache as old. A missing record counts only where the
 newest output has its own. Libraries are never trimmed: two sharing a name are often
 both current. In a profile where anything in `deps` or `incremental`, or one of
 its folders, was written in the last ten minutes, a build or a test may be
-running: there a copy goes only with two newer ones whose records hold the same
-package, target, features, profile and flags. A cache is renamed before it is
+running: there every copy with a record stays, since Cargo leaves a fresh one's
+time alone and a test run may be about to start it. From Cargo 1.100 a profile is
+a folder with a `.cargo-build-lock`, and each unit keeps its outputs and its
+record in `build/<package>/<hash>/`: the same rules hold there, by the kind its
+record names, and no output is without a record. A cache is renamed before it is
 deleted, so no build reads half of one. What it freed is reported.
 
 An `outside:` entry may also name a `trim`: the project's own command that
 removes only what no build uses any more, for a build tool AEP does not know.
 It has to be safe while builds run. A beat runs each distinct one in the main
-checkout, with the open efforts' worktrees in `AEP_TREES` and the main checkout
+checkout, with every open effort's worktrees in `AEP_TREES`, whatever the beat is
+about, and the main checkout
 in `AEP_REPO`, once in `trim-after` hours, or on every beat while an effort is
-over its limit; one that fails, or still runs after two minutes, is reported.
+over its limit; one that fails, or still runs after two minutes, is reported, and
+the latter waits its hours out before the next.
 
 **What an effort takes.** A beat, and `status`, measure each open effort's
 worktrees with what they reach outside, and say how far that moved since the last
-beat (with no heartbeat, since the first `status` of the last day). One over
+beat (with no heartbeat, since the first `status` of the last day); the report
+leaves out what comes to less than 1 GB. One over
 `output-warn` GB (default 100; 0 never) is named, and a beat has its agent told
 once. Sizes are kept in `.aep/scratch/output.json` with each Cargo cache's own,
 read again only when its folder's time changed, and a beat spends 30 seconds on

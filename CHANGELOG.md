@@ -29,9 +29,9 @@ touches no words of yours until you accept the diff.
   the guard hook starts no git for an ordinary command, and the Stop hook starts
   nothing at all while a check is open.
 - **Build output that stays bounded while an effort runs.** Each heartbeat removes
-  what Cargo can no longer use, also in an effort that builds all day: outputs whose
-  build record is gone, copies superseded twice, and stale caches. It never takes
-  what a running build or test may need. A project with another build tool names its
+  what Cargo can no longer use. In an effort that builds all day it takes outputs whose
+  build record is gone and stale caches; older copies wait until nothing builds, since
+  a test run may be about to start one. It reads Cargo's folders before and after 1.100. A project with another build tool names its
   own `trim` command. The heartbeat and `aep status` say how much each effort takes
   and how fast it grows, and name one over `output-warn` (100 GB). Measuring reads
   only what changed, so `aep status` is quicker where targets are large.

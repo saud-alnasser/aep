@@ -476,12 +476,16 @@ export function checkDrive(root) {
 /** The folders whose pages say things of the repository's own code. */
 export const KNOWLEDGE = ['contexts', 'rules', 'references'];
 
-/** A `paths:` glob as an expression over a repository path: `**`, `*`, `?` and `{a,b}`; a bare folder is all in it. */
+/** A `paths:` glob as an expression over a repository path: `**`, `*`, `?` and `{a,b}`; a bare folder is all in it. Null where its braces do not pair. */
 function globOf(glob) {
   const body = glob.replace(/\/$/, '').replace(/\*\*\/|\*\*|[*?{},]|[.+^$()|[\]\\]/g, (part) => ({
     '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]', '{': '(?:', '}': ')', ',': glob.includes('{') ? '|' : ',',
   }[part] ?? `\\${part}`));
-  return new RegExp(`^${body}(?:/.*)?$`);
+  try {
+    return new RegExp(`^${body}(?:/.*)?$`);
+  } catch {
+    return null;
+  }
 }
 
 /** The repository's own pages of `KNOWLEDGE`, each `{ rel, text, globs }`. AEP's are not the repository's to correct. */
@@ -497,6 +501,14 @@ function knowledgeOf(root) {
   });
 }
 
+/** Whether `text` names `file` itself, not a longer path that holds it. */
+function names(text, file) {
+  for (let at = text.indexOf(file); at >= 0; at = text.indexOf(file, at + 1)) {
+    if (!/[\w-]$|\w\/$/.test(text.slice(Math.max(0, at - 2), at)) && !/^(?:[\w/-]|\.\w)/.test(text.slice(at + file.length, at + file.length + 2))) return true;
+  }
+  return false;
+}
+
 /**
  * The pages that speak of what a change touched: whose `paths:` cover a file
  * it changed, or that name one. Whoever made the change says which are still
@@ -508,8 +520,8 @@ export function pagesOn(root, changed) {
   const aep = path.basename(root);
   return knowledgeOf(root).filter(({ rel, text, globs }) => {
     if (files.includes(`${aep}/${rel}`)) return false;
-    const covers = globs.map(globOf);
-    return files.some((file) => covers.some((glob) => glob.test(file)) || (file.includes('/') && text.includes(file)));
+    const covers = globs.map(globOf).filter(Boolean);
+    return files.some((file) => covers.some((glob) => glob.test(file)) || (file.includes('/') && names(text, file)));
   }).map(({ rel }) => rel);
 }
 
@@ -521,6 +533,8 @@ export function checkKnowledge(root) {
   if (listed.status !== 0) return [];
   const files = listed.stdout.split('\0');
   return pages.flatMap(({ rel, globs }) => {
+    const broken = globs.filter((glob) => !globOf(glob));
+    if (broken.length) return [`${rel}: paths: ${broken.join(', ')} cannot be read: close each { with a }`];
     const dead = globs.filter((glob) => {
       const covers = globOf(glob);
       return !files.some((file) => covers.test(file));

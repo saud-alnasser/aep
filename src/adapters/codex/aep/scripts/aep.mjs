@@ -1317,7 +1317,7 @@ function outputOf(trees, data, { limit, beat = false, now = Date.now() }) {
 export function outputWords(output, limit) {
   const amount = (bytes) => sizeAmount({ size_bytes: bytes, size_gb: gbOf(bytes) });
   const moved = output.grew !== null && Math.abs(output.grew) >= 1024 ** 3;
-  return `${output.partial ? 'at least ' : ''}${amount(output.bytes)}${moved ? `, ${output.grew > 0 ? 'up' : 'down'} ${amount(Math.abs(output.grew))} since ${clock(output.since)}` : ''}${output.over ? `, over the ${limit} GB of output-warn` : ''}`;
+  return `${output.partial ? 'at least ' : ''}${amount(output.bytes)}${moved ? `, ${output.grew > 0 ? 'up' : 'down'} ${amount(Math.abs(output.grew))}${output.since ? ` since ${clock(output.since)}` : ''}` : ''}${output.over ? `, over the ${limit} GB of output-warn` : ''}`;
 }
 
 /** How long a beat spends on sizes, and how long it waits for one `trim` command. */
@@ -1327,11 +1327,13 @@ const TRIM_MS = 2 * 60 * 1000;
 /**
  * Keeps running efforts' build output bounded, on a heartbeat's beat: trims
  * Cargo's, runs each `trim` the repository's `outside:` declares, then measures
- * what each of `efforts` (`{ effort, surface, builders }`) takes. A `trim` runs
- * once in `trim-after` hours, or on each beat while an effort is over its limit.
+ * what each of `efforts` (`{ effort, surface, builders }`) takes. Trimming is the
+ * whole repository's, so it takes every open effort's worktrees, in `all`, whatever
+ * the beat is about. A `trim` runs once in `trim-after` hours, or on each beat
+ * while an effort is over its limit and the last one ended.
  * Returns `{ limit, freed, efforts, failed }`, the sizes by effort.
  */
-export function tendOutput(repoDir, efforts, { now = Date.now(), budget = BEAT_SIZE_MS } = {}) {
+export function tendOutput(repoDir, efforts, { all = efforts, now = Date.now(), budget = BEAT_SIZE_MS } = {}) {
   const where = locate(path.join(repoDir, '.aep'));
   const settings = readSettings(aepIn(where.main, where));
   const trees = worktreeList(where.repo);
@@ -1339,16 +1341,19 @@ export function tendOutput(repoDir, efforts, { now = Date.now(), budget = BEAT_S
   const freed = trimEfforts(where, trees, liveReach(where, [], trees)).reduce((sum, item) => sum + item.bytes, 0);
   const paths = (effort) => [effort.surface, ...(effort.builders ?? []).map((item) => item.path)].filter((at) => at && !same(at, where.main));
   const failed = [];
-  const held = efforts.flatMap(paths);
-  const over = efforts.some((effort) => settings.outputWarn > 0 && paths(effort).reduce((sum, at) => sum + (data.trees[at]?.bytes ?? 0), 0) > settings.outputWarn * 1024 ** 3);
+  const held = all.flatMap(paths);
+  const over = all.some((effort) => settings.outputWarn > 0 && paths(effort).reduce((sum, at) => sum + (data.trees[at]?.bytes ?? 0), 0) > settings.outputWarn * 1024 ** 3);
   for (const command of held.length && settings.trimAfter > 0 ? new Set(settings.outside.map((item) => item.trim).filter(Boolean)) : []) {
-    if (!over && now - (Number(data.trims[command]) || 0) < settings.trimAfter * 3600 * 1000) continue;
+    // One that outlived its wait may still run, so it waits its hours out like any other.
+    const last = data.trims[command] ?? {};
+    if ((!over || last.slow) && now - (Number(last.at) || 0) < settings.trimAfter * 3600 * 1000) continue;
     const result = spawnSync(command, {
       cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: TRIM_MS,
       env: { ...process.env, AEP_TREES: held.join(path.delimiter), AEP_REPO: where.main },
     });
-    data.trims[command] = now;
-    if (result.status !== 0) failed.push(`${command}: ${result.error?.code === 'ETIMEDOUT' ? `still running after ${TRIM_MS / 60000} minutes` : `${result.stderr ?? ''}`.trim().split(/\r?\n/).at(-1) || `exit ${result.status}`}`);
+    const slow = result.error?.code === 'ETIMEDOUT';
+    data.trims[command] = { at: now, ...(slow ? { slow } : {}) };
+    if (result.status !== 0) failed.push(`${command}: ${slow ? `still running after ${TRIM_MS / 60000} minutes` : `${result.stderr ?? ''}`.trim().split(/\r?\n/).at(-1) || `exit ${result.status}`}`);
   }
   const deadline = Date.now() + budget;
   const out = {};
@@ -2950,14 +2955,14 @@ function review(root, args) {
     }
   }
 
+  // The repository's own pages on what changed: a machine lists them, and who made the change says which still hold.
+  const pages = pagesOn(aepIn(tree, where), (git(where.repo, ['diff', '--name-only', against, head], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean));
   const file = path.join(aepIn(tree, where), 'efforts', effort, 'spec.md');
   let next = setField(fs.readFileSync(file, 'utf8'), 'reviewed', head);
   next = setField(next, 'rounds', String(round));
   fs.writeFileSync(file, next, 'utf8');
   git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): review round ${round} of build ${build}`, '--', specRel]);
   const scope = whole ? 'whole' : 'delta';
-  // The repository's own pages on what changed: a machine lists them, and who made the change says which still hold.
-  const pages = pagesOn(aepIn(tree, where), (git(where.repo, ['diff', '--name-only', against, head], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean));
   const spoken = pages.length ? `${pages.join(', ')} speak${pages.length > 1 ? '' : 's'} of what changed` : '';
   const diff = whole ? `git diff ${from}...${head}` : against !== from ? `git diff ${against} ${head}` : `git diff ${from}..${head}`;
   return {

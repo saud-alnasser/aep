@@ -649,7 +649,7 @@ function splitPlain(src, marks) {
       i = inner.end;
       continue;
     }
-    if (ch === '#' && !inWord) {
+    if (ch === '#' && !inWord && opensComment(src, i)) {
       const close = src.indexOf('\n', i);
       i = close === -1 ? src.length : close - 1;
       continue;
@@ -699,6 +699,16 @@ function splitPlain(src, marks) {
   }
   endCommand();
   return commands;
+}
+
+/**
+ * Whether a `#` at a word's start opens a comment: not after a brace, where it
+ * is `${#name}`, nor after a space PowerShell's backtick escapes. What is read
+ * as a comment is read by nothing else, so in doubt it is none.
+ */
+function opensComment(src, at) {
+  const before = src[at - 1] ?? '';
+  return !/[{}]/.test(before) && !(/\s/.test(before) && before !== '\n' && src[at - 2] === '`');
 }
 
 function balanced(src, open) {
@@ -1550,6 +1560,7 @@ function prepared(text) {
   const inner = [];
   let out = '';
   let quote = null;
+  let escaped = null;
   for (let at = 0; at < src.length; at += 1) {
     const ch = src[at];
     if (quote !== "'" && ch === '$' && src[at + 1] === '(') {
@@ -1564,12 +1575,13 @@ function prepared(text) {
         at += 1;
       }
       out += QUOTED[src[at]] ?? src[at] ?? '';
-    } else if (ch === '#' && /(?:^|[\s;&|(){}])$/.test(src.slice(Math.max(0, at - 1), at))) {
+    } else if (ch === '#' && escaped !== at - 1 && /^[\s;&|()]?$/.test(src[at - 1] ?? '') && opensComment(src, at)) {
       // A comment, whose apostrophe opens no quote.
       const close = src.indexOf('\n', at);
       at = (close < 0 ? src.length : close) - 1;
     } else if (ch === '\\' && /[\s"'\\$`;&|()<>{}#]/.test(src[at + 1] ?? '')) {
       at += 1;
+      escaped = at;
       out += QUOTED[src[at]] ?? `\\${src[at]}`;
     } else if (ch === '`' && !/\s/.test(src[at + 1] ?? ' ') && src.indexOf('`', at + 1) > at + 1) {
       const close = src.indexOf('`', at + 1);

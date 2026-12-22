@@ -29,7 +29,7 @@ with it.
 tier's model where it is another one, else the same model a level higher, up to
 the cap and never to `max`. Say what failed with `--tier` and `--level` where it was not the role's
 usual; the route prints both for the next step. At the top it says nothing
-stronger is left: then change the approach, or ask the human for a higher cap or
+stronger is left: then change the approach, or ask the human for a higher cap (or `max`, where the cap allows it) or
 a stronger model, since the same run again changes nothing.
 
 The second review round runs on the default with a fresh context; a gate line

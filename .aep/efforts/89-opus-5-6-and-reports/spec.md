@@ -119,7 +119,7 @@ entrypoint changed before they accepted the diff.
 - [ ] A run of commits that leaves the spec alone gets one line from the guard on every third, and no turn is spent on it.
 - [ ] `aep review` names the contexts, rules and references that speak of the files changed, and `aep check` warns of a page whose files are gone.
 - [ ] Nothing sends an agent to `max` by itself: only a spec, the roster or `--level max` does.
-- [ ] `aep status`, the board and the catch-up ask git each question once, and take less time than 5.7.1 did, measured.
+- [ ] `aep status`, the board and the catch-up start git far less often, and take less time than 5.7.1 did, measured.
 - [ ] A heartbeat trims what no build can use from each open effort, also one that is building, runs a project's own `trim`, never takes what a running build or test may need, and says what each effort takes, how it grew, and which is over its limit.
 - [ ] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes.
 
@@ -137,9 +137,9 @@ entrypoint changed before they accepted the diff.
   stay true, a performance sweep, no automatic `max`, and build output bounded
   during an effort. They change the outcome and the hooks, so a fresh pair reviews
   them.
-- **While a build runs, a copy goes only on proof.** Its record is gone, or two
-  newer copies have a record of the same settings. Age and name alone could take a
-  test program a run is about to start.
+- **While a build runs, only what has no build record goes, and stale caches.** The
+  review showed that two newer copies of the same settings prove nothing: Cargo
+  keeps copies apart by their dependencies too, and may start the oldest.
 - **A `trim` runs on a beat, not at the end of a turn**, since it can take minutes
   and a turn's end would wait for it.
 - **The footprint is a list, never a cleaner.** A machine makes it and the agent

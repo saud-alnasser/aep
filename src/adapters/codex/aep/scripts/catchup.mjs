@@ -5,9 +5,10 @@
 // The facts come from the repository: each open effort's stage, checks and
 // measures, what landed, what waits on the human, what changed since the last
 // report. What the files cannot know, the agent gives as JSON in `--input`,
-// and never HTML or CSS: what was done, what is being done, what is next, how
-// each thread stands and the decisions to put. Without it the report still
-// comes out whole, with each thread's state said to be unknown.
+// and never HTML or CSS: how each thread stands and the decisions to put.
+// What was done, is being done and is next comes from commits, `aep note` and
+// the spec, and what the agent gives stands before each. Without its input the
+// report still comes out whole, with each thread's state said to be unknown.
 //
 //   {
 //     "efforts": {
@@ -33,7 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase, tendOutput } from './aep.mjs';
+import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { PARTS, TOKENS, badge, cells, track } from './glass.mjs';
@@ -287,8 +288,17 @@ function tally(report) {
   return parts.length ? parts : [['todo', 'nothing open']];
 }
 
+/** `builds take 404 GB, up 12 GB`: what the report's efforts take together, once it comes to anything. */
+function buildsWords(output) {
+  const all = Object.values(output?.efforts ?? {});
+  const sum = (key) => all.reduce((total, item) => total + (item[key] ?? 0), 0);
+  if (!worthSaying({ bytes: sum('bytes') })) return null;
+  return `builds take ${outputWords({ bytes: sum('bytes'), partial: all.some((item) => item.partial), grew: sum('grew'), since: null, over: false }, 0)}`;
+}
+const worthSaying = (output) => Boolean(output) && (output.bytes >= 1024 ** 3 || output.over);
 const diskWords = (report) => [
   report.free === null ? null : `${Math.round(report.free)} GB free`,
+  buildsWords(report.output),
   report.output?.freed >= 1024 ** 3 ? `${Math.round(report.output.freed / 1024 ** 3)} GB of old build output removed` : null,
 ].filter(Boolean);
 function sinceWords(report) {
@@ -369,7 +379,7 @@ export function renderMarkdown(report) {
     if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
     for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
     if (view.measure) out.push(`- ${view.measure}`);
-    if (view.output?.over) out.push(`- Takes ${view.output.words}`);
+    if (worthSaying(view.output)) out.push(`- Takes ${view.output.words}`);
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
     out.push('');
   }
@@ -418,7 +428,7 @@ export function renderHtml(report) {
       view.checks.total ? meter('Checks', ['done', view.checks.ticked, view.checks.total], `<span class="soft">${view.checks.ticked} of ${view.checks.total}</span>`) : '',
       ...view.measures.map((item) => meter(item.name, item.percent ? [measureState(item), share(item.number), 100] : null, `<span class="state s-${measureState(item)}">${escape(measureWords(item))}</span>`, item.percent ? item.goal : null)),
       view.measure ? `<p class="soft">${escape(view.measure)}</p>` : '',
-      view.output?.over ? `<p class="state s-waiting">Takes ${escape(view.output.words)}</p>` : '',
+      worthSaying(view.output) ? `<p class="${view.output.over ? 'state s-waiting' : 'soft'}">Takes ${escape(view.output.words)}</p>` : '',
     ].join('');
     return `<li class="effort sheet"><header>${badge(view.state, view.state === 'done' ? view.word : `${view.label}, ${view.word}`)}<h3>${escape(view.title)}</h3></header>${track(view.state === 'todo' ? 'running' : view.state, at, STAGES, escape(view.label))}${said ? `<dl>${said}</dl>` : ''}${meters ? `<div class="meters">${meters}</div>` : ''}</li>`;
   };
@@ -565,7 +575,7 @@ export function run(root, args = { positional: [], flags: {} }) {
     };
   });
   const key = scope.type === 'all' ? 'all' : `${scope.type}.${scope.name}`;
-  const output = flags.beat === true ? tendOutput(board.repo, efforts) : null;
+  const output = flags.beat === true ? tendOutput(board.repo, efforts, { all: board.efforts }) : null;
   const kept = catchupRecord(aep, key);
   const now = Date.now();
   const since = beforeOf(kept?.[flags.beat === true ? 'beat' : 'catchup'], now)?.at ?? null;

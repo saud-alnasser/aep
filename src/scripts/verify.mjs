@@ -2761,7 +2761,7 @@ section('disk', async () => {
   // in deps but the newest, and incremental caches, last written past the
   // cut-off, and leaves a profile a build wrote to in the last ten minutes.
   {
-    const { trimCargo } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    const { cargoProfiles, treeSize, trimCargo } = await load(path.join(SCRIPTS, 'disk.mjs'));
     const hour = 3600 * 1000;
     const age = (at, hours) => {
       const when = new Date(Date.now() - hours * hour);
@@ -2822,22 +2822,20 @@ section('disk', async () => {
     ok(held.files === 1 && held.busy.length === 1 && fs.existsSync(writing.at('old')), 'so does one where a file in deps was written just now, whatever its folder\'s time says', held);
     eq(trimCargo(cargoTarget('trim-off').target, { hours: 0 }).files, 0, 'trim-after: 0 trims nothing');
 
-    // What no build can use goes while one runs: an output whose build record is
-    // gone, and a copy with two newer ones its record says were built the same way.
+    // What no build can use goes while one runs: an output whose build record is gone.
     const running = (name) => {
       const target = tempDir(name);
       const profile = path.join(target, 'debug');
       const at = (file) => path.join(profile, 'deps', file);
-      const put = (file, hours, settings = null) => {
+      const put = (file, hours, record = false) => {
         write(profile, `deps/${file}`, 'b'.repeat(4096));
+        write(profile, `deps/${file.replace(/\.\w+$/, '.d')}`, `${at(file)}: /w/tests/run.rs\n`);
         age(at(file), hours);
-        if (settings) write(profile, `.fingerprint/pkg-${/[0-9a-f]{16}/.exec(file)[0]}/test-integration-test-run.json`, JSON.stringify({ rustc: hours, deps: [[hours, 'x', false, 1]], local: [], ...settings }));
+        if (record) write(profile, `.fingerprint/pkg-${/[0-9a-f]{16}/.exec(file)[0]}/test-integration-test-run.json`, '{}');
       };
-      const same = { features: '[]', target: 1, profile: 2, path: 3, rustflags: [] };
-      put('run-aaaaaaaaaaaaaaa1.exe', 0, same);
-      put('run-aaaaaaaaaaaaaaa2.exe', 8, same);
-      put('run-aaaaaaaaaaaaaaa3.exe', 9, same);
-      put('run-aaaaaaaaaaaaaaa4.exe', 10, { ...same, features: '["slow"]' });
+      put('run-aaaaaaaaaaaaaaa1.exe', 0, true);
+      put('run-aaaaaaaaaaaaaaa2.exe', 8, true);
+      put('run-aaaaaaaaaaaaaaa3.exe', 9, true);
       put('run-bbbbbbbbbbbbbbb1.exe', 9);
       put('run-bbbbbbbbbbbbbbb1.pdb', 9);
       put('run-bbbbbbbbbbbbbbb2.exe', 1);
@@ -2848,15 +2846,52 @@ section('disk', async () => {
     const took = trimCargo(live.target, { hours: 6 });
     ok(took.busy.length === 1 && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.exe')) && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.pdb')), 'while a build runs, an old output whose build record is gone goes, with its debug file', { took, files: listFiles(live.profile) });
     ok(fs.existsSync(live.at('run-bbbbbbbbbbbbbbb2.exe')) && fs.existsSync(live.at('librun-bbbbbbbbbbbbbbb3.rlib')), 'a recent one without a record stays, and so does a library', listFiles(live.profile));
-    ok(!fs.existsSync(live.at('run-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa2.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa4.exe')), 'and a copy goes with two newer ones of its settings, never one built with other features', listFiles(live.profile));
+    ok(fs.existsSync(live.at('run-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa2.exe')), 'and so does every copy that has its record, however old: a test run may be about to start it', listFiles(live.profile));
     eq(trimCargo(live.target, { hours: 6 }).files, 0, 'a second trim finds nothing more');
     const renamed = running('trim-renamed');
     fs.renameSync(path.join(renamed.profile, '.fingerprint', 'pkg-aaaaaaaaaaaaaaa1'), path.join(renamed.profile, '.fingerprint', 'pkg-other'));
     trimCargo(renamed.target, { hours: 6 });
     ok(fs.existsSync(renamed.at('run-bbbbbbbbbbbbbbb1.exe')), 'where even the newest output has no record, records are read as named another way and nothing goes for lacking one', listFiles(renamed.profile));
 
+    // From Cargo 1.100 on each unit keeps its outputs and its record in one folder.
+    const unified = (name) => {
+      const target = tempDir(name);
+      const profile = path.join(target, 'debug');
+      const at = (hash, file) => path.join(profile, 'build', 'app', hash, 'out', file);
+      write(profile, '.cargo-build-lock', '');
+      const unit = (hash, kind, files, hours, root) => {
+        write(profile, `build/app/${hash}/fingerprint/invoked.timestamp`, 'x');
+        write(profile, `build/app/${hash}/fingerprint/${kind}.json`, '{}');
+        age(path.join(profile, 'build', 'app', hash, 'fingerprint', 'invoked.timestamp'), hours);
+        for (const file of files) {
+          write(profile, `build/app/${hash}/out/${file}`, file.endsWith('.d') ? `x.exe: ${root}\n` : 'b'.repeat(2048));
+          age(at(hash, file), hours);
+        }
+      };
+      const main = ['app.exe', 'app.pdb', 'app.d'];
+      unit('aaaaaaaaaaaaaaa1', 'bin-app', main, 2, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa2', 'bin-app', main, 9, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa3', 'test-bin-app', ['app-aaaaaaaaaaaaaaa3.exe', 'app-aaaaaaaaaaaaaaa3.d'], 9, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa4', 'lib-app', ['libapp-aaaaaaaaaaaaaaa4.rlib', 'app-aaaaaaaaaaaaaaa4.d'], 9, 'src/lib.rs');
+      unit('aaaaaaaaaaaaaaa5', 'run-build-script', ['made.exe'], 9, '');
+      write(profile, 'incremental/app-1x/s-1/a.o', 'b'.repeat(2048));
+      age(path.join(profile, 'incremental', 'app-1x'), 9);
+      for (const dir of ['build', 'incremental', '.']) age(path.join(profile, dir), 2);
+      return { target, profile, at };
+    };
+    const newer = unified('trim-unified');
+    eq(cargoProfiles(newer.target).map((dir) => path.basename(dir)), ['debug'], 'a profile in the layout of Cargo 1.100 is found');
+    const freed = trimCargo(newer.target, { hours: 6 });
+    ok(freed.files === 3 && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.exe')) && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.pdb')) && !fs.existsSync(path.join(newer.profile, 'incremental', 'app-1x')), 'there too the older copy of a program goes, with its debug file and the stale cache', { freed, files: listFiles(newer.profile) });
+    ok(fs.existsSync(newer.at('aaaaaaaaaaaaaaa1', 'app.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa3', 'app-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa4', 'libapp-aaaaaaaaaaaaaaa4.rlib')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa5', 'made.exe')), 'and the newest, a program\'s own tests, a library and what a build script made stay', listFiles(newer.profile));
+    const building = unified('trim-unified-busy');
+    fs.utimesSync(path.join(building.profile, 'build', 'app', 'aaaaaaaaaaaaaaa1', 'fingerprint', 'invoked.timestamp'), new Date(), new Date());
+    const during = trimCargo(building.target, { hours: 6 });
+    ok(during.busy.length === 1 && during.files === 1 && fs.existsSync(building.at('aaaaaaaaaaaaaaa2', 'app.exe')), 'a unit started just now makes the profile busy, and only the stale cache goes', during);
+    const known = {};
+    eq([treeSize(building.target, Infinity, known).bytes, Object.keys(known).length], [treeSize(building.target).bytes, 1], 'and its caches\' sizes are remembered');
+
     // Sizing reads a cache again only when it changed.
-    const { treeSize } = await load(path.join(SCRIPTS, 'disk.mjs'));
     const heavy = cargoTarget('trim-sized');
     const caches = {};
     const whole = treeSize(heavy.target, Infinity, caches);
@@ -2881,7 +2916,9 @@ section('disk', async () => {
       set(100);
       commitAll(repo, 'chore: declare a trim');
       draft(repo, 'growing');
+      draft(repo, 'beside');
       const opened = aep(repo, 'open', 'growing').out;
+      const beside = aep(repo, 'open', 'beside').out;
       const built = cargoTarget('trim-beat');
       fs.renameSync(built.target, path.join(opened.surface, 'target'));
       const beat = () => aep(repo, 'catchup', opened.effort, '--beat', '--json').out;
@@ -2889,9 +2926,10 @@ section('disk', async () => {
       const old = path.join(opened.surface, 'target', 'debug', 'deps', path.basename(built.at('old')));
       ok(!fs.existsSync(old) && first?.output?.freed > 0, 'a beat trims what the efforts no longer use', first?.output ?? first);
       ok(first?.output?.efforts?.[opened.effort]?.bytes > 0 && first.output.efforts[opened.effort].over === false, 'and measures what each takes', first?.output);
-      eq(read(log).trim().split(/\r?\n/).map((line) => path.resolve(line).toLowerCase()), [path.resolve(opened.surface).toLowerCase()], 'it runs the trim the project declares, with the open efforts\' worktrees');
+      eq(read(log).trim().split(path.delimiter).map((line) => path.resolve(line).toLowerCase()).sort(), [opened, beside].map((item) => path.resolve(item.surface).toLowerCase()).sort(), 'it runs the trim the project declares, with every open effort\'s worktree, also those the beat is not about');
       write(opened.surface, 'target/debug/big.bin', 'b'.repeat(3 * 1024 * 1024));
       const second = beat();
+      ok(!/Takes|builds take/.test(second?.markdown), 'a few megabytes are not worth a line', second?.markdown);
       ok(second?.output?.efforts?.[opened.effort]?.grew >= 3 * 1024 * 1024 && second.output.freed === 0, 'the next beat says how much it grew since', second?.output);
       eq(read(log).trim().split(/\r?\n/).length, 1, 'and does not run the declared trim again within trim-after hours');
       set(0.001);
@@ -2906,6 +2944,9 @@ section('disk', async () => {
       ok(!fourth?.steps?.some((line) => line.startsWith('disk: tell ')), 'once, not on every beat', fourth?.steps);
       eq(read(log).trim().split(/\r?\n/).length, 3, 'while one is over the limit each beat runs the declared trim');
       const listed = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo }).stdout;
+      const { renderMarkdown, reportOf } = await load(path.join(SCRIPTS, 'catchup.mjs'));
+      const taking = (extra = {}) => renderMarkdown({ ...reportOf({ scope: { type: 'effort', name: '1-a', title: '#1 · A' }, efforts: [{ effort: '1-a', name: '#1 · A', checks: { ticked: 0, total: 1 }, waiting: [] }], beat: true, heartbeat: contract.heartbeatOf('1h'), output: { limit: 100, freed: 0, failed: [], efforts: { '1-a': { bytes: 5 * 1024 ** 3, grew: 2.5 * 1024 ** 3, since: Date.now(), partial: false, over: false, words: '5 GB, up 2.5 GB since 12:00' } } } }), ...extra });
+      ok(taking().includes('- Takes 5 GB, up 2.5 GB since 12:00') && /nothing changed since .*builds take 5 GB, up 2\.5 GB$/m.test(taking({ quiet: true, since: Date.now() })), 'below the limit too, a beat says what an effort takes and how it grew, also in its one line', [taking(), taking({ quiet: true, since: Date.now() })]);
       ok(/takes .*over the 0\.001 GB of output-warn/.test(listed), 'and aep status names it too', listed);
       ok(aep(repo, 'catchup', opened.effort, '--json').out?.output === null, 'a catch-up asked for by the human trims and measures nothing');
     }
@@ -3487,7 +3528,7 @@ section('guard', async () => {
   for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
   eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
 
-  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
+  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html', 'echo a\\ #b; echo x > .aep/scratch/board/index.html', 'n=${#f[@]}; echo x > .aep/scratch/board/index.html', 'echo a` #b; echo x > .aep/scratch/board/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
   for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'grep -c ">" .aep/scratch/board/index.html', 'grep "=>" .aep/scratch/board/index.html | head', '(cd .aep/scratch/board && ls); echo hi > out.txt', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
 
   // Only git, the runtime or the session's own folder says what is the project's.
@@ -3677,6 +3718,7 @@ section('guard', async () => {
       [sh('flock /tmp/l -c "gh pr merge 12"'), 'ask', 'flock -c after its lock file'],
       [sh('setsid gh pr merge 12'), 'allow', 'setsid, a granted merge'],
       [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
+      [sh('n=${#files[@]}; git push --force'), 'ask', 'a force push after ${#name}, which opens no comment'],
       [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
       [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],
       [sh('git -c alias.p=push p origin main'), 'ask', 'a git -c alias for push, onto main'],
@@ -5310,6 +5352,12 @@ section('knowledge', async () => {
   ok(JSON.stringify(round.pages) === JSON.stringify(['contexts/billing.md', 'references/build.md']) && /contexts\/billing\.md, references\/build\.md speak of what changed: correct or delete/.test(round.summary) && /report what in them is no longer true/.test(round.brief), 'a review round names them to whoever made the change and to the reviewer', round);
   git(repo, 'rm', '-q', '-r', 'src/web');
   ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/web\/pages\.md: paths: src\/web matches no file/.test(line)), 'check warns of a page whose files are gone');
+  eq([on('src/billing/main.j'), on('src/billing/main'), on('billing/main.js')], [['contexts/billing.md'], ['contexts/billing.md'], []], 'a page names a file only by its whole path');
+
+  // A page nobody can match is said, and costs neither the check nor a round.
+  page('contexts/broken.md', ['src/{a,b', 'src/a}'], 'x');
+  ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/broken\.md: paths: src\/\{a,b, src\/a\} cannot be read/.test(line)), 'check names paths whose braces do not pair');
+  eq(on('src/billing/main.js'), ['contexts/billing.md', 'references/build.md'], 'and the other pages are still found');
 });
 
 section('speed', () => {
