@@ -47,7 +47,7 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 # Checks
 - [x] `aep may`, `aep route` and `aep status` answer in about 2 s in the measured project, before and after given; a commit or a fetch is seen at once. Measured there: `may` 28.2 s and 207 git starts before, 0.5 s after; `route` 26.1 s before, 0.5 s after; the first run after something moved 4.5 s; the board `status` prints, 1.9 s. `verify.mjs` section speed 16/16.
 - [x] Whatever deletes a branch or a worktree still reads git itself for that one. `effortIndex(where, { fresh: true })` in the sweep; section speed, a branch that went on after its merge stays.
-- [ ] This repository's suite takes about half its process time, before and after given, with no assertion lost.
+- [x] This repository's suite takes about half its process time, before and after given, with no assertion lost. The sections together: about 102 min before, 49 min after, with new sections in it; the wall 324 s; 4,345 assertions pass.
 - [x] `quick:`, `gate:` and `long:` are settings; the pages say when each runs, and the agent may run one earlier. `skills/effort/tests.md`, `src/seed/settings.md`; section long 63/63.
 - [x] `long-when:` is the project's: `landing` (also when unset) holds the close until the long tests passed on that work or the agent wrote why they cannot be affected; `nightly` holds nothing. section long.
 - [x] `aep long --base` runs them on the base only when it moved since the last good run, and a failure names the commits since then. section long.
@@ -58,7 +58,7 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 - [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 47/47.
 - [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
 - [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
-- [ ] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure.
+- [x] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure. 4,345 passed, 0 failed; check 0 failures; two review rounds a build, every finding fixed with a test.
 
 # Out of scope
 Evals of AEP's rules, which come after with this report. Changing any other project.
