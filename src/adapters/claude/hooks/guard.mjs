@@ -2113,7 +2113,9 @@ const TOLD_MS = 7 * 24 * 3600000;
  */
 export function watchLoop(toolName, toolInput, { cwd = process.cwd(), session = null, now = Date.now() } = {}) {
   const command = String(toolInput?.command ?? '');
-  if (!SHELL_TOOLS.has(toolName) || !session || !WATCHES.every((part) => part.test(command))) return null;
+  // What stands in quotes is a message, not a loop, unless a shell is given it to run.
+  const bare = /\b(?:bash|sh|zsh|pwsh|powershell)(?:\.exe)?\b[^\n]*\s-\w*c/i.test(command) ? command : command.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (said) => (said[0] === '"' && /\$\(|`/.test(said) ? said : '""'));
+  if (!SHELL_TOOLS.has(toolName) || !session || !WATCHES.every((part) => part.test(bare))) return null;
   const project = projectOf(cwd);
   if (!project || !runsAtLeast(project, [5, 9, 0])) return null;
   const file = path.join(project.main, '.aep', 'scratch', 'told.json');

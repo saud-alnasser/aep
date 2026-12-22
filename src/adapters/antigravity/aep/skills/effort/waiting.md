@@ -31,13 +31,14 @@ node .aep/scripts/aep.mjs wait <effort> --for <other> --needs "<what it gives>" 
 ```
 
 Then end the turn. No loop, no timer, no look at git: landing the other prints the
-message that wakes this thread, and each heartbeat looks again. It says at once
-where the other already landed, and refuses a circle, naming it.
+message that wakes this thread, and a heartbeat, where one runs, looks again. It says at
+once where the other already landed, and refuses a circle, naming it.
 
 Woken: `aep wait <effort> --done` says what landed and which files both change. Merge
 the base in, see that it gives what you waited for, and go on.
 
 When your own landing prints `wakes`, send each thread its message, word for word.
+Merged by hand, on the forge? `aep close <effort>` tidies and prints them.
 
 ## Second to land
 

@@ -106,7 +106,7 @@ human.
 
 One last message. Lead with the result against `# Done when`. Then each effort:
 its pull request or branch, and what it delivered, in a line. Then what needs the
-human, each a question with your recommendation; what
+human, each asked as a question with your recommendation; what
 to try first; the order to merge the rest; and the small decisions made, each with
 how to undo it. Set the vision's
 `status: done` when its done-checks pass, and close its parent issue if any;

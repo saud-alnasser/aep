@@ -39,8 +39,9 @@ commands, which took close to half a minute there.
   merges and writes how. Only a real need waits, and it is named. Two that are nearly the same
   work are pointed out.
 - **A conflict in `.aep/index.md` settles itself.**
-- **AEP asks git once.** `aep may` and `aep route` went from 19 to 28 seconds to about a second
-  and a half in a project with many branches. Nothing is deleted on a remembered answer.
+- **AEP asks git once.** `aep may` and `aep route` went from about 27 seconds to half a
+  second in a project with many branches, and under five on the first run after something moved.
+  Nothing is deleted on a remembered answer.
 - **An agent that watches git in a loop is told of `aep wait`**, once. The loop still runs.
 
 ### Upgrading from 5.8.5

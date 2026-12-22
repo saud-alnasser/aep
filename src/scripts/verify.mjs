@@ -6308,6 +6308,18 @@ section('speed', () => {
   git(three, 'commit', '-qm', 'more');
   aep(repo, 'status');
   ok(fs.existsSync(path.join(three, 'later.txt')) && git(repo, 'branch', '--list', '3-three').includes('3-three'), 'a branch that went on after its merge is not removed on what was read before');
+
+  // Somebody commits while the tidy runs: git calls the hook as the tidy asks for changes, and it commits once.
+  git(repo, 'merge', '-q', '--no-edit', '3-three');
+  const marker = path.join(tempDir('speed-hook'), 'made').replace(/\\/g, '/');
+  write(repo, '.git/late.sh', `#!/bin/sh\ncase "$(pwd)" in *3-three*) if [ ! -f "${marker}" ]; then touch "${marker}"; echo late > late.txt; git -c core.fsmonitor= add late.txt; git -c core.fsmonitor= commit -qm late; fi;; esac\nexit 1\n`);
+  fs.chmodSync(path.join(repo, '.git', 'late.sh'), 0o755);
+  git(repo, 'config', 'core.fsmonitor', path.join(repo, '.git', 'late.sh').replace(/\\/g, '/'));
+  const tidied = aep(repo, 'close', '3-three').out;
+  git(repo, 'config', '--unset', 'core.fsmonitor');
+  ok(fs.existsSync(marker) && fs.existsSync(path.join(three, 'late.txt')) && git(repo, 'log', '-1', '--format=%s', '3-three').trim() === 'late', 'nor is one somebody commits to while its removal runs', tidied);
+  aep(repo, 'close', '3-three');
+  ok(git(repo, 'log', '--format=%s', '3-three').split('\n').includes('late'), 'and the next run keeps what was committed');
 });
 
 section('hooks', async () => {
@@ -7089,9 +7101,26 @@ section('long', async () => {
   ok(r.code === 1 && r.out.state === 'failed' && fs.existsSync(r.out.log ?? ''), 'a failure stops it and keeps the log', r.out);
   r = aep(repo, 'close', effort);
   ok(r.code === 1 && r.out.long?.state === 'failed', 'and close says they failed', r.out);
-  r = aep(repo, 'long', effort, '--skip', 'broken.txt is read by no test');
-  ok(r.code === 0 && r.out.state === 'spared' && read(specOf).includes('- The long tests were not run on this work: broken.txt is read by no test'), 'why they are not needed goes into the spec', r.out);
-  aep(repo, 'long', effort, '--skip', 'broken.txt is read by no test');
+  const failedAs = read(specOf);
+  r = aep(repo, 'long', effort, '--skip', 'it is slow');
+  ok(r.code === 1 && /ran on this work and failed/.test(r.out.stop) && read(specOf) === failedAs && aep(repo, 'close', effort).code === 1, 'a failure on this work is not skipped past', r.out);
+  git(again, 'rm', '-q', 'broken.txt');
+  // Three blocks alike: where a line stands is part of what is tested.
+  const blocks = (at) => [1, 2, 3].map((n) => `[item]\nname\nsize ${n === at ? 9 : 1}\ncolour\nshape\nweight\nend\n\n`).join('');
+  write(again, 'blocks.txt', blocks(0));
+  commit(again, 'feat: blocks');
+  write(again, 'blocks.txt', blocks(2));
+  commit(again, 'feat: the second');
+  aep(repo, 'long', effort);
+  const alike = runs();
+  write(again, 'blocks.txt', blocks(3));
+  commit(again, 'feat: the third instead');
+  ok(aep(repo, 'long', effort).out.remembered === false && runs() === alike + 1, 'the same change in the next of blocks that look alike asks again');
+  write(again, 'words.txt', 'x\n');
+  commit(again, 'docs: words');
+  r = aep(repo, 'long', effort, '--skip', 'words.txt is read by no test');
+  ok(r.code === 0 && r.out.state === 'spared' && read(specOf).includes('- The long tests were not run on this work: words.txt is read by no test'), 'why they are not needed goes into the spec', r.out);
+  aep(repo, 'long', effort, '--skip', 'words.txt is read by no test');
   eq(read(specOf).split('were not run on this work').length - 1, 1, 'once, said twice');
   r = aep(repo, 'close', effort);
   ok(r.code === 0 && r.out.closed === 'clean', 'and lets it close', r.out);
@@ -7110,6 +7139,32 @@ section('long', async () => {
     fs.writeFileSync(file, JSON.stringify({ running: { pid: 999999999, at: new Date().toISOString() } }), 'utf8');
     r = aep(repo, 'long', busy.effort);
     ok(r.out.state === 'passed' && runs() === before + 1 && json(read(file)).running === undefined, 'one whose process died is run again', r.out);
+    // The number is another program's by now, and the run's beat went quiet.
+    const beatFile = path.join(path.dirname(file), 'long.beat');
+    const quiet = (minutes, pid) => {
+      fs.writeFileSync(beatFile, String(pid), 'utf8');
+      fs.utimesSync(beatFile, new Date(Date.now() - minutes * 60000), new Date(Date.now() - minutes * 60000));
+    };
+    write(busy.surface, 'busy.txt', 'y\n');
+    commit(busy.surface, 'feat: busier');
+    fs.writeFileSync(file, JSON.stringify({ running: { pid: process.pid, at: new Date(Date.now() - 20 * 3600000).toISOString() } }), 'utf8');
+    quiet(60, process.pid);
+    r = aep(repo, 'long', busy.effort);
+    ok(r.out.state === 'passed', 'a process number given to another program holds nothing', r.out);
+    // The command was stopped and its tests go on.
+    write(busy.surface, 'busy.txt', 'z\n');
+    commit(busy.surface, 'feat: busiest');
+    fs.writeFileSync(file, JSON.stringify({ running: { pid: 999999999, at: new Date(Date.now() - 3600000).toISOString() } }), 'utf8');
+    quiet(0, 4242);
+    const during = runs();
+    r = aep(repo, 'long', busy.effort);
+    ok(r.out.state === 'running' && runs() === during && aep(repo, 'long', busy.effort, '--skip', 'x').code === 1, 'tests that outlive the command that started them are still running', r.out);
+    fs.rmSync(beatFile);
+    const { runGate, beating } = await import(pathToFileURL(path.join(SRC, 'scripts', 'gate.mjs')).href);
+    const seen = path.join(runsDir, 'seen');
+    runGate(`node -e "const fs=require('fs');setTimeout(()=>fs.writeFileSync(process.argv[1],fs.readFileSync(process.argv[2],'utf8')),300)" "${seen}" "${beatFile}"`, busy.surface, { limit: 60, log: path.join(runsDir, 'beat.log'), beat: beatFile });
+    ok(Number(read(seen)) > 0 && beating(beatFile) === Number(read(seen)), 'a run keeps its beat while it goes on');
+    fs.rmSync(beatFile);
     write(busy.surface, 'litters.txt', 'x\n');
     commit(busy.surface, 'feat: litter');
     r = aep(repo, 'long', busy.effort);
@@ -7170,8 +7225,9 @@ section('long', async () => {
   fs.writeFileSync(record, JSON.stringify({ ...json(read(record)), running: { pid: 999999999, at: new Date().toISOString(), sha: git(tree, 'rev-parse', 'HEAD'), ready: true } }), 'utf8');
   r = aep(night, 'long', '--base');
   ok(r.code === 1 && /cut short/.test(r.out.stop) && fs.existsSync(path.join(tree, 'notes.txt')), 'after a run cut short, it says so and still removes nothing', r.out);
-  r = aep(night, 'long', '--base', '--again');
-  ok(r.code === 0 && r.out.state === 'passed' && !fs.existsSync(path.join(tree, 'notes.txt')), 'until told that what is there is that run\'s', r.out);
+  ok(aep(night, 'long', '--base', '--again').code === 1 && fs.existsSync(path.join(tree, 'notes.txt')), 'nor does --again, which is about a commit that failed');
+  r = aep(night, 'long', '--base', '--clear');
+  ok(r.code === 0 && r.out.state === 'passed' && !fs.existsSync(path.join(tree, 'notes.txt')) && r.out.cleared?.join() === 'notes.txt' && /notes\.txt/.test(r.out.summary), 'until told that what is there is that run\'s, and then it names what went', r.out);
   write(tree, 'more.txt', 'x\n');
   git(tree, 'add', '-A');
   git(tree, 'commit', '-qm', 'wip: tried something');
@@ -7266,6 +7322,67 @@ section('waits', async () => {
   ok(aep(repo, 'wait', '2-page', '--done').out.state === 'none', 'and twice is once');
   ok(aep(repo, 'wait', '2-page', '--for', '1-api', '--needs', 'x', '--then', 'y').out.state === 'landed' && !fs.existsSync(path.join(repo, '.aep', 'scratch', '2-page', 'wait.json')), 'a wait for what landed is none');
 
+  // The branch went on after its merge: what it was waited for is on the base all the same.
+  {
+    const late = installedRepo('waits-late', { 'app.txt': 'one\n' });
+    for (const slug of ['first', 'second', 'third']) { draft(late, slug, ['it works']); aep(late, 'open', slug); }
+    const treeOf = (name) => path.join(late, '.aep', 'worktrees', name);
+    write(treeOf('1-first'), 'app.txt', 'one\nfirst\n');
+    tick(path.join(treeOf('1-first'), '.aep', 'efforts', '1-first', 'spec.md'));
+    commit(treeOf('1-first'), 'feat: first');
+    write(treeOf('2-second'), 'app.txt', 'one\nsecond\n');
+    commit(treeOf('2-second'), 'feat: second');
+    // The third took the first's branch in early, before it was done.
+    git(treeOf('3-third'), 'merge', '-q', '-X', 'ours', '--no-edit', '1-first');
+    write(treeOf('1-first'), 'more.txt', 'what the third needs\n');
+    commit(treeOf('1-first'), 'feat: more');
+    aep(late, 'wait', '2-second', '--for', '1-first', '--needs', 'first', '--then', 'go on');
+    aep(late, 'wait', '3-third', '--for', '1-first', '--needs', 'more.txt', '--then', 'go on');
+    ok(aep(late, 'close', '1-first').code === 0, 'the first of them closes');
+    git(late, 'merge', '-q', '--no-ff', '-m', 'Merge the first', '1-first');
+    git(late, 'worktree', 'prune');
+    const landed = git(late, 'rev-parse', '--short', 'HEAD').trim();
+    r = aep(late, 'close', '1-first');
+    eq(r.out.wakes?.map((item) => item.effort), ['2-second', '3-third'], 'a landing by a merge commit wakes both, the one that took its branch in early too');
+    ok(r.out.wakes?.every((item) => item.message.includes(`has landed as ${landed}`)), 'and names the merge as what landed it', r.out.wakes);
+    r = aep(late, 'wait', '2-second', '--done');
+    eq(r.out.landed?.[0]?.both_change, ['app.txt'], 'with the files both change');
+    // One that merged by a squash and has a commit since.
+    git(treeOf('2-second'), 'merge', '-q', '-X', 'ours', '--no-edit', 'main');
+    tick(path.join(treeOf('2-second'), '.aep', 'efforts', '2-second', 'spec.md'));
+    commit(treeOf('2-second'), 'feat: second done');
+    ok(aep(late, 'close', '2-second').code === 0, 'the second closes');
+    aep(late, 'wait', '3-third', '--for', '2-second', '--needs', 'second', '--then', 'go on');
+    git(late, 'merge', '-q', '--squash', '2-second');
+    git(late, 'commit', '-qm', 'feat: second (#2)');
+    const branchTree = path.join(late, 'elsewhere');
+    git(late, 'worktree', 'add', '-q', branchTree, '2-second');
+    write(branchTree, 'after.txt', 'x\n');
+    commit(branchTree, 'feat: after');
+    ok(aep(late, 'wait').out.waits.some((item) => item.effort === '3-third' && item.over), 'a commit on the branch after its merge does not keep a sleeper asleep', aep(late, 'wait').out);
+    ok(git(late, 'branch', '--list', '2-second').includes('2-second'), 'and that commit is still there');
+
+    // Two that ask at the same moment: one of them is refused.
+    draft(late, 'left'); draft(late, 'right');
+    const pair = ['left', 'right'].map((slug) => aep(late, 'open', slug).out.effort);
+    const script = path.join(late, '.aep', 'scripts', 'aep.mjs');
+    const asked = await Promise.all(pair.map((name, i) => new Promise((resolve) => {
+      const child = spawn(process.execPath, [script, 'wait', name, '--for', pair[1 - i], '--needs', 'x', '--then', 'y'], { cwd: late, env: ENV, stdio: 'ignore', windowsHide: true });
+      child.on('exit', resolve);
+    })));
+    eq(asked.sort(), [0, 1], 'of two that would wait for each other, asked at once, one is refused');
+  }
+
+  // A circle that is there anyway, and a merge only a person makes.
+  report = beat(efforts.map((effort) => (effort.effort === '1-api' ? { ...effort, wait: { for: ['2-page'], needs: 'x', then: 'y', left: ['2-page'], landed: [], gone: [] } } : effort)), { '1-api': { thread: 'ended' }, '2-page': { thread: 'ended' }, '3-mail': { thread: 'ended' }, '4-twin': { thread: 'ended' } });
+  ok(report.sleep.circle?.length === 3, 'a beat names a circle it finds', report.sleep);
+  report = beat(efforts.filter((effort) => ['1-api', '2-page'].includes(effort.effort)).map((effort) => (effort.effort === '1-api' ? { ...effort, status: 'implemented', merges: false, waiting: ['ready to merge'] } : effort)), { '1-api': { thread: 'ended' }, '2-page': { thread: 'ended' } }, { visions: [{ slug: 'v', title: 'V', total: 2, merged: 0, ready: [], later: 0, threads: 2 }] });
+  ok(report.timer.act === 'keep' && /2-page sleeps until 1-api is merged/.test(report.timer.why), 'and the timer goes on while one sleeps for a merge that is the human\'s', report.timer);
+
+  const { mapOf } = await import(pathToFileURL(path.join(repo, '.aep', 'scripts', 'board.mjs')).href);
+  write(repo, 'map.md', '# Efforts\n\n| Effort | Needs |\n| --- | --- |\n| csv: the parser | - |\n| list: the list | csv (its parse() function and its types), look (colours (dark too)) |\n');
+  eq(mapOf({ file: path.join(repo, 'map.md'), merged: ['1-csv'] }, [], ['1-csv']).find((row) => row.slug === 'list').deps, ['csv', 'look'], 'brackets within what a map says an effort needs are no efforts');
+
   // Brought in by hand and never ended, a wait is over all the same.
   aep(repo, 'wait', '2-page', '--for', '4-twin', '--needs', 'x', '--then', 'y');
   write(repo, '.aep/scratch/2-page/wait.json', JSON.stringify({ for: ['1-api'], needs: 'x', then: 'y', at: new Date().toISOString() }));
@@ -7302,6 +7419,23 @@ section('waits', async () => {
   const index = read(path.join(at.mail.surface, '.aep', 'index.md'));
   ok(r.out.state === 'updated' && index.includes('mmm-one') && index.includes('mmm-two') && !/<<<<|>>>>/.test(index) && git(at.mail.surface, 'status', '--porcelain') === '', 'land writes the index again where only it conflicts', r.out);
 
+  // A hook that refuses the commit leaves no merge half made.
+  pageOf(at.mail.surface, 'mmm-three');
+  commit(at.mail.surface, 'docs: three');
+  pageOf(repo, 'mmm-four');
+  commit(repo, 'docs: four');
+  git(repo, 'push', '-q', 'hub', 'main');
+  const hook = path.join(repo, '.git', 'hooks', 'pre-merge-commit');
+  for (const name of ['pre-merge-commit', 'pre-commit']) {
+    write(path.join(repo, '.git', 'hooks'), name, '#!/bin/sh\nexit 1\n');
+    fs.chmodSync(path.join(repo, '.git', 'hooks', name), 0o755);
+  }
+  r = aep(repo, 'land', '3-mail');
+  ok(r.code === 1 && spawnSync('git', ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'], { cwd: at.mail.surface, env: ENV }).status !== 0 && git(at.mail.surface, 'status', '--porcelain') === '', 'a commit hook that refuses leaves no merge half made', r.out);
+  for (const name of ['pre-merge-commit', 'pre-commit']) fs.rmSync(path.join(path.dirname(hook), name));
+  aep(repo, 'land', '3-mail');
+  ok(!/Conflicts|^#/m.test(git(at.mail.surface, 'log', '-1', '--format=%B')), 'and what it commits says nothing of a conflict');
+
   // A loop that watches for a landing is told once, and runs.
   const guard = await import(pathToFileURL(path.join(SRC, 'hooks', 'guard.mjs')).href);
   const loop = { command: 'until git fetch -q && [ "$(git rev-parse origin/main)" != abc ]; do sleep 60; done' };
@@ -7309,7 +7443,7 @@ section('waits', async () => {
   ok(/aep\.mjs wait/.test(guard.watchLoop('Bash', loop, { cwd, session: 's1' }) ?? ''), 'a loop that asks git whether something landed is told of aep wait');
   eq(guard.watchLoop('Bash', loop, { cwd, session: 's1' }), null, 'once a session');
   ok(guard.watchLoop('PowerShell', { command: 'while ($true) { gh pr view 4 --json state; Start-Sleep 30 }' }, { cwd, session: 's2' }) !== null, 'in PowerShell too');
-  ok([{ command: 'git fetch && git log -1' }, { command: 'for i in 1 2 3; do sleep 1; curl localhost; done' }, { command: 'while read f; do git log -1 -- $f; done' }].every((one) => guard.watchLoop('Bash', one, { cwd, session: 's3' }) === null), 'other commands and other loops are not');
+  ok([{ command: 'git fetch && git log -1' }, { command: 'for i in 1 2 3; do sleep 1; curl localhost; done' }, { command: 'while read f; do git log -1 -- $f; done' }, { command: 'git commit -m "fix: do not sleep in a loop for git fetch"' }].every((one) => guard.watchLoop('Bash', one, { cwd, session: 's3' }) === null), 'other commands and other loops are not');
   ok(guard.decide('Bash', loop, { cwd }).decision !== 'deny', 'and nothing stops it');
 });
 
@@ -7422,6 +7556,14 @@ section('hours', async () => {
   const { mangle } = await import(pathToFileURL(path.join(SRC, 'scripts', 'usage.mjs')).href);
   write(home, `projects/${mangle(project)}/one.jsonl`, `${[line(0, 'user', 'go'), line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'cargo test' } }]), line(9, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }])].join('\n')}\n`);
   const run = node(path.join(SRC, 'scripts', 'usage.mjs'), ['--hours', '--project', project], { env: { ...ENV, CLAUDE_CONFIG_DIR: home } });
+  // A project's own test command, which none of the usual words say, with a part to fill in.
+  write(project, '.aep/settings.md', '---\nquick: "node check.mjs --part <the part>"\n---\n\n# Settings\n');
+  git(project, 'init', '-q', '-b', 'main');
+  git(project, 'add', '-A');
+  git(project, 'commit', '-qm', 'settings');
+  write(home, `projects/${mangle(project)}/two.jsonl`, `${[line(0, 'user', 'go'), line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'node check.mjs --part one' } }]), line(31, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }])].join('\n')}\n`);
+  const own = node(path.join(SRC, 'scripts', 'usage.mjs'), ['--hours', '--project', project], { env: { ...ENV, CLAUDE_CONFIG_DIR: home } });
+  ok(/The bottleneck: tests and builds/.test(own.stdout), 'and knows the project\'s own test command with its part filled in', own.stdout + own.stderr);
   ok(run.code === 0 && /The bottleneck: tests and builds/.test(run.stdout) && /How it is counted/.test(run.stdout), 'aep usage --hours names the bottleneck and how it counted', run.stdout + run.stderr);
 });
 
@@ -7775,7 +7917,7 @@ section('leftovers', async () => {
   Object.assign(process.env, { AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home });
   try {
     write(home, '.aep/settings.md', ROSTER_542);
-    clean('---\ngate: node check.mjs\n---\n\n# Settings\n');
+    clean('---\nquick: node check.mjs\ngate: node check.mjs\nlong: ""\n---\n\n# Settings\n');
     write(repo, '.aep/product.md', '---\nuse-when: "deciding what the product is"\n---\n\n# Product\n\nA fixture.\n');
     fs.rmSync(path.join(repo, 'src', 'old.ts'));
     write(repo, 'AGENTS.md', read(path.join(repo, 'AGENTS.md')).replace(/^_.*(?:\n(?!\n).*)*/gm, 'A fixture; `node check.mjs` checks it.'));

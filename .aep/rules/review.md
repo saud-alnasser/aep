@@ -16,7 +16,7 @@ use-when: "reviewing a diff in this repository"
 ## Risky: a second round even without an Important fix
 
 - `src/hooks/`: a guard that lets one act through has no undo, in any runtime, and `grants.mjs` writes what the human granted.
-- What deletes: worktree removal, build output, branch tidying, the
+- What deletes: worktree removal, the long tests' worktree, build output, branch tidying, the
   installer's retirement of old files, and the originals an upgrade brought in.
 - `src/scripts/aep.mjs land`: it pushes and merges.
 

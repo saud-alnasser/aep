@@ -28,9 +28,11 @@ node .aep/scripts/aep.mjs long <effort>
 Start it in the background, leave the worktree alone, end the turn, and carry on
 when it ends. `close` and `land` refuse until it passed. The pass is for what this
 effort changes: somebody else's merge does not undo it, an edit of yours does.
+A merge that changes one of its files asks again too.
 Where the work cannot change what they test, such as a page of docs, say so:
 `aep long <effort> --skip "<why>"`. The reason goes into the spec, where the
-reviewer weighs it. "It takes too long" is no reason.
+reviewer weighs it. "It takes too long" is no reason, and after a failure on the
+same work it is refused.
 
 `long-when: nightly`: they hold no landing. Once a night, on what landed:
 
@@ -38,11 +40,13 @@ reviewer weighs it. "It takes too long" is no reason.
 node .aep/scripts/aep.mjs long --base
 ```
 
-It uses a worktree of its own and does nothing where no work landed since they last
-passed. A timer starts it (`[[skills/catchup/timers]]`), or a heartbeat that says
+It does nothing where no work landed since they last passed. Its worktree,
+`.aep/worktrees/long-tests`, is the tests' own: what a run leaves there is removed,
+so nobody works in it. A timer starts it (`[[skills/catchup/timers]]`), or a heartbeat that says
 it is due. When it fails it names every commit since the last pass. Read the log,
 find the one that did it, then open one issue with both, or an effort that fixes
-it. It does not run a failed commit again unless told: `--again`.
+it. A failed commit is not run again unless told: `--again`. After a run that was cut
+short it names what lies there and stops; look, then `--clear` removes it.
 
 ## Settle them
 

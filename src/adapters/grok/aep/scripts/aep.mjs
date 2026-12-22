@@ -57,7 +57,7 @@ import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { testsHere } from './tests.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
-import { readPass, runGate, treeKey, writePass } from './gate.mjs';
+import { beating, readPass, runGate, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
 import { NO_EFFORT, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -609,6 +609,7 @@ function appendToSection(file, heading, line) {
  * worktree or a folder never goes by a remembered answer.
  */
 function effortIndex(where, { fresh = false } = {}) {
+  if (fresh) askAgain();
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
@@ -1607,6 +1608,7 @@ function surfaceDirt(where, effort, surface) {
  */
 function workIn(where, tree, onto) {
   if (!fs.existsSync(tree.path)) return null;
+  askAgain(); // what it holds may go on this answer
   // Without its own .git, git would answer for the repository around it.
   if (!fs.existsSync(path.join(tree.path, '.git'))) return tree.prunable ? null : 'git cannot read it (no .git): inspect it';
   const dirty = git(tree.path, ['status', '--porcelain', '--untracked-files=all'], { allowFail: true });
@@ -1617,10 +1619,11 @@ function workIn(where, tree, onto) {
     return `uncommitted changes: ${files.slice(0, 5).join(', ')}${files.length > 5 ? `, and ${files.length - 5} more` : ''}`;
   }
   if (!tree.detached || !tree.head) return null;
-  if (git(where.repo, ['for-each-ref', '--contains', tree.head, '--format=%(refname)', 'refs/heads', 'refs/remotes'], { allowFail: true })) return null;
-  const cherry = onto ? git(where.repo, ['cherry', onto, tree.head], { allowFail: true }) : null;
+  const head = git(tree.path, ['rev-parse', '--verify', '--quiet', 'HEAD'], { allowFail: true }) ?? tree.head;
+  if (git(where.repo, ['for-each-ref', '--contains', head, '--format=%(refname)', 'refs/heads', 'refs/remotes'], { allowFail: true })) return null;
+  const cherry = onto ? git(where.repo, ['cherry', onto, head], { allowFail: true }) : null;
   if (cherry !== null && !/^\+/m.test(cherry)) return null;
-  return `commits at ${tree.head.slice(0, 7)} that no branch holds: bring them into ${onto ?? 'a branch'} (git cherry-pick), or release it with --discard`;
+  return `commits at ${head.slice(0, 7)} that no branch holds: bring them into ${onto ?? 'a branch'} (git cherry-pick), or release it with --discard`;
 }
 
 /**
@@ -2429,6 +2432,15 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
   const pending = [];
   const letters = [];
   for (const branch of leftovers) {
+    // Time has passed since it was judged, and what goes here cannot be asked for again: git says it once more.
+    askAgain();
+    const tipNow = () => runGit(where.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true });
+    const judged = tipNow();
+    const since = () => (tipNow() === judged ? false : kept.push({ branch, reason: 'somebody committed to it while this ran: run this again' }));
+    if (!mergedInto(where, upstream, branch, effort)) {
+      kept.push({ branch, reason: 'it has commits the base does not carry' });
+      continue;
+    }
     // Judged merged by its spec stamp alone, a branch with commits made after
     // the squash would lose them to the delete.
     if (mergedHow(where, upstream, branch, effort) === 'squash' && !carriedBy(where, upstream, branch, effort)) {
@@ -2462,12 +2474,19 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
         letters.push(...builders.letters);
         kept.push(...builders.kept.map((item) => ({ branch, ...item })));
         if (builders.kept.some((item) => inside(item.surface, holder.path))) continue;
+        const late = fs.existsSync(holder.path) ? surfaceDirt(where, effort, holder.path) : [];
+        if (late.length) {
+          kept.push({ branch, surface: holder.path, reason: `uncommitted changes: ${late.join(', ')}` });
+          continue;
+        }
+        if (since()) continue;
         const result = retireTree(where, holder);
         letters.push(...result.letters);
         if (result.removed) removed.push(holder.path);
         else pending.push({ surface: holder.path, reason: unfinished(holder.path, result) });
       }
     }
+    if (since()) continue;
     if (git(where.repo, ['branch', '-D', branch], { allowFail: true }) === null) kept.push({ branch, reason: 'git refused to delete it' });
     else deleted.push(branch);
   }
@@ -2609,6 +2628,7 @@ function close(root, args, { keep = false } = {}) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
     prototypeHolds(where, effort, spec.fields, fs.readFileSync(spec.file, 'utf8'), git(surface, ['rev-parse', 'HEAD']), stackedOn(where, index, spec.fields) ?? knownBase(where));
+    longHolds(where, effort, index);
     // This commits the index below, so the gate judges it as it will be.
     const putBack = indexForGate(where, effort, surface);
     const gated = gateRun(where, { effort, surface, exact: true });
@@ -2617,12 +2637,6 @@ function close(root, args, { keep = false } = {}) {
       throw gateStop(effort, gated);
     }
     if (gated.state === 'passed') gatePassed = gated;
-    try {
-      longHolds(where, effort, index);
-    } catch (error) {
-      putBack();
-      throw error;
-    }
   }
 
   if (stopReason) appendToSection(spec.file, 'Needs you', `- stopped: ${stopReason}`);
@@ -2915,34 +2929,41 @@ function writeLong(file, record) {
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
-/** The run a record says is going on, or null: one whose process is gone was cut short. */
-function runningIn(record) {
+const beatOf = (file) => file.replace(/\.json$/, '.beat');
+/** A run that has its tests not started yet, a build of the worktree at most, is known by its process for this long. */
+const LONG_START_MS = 30 * 60000;
+
+/**
+ * The run `file` records as going on, or null. The tests outlive the command
+ * that started them where a runtime stops it, and a process number is given
+ * out again, so what counts is that the run still writes its beat.
+ */
+function runningIn(file, record = readLong(file)) {
   const { running } = record;
-  return running && Number.isInteger(running.pid) && Date.now() - Date.parse(running.at) < LONG_LIMIT * 1000 + 600000 && alive(running.pid) ? running : null;
+  if (!running) return null;
+  if (beating(beatOf(file))) return running;
+  return Number.isInteger(running.pid) && Date.now() - Date.parse(running.at) < LONG_START_MS && !fs.existsSync(beatOf(file)) && alive(running.pid) ? running : null;
 }
 
 /**
- * What the long tests would judge of an effort: a hash of its own change, apart
- * from its records. The base moving on leaves it as it is, so a pass of hours
- * is not lost to somebody else's merge; an edit, or a conflict settled in its
- * files, makes it new. Null where it changes nothing they could read.
+ * What the long tests would judge of an effort: every file it changes, apart
+ * from its records, as it is on its branch. The base moving on in other files
+ * leaves it as it is, so a pass of hours is not lost to somebody else's merge;
+ * an edit, or a merge that changes one of its files too, makes it new. Null
+ * where it changes nothing they could read.
  */
 function longKey(where, effort, command, index) {
   const branch = branchFrom(index, effort);
   const { fields } = specAt(where, effort, branch);
   const into = stackedOn(where, index, fields) ?? knownBase(where);
   const records = [`${where.aepRel}/efforts`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`];
-  const diff = into && git(where.repo, ['diff', '--no-color', '--no-ext-diff', '--no-renames', '--full-index', `${into}...${branch}`, '--', '.', ...records.map((rel) => `:(exclude)${rel}`)], { allowFail: true });
-  if (diff === '') return null;
-  // Too large to hold: the whole tree answers, and a moved base asks again.
-  if (diff === null) return treeKey(where.repo, command, { ref: branch, except: records });
+  const files = into && git(where.repo, ['diff', '--raw', '--no-abbrev', '--no-renames', `${into}...${branch}`, '--', '.', ...records.map((rel) => `:(exclude)${rel}`)], { allowFail: true });
+  if (files === '') return null;
+  // No base to compare with: the whole tree answers.
+  if (files === null) return treeKey(where.repo, command, { ref: branch, except: records });
   const hash = crypto.createHash('sha256').update(command).update('\0');
-  let blobs = '';
-  for (const line of diff.split('\n')) {
-    // Line numbers move with the base. A binary file says only that it differs, so its two hashes speak for it.
-    if (line.startsWith('index ')) blobs = line;
-    else if (!line.startsWith('@@ ')) hash.update(line.startsWith('Binary files ') ? `${line} ${blobs}\n` : `${line}\n`);
-  }
+  // ":<mode before> <mode> <blob before> <blob> <status>\t<path>": what is there now is what gets tested.
+  for (const line of files.split(/\r?\n/)) hash.update(`${line.replace(/^:\S+ (\S+) \S+ /, '$1 ')}\n`);
   return hash.digest('hex');
 }
 
@@ -2955,7 +2976,7 @@ function longStanding(where, effort, index = effortIndex(where)) {
   const record = readLong(longRecord(where, effort));
   const about = { command, key, seconds: record.seconds ?? null };
   if (record.key === key && ['passed', 'spared', 'failed'].includes(record.state)) return { ...about, state: record.state, at: record.at, log: record.log ?? null };
-  return { ...about, state: runningIn(record) ? 'running' : 'missing' };
+  return { ...about, state: runningIn(longRecord(where, effort), record) ? 'running' : 'missing' };
 }
 
 /** Refuses a close or a landing the long tests have not answered for. */
@@ -2991,7 +3012,7 @@ function long(root, args) {
   const where = locate(root);
   if (args.flags.base || args.flags.end) {
     if (args.positional.length || args.flags.skip !== undefined) throw new Stop('--base is about what has landed: it takes no effort and no --skip');
-    return args.flags.end ? endLongTree(where) : longOnBase(where, readSettings(root), { again: Boolean(args.flags.again) });
+    return args.flags.end ? endLongTree(where) : longOnBase(where, readSettings(root), { again: Boolean(args.flags.again), clear: Boolean(args.flags.clear) });
   }
   const at = effortHere(where, args.positional[0], { usage: 'aep long <effort> [--skip "<why>"], or aep long --base' });
   const { effort, surface } = at;
@@ -3014,9 +3035,10 @@ function long(root, args) {
   const head = git(surface, ['rev-parse', 'HEAD']);
   let result = null;
   try {
-    result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log') });
+    result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log'), beat: beatOf(file) });
   } finally {
     if (!result) writeLong(file, known);
+    fs.rmSync(beatOf(file), { force: true });
   }
   askAgain();
   const wrote = dirtyPaths(surface).filter((rel) => !before.has(rel) && !rel.startsWith(`${where.aepRel}/efforts/${effort}/`));
@@ -3043,8 +3065,9 @@ function long(root, args) {
 function claimLong(where, file, about) {
   return withLock(where, () => {
     const record = readLong(file);
-    const going = runningIn(record);
+    const going = runningIn(file, record);
     if (going) return going;
+    fs.rmSync(beatOf(file), { force: true });
     writeLong(file, { ...record, running: { pid: process.pid, at: new Date().toISOString(), ...about } });
     return null;
   });
@@ -3052,6 +3075,9 @@ function claimLong(where, file, about) {
 
 /** Records that the long tests are not needed for this work, in its spec and for `close`; the same words twice are one record. */
 function spareLong(where, { effort, surface, file, key, command, why }) {
+  const record = readLong(file);
+  if (runningIn(file, record)) throw new Stop(`the long tests are running on ${effort} now: wait for what they say`);
+  if (record.key === key && record.state === 'failed') throw new Stop(`the long tests ran on this work and failed, so they can tell something of it: the output is in ${record.log}. Fix what they name, here or on the base, and run aep long ${effort} again`);
   if (!why) throw new Stop('--skip needs why this work cannot change what the long tests test: they read it in the spec');
   const rel = `${where.aepRel}/efforts/${effort}/spec.md`;
   const spec = path.join(aepIn(surface, where), 'efforts', effort, 'spec.md');
@@ -3069,6 +3095,7 @@ const LONG_TREE = 'long-tests';
 
 /** What keeps the long tests' worktree from being moved or removed, or null: anything in it that is not theirs. */
 function heldLongTree(where, tree) {
+  askAgain();
   const dirty = dirtyPaths(tree.path);
   if (dirty.length) return `it has changes nobody committed: ${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ''}`;
   if (tree.branch) return `somebody switched it to ${tree.branch}`;
@@ -3081,7 +3108,7 @@ const lostWith = (where, tree) => !git(where.repo, ['for-each-ref', '--count=1',
 const longTree = (where) => worktreeList(where.repo).find((tree) => same(tree.path, path.join(worktreesDir(where), LONG_TREE)) && !tree.prunable) ?? null;
 
 function endLongTree(where) {
-  const going = runningIn(readLong(longRecord(where)));
+  const going = runningIn(longRecord(where));
   if (going) throw new Stop(`the long tests are running there since ${clock(Date.parse(going.at))}: let them end first`);
   const tree = longTree(where);
   if (!tree) return { state: 'ended', removed: false, summary: 'the long tests have no worktree here' };
@@ -3111,8 +3138,9 @@ export function longDue(where, base = knownBase(where)) {
   const good = record.good?.command === command ? record.good : null;
   const last = record.last?.command === command ? record.last : null;
   const settled = good?.sha === tip || last?.sha === tip || Boolean(good && tip && !workMoved(where, good.sha, tip));
+  const running = runningIn(longRecord(where), record);
   const rested = !last || Date.now() - Date.parse(last.at) >= LONG_REST_MS;
-  return { command, when, good, last, running: runningIn(record), settled, due: when === 'nightly' && !settled && rested && !runningIn(record) };
+  return { command, when, good, last, running, settled, due: when === 'nightly' && !settled && rested && !running };
 }
 
 /**
@@ -3121,7 +3149,7 @@ export function longDue(where, base = knownBase(where)) {
  * is not run again unless `--again`: the failure names what landed since the
  * last good run, which is where to look.
  */
-function longOnBase(where, settings, { again }) {
+function longOnBase(where, settings, { again, clear }) {
   const base = fetchedBase(where);
   if (!base) throw new Stop('no default branch was found here, so there is nothing landed to test');
   const at = longDue(where, base);
@@ -3130,17 +3158,18 @@ function longOnBase(where, settings, { again }) {
   const file = longRecord(where);
   const tip = git(where.repo, ['rev-parse', `${base}^{commit}`]);
   if (at.running) return { state: 'running', command, since: at.running.at, summary: `the long tests are running already on ${base}, since ${clock(Date.parse(at.running.at))}` };
-  if (!again) {
+  const cut = readLong(file).running;
+  if (!again && !cut?.ready) {
     if (at.last?.sha === tip && !at.last.ok) {
       return { state: 'failed', remembered: true, command, sha: tip, log: at.last.log, since_good: landedSince(where, at.good?.sha, tip), summary: `nothing landed since the long tests failed on ${tip.slice(0, 7)}, ${clock(Date.parse(at.last.at))}: fix that first, or run them again with --again` };
     }
     if (at.settled) return { state: 'nothing', command, sha: tip, good: at.good, summary: `no work landed since the long tests passed, ${clock(Date.parse(at.good.at))}, so nothing ran` };
   }
   // A run cut short leaves its files behind; whose they are is looked at, never guessed.
-  const cut = readLong(file).running;
-  if (cut?.ready && again) {
+  let cleared = [];
+  if (cut?.ready && clear) {
     const tree = longTree(where);
-    if (tree && !tree.branch && git(tree.path, ['rev-parse', 'HEAD']) === cut.sha) clearedAfter(tree.path, cut.sha);
+    if (tree && !tree.branch && git(tree.path, ['rev-parse', 'HEAD']) === cut.sha) cleared = clearedAfter(tree.path, cut.sha);
   }
   const claimed = claimLong(where, file, { sha: tip });
   if (claimed) return { state: 'running', command, since: claimed.at, summary: `the long tests are running already on ${base}` };
@@ -3157,26 +3186,28 @@ function longOnBase(where, settings, { again }) {
     try {
       surface = longTreeAt(where, settings, tip);
     } catch (error) {
-      if (cut?.ready && error instanceof Stop) error.message += `. A run from ${clock(Date.parse(cut.at))} was cut short there: where these are only what it wrote, --again clears them and runs`;
+      if (cut?.ready && error instanceof Stop) error.message += `. A run from ${clock(Date.parse(cut.at))} was cut short there: where these are only what it wrote, --clear removes them and runs`;
       throw error;
     }
     // From here on, what git sees there is the run's own.
     mine = { pid: process.pid, at: new Date().toISOString(), sha: tip, ready: true };
     done({ running: mine });
-    result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log') });
+    result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log'), beat: beatOf(file) });
     askAgain();
     last = { sha: tip, at: new Date().toISOString(), ok: result.ok, seconds: result.seconds, log: result.log, command };
     left = clearedAfter(surface, tip);
   } finally {
     done(last ? { last, ...(last.ok ? { good: { sha: tip, at: last.at, command } } : {}) } : mine ? { running: { ...mine, pid: null } } : {});
+    fs.rmSync(beatOf(file), { force: true });
   }
-  const about = { command, base, sha: tip, seconds: result.seconds, log: result.log, surface, ...(left.length ? { left } : {}) };
-  if (result.ok) return { ...about, state: 'passed', summary: `the long tests passed on ${base} at ${tip.slice(0, 7)} in ${tookSaid(result.seconds)}` };
+  const about = { command, base, sha: tip, seconds: result.seconds, log: result.log, surface, ...(left.length ? { left } : {}), ...(cleared.length ? { cleared } : {}) };
+  const went = `${left.length ? `; removed what git saw there after the run: ${some(left)}` : ''}${cleared.length ? `; removed first, from the run cut short: ${some(cleared)}` : ''}`;
+  if (result.ok) return { ...about, state: 'passed', summary: `the long tests passed on ${base} at ${tip.slice(0, 7)} in ${tookSaid(result.seconds)}${went}` };
   const since = landedSince(where, at.good?.sha, tip);
   const reason = `the long tests \`${command}\` ${result.timedOut ? `were stopped after ${tookSaid(LONG_LIMIT)}` : `failed (exit ${result.status}) after ${tookSaid(result.seconds)}`} on ${base} at ${tip.slice(0, 7)}`;
   return {
     ...about, state: 'failed', status: result.status, tail: result.tail, since_good: since, good: at.good, stop: reason,
-    summary: `stopped: ${reason}; ${at.good ? `${since.length} landed since they last passed` : 'they have not passed here before'}: ${since.slice(0, 5).join('; ')}`,
+    summary: `stopped: ${reason}; ${at.good ? `${since.length} landed since they last passed` : 'they have not passed here before'}: ${since.slice(0, 5).join('; ')}${went}`,
     next: 'read the log, find which of those commits did it, then open one issue with both, or an effort that fixes it; a failure already reported needs no second one',
   };
 }
@@ -3418,7 +3449,10 @@ function prototypeHolds(where, effort, fields, text, tip, base) {
 
 /** The commit that brought an effort onto the base, as `{ id, subject }`, or null. */
 function landingOf(where, effort, base) {
-  const said = git(where.repo, ['log', '-1', '--diff-filter=A', '--format=%h %s', base, '--', `${where.aepRel}/efforts/${effort}/spec.md`], { allowFail: true });
+  const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
+  const first = (...how) => git(where.repo, ['log', '-1', '--first-parent', '-m', '--format=%h %s', ...how, base, '--', spec], { allowFail: true, quiet: true });
+  // The stamp comes with the landing, however it was merged; the file alone may be from the branch's first commit.
+  const said = first('--diff-filter=AM', '-Sstatus: implemented') || first('--diff-filter=A');
   const [, id, subject] = /^(\S+) (.*)$/.exec(said ?? '') ?? [];
   return id ? { id, subject } : null;
 }
@@ -3517,14 +3551,14 @@ function wait(root, args) {
   const known = readWait(scratch, effort);
   const cameIn = (names) => names.map((name) => {
     const landing = landingOf(where, name, base);
-    const files = landing ? (git(where.repo, ['show', '--format=', '--name-only', landing.id], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean) : [];
+    const files = landing ? (git(where.repo, ['show', '--first-parent', '-m', '--format=', '--name-only', landing.id], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean) : [];
     const mine = new Set(changedBy(where, branchFrom(index, effort), base));
     return { effort: name, title: titleOf(name), commit: landing?.id ?? null, subject: landing?.subject ?? null, both_change: files.filter((file) => mine.has(file)) };
   });
   if (flags.done) {
     if (!known) return { effort, state: 'none', summary: `${effort} waits for nothing` };
     const merged = mergedEfforts(where, base);
-    const landed = cameIn(known.for.filter((name) => merged.includes(name) && !index.has(name)));
+    const landed = cameIn(known.for.filter((name) => merged.includes(name)));
     const left = known.for.filter((name) => !landed.some((item) => item.effort === name));
     endWait(scratch, effort);
     return {
@@ -3544,21 +3578,29 @@ function wait(root, args) {
     return found;
   }))];
   if (wantedFor.includes(effort)) throw new Stop(`${effort} cannot wait for itself`);
-  const left = wantedFor.filter((name) => index.has(name));
-  if (!left.length) {
+  const left = wantedFor.filter((name) => !merged.includes(name));
+  const came = () => {
     endWait(scratch, effort);
     const landed = cameIn(wantedFor);
     return { effort, state: 'landed', landed, summary: `nothing to wait for: ${landed.map((item) => `${item.title} landed as ${item.commit}`).join('; ')}`, next: `merge ${base} in, then: ${then}` };
-  }
-  const circle = circleIn(waitsIn(where, index, base), effort, left);
-  if (circle) {
-    throw new Stop(`${circle.join(' waits for ')}, so none of them would ever go on. Break it: copy the piece one needs into it now, cut that part loose into an effort of its own that lands first, or do it after both as a follow-up`, { circle });
-  }
-  const branch = branchFrom(index, effort);
-  const beside = left.map((name) => ({ effort: name, ...overlapOf(where, branch, branchFrom(index, name), base) })).filter((item) => item.shared.length);
+  };
+  if (!left.length) return came();
   // The same wait asked for again keeps its start, so how long it has lasted stays true.
   const again = known && known.needs === needs && known.then === then && known.for.join() === wantedFor.join();
-  if (!again) writeWait(scratch, effort, { for: wantedFor, needs, then, at: new Date().toISOString() });
+  // Two asked for at once must see each other, or both would wait for ever.
+  withLock(where, () => {
+    const circle = circleIn(waitsIn(where, index, base), effort, left);
+    if (circle) {
+      throw new Stop(`${circle.join(' waits for ')}, so none of them would ever go on. Break it: copy the piece one needs into it now, cut that part loose into an effort of its own that lands first, or do it after both as a follow-up`, { circle });
+    }
+    if (!again) writeWait(scratch, effort, { for: wantedFor, needs, then, at: new Date().toISOString() });
+  });
+  // One that landed meanwhile read the waits before this one was there, so nobody would wake it.
+  askAgain();
+  const since = mergedEfforts(where, base);
+  if (left.every((name) => since.includes(name))) return came();
+  const branch = branchFrom(index, effort);
+  const beside = left.map((name) => ({ effort: name, ...overlapOf(where, branch, branchFrom(index, name), base) })).filter((item) => item.shared.length);
   const overlaps = beside.map((item) => `${effort} and ${item.effort} both change ${some(item.shared)}; ${item.conflicts === null ? 'this git cannot say whether they conflict' : item.conflicts.length ? `as they are now they conflict in ${some(item.conflicts)}` : 'as they are now they merge cleanly'}`);
   return {
     effort, state: 'waiting', for: wantedFor, left, needs, then, already: Boolean(again), beside,
@@ -3815,9 +3857,14 @@ function bringUpToDate(where, index, effort, branch, fields, surfaceOf) {
     const conflicts = all.filter((file) => file !== indexed);
     // The index is written from the files, so where it alone conflicts it is written again, and nobody settles it by hand.
     if (all.length && !conflicts.length) {
-      writeIndex(aepIn(surface, where));
-      git(surface, ['add', '--', indexed]);
-      git(surface, ['commit', '--quiet', '--no-edit']);
+      try {
+        writeIndex(aepIn(surface, where));
+        git(surface, ['add', '--', indexed]);
+        git(surface, ['commit', '--quiet', '--no-edit', '--cleanup=strip']);
+      } catch (failed) {
+        git(surface, ['merge', '--abort'], { allowFail: true });
+        throw new Stop(`merging ${behind} into ${branch} conflicted in ${indexed} alone, and committing it written again failed: ${failed.message}. The merge was undone: clear what git names, then land again`, { behind });
+      }
       return updatedBy(where, { effort, branch, behind, surface });
     }
     git(surface, ['merge', '--abort'], { allowFail: true });
@@ -6079,8 +6126,10 @@ const USAGE = [
   '                                                        run in the background; where long-when is landing,',
   '                                                        close and land ask for the pass. --skip: why this',
   '                                                        work cannot change what they test',
-  '       --base [--again] | --end                         on what has landed, where anything landed since',
-  '                                                        they passed; --end removes the worktree they use',
+  '       --base [--again] [--clear] | --end               on what has landed, where anything landed since',
+  '                                                        they passed; --again: also a commit that failed;',
+  '                                                        --clear: what a run cut short left there goes;',
+  '                                                        --end removes the worktree they use',
   '  wait <effort> --for <effort>,... --needs <what>       this effort sleeps until those land: what they give',
   '       --then <what it does next> | --done              it, and what it does then. Landing them prints whom',
   '                                                        to wake; --done ends it; alone: every wait here',

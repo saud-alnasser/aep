@@ -65,7 +65,7 @@ right yourself.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
 unless the human's own settings say otherwise; a project or a vision may only
-lower it. Work that needs more asks to raise it, and
+lower it. Work that needs more runs at the cap, asks to raise it, and
 never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ## The loop
@@ -108,7 +108,7 @@ moment they apply.
 Load by applicability, never by existence. Read `index.md`, then the rules,
 contexts and references whose `use-when` matches the work, then the source.
 A link that does not resolve is
-repaired or reported, never invented.
+repaired or reported.
 
 ## The command line
 
@@ -127,7 +127,7 @@ AEP may be named.
 
 ## Ownership
 
-AEP's files, the tree's first line, are installed verbatim and replaced by
+AEP's files, the tree's first line, are replaced by
 upgrades, which touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
 an edit to them.
 

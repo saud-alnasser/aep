@@ -45,16 +45,16 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 - A check that ran and failed is never passed over.
 
 # Checks
-- [x] `aep may`, `aep route` and `aep status` answer in about 2 s in the measured project, before and after given; a commit or a fetch is seen at once. Measured there: `may` 28.2 s and 207 git starts before, 0.5 s after; `route` 26.1 s before, 0.5 s after; the first run after something moved 4.5 s; the board `status` prints, 1.9 s. `verify.mjs` section speed 14/14.
+- [x] `aep may`, `aep route` and `aep status` answer in about 2 s in the measured project, before and after given; a commit or a fetch is seen at once. Measured there: `may` 28.2 s and 207 git starts before, 0.5 s after; `route` 26.1 s before, 0.5 s after; the first run after something moved 4.5 s; the board `status` prints, 1.9 s. `verify.mjs` section speed 16/16.
 - [x] Whatever deletes a branch or a worktree still reads git itself for that one. `effortIndex(where, { fresh: true })` in the sweep; section speed, a branch that went on after its merge stays.
 - [ ] This repository's suite takes about half its process time, before and after given, with no assertion lost.
-- [x] `quick:`, `gate:` and `long:` are settings; the pages say when each runs, and the agent may run one earlier. `skills/effort/tests.md`, `src/seed/settings.md`; section long 44/44.
+- [x] `quick:`, `gate:` and `long:` are settings; the pages say when each runs, and the agent may run one earlier. `skills/effort/tests.md`, `src/seed/settings.md`; section long 50/50.
 - [x] `long-when:` is the project's: `landing` (also when unset) holds the close until the long tests passed on that work or the agent wrote why they cannot be affected; `nightly` holds nothing. section long.
 - [x] `aep long --base` runs them on the base only when it moved since the last good run, and a failure names the commits since then. section long.
 - [x] Install and upgrade have the agent find out what a merge does in the project and ask one question with a recommendation. `aep settings --tests`, `skills/install.md`, `skills/manage/upgrade.md`; section long, and read-only on four real projects.
-- [x] `aep wait` records what an effort waits for and what it will do then; a landing, and each beat, name who to wake and what landed; a circle of waits, or a wait for stopped work, is named. section waits 33/33.
+- [x] `aep wait` records what an effort waits for and what it will do then; a landing, and each beat, name who to wake and what landed; a circle of waits, or a wait for stopped work, is named. section waits 46/46.
 - [x] A waiting effort holds no thread's place, and a loop that polls for a landing is told of `aep wait` once, never stopped. section waits.
-- [x] A report splits a project's or an effort's hours into the model, tests and builds, waiting, AEP and the rest, names the biggest, and says how it was counted. section hours 7/7, and run on the measured project.
+- [x] A report splits a project's or an effort's hours into the model, tests and builds, waiting, AEP and the rest, names the biggest, and says how it was counted. section hours 8/8, and run on the measured project.
 - [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 28/28.
 - [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
 - [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
@@ -65,8 +65,8 @@ Evals of AEP's rules, which come after with this report. Changing any other proj
 
 # Decisions
 - **Overlap is no reason to wait; a need is.** Relayed from another project's coordinator as the human's words, and shown to them with the result before the merge: two efforts that share files run side by side, whoever lands second merges and writes how; only what cannot be finished without the other waits, and nearly the same work is named once.
-- **A long pass belongs to the change, not to the base under it.** Its key is the effort's own diff, so somebody else's merge does not cost another run. What two changes break together is caught by the gate, or by the nightly run on what landed.
-- **A base run cut short clears nothing by itself.** Its leftovers cannot be told from a person's, so `--again` is what says they may go.
+- **A long pass belongs to the change, not to the base under it.** Its key is the content of the files it changes, so somebody else's merge does not cost another run. What two changes break together is caught by the gate, or by the nightly run on what landed.
+- **A base run cut short clears nothing by itself.** Its leftovers cannot be told from a person's, so `--clear` is what says they may go.
 - **Unset `long-when` means before the landing**: in some projects a merge is production, and the careful answer costs time, never a broken release.
 - **No setting for alpha or production.** Review already follows what a mistake costs, and `long-when` what a merge does; prototypes and an early whole bring the speed.
 - **A prototype's record lives on its own branch only**, so its path in an effort's history is the proof that the prototype was merged, which `close` reads.

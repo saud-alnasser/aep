@@ -557,7 +557,7 @@ export function deleteFiles(items) {
 }
 
 /** AEP's own files on an effort, which mean nothing once it merged. By name: anything else there is somebody's. */
-const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'long.json', 'long.log', 'wait.json', 'stop.json', 'log.md'];
+const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'long.json', 'long.log', 'long.beat', 'wait.json', 'stop.json', 'log.md'];
 /** The logs of gates and long tests that failed, as `runGate` names them. */
 const FAILED_LOG = /^(?:gate|long)-failed-[\d-]+\.log$/;
 

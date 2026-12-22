@@ -147,11 +147,11 @@ export async function hoursIn(lines, { since = 0, own = [] } = {}) {
   return { parts, commands: [...commands.values()], apart, calls };
 }
 
-/** The test commands a project's settings name, which its own regular words would not show. */
+/** The test commands a project's settings name, up to a `<part>` to fill in, which its own regular words would not show. */
 function ownCommands(project) {
   try {
     const { fields } = committedSettings(readerOf(mainAep(path.join(project, '.aep'))));
-    return ['quick', 'gate', 'long'].map((key) => fields[key]).filter((said) => typeof said === 'string' && said.trim()).map((said) => said.trim());
+    return ['quick', 'gate', 'long'].map((key) => fields[key]).filter((said) => typeof said === 'string').map((said) => said.split(/<\w/)[0].trim()).filter((said) => /\s/.test(said));
   } catch {
     return [];
   }

@@ -48,8 +48,9 @@ export function waitsOn(scratch, { open, merged }) {
   for (const effort of open) {
     const wait = readWait(scratch, effort);
     if (!wait) continue;
-    const landed = wait.for.filter((name) => merged.has(name) && !open.has(name));
-    const left = wait.for.filter((name) => open.has(name));
+    // On the base is landed, also where its branch is still here or went on after it.
+    const landed = wait.for.filter((name) => merged.has(name));
+    const left = wait.for.filter((name) => open.has(name) && !merged.has(name));
     const gone = wait.for.filter((name) => !landed.includes(name) && !left.includes(name));
     out.push({ effort, ...wait, landed, left, gone, over: left.length === 0 && gone.length === 0 });
   }

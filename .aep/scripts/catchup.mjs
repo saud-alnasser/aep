@@ -37,6 +37,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boardFor, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
+import { circleIn } from './waits.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
@@ -218,7 +219,7 @@ function changesOf(before, after, sizes = {}) {
 
 /**
  * The efforts asleep until others land: `due` may go on, `stuck` waits for
- * what will never land or for a thread that is down, and `hub` is the one
+ * what will never land, in a circle, or for a thread that is down, and `hub` is the one
  * effort every other open one waits for, which is where a large wait shows.
  */
 function sleepersOf(efforts, views) {
@@ -228,7 +229,10 @@ function sleepersOf(efforts, views) {
   const asleep = waits.filter((effort) => view(effort.effort)?.asleep);
   const open = views.filter((item) => item.state !== 'done');
   const hub = open.find((item) => asleep.length > 1 && asleep.length === open.length - 1 && asleep.every((effort) => effort.wait.left.includes(item.name)));
+  const list = waits.map((effort) => ({ effort: effort.effort, left: effort.wait.left }));
+  const circle = list.map((item) => circleIn(list, item.effort, item.left)).find(Boolean) ?? null;
   return {
+    circle,
     due: waits.filter((effort) => view(effort.effort)?.due).map((effort) => ({ name: effort.effort, message: effort.wait.message })),
     stuck: waits.map((effort) => ({ name: effort.effort, gone: effort.wait.gone, down: effort.wait.left.filter(down) })).filter((item) => item.gone.length || item.down.length),
     hub: hub ? { name: hub.name, title: hub.title, waits: asleep.map((effort) => ({ name: effort.effort, needs: effort.wait.needs })) } : null,
@@ -236,7 +240,7 @@ function sleepersOf(efforts, views) {
 }
 
 /** What becomes of the timer after this beat. */
-function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
+function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) {
   const open = views.filter((view) => view.state !== 'done');
   if (!heartbeat.minutes) return { act: 'remove', why: 'it is off here' };
   if (!open.length) {
@@ -245,6 +249,10 @@ function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
     return ready.length ? { act: 'keep' } : { act: 'pause', why: 'nothing runs' };
   }
   if (ready.length || open.some((view) => view.state === 'running' || view.unknown || view.due || (view.waits === 'other' && !view.until && !view.asleep)) || resume.some((item) => ['wake', 'self'].includes(item.act))) return { act: 'keep' };
+  // A person may merge it anywhere, and then only a beat finds that the sleeper may go on.
+  const merges = open.filter((view) => view.word === READY).map((view) => view.name);
+  const sleeper = efforts.find((effort) => effort.wait?.left.some((name) => merges.includes(name)));
+  if (sleeper) return { act: 'keep', why: `${sleeper.effort} sleeps until ${sleeper.wait.left.find((name) => merges.includes(name))} is merged` };
   const later = [...resume.filter((item) => item.act === 'later').map((item) => item.at), ...open.filter((view) => view.until).map((view) => view.until)];
   if (later.length) {
     const at = Math.min(...later);
@@ -299,7 +307,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   const room = threads === null ? ready.length : Math.max(0, threads - busy);
   const sleep = sleepersOf(efforts, views);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
-  let timer = beat ? timerFor({ views, scope, visions, heartbeat, resume, ready, now }) : null;
+  let timer = beat ? timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) : null;
   // A timer that was paused, or held one wake-up, has no interval to keep.
   const was = !last ? null : now - last.at < SAME_MS && !['pause', 'once'].includes(last.timer) ? last.was ?? null : last.timer ?? null;
   if (timer?.act === 'keep' && ['pause', 'once'].includes(was)) timer = { act: 'set', why: was === 'once' ? 'it held one wake-up' : 'it was paused' };
@@ -538,9 +546,10 @@ function stepsOf(report, page, added = [], written = false) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
   const lines = [`${page ? howToShow(page, { written }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
-  const { due, stuck, hub } = report.sleep;
+  const { due, stuck, hub, circle } = report.sleep;
   if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].message}`);
   else for (const item of due) lines.push(report.kind === 'heartbeat' && report.wake !== 'off' ? `wake: ${item.name}, whose wait is over, unless it runs already; send it, word for word: ${item.message}` : `its wait is over: ${item.name}; on the human's word, send it: ${item.message}`);
+  if (circle) lines.push(`a circle: ${circle.join(' waits for ')}, so none goes on. Have one copy in what it needs, cut that loose to land first, or do it after, then aep wait ${circle[0]} --done`);
   for (const item of stuck) lines.push(`stuck: ${item.name} waits for ${[...item.gone.map((name) => `${name}, which is neither open nor landed`), ...item.down.map((name) => `${name}, whose thread is down`)].join(' and ')}: see to that one first, or have it wait no longer (aep wait ${item.name} --done)`);
   if (hub) lines.push(`one holds all: every other open effort waits for ${hub.name}. Ask of each whether what it needs can be copied in, cut loose and landed first, or done after as a follow-up: ${hub.waits.map((item) => `${item.name} (${item.needs})`).join('; ')}`);
   for (const pair of report.near) lines.push(`nearly the same work: ${pair.efforts.join(' and ')} both change ${pair.shared.length} of the smaller one's ${pair.of} files (${pair.shared.slice(0, 5).join(', ')}${pair.shared.length > 5 ? ', \u2026' : ''}). Read both specs, then decide: one takes it, or one waits for the other. Efforts that share a few files need nothing: whoever lands second merges`);

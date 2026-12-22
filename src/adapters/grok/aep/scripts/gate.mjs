@@ -59,14 +59,14 @@ function endOf(log) {
 }
 
 /** Runs the command through the shell in `cwd`, for at most `limit` seconds. */
-export function runGate(command, cwd, { limit, log }) {
+export function runGate(command, cwd, { limit, log, beat = null }) {
   fs.mkdirSync(path.dirname(log), { recursive: true });
   const out = fs.openSync(log, 'w');
   const started = Date.now();
   let result;
   try {
     result = spawnSync(process.execPath, [SELF, String(limit)], {
-      cwd, stdio: ['ignore', out, out], windowsHide: true, env: { ...process.env, AEP_GATE_COMMAND: command },
+      cwd, stdio: ['ignore', out, out], windowsHide: true, env: { ...process.env, AEP_GATE_COMMAND: command, ...(beat ? { AEP_GATE_BEAT: beat } : {}) },
     });
   } finally {
     fs.closeSync(out);
@@ -132,9 +132,32 @@ export function writePass(file, pass) {
   fs.writeFileSync(file, `${JSON.stringify(pass)}\n`, 'utf8');
 }
 
+const BEAT_MS = 15000;
+
+/** The process whose run keeps `beat` fresh, or null: a number alone may be another program's by now. */
+export function beating(beat) {
+  try {
+    return Date.now() - fs.statSync(beat).mtimeMs < 8 * BEAT_MS ? Number(fs.readFileSync(beat, 'utf8')) || null : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The child: runs the command, and stops all it started at the limit. */
 function supervise(limit) {
-  const { AEP_GATE_COMMAND: command, ...env } = process.env;
+  const { AEP_GATE_COMMAND: command, AEP_GATE_BEAT: beat, ...env } = process.env;
+  if (beat) {
+    // The one that asked may be stopped while this goes on: the file says that it does.
+    const say = () => {
+      try {
+        fs.writeFileSync(beat, String(process.pid), 'utf8');
+      } catch {
+        // Its folder is gone; the tests go on.
+      }
+    };
+    say();
+    setInterval(say, BEAT_MS).unref();
+  }
   const windows = process.platform === 'win32';
   const child = spawn(command, { shell: true, stdio: 'inherit', windowsHide: true, detached: !windows, env });
   let stopped = false;

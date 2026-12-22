@@ -881,7 +881,7 @@ The human's `.aep/settings.local.md` wins, then the vision file or the spec, the
 only where its spec says so. A beat's last lines name what to launch up to
 `vision-threads`, and what to hold; an effort that waits for the human, or sleeps until
 another lands (13, wait), holds no place. They also name a wait that is over with the message
-to send, one for work that is gone or whose thread is down, the one effort every other open one
+to send, a circle of waits, one for work that is gone or whose thread is down, the one effort every other open one
 waits for, and long tests that are due. Arming it changes
 the thread's timer where one stands, never adds a second, and runs the first
 beat at once. "Nothing changed" compares facts (stages, checks, measures, states,
@@ -890,7 +890,7 @@ and the last beat is kept apart, in the main checkout's `.aep/scratch/catchup/`,
 so `aep status` and the session hook can say a beat is overdue, and a run
 within five minutes of another gives the same report. A beat ends with what its
 thread does next: whom to wake, what to launch, and whether the timer stays,
-pauses (nothing runs, or all waits on the human), waits once for a reset, is
+pauses (nothing runs, or all waits on the human and nobody sleeps for what the human merges), waits once for a reset, is
 set again after either, or ends (all has landed).
 
 **The timer's message** is general and comes from `heartbeat.template`:
@@ -1072,7 +1072,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `gate [<effort>] [--when-ticked] [--limit <seconds>]` | runs the repository's `gate:` on the effort's files, or says they already passed |
-| `long [<effort>] [--skip <why>]`, `long --base [--again]`, `long --end` | runs the project's long tests on what an effort changes, or on what landed |
+| `long [<effort>] [--skip <why>]`, `long --base [--again] [--clear]`, `long --end` | runs the project's long tests on what an effort changes, or on what landed |
 | `wait <effort> --for <effort>,… --needs <what> --then <what>`, `wait <effort> --done`, `wait` | has an effort sleep until others land, ends that, or lists every wait |
 | `prototype [<slug>]`, `prototype <slug> --ready <how to try it>`, `prototype <slug> --drop <what it taught>` | opens, hands over or ends a rough version the human tries (11.16), or lists them |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
@@ -1286,13 +1286,15 @@ every check is ticked.
 **long.** `long:` names what takes longer than a gate may, run for a day at most in the same
 way, its output in the main checkout's `.aep/scratch/<effort>/long.log`. For an effort it runs
 in the surface, with nothing uncommitted, and the pass is kept under a key made from the
-command and the effort's own change against what it merges into, apart from its records and
-from line numbers. So a base that moves on keeps the pass, and an edit, the same line in
-another place, or a conflict settled in its files asks again. A run during which the branch
+command and, for each file the effort changes against what it merges into, its path, mode and
+whole content, its records apart. So a base that moves on in other files keeps the pass, and
+an edit anywhere, or a merge that changes one of its files, asks again. A run during which the branch
 moved, or that left files git sees, did not judge what is there. Where `long-when` is
 `landing`, `close` and `land` refuse until that key passed, except on a `--stop` and for an
 effort that changes nothing but its records. `--skip <why>` lets it through with the reason
-under `# Decisions`, for the reviewer and the human to weigh.
+under `# Decisions`, for the reviewer and the human to weigh; it is refused once they failed on
+that same work, and while they run. A run says it is alive by a file it writes every 15
+seconds, since a process number can pass to another program: silent, it is over.
 
 `long --base` runs them on the default branch's remote copy, fetched first, in a worktree of
 its own, `.aep/worktrees/long-tests`, kept so that a run builds only what changed. It does
@@ -1300,7 +1302,7 @@ nothing where no work outside `.aep/` landed since they last passed, and does no
 commit that failed without `--again`. A failure lists what landed since the last pass. What
 the run leaves is named and cleared, since the worktree was clean at that commit; anything
 else there, a change, a branch, a commit no branch has, stops it and stays, and after a run
-cut short only `--again` clears what is there. `--end` removes the worktree under the same
+cut short it is named, and only `--clear` removes it, since it cannot be told from a person's. `--end` removes the worktree under the same
 rule. Under `nightly`, `status` and the heartbeat say they are due once work landed and the
 last run is twenty hours old. Two runs of one never go at once.
 
@@ -1309,7 +1311,8 @@ last run is twenty hours old. Two runs of one never go at once.
 ends its turn and starts no timer. The answer says which files both change and where git would
 have them conflict now (`merge-tree`), and that this alone is no reason to wait. A wait for
 what landed is not recorded; one for itself, for no effort here, or that closes a circle is
-refused, the circle named. `land`, and the tidy after a merge, print `wakes`: each thread that
+refused, the circle named, and two asked at once are judged one after the other. Landed is what
+the base says: its spec there reads `implemented`, whatever its branch did since. `land`, and the tidy after a merge, print `wakes`: each thread that
 waited, with the message that wakes it once all it waited for landed, until that effort says
 `--done` or its branch carries the landings. `--done` says what landed, as which commit, and
 which files both change.
