@@ -82,15 +82,14 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Contexts
 
+- [[contexts/decisions]]: changing the guard, landing, routing, reviews or cleanup, or asking why one of them does not take the simpler way
 - [[contexts/repository]]: orienting in this repository for the first time in a session, or deciding whether a change belongs in src/ or .aep/
 
 ## References
 
-- [[references/build]] (5.1.0): checking, regenerating, releasing, or installing this repository's own output
-- [[references/git]] (2.55.0): running any git operation here — reading state, branching, staging, committing, or working with worktrees
-- [[references/github]] (2.96.0): reading or writing GitHub issues, pull requests, or checks for this repository
+- [[references/build]] (5.8.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
 - [[efforts/89-opus-5-6-and-reports/spec]] (accepted)
-- 13 implemented, under efforts/

@@ -1,0 +1,54 @@
+---
+paths:
+  - src/hooks/**
+  - src/scripts/**
+use-when: "changing the guard, landing, routing, reviews or cleanup, or asking why one of them does not take the simpler way"
+---
+
+# Why it is not simpler
+
+Each of these was tried the simpler way, or attacked in review. `specs.md` says what
+AEP does; this says why the obvious other choice was turned down.
+
+## The guard and merging
+
+- **It allows a verified merge, rather than staying silent.** In auto mode a silent
+  guard leaves the call to the runtime's own classifier, which never sees the grant.
+- **In a vision's effort it refuses where it would ask.** Nobody watches that thread,
+  so a question there is a stall.
+- **The grant is read at the forge's head and base commits, never by branch name.**
+  By name it could be passed six ways: a fork, a local commit, an old base.
+- **A pull request that changes another effort's spec carries no grant**, and stamping
+  another spec at `aep open` was removed for that. A squash merge before the close
+  therefore leaves `status: accepted` (#78).
+- **`aep land` never uses `--auto` or `--delete-branch`.** The first merges a head
+  nobody checked, the second switches branches and fails in a worktree.
+- **`gate:` is read from the base branch**, so a change cannot pick its own judge.
+- **`gh pr merge` is not in the deny rules**: a deny rule cannot see a grant.
+
+## Reviews
+
+- **Two rounds a build, counted when a round starts.** Without a limit, reviews and
+  fixes fed each other. A tick or its evidence never buys a round.
+
+## Models
+
+- **The repository names roles, tiers and levels, never a model.** Each person's roster
+  maps them, so a new model changes one private file.
+- **`aep status` never probes a model**: a probe starts one, and costs usage.
+
+## Deleting and ending
+
+- **Only build output shown to be the worktree's goes.** A review's test
+  lost a `2024-taxes` folder that only stood beside one.
+- **Cargo libraries are never trimmed**: two current versions of one crate share a name.
+- **A program is known by its number and its start time.** Windows gives an ended
+  program's number to another, and a reviewer once closed the human's browser by it.
+- **A removal is recorded before it starts**, so one killed midway is finished later.
+
+## Runtimes
+
+- **One whole plugin each.** Two runtimes claim the same `hooks.json` in different forms,
+  and each caches only the plugin's own folder.
+- **A timer's message comes from a template**, and what is special to a project stands in
+  a file the beat reads, so a change there needs no new timer.

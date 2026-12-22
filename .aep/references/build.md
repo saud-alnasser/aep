@@ -1,5 +1,5 @@
 ---
-version: 5.1.0
+version: 5.8.0
 tool: aep
 source: src/scripts/, this repository
 use-when: "checking, regenerating, releasing, or installing this repository's own output"
@@ -75,8 +75,3 @@ protocol-owned ones are replaced.
 - A `budgets` failure names the file and its word count against the limit.
 - An `install` failure quotes the fixture's own check output, which is where the
   real diagnosis is.
-
-## Never run
-
-Nothing here publishes. `[[rules/version-control]]` governs what is never run
-against the remote.

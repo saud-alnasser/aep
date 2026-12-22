@@ -48,3 +48,4 @@ survive an upgrade like anyone else's.
 
 `[[rules/authoring]]`: what this repository requires of a change to `src/`.
 `[[references/build]]`: the commands that check it.
+`[[contexts/decisions]]`: why the guard, reviews and cleanup are not simpler.
