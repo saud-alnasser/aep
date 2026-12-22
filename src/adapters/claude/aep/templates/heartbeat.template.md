@@ -15,9 +15,9 @@ effort but never what it is busy with, so one timer serves to the end.
 
 A timer sent this, not the human. One beat of the heartbeat of {{title}}: say what changed, keep the work moving, and spend as little as that takes.
 
-1. List the threads once. Read the last message only of a thread that moved since the last beat; of the others, their state is enough.
-2. Pass what you know, as JSON on stdin, to `node .aep/scripts/aep.mjs catchup {{name}} --beat --input -`, and leave out the rest:
-   {"efforts":{"<effort>":{"thread":"running|waiting|ended|stopped|failed","by":"limit|human|error","resets":"<ISO time>","why":"","done":"","now":"","next":""}},"decisions":[{"effort":"<effort>","question":"","options":[],"recommend":""}]}
+1. List the threads once, for their states. Read the last message only of one that stopped, failed, ended or asks something since the last beat.
+2. Pass those states, as JSON on stdin, to `node .aep/scripts/aep.mjs catchup {{name}} --beat --input -`. It reads what is done, under way and next from the files itself:
+   {"efforts":{"<effort>":{"thread":"running|waiting|ended|stopped|failed","by":"limit|human|error","resets":"<ISO time>","why":""}},"decisions":[{"effort":"<effort>","question":"","options":[],"recommend":""}]}
 3. Show the report as printed. One line means nothing changed: show that line alone.
 4. Do what the lines after `--- for you` say, and nothing more.
 5. Go back to your own unfinished work. With none, end the turn.

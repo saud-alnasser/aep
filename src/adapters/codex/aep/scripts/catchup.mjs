@@ -33,8 +33,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase } from './aep.mjs';
-import { mapOf } from './board.mjs';
+import { boardFor, knownBase, tendOutput } from './aep.mjs';
+import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { PARTS, TOKENS, badge, cells, track } from './glass.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
@@ -147,13 +147,33 @@ function factsOf(views, merged, decisions) {
     efforts: Object.fromEntries(views.filter((view) => view.state !== 'done').map((view) => [view.name, {
       stage: view.label, ticked: view.checks.ticked, total: view.checks.total,
       measures: Object.fromEntries(view.measures.map((item) => [item.name, item.value])),
-      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks,
+      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.output?.over ? { over: true } : {}),
     }])),
   };
 }
 
+/** The report this one is compared with. A run right after another is the same report again, so it looks at the one before that. */
+const beforeOf = (last, now) => (!last ? null : now - last.at < SAME_MS ? last.before ?? null : { at: last.at, facts: last.facts });
+
+const short = (text) => (text.length > 110 ? `${text.slice(0, 109).trimEnd()}\u2026` : text);
+
+/**
+ * What files say of an open effort, so no thread is read for it: `done` from
+ * its commits since the last report, `now` from its agent's `aep note`, `next`
+ * from the first check not ticked. What the agent gives stands before each.
+ */
+function toldOf(effort, { repo, base, note, since, now }) {
+  const landing = effort.status === 'implemented';
+  const commits = since && base && effort.branch ? git(repo, ['log', '--format=%s', `--since=${Math.floor(since / 1000)}`, `${base}..${effort.branch}`]).split(/\r?\n/).filter(Boolean) : [];
+  return {
+    done: commits.length ? short(`${plural(commits.length, 'commit')}, the last: ${commits[0].replace(/^\w+(?:\([^)]*\))?!?: /, '')}`) : null,
+    now: note && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
+    next: effort.next_check && !landing ? short(effort.next_check) : null,
+  };
+}
+
 /** What differs between two reports' facts, a line an effort; a thread whose state is unknown says nothing either way. */
-function changesOf(before, after) {
+function changesOf(before, after, sizes = {}) {
   const lines = after.merged.filter((name) => !before.merged.includes(name)).map((name) => ({ state: 'done', name, text: 'landed' }));
   for (const [name, now] of Object.entries(after.efforts)) {
     const was = before.efforts[name];
@@ -169,6 +189,7 @@ function changesOf(before, after) {
       if (was.measures[key] !== value) parts.push(was.measures[key] === undefined ? `${key} ${value}` : `${key} ${was.measures[key]} \u2192 ${value}`);
     }
     if (was.measure !== now.measure && now.measure) parts.push(now.measure);
+    if (now.over && !was.over) parts.push(`takes ${sizes[name]}`);
     const asked = now.asks.filter((item) => !was.asks.includes(item)).length;
     if (asked) parts.push(`asks ${plural(asked, 'new thing')} of you`);
     else if (was.asks.length > now.asks.length) parts.push('got an answer it waited for');
@@ -203,13 +224,13 @@ function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
 /**
  * One report as data, both forms drawn from it. `efforts` are the board's;
  * `merged` is every effort in scope on the base; `visions` are `{ slug, title,
- * merged, total, ready, later }`; `record` is what the last reports left.
+ * merged, total, ready, later }`; `output` is what `tendOutput` measured;
+ * `record` is what the last reports left.
  */
-export function reportOf({ scope, efforts, merged = [], visions = [], free = null, input = {}, beat = false, heartbeat, record = null, now = Date.now() }) {
+export function reportOf({ scope, efforts, merged = [], visions = [], free = null, output = null, input = {}, beat = false, heartbeat, record = null, now = Date.now() }) {
   const kind = beat ? 'beat' : 'catchup';
   const last = record?.[kind] ?? null;
-  // A run right after another is the same report again, so it looks at the one before that.
-  const before = !last ? null : now - last.at < SAME_MS ? last.before ?? null : { at: last.at, facts: last.facts };
+  const before = beforeOf(last, now);
   const open = new Set(efforts.map((effort) => effort.effort));
   const fresh = (scope.type === 'effort' ? merged : before ? merged.filter((name) => !before.facts.merged.includes(name)) : []).filter((name) => !open.has(name));
   const views = [...efforts, ...fresh.map((effort) => ({ effort, landed: true }))].map((effort) => {
@@ -218,7 +239,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
       name: effort.effort, title: effort.name ?? nameOf({ effort: effort.effort }), ...standing(effort, said, now),
       index: effort.landed ? STAGES.length - 1 : effort.stage_index ?? 0, label: effort.landed ? 'Landed' : capital(effort.stage_label ?? effort.stage ?? STAGES[0]),
       checks: effort.checks ?? { ticked: 0, total: 0 }, measures: effort.measures ?? [], measure: effort.measure ?? null,
-      asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || null, now: said?.now?.trim() || null, next: said?.next?.trim() || null,
+      output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || effort.told?.now || null, next: said?.next?.trim() || effort.told?.next || null,
     };
   });
   // A report on everything has no thread of its own to wake another from.
@@ -235,7 +256,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
     for (const ask of view.asks) decisions.push({ question: ask, effort: view.name, options: [], recommend: null });
   }
   const facts = factsOf(views, merged, (input.decisions ?? []).map((item) => item.question.trim()));
-  const changes = before ? changesOf(before.facts, facts) : [];
+  const changes = before ? changesOf(before.facts, facts, Object.fromEntries(views.map((view) => [view.name, view.output?.words]))) : [];
   const called = new Map(views.map((view) => [view.name, view.title]));
   for (const item of [...changes, ...decisions]) item.title = called.get(item.name ?? item.effort) ?? (item.name || item.effort ? nameOf({ effort: item.name ?? item.effort }) : null);
   const ready = visions.flatMap((vision) => vision.ready);
@@ -247,7 +268,8 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   return {
     kind: beat ? 'heartbeat' : 'catchup', at: now, since: before?.at ?? null,
     quiet: beat && Boolean(before) && !changes.length && heartbeat.report !== 'always' && !resume.some((item) => item.act === 'wake'),
-    scope, free, counts, unknown: views.filter((view) => view.unknown).length,
+    scope, free, output, counts, unknown: views.filter((view) => view.unknown).length,
+    large: views.filter((view) => view.output?.over && !before?.facts.efforts[view.name]?.over).map((view) => view.name),
     changes, efforts: views, visions, decisions, resume, ready, timer,
     record: { ...(record ?? {}), [kind]: { at: now, facts, before, ...(timer ? { every: heartbeat.every, timer: timer.act === 'set' ? 'keep' : timer.act, was, ...(timer.at ? { until: new Date(timer.at).toISOString() } : {}) } : {}) } },
   };
@@ -265,7 +287,10 @@ function tally(report) {
   return parts.length ? parts : [['todo', 'nothing open']];
 }
 
-const diskWords = (report) => (report.free === null ? [] : [`${Math.round(report.free)} GB free`]);
+const diskWords = (report) => [
+  report.free === null ? null : `${Math.round(report.free)} GB free`,
+  report.output?.freed >= 1024 ** 3 ? `${Math.round(report.output.freed / 1024 ** 3)} GB of old build output removed` : null,
+].filter(Boolean);
 function sinceWords(report) {
   if (report.since === null) return 'The first report here, so there is nothing to compare with';
   return `${report.changes.length ? 'Since' : 'Nothing changed since'} ${clock(report.since, report.at)}`;
@@ -336,7 +361,7 @@ export function renderMarkdown(report) {
   if (asked.length) out.push(...callout('IMPORTANT', asked));
   out.push('');
   if (report.resume.length) out.push(`${sub} ${HEADINGS.resume} Stopped threads`, '', ...callout('CAUTION', report.resume.map((item) => `- **${item.title}** ${item.why}; ${item.text}`)), '');
-  out.push(`${sub} ${sinceWords(report)}`, '');
+  out.push(report.since === null ? `${sinceWords(report)}.` : `${sub} ${sinceWords(report)}`, '');
   for (const { titles, text } of grouped(report)) out.push(`- ${titles.length ? `${titles.map(([, title]) => `**${title}**`).join(', ')} ` : ''}${text}`);
   if (report.changes.length) out.push('');
   for (const view of drawn(report)) {
@@ -344,6 +369,7 @@ export function renderMarkdown(report) {
     if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
     for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
     if (view.measure) out.push(`- ${view.measure}`);
+    if (view.output?.over) out.push(`- Takes ${view.output.words}`);
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
     out.push('');
   }
@@ -392,6 +418,7 @@ export function renderHtml(report) {
       view.checks.total ? meter('Checks', ['done', view.checks.ticked, view.checks.total], `<span class="soft">${view.checks.ticked} of ${view.checks.total}</span>`) : '',
       ...view.measures.map((item) => meter(item.name, item.percent ? [measureState(item), share(item.number), 100] : null, `<span class="state s-${measureState(item)}">${escape(measureWords(item))}</span>`, item.percent ? item.goal : null)),
       view.measure ? `<p class="soft">${escape(view.measure)}</p>` : '',
+      view.output?.over ? `<p class="state s-waiting">Takes ${escape(view.output.words)}</p>` : '',
     ].join('');
     return `<li class="effort sheet"><header>${badge(view.state, view.state === 'done' ? view.word : `${view.label}, ${view.word}`)}<h3>${escape(view.title)}</h3></header>${track(view.state === 'todo' ? 'running' : view.state, at, STAGES, escape(view.label))}${said ? `<dl>${said}</dl>` : ''}${meters ? `<div class="meters">${meters}</div>` : ''}</li>`;
   };
@@ -410,7 +437,7 @@ export function renderHtml(report) {
     '</header>',
     section(`${HEADINGS.needs} Needs you`, asked ? `<ol class="ask sheet list">${asked}</ol>` : '<p class="soft">Nothing needs you.</p>'),
     ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, `<ul class="halt sheet list">${report.resume.map((item) => row('stopped', [['stopped', item.title]], `${item.why}; ${item.text}`)).join('')}</ul>`)] : []),
-    section(sinceWords(report), report.changes.length ? `<ul class="sheet list">${grouped(report).map(({ state, titles, text }) => row(state, titles, text)).join('')}</ul>` : ''),
+    report.since === null ? `<p class="soft">${sinceWords(report)}.</p>` : section(sinceWords(report), report.changes.length ? `<ul class="sheet list">${grouped(report).map(({ state, titles, text }) => row(state, titles, text)).join('')}</ul>` : ''),
     ...(drawn(report).length ? [section(single(report) ? 'The effort' : 'Open efforts', `<ul class="cards">${drawn(report).map(effort).join('')}</ul>`)] : []),
     ...(timer ? [`<p class="soft">${escape(timer)}</p>`] : []),
     '</main></html>', '',
@@ -428,6 +455,8 @@ function stepsOf(report, page, added = []) {
   if (of('self').length) lines.push('carry on: this effort is yours');
   if ([...of('offer'), ...of('leave')].length) lines.push(`wake only on the human's word: ${[...of('offer'), ...of('leave')].join(', ')}`);
   if (report.kind === 'heartbeat' && report.scope.type !== 'all' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
+  if (report.large.length) lines.push(`disk: tell ${report.large.join(', ')} to remove the build output it no longer needs`);
+  if (report.output?.failed.length) lines.push(`a trim failed: ${report.output.failed.join('; ')}`);
   if (report.kind === 'heartbeat' && added.length) lines.push(`also, as they say: ${added.join(', ')}`);
   if (report.timer) {
     const { act, at, why } = report.timer;
@@ -536,9 +565,15 @@ export function run(root, args = { positional: [], flags: {} }) {
     };
   });
   const key = scope.type === 'all' ? 'all' : `${scope.type}.${scope.name}`;
+  const output = flags.beat === true ? tendOutput(board.repo, efforts) : null;
+  const kept = catchupRecord(aep, key);
+  const now = Date.now();
+  const since = beforeOf(kept?.[flags.beat === true ? 'beat' : 'catchup'], now)?.at ?? null;
+  const notes = notesOf(aep, efforts);
+  const told = efforts.map((effort) => ({ ...effort, told: toldOf(effort, { repo: board.repo, base, note: notes[effort.effort], since, now }) }));
   const { record, ...report } = reportOf({
-    scope: { type: scope.type, name: scope.name, title: scope.title }, efforts, merged, visions, free: board.disk?.free_gb ?? null, input,
-    beat: flags.beat === true, heartbeat, record: catchupRecord(aep, key),
+    scope: { type: scope.type, name: scope.name, title: scope.title }, efforts: told, merged, visions, free: board.disk?.free_gb ?? null, output, input,
+    beat: flags.beat === true, heartbeat, record: kept, now,
   });
   const file = catchupFile(aep, key);
   fs.mkdirSync(path.dirname(file), { recursive: true });

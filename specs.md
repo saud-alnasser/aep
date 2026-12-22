@@ -143,8 +143,8 @@ the session hook shows in the same order (18). What each file may set:
   `.aep/settings.md`. `gate`, and the `outside` the guard goes by, are read from
   the base branch's copy. The guard takes `base` as committed there, and asks
   before a push to that one and to any the working copy names.
-- `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees` and
-  `trim-after` in any. The seed leaves these as comments, since a value in the
+- `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`,
+  `trim-after` and `output-warn` in any. The seed leaves these as comments, since a value in the
   team's file wins over the human's home.
 - `model`, the default tier, in the project's two.
 - `cap` in any: the home sets it either way, the others only lower it (11.9).
@@ -621,7 +621,7 @@ of them able to run, the nearest that serves, up or across, a level higher
 across; never below the floor or the role's minimum. The pick says which and
 why and logs it; when nothing is reachable the finding is set aside.
 `--escalate <why>` redoes failed or hedged work on a stronger model, or on the
-same one a level higher up to the cap where none is stronger, and logs it as a
+same one a level higher, up to the cap and at most `xhigh`, where none is stronger, and logs it as a
 routing bug; at the top it says so and logs none. `aep check` and `aep status`
 name a roster that blocks itself: nothing to escalate to, a gate no ask can
 open, a floor that cancels a lower level. A tier the roster lacks takes the nearest stronger model and says
@@ -764,9 +764,11 @@ the state as it finds it.
 `/aep:catchup` is one short report on an effort, a vision or everything open:
 what changed since the last one, how each effort stands, what needs the human,
 what stopped. `aep catchup` writes it from the repository, as Markdown and as a
-small page. What files cannot know (how each thread stands, what it does now
-and next, the decisions in words) the agent gives as JSON, never as HTML; what
-it leaves out is said to be unknown, and a percentage is shown only where
+small page. For each effort it fills in what is done (its commits since the last
+report), now (its `aep note`, with the time) and next (its first open check), so
+no thread is read for them; what the agent gives stands before each. What files
+cannot know (how each thread stands, the decisions in words) the agent gives as
+JSON, never as HTML; a state it leaves out is said to be unknown, and a percentage is shown only where
 something was counted or measured. Asked by the human, it reads and reports, and
 wakes, starts and changes nothing.
 
@@ -996,7 +998,7 @@ is reported, and `status --clear` deletes it.
 
 A project declares each folder it writes outside the checkout under `outside:`
 in `settings.md`: an absolute `path`, the `owner` that writes it,
-and the `cleanup` command that frees it. After a command removes worktrees,
+and the `cleanup` command that frees it, with a `trim` where it has one (below). After a command removes worktrees,
 each distinct cleanup runs once in the main checkout, with the removed paths
 in `AEP_REMOVED` (joined by the path delimiter) and the main checkout in
 `AEP_REPO`, only where a worktree or its build output went; a failure, or a
@@ -1015,18 +1017,38 @@ the AEP home or a declared path. Another project's folders carry no such tie,
 so they are never named.
 
 **Trimming.** Cargo never deletes what it superseded. Each sweep, and so
-`status` and `close`, trims the Cargo target of each of AEP's worktrees and
+`status` and `close`, and each heartbeat's beat trims the Cargo target of each of AEP's worktrees and
 of each open effort's surface a runtime made, inside it or reached from it
 where provably its own: in each profile (a folder holding
-`deps` and `.fingerprint`), every copy of an executable or its debug file
-(`.exe`, `.pdb`, `.dwp`, or no extension) in `deps` but the newest of its
-name, with the 16-hex-digit hash taken out, and its crate root, which its
-dep-info (`.d`) names first (one with none is kept), and every `incremental` cache, last
-written more than `trim-after` hours ago (default 6; 0 never). Libraries are
-never trimmed: two sharing a name are often both current. A profile where
-anything in `deps` or `incremental`, or one of its folders, was written in the
-last ten minutes is left for the build running there. What it freed is
-reported.
+`deps` and `.fingerprint`), of the executables and their debug files in `deps`
+(`.exe`, `.pdb`, `.dwp`, or no extension), last written more than `trim-after`
+hours ago (default 6; 0 never): each whose build record
+(`.fingerprint/<package>-<hash>`) is gone, which Cargo can never use again, and
+each copy but the newest of its name, with the 16-hex-digit hash taken out, and
+its crate root, which its dep-info (`.d`) names first (one with none is kept);
+and every `incremental` cache as old. A missing record counts only where the
+newest output has its own. Libraries are never trimmed: two sharing a name are often
+both current. In a profile where anything in `deps` or `incremental`, or one of
+its folders, was written in the last ten minutes, a build or a test may be
+running: there a copy goes only with two newer ones whose records hold the same
+package, target, features, profile and flags. A cache is renamed before it is
+deleted, so no build reads half of one. What it freed is reported.
+
+An `outside:` entry may also name a `trim`: the project's own command that
+removes only what no build uses any more, for a build tool AEP does not know.
+It has to be safe while builds run. A beat runs each distinct one in the main
+checkout, with the open efforts' worktrees in `AEP_TREES` and the main checkout
+in `AEP_REPO`, once in `trim-after` hours, or on every beat while an effort is
+over its limit; one that fails, or still runs after two minutes, is reported.
+
+**What an effort takes.** A beat, and `status`, measure each open effort's
+worktrees with what they reach outside, and say how far that moved since the last
+beat (with no heartbeat, since the first `status` of the last day). One over
+`output-warn` GB (default 100; 0 never) is named, and a beat has its agent told
+once. Sizes are kept in `.aep/scratch/output.json` with each Cargo cache's own,
+read again only when its folder's time changed, and a beat spends 30 seconds on
+them at most: one cut short says "at least". A catch-up the human asks for
+trims and measures nothing.
 
 **builder.** Builders share the effort's surface by default. `builder <effort>`
 makes `.aep/worktrees/<effort>.b<n>`, beside the surface, detached at the tip of

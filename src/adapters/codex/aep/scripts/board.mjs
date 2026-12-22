@@ -262,7 +262,7 @@ function branchTimes(repo) {
 }
 
 /** What each open effort said it is doing now (`aep note`), with when it said it. */
-function notesOf(aep, efforts) {
+export function notesOf(aep, efforts) {
   const notes = {};
   for (const { effort } of efforts) {
     const file = path.join(aep, 'scratch', effort, 'now.md');

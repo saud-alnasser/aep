@@ -20,13 +20,13 @@ report on a timer, and may also act.
 ## The report
 
 `aep catchup` reads the repository: stages, checks, measures, what landed, what
-waits. Never gather those by hand. You add only what files cannot know, as
+waits, and for each effort what is done (its commits since the last report), now
+(its `aep note`) and next (its first open check). Never gather those by hand. You add only what files cannot know, as
 JSON, from your runtime's thread list and each thread's last message:
 
 ```
 node .aep/scripts/aep.mjs catchup <name> --input - <<'EOF'
-{ "efforts": { "12-csv": { "thread": "stopped", "by": "limit", "resets": "2026-12-20T14:00",
-                           "done": "parser in", "now": "writing the export", "next": "review" } },
+{ "efforts": { "12-csv": { "thread": "stopped", "by": "limit", "resets": "2026-12-20T14:00" } },
   "decisions": [{ "effort": "12-csv", "question": "Which separator by default?",
                   "options": ["comma", "the system's"], "recommend": "comma: every tool reads it" }] }
 EOF
@@ -35,8 +35,8 @@ EOF
 `thread` is running, waiting, ended, stopped or failed; `by` is limit, human or
 error; a wait is `limit` with its `resets`, `human`, or in `why` what else. Leave
 out what you do not know: the report says so, and wakes nobody on it. Word a
-decision the same from beat to beat. Write a line for
-each of `done`, `now` and `next`, in plain words. Give every decision its
+decision the same from beat to beat. Add
+`done`, `now` or `next` only where you know better than the files. Give every decision its
 options and your recommendation, so one reply settles it. Never state a
 percentage nobody measured.
 
@@ -75,8 +75,8 @@ at once, so a beat that never comes is noticed.
 
 **On each beat**, in order:
 
-1. List the threads once. Read the last message only of one that moved since
-   the last beat.
+1. List the threads once. Read the last message only of one that stopped,
+   failed, ended or asks something since the last beat.
 2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
 3. Do what its last lines say, and nothing more: what landed to relay, whom to
    wake, what to launch, what this project adds

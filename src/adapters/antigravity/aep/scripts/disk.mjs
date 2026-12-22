@@ -17,7 +17,7 @@ import os from 'node:os';
 export const GB = 1024 ** 3;
 
 /** The defaults for the settings `settings.md` may give. */
-export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
+export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6, output: 100 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
 export const LONG_PATHS_COMMAND = 'New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force';
@@ -221,10 +221,32 @@ export function clearTree(target) {
  * (a time in ms) stops there and says `partial`, so a status board never waits
  * long on a large build directory.
  */
-export function treeSize(dir, deadline = Infinity) {
+export function treeSize(dir, deadline = Infinity, known = null) {
   let bytes = 0;
   let partial = false;
   const stack = [longForm(dir)];
+  // Most files of a Cargo target are incremental caches, and one changes only
+  // with its folder's time, so one measured before is not read again.
+  const cachesIn = (at) => {
+    const before = known[at] ?? {};
+    const now = {};
+    for (const item of fs.readdirSync(at, { withFileTypes: true })) {
+      if (!item.isDirectory()) continue;
+      const cache = path.join(at, item.name);
+      const when = Math.round(mtime(cache));
+      let size = before[item.name]?.[0] === when ? before[item.name][1] : null;
+      if (size === null) {
+        const read = treeSize(cache, deadline);
+        size = read.bytes;
+        if (read.partial) partial = true;
+      }
+      if (!partial) now[item.name] = [when, size];
+      bytes += size;
+      if (partial) break;
+    }
+    // Cut short, what was measured before still stands for the next time.
+    known[at] = partial ? { ...before, ...now } : now;
+  };
   while (stack.length > 0) {
     if (Date.now() > deadline) {
       partial = true;
@@ -233,6 +255,10 @@ export function treeSize(dir, deadline = Infinity) {
     const entry = stack.pop();
     let names;
     try {
+      if (known && path.basename(entry) === 'incremental' && fs.existsSync(path.join(path.dirname(entry), '.fingerprint'))) {
+        cachesIn(entry);
+        continue;
+      }
       names = fs.readdirSync(entry, { withFileTypes: true });
     } catch {
       continue;
@@ -455,13 +481,18 @@ function checkoutAbove(at) {
 // old executable, library and debug file beside the new one in `deps`, and
 // each incremental cache it stops using stays. A running effort's target grows
 // without bound, so AEP trims it: only executables and their debug files,
-// never a library, never the newest copy of a name, never anything newer than
-// the cut-off, never a profile a build wrote to just now. Copies are one
+// never a library, never anything newer than the cut-off. One whose build
+// record (`.fingerprint/<package>-<hash>`) is gone Cargo can never use again,
+// so it goes even while a build runs, as an old cache does: the efforts that
+// build all day are the ones that grow. An older copy that still has its record
+// may be the one a test run is about to start, so while something builds it goes
+// only with two newer ones built with the same settings, which its record holds.
+// The newest copy of a name never goes. With nothing building, copies are one
 // executable's only where their dep-info (`<name>-<hash>.d`) names the same
 // crate root: two crates' `tests/integration.rs` share a name, not a root,
 // and both stay. One without dep-info is never trimmed.
 
-/** A profile a build wrote to within this long is left alone: one may be running. */
+/** A profile a build wrote to within this long may have one running, so fewer of its older copies go. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
 
 /** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
@@ -506,16 +537,16 @@ export function cargoProfiles(target) {
 }
 
 /**
- * Trims what Cargo superseded in the target at `target`: in each profile's
- * `deps`, every copy of an executable or its debug file but the newest of its
- * name and crate root, and in `incremental`, every cache, where it was last written before
- * `hours` ago. A profile anything in it was written to in the last ten minutes
- * is skipped. Returns `{ bytes, files, skipped }`, where
- * `skipped` names each profile left for a build running there. `dryRun` only
- * counts.
+ * Trims what Cargo no longer uses in the target at `target`, where it was last
+ * written before `hours` ago: in each profile's `deps`, every executable or
+ * debug file whose build record is gone, and every copy but the newest of its
+ * name and crate root; in `incremental`, every cache. In a profile written to in
+ * the last ten minutes, a copy goes only with two newer ones of its settings.
+ * Returns `{ bytes, files, busy }`, where `busy` names each such profile.
+ * `dryRun` only counts.
  */
 export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
-  const out = { bytes: 0, files: 0, skipped: [] };
+  const out = { bytes: 0, files: 0, busy: [] };
   if (!(hours > 0)) return out;
   const cutoff = now - hours * 3600 * 1000;
   for (const profile of cargoProfiles(target)) {
@@ -543,38 +574,45 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     let recent = 0;
     for (const name of ['.', 'deps', '.fingerprint', 'build', 'incremental']) recent = Math.max(recent, mtime(path.join(profile, name)));
     for (const item of [...deps, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
-    if (now - recent < TRIM_QUIET_MS) {
-      out.skipped.push(profile);
-      continue;
-    }
-    const groups = new Map();
-    for (const { entry, file, stats } of deps) {
+    const busy = now - recent < TRIM_QUIET_MS;
+    if (busy) out.busy.push(profile);
+    const take = ({ file, size }) => {
+      try {
+        if (!dryRun) fs.unlinkSync(longForm(file));
+        out.bytes += size;
+        out.files += 1;
+      } catch {
+        // Held by a process, or gone: the next trim takes it.
+      }
+    };
+    const outputs = deps.flatMap(({ entry, file, stats }) => {
       const match = entry.isFile() ? HASHED.exec(entry.name) : null;
-      if (!match || !TRIMMED.has(match[2].toLowerCase())) continue;
-      const root = crateRoot(path.join(path.dirname(file), `${entry.name.slice(0, entry.name.length - match[2].length)}.d`));
-      if (!root) continue;
-      const name = `${match[1]}${match[2]}\0${root}`;
+      if (!match || !TRIMMED.has(match[2].toLowerCase())) return [];
+      return [{ file, size: stats.size, when: stats.mtimeMs, name: match[1], extension: match[2], hash: entry.name.slice(match[1].length + 1).slice(0, 16) }];
+    });
+    // Read only where the newest output has its record: a Cargo that names its
+    // records another way would make every file look like one without.
+    const records = new Map(listedNames(path.join(profile, '.fingerprint')).map((name) => [name.slice(-16), name]));
+    const newest = outputs.reduce((best, item) => (best && best.when >= item.when ? best : item), null);
+    const useless = newest && records.has(newest.hash) ? outputs.filter((item) => item.when < cutoff && !records.has(item.hash)) : [];
+    useless.forEach(take);
+    const groups = new Map();
+    for (const item of outputs.filter((one) => !useless.includes(one))) {
+      const same = busy ? builtWith(profile, records.get(item.hash)) : crateRoot(path.join(path.dirname(item.file), `${item.name}-${item.hash}.d`));
+      if (!same) continue;
+      const name = `${item.name}${item.extension}\0${same}`;
       if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
+      groups.get(name).push(item);
     }
     for (const copies of groups.values()) {
       if (copies.length < 2) continue;
       copies.sort((a, b) => b.when - a.when);
-      for (const copy of copies.slice(1)) {
-        if (copy.when >= cutoff) continue;
-        try {
-          if (!dryRun) fs.unlinkSync(longForm(copy.file));
-          out.bytes += copy.size;
-          out.files += 1;
-        } catch {
-          // Held by a process, or gone: the next trim takes it.
-        }
-      }
+      copies.slice(busy ? 2 : 1).filter((copy) => copy.when < cutoff).forEach(take);
     }
     for (const { file: dir, stats } of caches) {
       if (stats.mtimeMs >= cutoff) continue;
       const size = treeSize(dir).bytes;
-      if (dryRun || clearTree(dir).removed) {
+      if (dryRun || clearCache(dir, cutoff)) {
         out.bytes += size;
         out.files += 1;
       }
@@ -582,6 +620,51 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   }
   return out;
 }
+
+/**
+ * What Cargo's record says one output was built from and with: its package and
+ * target, features, profile and flags, without what changes as the code around
+ * it does (its dependencies, its sources, the compiler). Null where it cannot
+ * be read, and then its output is kept.
+ */
+function builtWith(profile, record) {
+  if (!record) return null;
+  const dir = path.join(profile, '.fingerprint', record);
+  const file = listedNames(dir).find((name) => name.endsWith('.json'));
+  try {
+    const { deps, local, rustc, ...settings } = JSON.parse(fs.readFileSync(longForm(path.join(dir, file)), 'utf8'));
+    return deps === undefined ? null : `${record.slice(0, -17)}/${file} ${JSON.stringify(settings)}`;
+  } catch {
+    return null;
+  }
+}
+
+function listedNames(dir) {
+  try {
+    return fs.readdirSync(longForm(dir));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Deletes one incremental cache, taken out of the compiler's sight first and
+ * whole, so a build that starts now makes a new one and never reads half of
+ * this. One a build has just begun to use, or holds a file of, stays.
+ */
+function clearCache(dir, cutoff) {
+  const aside = dir.endsWith(ASIDE) ? dir : `${dir}${ASIDE}`;
+  try {
+    if (mtime(dir) >= cutoff) return false;
+    if (aside !== dir) fs.renameSync(longForm(dir), longForm(aside));
+  } catch {
+    return false;
+  }
+  return clearTree(aside).removed;
+}
+
+/** The end of a cache's name while it is deleted; one a crash left goes with the next trim. */
+const ASIDE = '.aep-trim';
 
 /**
  * The crate root a Cargo dep-info file names: the first dependency after its

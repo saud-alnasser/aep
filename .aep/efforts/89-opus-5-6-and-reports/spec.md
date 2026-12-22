@@ -5,7 +5,7 @@ effort: high
 merge: human
 bypass: never
 allow: []
-build: 2
+build: 3
 reviewed: de659cce5a891e8256b1acb90a50d41493a435ac
 rounds: 2
 ---
@@ -23,7 +23,11 @@ heads a section.
 The board is live on the person's machine without using a model, and can be
 published as one page when they want to share it.
 
-An agent leaves nothing of its own on the machine when it is done.
+An agent leaves nothing of its own on the machine when it is done, and a build's
+output stays bounded while its effort still runs.
+
+Specs and the pages agents read stay true as the work moves, and AEP itself
+answers quickly.
 
 A repository on any older release can be brought to 5.8 as if it had started
 there: `AGENTS.md` alone, no `CLAUDE.md`, and nothing in a person's own
@@ -70,6 +74,17 @@ entrypoint changed before they accepted the diff.
 - "testing when it tocuhes outside service watch for usage cost and qutoa set by
   the user if not described in the ruleing it asks the user to help it have a manual
   on how to use these"
+- "need to nudge agents to keep specs and other things up to date for them and
+  their work but it's also for board live", and on contexts, "how well they are
+  updated".
+- "please also do a performance sweep on aep 5.8 optimizations".
+- "opus 5.6 at max shoud almost always be avoided it's token hungry and it most
+  time gives worst results". The vendor's pages say `max` is prone to
+  overthinking and often costs more for no gain.
+- Another project's build output grew to 205 GB in a day and a half while its
+  effort ran: trimming skipped a profile written to in the last ten minutes, ran
+  only from `status` and `close`, and missed 81 GB whose build record was gone.
+  The human wants "a general solution by aep 5.8".
 - After the merge the human wants the local plugins updated and every AEP
   repository beside this one upgraded. Those are their own efforts.
 
@@ -101,6 +116,11 @@ entrypoint changed before they accepted the diff.
 - [ ] A session that starts in an effort's worktree gets the effort's name, and each later step says the name.
 - [ ] The upgrade page has a fresh start from 4.x or 5.x, and its steps are safe to run twice.
 - [ ] Claude Code's best-practices page was read whole again, and the rule file carries its new hash.
+- [ ] A run of commits that leaves the spec alone gets one line from the guard on every third, and no turn is spent on it.
+- [ ] `aep review` names the contexts, rules and references that speak of the files changed, and `aep check` warns of a page whose files are gone.
+- [ ] Nothing sends an agent to `max` by itself: only a spec, the roster or `--level max` does.
+- [ ] `aep status`, the board and the catch-up ask git each question once, and take less time than 5.7.1 did, measured.
+- [ ] A heartbeat trims what no build can use from each open effort, also one that is building, runs a project's own `trim`, never takes what a running build or test may need, and says what each effort takes, how it grew, and which is over its limit.
 - [ ] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes.
 
 # Out of scope
@@ -113,6 +133,15 @@ entrypoint changed before they accepted the diff.
 - **Build 2**: the human asked, after review began, that agents clear their
   footprint, held by hooks and tracked. It changes the outcome, so its review has
   its own budget.
+- **Build 3**: after the second review the human asked for specs and pages that
+  stay true, a performance sweep, no automatic `max`, and build output bounded
+  during an effort. They change the outcome and the hooks, so a fresh pair reviews
+  them.
+- **While a build runs, a copy goes only on proof.** Its record is gone, or two
+  newer copies have a record of the same settings. Age and name alone could take a
+  test program a run is about to start.
+- **A `trim` runs on a beat, not at the end of a turn**, since it can take minutes
+  and a turn's end would wait for it.
 - **The footprint is a list, never a cleaner.** A machine makes it and the agent
   answers each line, since another agent may still need a file.
 - **A folder that holds another effort's file is never removed**, by its id

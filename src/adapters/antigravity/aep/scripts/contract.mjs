@@ -712,7 +712,7 @@ export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
 /** What only the team sets: how work lands, what judges it, and what a build here needs. */
 export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
 /** What fits a machine, so the home may set it for every project. */
-export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'heartbeat'];
+export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat'];
 export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
 /** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
 const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };
@@ -1645,15 +1645,23 @@ export function levelWithin(level, { cap = DEFAULT_EFFORT_CAP, floor = null } = 
   return effortRank(raised) > effortRank(cap) ? cap : raised;
 }
 
-/** One step up the level scale, never above the cap. */
+/**
+ * The highest level work goes up to by itself. `max` overthinks ordinary work,
+ * and costs far more for an answer that is seldom better, so it runs only where a
+ * person's spec, roster or `--level` names it, under a cap that allows it.
+ */
+export const UNASKED_TOP = 'xhigh';
+
+/** One step up the level scale, never above the cap, nor to `max`. */
 export function levelUp(level, cap = DEFAULT_EFFORT_CAP) {
+  if (effortRank(level) >= effortRank(UNASKED_TOP) && effortRank(level) <= effortRank(cap)) return level;
   const next = EFFORT_CAPS[Math.min(effortRank(level) + 1, EFFORT_CAPS.length - 1)];
   return effortRank(next) > effortRank(cap) ? (effortRank(level) > effortRank(cap) ? cap : level) : next;
 }
 
 /**
  * The step up for work that failed: a stronger model where the roster has one,
- * else the same model a level higher, up to the cap. `ran` is what failed: its
+ * else the same model a level higher, up to the cap and never to `max`. `ran` is what failed: its
  * tier and level. `level(pick)` is the level a pick would run the role at. A
  * new model never starts below the level that failed. `to` is null at the top,
  * where nothing stronger is left: rerunning the same thing is no escalation.
@@ -1683,7 +1691,7 @@ export function rosterLimits(roster, cap) {
   const pickOf = (role, tier, when = null) => routeModel(roster, { role, tier, when });
   const strong = pickOf('builder', 'strong').model;
   const top = escalateModel(roster, { ran: { tier: 'strong', level: 'high' }, cap: cap.level, level: () => 'high', why: 'work that failed' });
-  if (strong && !top.to) out.push(`work that failed on ${strong.id} at high has nothing stronger to go to: no model is above it and the cap is ${cap.level}. Raise the cap to xhigh or max, or add a stronger model`);
+  if (strong && !top.to) out.push(`work that failed on ${strong.id} at high has nothing stronger to go to: no model is above it and the cap is ${cap.level}. Raise the cap to xhigh, or add a stronger model`);
   for (const entry of roster.entries) {
     for (const line of entry.rare ? entry.when : []) {
       const word = triggerKey(line).split(' ').find((item) => MODEL_WORDS.test(item));

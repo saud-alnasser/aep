@@ -79,9 +79,19 @@ function run(program, args, cwd, timeout) {
   }
 }
 
+/** What git said in this one call, by folder and words: the guard only reads, and asks about one folder under several spellings. */
+const answers = new Map();
+
 function git(cwd, args) {
-  return cwd ? run('git', ['-C', cwd, ...args], cwd, 5000) : null;
+  if (!cwd) return null;
+  if (!oneCall) return run('git', ['-C', cwd, ...args], cwd, 5000);
+  const key = JSON.stringify([canonical(cwd), args]);
+  if (!answers.has(key)) answers.set(key, run('git', ['-C', cwd, ...args], cwd, 5000));
+  return answers.get(key);
 }
+
+/** Set where this file is the hook itself, a process for one call. The suite and the bridge judge many. */
+let oneCall = false;
 
 function json(text) {
   try {
@@ -1968,6 +1978,7 @@ export function hookOutput(result, context = null) {
 }
 
 function main() {
+  oneCall = true;
   const event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   const cwd = event.cwd || process.cwd();
   const result = decide(event.tool_name, event.tool_input, { cwd });

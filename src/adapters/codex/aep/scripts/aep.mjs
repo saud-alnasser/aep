@@ -27,7 +27,7 @@
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
 // its `gate:` command, run through `gate.mjs` in the effort's worktree, each `cleanup` its `outside:` declares, run in the main checkout after
-// worktrees go,
+// worktrees go, each `trim` it declares, run there on a heartbeat's beat,
 // the programs and containers an effort left running, which `footprint.mjs` lists, and ends where told to,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -71,7 +71,54 @@ class Stop extends Error {
   }
 }
 
-function git(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
+/** What git said in this scope, by folder and words, or null outside one; `trees` where the worktree list counts too. */
+let answers = null;
+
+/** Git's questions about refs, commits and settings: the same words give the same answer until something is written. */
+function asksOnly([command, ...rest]) {
+  if (command === 'remote') return rest.length === 0;
+  if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
+  if (command === 'worktree') return rest[0] === 'list' && answers.trees;
+  if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)); // two commits; the working tree is asked again
+  return ['rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
+}
+
+/**
+ * Runs `work` with git asked each question once. Starting git costs more than
+ * its answer, and a board asks the same few things for every effort. For work
+ * that only reads: any other git command in it forgets all that was said, and so
+ * does its end. `trees` takes the list of worktrees too, for work that removes none.
+ */
+export function askingOnce(work, { trees = false } = {}) {
+  const before = answers;
+  answers = { said: before?.said ?? new Map(), trees: trees || Boolean(before?.trees) };
+  const end = () => { answers = before; };
+  let out;
+  try {
+    out = work();
+  } catch (error) {
+    end();
+    throw error;
+  }
+  if (typeof out?.then === 'function') return out.finally(end);
+  end();
+  return out;
+}
+
+function git(cwd, args, options = {}) {
+  if (!answers) return runGit(cwd, args, options);
+  if (!asksOnly(args)) {
+    if (!['worktree', 'status', 'diff', 'log', 'ls-files', 'grep', 'symbolic-ref'].includes(args[0]) || (args[0] === 'worktree' && args[1] !== 'list')) answers.said.clear();
+    return runGit(cwd, args, options);
+  }
+  const key = JSON.stringify([cwd, args]);
+  if (answers.said.has(key) && (options.allowFail || answers.said.get(key) !== null)) return answers.said.get(key);
+  const said = runGit(cwd, args, options);
+  answers.said.set(key, said);
+  return said;
+}
+
+function runGit(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
@@ -270,8 +317,9 @@ export const RUNTIME_SETUP_MODES = ['auto', 'aep', 'runtime'];
 
 /**
  * `tracker`, `setup`, `outside` (the folders outside the checkout the
- * project writes, each `{ path, owner, cleanup }`), `trimAfter` (hours before
- * superseded Cargo output is trimmed; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
+ * project writes, each `{ path, owner, cleanup, trim }`), `trimAfter` (hours before
+ * superseded Cargo output is trimmed; 0 never), `outputWarn` (GB one effort may
+ * use before it is named; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
  * mark in GB), `builders` (isolated builder worktrees per effort) and
  * `longPaths` (`warn` or `required`), from the settings files `settingsOf`
  * reads in order.
@@ -282,7 +330,8 @@ export function readSettings(root, { shared = false } = {}) {
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
   const outside = (Array.isArray(fields.outside) ? fields.outside : []).filter((item) => item && typeof item === 'object' && !Array.isArray(item))
-    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup) }));
+    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup), trim: text(item.trim) }));
+  const output = Number(fields['output-warn']);
   const trimAfter = Number(fields['trim-after']);
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
@@ -290,6 +339,7 @@ export function readSettings(root, { shared = false } = {}) {
   return {
     tracker, setup, outside, stack, runtimeSetup,
     trimAfter: fields['trim-after'] !== undefined && Number.isFinite(trimAfter) && trimAfter >= 0 ? trimAfter : DEFAULTS.trimAfter,
+    outputWarn: fields['output-warn'] !== undefined && Number.isFinite(output) && output >= 0 ? output : DEFAULTS.output,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -1189,6 +1239,127 @@ function trimEfforts(where, trees, live, open = effortIndex(where)) {
     }
   }
   return out;
+}
+
+// --- what each effort's build takes ------------------------------------------------
+
+/** What each worktree was last measured to take, at the last beat too, and what each Cargo cache in it does. */
+const outputFile = (where) => path.join(scratchOf(where), 'output.json');
+
+function readOutput(where) {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(outputFile(where), 'utf8'));
+  } catch {
+    // None yet, or cut short: everything is measured again.
+  }
+  const map = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+  return { trees: map(data?.trees), caches: map(data?.caches), trims: map(data?.trims) };
+}
+
+/** Writes it, without what is gone. A failure costs only a slower next time. */
+function saveOutput(where, data) {
+  for (const part of [data.trees, data.caches]) for (const at of Object.keys(part)) if (!fs.existsSync(at)) delete part[at];
+  const file = outputFile(where);
+  const temp = `${file}.${process.pid}`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(temp, JSON.stringify(data), 'utf8');
+    fs.renameSync(temp, file);
+  } catch {
+    fs.rmSync(temp, { force: true });
+  }
+}
+
+/** The disk the worktree at `dir` uses, with what it reaches outside itself, each folder named. */
+function weigh(dir, size) {
+  const own = size(dir);
+  if (own.size_bytes === undefined) return own;
+  const reach = reachOf(dir).targets.map((item) => ({ path: item.path, via: item.via, ...size(item.path) }));
+  if (reach.length === 0) return own;
+  const bytes = own.size_bytes + reach.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const partial = own.size_partial || reach.some((item) => item.size_partial);
+  return { size_bytes: bytes, size_gb: gbOf(bytes), ...(partial ? { size_partial: true } : {}), reach };
+}
+
+/** Sizes one folder within `deadline`, `each` ms at most, reading again only the caches that changed since `caches`. */
+const sizer = (deadline, each, caches) => (dir) => {
+  if (!fs.existsSync(dir)) return {};
+  const size = treeSize(dir, Math.min(deadline, Date.now() + each), caches);
+  return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
+};
+
+/**
+ * What one effort takes, from its worktrees' sizes: `{ bytes, grew, since, over }`.
+ * `grew` is null where either side of the comparison was cut short. A `beat`
+ * makes this measure the one the next is compared with.
+ */
+function outputOf(trees, data, { limit, beat = false, now = Date.now() }) {
+  const sized = trees.filter((item) => item.size_bytes !== undefined);
+  if (!sized.length) return null;
+  const out = { bytes: 0, grew: 0, since: null, partial: sized.some((item) => item.size_partial) };
+  for (const item of sized) {
+    const before = data.trees[item.path];
+    const said = { at: now, bytes: item.size_bytes, ...(item.size_partial ? { partial: true } : {}) };
+    out.bytes += item.size_bytes;
+    if (before) {
+      out.grew = out.grew === null || before.partial || item.size_partial ? null : out.grew + item.size_bytes - before.bytes;
+      out.since = Math.min(out.since ?? Infinity, before.at);
+    } else if (!item.size_partial && out.grew !== null) out.grew += item.size_bytes;
+    if (beat || !before || now - before.at > 24 * 3600 * 1000) data.trees[item.path] = said;
+  }
+  if (out.since === null) out.grew = null;
+  out.over = limit > 0 && out.bytes > limit * 1024 ** 3;
+  return out;
+}
+
+/** `205 GB, up 12 GB since 13:00, over the 100 GB of output-warn`. */
+export function outputWords(output, limit) {
+  const amount = (bytes) => sizeAmount({ size_bytes: bytes, size_gb: gbOf(bytes) });
+  const moved = output.grew !== null && Math.abs(output.grew) >= 1024 ** 3;
+  return `${output.partial ? 'at least ' : ''}${amount(output.bytes)}${moved ? `, ${output.grew > 0 ? 'up' : 'down'} ${amount(Math.abs(output.grew))} since ${clock(output.since)}` : ''}${output.over ? `, over the ${limit} GB of output-warn` : ''}`;
+}
+
+/** How long a beat spends on sizes, and how long it waits for one `trim` command. */
+const BEAT_SIZE_MS = 30000;
+const TRIM_MS = 2 * 60 * 1000;
+
+/**
+ * Keeps running efforts' build output bounded, on a heartbeat's beat: trims
+ * Cargo's, runs each `trim` the repository's `outside:` declares, then measures
+ * what each of `efforts` (`{ effort, surface, builders }`) takes. A `trim` runs
+ * once in `trim-after` hours, or on each beat while an effort is over its limit.
+ * Returns `{ limit, freed, efforts, failed }`, the sizes by effort.
+ */
+export function tendOutput(repoDir, efforts, { now = Date.now(), budget = BEAT_SIZE_MS } = {}) {
+  const where = locate(path.join(repoDir, '.aep'));
+  const settings = readSettings(aepIn(where.main, where));
+  const trees = worktreeList(where.repo);
+  const data = readOutput(where);
+  const freed = trimEfforts(where, trees, liveReach(where, [], trees)).reduce((sum, item) => sum + item.bytes, 0);
+  const paths = (effort) => [effort.surface, ...(effort.builders ?? []).map((item) => item.path)].filter((at) => at && !same(at, where.main));
+  const failed = [];
+  const held = efforts.flatMap(paths);
+  const over = efforts.some((effort) => settings.outputWarn > 0 && paths(effort).reduce((sum, at) => sum + (data.trees[at]?.bytes ?? 0), 0) > settings.outputWarn * 1024 ** 3);
+  for (const command of held.length && settings.trimAfter > 0 ? new Set(settings.outside.map((item) => item.trim).filter(Boolean)) : []) {
+    if (!over && now - (Number(data.trims[command]) || 0) < settings.trimAfter * 3600 * 1000) continue;
+    const result = spawnSync(command, {
+      cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: TRIM_MS,
+      env: { ...process.env, AEP_TREES: held.join(path.delimiter), AEP_REPO: where.main },
+    });
+    data.trims[command] = now;
+    if (result.status !== 0) failed.push(`${command}: ${result.error?.code === 'ETIMEDOUT' ? `still running after ${TRIM_MS / 60000} minutes` : `${result.stderr ?? ''}`.trim().split(/\r?\n/).at(-1) || `exit ${result.status}`}`);
+  }
+  const deadline = Date.now() + budget;
+  const out = {};
+  efforts.forEach((effort, at) => {
+    // Each gets its share of what is left, so one large folder never hides the rest.
+    const size = sizer(deadline, Math.max(1000, (deadline - Date.now()) / (efforts.length - at)), data.caches);
+    const sized = outputOf(paths(effort).map((dir) => ({ path: dir, ...weigh(dir, size) })), data, { limit: settings.outputWarn, beat: true, now });
+    if (sized) out[effort.effort] = { ...sized, words: outputWords(sized, settings.outputWarn) };
+  });
+  saveOutput(where, data);
+  return { limit: settings.outputWarn, freed, efforts: out, failed };
 }
 
 function isRealDir(at) {
@@ -3131,7 +3302,11 @@ const SIZE_ITEM_MS = 25000;
  * `shared` is for a page others see: the human's own file for the project
  * changes nothing in it.
  */
-export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
+export function boardFor(repoDir, options = {}) {
+  return askingOnce(() => readBoard(repoDir, options), { trees: true });
+}
+
+function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const root = path.join(repoDir, '.aep');
   const where = locate(root);
   const settings = readSettings(root, { shared });
@@ -3141,21 +3316,8 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
   // Sizing a large build folder takes tens of seconds: each folder gets a
   // share of the budget, and one cut short says "at least".
   const deadline = Date.now() + SIZE_BUDGET_MS;
-  const sized = (dir) => {
-    if (!sizes || !fs.existsSync(dir)) return {};
-    const size = treeSize(dir, Math.min(deadline, Date.now() + SIZE_ITEM_MS));
-    return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
-  };
-  // A worktree's size counts what it reaches outside itself, each folder named.
-  const footprint = (dir) => {
-    const own = sized(dir);
-    if (own.size_bytes === undefined) return own;
-    const reach = reachOf(dir).targets.map((item) => ({ path: item.path, via: item.via, ...sized(item.path) }));
-    if (reach.length === 0) return own;
-    const bytes = own.size_bytes + reach.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
-    const partial = own.size_partial || reach.some((item) => item.size_partial);
-    return { size_bytes: bytes, size_gb: gbOf(bytes), ...(partial ? { size_partial: true } : {}), reach };
-  };
+  const sized = sizes ? sizer(deadline, SIZE_ITEM_MS, output?.caches) : () => ({});
+  const footprint = (dir) => weigh(dir, sized);
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
   const aepDir = aepIn(where.main, where);
@@ -3219,6 +3381,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
       ...(holder ? footprint(holder.path) : {}),
       builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...footprint(tree.path) })),
       checks: { ticked: checks.ticked, total: checks.total },
+      next_check: checks.open[0] ?? null,
       stage: stage.stage,
       ...(stage.round ? { stage_round: stage.round } : {}),
       ...(stage.build ? { stage_build: stage.build } : {}),
@@ -3513,6 +3676,7 @@ function renderBoard(boards, colour = colours()) {
       if (effort.name) out.push(`  ${''.padEnd(30)} named ${effort.name}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
+      if (effort.output?.grew) out.push(`  ${''.padEnd(30)} takes ${effort.output.words}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);
       for (const item of effort.waiting ?? []) waiting.push(`${path.basename(board.repo)}/${effort.effort}: ${item}`);
     }
@@ -3573,7 +3737,18 @@ function status(root, args) {
       swept.freed.push(...clearLeftBehind(where, [...found.auto, ...found.offer]));
     }
     longPathsFor(where);
-    const board = boardFor(where.main, { sizes: true });
+    // Measured against the last beat, and against the last status where no beat runs.
+    const output = readOutput(where);
+    const limit = readSettings(aepIn(where.main, where)).outputWarn;
+    const board = boardFor(where.main, { sizes: true, output });
+    for (const effort of board.efforts) {
+      const { surface, size_bytes, size_partial } = effort;
+      const taken = outputOf([{ path: surface, size_bytes, size_partial }, ...(effort.builders ?? [])].filter((item) => item.path && !same(item.path, where.main)), output, { limit });
+      if (!taken) continue;
+      effort.output = { ...taken, words: outputWords(taken, limit) };
+      if (taken.over) board.disk.warnings.push(`${effort.effort} takes ${effort.output.words}: its agent removes the build output it no longer needs, or the limit goes up in settings.md`);
+    }
+    saveOutput(where, output);
     // What each worktree reaches is remembered, so it is found again if the worktree goes by other means.
     for (const item of board.efforts.flatMap((effort) => [{ path: effort.surface, ...effort }, ...(effort.builders ?? [])])) {
       if (item.path && item.size_bytes !== undefined) rememberReach(where, item.path, (item.reach ?? []).map((one) => one.path));
@@ -3835,9 +4010,11 @@ function route(root, args) {
   const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
   let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
   // Frontier asked for where the model that serves strong serves it too: the
-  // most that model can do is the frontier, so it runs at the cap.
+  // most that model can do is the frontier, so it runs as high as
+  // no person has to ask for.
   const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
-  if (alone) level = cap.level;
+  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
+  if (alone && effortRank(level) < effortRank(most)) level = most;
   let step = null;
   if (escalate) {
     const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };
@@ -3847,7 +4024,7 @@ function route(root, args) {
     level = up.level;
   }
   const notes = [...pick.notes];
-  if (alone && !escalate) notes.push(`${pick.model.id} serves strong and frontier, so frontier runs it at the cap, ${level}`);
+  if (alone && !escalate) notes.push(`${pick.model.id} serves strong and frontier, so frontier runs it at ${level}`);
   if (pick.raise && !wantedLevel && !escalate) {
     const raised = levelUp(level, cap.level);
     if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
@@ -3859,7 +4036,7 @@ function route(root, args) {
     notes.push({
       model: `escalated from ${step.from} to ${step.model} at ${level}: ${escalate}. ${next}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`,
       level: `escalated from ${step.from} to ${level} on the same model, the strongest the roster has for ${role}: ${escalate}. ${next}`,
-    }[step.to] ?? `nothing stronger is left for ${role} than ${step.from}: ${escalate}. Running it again changes nothing: change the approach, split the problem, or ask the human for a higher cap or a stronger model`);
+    }[step.to] ?? `nothing stronger is left for ${role} than ${step.from}: ${escalate}. Running it again changes nothing: change the approach, split the problem, or ask the human for a stronger model or a higher level: max only by their word, --level max`);
   }
   if (flag('level') && !own && !escalate) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
@@ -4291,13 +4468,13 @@ function settled(where, effort, surfaces = []) {
 }
 
 const COMMANDS = {
-  status,
-  route,
+  status: (root, args) => askingOnce(() => status(root, args)),
+  route: (root, args) => askingOnce(() => route(root, args)),
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
   gate,
-  footprint,
+  footprint: (root, args) => askingOnce(() => footprint(root, args)),
   review,
   builder,
   check,
@@ -4388,7 +4565,7 @@ async function pageCommand(file, argv, cwdRoot) {
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href);
-  return build(root, args);
+  return askingOnce(() => build(root, args));
 }
 
 const HELP = ['help', '--help', '-h'];

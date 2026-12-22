@@ -44,8 +44,8 @@ the human, and on a yes run it again with `--update --claude-md`. Then:
    `stack:`, `setup:` (the command that
    prepares a fresh worktree, such as `pnpm install --frozen-lockfile`),
    `gate:` (the check command CI runs, or its fast part; run it once and time
-   it before you write it down), and `outside:`, each folder a build writes outside the checkout with its owner
-   and cleanup.
+   it before you write it down), and `outside:`, each folder a build writes outside the checkout with its owner,
+   its cleanup, and a `trim` where its tool never deletes old output.
 2. Fill `contexts/repository.md` with what an agent would get wrong from the
    code alone: words that mean something else here, traps, where a surprising
    thing lives. No tour of the folders; it can read those. Delete the file where

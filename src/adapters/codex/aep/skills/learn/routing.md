@@ -20,14 +20,14 @@ with it.
    nothing at all takes the strongest there is, and says so.
 4. The level: the parent's `--level`, else the spec's `effort:` for the roles
    that take the effort's, else the entry's `levels:`, else the blueprint's;
-   raised to the floor's level, then lowered to the cap. Frontier runs at the
-   cap where the model that serves strong serves it too.
+   raised to the floor's level, then lowered to the cap. Frontier runs at
+   `xhigh`, or a lower cap, where the model that serves strong serves it too.
 
 ## When the work failed
 
 `--escalate "<why>"` gives something stronger, one step at a time: the next
 tier's model where it is another one, else the same model a level higher, up to
-the cap. Say what failed with `--tier` and `--level` where it was not the role's
+the cap and never to `max`. Say what failed with `--tier` and `--level` where it was not the role's
 usual; the route prints both for the next step. At the top it says nothing
 stronger is left: then change the approach, or ask the human for a higher cap or
 a stronger model, since the same run again changes nothing.

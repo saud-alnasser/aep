@@ -570,7 +570,7 @@ function holdsHome(dir) {
  * an earlier release kept them, each a folder outside the checkout the project
  * writes: an absolute `path`, the `owner` that writes it, and the `cleanup`
  * that frees it after worktrees go. One missing any of them fails, and so does
- * a `trim-after` that is not a number of hours.
+ * a `trim-after` that is not a number of hours, or an `output-warn` that is not one of GB.
  */
 export function checkOutsideDeclared(root) {
   return [SETTINGS_FILE, 'rules/version-control.md'].flatMap((rel) => outsideDeclaredIn(root, rel));
@@ -594,11 +594,13 @@ function outsideDeclaredIn(root, rel) {
         else if (!ABSOLUTE.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} has the relative path ${item.path.trim()}: give the absolute path`);
         else if (/^(?:[A-Za-z]:)?[\\/]*$/.test(item.path.trim()) || /(^|[\\/])\.\.([\\/]|$)/.test(item.path)) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a drive root, or a path through .., is never one build's folder`);
         else if (/^[\\/]{2}[^\\/]+[\\/]+[^\\/]+[\\/]*$/.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a network share's root is never one build's folder`);
+        else if (item.trim !== undefined && (typeof item.trim !== 'string' || !item.trim.trim())) hits.push(`${rel}: outside: entry ${at + 1} has an empty trim: give the command that removes only what no build uses any more, or leave it out`);
         else if (holdsHome(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: it is or holds the home folder, never one build's folder`);
       });
     }
   }
   if (fields['trim-after'] !== undefined && !(Number(fields['trim-after']) >= 0)) hits.push(`${rel}: trim-after is ${fields['trim-after']}: give the hours before superseded build output is trimmed, or 0 for never`);
+  if (fields['output-warn'] !== undefined && !(Number(fields['output-warn']) >= 0)) hits.push(`${rel}: output-warn is ${fields['output-warn']}: give the GB one effort may take before it is named, or 0 for never`);
   return hits;
 }
 

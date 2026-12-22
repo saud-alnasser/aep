@@ -2810,17 +2810,105 @@ section('disk', async () => {
     ok(fs.existsSync(t.at('crateA')) && fs.existsSync(t.at('crateB')), 'two crates\' tests that share a name but not a crate root are both kept', listFiles(t.profile));
     ok(fs.existsSync(t.at('bareOld')) && fs.existsSync(t.at('bareNew')), 'and an executable with no dep-info is never trimmed', listFiles(t.profile));
     ok(!fs.existsSync(path.join(t.profile, 'incremental', 'app-1x2y')) && fs.existsSync(t.at('cacheNew')), 'an incremental cache past the cut-off goes; a recent one stays', listFiles(t.profile));
-    ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.skipped.length === 0, 'and it says what it freed', trimmed);
+    ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.busy.length === 0, 'and it says what it freed', trimmed);
     const busy = cargoTarget('trim-busy');
     fs.utimesSync(path.join(busy.profile, 'deps'), new Date(), new Date());
     const left = trimCargo(busy.target, { hours: 6 });
-    ok(left.files === 0 && left.skipped.length === 1 && fs.existsSync(busy.at('old')), 'a profile written to in the last ten minutes is left for the build running there', left);
+    ok(left.files === 1 && left.busy.length === 1 && fs.existsSync(busy.at('old')) && fs.existsSync(busy.at('older')), 'a profile written to in the last ten minutes keeps the older copies a test run may be about to start, and loses only its stale cache', left);
     const writing = cargoTarget('trim-writing');
     write(writing.profile, 'deps/app-9999999999999999.rcgu.o', 'o');
     for (const dir of ['deps', '.']) age(path.join(writing.profile, dir), 1);
     const held = trimCargo(writing.target, { hours: 6 });
-    ok(held.files === 0 && held.skipped.length === 1, 'so is one where a file in deps was written just now, whatever its folder\'s time says', held);
+    ok(held.files === 1 && held.busy.length === 1 && fs.existsSync(writing.at('old')), 'so does one where a file in deps was written just now, whatever its folder\'s time says', held);
     eq(trimCargo(cargoTarget('trim-off').target, { hours: 0 }).files, 0, 'trim-after: 0 trims nothing');
+
+    // What no build can use goes while one runs: an output whose build record is
+    // gone, and a copy with two newer ones its record says were built the same way.
+    const running = (name) => {
+      const target = tempDir(name);
+      const profile = path.join(target, 'debug');
+      const at = (file) => path.join(profile, 'deps', file);
+      const put = (file, hours, settings = null) => {
+        write(profile, `deps/${file}`, 'b'.repeat(4096));
+        age(at(file), hours);
+        if (settings) write(profile, `.fingerprint/pkg-${/[0-9a-f]{16}/.exec(file)[0]}/test-integration-test-run.json`, JSON.stringify({ rustc: hours, deps: [[hours, 'x', false, 1]], local: [], ...settings }));
+      };
+      const same = { features: '[]', target: 1, profile: 2, path: 3, rustflags: [] };
+      put('run-aaaaaaaaaaaaaaa1.exe', 0, same);
+      put('run-aaaaaaaaaaaaaaa2.exe', 8, same);
+      put('run-aaaaaaaaaaaaaaa3.exe', 9, same);
+      put('run-aaaaaaaaaaaaaaa4.exe', 10, { ...same, features: '["slow"]' });
+      put('run-bbbbbbbbbbbbbbb1.exe', 9);
+      put('run-bbbbbbbbbbbbbbb1.pdb', 9);
+      put('run-bbbbbbbbbbbbbbb2.exe', 1);
+      put('librun-bbbbbbbbbbbbbbb3.rlib', 9);
+      return { target, profile, at };
+    };
+    const live = running('trim-running');
+    const took = trimCargo(live.target, { hours: 6 });
+    ok(took.busy.length === 1 && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.exe')) && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.pdb')), 'while a build runs, an old output whose build record is gone goes, with its debug file', { took, files: listFiles(live.profile) });
+    ok(fs.existsSync(live.at('run-bbbbbbbbbbbbbbb2.exe')) && fs.existsSync(live.at('librun-bbbbbbbbbbbbbbb3.rlib')), 'a recent one without a record stays, and so does a library', listFiles(live.profile));
+    ok(!fs.existsSync(live.at('run-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa2.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa4.exe')), 'and a copy goes with two newer ones of its settings, never one built with other features', listFiles(live.profile));
+    eq(trimCargo(live.target, { hours: 6 }).files, 0, 'a second trim finds nothing more');
+    const renamed = running('trim-renamed');
+    fs.renameSync(path.join(renamed.profile, '.fingerprint', 'pkg-aaaaaaaaaaaaaaa1'), path.join(renamed.profile, '.fingerprint', 'pkg-other'));
+    trimCargo(renamed.target, { hours: 6 });
+    ok(fs.existsSync(renamed.at('run-bbbbbbbbbbbbbbb1.exe')), 'where even the newest output has no record, records are read as named another way and nothing goes for lacking one', listFiles(renamed.profile));
+
+    // Sizing reads a cache again only when it changed.
+    const { treeSize } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    const heavy = cargoTarget('trim-sized');
+    const caches = {};
+    const whole = treeSize(heavy.target, Infinity, caches);
+    eq(whole.bytes, treeSize(heavy.target).bytes, 'a size with its caches remembered is the plain size');
+    const remembered = Object.values(caches)[0];
+    ok(Object.keys(remembered ?? {}).length === 2, 'each incremental cache is remembered with its time', caches);
+    for (const name of Object.keys(remembered)) remembered[name][1] += 5;
+    eq(treeSize(heavy.target, Infinity, caches).bytes, whole.bytes + 10, 'one that has not changed is not read again');
+    fs.utimesSync(path.join(heavy.profile, 'incremental', 'app-3z4w'), new Date(), new Date());
+    eq(treeSize(heavy.target, Infinity, caches).bytes, whole.bytes + 5, 'and one that has is');
+
+    // A heartbeat's beat trims, runs the project's own trim, and says what each effort takes.
+    {
+      const repo = installedRepo('disk-beat');
+      const aep = run(repo);
+      const log = path.join(tempDir('disk-beat-log'), 'trims.txt');
+      write(repo, 'tools/trim.mjs', `import fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(log)}, process.env.AEP_TREES + '\\n');\n`);
+      fs.appendFileSync(path.join(repo, '.gitignore'), 'target\n');
+      const settings = path.join(repo, '.aep', 'settings.md');
+      const plain = read(settings);
+      const set = (warn) => fs.writeFileSync(settings, plain.replace(/\n---\n/, `\noutput-warn: ${warn}\noutside:\n  - path: ${path.dirname(log).replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node -e 0\n    trim: node tools/trim.mjs\n---\n`), 'utf8');
+      set(100);
+      commitAll(repo, 'chore: declare a trim');
+      draft(repo, 'growing');
+      const opened = aep(repo, 'open', 'growing').out;
+      const built = cargoTarget('trim-beat');
+      fs.renameSync(built.target, path.join(opened.surface, 'target'));
+      const beat = () => aep(repo, 'catchup', opened.effort, '--beat', '--json').out;
+      const first = beat();
+      const old = path.join(opened.surface, 'target', 'debug', 'deps', path.basename(built.at('old')));
+      ok(!fs.existsSync(old) && first?.output?.freed > 0, 'a beat trims what the efforts no longer use', first?.output ?? first);
+      ok(first?.output?.efforts?.[opened.effort]?.bytes > 0 && first.output.efforts[opened.effort].over === false, 'and measures what each takes', first?.output);
+      eq(read(log).trim().split(/\r?\n/).map((line) => path.resolve(line).toLowerCase()), [path.resolve(opened.surface).toLowerCase()], 'it runs the trim the project declares, with the open efforts\' worktrees');
+      write(opened.surface, 'target/debug/big.bin', 'b'.repeat(3 * 1024 * 1024));
+      const second = beat();
+      ok(second?.output?.efforts?.[opened.effort]?.grew >= 3 * 1024 * 1024 && second.output.freed === 0, 'the next beat says how much it grew since', second?.output);
+      eq(read(log).trim().split(/\r?\n/).length, 1, 'and does not run the declared trim again within trim-after hours');
+      set(0.001);
+      const third = beat();
+      const view = third?.efforts?.find((item) => item.name === opened.effort);
+      ok(view?.output?.over === true && /over the 0\.001 GB of output-warn/.test(third.markdown) && third.steps.some((line) => line.startsWith('disk: tell ')), 'an effort over output-warn is named in the report, and its agent is told', third?.markdown);
+      // Five minutes on, it is another beat and not the same one again.
+      const past = path.join(repo, '.aep', 'scratch', 'catchup', `effort.${opened.effort}.json`);
+      const kept = json(read(past));
+      fs.writeFileSync(past, JSON.stringify({ ...kept, beat: { ...kept.beat, at: kept.beat.at - 10 * 60000 } }), 'utf8');
+      const fourth = beat();
+      ok(!fourth?.steps?.some((line) => line.startsWith('disk: tell ')), 'once, not on every beat', fourth?.steps);
+      eq(read(log).trim().split(/\r?\n/).length, 3, 'while one is over the limit each beat runs the declared trim');
+      const listed = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo }).stdout;
+      ok(/takes .*over the 0\.001 GB of output-warn/.test(listed), 'and aep status names it too', listed);
+      ok(aep(repo, 'catchup', opened.effort, '--json').out?.output === null, 'a catch-up asked for by the human trims and measures nothing');
+    }
 
     // Status trims each open effort's target, inside its worktree or reached from it.
     const repo = installedRepo('disk-trim');
@@ -2878,11 +2966,12 @@ section('disk', async () => {
     withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
     let r = run(repo)(repo, 'check');
     ok(r.code === 0 && !/outside:/.test(r.out), 'a full outside: entry passes the check', r.out);
-    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\ntrim-after: soon\n`);
+    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\n  - path: /srv/other\n    owner: tools/o.mjs\n    cleanup: node tools/o.mjs\n    trim: ""\ntrim-after: soon\noutput-warn: lots\n`);
     r = run(repo)(repo, 'check');
     ok(r.code === 1 && /outside: entry 1 has the relative path build\/targets/.test(r.out), 'a relative path fails it', r.out);
     ok(/outside: entry 2 has no cleanup/.test(r.out) && /outside: entry 3 is not a map/.test(r.out), 'so does an entry without its cleanup, and one written on one line', r.out);
-    ok(/trim-after is soon/.test(r.out), 'and a trim-after that is not a number of hours', r.out);
+    ok(/trim-after is soon/.test(r.out) && /output-warn is lots/.test(r.out), 'and a trim-after that is not a number of hours, or an output-warn that is not one of GB', r.out);
+    ok(/outside: entry 7 has an empty trim/.test(r.out), 'and an empty trim', r.out);
     ok(/outside: entry 4 names C:\/: a drive root/.test(r.out), 'and a drive root, which is never one build\'s folder', r.out);
     ok(/outside: entry 5 names \/\/server\/share: a network share's root/.test(r.out) && /outside: entry 6 names .*: it is or holds the home folder/.test(r.out), 'and a network share\'s root, or a folder holding the home folder', r.out);
   }
@@ -4411,7 +4500,8 @@ section('effort', async () => {
     return [up.pick.model?.id, up.level, up.to];
   };
   eq([climb({ tier: 'balanced', level: 'medium' }), climb({ tier: 'strong', level: 'medium' }), climb({ tier: 'strong', level: 'high' }), climb({ tier: 'frontier', level: 'xhigh' }), climb({ tier: 'strong', level: 'max' })],
-    [['claude-opus-5-6', 'medium', 'model'], ['claude-opus-5-6', 'high', 'level'], ['claude-opus-5-6', 'xhigh', 'level'], ['claude-opus-5-6', 'max', 'level'], ['claude-opus-5-6', 'max', null]], 'failed work goes to a stronger model, then up a level at a time to the cap, then nowhere');
+    [['claude-opus-5-6', 'medium', 'model'], ['claude-opus-5-6', 'high', 'level'], ['claude-opus-5-6', 'xhigh', 'level'], ['claude-opus-5-6', 'xhigh', null], ['claude-opus-5-6', 'max', null]], 'failed work goes to a stronger model, then up a level at a time to xhigh, then nowhere: max is never reached by itself, whatever the cap');
+  eq([contract.roleLevel('builder', { spec: 'max', cap: 'max' }), contract.levelUp('high', 'max'), contract.levelUp('xhigh', 'max'), contract.levelUp('max', 'high')], ['max', 'xhigh', 'xhigh', 'high'], 'a spec that names max still gets it where the cap allows');
   eq([climb({ tier: 'balanced', level: 'high' }), climb({ tier: 'strong', level: 'high' }, { cap: 'high' })], [['claude-opus-5-6', 'high', 'model'], ['claude-opus-5-6', 'high', null]], 'a stronger model never starts below the level that failed, and the cap still holds');
   profile(ROSTER_542);
   const gatedTop = contract.modelRoster({ home });
@@ -4793,7 +4883,7 @@ section('effort', async () => {
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
   ok(/## A visual in the chat/.test(runtimes) && /Without one, the text bars carry it/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
@@ -5099,6 +5189,19 @@ section('catchup', async () => {
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
   ok(/^show: the report above, copied line by line/m.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
 
+  // What is done, under way and next comes from files, so no thread is read for it.
+  const past = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');
+  const lastBeat = json(read(past));
+  fs.writeFileSync(past, JSON.stringify({ ...lastBeat, beat: { ...lastBeat.beat, at: lastBeat.beat.at - 10 * MIN } }), 'utf8');
+  write(opened.out.surface, 'rows.txt', 'x');
+  git(opened.out.surface, 'add', 'rows.txt');
+  git(opened.out.surface, 'commit', '-q', '-m', 'feat(csv): write every row');
+  aep(opened.out.surface, 'note', '1-csv-export', 'checking the header row');
+  const filled = run(repo, 'alpha', '--beat').stdout;
+  ok(/- \*\*Done:\*\* \d+ commits?, the last: write every row\n- \*\*Now:\*\* checking the header row \(\d\d:\d\d\)\n- \*\*Next:\*\* it exports\n/.test(filled), 'a beat fills in done from the commits since the last, now from the agent\'s note and next from the first open check', filled);
+  const better = node(script, ['catchup', 'alpha', '--beat', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"thread":"running","now":"in its own words"}}}' }).stdout;
+  ok(/\*\*Now:\*\* in its own words/.test(better) && /\*\*Next:\*\* it exports/.test(better), 'what the agent gives stands before each', better);
+
   // The timer: one general message from the template, for a vision and for an effort.
   const armed = json(run(repo, 'alpha', '--timer', '--json').stdout);
   eq([armed?.title, armed?.every, armed?.everyMs, armed?.message?.split('\n')[0]], ['Vision alpha \u00b7 First playable \u00b7 heartbeat', '1h', 3600000, '/aep:vision alpha: heartbeat'], 'a vision\'s timer has its title, interval and call');
@@ -5207,6 +5310,33 @@ section('knowledge', async () => {
   ok(JSON.stringify(round.pages) === JSON.stringify(['contexts/billing.md', 'references/build.md']) && /contexts\/billing\.md, references\/build\.md speak of what changed: correct or delete/.test(round.summary) && /report what in them is no longer true/.test(round.brief), 'a review round names them to whoever made the change and to the reviewer', round);
   git(repo, 'rm', '-q', '-r', 'src/web');
   ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/web\/pages\.md: paths: src\/web matches no file/.test(line)), 'check warns of a page whose files are gone');
+});
+
+section('speed', () => {
+  // What costs time is starting git, so what is counted is how often, not how long.
+  const repo = installedRepo('speed');
+  const aep = aepIn(repo);
+  for (const slug of ['one', 'two', 'three']) { draft(repo, slug); aep(repo, 'open', slug); }
+  const trace = path.join(tempDir('speed-trace'), 'trace');
+  const asked = (script, scriptArgs, cwd, input) => {
+    fs.rmSync(trace, { force: true });
+    node(script, scriptArgs, { cwd, input, env: { ...ENV, GIT_TRACE2_EVENT: trace.replace(/\\/g, '/') } });
+    return (fs.existsSync(trace) ? read(trace).match(/"event":"start".*/g) ?? [] : []).map((line) => json(`{${line}`)?.argv?.slice(1).join(' ')).filter((line) => !/^(?:-C \S+ )?(?:maintenance|gc|trace2)/.test(line ?? ''));
+  };
+  const twice = (list, pattern) => { const seen = list.filter((line) => pattern.test(line)); return seen.length - new Set(seen).size; };
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  for (const command of ['status', 'board', 'catchup']) {
+    const list = asked(script, [command], repo);
+    ok(list.length > 0 && twice(list, /^remote$/) === 0 && list.length < 45, `aep ${command} asks git which remotes there are once, and starts it ${list.length} times`, list);
+  }
+  const surface = path.join(repo, '.aep', 'worktrees', '1-one');
+  const stop = (cwd) => asked(path.join(HOOKS, 'stop.mjs'), [], cwd, JSON.stringify({ cwd, session_id: 's', stop_hook_active: false }));
+  eq([stop(surface), stop(repo), stop(path.join(surface, '.aep'))], [[], [], []], 'the Stop hook starts nothing while a check is open, or in the main checkout');
+  tick(path.join(surface, '.aep', 'efforts', '1-one', 'spec.md'));
+  ok(stop(surface).length > 0, 'and looks once every check is ticked');
+  const push = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push origin 1-one' }, cwd: surface }));
+  ok(push.length > 0 && push.length <= 14, `the guard starts git ${push.length} times for a push`, push);
+  eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
 });
 
 section('hooks', () => {

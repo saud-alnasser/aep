@@ -31,6 +31,9 @@ long-paths: warn
 #   - path: D:/build
 #     owner: tools/cargo/target.mjs
 #     cleanup: node tools/cargo/clean-stale.mjs
+# An entry may add trim: a command safe while builds run, which removes only what
+# none uses any more. A heartbeat runs it with the open worktrees in AEP_TREES.
+# AEP trims Cargo's output itself.
 
 # The rest fits a machine or a person, so each has a default, and belongs in
 # ~/.aep/settings.md or settings.local.md unless the project itself needs it.
@@ -49,10 +52,12 @@ long-paths: warn
 # Isolated builder worktrees per effort (aep builder). Builders share the
 # effort's worktree by default; 0 means they always do.
 # builder-worktrees: 1
-# Hours before aep status and close trim what Cargo superseded in an open
-# effort's target: older copies of executables and their debug files in deps,
-# and stale incremental caches. Libraries are never trimmed. 0 never.
+# Hours before a heartbeat, aep status or close trims what Cargo no longer uses
+# in an open effort's target: executables and their debug files, and stale
+# incremental caches, also while it builds. Never a library. 0 never.
 # trim-after: 6
+# GB one effort may take before the heartbeat and aep status name it. 0 never.
+# output-warn: 100
 ---
 
 # Settings

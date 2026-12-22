@@ -22,6 +22,23 @@ touches no words of yours until you accept the diff.
 - **Pages that stay true.** `aep review` names each context, rule and reference
   that speaks of the files an effort changed, for the agent to correct or delete,
   and `aep check` warns of one whose files are gone.
+- **`max` only when you ask.** Work that fails goes up to a stronger model or to
+  `xhigh`, and never to `max` by itself, whatever your cap: it tends to overthink
+  and costs far more for no gain. A spec or `--level max` still names it.
+- **Faster.** `aep status`, the board and the catch-up ask git each question once,
+  the guard hook starts no git for an ordinary command, and the Stop hook starts
+  nothing at all while a check is open.
+- **Build output that stays bounded while an effort runs.** Each heartbeat removes
+  what Cargo can no longer use, also in an effort that builds all day: outputs whose
+  build record is gone, copies superseded twice, and stale caches. It never takes
+  what a running build or test may need. A project with another build tool names its
+  own `trim` command. The heartbeat and `aep status` say how much each effort takes
+  and how fast it grows, and name one over `output-warn` (100 GB). Measuring reads
+  only what changed, so `aep status` is quicker where targets are large.
+- **A heartbeat costs less.** A report reads what each effort did, is doing and does
+  next from its commits, its `aep note` and its spec, so the agent no longer reads
+  every thread for it. It gives only what files cannot know: which threads stopped,
+  and what you have to decide.
 - **Nothing left behind.** A hook writes down each temporary file an agent's command
   is about to make, and `aep footprint` lists them with the programs and containers
   still running from an effort's folder. The agent goes through the list: remove it,
