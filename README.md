@@ -1,25 +1,30 @@
 <div align="center">
 
-<img src="src/assets/icon.png" alt="The AEP icon" width="112">
+<img src="src/assets/icon.png" alt="The AEP icon" width="104">
 
 # AEP
 
-### The Agentic Engineering Protocol
-
-**Tell the agent what you want once. Get back finished, verified pull requests.**
+**Tell the agent what you want once.<br>Get back finished, verified pull requests.**
 
 [![Integration](https://github.com/saud-alnasser/aep/actions/workflows/integration.yml/badge.svg)](https://github.com/saud-alnasser/aep/actions/workflows/integration.yml)
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-blue.svg)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](#%EF%B8%8F-working-on-aep-itself)
-[![Runtime: Node](https://img.shields.io/badge/runtime-Node-339933.svg?logo=node.js&logoColor=white)](#%EF%B8%8F-working-on-aep-itself)
-[![Plugins: Claude Code, Codex, Antigravity, Grok Build](https://img.shields.io/badge/plugins-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Antigravity%20%C2%B7%20Grok%20Build-38BDF8.svg)](INSTALL.md)
 
 [Quick start](#-quick-start) •
-[Install](INSTALL.md) •
 [How it works](#-how-it-works) •
-[Files](#%EF%B8%8F-where-everything-lives) •
+[Watch it work](#-watch-it-work) •
+[Make it yours](#%EF%B8%8F-make-it-yours) •
 [Specification](specs.md) •
 [Changelog](CHANGELOG.md)
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/board-dark.png">
+  <img src=".github/assets/board-light.png" alt="The live board of an example project: how far the vision is, one question that needs the human, then the changes under way, each with its five stages and its checks" width="860">
+</picture>
+
+<sub>The live board, here with an example project. No model draws it, so watching costs nothing.</sub>
 
 </div>
 
@@ -27,32 +32,70 @@
 
 ## 👋 What is AEP?
 
-AEP is a small protocol for building software with AI agents. You install it
-into a repository. From then on, any agent working there knows how to take your
-vision, cut it into pull-request-sized pieces of work, build each piece, prove
-it works, and bring it up to date for you to merge.
+The Agentic Engineering Protocol is a small set of files you install into a
+repository. From then on, any coding agent working there knows how to take what
+you want, cut it into pull requests, build each one, prove it works, and bring
+it to you ready to merge.
 
-It stays out of the agent's way. Six rules always hold. Everything else is the
-agent's judgement: architecture, design, UI, tests. You answer the questions
-only you can answer, once, at the start.
+<table>
+<tr>
+<td width="33%" valign="top">
 
-| | |
-| --- | --- |
-| 📄 **Plain files** | Everything lives in `.aep/` as Markdown. No database, no service. Read it, diff it, commit it. |
-| 🤖 **Any agent** | Claude Code, Codex, Antigravity and Grok Build (a plugin each), and any other that reads `AGENTS.md`. Where the runtime runs threads, each piece of work gets its own. |
-| 🎯 **Vision first, then autonomy** | One interview about what you want, what done looks like, and your taste. Then the agents run. |
-| 🧑‍🎨 **The agent owns the work** | One agent owns each change end to end, including its design. |
-| ✅ **Done means evidence** | Every check is ticked with the command that proved it, or the screenshot, and your repository's own `gate:` command has to pass before a change closes. |
-| 🧭 **Starts in the right place** | A request finds its open issue, a too-big request becomes a vision, and blocked work waits for what it builds on to merge, unless you grant `allow: [stack]`. |
-| 🔀 **Lands clean** | A finished change has the latest default branch merged in, never a rebase, free of conflicts, and green before it is ready. |
-| 🧠 **Learns once** | Tool knowledge is written down pinned to its version, and shared across your projects. |
-| 🧑‍⚖️ **You decide** | Agents never merge, release or publish, unless you grant a merge up front for one change or one vision. |
+**🎯 Asked once**
+
+One interview at the start: what it is for, what done looks like, your taste.
+Then the agents run.
+
+</td>
+<td width="33%" valign="top">
+
+**🧑‍🎨 Owned end to end**
+
+One agent owns each change, its design included. Six rules hold; the rest is its
+judgement.
+
+</td>
+<td width="33%" valign="top">
+
+**✅ Done means evidence**
+
+Every check carries the command that proved it, or the screenshot, and your own
+`gate:` command has to pass.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**🧑‍⚖️ You decide**
+
+Agents never merge, release or publish, unless you grant a merge up front.
+
+</td>
+<td valign="top">
+
+**📄 Plain files**
+
+Everything is Markdown in `.aep/`. No service, no database. Read it, diff it,
+commit it.
+
+</td>
+<td valign="top">
+
+**🤖 Any agent**
+
+Claude Code, Codex, Antigravity and Grok Build (a plugin each), and any other
+that reads `AGENTS.md`.
+
+</td>
+</tr>
+</table>
 
 ---
 
 ## 🚀 Quick start
 
-**1. Install the plugin for your coding agent**
+**1. Install the plugin**, then start a new session.
 
 | Coding agent | Run in a terminal |
 | --- | --- |
@@ -61,48 +104,29 @@ only you can answer, once, at the start.
 | **Antigravity** | `git clone https://github.com/saud-alnasser/aep.git "$HOME/.aep/source"`<br>`agy plugin install "$HOME/.aep/source/src/adapters/antigravity"` |
 | **Grok Build** | `grok plugin marketplace add saud-alnasser/aep`<br>`grok plugin install aep --trust`<br>`grok plugin enable aep` |
 
-Then start a new session. [INSTALL.md](INSTALL.md) has the same from your own
-checkout, and how to update.
-
-> [!TIP]
-> **Or let your agent do it.** Tell it: *"Install AEP for yourself by following
-> https://github.com/saud-alnasser/aep/blob/main/INSTALL.md"*. The commands ask
-> nothing, so it can run them as they are.
-
-**2. Set up a repository** (once)
+**2. Set up a repository**, once.
 
 ```
 /aep:install
 ```
 
-**3. Give it something to do**
+**3. Ask for something.**
 
-```
-/aep:vision a booking page where tenants pay their rent online
-/aep:effort fix the date shown on invoices
-/aep:effort #42
-/aep:vision #40
-/aep:catchup
-```
-
-That is how Claude Code and Grok Build spell a command. Codex writes
-`$aep:effort`, and Antigravity `/aep-effort`.
-
-| Command | Does |
+| You type | You get |
 | --- | --- |
-| `/aep:effort <description>` | one pull request. It first looks for an open issue that already asks for it, and offers to work that one. |
-| `/aep:effort #<n>` | works one issue. A parent issue, or one too big for one pull request, is sent to `/aep:vision`. |
-| `/aep:vision <description>` | anything bigger: an interview, a vision, and a map of efforts, one sub-issue each. |
-| `/aep:vision #<n>` | resumes that issue's vision, adopts its sub-issues, or starts a new vision from it. |
-| `/aep:catchup` | where things are: what changed, how each effort stands, what needs you. `/aep:catchup every 1h` repeats it on a timer. |
+| `/aep:effort fix the date shown on invoices` | one change, as one pull request |
+| `/aep:effort #42` | the same, from an open issue |
+| `/aep:vision a page where tenants pay their rent` | something bigger: an interview, a map of changes, then each one built |
+| `/aep:catchup` | where everything is, and what needs you |
 
-> [!IMPORTANT]
-> **Already on AEP?** Run `/aep:manage` and ask it to upgrade. It replaces AEP's
-> own files, then shows you one list of everything else an older release left,
-> and updates what you approve. [How an upgrade goes](#upgrading)
+Codex writes these as `$aep:effort`, and Antigravity as `/aep-effort`.
+
+> [!TIP]
+> **Your agent can install it for you.** Tell it: *"Install AEP for yourself by
+> following https://github.com/saud-alnasser/aep/blob/main/INSTALL.md"*.
 
 <details>
-<summary>🔧 <b>Installing without a plugin</b></summary>
+<summary><b>Install without a plugin</b></summary>
 
 <br>
 
@@ -113,9 +137,8 @@ node <checkout>/src/scripts/install.mjs --into <repository> --adapters agents
 ```
 
 `agents` writes the skills to `.agents/skills/`, where many coding agents look.
-`claude` writes them for Claude Code. AEP writes no `CLAUDE.md`, because Claude
-Code reads `AGENTS.md` by itself. One you already have keeps all its text, and
-gets the one line that loads `AGENTS.md`.
+`claude` writes them for Claude Code. [INSTALL.md](INSTALL.md) has every way to
+install and update.
 
 </details>
 
@@ -123,10 +146,51 @@ gets the one line that loads `AGENTS.md`.
 
 ## 🧩 How it works
 
-In every drawing below, yellow is a step that is yours, green is finished, and
-red is where the work stops and says why. The rest is the agent's.
+Every change takes the same five steps. In every drawing, yellow is yours, green
+is finished, red is where work stops and says why, and the rest is the agent's.
 
-### Where a request starts
+```mermaid
+flowchart LR
+  A["<b>Plan</b><br/>a spec with checks<br/>someone else can run"] --> B["<b>Build</b><br/>own branch<br/>and worktree"]
+  B --> C["<b>Prove</b><br/>each check ticked<br/>with its evidence"]
+  C --> D["<b>Review</b><br/>an agent that did<br/>not write it"]
+  D -- "real findings" --> B
+  D -- clean --> E["<b>Land</b><br/>gate passes,<br/>ready to merge"]
+  E --> M["<b>Merge</b><br/>yours, unless you<br/>granted it"]:::you
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+```
+
+A **vision** is a map of such changes. One thread launches each when what it
+depends on has merged, watches them all, and comes back to you only with
+questions that are yours.
+
+| You decide | The agent decides |
+| --- | --- |
+| vision, users, scope, taste, what must not change | architecture, design and UI, naming, structure |
+| what done means | how to build and test it |
+| merging and releasing | keeping its branch up to date and mergeable |
+
+### The six rules
+
+1. The repository wins: read before claiming.
+2. You own merge, push, publish and product scope. A merge you granted up front
+   is the one exception.
+3. Writes stay inside the project and `~/.aep/`.
+4. One effort is one branch, one worktree, one thread, one pull request.
+5. Done is evidence.
+6. The agent stops only for a scope change, a public contract or stored data,
+   or an irreversible act. Everything else it decides and records.
+
+In Claude Code, a hook holds the ones that cannot be taken back: it asks you
+before anything merges, publishes, releases or force-pushes, and before a write
+lands outside the project.
+
+### Step by step
+
+<details>
+<summary><b>Where a request starts</b>: an open issue, a new change, or a vision</summary>
+
+<br>
 
 ```mermaid
 flowchart TD
@@ -143,7 +207,12 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-### A vision
+</details>
+
+<details>
+<summary><b>How a vision runs</b>: launch, watch, launch what comes next</summary>
+
+<br>
 
 ```mermaid
 flowchart TD
@@ -162,27 +231,37 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-The orchestrator launches every effort that is ready: its dependencies merged,
-nothing blocking it, nobody else holding it, and no files shared with work
-already running. It tells you what waits, and on what. Nothing stacks on an
-unmerged branch unless the vision file or the spec says `allow: [stack]`.
+Work that depends on something unmerged waits for it. Nothing stacks on an
+unmerged branch unless the vision or the spec says `allow: [stack]`.
 
-### One effort
+</details>
+
+<details>
+<summary><b>How review follows risk</b>: none, one round or two</summary>
+
+<br>
 
 ```mermaid
 flowchart LR
-  A["<b>Plan</b><br/>a spec with checks<br/>someone else can run"] --> B["<b>Build</b><br/>own branch<br/>and worktree"]
-  B --> C["<b>Prove</b><br/>each check ticked<br/>with its evidence"]
-  C --> D["<b>Review</b><br/>an agent that did<br/>not write it"]
-  D -- "real findings" --> B
-  D -- clean --> E["<b>Land</b><br/>gate passes, ready<br/>to merge"]
-  E --> M["<b>Merge</b><br/>yours, unless you<br/>granted it"]:::you
+  A{"What changed?"} -- "docs a machine checked" --> N["No review"]:::done
+  A -- "anything else" --> R1["<b>Round 1</b><br/>the whole branch"]
+  R1 -- "nothing important,<br/>not a risky path" --> L["Land"]:::done
+  R1 -- "an important finding fixed,<br/>or a risky path" --> R2["<b>Round 2</b><br/>only what changed since"]
+  R2 --> L
   classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
   classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-Landing is one command, and it is safe to run again:
+At most two rounds per build, each started with `aep review`. Only a change to
+the spec itself buys a fresh pair.
+
+</details>
+
+<details>
+<summary><b>What landing does</b>: one command, safe to run again</summary>
+
+<br>
 
 ```mermaid
 flowchart TD
@@ -202,42 +281,85 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-Name your check command as `gate:` in `.aep/settings.md`, and a
-change cannot close or land until it passes. In Claude Code, a Stop hook also
-runs it, in a session working in the change's worktree, before the agent may
-call a finished change done.
+The latest default branch is merged in, never a rebase. With a grant, the agent
+merges only once the repository's required checks pass, and never around its
+protection. Name your check command as `gate:` in `.aep/settings.md`: no change
+closes or lands until it passes.
 
-Review follows risk:
+Nothing is forgotten on your machine either. A hook writes down the temporary files
+an agent makes, and `aep footprint` lists them with the servers and containers still
+running from the change's folder. The agent removes each one or says who still needs
+it, and the change cannot close until every line has an answer.
 
-```mermaid
-flowchart LR
-  A{"What changed?"} -- "docs a machine checked" --> N["No review"]:::done
-  A -- "anything else" --> R1["<b>Round 1</b><br/>the whole branch"]
-  R1 -- "nothing important,<br/>not a risky path" --> L["Land"]:::done
-  R1 -- "an important finding fixed,<br/>or a risky path" --> R2["<b>Round 2</b><br/>only what changed since"]
-  R2 --> L
-  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
-  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
-  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
-```
+</details>
 
-At most two rounds per build, each started with `aep review`. Only a change to
-the spec itself buys a fresh pair, and rounds never stack, so at most two are
-ever owed.
+---
 
-You are asked once whether a merge is granted: at the start of
-`/aep:effort`, at a vision's launch, or at `/aep:vision #<n>`. With the grant,
-the agent merges only after the repository's required checks pass, by its
-normal route, never by bypassing protection. Where a review is still required,
-it stops at ready and tells you. Once the change merges, whoever merged it, the
-agent deletes its worktree and local branch.
+## 👀 Watch it work
 
-### Catching up
+<table>
+<tr>
+<td width="33%" valign="top">
 
-`/aep:catchup` gives you the same short report every time: what changed since
-the last one, each effort's stage, checks and measures, what needs you, and what
-stopped. Asked by you, it only reads. A **heartbeat** is the same report on a
-timer, which may also act:
+**The board**
+
+One page, live on your machine: what needs you, what is moving, what landed.
+
+</td>
+<td width="33%" valign="top">
+
+**The catch-up**
+
+`/aep:catchup` tells you the same in the chat: what changed, and what waits.
+
+</td>
+<td width="33%" valign="top">
+
+**The heartbeat**
+
+The catch-up on a timer. It also gets a stopped thread going again.
+
+</td>
+</tr>
+</table>
+
+They share one style with pull requests and issues, so you learn it once.
+Progress is a row of cells you can count, and a state is a word in its colour:
+
+| You see | It means |
+| --- | --- |
+| `■■◧□□` Prove | five stages: two done, the third under way |
+| `■■■□` 3 of 4 | one cell for each check, or for each change of a vision |
+| **green** | done, landed |
+| **blue** | running |
+| **amber** | waiting, or needs you; always first |
+| **red** | stopped, with how to start it again |
+
+### The board
+
+| Command | You get |
+| --- | --- |
+| `node .aep/scripts/aep.mjs board --serve` | the live board, which redraws itself when something changes |
+| `aep board --share <dir>` | the board as it is now, in one file to publish or send, with no path or name of your machine in it |
+| `aep board --end` | the live board stopped |
+
+An effort's time stands beside its checks: what was worked, of what was set. `aep time`
+says what finished efforts took, and moves a time with the reason.
+
+The board reads your repository and git, so **it costs no tokens**. An agent may
+add one short line when its step changes (`aep note`): 140 characters at most, once
+in ten minutes. A hook refuses its other writes to the board.
+
+### The heartbeat
+
+Set it in a vision, a spec or your settings: `heartbeat: 1h`. What your project
+wants on every beat besides, such as last night's test run, goes in
+`.aep/references/heartbeat.md`.
+
+<details>
+<summary><b>What a beat does</b></summary>
+
+<br>
 
 ```mermaid
 flowchart TD
@@ -254,125 +376,30 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-Set it in a vision, a spec or your settings: `heartbeat: 1h`, or
-`heartbeat: { every: 1h, wake: off, report: always }`. One effort has none
-until you ask. The timer sends the same general message on every beat. What your
-project wants besides (read the nightly run, say the pass rate) goes in
-`.aep/references/heartbeat.md`, for one vision in a `# Heartbeat` part of its
-file, and the next beat picks it up. Sessions carry on by themselves after a usage limit resets where
-your tool can do that (T3 Code's "Resume after usage limits", an open Claude
-Code session); the heartbeat is behind them for the rest.
-
-Reports, the board, thread names, pull requests and issues share one style, so
-you learn one set of signs:
-
-| Sign | Means |
-| --- | --- |
-| 🟢 🟩 | done |
-| 🔵 🟦 | running |
-| 🟡 🟨 | waiting, or needs you |
-| 🔴 🟥 | stopped |
-| ⚪ ⬜ | not started |
-
-A thread is named for its number and what it is about, `#42 · Invoice dates`,
-and keeps that name to the end. The words come from `title:` in the spec.
-
-### The six rules
-
-1. The repository wins: read before claiming.
-2. You own merge, push, publish and product scope. A merge you granted up front
-   is the one exception.
-3. Writes stay inside the project and `~/.aep/`.
-4. One effort is one branch, one worktree, one thread, one pull request.
-5. Done is evidence.
-6. The agent stops only for a scope change, a public contract or stored data,
-   or an irreversible act. Everything else it decides and records.
-
-In Claude Code, a hook asks you before anything merges, publishes, releases or
-force-pushes, and before a write lands outside the project. A granted merge
-passes without asking.
-
-### Who decides what
-
-| You | The agent |
-| --- | --- |
-| vision, users, scope, taste, non-negotiables | architecture, design and UI, naming, structure |
-| what done means | how to build and test it |
-| merging and releasing, or granting a merge up front | keeping its branch up to date and mergeable |
+</details>
 
 ### What people read
 
-Pull requests, issues, commits and the changelog are written for people: plain
-words, one topic per sentence, structure drawn as a sketch or a table, and every
-choice explained with a recommendation. A body follows a known, open-ended
-order, each section headed by its emoji (🎯 Outcome, 🔧 What changed, ✅
-Checks, 🧪 Evidence, ✋ Needs you, ⚠️ Risks / follow-ups, 🔗 Links), with `code`, tables,
-fenced code blocks and `<details>` where they help. What agents and scripts
-need goes last, in one closed fold at the bottom of a pull request or issue
-body.
+A pull request or an issue follows one order, each part headed by its emoji:
+🎯 Outcome, 🔧 What changed, ✅ Checks, 🧪 Evidence, ⚠️ Risks / follow-ups,
+🔗 Links. What needs you comes right after the outcome, a before and after stand
+side by side, and anything long is folded. What only agents need is in one
+closed fold at the end.
 
-### Skills
+---
 
-| Skill | For |
-| --- | --- |
-| `/aep:vision` | a vision bigger than one pull request, and running its efforts |
-| `/aep:effort` | one change, from request to a branch ready to merge |
-| `/aep:catchup` | where things are, now or on a timer |
-| `/aep:review` | one fresh reviewer over a change |
-| `/aep:learn` | write down what was learned, once |
-| `/aep:handoff` | carry work into a fresh session or another runtime |
-| `/aep:write` | text people will read |
-| `/aep:install` | start a repository on AEP, new or existing, and set it up |
-| `/aep:manage` | upgrade and bring older files, pull requests and issues along; explain, audit, prune, measure |
-| `/aep:labels` | give the tracker the known label set |
-| `/aep:ci` | the integration check, title lint, label job, labeler, releases, dependency updates, settings |
-| `/aep:repo` | the PR template, issue forms, CODEOWNERS, licence, SECURITY, CONTRIBUTING, README, starting shape |
-| `/aep:reframe` | the expert words for what is being built, and a rewritten description; runs once for every new vision |
+## ⚙️ Make it yours
 
-### Reasoning effort and models
+One file name in three places. The later one wins.
 
-Each effort's spec says how hard the work is, `effort: low` to `max`, and
-every agent runs at the level its work needs: the effort and its builders at
-the spec's level, reviewers at high, scouts and the vision thread at medium.
-Nothing runs above a cap, high unless `cap:` in the `default:` block of
-`~/.aep/settings.md` says otherwise, and nothing below its level floor. The cap
-never stops work: an effort that needs more carries on at the cap and asks.
+| File | Whose | For example |
+| --- | --- | --- |
+| `~/.aep/settings.md` | yours, in every project | your models, the cap, "plain words, please" |
+| `.aep/settings.md` | the team's, committed | the gate, the tracker, the base branch |
+| `.aep/settings.local.md` | yours, in this project, never committed | a lower cap, "don't touch billing this week" |
 
-The repository names only a tier (`fast` < `balanced` < `strong` < `frontier`) and a role
-(builder, reviewer, scout, or a specialist such as `ui`), never a model, so
-it reads the same to everyone. Your own settings map those onto your models
-with a `default:` block (the default model, the floor and the cap) and a
-`models:` roster, each model with the tiers it `fills:`, its roles and levels,
-a `when:` hint and an `only-when:` gate, which install and `/aep:manage`
-propose for you to confirm; `node .aep/scripts/aep.mjs route <effort> --role
-reviewer` picks one agent's model. No job runs on a model weaker than it
-needs, a costly model runs only when its `only-when:` gate matches, and a
-model that cannot run now (no usable plan, probed at each launch, or not in
-`--reach`) hands its jobs to its `fallback:`, else your default. Words you pick up go to a private
-`~/.aep/words.md` (`aep word`), on the side. A repository can lower the cap or set its default tier in
-`.aep/settings.md`. `aep status` shows the cap, the mapping and any gap.
-
-### Settings and preferences
-
-One file name, one shape, three places, the later winning:
-
-```mermaid
-flowchart LR
-  A["<b>~/.aep/settings.md</b><br/>yours, in every project"] --> B["<b>.aep/settings.md</b><br/>the team's, committed"]
-  B --> C["<b>.aep/settings.local.md</b><br/>yours, in this project,<br/>never committed"]
-  C --> D["What is in force"]:::done
-  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
-  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
-  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
-```
-
-| File | For example |
-| --- | --- |
-| `~/.aep/settings.md` | your models, the cap, "plain words, please" |
-| `.aep/settings.md` | the tracker, the gate, the base branch |
-| `.aep/settings.local.md` | a lower cap, "don't touch billing this week" |
-
-Values go on top, dated one-line preferences below:
+Values go on top, dated one-line preferences below. Say a preference in chat, and
+your agent writes it where it belongs.
 
 ```markdown
 ---
@@ -385,13 +412,37 @@ base: main
 - 2026-12-01: Write pull requests in British English.
 ```
 
-Your agent writes a preference to the file it belongs to when you state it, and
-each Claude Code session shows all three. What needs a page rather than a line,
-or matters only for some work, is a rule in `.aep/rules/`. A local file cannot
-change what decides whether work may land.
 `node .aep/scripts/aep.mjs settings` shows every value and where it came from.
 
-### What a session knows when it starts
+<details>
+<summary><b>Models and reasoning effort</b>: the right model at the right level</summary>
+
+<br>
+
+A spec says how hard the work is, `effort: low` to `max`, and names a tier
+(`fast` < `balanced` < `strong` < `frontier`) and a role, never a model. Your own
+settings map those onto the models you have:
+
+| Field | Says |
+| --- | --- |
+| `default:` | the model for anything unmatched, the floor nothing runs below, and the `cap:` nothing runs above |
+| `fills:` | the tiers a model does the work of |
+| `when:` | what it is best at |
+| `only-when:` | the only work it may be used for, for a costly one |
+| `fallback:` | who takes over when it cannot run |
+
+Install and `/aep:manage` propose this for you to confirm. Work that failed gets
+more the next time: a stronger model, or the same one a level higher. The cap
+never stops work: an effort that needs more carries on at the cap and asks you.
+`node .aep/scripts/aep.mjs route <effort> --role reviewer` shows which model an
+agent would get.
+
+</details>
+
+<details>
+<summary><b>What a session knows when it starts</b></summary>
+
+<br>
 
 ```mermaid
 flowchart LR
@@ -411,31 +462,20 @@ flowchart LR
 Claude Code, Codex and Antigravity have the hook. Every other agent reads
 `AGENTS.md`, and follows it to the same files.
 
-### Upgrading
+</details>
 
-```mermaid
-flowchart TD
-  A["/aep:manage"]:::you --> B["Replace AEP's own files"]
-  B --> C["aep upgrade lists what an<br/>older release left"]
-  C --> R["<b>In the repository</b><br/>settings, contexts, rules,<br/>references, templates"]
-  C --> F["<b>On the forge</b><br/>open pull requests, issues,<br/>labels"]
-  C --> M["<b>On your machine</b><br/>your settings, models,<br/>global instructions"]
-  R --> D{"Which of these?<br/>All, or by number"}:::you
-  F --> D
-  M --> D
-  D -- approved --> E["Updated"]:::done
-  D -- declined --> G["Left as it is, and offered<br/>at the next upgrade"]
-  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
-  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
-  classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
-```
+---
 
-The list finds what earlier upgrades left too, since it looks at what is there
-and not at which release you came from. `node .aep/scripts/aep.mjs upgrade`
-prints it any time, and changes nothing.
+## ⬆️ Upgrading
+
+Run `/aep:manage` and ask it to upgrade. It replaces AEP's own files, then shows
+one numbered list of what an older release left: in the repository, on the
+forge, and on your machine. You answer "all" or by number, and nothing else
+changes.
 
 Your `AGENTS.md`, `CLAUDE.md` and global instructions files hold your own words,
-so a change to one is shown as a diff first, and written only if you accept it:
+so a change to one, or its removal, is shown as a diff and made only if you
+accept it:
 
 ```diff
  # Mine
@@ -444,24 +484,41 @@ so a change to one is shown as a diff first, and written only if you accept it:
 +Preferences go in `~/.aep/settings.md`.
 ```
 
-### Seeing progress and the real app
+A project needs `AGENTS.md` alone, since every coding agent reads it.
 
-`node .aep/scripts/aep.mjs board` writes one self-contained page: each
-vision's map and milestones, the open efforts with their checks, recent
-merges, and what waits on you. Add your own sections with `.aep/board.mjs`.
-For a live board, `board --live <dir>` writes a page to publish once as a
-Claude artifact with a database, and `board --data <dir>` writes the
-documents to send it after every merge.
-Efforts verify through the running app by your project's drive page,
-`.aep/skills/effort/drive.md`, and a new vision proposes an early effort that
-builds the tools to see a change in seconds. An optional `.aep/product.md`
-is your design document minified to its stable core, about a page above the
-milestone visions; agents propose changes to it, and you make them.
+---
 
-### Measuring
+## 🧰 Every command
 
-`node .aep/scripts/aep.mjs usage` reports tokens, active time and sub-agents per
-session from Claude Code's transcripts, so you can see what your runs cost.
+| Command | For |
+| --- | --- |
+| `/aep:vision` | something bigger than one pull request, and running its efforts |
+| `/aep:effort` | one change, from request to a branch ready to merge |
+| `/aep:catchup` | where things are, now or on a timer |
+| `/aep:review` | a fresh reviewer over a change |
+| `/aep:explain` | anything explained in a few words and drawn |
+| `/aep:install` | start a repository on AEP, new or existing |
+| `/aep:manage` | upgrade, explain, audit, prune, measure |
+
+<details>
+<summary><b>And the ones you need less often</b></summary>
+
+<br>
+
+| Command | For |
+| --- | --- |
+| `/aep:learn` | write down what was learned, once |
+| `/aep:handoff` | carry work into a fresh session or another coding agent |
+| `/aep:write` | text people will read |
+| `/aep:reframe` | the expert words for what is being built; runs once for every new vision |
+| `/aep:labels` | give the tracker the known label set |
+| `/aep:ci` | the integration check, title lint, labels, releases, dependency updates |
+| `/aep:repo` | the pull request template, issue forms, CODEOWNERS, licence and the rest |
+
+`node .aep/scripts/aep.mjs usage` reports what your Claude Code sessions cost, in
+tokens and time.
+
+</details>
 
 ---
 
@@ -502,9 +559,12 @@ your-project/
 | | Whose | In git | On an upgrade |
 | --- | --- | --- | --- |
 | 🧭 | AEP's | yes | replaced |
-| 👥 | your team's | yes | never touched |
+| 👥 | your team's | yes | changed only as you approve |
 | 📌 | the record of the work | yes | kept; `index.md` is built again |
 | 🔒 | yours, on this machine | no | never touched |
+
+<details>
+<summary><b>In your home folder, and in this repository</b></summary>
 
 ### In your home folder
 
@@ -556,24 +616,26 @@ aep/
 └── .aep/                      this repository's own installation
 ```
 
-> [!WARNING]
-> **`src/` is the source and `.aep/` is output.** Change AEP in `src/`, then
-> reinstall.
+</details>
 
 ---
 
 ## 🛠️ Working on AEP itself
 
-No package manifest and no dependencies. Every script is plain Node ESM.
+No package manifest and no dependencies: every script is plain Node.
 
 ```bash
-node src/scripts/verify.mjs        # the suite: payload, budgets, install, open/close, guard, usage, upgrade
+node src/scripts/verify.mjs        # the suite
 node src/scripts/plugins.mjs       # rebuild the plugins and INSTALL.md
 node .aep/scripts/aep.mjs check    # validate an installed tree
 ```
 
-Agents working here start at [`AGENTS.md`](AGENTS.md). People start at
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+> [!WARNING]
+> **`src/` is the source and `.aep/` is output.** Change AEP in `src/`, then
+> reinstall.
+
+People start at [`CONTRIBUTING.md`](CONTRIBUTING.md), agents at
+[`AGENTS.md`](AGENTS.md).
 
 ---
 

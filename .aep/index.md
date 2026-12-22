@@ -10,15 +10,19 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/catchup/timers]]: arming, changing or ending a heartbeat's timer, or a thread stopped at a usage limit, in the runtime you are in
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
+  - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
+  - [[skills/effort/services]]: a test, a tool or a check needs a service outside this machine: a paid API, a model, email, SMS, payments, cloud, or anything with a quota
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
+- [[skills/explain]]: the human asks what something means, how it works or what a change does, or did not follow an answer; or a plan, a change they will notice or options go to them
+  - [[skills/explain/components]]: drawing an idea for `/aep:explain`: the parts a page can have, each written out, to start from and change
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
@@ -30,6 +34,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/learn/routing]]: reading why aep route picked a model, or what runs when a model cannot
 - [[skills/manage]]: a repository already on AEP needs upgrading to the running release, an explanation of AEP, its stale files cleaned, its run costs measured, or runtime memory folded into AEP
   - [[skills/manage/audit]]: instructions, rules or permissions have piled up in a repository or a person's settings, and the human wants to know what can go and what a tool should enforce instead
+  - [[skills/manage/fresh]]: the human wants a repository brought to this release as if it had started on it, rather than only what an older release left put right
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
   - [[skills/manage/upgrade]]: a repository on AEP 5 declares an older release, or the human asks whether everything is up to date: what to replace, what to show them, and how to update what they approve
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
@@ -38,13 +43,14 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
-  - [[skills/vision/iteration]]: mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds
+  - [[skills/vision/iteration]]: starting or growing the project's kit of debug and test tools, choosing between a unit test, an automated run and an agent driving the app, or making tools that several agents use at once
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
-  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, rebuilding the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
+  - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
+  - [[skills/write/explain]]: explaining to the human an idea, a change, a plan with several parts, how something works, or options that differ in kind
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
-  - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, time or heading to use
+  - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, card, time or heading to use
 
 ## Agents
 
@@ -63,6 +69,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
 - [[templates/rule.template]]: adding something that must always be done in this repository
+- [[templates/service.template]]: writing the manual of an outside service this project calls: how to use it, what it costs and the limit the human set
 - [[templates/spec.template]]: writing an effort's spec.md
 - [[templates/vision.template]]: writing a vision file for /aep:vision
 
@@ -75,14 +82,14 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Contexts
 
+- [[contexts/decisions]]: changing the guard, landing, routing, reviews or cleanup, or asking why one of them does not take the simpler way
 - [[contexts/repository]]: orienting in this repository for the first time in a session, or deciding whether a change belongs in src/ or .aep/
 
 ## References
 
-- [[references/build]] (5.1.0): checking, regenerating, releasing, or installing this repository's own output
-- [[references/git]] (2.55.0): running any git operation here — reading state, branching, staging, committing, or working with worktrees
-- [[references/github]] (2.96.0): reading or writing GitHub issues, pull requests, or checks for this repository
+- [[references/build]] (5.8.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-- 13 implemented, under efforts/
+- 1 implemented, under efforts/

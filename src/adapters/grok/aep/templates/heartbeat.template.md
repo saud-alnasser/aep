@@ -7,21 +7,22 @@ use-when: "setting a heartbeat's timer, or saying what a beat also does in this 
 ## The message
 
 What the timer sends on every beat, filled in by `aep catchup <name> --timer`.
-It is general: it names the vision or effort and never what it is busy with, so
-one timer serves from the first beat to the last. The threads, the steps and
-the project's own part are read fresh each time.
+It holds all a beat needs, so a beat opens no page, and it names the vision or
+effort but never what it is busy with, so one timer serves to the end.
 
 ```text
 {{call}}
 
-A timer sent this, not the human: one beat of the heartbeat of {{title}}.
+A timer sent this, not the human. One beat of the heartbeat of {{title}}: say what changed, keep the work moving, and spend as little as that takes.
 
-1. Read where each thread stands, and its last message.
-2. Run `node .aep/scripts/aep.mjs catchup {{name}} --beat --input -` with that, and show its report as printed.
-3. Do what its last lines say: whom to wake, what to launch, what this project adds, what becomes of the timer.
-4. Carry on with your own unfinished work, or end the turn.
+1. List the threads once, for their states. Read the last message only of one that stopped, failed, ended or asks something since the last beat.
+2. Pass those states, as JSON on stdin, to `node .aep/scripts/aep.mjs catchup {{name}} --beat --input -`. It reads what is done, under way and next from the files itself:
+   {"efforts":{"<effort>":{"thread":"running|waiting|ended|stopped|failed","by":"limit|human|error","resets":"<ISO time>","why":""}},"decisions":[{"effort":"<effort>","question":"","options":[],"recommend":""}]}
+3. Show the report as its last lines say: its page, by its path and unread where your runtime takes one; without a page, the Markdown as printed. One line means nothing changed: show that line alone.
+4. Do what the lines after `--- for you` say, and nothing more.
+5. Go back to your own unfinished work. With none, end the turn.
 
-In full: `.aep/skills/catchup.md`, "On each beat".
+This message is not the human's answer: what waits for them keeps waiting. Only if a step is unclear, read "On each beat" in `.aep/skills/catchup.md`.
 ```
 
 ## What a project adds

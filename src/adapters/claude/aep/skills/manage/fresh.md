@@ -1,0 +1,66 @@
+---
+use-when: "the human wants a repository brought to this release as if it had started on it, rather than only what an older release left put right"
+---
+
+# Fresh start: as if it had begun on this release
+
+The upgrade (`[[skills/manage/upgrade]]`, or `[[skills/manage/upgrade-4]]`
+from 4.x) replaces AEP's files and settles its list. This then rewrites
+what the repository wrote about itself, from its code as it is today. It is one
+effort and one pull request, and it changes no application code.
+
+Every step reads what is there first and does only what is missing, so a run
+that stopped halfway is safe to start again.
+
+## 1. Know what is in flight
+
+List the worktrees, unmerged branches, dirty files, open pull requests and
+issues, and the unfinished efforts and visions. All of it carries on: nothing
+unfinished is deleted or closed, and a surface another thread holds is that
+thread's to bring up to date, once this merges.
+
+## 2. Write the pages again
+
+Take each page in turn, and read the code it speaks of before writing:
+
+| Page | Becomes |
+| --- | --- |
+| `product.md` | what the product is today, from `[[templates/product.template]]` |
+| contexts | one per area the code really has, from `[[templates/context.template]]`: the decisions, limits and traps the code cannot show |
+| rules | only this repository's own standards. What restates AEP, or an older release's ceremony, goes |
+| references | the version in use, checked at its source. General notes about a tool go |
+| settings | every choice in `.aep/settings.md`, with `gate:` as the command CI runs |
+| visions | an unfinished one in this release's shape, its map and answers kept |
+
+A fact that is still true is kept, in fewer words. A decision keeps its reason.
+Where the page and the code disagree and the code does not say which is right,
+ask.
+
+## 3. Let finished efforts go
+
+Move each decision that still binds from a finished effort's files into the
+context or rule it belongs to, and point any link at that page. Then delete
+the finished efforts' folders: git keeps them, and the pull request names the
+commit that last held them. An accepted effort nobody finished is the human's to
+keep or drop: list it.
+
+## 4. The entrypoint, on their word
+
+Draft `AGENTS.md` from `[[templates/agents.template]]` in
+`.aep/scratch/upgrade/AGENTS.md`, with every fact of the old one, and of any
+`CLAUDE.md`, that is still true and needed in every session. `aep upgrade` then
+shows it as a diff, with the `CLAUDE.md` that goes. Show the human that diff, and
+run its `--apply` line only once they accept it.
+
+## 5. The forge
+
+Each open issue and pull request AEP wrote is rewritten from its template, every
+fact, link and answer kept. One a person or a bot wrote stays as it is.
+
+## 6. Check it
+
+`aep upgrade` lists nothing they have not declined, `aep check` and the gate
+pass, and `git diff --stat` shows no application code. The pull request says
+what was rewritten, what was deleted and where it can still be read, and what
+waits for an answer. The human merges it: a pull request that deletes a spec carries
+no merge grant, so `aep land` stops at ready.

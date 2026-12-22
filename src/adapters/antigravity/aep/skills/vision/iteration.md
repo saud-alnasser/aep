@@ -1,5 +1,5 @@
 ---
-use-when: "mapping a vision's efforts, to start or grow the project's iteration kit that lets agents change the app and see the result in seconds"
+use-when: "starting or growing the project's kit of debug and test tools, choosing between a unit test, an automated run and an agent driving the app, or making tools that several agents use at once"
 ---
 
 # The iteration kit: see the change in seconds
@@ -28,6 +28,46 @@ work?" in seconds.
 
 Each tool is dev-only, behind a flag or a separate binary, and never ships to
 users.
+
+## Three kinds of test, each for its own job
+
+| Kind | For | Runs |
+| --- | --- | --- |
+| unit | logic with no app around it | on every edit, in seconds |
+| automated | a user's whole path, by script, with no model | in the gate or CI |
+| agent | what no script can judge: how it looks, feels and reads | once, before review |
+
+Take the cheapest that can fail for the right reason. What an agent checked by
+hand twice becomes a script: that run costs no tokens and never forgets a step.
+
+## Many at once
+
+Several agents test at the same time, each in its own worktree, so build for it
+from the first tool:
+
+- one argument, `--instance <n>`, gives a run its own port, data directory,
+  account and log; nothing is a fixed number or a shared folder;
+- a run starts from a known state, and stops all it started, also when it fails;
+- it runs headless, and shows a window only when a person asks to watch;
+- what there is only one of (a device, a licence) sits behind a lock that waits its
+  turn and says who holds it; a paid service, behind one client that counts
+  (`[[skills/effort/services]]`).
+
+Prove it once: two instances together, both passing.
+
+## One core, the interface the project prefers
+
+Put the work in one library or script, and keep each interface over it thin:
+
+| Interface | Where it fits |
+| --- | --- |
+| command line, `--json` out, an exit code that means pass or fail | the default: every runtime, CI and parallel runs can use it |
+| MCP server | a live program holds the state between calls: a game, an editor, a browser |
+| a screen in the app | a person tunes or watches; an agent still has the command |
+
+Which one is the project's preference: a line in `.aep/settings.md`, or in the
+human's own settings. With none, ask once as the kit starts, or take the default
+and say so where nobody is there to ask, and write the answer there.
 
 ## The drive page
 

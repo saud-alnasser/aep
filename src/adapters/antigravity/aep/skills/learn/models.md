@@ -51,9 +51,10 @@ than a stronger model would have, so cost comes second, always:
   and the vision, runs on `strong` or above. When in doubt, go stronger.
 - Escalate, never accept. When a fast model's work fails a check, a review
   finding traces to it, or it hedges or gives up, the work is redone, not
-  patched, one tier up: `aep route <effort> --role <role> --escalate "<why>"`,
-  which logs it. A failure that traces to a model is a routing bug: raise the
-  role's tier in the roster.
+  patched, by something stronger: `aep route <effort> --role <role> --escalate
+  "<why>"` picks a stronger model, else a higher level, and logs it
+  (`[[skills/learn/routing]]`). A failure that
+  traces to a model is a routing bug: raise the role's tier in the roster.
 - A model that cannot run now hands its job on, never below the floor
   (`[[skills/learn/routing]]`).
 

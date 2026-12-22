@@ -45,7 +45,7 @@ import {
   badHeartbeat,
   HEARTBEAT_SAYS,
   measuresOf,
-  parseStage,
+  parseStage, TIME_SAYS, timesOf,
   STAGES,
   isNonEmptyString,
   isProtocolPath,
@@ -223,6 +223,7 @@ function checkArtifact(root, file, out) {
     if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
     else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work`);
   }
+  if (isSpec && timesOf(fields.time) === null) out.fail(rel, `time is "${fields.time}": it takes ${TIME_SAYS}`);
   if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {
     out.fail(rel, `stage is "${fields.stage}", one of: ${STAGES.join(', ')} (review may carry its round: review 2)`);
   }

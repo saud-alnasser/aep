@@ -27,6 +27,9 @@ Never make a worktree or map a drive letter yourself: each worktree carries a
 full build, and a letter outlives it. A path too long for Windows is a finding
 to return, not one to work around.
 
+Before you return, stop every program you started, by its id, and delete the
+temporary files you made (`[[skills/effort/footprint]]`).
+
 Inside your slice you decide the structure, naming and approach, matching the
 repository's conventions. Run your checks and the tests your files touch. If
 you hit a decision that belongs to the human (scope, a public contract, data at

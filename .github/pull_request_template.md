@@ -2,32 +2,60 @@
 
 ## 🎯 Outcome
 
-<Two or three lines: what changes for the person who uses this, and why.
-**Bold** the one fact that matters most.>
+**<What a person can do now that they could not, in one sentence.>**
+
+<Why it matters, in a line or two.>
+
+## ✋ Needs you
+
+> [!IMPORTANT]
+> <What a person must decide or do.>
+
+| | Option | You get | It costs |
+| --- | --- | --- | --- |
+| 1 | **<the one you recommend> (I recommend)** | <what it gives> | <what it takes> |
+| 2 | <the other> | <what it gives> | <what it takes> |
+
+<sub>Meanwhile: <what goes on without the answer>.</sub>
 
 ## 🔧 What changed
 
-<The problem in plain words, then the smallest picture that explains the
-change: a before-and-after table, a sketch, or a `diff` of a config or spec
-excerpt. Each name in `code`: an id, a path, a command, a setting.>
+<sub><What they will notice, in one line.></sub>
 
-| | Before | After |
-| --- | --- | --- |
-| <case> | <what happened> | <what happens now> |
+<table>
+<tr><th width="50%" align="left">Before</th><th width="50%" align="left">After</th></tr>
+<tr valign="top"><td>
+
+<What happened: a line or two, a screenshot, or a sketch.>
+
+<sub><What it could lead to.></sub>
+
+</td><td>
+
+<What happens now, shown the same way.>
+
+<sub><Its limit, or what happens next.></sub>
+
+</td></tr>
+</table>
+
+- **<A part of the change>:** <what it does now, in one line, each name in `code`>
 
 ## ✅ Checks
 
-- [x] <each check, as the spec words it>
+{{checks}}
 
 ## 🧪 Evidence
 
-<What was run or shown, in plain words: the tests, the app, the numbers.>
+| Shown by | Before | Now |
+| --- | --- | --- |
+| `<the command, or what was looked at>` | <what it gave, or `-`> | **<what it gives: 142 passed>** |
+
+<details><summary>🧾 <Run it again, and what it prints></summary>
 
 ```bash
 <the command a reviewer can run again>
 ```
-
-<details><summary>🧾 <What the full output shows></summary>
 
 ```text
 <the long log or output>
@@ -35,17 +63,11 @@ excerpt. Each name in `code`: an id, a path, a command, a setting.>
 
 </details>
 
-## ✋ Needs you
-
-> [!IMPORTANT]
-> <What a person must decide or do, and what happens meanwhile.>
-
 ## ⚠️ Risks / follow-ups
 
-<A one-way or two-way door, and what breaks for whom if this is wrong. Each
-follow-up in one line.>
-
-To revert: <how to undo it, or why it cannot be undone.>
+- **If this is wrong:** <what breaks, and for whom>
+- **To undo:** <how, or why it cannot be undone>
+- **Next:** <a follow-up, in one line>
 
 ## 🔗 Links
 

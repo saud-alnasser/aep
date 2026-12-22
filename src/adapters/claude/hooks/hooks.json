@@ -46,7 +46,8 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"
             ],
-            "timeout": 15
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       }

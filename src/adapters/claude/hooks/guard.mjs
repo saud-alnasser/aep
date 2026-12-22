@@ -12,6 +12,7 @@
 // AEP repository (each carries a full build, and nothing capped them).
 //
 //   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
+//   track(toolName, toolInput, { cwd })    -> writes down the temporary files a call will make
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
 //
@@ -35,7 +36,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board', 'nameless']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -60,6 +61,8 @@ export const REASONS = {
   worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
   isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
+  board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
+  nameless: 'Name the temporary file yourself, so it is on the list of what this effort made: a path under this worktree\'s .aep/scratch/, or, where it must be in the OS temp folder, a folder you name there.',
   unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
   later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
@@ -76,9 +79,24 @@ function run(program, args, cwd, timeout) {
   }
 }
 
+/** What git and the forge said in this one call, by folder and words: the guard only reads, and asks about one folder under several spellings. */
+const answers = new Map();
+
 function git(cwd, args) {
-  return cwd ? run('git', ['-C', cwd, ...args], cwd, 5000) : null;
+  if (!cwd) return null;
+  return once('git', ['-C', cwd, ...args], cwd, 5000);
 }
+
+/** What a program that only reads says, asked once in a call. */
+function once(program, args, cwd, ms) {
+  if (!oneCall) return run(program, args, cwd, ms);
+  const key = JSON.stringify([program, canonical(cwd), args]);
+  if (!answers.has(key)) answers.set(key, run(program, args, cwd, ms));
+  return answers.get(key);
+}
+
+/** Set while one call is judged. The suite and the bridge judge many, one after another. */
+let oneCall = false;
 
 function json(text) {
   try {
@@ -373,6 +391,22 @@ function effortAt(where, base) {
   return { vision, allow: [...allow] };
 }
 
+/** `value()` as a property of `out`, asked for when it is first read, and once. */
+function whenRead(out, name, value) {
+  Object.defineProperty(out, name, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const found = value();
+      Object.defineProperty(out, name, { value: found, writable: true, configurable: true, enumerable: true });
+      return found;
+    },
+  });
+}
+
+/** A context with some of it changed. A copy would read what `whenRead` puts off. */
+const over = (context, changed) => Object.assign(Object.create(context), changed);
+
 /**
  * Fills in what `decide` needs from the session's working directory: the
  * project's roots (the toplevel, the main checkout, every worktree), the base
@@ -384,23 +418,23 @@ function effortAt(where, base) {
 export function resolveContext(context = {}) {
   const cwd = context.cwd ?? process.cwd();
   const out = { ...context, cwd };
-  if (!out.roots) {
+  // Each git call costs a process, and most commands need none of these, so
+  // the checkouts and the base are looked up when a check first asks.
+  if (!out.roots) whenRead(out, 'roots', () => {
     const roots = [];
-    const top = git(cwd, ['rev-parse', '--show-toplevel']);
+    const [top, common] = (git(cwd, ['rev-parse', '--show-toplevel', '--path-format=absolute', '--git-common-dir']) ?? git(cwd, ['rev-parse', '--show-toplevel']) ?? '').split(/\r?\n/);
     if (top) roots.push(top);
-    const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
     if (common && path.basename(common) === '.git') roots.push(path.dirname(common));
     const list = git(cwd, ['worktree', 'list', '--porcelain']);
     for (const line of (list ?? '').split(/\r?\n/)) if (line.startsWith('worktree ')) roots.push(line.slice(9));
     if (process.env.CLAUDE_PROJECT_DIR) roots.push(process.env.CLAUDE_PROJECT_DIR);
     if (!roots.length) roots.push(cwd);
-    out.roots = roots;
-  }
-  if (!out.mainRoot) out.mainRoot = out.roots[1] ?? out.roots[0];
+    return roots;
+  });
+  if (!out.mainRoot) whenRead(out, 'mainRoot', () => out.roots[1] ?? out.roots[0]);
   if (out.base === undefined) {
     const said = (root) => SETTINGS.map((rel) => frontmatterField(path.join(root, '.aep', ...rel.split('/')), 'base')).find(Boolean);
-    out.base = said(out.mainRoot) ?? said(out.roots[0])
-      ?? defaultBranch(cwd);
+    whenRead(out, 'base', () => said(out.mainRoot) ?? said(out.roots[0]) ?? defaultBranch(cwd));
     // The base as committed. The working copy above is one edit away from
     // naming another branch, so a push is asked about for either, and what is
     // judged by the base's copy goes by this one. Looked up once, and only when
@@ -466,11 +500,11 @@ export function resolveContext(context = {}) {
       const named = [...(target ? [String(target)] : []), ...(repo ? ['-R', String(repo)] : [])];
       const urls = remotes(where).map((name) => git(where, ['remote', 'get-url', name])).join(' ');
       if (forge === 'glab' || (!forge && /gitlab/i.test(urls))) {
-        const mr = json(run('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
+        const mr = json(once('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
         if (!mr?.sha) return null;
         return { head: mr.sha, base: mr.diff_refs?.base_sha, cross: mr.source_project_id !== mr.target_project_id, url: mr.web_url };
       }
-      const pr = json(run('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
+      const pr = json(once('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
       if (!pr?.headRefOid) return null;
       return { head: pr.headRefOid, base: pr.baseRefOid, cross: pr.isCrossRepository === true, url: pr.url };
     };
@@ -479,7 +513,7 @@ export function resolveContext(context = {}) {
     // What a `gh` or `glab` alias expands to, from the CLI's own list
     // (`name: expansion` or `name<TAB>expansion`), or null.
     out.forgeAlias = (name, alias) => {
-      const list = run(name, ['alias', 'list'], cwd, 4000) ?? '';
+      const list = once(name, ['alias', 'list'], cwd, 4000) ?? '';
       for (const line of list.split(/\r?\n/)) {
         const entry = /^\s*([^\s:]+):?\s+(.+?)\s*$/.exec(line);
         if (entry && entry[1] === alias) return entry[2].replace(/^(['"])(.*)\1$/, '$2');
@@ -620,7 +654,7 @@ function splitPlain(src, marks) {
       i = inner.end;
       continue;
     }
-    if (ch === '#' && !inWord) {
+    if (ch === '#' && !inWord && opensComment(src, i)) {
       const close = src.indexOf('\n', i);
       i = close === -1 ? src.length : close - 1;
       continue;
@@ -651,8 +685,8 @@ function splitPlain(src, marks) {
     }
     const sep = SEPARATORS.find((s) => src.startsWith(s, i));
     if (sep) {
-      // `2>&1` and `&>` are redirections, not the background operator.
-      if (sep === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) {
+      // `2>&1` and `&>` are redirections, not the background operator, and `>|` is no pipe.
+      if ((sep === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) || (sep === '|' && src[i - 1] === '>')) {
         word += ch;
         inWord = true;
         continue;
@@ -670,6 +704,83 @@ function splitPlain(src, marks) {
   }
   endCommand();
   return commands;
+}
+
+/** Whether a `#` at a word's start may open a comment: not in `${#name}`. */
+const opensComment = (src, at) => !(src[at - 1] === '{' && src[at - 2] === '$');
+
+/** A `#` that opens a comment in one shell and is part of a word in another: after an escaped space, a closing backtick's space, or a brace. */
+const EITHER = /(?:[\\`][ \t]|(?<!\$)\{|\})#/g;
+/** In PowerShell more end a word before a `#`: a quote, a bracket, a number, a variable, a `\` at a line's end. `<#` opens a comment to its `#>`. */
+const EITHER_POWERSHELL = /(?<=[^\s;&|(`])#|(?<=`[ \t])#|(?<=\\\r?\n)#/g;
+/** Text whose quotes this file cannot follow on its own: data, a script within a string, a substitution. */
+const NESTED = /<<|@['"]|\$'|\$\(|`|\b(?:bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|iex|invoke-expression|ssh|su|env|xargs|flock|runuser|npx|pnpx|dlx)\b/i;
+
+/**
+ * The readings of a command whose `#` may be either, as texts that are plain
+ * about it: the comment cut out, or the `#` made a letter. A quote in it hides
+ * what follows in one reading and not in the other, so the guard judges each.
+ * The first four are taken every way, and the rest all one way or the other.
+ * One that is in quotes in a reading, or in a comment, stays as it is there.
+ */
+function readingsOf(command, toolName) {
+  if (toolName !== 'PowerShell') return ways(command, EITHER, '\\');
+  // PowerShell escapes nothing with `\`, which ends many a folder's name, and
+  // skips an escaped space where a word may start.
+  const plain = command.replace(/\\(?=[\s"'\\$`;&|()<>{}#]|$)/g, '/').replace(/(?<=^|[\s;&|({])`(?=[ \t])/g, '');
+  return [...(plain === command ? [] : [plain]), ...ways(command, EITHER_POWERSHELL, '`'), ...(plain === command ? [] : ways(plain, EITHER_POWERSHELL, '`'))];
+}
+
+function ways(command, either, escape) {
+  const places = [...command.matchAll(either)].map((match) => match.index + match[0].length - 1);
+  if (!places.length) return [];
+  const own = Math.min(places.length, 4);
+  const followed = !NESTED.test(command);
+  return Array.from({ length: 2 ** (own + (places.length > own ? 1 : 0)) }, (_, way) => {
+    let out = '';
+    let from = 0;
+    let met = 0;
+    let within = null;
+    for (const at of places) {
+      if (at < from) continue;
+      const passed = command.slice(from, at);
+      out += passed;
+      from = at;
+      if (followed) within = quoteAfter(passed, within, escape, out.at(-passed.length - 1));
+      if (within) continue;
+      from = at + 1;
+      const cut = !((way >> Math.min(met, own)) & 1);
+      met += 1;
+      if (!cut) out += '_';
+      else if (command[at - 1] === '<' && escape === '`') {
+        const close = command.indexOf('#>', at + 1);
+        from = close < 0 ? command.length : close + 2;
+        out = `${out.slice(0, -1)} `;
+      } else {
+        const close = command.indexOf('\n', at);
+        from = close < 0 ? command.length : close;
+      }
+    }
+    return out + command.slice(from);
+  });
+}
+
+/** What a shell is in after `text`, having been in `within` before it: a quote, a comment (`#`), or null. */
+function quoteAfter(text, within, escape, before = '') {
+  let now = within;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (now === '#') {
+      if (ch === '\n') now = null;
+    } else if (now === "'") {
+      if (ch === "'") now = null;
+    } else if (ch === escape) at += 1;
+    else if (now === '"') {
+      if (ch === '"') now = null;
+    } else if (ch === '"' || ch === "'") now = ch;
+    else if (ch === '#' && /^[\s;&|()]?$/.test(text[at - 1] ?? before)) now = '#';
+  }
+  return now;
 }
 
 function balanced(src, open) {
@@ -1200,7 +1311,7 @@ function checkAlias(name, alias, rest, context) {
     return /\bmerge\b/i.test(expansion) ? 'merge' : /\brelease\b/i.test(expansion) ? 'release' : null;
   }
   const words = splitCommands(expansion)[0] ?? [];
-  return checkForge(name, [...words, ...rest], { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 });
+  return checkForge(name, [...words, ...rest], over(context, { aliasDepth: (context.aliasDepth ?? 0) + 1 }));
 }
 
 /** A forge's REST or GraphQL call that merges a pull request or creates a release. */
@@ -1259,7 +1370,7 @@ function checkGit(args, context) {
   if (alias !== undefined) {
     // An alias of an alias of an alias is not followed further: asked.
     if ((context.aliasDepth ?? 0) >= 3) return 'alias';
-    const deeper = { ...context, aliasDepth: (context.aliasDepth ?? 0) + 1 };
+    const deeper = over(context, { aliasDepth: (context.aliasDepth ?? 0) + 1 });
     if (alias.startsWith('!')) {
       return checkShell(`${alias.slice(1)} ${args.slice(i + 1).join(' ')}`, { ...deeper, unclearWrap: true, granted: undefined });
     }
@@ -1341,7 +1452,7 @@ function checkWords(words, context, depth) {
     // Where the program starts is a guess: read every place it could start,
     // and any word that is a command line of its own (`su bob -c "…"`), with
     // any merge found asked as a shape the guard cannot read and nothing granted.
-    const ctx = { ...context, unclearWrap: true, granted: undefined };
+    const ctx = over(context, { unclearWrap: true, granted: undefined });
     for (let at = 0; at < command.length; at++) {
       const found = (depth < 3 && /\s/.test(command[at]) ? checkShell(command[at], ctx, depth + 1) : null) ?? checkWords(command.slice(at), ctx, depth);
       if (found) return found;
@@ -1362,13 +1473,14 @@ function checkWords(words, context, depth) {
         const found = checkShell(script, context, depth + 1);
         if (found) return found;
       } else {
-        const found = checkShell(script, { ...context, granted: undefined }, depth + 1);
+        const found = checkShell(script, over(context, { granted: undefined }), depth + 1);
         if (found) return found === 'allow' ? 'shape' : found;
       }
     }
   }
   const drive = checkDrive(name, args);
   if (drive) return drive;
+  if (!context.unclearWrap && isNameless(words, name, args) && context.aepRepo?.(context.cwd)) return 'nameless';
   if (name === 'git') return checkGit(args, context);
   if (name === 'node') return checkLand(words, context);
   const found = checkForge(name, args, context) ?? checkPublish(name, args);
@@ -1428,9 +1540,9 @@ function commandDir(text, cwd) {
  */
 function checkShell(text, context, depth = 0) {
   const lone = loneCommand(text, context.cwd);
-  if (lone) return checkWords(lone.words, lone.dir ? { ...context, cwd: lone.dir } : context, depth);
+  if (lone) return checkWords(lone.words, lone.dir ? over(context, { cwd: lone.dir }) : context, depth);
   const commands = splitCommands(text);
-  const ctx = commands.length > 1 && !context.chained ? { ...context, chained: true } : context;
+  const ctx = commands.length > 1 && !context.chained ? over(context, { chained: true }) : context;
   // What is refused wins over what is asked, wherever it sits in the line.
   let allowed = null;
   let first = null;
@@ -1474,18 +1586,462 @@ function inside(target, root) {
   return target === root || target.startsWith(`${root}/`);
 }
 
+/**
+ * Folders that are in the project's roots whatever git says, so that most
+ * writes need no git: the project the runtime names, and the session's own
+ * folder, save where it lies outside that project. Never one read off a path,
+ * which git might not take for a checkout. None where the roots were passed in.
+ */
+function knownRoots(context) {
+  if (!Object.getOwnPropertyDescriptor(context, 'roots')?.get || process.env.GIT_DIR || process.env.GIT_WORK_TREE) return [];
+  const project = process.env.CLAUDE_PROJECT_DIR;
+  if (!project) return [context.cwd];
+  return inside(canonical(context.cwd), canonical(project)) ? [project, context.cwd] : [project];
+}
+
+/** The board's own files, and the note `aep note` keeps, as a path or as where a command writes. */
+const BOARD_FILE = /[\\/]\.aep[\\/]scratch[\\/](?:board(?:[\\/]|$)|[^\\/]+[\\/]now\.md$)/i;
+
+/** Programs that write a file they name: which of their words it is, given those that are no option. */
+const WRITERS = {
+  tee: (plain) => plain,
+  cp: (plain) => plain.slice(1).slice(-1),
+  mv: (plain) => plain.slice(1).slice(-1),
+  'copy-item': (plain, named) => named.destination ?? plain.slice(1, 2),
+  'move-item': (plain, named) => named.destination ?? plain.slice(1, 2),
+  'set-content': (plain, named) => named.path ?? plain.slice(0, 1),
+  'add-content': (plain, named) => named.path ?? plain.slice(0, 1),
+  'out-file': (plain, named) => named.path ?? plain.slice(0, 1),
+  'new-item': (plain, named) => named.path ?? plain.slice(0, 1),
+  sed: (plain, named, args) => (args.some((arg) => /^(?:-[a-z]*i|--in-place)/.test(arg)) ? plain.slice(1) : []),
+};
+
+/** Characters no command holds, standing for what `prepared` took out: a substitution, a quoted `>` or `<`, a subshell's ends. */
+const UNKNOWN = '\u0001';
+const QUOTED = { '>': '\u0002', '<': '\u0003' };
+const [OPENS, CLOSES] = ['\u0004', '\u0005'];
+const unquoted = (word) => word.replaceAll(QUOTED['>'], '>').replaceAll(QUOTED['<'], '<');
+
+/**
+ * A command made ready for `splitCommands` where its words are read as paths:
+ * a `>` in quotes is marked as text, a subshell's ends are commands of their own,
+ * and each substitution leaves a mark in its place, its script in `inner`.
+ */
+function prepared(text) {
+  const src = stripData(text);
+  const inner = [];
+  let out = '';
+  let quote = null;
+  for (let at = 0; at < src.length; at += 1) {
+    const ch = src[at];
+    if (quote !== "'" && ch === '$' && src[at + 1] === '(') {
+      const { body, end } = balanced(src, at + 1);
+      inner.push(body);
+      out += UNKNOWN;
+      at = end;
+    } else if (quote) {
+      if (ch === quote) quote = null;
+      else if (quote === '"' && ch === '\\' && '"\\$`'.includes(src[at + 1])) {
+        out += ch;
+        at += 1;
+      }
+      out += QUOTED[src[at]] ?? src[at] ?? '';
+    } else if (ch === '#' && /^[\s;&|(){}]?$/.test(src[at - 1] ?? '') && opensComment(src, at)) {
+      // A comment, whose apostrophe opens no quote.
+      const close = src.indexOf('\n', at);
+      at = (close < 0 ? src.length : close) - 1;
+    } else if (ch === '\\' && /[\s"'\\$`;&|()<>{}#]/.test(src[at + 1] ?? '')) {
+      at += 1;
+      out += QUOTED[src[at]] ?? `\\${src[at]}`;
+    } else if (ch === '`' && !/\s/.test(src[at + 1] ?? ' ') && src.indexOf('`', at + 1) > at + 1) {
+      const close = src.indexOf('`', at + 1);
+      inner.push(src.slice(at + 1, close));
+      out += UNKNOWN;
+      at = close;
+    } else {
+      if (ch === '"' || ch === "'") quote = ch;
+      out += ch === '(' ? `;${OPENS};` : ch === ')' ? `;${CLOSES};` : ch;
+    }
+  }
+  return { text: out, inner };
+}
+
+/**
+ * Every simple command in `text`, a nested shell's and a substitution's too:
+ * `{ dir, words, targets, command, apart }`, the folder it runs in, its words,
+ * where its redirects write, the words from its program on, and whether it is
+ * left running (`&`).
+ */
+function commandsIn(text, cwd, depth = 0) {
+  const { text: ready, inner } = prepared(spellOut(String(text)));
+  const marks = {};
+  const found = depth < 3 ? inner.flatMap((script) => commandsIn(script, cwd, depth + 1)) : [];
+  const back = [];
+  let dir = cwd;
+  splitCommands(ready, marks).forEach((all, place) => {
+    if (all[0] === OPENS) return back.push(dir);
+    if (all[0] === CLOSES) {
+      dir = back.pop() ?? dir;
+      return null;
+    }
+    const words = [];
+    const targets = [];
+    for (let at = 0; at < all.length; at += 1) {
+      const to = /^([^<>]*?)\d?&?>{1,2}\|?(?!&)(.*)$/s.exec(all[at]);
+      if (!to) {
+        if (!/^<|^\d?>&/.test(all[at])) words.push(unquoted(all[at]));
+        else if (/^<+$/.test(all[at])) at += 1;
+        continue;
+      }
+      if (to[1]) words.push(unquoted(to[1]));
+      const target = to[2] || all[at += 1];
+      if (target) targets.push(unquoted(target));
+    }
+    while (/^(?:if|then|elif|else|while|until|do|!)$/.test(words[0] ?? '')) words.shift();
+    const { words: command } = unwrap(words);
+    found.push({ dir, words, targets, command, apart: marks.seps[place] === '&' });
+    const into = cdTarget(command);
+    if (into) dir = path.resolve(dir, into);
+    const script = command.length && depth < 3 ? nestedScript(programName(command[0]), command.slice(1)) : null;
+    if (script) found.push(...commandsIn(script, dir, depth + 1));
+    return null;
+  });
+  return found;
+}
+
+/** The files a shell command writes by a redirect or a program of `WRITERS`, read from its words, so a path it only quotes or reads is none. */
+function writtenBy(text, cwd) {
+  if (!/board|now\.md|scratch/i.test(`${text} ${cwd}`)) return [];
+  return commandsIn(text, cwd).flatMap(({ dir, targets, command }) => {
+    const written = [...targets];
+    const name = command.length ? programName(command[0]) : '';
+    if (Object.hasOwn(WRITERS, name)) {
+      const args = command.slice(1);
+      const plain = [];
+      const named = {};
+      for (let at = 0; at < args.length; at += 1) {
+        const key = /-(?:item|content|file)$/.test(name) && /^-([a-z]+)$/i.exec(args[at])?.[1].toLowerCase();
+        if (!key) {
+          if (!args[at].startsWith('-')) plain.push(args[at]);
+        } else if (!/^(?:force|recurse|nonewline|append|passthru|noclobber)$/.test(key)) {
+          named[/path$/.test(key) ? (name.startsWith('copy') || name.startsWith('move') ? 'from' : 'path') : key] = [args[at += 1]];
+        }
+      }
+      written.push(...WRITERS[name](plain, named, args));
+    }
+    return written.filter(Boolean).map((target) => path.resolve(dir, target));
+  });
+}
+
 function checkWrite(target, context) {
   if (typeof target !== 'string' || !target) return null;
   const absolute = canonical(path.resolve(context.cwd, target));
+  if (BOARD_FILE.test(absolute)) return 'board';
   // Plan mode writes its plan under ~/.claude/plans: the runtime's own working
   // file, not a write the human needs to approve.
   const plans = path.join(os.homedir(), '.claude', 'plans');
-  const allowed = [...context.roots, context.aepHome, plans, ...[context.tmp].flat()].filter(Boolean).map(canonical);
-  if (allowed.some((root) => inside(absolute, root))) return null;
+  const allows = (roots) => roots.filter(Boolean).map(canonical).some((root) => inside(absolute, root));
+  if (allows([context.aepHome, plans, ...knownRoots(context), ...[context.tmp].flat()]) || allows(context.roots)) return null;
   // A folder the project's settings declare under outside: is the project's to write.
   const listed = typeof context.outside === 'function' ? context.outside() : context.outside;
   const declared = [listed ?? []].flat().filter(Boolean).map(canonical);
   return declared.some((root) => inside(absolute, root)) ? null : { kind: 'write', target: path.resolve(context.cwd, target) };
+}
+
+// --- what a call will make ------------------------------------------------------
+
+/** True for a program that picks its temporary file's name itself, so nothing could tell later whose the file is. */
+function isNameless(words, name, args) {
+  if (name === 'new-temporaryfile') return true;
+  if (name !== 'mktemp' || args.some((arg) => /\.aep[\\/]scratch|^--(?:help|version)$/.test(arg))) return false;
+  return !(programName(words[0]) === 'command' && /^-[vV]$/.test(words[1] ?? ''));
+}
+
+/** A command with the names it has for the OS temp folder and the home folder written out as paths. */
+function spellOut(text) {
+  const slashed = (dir) => dir.replace(/\\/g, '/');
+  const tmp = slashed(os.tmpdir());
+  const start = '(^|[\\s"\'=>(])';
+  let out = text
+    .replace(/(?:\$?\()?\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)?/gi, () => tmp)
+    .replace(/\$\{(?:env:)?(?:TEMP|TMP|TMPDIR)\}|\$(?:env:)?(?:TEMP|TMP|TMPDIR)\b|%(?:TEMP|TMP)%/gi, () => tmp)
+    .replace(new RegExp(`${start}~(?=[\\\\/])`, 'g'), (_, before) => `${before}${slashed(os.homedir())}`);
+  if (process.platform === 'win32') {
+    // Git Bash mounts the temp folder at /tmp, and writes C:/ as /c/.
+    out = out.replace(new RegExp(`${start}/tmp(?=/)`, 'g'), (_, before) => `${before}${tmp}`)
+      .replace(new RegExp(`${start}/([a-z])(?=/)`, 'gi'), (_, before, letter) => `${before}${letter}:`);
+  }
+  out = out.replace(/\(?\bJoin-Path\s{1,20}(?:-Path\s{1,20})?(["']?)([^\s"'()]+)\1\s{1,20}(?:-ChildPath\s{1,20})?(["']?)([^"'()\n;|]+?)\3(?:\)|(?=\s*(?:$|[;|\n])))/gi, (_, _q, dir, _r, name) => `"${dir.replace(/[\\/]$/, '')}/${name.trim()}"`);
+  // A variable the command gives a path, and then uses.
+  for (const [, name, value] of [...out.matchAll(/(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)/g)].slice(0, 20)) {
+    const said = value.replace(/^["']|["']$/g, '');
+    if (/[\\/]/.test(said) && !new RegExp(`\\$\\{?${name}\\b`).test(said)) out = out.replace(new RegExp(`\\$\\{${name}\\}|\\$${name}\\b`, 'g'), () => said);
+  }
+  return out;
+}
+
+/** The AEP project `cwd` is in, from its files alone: `{ main, top }`, its main checkout and this one, or null. */
+function projectOf(cwd) {
+  for (let top = path.resolve(cwd); ; top = path.dirname(top)) {
+    if (fs.existsSync(path.join(top, '.aep', 'protocol.md'))) {
+      try {
+        // In a worktree `.git` is a file that names the folder git keeps for it.
+        const kept = /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))?.[1].trim();
+        const main = kept && /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(path.resolve(top, kept))?.[1];
+        return { main: main || top, top, kept: main ? path.resolve(top, kept) : null };
+      } catch {
+        return { main: top, top };
+      }
+    }
+    if (path.dirname(top) === top) return null;
+  }
+}
+
+/** Programs that only look, or take away: a path one names is not one it makes, save where a redirect writes. */
+const LOOKS = /^(?:for|case|select|cat|less|more|head|tail|ls|dir|stat|test|\[{1,2}|wc|file|du|find|grep|egrep|rg|findstr|diff|cmp|jq|which|echo|printf|cd|pushd|rm|rmdir|type|gc|gci|sls|test-path|get-content|get-childitem|get-item|select-string|write-output|write-host|set-location|remove-item)$/;
+
+/** More paths than a person's command names, and longer or deeper than one is: past these a word is text, and costs too much to look up. */
+const [MOST_PATHS, LONGEST_PATH, DEEPEST_PATH] = [60, 1000, 40];
+
+/**
+ * What a call names in the OS temp folder: `missing`, each path not there yet, at
+ * its topmost new folder; `begun`, the start of a name that ends in what only the
+ * shell knows (`/tmp/x-$$`); and `there`, what exists. It does not judge what the
+ * program does: a file that was not there before a command that names it, and
+ * is there after, is the command's.
+ */
+function namedBy(toolName, toolInput, cwd) {
+  const out = { missing: [], begun: [], there: [] };
+  const temps = [...new Set([os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR, ...(process.platform === 'win32' ? [] : ['/tmp'])].filter(Boolean).map(canonical))];
+  const known = new Map();
+  const isTemp = (dir) => {
+    if (!known.has(dir)) {
+      const full = canonical(dir);
+      known.set(dir, temps.some((root) => inside(full, root)) ? full : null);
+    }
+    return known.get(dir);
+  };
+  let targets = [];
+  if (WRITE_TOOLS.has(toolName)) targets = [toolInput.file_path ?? toolInput.notebook_path ?? toolInput.path].filter((target) => typeof target === 'string' && target).map((target) => path.resolve(cwd, target));
+  else if (SHELL_TOOLS.has(toolName)) {
+    // PowerShell takes `\` between folders on every system, and escapes nothing with it.
+    const command = toolName === 'PowerShell' && path.sep === '/' ? String(toolInput.command ?? '').replace(/\\/g, '/') : String(toolInput.command ?? '');
+    const lower = spellOut(command).replace(/\\/g, '/').toLowerCase();
+    if (!/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase())) && !isTemp(cwd)) return out;
+    targets = [command, ...readingsOf(command, toolName)].flatMap((one) => commandsIn(one, cwd)).flatMap(({ dir, words, targets: written, command: run }) => {
+      const name = run.length ? programName(run[0]) : '';
+      const said = [...written];
+      if (!LOOKS.test(name)) {
+        // In a folder that is itself in the temp folder any word but the program may be a path.
+        const here = isTemp(dir) ? new Set(run.slice(1)) : new Set();
+        for (const word of words) {
+          if (word.length > LONGEST_PATH || word.includes('\n')) continue;
+          const at = /(?:^|[>='"])((?:[A-Za-z]:)?[\\/][^'"<>|]*)$/.exec(word)?.[1] ?? (here.has(word) && !/^[-&]|:\/\//.test(word) ? word : '');
+          if (at) said.push(at.replace(/,$/, ''));
+        }
+        const from = name === 'git' && run.includes('clone') ? run[run.length - 1] : '';
+        if (/:\/\/|^[\w.-]+@[\w.-]+:|\.git$/.test(from)) said.push(path.posix.basename(from.replace(/[\\:]/g, '/')).replace(/\.git$/, ''));
+      }
+      return said.filter((target) => target && !/[*?]/.test(target)).map((target) => path.resolve(dir, target));
+    });
+  }
+  for (const full of [...new Set(targets)].slice(0, MOST_PATHS)) {
+    if (full.length > LONGEST_PATH || full.split(path.sep).length > DEEPEST_PATH) continue;
+    const unknown = full.search(new RegExp(`[$${UNKNOWN}]`));
+    const sure = unknown < 0 ? full : full.slice(0, unknown);
+    const target = unknown < 0 || sure.endsWith(path.sep) ? sure.replace(/[\\/]$/, '') : path.dirname(sure);
+    const at = isTemp(target);
+    if (!at || (temps.includes(at) && unknown < 0)) continue;
+    let missing = null;
+    for (let part = target; !fs.lstatSync(part, { throwIfNoEntry: false }); part = path.dirname(part)) missing = part;
+    if (missing) out.missing.push(missing);
+    else if (unknown >= 0) {
+      // Fewer letters than three would claim half the folder.
+      if (!sure.endsWith(path.sep) && path.basename(sure).length > 2) out.begun.push(sure);
+    } else out.there.push(target);
+  }
+  for (const key of Object.keys(out)) out[key] = [...new Set(out[key])];
+  return out;
+}
+
+/** What a call is about to make in the OS temp folder, each path at its topmost new folder. */
+export function makes(toolName, toolInput = {}, cwd = process.cwd()) {
+  return namedBy(toolName, toolInput, cwd).missing;
+}
+
+/** Whether a shell call leaves a program running once it returns. */
+function leavesRunning(toolName, toolInput, cwd) {
+  const command = String(toolInput.command ?? '');
+  if (toolInput.run_in_background === true) return true;
+  if (!/&|nohup|setsid|start/i.test(command)) return false;
+  return [command, ...readingsOf(command, toolName)].flatMap((one) => commandsIn(one, cwd)).some(({ words, apart }) => apart || /^(?:nohup|setsid|start|start-process|start-job|saps)$/.test(programName(words[0] ?? '')));
+}
+
+/** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
+function effortOf({ main, top, kept }, cwd, command) {
+  const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
+  if (named || canonical(main) === canonical(top)) return named ?? null;
+  // Read from git's own file: this runs before every call, and starting git costs more than the rest of it.
+  let head = null;
+  try {
+    head = kept && fs.readFileSync(path.join(kept, 'HEAD'), 'utf8');
+  } catch {
+    // Asked of git below.
+  }
+  const branch = (head ? /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1].trim() : git(top, ['symbolic-ref', '--short', '-q', 'HEAD']))?.split('/').pop();
+  return branch && fs.existsSync(path.join(top, '.aep', 'efforts', branch)) ? branch : null;
+}
+
+/** A record is good for two hours after it is written, so a path named again is written down again past one. */
+const NAMED_AGAIN_MS = 60 * 60 * 1000;
+
+/**
+ * Writes down what a call is about to make, and a program it leaves running, in
+ * the main checkout's `.aep/scratch/footprint.jsonl`, where `aep footprint`
+ * reads it. `by` is the helper that made the call, for whoever decides on the
+ * file. Outside an AEP repository it writes nothing, and a record that fails
+ * never stops a call.
+ */
+export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = {}) {
+  try {
+    const input = toolInput ?? {};
+    const { missing, begun, there } = namedBy(toolName, input, cwd);
+    const starts = SHELL_TOOLS.has(toolName) && leavesRunning(toolName, input, cwd);
+    if (!missing.length && !begun.length && !there.length && !starts) return;
+    const project = projectOf(cwd);
+    if (!project) return;
+    const own = [project.main, project.top].map(canonical);
+    const outside = (target) => !own.some((root) => inside(canonical(target), root));
+    const file = path.join(project.main, '.aep', 'scratch', 'footprint.jsonl');
+    const now = Date.now();
+    const rows = [...missing.filter(outside).map((target) => ({ path: target })), ...begun.filter(outside).map((target) => ({ path: target, begun: true }))];
+    if (there.length && fs.existsSync(file)) {
+      // One this record holds may be cleared and made anew by the same command.
+      const last = new Map();
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        const row = json(line);
+        if (row?.path) last.set(canonical(row.path), row.at);
+      }
+      for (let target of there) {
+        for (let at = canonical(target); path.dirname(at) !== at; at = path.dirname(at), target = path.dirname(target)) {
+          if (now - (last.get(at) ?? now) > NAMED_AGAIN_MS) rows.push({ path: target, again: true });
+        }
+      }
+    }
+    const effort = rows.length || starts ? effortOf(project, cwd, String(input.command ?? '')) : null;
+    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000) });
+    if (!rows.length) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, rows.map((row) => `${JSON.stringify({ at: now, effort, by, ...row })}\n`).join(''), 'utf8');
+  } catch {
+    // The call matters more than its record.
+  }
+}
+
+// --- the working time -----------------------------------------------------------------
+
+/** The longest pause between two calls that is still work: past it, nobody was at it. As `aep usage` counts. */
+const PAUSE_MS = 10 * 60 * 1000;
+/** The count is written once a minute at most, so nearly every call only looks at a file's date. */
+const COUNT_EVERY_MS = 60 * 1000;
+
+const minutesOf = (span) => Number(/(\d+)h/.exec(span)?.[1] ?? 0) * 60 + Number(/(\d+)m/.exec(span)?.[1] ?? 0);
+/**
+ * The working time a spec's `time:` stands at, in minutes: the last one in it,
+ * or 0. Read as `timesOf` in `contract.mjs` reads it, quotes and comment as in
+ * YAML, so a `#` or a number in the reason of an earlier one is no part of it.
+ */
+function goalOf(text) {
+  const said = (/^time:[ \t]*(.*)$/m.exec(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')?.[1] ?? '').trim();
+  let rest = (/^"([^"]*)"|^'([^']*)'/.exec(said)?.slice(1).find((part) => part !== undefined) ?? said.replace(/\s#.*$/, '')).trim();
+  let goal = 0;
+  while (rest) {
+    const one = /^(\d[\dhm ]*?)(?: \([^()]*\))?(?:, then |$)/.exec(rest);
+    if (!one) return 0;
+    goal = minutesOf(one[1]);
+    rest = rest.slice(one[0].length);
+  }
+  return goal;
+}
+const inHours = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)}h` : '', minutes % 60 || minutes < 60 ? `${minutes % 60}m` : ''].filter(Boolean).join(' ');
+
+/**
+ * Counts the time an effort is worked on, in the main checkout's
+ * `.aep/scratch/<effort>/time.json`: the time between one call and the next,
+ * where it is under ten minutes, however many agents make them in its folder.
+ * `by` is the helper that made the call, which is told nothing. Returns what to
+ * tell its owner, once at three quarters of the spec's `time:` and once past
+ * it, or null. The model times nothing and is asked nothing until then.
+ */
+export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.now() } = {}) {
+  const project = projectOf(cwd);
+  // Work is done in the effort's own folder. A call that only names a file of it, as a vision's look at a spec does, is none.
+  const goes = /^\s*(?:cd|pushd|set-location)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/i.exec(String(toolInput?.command ?? ''))?.slice(1).find(Boolean);
+  const effort = project && effortOf(project, goes ? path.resolve(cwd, goes) : cwd, '');
+  if (!effort) return null;
+  const spec = [project.top, path.join(project.main, '.aep', 'worktrees', effort)].map((top) => path.join(top, '.aep', 'efforts', effort, 'spec.md')).find((file) => fs.existsSync(file));
+  if (!spec) return null;
+  const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (stat && now - stat.mtimeMs < COUNT_EVERY_MS && now >= stat.mtimeMs) return null;
+  const text = fs.readFileSync(spec, 'utf8');
+  if (fieldIn(text, 'status') !== 'accepted') return null;
+  const before = (stat && json(fs.readFileSync(file, 'utf8'))) || { ms: 0, at: now };
+  const gap = now - before.at;
+  const next = { ...before, ms: before.ms + (gap > 0 && gap < PAUSE_MS ? gap : 0), at: now };
+  const [goal, worked] = [goalOf(text), Math.round(next.ms / 60000)];
+  const mark = !goal || by ? 0 : worked >= goal ? 100 : worked >= goal * 0.75 ? 75 : 0;
+  const boxes = mark ? text.match(/^- \[[ x]\]/gim) ?? [] : [];
+  const open = boxes.filter((box) => !/x/i.test(box)).length;
+  const old = before.told?.of === goal ? before.told.at : 0;
+  const says = open > 0 && mark > old;
+  if (says) next.told = { of: goal, at: mark };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const part = `${file}.${process.pid}`;
+  fs.writeFileSync(part, JSON.stringify(next), 'utf8');
+  try {
+    fs.renameSync(part, file);
+  } catch {
+    fs.rmSync(part, { force: true });
+    return null;
+  }
+  if (!says) return null;
+  const left = `${open} of ${boxes.length} checks ${open === 1 ? 'is' : 'are'} open`;
+  const move = `aep time ${effort} <new time> --why "<what took longer>"`;
+  return mark === 100
+    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Set the time it now needs, with why: ${move}. A time the human gave is theirs: say in your next report that it is passed, and what you need. No check is dropped, weakened or skipped to fit a time.`
+    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
+}
+
+// --- a spec left behind -----------------------------------------------------------
+
+/** Every how many commits that leave the spec alone it is spoken of. */
+const COMMITS_BEHIND = 3;
+
+/**
+ * What to tell an agent whose commit is the third in a row, or the sixth, to
+ * leave its effort's spec as it was, or null. The spec is all the next agent, the
+ * vision and the live board know of the work. It rides on a call the agent makes
+ * anyway, so it costs one line and no turn.
+ */
+export function specBehind(toolName, toolInput, cwd = process.cwd()) {
+  const command = String(toolInput?.command ?? '');
+  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
+  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
+  if (!call) return null;
+  const at = call.command.indexOf('-C');
+  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
+  if (!project || canonical(project.main) === canonical(project.top)) return null;
+  const effort = effortOf(project, project.top, '');
+  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
+  if (!spec || !fs.existsSync(spec) || frontmatterField(spec, 'status') !== 'accepted') return null;
+  if (git(project.top, ['status', '--porcelain', '--', spec]) !== '') return null;
+  const last = git(project.top, ['log', '-1', '--format=%H', '--', spec]);
+  const behind = last ? Number(git(project.top, ['rev-list', '--count', '--first-parent', '--no-merges', `${last}..HEAD`])) + 1 : 0;
+  if (!behind || behind % COMMITS_BEHIND) return null;
+  const boxes = fs.readFileSync(spec, 'utf8').match(/^- \[[ x]\]/gim) ?? [];
+  const ticked = boxes.filter((box) => /x/i.test(box)).length;
+  return `This is commit ${behind} in a row that leaves the spec of ${effort} as it was, at ${ticked} of ${boxes.length} checks ticked. If the work moved on, bring the spec up to date in your next commit: tick each check you have evidence for, write a choice you made under Decisions, what only the human can settle under Needs you, and stage: where ticks do not show it. The next agent, the vision and the live board read nothing else. If nothing in it changed, carry on.`;
 }
 
 // --- decision -------------------------------------------------------------------
@@ -1529,6 +2085,26 @@ function reasonFor(found) {
  * null means no opinion, and the normal permission flow runs.
  */
 export function decide(toolName, toolInput = {}, context = {}) {
+  // Every reading of one command asks git the same questions.
+  const alone = oneCall;
+  if (!alone) answers.clear();
+  oneCall = true;
+  try {
+    let strictest = judge(toolName, toolInput, context);
+    if (!SHELL_TOOLS.has(toolName)) return strictest;
+    const weight = { deny: 2, ask: 1 };
+    for (const command of new Set(readingsOf(String(toolInput?.command ?? ''), toolName))) {
+      if (strictest.decision === 'deny') break;
+      const one = judge(toolName, { ...toolInput, command }, context);
+      if ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0)) strictest = one;
+    }
+    return strictest;
+  } finally {
+    oneCall = alone;
+  }
+}
+
+function judge(toolName, toolInput = {}, context = {}) {
   const input = toolInput ?? {};
   let found = null;
   let ctx = null;
@@ -1542,6 +2118,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
     // the guard cannot see, so a merge in such a command is asked.
     ctx = resolveContext({ ...context, repoOverride: /\b(GH_REPO|GH_HOST|GITLAB_REPO|GITLAB_HOST|GL_HOST|GIT_DIR|GIT_WORK_TREE)\b/i.test(command) });
     found = checkShell(command, ctx);
+    if (!refused(found) && writtenBy(command, ctx.cwd).some((target) => BOARD_FILE.test(canonical(target)))) found = 'board';
     if (found && found !== 'allow') dir = commandDir(command, ctx.cwd);
   } else if (WRITE_TOOLS.has(toolName)) {
     ctx = resolveContext(context);
@@ -1563,7 +2140,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
   const kind = grantFor(found);
   const granted = kind && typeof ctx.allowedAt === 'function' ? new Set(ctx.allowedAt(where) ?? []) : null;
   if (granted?.has(kind)) {
-    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), { ...ctx, granted }) : null;
+    const rest = SHELL_TOOLS.has(toolName) ? checkShell(String(input.command ?? ''), over(ctx, { granted })) : null;
     if (!rest || rest === 'allow') return { decision: 'allow', reason: REASONS.granted };
     found = rest;
   }
@@ -1574,26 +2151,32 @@ export function decide(toolName, toolInput = {}, context = {}) {
 }
 
 /** The PreToolUse hook output for a decision, or null when there is nothing to say. */
-export function hookOutput(result) {
-  if (!result?.decision) return null;
+export function hookOutput(result, context = null) {
+  if (!result?.decision && !context) return null;
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
-      permissionDecision: result.decision,
-      permissionDecisionReason: result.reason,
+      ...(result?.decision ? { permissionDecision: result.decision, permissionDecisionReason: result.reason } : {}),
+      ...(context ? { additionalContext: context } : {}),
     },
   };
 }
 
 function main() {
-  let event = {};
-  try {
-    event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
-  } catch {
-    return;
+  oneCall = true;
+  const event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+  const cwd = event.cwd || process.cwd();
+  const result = decide(event.tool_name, event.tool_input, { cwd });
+  if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
+  const said = [];
+  for (const advice of result.decision === 'deny' ? [] : [() => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
+    try {
+      said.push(advice());
+    } catch {
+      // A word of advice never stops a call.
+    }
   }
-  const result = decide(event.tool_name, event.tool_input, { cwd: event.cwd || process.cwd() });
-  const output = hookOutput(result);
+  const output = hookOutput(result, said.filter(Boolean).join('\n\n') || null);
   if (output) process.stdout.write(JSON.stringify(output));
 }
 
@@ -1612,6 +2195,9 @@ if (isMain()) {
   try {
     main();
   } catch {
-    // A guard that fails says nothing; the normal permission flow still runs.
+    // A guard that fails decides nothing: the normal permission flow runs, and the
+    // runtime says the hook failed. Where the hook is set to block on failure, as
+    // for a merge, the call stops.
+    process.exitCode = 1;
   }
 }

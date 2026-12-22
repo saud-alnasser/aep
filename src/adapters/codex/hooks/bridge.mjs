@@ -27,7 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide } from './guard.mjs';
+import { clock, decide, specBehind, track } from './guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,8 +44,9 @@ function within(folder, file) {
 /**
  * One row per runtime: how it spells a skill's command, whether a hook can ask
  * the human, when the runtime answers in the human's place, and its answers.
- * `session` is null where a session cannot be told anything as it starts, and
- * `note`, a message for the human alone, where the runtime has none. `own` says
+ * `session` is null where a session cannot be told anything as it starts,
+ * `note`, a message for the human alone, where the runtime has none, and
+ * `advise`, a word to the agent beside a call that goes on, where it takes none. `own` says
  * whether a file is one the runtime keeps its own plan in, outside the project,
  * which is not the human's to approve.
  */
@@ -58,6 +59,7 @@ export const RUNTIMES = {
     tool: claudeRefusal,
     stop: claudeStop,
     note: (text) => ({ systemMessage: text }),
+    advise: (text) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } }),
   },
   // Antigravity rejects an answer with a key it does not know.
   antigravity: {
@@ -207,6 +209,7 @@ export function judge(runtime, event) {
     const result = cut ? { decision: 'ask', reason: CUT } : decide(tool, input, { cwd });
     if (result.decision === 'deny') return { decision: 'deny', reason: spelled(runtime, result.reason) };
     if (result.decision === 'ask') found ??= result;
+    if (!cut) track(tool, input, { cwd });
   }
   if (!found) return null;
   if (row.answersItself?.(event)) {
@@ -217,6 +220,29 @@ export function judge(runtime, event) {
     decision: 'deny',
     reason: `${found.reason} ${row.label} cannot ask the human from a hook, so this is refused. Tell the human what you were about to run and why: they run it themselves, or grant it in the effort's spec.`,
   };
+}
+
+/**
+ * What the agent is told beside a call that goes on, or null: a spec left behind,
+ * and the working time, which is counted in every runtime and spoken of only
+ * where the runtime takes such a word.
+ */
+export function advise(runtime, event) {
+  const { advise: tells } = RUNTIMES[runtime];
+  const said = [];
+  for (const { tool, input, cwd, cut } of callsIn(event)) {
+    if (cut) continue;
+    const helper = first(event.agent_type, event.subagentType) ?? null;
+    for (const word of [() => tells && specBehind(tool, input, cwd), () => clock(input, { cwd, by: tells ? helper : helper ?? runtime })]) {
+      try {
+        said.push(word());
+      } catch {
+        // A word of advice never stops a call.
+      }
+    }
+  }
+  const text = said.filter(Boolean).join('\n\n');
+  return text ? spelled(runtime, text) : null;
 }
 
 /** What a turn that is about to end is told: `{ reason }` to carry on, `{ note }` for the human, or null. */
@@ -255,6 +281,8 @@ async function main(runtime, kind) {
   } else if (kind === 'tool') {
     const said = judge(runtime, event);
     if (said) answer = row.tool(said.decision, said.reason);
+    const word = said?.decision === 'deny' ? null : advise(runtime, event);
+    if (word && !answer) answer = row.advise(word);
   }
   if (answer) process.stdout.write(JSON.stringify(answer));
 }

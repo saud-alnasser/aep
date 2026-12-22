@@ -130,7 +130,7 @@ function main() {
   if (!dryRun) fs.writeFileSync(specsFile, specs, 'utf8');
 
   if (!dryRun) {
-    execFileSync(process.execPath, [path.join(SRC, 'scripts', 'plugins.mjs')], { stdio: 'ignore' });
+    execFileSync(process.execPath, [path.join(SRC, 'scripts', 'plugins.mjs')], { stdio: 'ignore', windowsHide: true });
   }
 
   process.stdout.write(`${dryRun ? 'would release' : 'released'} ${version}\n`);

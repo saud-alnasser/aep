@@ -9,6 +9,7 @@
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs gate [<effort>] [--when-ticked] [--limit <seconds>]
+//   node .aep/scripts/aep.mjs footprint [<effort>] [--remove <id>,...|all | --keep <id> --why <why> | --not-mine <id>]
 //   node .aep/scripts/aep.mjs review <effort> [--whole]
 //   node .aep/scripts/aep.mjs builder <effort> [--release <name|all> [--discard]]
 //   node .aep/scripts/aep.mjs fold <effort> [--body <file>] [--bypass <why>] | fold --vision <slug> | fold read [<file>|-]
@@ -26,7 +27,8 @@
 // git is the program it starts, apart from the repository's own `setup:`
 // command, which it runs in a new surface because the repository asked for it,
 // its `gate:` command, run through `gate.mjs` in the effort's worktree, each `cleanup` its `outside:` declares, run in the main checkout after
-// worktrees go,
+// worktrees go, each `trim` it declares, run there on a heartbeat's beat,
+// the programs and containers an effort left running, which `footprint.mjs` lists, and ends where told to,
 // `gh`, through `forge()` alone: `land` drives a GitHub pull request,
 // `bodies` rewrites the open bodies, and `open` asks it for the highest issue
 // number, and on Windows `subst` and `reg`, through `disk.mjs` alone.
@@ -46,14 +48,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isMain, aepFoldLast, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
-import { STATES, amountBar, clock, nameOf, stageStrip } from './style.mjs';
+import { EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
-import { runChecks, renderReport } from './check.mjs';
+import { pagesOn, runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
+import { NO_EFFORT, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
   gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
@@ -68,13 +71,61 @@ class Stop extends Error {
   }
 }
 
-function git(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
+/** What git said in this scope, by folder and words, or null outside one; `trees` where the worktree list counts too. */
+let answers = null;
+
+/** Git's questions about refs, commits and settings: the same words give the same answer until something is written. */
+function asksOnly([command, ...rest]) {
+  if (command === 'remote') return rest.length === 0;
+  if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
+  if (command === 'worktree') return rest[0] === 'list' && answers.trees;
+  if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)); // two commits; the working tree is asked again
+  return ['rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
+}
+
+/**
+ * Runs `work` with git asked each question once. Starting git costs more than
+ * its answer, and a board asks the same few things for every effort. For work
+ * that only reads: any other git command in it forgets all that was said, and so
+ * does its end. `trees` takes the list of worktrees too, for work that removes none.
+ */
+export function askingOnce(work, { trees = false } = {}) {
+  const before = answers;
+  answers = { said: before?.said ?? new Map(), trees: trees || Boolean(before?.trees) };
+  const end = () => { answers = before; };
+  let out;
+  try {
+    out = work();
+  } catch (error) {
+    end();
+    throw error;
+  }
+  if (typeof out?.then === 'function') return out.finally(end);
+  end();
+  return out;
+}
+
+function git(cwd, args, options = {}) {
+  if (!answers) return runGit(cwd, args, options);
+  if (!asksOnly(args)) {
+    if (!['worktree', 'status', 'diff', 'log', 'ls-files', 'grep', 'symbolic-ref'].includes(args[0]) || (args[0] === 'worktree' && args[1] !== 'list')) answers.said.clear();
+    return runGit(cwd, args, options);
+  }
+  const key = JSON.stringify([cwd, args]);
+  if (answers.said.has(key) && (options.allowFail || answers.said.get(key) !== null)) return answers.said.get(key);
+  const said = runGit(cwd, args, options);
+  answers.said.set(key, said);
+  return said;
+}
+
+function runGit(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
       // quiet: a network call that must never stop on a credential prompt or hang.
       ...(quiet ? { timeout } : {}),
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...(quiet ? { GIT_TERMINAL_PROMPT: '0' } : {}) },
@@ -206,6 +257,7 @@ export function forge(cwd, args, { timeout = 60000, input = null } = {}) {
     cwd,
     encoding: 'utf8',
     timeout,
+    windowsHide: true,
     ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
   });
@@ -265,8 +317,9 @@ export const RUNTIME_SETUP_MODES = ['auto', 'aep', 'runtime'];
 
 /**
  * `tracker`, `setup`, `outside` (the folders outside the checkout the
- * project writes, each `{ path, owner, cleanup }`), `trimAfter` (hours before
- * superseded Cargo output is trimmed; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
+ * project writes, each `{ path, owner, cleanup, trim }`), `trimAfter` (hours before
+ * superseded Cargo output is trimmed; 0 never), `outputWarn` (GB one effort may
+ * use before it is named; 0 never), `stack`, `runtimeSetup`, `disk` (the floor and warning
  * mark in GB), `builders` (isolated builder worktrees per effort) and
  * `longPaths` (`warn` or `required`), from the settings files `settingsOf`
  * reads in order.
@@ -277,7 +330,8 @@ export function readSettings(root, { shared = false } = {}) {
   const setup = typeof fields.setup === 'string' ? fields.setup.trim() : '';
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
   const outside = (Array.isArray(fields.outside) ? fields.outside : []).filter((item) => item && typeof item === 'object' && !Array.isArray(item))
-    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup) }));
+    .map((item) => ({ path: text(item.path), owner: text(item.owner), cleanup: text(item.cleanup), trim: text(item.trim) }));
+  const output = Number(fields['output-warn']);
   const trimAfter = Number(fields['trim-after']);
   const stack = fields.stack === true || fields.stack === 'true';
   const runtimeSetup = RUNTIME_SETUP_MODES.includes(fields['runtime-setup']) ? fields['runtime-setup'] : 'auto';
@@ -285,6 +339,7 @@ export function readSettings(root, { shared = false } = {}) {
   return {
     tracker, setup, outside, stack, runtimeSetup,
     trimAfter: fields['trim-after'] !== undefined && Number.isFinite(trimAfter) && trimAfter >= 0 ? trimAfter : DEFAULTS.trimAfter,
+    outputWarn: fields['output-warn'] !== undefined && Number.isFinite(output) && output >= 0 ? output : DEFAULTS.output,
     disk: diskLimits(fields),
     builders: fields['builder-worktrees'] !== undefined && Number.isInteger(builders) && builders >= 0 ? builders : DEFAULTS.builders,
     longPaths: fields['long-paths'] === 'required' ? 'required' : DEFAULTS.longPaths,
@@ -422,7 +477,7 @@ function warm(where, settings, surface, { whenChanged = false, runtime = false }
 
 /** The one process start that is not git: the command the repository wrote into `setup:`. */
 function runSetup(command, cwd) {
-  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
   return { ok: result.status === 0, status: result.status, tail };
 }
@@ -438,7 +493,7 @@ function setField(text, field, value) {
   // block would match at offset 0, outside the frontmatter.
   const [whole, eol, block = ''] = match;
   const line = new RegExp(`^${field}:.*$`, 'm');
-  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
+  const next = line.test(block) ? block.replace(line, () => `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
   return `${bom}---${eol}${next}${eol}---${rest.slice(whole.length)}`;
 }
 
@@ -466,11 +521,19 @@ export function checksOf(body) {
   return { ticked, open, total: ticked + open.length, legacy, found: checks !== null };
 }
 
-/** The lines under `# Needs you`, without template placeholders. */
-/** The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to it. */
+/**
+ * The `# Needs you` items, one per bullet, a bullet's wrapped lines joined to
+ * it; in a section with no bullet, one per paragraph, so that a question
+ * written as prose is never lost. Template placeholders are none.
+ */
 function needsYou(body) {
   const items = [];
-  for (const raw of (section(body, 'Needs you') ?? '').split(/\r?\n/)) {
+  const text = (section(body, 'Needs you') ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  if (!/^\s*[-*]\s+\S/m.test(text)) {
+    return outsideFences(text).split(/\r?\n\s*\r?\n/).map((block) => block.replace(/\s+/g, ' ').trim())
+      .filter((block) => /^[\p{L}\p{N}*_`[\u201c"]/u.test(block) && !/^(?:none|nothing|n\/a|empty)(?: yet| for now| needed| needs you)?\.?$/i.test(block) && !block.startsWith('What only the human can settle or run.'));
+  }
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (/^[-*]\s+\S/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
     else if (!line) items.push(null);
@@ -516,7 +579,7 @@ function appendToSection(file, heading, line) {
  * Adding is the test, not touching. The default branch holds nothing, and an
  * effort that has merged into it is no longer open, so no branch holds it.
  */
-function effortIndex(where) {
+function effortIndex(where, { remember = false } = {}) {
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
@@ -524,40 +587,97 @@ function effortIndex(where) {
   const copy = knownBase(where);
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
-  const late = new Set();
-  const landed = (branch, effort) => {
+  const landed = (branch, effort, late) => {
     let squashed = false;
     for (const ref of copy !== base ? [base, copy] : [base]) {
-      const how = mergedHow(where, ref, branch, effort);
+      const seen = {};
+      const how = mergedHow(where, ref, branch, effort, seen);
       if (how === 'squash') {
-        if (carriedBy(where, ref, branch, effort)) return true;
+        if (carriedBy(where, ref, branch, effort, seen)) return true;
         squashed = true;
       } else if (how) return true;
     }
-    if (squashed) late.add(branch);
+    if (squashed) late.push(effort);
     return false;
   };
+  // What one branch holds follows from three commits: its own and the base's
+  // two copies. It is read once for them where the caller only shows it.
+  const kept = remember ? recalled(where, base, copy) : null;
+  const read = (name, of) => (kept ? kept.once(name, of) : of());
   const index = new Map();
   const named = new Set();
   const merged = new Set();
   for (const name of refs) {
-    if (name.includes('/') || !specOn(where, name, name)) continue;
-    if (landed(name, name)) merged.add(name);
-    else named.add(name);
+    if (name.includes('/')) continue;
+    const own = read(name, () => {
+      const late = [];
+      return specOn(where, name, name) ? { merged: landed(name, name, late), late } : null;
+    });
+    if (!own) continue;
+    if (own.merged) merged.add(name);
+    else {
+      named.add(name);
+      index.set(name, [{ branch: name, claims: 1, ...(own.late.length ? { late: true } : {}) }]);
+    }
   }
-  for (const name of named) index.set(name, [{ branch: name, claims: 1, ...(late.has(name) ? { late: true } : {}) }]);
 
   for (const name of refs) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
-    const claim = effortsAddedBy(where, base, name);
-    for (const effort of claim) {
-      if (named.has(effort) || merged.has(effort) || !specOn(where, name, effort) || landed(name, effort)) continue;
-      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: claim.length, ...(late.has(name) ? { late: true } : {}) }]);
+    const other = read(`${name} claims`, () => {
+      const late = [];
+      const claim = effortsAddedBy(where, base, name);
+      return { claim, late, open: claim.filter((effort) => specOn(where, name, effort) && !landed(name, effort, late)) };
+    });
+    for (const effort of other.open) {
+      if (named.has(effort) || merged.has(effort)) continue;
+      index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: other.claim.length, ...(other.late.includes(effort) ? { late: true } : {}) }]);
     }
   }
+  kept?.keep();
   // The branches named for an effort that has merged, for the sweep.
   Object.defineProperty(index, 'merged', { value: [...merged] });
   return index;
+}
+
+/** Raised when how a branch is judged changes, so an older answer is not used. */
+const RECALL = 1;
+
+/**
+ * What was already read of each branch, kept in the main checkout's scratch and
+ * keyed by the commits it follows from, so a commit or a fetch asks again and
+ * nothing else does. Only for what is shown (`boardFor`): whatever deletes a
+ * branch or a worktree reads git itself.
+ */
+function recalled(where, base, copy) {
+  const file = path.join(aepIn(where.main, where), 'scratch', 'branches.json');
+  let old = {};
+  try {
+    const said = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (said.version === RECALL) old = said.branches;
+  } catch { /* none yet, or not whole: read again */ }
+  const at = new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+    .split(/\r?\n/).map((line) => line.split(' ')));
+  const under = [where.aepRel, at.get(base), at.get(copy)];
+  const now = {};
+  return {
+    once(name, of) {
+      const tip = at.get(name.split(' ')[0]);
+      const key = [tip, ...under].join(' ');
+      const told = Object.hasOwn(old, name) ? old[name] : null;
+      const answer = tip && told?.key === key ? told.answer : of();
+      now[name] = { key, answer };
+      return answer;
+    },
+    keep() {
+      const text = JSON.stringify({ version: RECALL, branches: now });
+      if (text === JSON.stringify({ version: RECALL, branches: old })) return;
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(`${file}.${process.pid}`, text, 'utf8');
+        fs.renameSync(`${file}.${process.pid}`, file);
+      } catch { /* a checkout that cannot be written reads git each time */ }
+    },
+  };
 }
 
 /** Local branches named for their effort whose effort has merged into the base. */
@@ -587,14 +707,16 @@ function mergedInto(where, base, branch, effort) {
   return mergedHow(where, base, branch, effort) !== null;
 }
 
-/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. */
-function mergedHow(where, base, branch, effort) {
+/** How a branch's effort merged: `ancestor`, `squash`, `rebase`, or null where it has not. `seen` keeps what it read, for `carriedBy`. */
+function mergedHow(where, base, branch, effort, seen = {}) {
   if (!base) return null;
   if (git(where.repo, ['merge-base', '--is-ancestor', branch, base], { allowFail: true }) !== null) return 'ancestor';
   const cherry = git(where.repo, ['cherry', base, branch], { allowFail: true });
   if (Boolean(cherry) && !/^\+/m.test(cherry)) return 'rebase';
   // Stamped, it is judged by the stamp alone; `carriedBy` is what shows nothing came after.
-  return squashCommit(where, base, effort, branch) ? 'squash' : null;
+  seen.changed = changedOn(where, base, branch);
+  seen.squash = squashCommit(where, base, effort, branch, seen.changed);
+  return seen.squash ? 'squash' : null;
 }
 
 /**
@@ -607,13 +729,12 @@ function mergedHow(where, base, branch, effort) {
  * commit. Null where none of these is there, and at once where the base does
  * not carry the spec, as for every effort still open.
  */
-function squashCommit(where, base, effort, branch) {
+function squashCommit(where, base, effort, branch, changed = changedOn(where, base, branch)) {
   const spec = `${where.aepRel}/efforts/${effort}/spec.md`;
   if (git(where.repo, ['cat-file', '-e', `${base}:${spec}`], { allowFail: true }) === null) return null;
   const commits = (git(where.repo, ['log', '--reverse', '--format=%H', base, '--', spec], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   if (commits.length === 0) return null;
   const stamped = () => commits.find((commit) => frontmatterOf(showAt(where.repo, commit, spec)).status === 'implemented') ?? null;
-  const changed = changedOn(where, base, branch);
   if (changed === null) return stamped();
   if (changed.length === 0) return commits[0];
   const fork = git(where.repo, ['merge-base', base, branch], { allowFail: true });
@@ -642,12 +763,10 @@ function changedOn(where, base, branch) {
  * commit, not the base's tip, so later merges touching the same files do not
  * make a merged branch look unmerged.
  */
-function carriedBy(where, base, branch, effort) {
-  const changed = changedOn(where, base, branch);
+function carriedBy(where, base, branch, effort, { changed = changedOn(where, base, branch), squash = squashCommit(where, base, effort, branch, changed) } = {}) {
   // Where git cannot compare them, nothing shows the base carries the branch.
   if (changed === null) return false;
   if (changed.length === 0) return true;
-  const squash = squashCommit(where, base, effort, branch);
   return squash ? carriesAt(where, squash, branch, changed) : false;
 }
 
@@ -1122,6 +1241,132 @@ function trimEfforts(where, trees, live, open = effortIndex(where)) {
   return out;
 }
 
+// --- what each effort's build takes ------------------------------------------------
+
+/** What each worktree was last measured to take, at the last beat too, and what each Cargo cache in it does. */
+const outputFile = (where) => path.join(scratchOf(where), 'output.json');
+
+function readOutput(where) {
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(outputFile(where), 'utf8'));
+  } catch {
+    // None yet, or cut short: everything is measured again.
+  }
+  const map = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
+  return { trees: map(data?.trees), caches: map(data?.caches), trims: map(data?.trims) };
+}
+
+/** Writes it, without what is gone. A failure costs only a slower next time. */
+function saveOutput(where, data) {
+  for (const part of [data.trees, data.caches]) for (const at of Object.keys(part)) if (!fs.existsSync(at)) delete part[at];
+  const file = outputFile(where);
+  const temp = `${file}.${process.pid}`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(temp, JSON.stringify(data), 'utf8');
+    fs.renameSync(temp, file);
+  } catch {
+    fs.rmSync(temp, { force: true });
+  }
+}
+
+/** The disk the worktree at `dir` uses, with what it reaches outside itself, each folder named. */
+function weigh(dir, size) {
+  const own = size(dir);
+  if (own.size_bytes === undefined) return own;
+  const reach = reachOf(dir).targets.map((item) => ({ path: item.path, via: item.via, ...size(item.path) }));
+  if (reach.length === 0) return own;
+  const bytes = own.size_bytes + reach.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
+  const partial = own.size_partial || reach.some((item) => item.size_partial);
+  return { size_bytes: bytes, size_gb: gbOf(bytes), ...(partial ? { size_partial: true } : {}), reach };
+}
+
+/** Sizes one folder within `deadline`, `each` ms at most, reading again only the caches that changed since `caches`. */
+const sizer = (deadline, each, caches) => (dir) => {
+  if (!fs.existsSync(dir)) return {};
+  const size = treeSize(dir, Math.min(deadline, Date.now() + each), caches);
+  return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
+};
+
+/**
+ * What one effort takes, from its worktrees' sizes: `{ bytes, grew, since, over }`.
+ * `grew` is null where either side of the comparison was cut short. A `beat`
+ * makes this measure the one the next is compared with.
+ */
+function outputOf(trees, data, { limit, beat = false, now = Date.now() }) {
+  const sized = trees.filter((item) => item.size_bytes !== undefined);
+  if (!sized.length) return null;
+  const out = { bytes: 0, grew: 0, since: null, partial: sized.some((item) => item.size_partial) };
+  for (const item of sized) {
+    const before = data.trees[item.path];
+    const said = { at: now, bytes: item.size_bytes, ...(item.size_partial ? { partial: true } : {}) };
+    out.bytes += item.size_bytes;
+    if (before) {
+      out.grew = out.grew === null || before.partial || item.size_partial ? null : out.grew + item.size_bytes - before.bytes;
+      out.since = Math.min(out.since ?? Infinity, before.at);
+    } else if (!item.size_partial && out.grew !== null) out.grew += item.size_bytes;
+    if (beat || !before || now - before.at > 24 * 3600 * 1000) data.trees[item.path] = said;
+  }
+  if (out.since === null) out.grew = null;
+  out.over = limit > 0 && out.bytes > limit * 1024 ** 3;
+  return out;
+}
+
+/** `205 GB, up 12 GB since 13:00, over the 100 GB of output-warn`. */
+export function outputWords(output, limit) {
+  const amount = (bytes) => sizeAmount({ size_bytes: bytes, size_gb: gbOf(bytes) });
+  const moved = output.grew !== null && Math.abs(output.grew) >= 1024 ** 3;
+  return `${output.partial ? 'at least ' : ''}${amount(output.bytes)}${moved ? `, ${output.grew > 0 ? 'up' : 'down'} ${amount(Math.abs(output.grew))}${output.since ? ` since ${clock(output.since)}` : ''}` : ''}${output.over ? `, over the ${limit} GB of output-warn` : ''}`;
+}
+
+/** How long a beat spends on sizes, and how long it waits for one `trim` command. */
+const BEAT_SIZE_MS = 30000;
+const TRIM_MS = 2 * 60 * 1000;
+
+/**
+ * Keeps running efforts' build output bounded, on a heartbeat's beat: trims
+ * Cargo's, runs each `trim` the repository's `outside:` declares, then measures
+ * what each of `efforts` (`{ effort, surface, builders }`) takes. Trimming is the
+ * whole repository's, so it takes every open effort's worktrees, in `all`, whatever
+ * the beat is about. A `trim` runs once in `trim-after` hours, or on each beat
+ * while an effort is over its limit and the last one ended.
+ * Returns `{ limit, freed, efforts, failed }`, the sizes by effort.
+ */
+export function tendOutput(repoDir, efforts, { all = efforts, now = Date.now(), budget = BEAT_SIZE_MS } = {}) {
+  const where = locate(path.join(repoDir, '.aep'));
+  const settings = readSettings(aepIn(where.main, where));
+  const trees = worktreeList(where.repo);
+  const data = readOutput(where);
+  const freed = trimEfforts(where, trees, liveReach(where, [], trees)).reduce((sum, item) => sum + item.bytes, 0);
+  const paths = (effort) => [effort.surface, ...(effort.builders ?? []).map((item) => item.path)].filter((at) => at && !same(at, where.main));
+  const failed = [];
+  const held = all.flatMap(paths);
+  const over = all.some((effort) => settings.outputWarn > 0 && paths(effort).reduce((sum, at) => sum + (data.trees[at]?.bytes ?? 0), 0) > settings.outputWarn * 1024 ** 3);
+  for (const command of held.length && settings.trimAfter > 0 ? new Set(settings.outside.map((item) => item.trim).filter(Boolean)) : []) {
+    // One that outlived its wait may still run, so it waits its hours out like any other.
+    const last = data.trims[command] ?? {};
+    if ((!over || last.slow) && now - (Number(last.at) || 0) < settings.trimAfter * 3600 * 1000) continue;
+    const result = spawnSync(command, {
+      cwd: where.main, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: TRIM_MS,
+      env: { ...process.env, AEP_TREES: held.join(path.delimiter), AEP_REPO: where.main },
+    });
+    const slow = result.error?.code === 'ETIMEDOUT';
+    data.trims[command] = { at: now, ...(slow ? { slow } : {}) };
+    if (result.status !== 0) failed.push(`${command}: ${slow ? `still running after ${TRIM_MS / 60000} minutes` : `${result.stderr ?? ''}`.trim().split(/\r?\n/).at(-1) || `exit ${result.status}`}`);
+  }
+  const deadline = Date.now() + budget;
+  const out = {};
+  efforts.forEach((effort, at) => {
+    // Each gets its share of what is left, so one large folder never hides the rest.
+    const size = sizer(deadline, Math.max(1000, (deadline - Date.now()) / (efforts.length - at)), data.caches);
+    const sized = outputOf(paths(effort).map((dir) => ({ path: dir, ...weigh(dir, size) })), data, { limit: settings.outputWarn, beat: true, now });
+    if (sized) out[effort.effort] = { ...sized, words: outputWords(sized, settings.outputWarn) };
+  });
+  saveOutput(where, data);
+  return { limit: settings.outputWarn, freed, efforts: out, failed };
+}
+
 function isRealDir(at) {
   try {
     return fs.lstatSync(at).isDirectory();
@@ -1360,6 +1605,7 @@ export function sweep(where) {
   const out = { removed: [], pending: [], kept: [], letters: [], tidied: [], freed: [], trimmed: [] };
   try {
     let trees = worktreeList(where.repo);
+    forgetGone(scratchOf(where), { fence: trees.map((tree) => tree.path) });
     for (const record of readRemoving(where)) {
       if (!fs.existsSync(record.path)) {
         // The worktree went; build output judged its own may still be there.
@@ -1879,7 +2125,7 @@ function open(root, args) {
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
-      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
+      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for: set one with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
   };
 }
 
@@ -1993,6 +2239,7 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
   if (leftovers.length === 0) return null;
 
   const trees = worktreeList(where.repo);
+  const footprint = settled(where, effort, trees.filter((tree) => leftovers.includes(tree.branch) && !same(tree.path, where.main)).map((tree) => tree.path));
   const removed = [];
   const deleted = [];
   const kept = [];
@@ -2060,9 +2307,10 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
     letters.length ? `released drive letter${letters.length > 1 ? 's' : ''} ${[...new Set(letters)].join(', ')}` : null,
     ...pending.map((item) => item.reason),
     ...kept.map((item) => `kept ${item.branch ?? item.surface}: ${item.reason}`),
+    footprint.line || null,
   ].filter(Boolean);
   return {
-    effort, closed: 'merged', already: true, deleted, removed, kept, pending, letters: [...new Set(letters)], tracker: [],
+    effort, closed: 'merged', already: true, deleted, removed, kept, pending, footprint, letters: [...new Set(letters)], tracker: [],
     summary: `${effort} has merged into ${upstream}; ${parts.join('; ')}`,
   };
 }
@@ -2092,7 +2340,10 @@ function close(root, args, { keep = false } = {}) {
     // A merged effort with nothing left locally: there is nothing to close.
     const base = resolveBase(where.repo);
     const done = pickEffort(mergedEfforts(where, base), wanted);
-    if (done) return { effort: done, closed: 'merged', already: true, tracker: [], summary: `${done} has merged into ${base}; there is nothing to close` };
+    if (done) {
+      const { line, ...footprint } = settled(where, done);
+      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${line || 'there is nothing to close'}` };
+    }
     throw new Stop(`no branch holds an effort named ${wanted}`);
   }
   const branch = branchFrom(index, effort);
@@ -2156,6 +2407,9 @@ function close(root, args, { keep = false } = {}) {
   if (held.length > 0 && !stopReason) {
     throw new Stop(`builder worktree${held.length > 1 ? 's' : ''} ${held.map((item) => `${item.tree.path} (${item.work})`).join('; ')} hold${held.length > 1 ? '' : 's'} work not on ${branch}. Bring it in, or release it with aep builder ${effort} --release <name> --discard, then close`, { builders: held.map((item) => item.tree.path) });
   }
+  // Done means someone went through what the work left on this machine.
+  const left = stopReason ? [] : footprintOf(scratchOf(where), effort, [...new Set([surface, ours])], fenceOf(where)).left;
+  if (left.length) throw new Stop(unanswered(effort, left), { left });
   // Ready for review means mergeable as it stands: the branch already carries
   // the newest commit of what its pull request merges into, and passes the
   // repository's own gate there.
@@ -2171,7 +2425,11 @@ function close(root, args, { keep = false } = {}) {
   }
 
   if (stopReason) appendToSection(spec.file, 'Needs you', `- stopped: ${stopReason}`);
-  else if (spec.status !== 'implemented') fs.writeFileSync(spec.file, setField(fs.readFileSync(spec.file, 'utf8'), 'status', 'implemented'), 'utf8');
+  else if (spec.status !== 'implemented') {
+    const worked = workedOn(aepIn(where.main, where), effort);
+    const text = setField(fs.readFileSync(spec.file, 'utf8'), 'status', 'implemented');
+    fs.writeFileSync(spec.file, worked ? setField(text, 'took', spanWords(worked)) : text, 'utf8');
+  }
   if (friction.length > 0) {
     const file = path.join(aepIn(surface, where), 'friction.md');
     if (!fs.existsSync(file)) {
@@ -2189,7 +2447,7 @@ function close(root, args, { keep = false } = {}) {
   // friction lines, so the pass stands for the closed branch too.
   if (gatePassed) rememberGate(where, effort, gateKeys(where, effort, gatePassed.command, { tree: where.repo, ref: branch }), gatePassed);
 
-  const outcome = { effort, branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
+  const outcome = { effort, thread: nameOf({ effort, title: spec.fields.title }), branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
   if (stopReason) outcome.reason = stopReason;
   if (gatePassed) outcome.gate = { command: gatePassed.command, remembered: gatePassed.remembered };
   // Building is done: builder worktrees holding no work go, and so do the
@@ -2320,6 +2578,43 @@ function gateStop(effort, gated) {
 }
 
 /**
+ * The open effort a command is about: the one named, else the one whose
+ * worktree it runs in. Where `soft`, no such effort is `{ idle }`, with why.
+ */
+function effortHere(where, wanted, { soft = false, usage }) {
+  const index = effortIndex(where);
+  let effort = null;
+  if (wanted) {
+    effort = pickEffort([...index.keys()], wanted);
+    if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
+  } else {
+    const here = git(where.repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true });
+    const held = here ? [...index.keys()].filter((name) => index.get(name).some((holder) => holder.branch === here) && branchFrom(index, name) === here) : [];
+    if (held.length !== 1) {
+      if (soft) return { idle: 'no open effort is worked on here' };
+      throw new Stop(`usage: ${usage}. With no name it runs in the effort's own worktree`);
+    }
+    [effort] = held;
+  }
+  const branch = branchFrom(index, effort);
+  const holder = holderOf(where, branch);
+  if (!holder) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
+  if (same(holder.path, where.main)) {
+    if (soft) return { idle: 'the main checkout is never an effort\'s surface' };
+    throw heldByMain(where, effort, branch);
+  }
+  return { effort, surface: holder.path };
+}
+
+/** Why an effort is not finished, or null: every check ticked, in one of the states given. */
+function unfinishedWork(where, { effort, surface }, states) {
+  const spec = readSpec(path.join(aepIn(surface, where), 'efforts', effort));
+  const checks = checksOf(spec.body);
+  return states.includes(spec.status) && checks.found && checks.total > 0 && checks.open.length === 0 ? null
+    : `${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`;
+}
+
+/**
  * `aep gate [<effort>] [--when-ticked] [--limit <seconds>]`: the repository's
  * own check, as `close` and `land` run it. With no name, the effort whose
  * worktree this runs in. `--when-ticked` is for a hook: it runs nothing until
@@ -2334,33 +2629,11 @@ function gate(root, args) {
   const whenTicked = Boolean(args.flags['when-ticked']);
   const idle = (reason) => ({ state: 'idle', reason, summary: `the gate did not run: ${reason}` });
   if (whenTicked && !gateOf(where).command) return idle('this repository sets no gate');
-  const index = effortIndex(where);
-  let effort = null;
-  if (wanted) {
-    effort = pickEffort([...index.keys()], wanted);
-    if (!effort) throw new Stop(`no branch holds an effort named ${wanted}`);
-  } else {
-    const here = git(where.repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true });
-    const held = here ? [...index.keys()].filter((name) => index.get(name).some((holder) => holder.branch === here) && branchFrom(index, name) === here) : [];
-    if (held.length !== 1) {
-      if (whenTicked) return idle('no open effort is worked on here');
-      throw new Stop('usage: aep gate <effort> [--limit <seconds>]. With no name it runs in the effort\'s own worktree');
-    }
-    [effort] = held;
-  }
-  const branch = branchFrom(index, effort);
-  const holder = holderOf(where, branch);
-  if (!holder) throw new Stop(`no worktree holds ${branch}, the branch of ${effort}. Run aep open ${effort} first`);
-  if (same(holder.path, where.main)) {
-    if (whenTicked) return idle('the main checkout is never an effort\'s surface');
-    throw heldByMain(where, effort, branch);
-  }
-  if (whenTicked) {
-    const spec = readSpec(path.join(aepIn(holder.path, where), 'efforts', effort));
-    const checks = checksOf(spec.body);
-    if (spec.status !== 'accepted' || !checks.found || checks.total === 0 || checks.open.length > 0) return idle(`${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`);
-  }
-  const gated = gateRun(where, { effort, surface: holder.path, limit, proposals: true });
+  const at = effortHere(where, wanted, { soft: whenTicked, usage: 'aep gate <effort> [--limit <seconds>]' });
+  const early = whenTicked ? at.idle ?? unfinishedWork(where, at, ['accepted']) : null;
+  if (early) return idle(early);
+  const { effort, surface } = at;
+  const gated = gateRun(where, { effort, surface, limit, proposals: true });
   if (gated.state === 'none') return { effort, ...gated, summary: `${effort}: this repository sets no gate: in ${where.aepRel}/settings.md, so nothing ran` };
   const note = gated.in_force ? '' : '; the base sets none yet, so this one counts once it has merged';
   if (gated.state === 'failed') {
@@ -2686,21 +2959,25 @@ function review(root, args) {
     }
   }
 
+  // The repository's own pages on what changed: a machine lists them, and who made the change says which still hold.
+  const pages = pagesOn(aepIn(tree, where), (git(where.repo, ['diff', '--name-only', against, head], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean));
   const file = path.join(aepIn(tree, where), 'efforts', effort, 'spec.md');
   let next = setField(fs.readFileSync(file, 'utf8'), 'reviewed', head);
   next = setField(next, 'rounds', String(round));
   fs.writeFileSync(file, next, 'utf8');
   git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): review round ${round} of build ${build}`, '--', specRel]);
   const scope = whole ? 'whole' : 'delta';
+  const spoken = pages.length ? `${pages.join(', ')} speak${pages.length > 1 ? '' : 's'} of what changed` : '';
   const diff = whole ? `git diff ${from}...${head}` : against !== from ? `git diff ${against} ${head}` : `git diff ${from}..${head}`;
   return {
-    effort, build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
+    effort, thread: nameOf({ effort, title: readSpec(path.join(aepIn(tree, where), 'efforts', effort)).fields.title }), build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
     ...(against !== from ? { base_merged: merged } : {}),
     adversarial: round === REVIEW_ROUNDS,
-    brief: whole
+    ...(pages.length ? { pages } : {}),
+    brief: (whole
       ? `review the whole branch against the spec: ${diff}`
-      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}${against !== from ? ` (the base merged in since, ${merged.slice(0, 12)}, is left out)` : ''}; the rest was reviewed, so judge it only where this change reaches it`,
-    summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}`,
+      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}${against !== from ? ` (the base merged in since, ${merged.slice(0, 12)}, is left out)` : ''}; the rest was reviewed, so judge it only where this change reaches it`) + (spoken ? `. ${spoken}: report what in them is no longer true` : ''),
+    summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}${spoken ? `. ${spoken}: correct or delete what is no longer true, and only that` : ''}`,
   };
 }
 
@@ -2732,7 +3009,7 @@ function land(root, args) {
   };
   const specRel = `${where.aepRel}/efforts/${effort}/spec.md`;
   const committed = () => frontmatterOf(showAt(where.repo, branch, specRel));
-  const out = (state, fields) => ({ effort, state, branch, ...fields });
+  const out = (state, fields) => ({ effort, thread: nameOf({ effort, title: committed().title }), state, branch, ...fields });
   const stopped = (reason, next, fields = {}) => out('stopped', { ...fields, stop: reason, summary: `stopped: ${reason}`, next });
 
   // Two review rounds per build: a third round's head never lands until the
@@ -2752,6 +3029,10 @@ function land(root, args) {
     surfaceOf();
     const result = close(root, { positional: [effort], flags: {} }, { keep: true });
     closed = { commit: result.commit ?? null, checks: result.checks ?? null };
+  } else {
+    // A fix after the close may have left something too.
+    const { left } = footprintOf(scratchOf(where), effort, [...new Set([surfaceFor(where, effort), ...(holder ? [holder.path] : [])])], fenceOf(where));
+    if (left.length) throw new Stop(unanswered(effort, left), { left });
   }
   // A close already done may be older than the branch: a base merged in since,
   // a review fix. The gate answers for the head that lands, and costs nothing
@@ -3030,31 +3311,22 @@ const SIZE_ITEM_MS = 25000;
  * `shared` is for a page others see: the human's own file for the project
  * changes nothing in it.
  */
-export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
+export function boardFor(repoDir, options = {}) {
+  return askingOnce(() => readBoard(repoDir, options), { trees: true });
+}
+
+function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const root = path.join(repoDir, '.aep');
   const where = locate(root);
   const settings = readSettings(root, { shared });
   const trees = worktreeList(where.repo);
-  const index = effortIndex(where);
+  const index = effortIndex(where, { remember: true });
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
   // Sizing a large build folder takes tens of seconds: each folder gets a
   // share of the budget, and one cut short says "at least".
   const deadline = Date.now() + SIZE_BUDGET_MS;
-  const sized = (dir) => {
-    if (!sizes || !fs.existsSync(dir)) return {};
-    const size = treeSize(dir, Math.min(deadline, Date.now() + SIZE_ITEM_MS));
-    return { size_bytes: size.bytes, size_gb: size.gb, ...(size.partial ? { size_partial: true } : {}) };
-  };
-  // A worktree's size counts what it reaches outside itself, each folder named.
-  const footprint = (dir) => {
-    const own = sized(dir);
-    if (own.size_bytes === undefined) return own;
-    const reach = reachOf(dir).targets.map((item) => ({ path: item.path, via: item.via, ...sized(item.path) }));
-    if (reach.length === 0) return own;
-    const bytes = own.size_bytes + reach.reduce((sum, item) => sum + (item.size_bytes ?? 0), 0);
-    const partial = own.size_partial || reach.some((item) => item.size_partial);
-    return { size_bytes: bytes, size_gb: gbOf(bytes), ...(partial ? { size_partial: true } : {}), reach };
-  };
+  const sized = sizes ? sizer(deadline, SIZE_ITEM_MS, output?.caches) : () => ({});
+  const footprint = (dir) => weigh(dir, sized);
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
   const aepDir = aepIn(where.main, where);
@@ -3100,6 +3372,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
     const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
     const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, on: false });
     const { measures } = measuresOf(fields);
+    const timed = { time: fields.time, took: fields.took, worked: workedOn(aepIn(where.main, where), effort) };
     efforts.push({
       effort,
       name: nameOf({ effort, title: fields.title }),
@@ -3118,6 +3391,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
       ...(holder ? footprint(holder.path) : {}),
       builders: buildersOf(where, effort, holder?.path ?? null, trees).map((tree) => ({ path: tree.path, ...footprint(tree.path) })),
       checks: { ticked: checks.ticked, total: checks.total },
+      next_check: checks.open[0] ?? null,
       stage: stage.stage,
       ...(stage.round ? { stage_round: stage.round } : {}),
       ...(stage.build ? { stage_build: stage.build } : {}),
@@ -3125,6 +3399,7 @@ export function boardFor(repoDir, { sizes = false, shared = false } = {}) {
       stage_index: stage.index,
       ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       ...(measures.length ? { measures } : {}),
+      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked } } : {}),
       ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
@@ -3181,7 +3456,7 @@ function modelsFor(efforts, project) {
   // is kept for that no open effort uses yet, each only where that role would
   // pick it.
   const misses = mapping.filter((item) => item.unreachable).map((item) => ({ role: item.role, id: item.unreachable, stand: item.model }));
-  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider));
+  const reachable = roster.entries.filter((entry) => reach.reachable(entry.provider, entry.id));
   if (reachable.length) {
     for (const entry of roster.entries.filter((item) => !reachable.includes(item))) {
       for (const role of entry.roles.filter((name) => !misses.some((miss) => miss.role === name))) {
@@ -3207,6 +3482,7 @@ function modelsFor(efforts, project) {
     default_tier: project.model ?? roleTier('builder'),
     gaps,
     problems: [...roster.problems, ...project.problems],
+    limits: rosterLimits(roster, effortCap()),
   };
 }
 
@@ -3385,7 +3661,7 @@ function beatWords(beat) {
 /** An open effort's state, as far as its files tell: whether it waits on the human or runs. */
 const stateOf = (effort) => ((effort.waiting ?? []).length ? 'waiting' : 'running');
 
-function renderBoard(boards) {
+function renderBoard(boards, colour = colours()) {
   const out = [];
   const waiting = [];
   for (const board of boards) {
@@ -3403,14 +3679,15 @@ function renderBoard(boards) {
     }
     if (board.efforts.length === 0) out.push('  no open efforts');
     for (const effort of board.efforts) {
-      const checks = effort.checks.total ? `${amountBar(effort.checks.ticked, effort.checks.total)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
+      const checks = effort.checks.total ? `${paint(amountBar(effort.checks.ticked, effort.checks.total), 'done', colour)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
       const level = `${effort.effort_level ? `, effort ${effort.effort_level}` : ''}${effort.model ? `, model ${effort.model}` : ''}${effort.role && effort.role !== 'builder' ? `, role ${effort.role}` : ''}`;
       const state = stateOf(effort);
-      out.push(`  ${effort.effort.padEnd(30)} ${STATES[state].dot} ${state === 'waiting' ? 'waits on you' : 'open'}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
-      if (effort.stage) out.push(`  ${''.padEnd(30)} ${stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
+      out.push(`  ${effort.effort.padEnd(30)} ${paint(state === 'waiting' ? 'waits on you' : 'open', state, colour)}, ${effort.status}${level}${effort.vision ? `, vision ${effort.vision}` : ''}${effort.beat ? beatWords(effort.beat) : ''}`);
+      if (effort.stage) out.push(`  ${''.padEnd(30)} ${paint(stageStrip({ stage: effort.stage, round: effort.stage_round ?? null, build: effort.stage_build ?? null, index: effort.stage_index }, state), state, colour)}; ${checks}${[effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? ` (${item.kind} ${item.target})` : ''}`)].filter(Boolean).map((text) => `; ${text}`).join('')}`);
       if (effort.name) out.push(`  ${''.padEnd(30)} named ${effort.name}`);
       const on = effort.branch && effort.branch !== effort.effort ? `branch ${effort.branch}, ` : '';
       out.push(`  ${''.padEnd(30)} ${on}${effort.surface ? `surface ${effort.surface}${sizeText(effort)}` : 'no surface'}${effort.last ? `; last ${effort.last}` : ''}`);
+      if (effort.output?.grew) out.push(`  ${''.padEnd(30)} takes ${effort.output.words}`);
       for (const item of effort.builders ?? []) out.push(`  ${''.padEnd(30)} builder ${item.path}${sizeText(item)}`);
       for (const item of effort.waiting ?? []) waiting.push(`${path.basename(board.repo)}/${effort.effort}: ${item}`);
     }
@@ -3445,6 +3722,7 @@ function renderBoard(boards) {
     if (mapping.length) out.push(`  ${mapping.map((item) => `${item.role} ${item.tier} \u2192 ${item.model ?? 'the runtime\'s own'}${item.provider && item.provider !== 'claude' ? ` (${item.provider})` : ''}${item.model && item.ran_tier && item.ran_tier !== item.tier ? ` at ${item.ran_tier}` : ''}`).join('; ')}`);
     if (models.from === 'none') waiting.push('no model roster in your settings: propose one with /aep:manage, from the models you can reach, and confirm it');
     for (const problem of new Set(boards.flatMap((board) => board.models?.problems ?? []))) waiting.push(problem);
+    for (const limit of models.limits ?? []) out.push(`  your settings hold a model back: ${limit}`);
   }
   const home = boards.find((board) => board.home)?.home;
   if (home) out.push(homeLine(home));
@@ -3470,7 +3748,18 @@ function status(root, args) {
       swept.freed.push(...clearLeftBehind(where, [...found.auto, ...found.offer]));
     }
     longPathsFor(where);
-    const board = boardFor(where.main, { sizes: true });
+    // Measured against the last beat, and against the last status where no beat runs.
+    const output = readOutput(where);
+    const limit = readSettings(aepIn(where.main, where)).outputWarn;
+    const board = boardFor(where.main, { sizes: true, output });
+    for (const effort of board.efforts) {
+      const { surface, size_bytes, size_partial } = effort;
+      const taken = outputOf([{ path: surface, size_bytes, size_partial }, ...(effort.builders ?? [])].filter((item) => item.path && !same(item.path, where.main)), output, { limit });
+      if (!taken) continue;
+      effort.output = { ...taken, words: outputWords(taken, limit) };
+      if (taken.over) board.disk.warnings.push(`${effort.effort} takes ${effort.output.words}: its agent removes the build output it no longer needs, or the limit goes up in settings.md`);
+    }
+    saveOutput(where, output);
     // What each worktree reaches is remembered, so it is found again if the worktree goes by other means.
     for (const item of board.efforts.flatMap((effort) => [{ path: effort.surface, ...effort }, ...(effort.builders ?? [])])) {
       if (item.path && item.size_bytes !== undefined) rememberReach(where, item.path, (item.reach ?? []).map((one) => one.path));
@@ -3527,7 +3816,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -3588,6 +3877,22 @@ function specText(where, effort, branch) {
   return local && fs.existsSync(local) ? fs.readFileSync(local, 'utf8') : showAt(where.repo, branch, `${where.aepRel}/efforts/${effort}/spec.md`);
 }
 
+/** Where a body's checks go, filled in from the spec by `aep fold`. */
+const CHECKS_SLOT = /^\{\{checks\}\}[ \t]*$/m;
+
+/** A spec's checks for a body: their bar, then each as the spec has it, folded where they are more than a screen's few. */
+function checksText(text) {
+  const checks = checksOf(bodyOf(text));
+  const lines = [];
+  for (const line of (section(bodyOf(text), 'Checks') ?? '').split(/\r?\n/)) {
+    if (/^\s*-\s*\[[ xX]\]/.test(line)) lines.push(line.trim());
+    else if (lines.length && line.trim()) lines.push(`${lines.pop()} ${line.trim()}`);
+  }
+  const list = lines.map((line) => stripLocal(line).text).join('\n');
+  const bar = `${inMarkdown(amountBar(checks.ticked, checks.total))} ${checks.ticked} of ${checks.total}`;
+  return `${bar}\n\n${lines.length > 6 ? `<details><summary>All ${lines.length} checks</summary>\n\n${list}\n\n</details>` : list}`;
+}
+
 /** The bullets under a spec's `# Decisions`. */
 function decisionCount(body) {
   const section = /^# Decisions[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(body)?.[1] ?? '';
@@ -3635,7 +3940,8 @@ function visionFoldValues(where, vision) {
 /**
  * `aep fold <effort> [--body <file>]` writes the fold that ends a pull request
  * or issue body, from the effort's spec; `aep fold --vision <slug>` writes a
- * vision's parent issue's. `aep fold read [<file>|-]` reads the fold that ends
+ * vision's parent issue's. A line `{{checks}}` in the file becomes the spec's
+ * checks, with their bar. `aep fold read [<file>|-]` reads the fold that ends
  * a body and stops on a malformed one.
  */
 function fold(root, args) {
@@ -3663,7 +3969,9 @@ function fold(root, args) {
   let written = null;
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
-    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text, visionSlugs(where)), 'utf8');
+    let own = fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '';
+    if (values.effort && CHECKS_SLOT.test(own)) own = own.replace(CHECKS_SLOT, () => checksText(specText(where, values.effort, branchFrom(effortIndex(where), values.effort))));
+    fs.writeFileSync(written, rewrittenBody(own, text, visionSlugs(where)), 'utf8');
   }
   return {
     effort: values.effort ?? null,
@@ -3684,9 +3992,11 @@ function fold(root, args) {
  * `AEP_REACH`, else a probe of a usable plan) or whose launch failed
  * (`--failed <model>`) hands the job to its fallback, which is logged.
  * `--when <line>` names a hint or opens an `only-when:` gate (`--reason` is
- * its other name); `--escalate <why>` redoes failed work a tier up and logs
- * why; `--avoid <model>` asks for another model; `--log` records the pick in
- * the effort's local log, never a shared file.
+ * its other name); `--escalate <why>` redoes failed work on a stronger model,
+ * else on the same one a level higher, with `--tier` and `--level` saying what
+ * it ran at where that was not the role's own, and logs why; `--avoid <model>`
+ * asks for another model; `--log` records the pick in the effort's local log,
+ * never a shared file.
  */
 function route(root, args) {
   const where = locate(root);
@@ -3713,42 +4023,57 @@ function route(root, args) {
   const minimum = roleMinimum(role);
   const lowered = tierRank(tier) < tierRank(minimum) ? tier : null;
   if (lowered) tier = minimum;
-  // Work that failed, hedged or traced to its model is redone a tier up, and
-  // the escalation is recorded: a model-traced failure is a routing bug.
+  // Work that failed, hedged or traced to its model is redone by something
+  // stronger, and recorded: a model-traced failure is a routing bug.
   const escalate = flag('escalate');
-  const from = tier;
-  if (escalate) tier = MODEL_TIERS[Math.min(tierRank(tier) + 1, MODEL_TIERS.length - 1)];
   if (flag('level') && effortRank(flag('level')) < 0) throw new Stop(`--level ${flag('level')} is not a level: low, medium, high, xhigh or max`);
   const wantedLevel = flag('level') && own ? flag('level') : null;
   const avoid = flag('avoid');
   const roster = modelRoster();
   const reach = providerReach({ list: flag('reach') });
   const avoidEntry = avoid ? roster.entries.find((entry) => entry.id === avoid) ?? { id: avoid, provider: null } : null;
-  const trigger = flag('when') ?? flag('reason') ?? escalate;
+  const trigger = flag('when') ?? flag('reason');
   // A launch that failed on access or billing: that model sits out, and its fallback runs.
   const failed = (flag('failed') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
-  const pick = routeModel(roster, { role, tier, when: trigger, avoid: avoidEntry, reach, failed });
-  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : roleLevel(role, { spec: fields.effort, cap: cap.level, model: pick.model?.level, floor: cap.floor });
-  // Escalation tops out where the roster does, not only at the last tier.
-  const topped = escalate && tierRank(pick.tier) <= tierRank(from);
+  const options = { role, when: trigger, avoid: avoidEntry, reach, failed };
+  let pick = routeModel(roster, { ...options, tier });
+  const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
+  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
+  // Frontier asked for where the model that serves strong serves it too: the
+  // most that model can do is the frontier, so it runs as high as
+  // no person has to ask for.
+  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
+  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
+  if (alone && effortRank(level) < effortRank(most)) level = most;
+  let step = null;
+  if (escalate) {
+    const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };
+    const up = escalateModel(roster, { ...options, ran, cap: cap.level, level: levelOf, why: escalate });
+    step = { ran, from: `${pick.model?.id ?? 'the runtime\'s own model'} at ${ran.level}`, to: up.to, model: up.pick.model?.id ?? pick.model?.id ?? 'the runtime\'s own model' };
+    pick = up.pick;
+    level = up.level;
+  }
   const notes = [...pick.notes];
-  if (pick.raise && !wantedLevel) {
+  if (alone && !escalate) notes.push(`${pick.model.id} serves strong and frontier, so frontier runs it at ${level}`);
+  if (pick.raise && !wantedLevel && !escalate) {
     const raised = levelUp(level, cap.level);
     if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
     level = raised;
   }
   if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is only for scouts and mechanical work`);
   if (escalate) {
-    notes.push(topped
-      ? `${tier === from ? `no tier above ${from}` : `no model in the roster above ${from} for ${role}`} to escalate to: ${escalate}. It runs again on ${pick.tier}; if the model is the cause, the roster needs a stronger one`
-      : `escalated from ${from} to ${pick.tier}: ${escalate}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`);
+    const next = `If this fails too, escalate with --tier ${pick.tier} --level ${level}`;
+    notes.push({
+      model: `escalated from ${step.from} to ${step.model} at ${level}: ${escalate}. ${next}. A failure that traces to a model is a routing bug: raise the role's tier in the roster or its blueprint`,
+      level: `escalated from ${step.from} to ${level} on the same model, the strongest the roster has for ${role}: ${escalate}. ${next}`,
+    }[step.to] ?? `nothing stronger is left for ${role} than ${step.from}: ${escalate}. Running it again changes nothing: change the approach, split the problem, or ask the human for a stronger model or a higher level: max only by their word, --level max`);
   }
-  if (flag('level') && !own) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
+  if (flag('level') && !own && !escalate) notes.push(`a ${role} runs at its blueprint's level, so --level ${flag('level')} is not used`);
   if (wantedLevel && level !== wantedLevel && effortRank(wantedLevel) > effortRank(cap.level)) notes.push(`level ${wantedLevel} is above the cap, ${cap.level} (${cap.from}): it runs at ${cap.level}; ${capAskPlace(cap)}`);
-  const why = pick.trigger && pick.trigger !== escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
+  const why = pick.trigger && !escalate ? `; when: ${pick.trigger}` : flag('reason') && !flag('when') ? `; why: ${flag('reason')}` : '';
   const hint = pick.model?.when?.length ? `; for: ${pick.model.when.join('; ')}` : pick.model?.good_for ? `; for: ${pick.model.good_for}` : '';
   const fell = pick.fell_back ? `; fell back from ${pick.fell_back.from} (${pick.fell_back.why}) to ${pick.fell_back.via}` : '';
-  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${topped ? 'rerun at the top the roster reaches' : `escalated from ${from}`}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
+  const line = `${role}: ${pick.model ? `${pick.model.id}${pick.model.provider ? ` (${pick.model.provider})` : ''}` : 'the runtime\'s own model'}, tier ${pick.tier}, level ${level}${why}${hint}${fell}${escalate ? `; ${step.to ? `escalated from ${step.from}` : 'nothing stronger is left'}: ${escalate}` : ''}${pick.fallback ? `; ${pick.fallback}` : ''}`;
   let logged = null;
   if (args.flags.log || escalate || pick.fell_back) {
     logged = path.join(root, 'scratch', effort, 'log.md');
@@ -3766,7 +4091,8 @@ function route(root, args) {
     ...(pick.trigger ? { trigger: pick.trigger } : {}),
     ...(pick.unreachable ? { unreachable: pick.unreachable } : {}),
     ...(pick.fell_back ? { fell_back: pick.fell_back } : {}),
-    ...(escalate ? { escalated: { from, to: pick.tier, why: escalate } } : {}),
+    ...(step?.to ? { escalated: { from: step.ran, to: { tier: pick.tier, level }, by: step.to, why: escalate } } : {}),
+    ...(step && !step.to ? { topped: true } : {}),
     reach: reach.from,
     notes,
     ...(logged ? { logged } : {}),
@@ -3998,12 +4324,14 @@ function settings(root, args) {
  * `--from` is the folder holding AEP's files, whose kit and labels the
  * repository's are read against.
  * `--apply "<file>@<id>,..."` writes the new text it showed for an `AGENTS.md`
- * or a global instructions file, for the files the human accepted; the id is the
- * change's own, so a text that moved on since is refused, not written.
+ * or a global instructions file, and removes a `CLAUDE.md` whose words
+ * `AGENTS.md` holds, for the files the human accepted; the id is the change's
+ * own, so a text that moved on since is refused, not written. A text drafted
+ * under `.aep/scratch/upgrade/` is shown and written the same way.
  */
 function upgrade(root, args) {
-  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply);
   const where = locate(root);
+  if (args.flags.apply !== undefined) return rewrite(root, args.flags.apply, { at: where.main });
   const from = args.flags.from ? path.resolve(args.flags.from) : null;
   if (from && !fs.existsSync(path.join(from, 'protocol.md'))) throw new Stop(`--from names the folder holding AEP's files, and there is no protocol.md in ${from}`);
   const board = boardFor(where.main);
@@ -4024,19 +4352,219 @@ function upgrade(root, args) {
   return survey(root, { at: where.main, efforts: board.efforts, visions: board.visions, bodies: items, labels, from, ...(args.flags.repos ? { repos: path.resolve(args.flags.repos) } : {}) });
 }
 
+/** The most characters a note may have: one line beside the effort's name. */
+const NOTE_MAX = 140;
+/** The least time between two notes on one effort, unless its stage or its ticks moved. */
+const NOTE_EVERY_MS = 10 * 60000;
+
+/**
+ * `aep note <effort> <words>`: what the effort is doing now, one line that the
+ * board shows on its lane until the next one. It is the only part a model has
+ * in the board, so it is rationed here, not by asking: one line, and one in ten
+ * minutes unless the effort moved on. One too soon is dropped with success, so
+ * nobody spends another turn on it. This machine's alone, in the main
+ * checkout's scratch; it runs no git.
+ */
+function note(root, args) {
+  const [name, ...words] = args.positional;
+  const text = words.join(' ').replace(/\s+/g, ' ').trim();
+  if (!name || !text) throw new Stop('usage: aep note <effort> "<what it is doing now>"');
+  if (text.length > NOTE_MAX) throw new Stop(`a note is one line, ${NOTE_MAX} characters at most; this is ${text.length}`);
+  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
+  const effort = pickEffort(known, name);
+  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
+  const { fields, body } = readSpec(path.join(root, 'efforts', effort));
+  const moved = [fields.status, fields.stage, fields.build, checksOf(body).ticked].join(' ');
+  const file = path.join(mainAep(root), 'scratch', effort, 'now.md');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  const [, before] = stat ? fs.readFileSync(file, 'utf8').split('\n') : [];
+  const wait = stat && before === moved ? NOTE_EVERY_MS - (Date.now() - stat.mtimeMs) : 0;
+  if (wait > 0) return { effort, kept: false, summary: `not needed: ${effort} has a note from the last ${NOTE_EVERY_MS / 60000} minutes and has not moved on. Carry on with the work` };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n${moved}\n`, 'utf8');
+  return { effort, kept: true, note: text, summary: `noted on ${effort}'s lane of the board` };
+}
+
+/** What finished efforts took here, by level, from the `took:` that closing wrote: `{ high: [ms, …] }`. */
+function tookHere(root) {
+  const took = {};
+  const dir = path.join(root, 'efforts');
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
+    const { fields } = readSpec(path.join(dir, name));
+    const ms = fields.status === 'implemented' ? spanOf(fields.took) : null;
+    if (ms) (took[fields.effort ?? 'medium'] ??= []).push(ms);
+  }
+  return took;
+}
+const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)];
+/** Those in words, for `level` alone or for each: what an estimate starts from. */
+function tookWords(root, level = null) {
+  const took = tookHere(root);
+  const said = EFFORT_CAPS.filter((one) => took[one] && (!level || one === level)).map((one) => `${one} ${spanWords(middle(took[one]))} (the middle of ${took[one].length})`);
+  return said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+}
+
+/**
+ * `aep time [<effort>] [<2h>] [--why "<…>"]`: the working time an effort aims
+ * for. Without an effort, what finished ones took, to estimate from. With a
+ * time it is written to the spec's `time:`, after the ones before it and with
+ * why it moved, so the spec keeps what was first set. What was worked is the
+ * hooks' count, never a guess.
+ */
+function time(root, args) {
+  const [name, ...rest] = args.positional;
+  if (!name) return { took: tookHere(root), summary: tookWords(root) };
+  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
+  const effort = pickEffort(known, name);
+  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
+  const file = path.join(root, 'efforts', effort, 'spec.md');
+  const { fields } = readSpec(path.dirname(file));
+  const typical = tookWords(root, fields.effort ?? 'medium');
+  const worked = workedOn(mainAep(root), effort);
+  const set = timesOf(fields.time);
+  if (set === null) throw new Stop(`${effort}: time: is "${fields.time}", and takes ${TIME_SAYS}`);
+  const words = (value) => timeWords({ time: value, took: fields.took, worked });
+  if (!rest.length) return { effort, set: fields.time ?? null, worked, summary: `${effort}: ${words(fields.time) ?? 'no time is set'}. ${typical.charAt(0).toUpperCase()}${typical.slice(1)}` };
+  const ms = spanOf(rest.join(' '));
+  if (!ms) throw new Stop(`"${rest.join(' ')}" is no working time: write 2h, 90m or 1h 30m`);
+  if (fields.status === 'implemented') throw new Stop(`${effort} is closed, so its time stays as it was`);
+  if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
+  const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
+  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : spanWords(ms);
+  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length ? `"${next}"` : next), 'utf8');
+  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit` };
+}
+
+// --- footprint --------------------------------------------------------------------------
+
+const scratchOf = (where) => path.join(aepIn(where.main, where), 'scratch');
+/** What clearing a footprint never touches, whatever a record says: this repository's own checkouts. */
+const fenceOf = (where) => ({ fence: worktreeList(where.repo).map((tree) => tree.path) });
+
+/** One thing left, in words, with which agent made it where a helper did. */
+const leftLine = (item) => {
+  if (item.kind !== 'file') return `${item.kind} ${item.id}: ${item.what}${item.guess ? ' (known by its words alone, so see whose it is first)' : ''}`;
+  const notes = [
+    item.by ? `made by ${item.by}` : null,
+    item.guess ? 'known by the start of its name alone' : null,
+    item.holds ? `holds ${item.holds.map((one) => `${one.path}${one.why ? `, ${one.why}` : ` of ${one.effort ?? 'no effort'}`}`).join(', ')}` : null,
+  ].filter(Boolean);
+  return `${item.id}${notes.length ? ` (${notes.join('; ')})` : ''}`;
+};
+
+/** What `aep close` and the Stop hook say of things that have no answer yet. */
+function unanswered(effort, left) {
+  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file that holds nothing another effort made or you kept, and is known by its whole name); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
+}
+
+/**
+ * `aep footprint [<effort>]`: the list of what an effort left on this machine,
+ * and the agent's answers to it (`footprint.mjs`). `--when-ticked` is the Stop
+ * hook's: it looks only once every check is ticked.
+ */
+function footprint(root, args) {
+  const where = locate(root);
+  const scratch = scratchOf(where);
+  const [wanted] = args.positional;
+  const whenTicked = Boolean(args.flags['when-ticked']);
+  const acts = ['remove', 'keep', 'not-mine'].filter((name) => args.flags[name] !== undefined);
+  if (acts.length > 1) throw new Stop(`one at a time: ${acts.map((name) => `--${name}`).join(' or ')}`);
+  const [act] = acts;
+  const why = typeof args.flags.why === 'string' ? args.flags.why.trim() : '';
+  if (act === 'keep' && !why) throw new Stop('--keep needs --why "<who still needs it, and for what>"');
+  let effort;
+  let surface;
+  // A closed effort has no worktree and a merged one no branch, and either may still have left something.
+  const index = effortIndex(where);
+  const open = wanted ? pickEffort([...index.keys()], wanted) : null;
+  let gone = null;
+  if (wanted && !open) gone = pickEffort([...new Set([...namedIn(scratch), ...mergedEfforts(where, knownBase(where))])], wanted);
+  else if (open && !holderOf(where, branchFrom(index, open))) gone = open;
+  if (gone) {
+    effort = gone;
+    surface = surfaceFor(where, gone);
+  } else {
+    const at = effortHere(where, wanted, { soft: !wanted, usage: 'aep footprint <effort>' });
+    const early = at.idle ?? (whenTicked ? unfinishedWork(where, at, ['accepted', 'implemented']) : null);
+    if (early && whenTicked) return { state: 'idle', reason: early, summary: `the footprint was not looked at: ${early}` };
+    // Outside an effort: the files made here that no effort is named for.
+    if (early) effort = null;
+    else ({ effort, surface } = at);
+  }
+  const key = effort ?? NO_EFFORT;
+  const roots = effort ? [...new Set([surface, surfaceFor(where, effort)])] : [];
+  const look = () => {
+    const { others, ...found } = footprintOf(scratch, effort, roots, fenceOf(where));
+    return found;
+  };
+  let now = look();
+  const done = [];
+  if (act) {
+    const asked = String(args.flags[act]).trim();
+    const known = (id) => [...now.left, ...now.kept].find((one) => one.id === id || (one.kind === 'file' && same(one.id, id)));
+    const ids = act === 'remove' && asked === 'all' ? now.left.filter((item) => item.kind === 'file' && !item.holds && !item.guess).map((item) => item.id)
+      : known(asked) ? [asked] : asked.split(',').map((part) => part.trim()).filter(Boolean);
+    const shared = act === 'remove' ? ids.map(known).filter((item) => item?.holds) : [];
+    if (shared.length) throw new Stop(`${shared.map(leftLine).join('; ')}: removing it would take that with it. Nothing was removed. Keep it until nobody needs what is in it: --keep <id> --why "<what is in it>"`);
+    for (const id of ids) {
+      const item = known(id);
+      if (!item) {
+        // Run twice, the first run removed it, or answered for it.
+        const answered = act === 'not-mine' && saidOf(scratch, key).some((one) => one.id === id && !one.mine);
+        done.push(answered ? `${id} is already marked as not this effort's` : `${id} is not on the list any more`);
+      } else if (act === 'remove') {
+        const removed = item.kind === 'file' ? deleteFiles([item]).stuck.length === 0 : endOne(item);
+        if (!removed) throw new Stop(`${leftLine(item)} is still there: ${item.kind === 'file' ? 'a program holds a file in it. End that program' : 'it did not stop. Stop it by hand'}, then run this again`);
+        done.push(`${item.kind === 'file' ? 'deleted' : 'ended'} ${id}`);
+      } else {
+        say(scratch, key, item, { mine: act === 'keep', why: why || null });
+        done.push(act === 'keep' ? `kept ${id}: ${why}` : `${id} is not this effort's, and is left alone`);
+      }
+    }
+    now = look();
+  }
+  const name = effort ?? 'no effort in particular';
+  const about = [
+    ...done,
+    now.left.length ? unanswered(name, now.left) : null,
+    now.kept.length ? `still needed: ${now.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}` : null,
+    now.unread ? 'this machine would not list its programs, so look for what you started yourself' : null,
+  ].filter(Boolean);
+  return {
+    effort, state: now.left.length ? 'left' : now.kept.length ? 'kept' : 'clear', ...now,
+    ...(now.left.length ? { reason: unanswered(name, now.left) } : {}),
+    summary: about.join('; ') || `${name}: nothing is left on this machine`,
+  };
+}
+
+/** What a merged effort still has on this machine, once AEP's own records of it are gone, and `line`, that in words. */
+function settled(where, effort, surfaces = []) {
+  const found = settle(scratchOf(where), effort, [...new Set([surfaceFor(where, effort), ...surfaces])], fenceOf(where));
+  const line = [
+    found.left.length ? unanswered(effort, found.left) : null,
+    found.kept.length ? `it kept ${found.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}: where nobody needs that any more, aep footprint ${effort} --remove <id>` : null,
+  ].filter(Boolean).join('; ');
+  return { ...found, line };
+}
+
 const COMMANDS = {
-  status,
-  route,
+  status: (root, args) => askingOnce(() => status(root, args)),
+  route: (root, args) => askingOnce(() => route(root, args)),
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
   gate,
+  footprint: (root, args) => askingOnce(() => footprint(root, args)),
   review,
   builder,
   check,
   fold,
   bodies,
   settings,
+  note,
+  time,
   upgrade,
 };
 
@@ -4063,9 +4591,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
   }
   if (command === 'usage') return usage(rest);
   if (command === 'word') return word(rest);
-  if (command === 'board' || command === 'catchup') return pageCommand(`${command}.mjs`, rest, cwdRoot);
+  if (['board', 'catchup', 'page'].includes(command)) return pageCommand(`${command}.mjs`, rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   removals.clear();
   try {
@@ -4106,8 +4634,8 @@ function withRemovals(output) {
 }
 
 /**
- * `board` is `board.mjs`'s and `catchup` is `catchup.mjs`'s, each imported only
- * when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
+ * `board`, `catchup` and `page` are each the script of their name, imported
+ * only when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
  */
 async function pageCommand(file, argv, cwdRoot) {
   let args;
@@ -4120,7 +4648,7 @@ async function pageCommand(file, argv, cwdRoot) {
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href);
-  return build(root, args);
+  return askingOnce(() => build(root, args));
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -4136,6 +4664,8 @@ const USAGE = [
   '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
   '                                                        page and Markdown. --beat: a heartbeat\'s',
   '          --timer                                       a heartbeat\'s timer: title, interval, message',
+  '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
+  '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
@@ -4145,6 +4675,13 @@ const USAGE = [
   '  gate [<effort>] [--limit <seconds>]                   run the repository\'s own check, its gate:, as',
   '       [--when-ticked]                                  close and land do; a pass on the same tree is',
   '                                                        remembered; --when-ticked waits for the ticks',
+  '  footprint [<effort>]                                  the list of what an effort left on this machine:',
+  '                                                        temporary files its agents made, programs and',
+  '                                                        containers still running from it; close refuses',
+  '                                                        until each has an answer',
+  '        --remove <id>,...|all                           delete those files, end those programs; all is',
+  '                                                        every file without an answer',
+  '        --keep <id> --why <why> | --not-mine <id>       someone still needs it | it is not this effort\'s',
   '  review <effort> [--whole]                             start a review round and record it: the whole',
   '                                                        branch in build 1, else the delta since reviewed:;',
   '                                                        two rounds per build',
@@ -4152,8 +4689,11 @@ const USAGE = [
   '                                                        builder-worktrees; --release removes it',
   '  board [--out <dir>]                                   write the progress board, a page: the map,',
   '                                                        milestones, efforts in flight, merges, what waits',
-  '        [--data <dir>] [--live <dir>]                  --data: its data as db documents and a manifest;',
-  '                                                        --live: the page that draws them from the db',
+  '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
+  '        --share <dir>                                   the page as it is now, to publish, nothing local',
+  '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
+  '  time [<effort>] [<2h>] [--why <why>]                 the working time an effort aims for, with what is',
+  '                                                        worked of it; alone: what finished ones took',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
@@ -4187,7 +4727,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'catchup', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

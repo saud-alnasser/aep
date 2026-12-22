@@ -1,6 +1,6 @@
 // Runs the repository's gate before a session ends its turn on a finished
 // effort, so "done" means the repository's own check passed, not that the
-// agent said so.
+// agent said so, and that somebody went through what the work left behind.
 //
 //   node stop.mjs      Stop: reads the event on stdin; where the gate failed,
 //                      prints { decision: 'block', reason }, and the session
@@ -11,7 +11,9 @@
 // directory, every check ticked, and a `gate:` the base carries. A pass on the
 // same tree is remembered, so a turn that changed nothing costs no second run.
 // After three failures in a row it lets the turn end and tells the human
-// instead: an agent that cannot fix the gate in three tries needs a person. A
+// instead: an agent that cannot fix the gate in three tries needs a person.
+// `aep footprint --when-ticked` then lists the temporary files and programs the
+// effort left, and the session is sent back to remove each or say who needs it. A
 // hook that cannot help stays out of the way: every failure of its own is
 // silence, and `aep close` still refuses.
 
@@ -31,22 +33,56 @@ function readJson(read) {
   }
 }
 
+/**
+ * Whether the files alone say there is nothing to do: the main checkout, which
+ * is never an effort's, or an effort's worktree with a check still open. Most
+ * turns end so, and starting git and aep to hear it takes seconds. Anything it
+ * cannot read is left to them.
+ */
+function stillOpen(cwd) {
+  try {
+    let top = path.resolve(cwd);
+    while (!fs.existsSync(path.join(top, '.git'))) {
+      if (path.dirname(top) === top) return false;
+      top = path.dirname(top);
+    }
+    if (!fs.existsSync(path.join(top, '.aep', 'scripts', 'aep.mjs'))) return true;
+    if (fs.statSync(path.join(top, '.git')).isDirectory()) return true;
+    const kept = path.resolve(top, /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))[1].trim());
+    const branch = /^ref: refs\/heads\/(.+)$/m.exec(fs.readFileSync(path.join(kept, 'HEAD'), 'utf8'))?.[1].trim();
+    const spec = fs.readFileSync(path.join(top, '.aep', 'efforts', branch.split('/').pop(), 'spec.md'), 'utf8');
+    const checks = /^# Checks[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(spec)?.[1] ?? '';
+    return /^[-*] \[ \]/m.test(checks);
+  } catch {
+    return false;
+  }
+}
+
 function main() {
   const input = readJson(() => fs.readFileSync(0, 'utf8')) ?? {};
   // Work still running in the background reports back by itself: the turn ends to wait for it.
   if (Array.isArray(input.background_tasks) && input.background_tasks.length > 0) return;
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  if (stillOpen(cwd)) return;
   const git = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
   if (git.status !== 0) return;
   const top = path.resolve(git.stdout.trim());
   const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
   if (!fs.existsSync(script)) return;
 
-  const run = spawnSync(process.execPath, [script, 'gate', '--when-ticked', '--limit', String(LIMIT)], {
-    cwd: top, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024,
-  });
-  const gate = readJson(() => run.stdout);
-  if (gate?.state !== 'failed' || typeof gate.stop !== 'string') return;
+  const aep = (...args) => {
+    const run = spawnSync(process.execPath, [script, ...args], { cwd: top, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+    return readJson(() => run.stdout);
+  };
+  const gate = aep('gate', '--when-ticked', '--limit', String(LIMIT));
+  if (gate?.state !== 'failed' || typeof gate.stop !== 'string') {
+    // Sent back once a turn: what it leaves after that, `aep close` refuses on.
+    const left = input.stop_hook_active ? null : aep('footprint', '--when-ticked');
+    if (left?.state === 'left') {
+      say({ decision: 'block', reason: `Every check of this effort is ticked. ${left.reason}.\n\nNothing is removed for you, since another agent may still need it: you decide on each. aep close refuses until every one has an answer.` });
+    }
+    return;
+  }
   if (gate.timed_out) {
     say({ systemMessage: `AEP: ${gate.stop}` });
     return;
@@ -74,5 +110,5 @@ function say(answer) {
 try {
   main();
 } catch {
-  // Silence: close and land run the gate too.
+  // Silence: close and land run the gate too, and close asks for the list too.
 }

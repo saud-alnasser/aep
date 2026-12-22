@@ -13,11 +13,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
+import { familyOf, programs } from './footprint.mjs';
 
 export const GB = 1024 ** 3;
 
 /** The defaults for the settings `settings.md` may give. */
-export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6 };
+export const DEFAULTS = { floor: 50, warn: 100, builders: 1, longPaths: 'warn', trimAfter: 6, output: 100 };
 
 /** The one command that turns Windows long paths on, run by an administrator. */
 export const LONG_PATHS_COMMAND = 'New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force';
@@ -221,10 +222,32 @@ export function clearTree(target) {
  * (a time in ms) stops there and says `partial`, so a status board never waits
  * long on a large build directory.
  */
-export function treeSize(dir, deadline = Infinity) {
+export function treeSize(dir, deadline = Infinity, known = null) {
   let bytes = 0;
   let partial = false;
   const stack = [longForm(dir)];
+  // Most files of a Cargo target are incremental caches, and one changes only
+  // with its folder's time, so one measured before is not read again.
+  const cachesIn = (at) => {
+    const before = known[at] ?? {};
+    const now = {};
+    for (const item of fs.readdirSync(at, { withFileTypes: true })) {
+      if (!item.isDirectory()) continue;
+      const cache = path.join(at, item.name);
+      const when = Math.round(mtime(cache));
+      let size = before[item.name]?.[0] === when ? before[item.name][1] : null;
+      if (size === null) {
+        const read = treeSize(cache, deadline);
+        size = read.bytes;
+        if (read.partial) partial = true;
+      }
+      if (!partial) now[item.name] = [when, size];
+      bytes += size;
+      if (partial) break;
+    }
+    // Cut short, what was measured before still stands for the next time.
+    known[at] = partial ? { ...before, ...now } : now;
+  };
   while (stack.length > 0) {
     if (Date.now() > deadline) {
       partial = true;
@@ -233,6 +256,10 @@ export function treeSize(dir, deadline = Infinity) {
     const entry = stack.pop();
     let names;
     try {
+      if (known && path.basename(entry) === 'incremental' && isProfile(listedNames(path.dirname(entry)))) {
+        cachesIn(entry);
+        continue;
+      }
       names = fs.readdirSync(entry, { withFileTypes: true });
     } catch {
       continue;
@@ -262,8 +289,9 @@ export const CACHEDIR_SIGNATURE = 'Signature: 8a477f597d28d172789f06886806bc55';
 const REACH_DEPTH = 6;
 const REACH_SKIP = new Set(['.git', 'node_modules']);
 
-/** The `build.target-dir` a Cargo config's text sets, or null. */
-export function cargoTargetDir(text) {
+/** The folders a Cargo config's text builds into: `build.target-dir`, and `build.build-dir`, which Cargo may keep apart from it. */
+export function cargoTargetDirs(text) {
+  const out = [];
   let inBuild = false;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
@@ -272,17 +300,17 @@ export function cargoTargetDir(text) {
       inBuild = table[1].trim() === 'build';
       continue;
     }
-    const set = /^(build\.)?target-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
+    const set = /^(build\.)?(?:target|build)-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
     if (set && (inBuild || set[1])) {
-      if (set[2] !== undefined) return set[2];
       try {
-        return JSON.parse(`"${set[3]}"`);
+        out.push(set[2] ?? JSON.parse(`"${set[3]}"`));
       } catch {
-        return null;
+        // Not a path anyone can read.
       }
     }
   }
-  return null;
+  // Only the workspace's own root can be filled in here; the cache every project shares is nobody's.
+  return out.map((dir) => dir.replaceAll('{workspace-root}', '.')).filter((dir) => dir && !/[{}]/.test(dir));
 }
 
 function isDir(at) {
@@ -347,8 +375,7 @@ export function reachOf(dir, { deadline = Infinity } = {}) {
     } catch {
       continue;
     }
-    const set = cargoTargetDir(text);
-    if (set) add(path.resolve(root, set), `.cargo/${name}`);
+    for (const set of cargoTargetDirs(text)) add(path.resolve(root, set), `.cargo/${name}`);
     break;
   }
   return { targets: [...found.values()], partial };
@@ -455,13 +482,18 @@ function checkoutAbove(at) {
 // old executable, library and debug file beside the new one in `deps`, and
 // each incremental cache it stops using stays. A running effort's target grows
 // without bound, so AEP trims it: only executables and their debug files,
-// never a library, never the newest copy of a name, never anything newer than
-// the cut-off, never a profile a build wrote to just now. Copies are one
+// never a library, never anything newer than the cut-off. One whose build
+// record (`.fingerprint/<package>-<hash>`) is gone Cargo can never use again,
+// so it goes even while a build runs, as an old cache does: the efforts that
+// build all day are the ones that grow. An older copy that still has its record
+// may be the one a test run is about to start, however old it is: such a run writes
+// nothing first. So it goes only where no running program may work in this
+// target, and the newest copy of a name never does. Copies are one
 // executable's only where their dep-info (`<name>-<hash>.d`) names the same
-// crate root: two crates' `tests/integration.rs` share a name, not a root,
-// and both stay. One without dep-info is never trimmed.
+// crate root, and their records the same package: two crates' `tests/integration.rs`
+// share a name, and both stay. One without dep-info is never trimmed.
 
-/** A profile a build wrote to within this long is left alone: one may be running. */
+/** A profile a build wrote to within this long may have one running, so its older copies stay. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
 
 /** A Cargo output's name with its 16-hex-digit hash taken out: its copies share it. */
@@ -483,7 +515,14 @@ function mtime(at) {
   }
 }
 
-/** The profile folders of a Cargo target (holding `deps` and `.fingerprint`), at its top or under a target triple. */
+/**
+ * Whether a folder holding `names` is a Cargo profile: `deps` and
+ * `.fingerprint` up to Cargo 1.99, and a build lock from 1.100, which keeps
+ * each unit's outputs and record together in `build/<package>/<hash>/`.
+ */
+const isProfile = (names) => (names.includes('deps') && names.includes('.fingerprint')) || names.includes('.cargo-build-lock');
+
+/** The profile folders of a Cargo target, at its top or under a target triple. */
 export function cargoProfiles(target) {
   const out = [];
   const look = (dir, depth) => {
@@ -494,7 +533,7 @@ export function cargoProfiles(target) {
       return;
     }
     const names = new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
-    if (names.has('deps') && names.has('.fingerprint')) {
+    if (isProfile(entries.map((entry) => entry.name))) {
       out.push(dir);
       return;
     }
@@ -506,16 +545,16 @@ export function cargoProfiles(target) {
 }
 
 /**
- * Trims what Cargo superseded in the target at `target`: in each profile's
- * `deps`, every copy of an executable or its debug file but the newest of its
- * name and crate root, and in `incremental`, every cache, where it was last written before
- * `hours` ago. A profile anything in it was written to in the last ten minutes
- * is skipped. Returns `{ bytes, files, skipped }`, where
- * `skipped` names each profile left for a build running there. `dryRun` only
- * counts.
+ * Trims what Cargo no longer uses in the target at `target`, where it was last
+ * written before `hours` ago: in each profile's `deps`, every executable or
+ * debug file whose build record is gone, and every copy but the newest of its
+ * package, kind and crate root; in `incremental`, every cache. A profile written
+ * to in the last ten minutes, or whose target a running program may build or
+ * test in, keeps every copy that has its record. Returns `{ bytes, files, busy }`,
+ * where `busy` names each such profile. `dryRun` only counts.
  */
 export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
-  const out = { bytes: 0, files: 0, skipped: [] };
+  const out = { bytes: 0, files: 0, busy: [] };
   if (!(hours > 0)) return out;
   const cutoff = now - hours * 3600 * 1000;
   for (const profile of cargoProfiles(target)) {
@@ -538,43 +577,67 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
       }
     };
     const deps = listed(path.join(profile, 'deps'));
+    // From Cargo 1.100 on: what each unit made, and when it was last started.
+    const units = folders(path.join(profile, 'build')).flatMap((dir) => folders(dir)).filter((dir) => /^[0-9a-f]{16}$/.test(path.basename(dir)))
+      .flatMap((dir) => {
+        const started = path.join(dir, 'fingerprint', 'invoked.timestamp');
+        const when = mtime(started);
+        return when ? [{ file: started, stats: { mtimeMs: when } }, ...listed(path.join(dir, 'out'))] : [];
+      });
     const caches = listed(path.join(profile, 'incremental')).filter((item) => item.entry.isDirectory());
     // A loop, not a spread: a large deps folder holds more entries than a call takes arguments.
     let recent = 0;
     for (const name of ['.', 'deps', '.fingerprint', 'build', 'incremental']) recent = Math.max(recent, mtime(path.join(profile, name)));
-    for (const item of [...deps, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
-    if (now - recent < TRIM_QUIET_MS) {
-      out.skipped.push(profile);
-      continue;
-    }
-    const groups = new Map();
-    for (const { entry, file, stats } of deps) {
-      const match = entry.isFile() ? HASHED.exec(entry.name) : null;
-      if (!match || !TRIMMED.has(match[2].toLowerCase())) continue;
-      const root = crateRoot(path.join(path.dirname(file), `${entry.name.slice(0, entry.name.length - match[2].length)}.d`));
-      if (!root) continue;
-      const name = `${match[1]}${match[2]}\0${root}`;
-      if (!groups.has(name)) groups.set(name, []);
-      groups.get(name).push({ file, size: stats.size, when: stats.mtimeMs });
-    }
-    for (const copies of groups.values()) {
-      if (copies.length < 2) continue;
-      copies.sort((a, b) => b.when - a.when);
-      for (const copy of copies.slice(1)) {
-        if (copy.when >= cutoff) continue;
-        try {
-          if (!dryRun) fs.unlinkSync(longForm(copy.file));
-          out.bytes += copy.size;
-          out.files += 1;
-        } catch {
-          // Held by a process, or gone: the next trim takes it.
-        }
+    for (const item of [...deps, ...units, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
+    const busy = now - recent < TRIM_QUIET_MS;
+    const take = ({ file, size }) => {
+      try {
+        if (!dryRun) fs.unlinkSync(longForm(file));
+        out.bytes += size;
+        out.files += 1;
+      } catch {
+        // Held by a process, or gone: the next trim takes it.
       }
+    };
+    const outputs = deps.flatMap(({ entry, file, stats }) => {
+      const match = entry.isFile() ? HASHED.exec(entry.name) : null;
+      if (!match || !TRIMMED.has(match[2].toLowerCase())) return [];
+      return [{ file, size: stats.size, when: stats.mtimeMs, name: match[1], extension: match[2], hash: entry.name.slice(match[1].length + 1).slice(0, 16) }];
+    });
+    const together = units.flatMap(({ entry, file, stats }) => {
+      const extension = path.extname(file);
+      if (!entry?.isFile() || !TRIMMED.has(extension.toLowerCase())) return [];
+      // Its name may carry the hash or not.
+      const unit = path.resolve(path.dirname(file), '..');
+      return [{ file, size: stats.size, when: stats.mtimeMs, name: path.basename(file, extension).replace(/-[0-9a-f]{16}$/, ''), extension, unit: path.join(unit, 'fingerprint'), from: path.basename(path.dirname(unit)) }];
+    });
+    // Read only where the newest output has its record: a Cargo that names its
+    // records another way would make every file look like one without.
+    const records = new Map(listedNames(path.join(profile, '.fingerprint')).map((name) => [name.slice(-16), name]));
+    const newest = outputs.reduce((best, item) => (best && best.when >= item.when ? best : item), null);
+    const useless = newest && records.has(newest.hash) ? outputs.filter((item) => item.when < cutoff && !records.has(item.hash)) : [];
+    useless.forEach(take);
+    const groups = new Map();
+    for (const item of busy ? [] : [...outputs.filter((one) => !useless.includes(one)), ...together]) {
+      const root = crateRoot(`${item.file.slice(0, item.file.length - item.extension.length)}.d`);
+      if (!root) continue;
+      // The record says whose it is and what kind: a program, or its tests. A
+      // build script's program is one build's in several copies, so it stays.
+      const record = records.get(item.hash);
+      const kind = listedNames(item.unit ?? path.join(profile, '.fingerprint', record ?? '-')).find((one) => one.endsWith('.json')) ?? '';
+      if (kind.startsWith('build-script')) continue;
+      const name = [item.from ?? record?.slice(0, -17) ?? '', kind, `${item.name}${item.extension}`, root].join('\0');
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(item);
     }
+    const older = [...groups.values()].flatMap((copies) => copies.sort((a, b) => b.when - a.when).slice(1).filter((copy) => copy.when < cutoff));
+    // Looked at last, just before they go, since a run may start at any time.
+    if (busy || (older.length && buildingIn(target))) out.busy.push(profile);
+    else older.forEach(take);
     for (const { file: dir, stats } of caches) {
       if (stats.mtimeMs >= cutoff) continue;
       const size = treeSize(dir).bytes;
-      if (dryRun || clearTree(dir).removed) {
+      if (dryRun || clearCache(dir, cutoff)) {
         out.bytes += size;
         out.files += 1;
       }
@@ -582,6 +645,100 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   }
   return out;
 }
+
+/** A command's program where it builds or tests Rust, spaces in its path or not. */
+const BUILDER = /^\s*(?:"(?:[^"]*\/)?|(?:[^"\s]*\/)?|(?:[a-z]:)?\/[^"]*?\/)(cargo(?:-[\w-]+)?|rustc|rustdoc|nextest|cross|miri)(?:\.exe)?(?=["\s]|$)/;
+/** Where a compiler writes to. */
+const WRITES_TO = /--out-dir[ =]"?((?:[a-z]:)?\/[^"]*?)(?:"|\s|$)/i;
+/** A program Cargo built to run itself: a test, or a build script. */
+const BUILT_BY_CARGO = /\/deps\/[^/]+-[0-9a-f]{16}(?:\.exe)?$|\/build\/.+\/(?:out\/[^/]+|build[-_]script[^/]*)$/i;
+const forward = (text) => String(text ?? '').replace(/[\\/]+/g, '/');
+
+/**
+ * Whether something may build or test in the target at `target` now, by the
+ * programs running: one that names it, or a Cargo that shows no other place it
+ * works in. True where the machine will not say.
+ *
+ * A Cargo works in one target. Which one shows in what it started: a compiler's
+ * `--out-dir`, or a program that lies in a target. Its own arguments, such as a
+ * manifest's path, prove nothing.
+ */
+function buildingIn(target) {
+  let running = null;
+  try {
+    running = programs();
+  } catch {
+    // As one that will not say.
+  }
+  if (!Array.isArray(running)) return true;
+  const plain = (text) => forward(text).toLowerCase();
+  const places = [...new Set([target, actual(target)].filter(Boolean).map((dir) => `${plain(path.resolve(dir))}/`))];
+  const here = (text) => places.some((place) => `${plain(text)}/`.includes(place));
+  if (running.some((item) => here(item.command) || here(item.exe))) return true;
+  const named = (item) => BUILDER.exec(plain(item.command))?.[1] ?? BUILDER.exec(`"${plain(item.exe)}"`)?.[1] ?? null;
+  const typed = (item) => /^\s*(?:"([^"]+)"|(\S+))/.exec(forward(item.command))?.slice(1).find(Boolean) ?? '';
+  const elsewhere = (item) => {
+    const writes = WRITES_TO.exec(forward(item.command));
+    if (writes) return !here(actual(writes[1]));
+    // A compiler's wrapper may lie in a target of its own.
+    if (named(item) || /[\s"/](?:rustc|rustdoc|clippy-driver)(?:\.exe)?(?:["\s]|$)/i.test(forward(item.command))) return false;
+    const from = item.exe ?? (path.isAbsolute(typed(item)) ? typed(item) : item.cwd && typed(item).includes('/') ? path.resolve(item.cwd, typed(item)) : null);
+    // Only what `cargo run` starts is named from the folder it was run in, and Cargo is done by then.
+    if (!from) return /^(?:[^/:]+\/)+(?:debug|release)\/(?:examples\/)?[^/]+$/.test(typed(item));
+    return (BUILT_BY_CARGO.test(forward(from)) || inTarget(from)) && !here(actual(from));
+  };
+  return running.filter(named).some((item) => {
+    // A watcher only starts a Cargo, which is judged itself; so does the Cargo that started the watcher.
+    if (named(item) === 'cargo-watch') return false;
+    const family = familyOf(item, running);
+    return !family.some(elsewhere) && !(named(item) === 'cargo' && family.some((one) => named(one) === 'cargo-watch'));
+  });
+}
+
+/** Whether a program's file lies in a Cargo target, by the files Cargo keeps in one. */
+function inTarget(file) {
+  let dir = path.dirname(path.resolve(file));
+  for (let up = 0; up < 8 && path.dirname(dir) !== dir; up += 1, dir = path.dirname(dir)) {
+    if (['.rustc_info.json', '.cargo-lock', '.cargo-build-lock'].some((name) => fs.existsSync(longForm(path.join(dir, name))))) return true;
+  }
+  return false;
+}
+
+/** The folders in `dir`, by full path. */
+function folders(dir) {
+  try {
+    return fs.readdirSync(longForm(dir), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name));
+  } catch {
+    return [];
+  }
+}
+
+function listedNames(dir) {
+  try {
+    return fs.readdirSync(longForm(dir));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Deletes one incremental cache, taken out of the compiler's sight first and
+ * whole, so a build that starts now makes a new one and never reads half of
+ * this. One a build has just begun to use, or holds a file of, stays.
+ */
+function clearCache(dir, cutoff) {
+  const aside = dir.endsWith(ASIDE) ? dir : `${dir}${ASIDE}`;
+  try {
+    if (mtime(dir) >= cutoff) return false;
+    if (aside !== dir) fs.renameSync(longForm(dir), longForm(aside));
+  } catch {
+    return false;
+  }
+  return clearTree(aside).removed;
+}
+
+/** The end of a cache's name while it is deleted; one a crash left goes with the next trim. */
+const ASIDE = '.aep-trim';
 
 /**
  * The crate root a Cargo dep-info file names: the first dependency after its

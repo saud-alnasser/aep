@@ -1,5 +1,157 @@
 # Changelog
 
+## 5.8.0
+
+AEP stops holding back the models it runs on, and everything it shows you is
+redrawn. The board is live on your machine and costs no tokens. An upgrade
+touches no words of yours until you accept the diff.
+
+### Added
+
+- **A live board.** `aep board --serve` opens it on your machine and it redraws
+  itself when something changes, and its bar says `Live just now`. No model draws it. `aep board --share <dir>`
+  writes the same board as one file to publish or send, with no path of your
+  machine in it, and says when nothing changed since the last one.
+- **`aep note`**: one line from an agent on what it is doing now. It is held to
+  140 characters, once in ten minutes unless the work moved on, and a hook
+  refuses an agent's other writes to the board.
+- **A spec that stays true.** The board, the vision and the next agent know the
+  work by its spec, so each third commit in a row that leaves the spec alone gets
+  one line from the guard hook: tick what is proven, note what was decided. It
+  comes with the commit, so it costs no turn. In Claude Code and Codex.
+- **Pages that stay true.** `aep review` names each context, rule and reference
+  that speaks of the files an effort changed, for the agent to correct or delete,
+  and `aep check` warns of one whose files are gone.
+- **`max` only when you ask.** Work that fails goes up to a stronger model or to
+  `xhigh`, and never to `max` by itself, whatever your cap: it tends to overthink
+  and costs far more for no gain. A spec or `--level max` still names it.
+- **Faster.** `aep status`, the board and the catch-up ask git each question once,
+  the guard hook starts no git for an ordinary command, and the Stop hook starts
+  nothing at all while a check is open.
+- **Build output that stays bounded while an effort runs.** Each heartbeat removes
+  what Cargo can no longer use. In an effort that builds all day it takes outputs whose
+  build record is gone and stale caches; older copies wait until no running Cargo
+  or test program may work in that target, since it may be about to start one. It reads Cargo's folders before and after 1.100. A project with another build tool names its
+  own `trim` command. The heartbeat and `aep status` say how much each effort takes
+  and how fast it grows, and name one over `output-warn` (100 GB). Measuring reads
+  only what changed, so `aep status` is quicker where targets are large.
+- **A heartbeat costs less.** A report reads what each effort did, is doing and does
+  next from its commits, its `aep note` and its spec, so the agent no longer reads
+  every thread for it. It gives only what files cannot know: which threads stopped,
+  and what you have to decide.
+- **Nothing left behind.** A hook writes down each temporary file an agent's command
+  is about to make, and `aep footprint` lists them with the programs and containers
+  still running from an effort's folder. The agent goes through the list: remove it,
+  keep it and say who needs it, or it is not theirs. The effort cannot close until
+  every line has an answer, and nothing is ever removed without one.
+- **A test kit for many agents at once.** The kit page tells apart unit tests,
+  automated runs that use no model, and an agent driving the app. Each tool takes an
+  instance of its own, so several agents test side by side, and has the interface
+  your project prefers: a command line by default, or an MCP server.
+- **No surprise bills from tests.** Before a test calls a paid service or one with a
+  quota, the agent reads that service's manual. Where there is none, or it has no
+  limit from you, it asks you once and writes the manual. Repeated runs use a fake or
+  recorded answers, and the real calls are counted across every worktree.
+- **Threads keep their names.** A Claude Code session that starts in an effort's
+  folder is titled with the effort's name, unless you named it. Elsewhere the
+  agent is told the name at the start and at each later step.
+- **A fresh start.** `/aep:manage` can bring a repository on any release from 4.0 to
+  this one as if it had begun here: its pages written again from the code, finished
+  efforts cleared, and no application code changed.
+- **The upgrade list reads Claude Code's own settings** for what holds an agent
+  back: an auto mode list without `"$defaults"`, settings for a model you no
+  longer use, an effort level that overrides every agent.
+- `aep check` and `aep status` name a model roster that blocks itself: nothing
+  stronger to turn to, a gate that can never open, a floor that cancels a lower
+  level.
+
+### Changed
+
+- **Work that failed really gets more.** The next attempt runs on a stronger
+  model, or on the same one a level higher, up to your cap. Before, it could run
+  the same model at the same level and log it as a step up.
+- **`xhigh` and `max` have a place**: `max` where `xhigh` fell short or being
+  right matters more than the cost. One model may be both `strong` and
+  `frontier`.
+- **One look everywhere.** Progress is a row of cells you can count, a state is a
+  small shape and its word, and an emoji only heads a section. The board and the reports
+  are drawn in glass, in light and dark, with solid sheets where your system asks
+  for less transparency. Pull requests, issues, the catch-up and the heartbeat
+  follow the same order: what needs you first, detail folded.
+- **A clearer board.** It opens with one picture of all the work: a sketch for each
+  stage, and every effort standing at the one it has reached. Your questions come
+  next, by name, then each effort with what it is doing now.
+- **Nothing to press.** No report and no part of the board hides behind a filter, a tab
+  or a fold: what matters is in the open, and the rest is gone. UI work under AEP
+  follows the same rule.
+- **Sketches that explain.** 35 small drawings, each with a name, such as `forecast`,
+  `phone` or `key`. An agent names them in a row, and you see how something works or
+  where it breaks before you read about it.
+- **A screen tells by how it looks.** Work on a UI now gives each colour, place, size
+  and mark one meaning and keeps it on every screen, so that nothing needs a legend. A
+  project's own design system comes first.
+- **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
+  `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
+  upgrade by itself changes no `CLAUDE.md`.
+- A pull request body's checks are filled in from the spec by `aep fold`, where the
+  body says `{{checks}}`.
+- **`/aep:explain`**: anything explained in words and drawn. Each idea is a few
+  plain sentences and one drawing of the kind that fits it: cards, a flow, a table,
+  steps side by side, a timeline, bars, or something new. A colour means the same thing
+  on every page and stands beside its word, so no page needs a key.
+- **Every report has a ready page.** `aep page` draws a landed effort, a question, a
+  block or a plan from a few words of the agent's and what the repository knows, as a
+  page and as Markdown. The catch-up and the heartbeat share the look, with the effort
+  that needs you first. With more than six open, those that need nothing from you
+  take one short entry each.
+- **A time to aim for, and what it really took.** Every spec sets a working time, estimated
+  from what earlier efforts took. A hook counts it, so no model does, and tells the
+  agent at three quarters and when it is used. If more is needed, `aep time` moves it
+  and the spec keeps the first time, the new one and why. No check is dropped to fit.
+- **Seven habits for the current models**, from Anthropic's advice on Opus 5.6: hand on
+  the picture itself, list where sources disagree, leave alone what was not marked,
+  get visual work rough first and then improve it, measure before making anything
+  faster, treat a time as a pace and not an end, and write an app's controls down.
+- The heartbeat's message is shorter and reads only the threads that moved. A beat
+  and a catch-up are each a page and Markdown, the page a third of its old length. A script fills both in. The page
+  opens with the same words for an agent, which then skips the rest, and it is shown
+  by its path, so it costs next to nothing.
+- The writing rules no longer steer tone. The controlled language, the list of
+  words to avoid and the advice on voice are gone; what stays is for the reader:
+  the answer first, plain short sentences, exact names.
+- An unrelated defect met while building is fixed at once where your settings
+  say so. The skills used to forbid it.
+- The README is rewritten, with the long parts folded.
+
+### Fixed
+
+- An editor, an agent, a terminal or a browser that a leftover program opened stays
+  open when that program is ended.
+- AEP ends a program with what it started and nothing else. On Windows it could take
+  an unrelated program along, whose own parent once had the same number.
+- The guard reads a PowerShell command as PowerShell does where a comment follows a
+  quote or a bracket, or a folder's name ends in `\`. A force push after one of
+  these got through.
+- The guard answers about five times faster, in 0.06 seconds from 0.31, and a second read of a
+  large repository's work is cached.
+- The Codex probe asks about the model being routed and reports its real error
+  (#80), and a model's roles come only from `roles:` (#81).
+- A question written under `# Needs you` as a paragraph reaches the board and
+  the reports. Only bullets did.
+- The board lists what landed where Windows gave the folder by its short name.
+- In Claude Code, a guard that crashes or runs out of time stops a merge made
+  through a forge's tool. Before, the merge went through.
+
+### Upgrading
+
+Update the plugin, restart, then run `/aep:manage` in each repository.
+
+- `aep board --data` and `--live` are gone. Use `--serve` to watch, and `--share`
+  to publish: publish over the page you already have, so its link stays.
+- Arm each heartbeat timer again, since its message changed.
+- An `AGENTS.md` or `CLAUDE.md` that is out of date is shown as a diff. Nothing
+  changes until you accept it.
+
 ## 5.7.1
 
 AEP has a finished plugin for each of Claude Code, Codex, Antigravity and Grok

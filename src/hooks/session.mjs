@@ -3,11 +3,13 @@
 // standing preferences, and the user-scope references there are to read.
 //
 //   node session.mjs      SessionStart: reads the event on stdin, prints
-//                         { hookSpecificOutput: { additionalContext } }
+//                         { hookSpecificOutput: { additionalContext, sessionTitle } }
 //
 // The board comes from the repository's own installed `.aep/scripts/aep.mjs`
 // (`boardFor`), so the board has one implementation, the one the repository
-// runs. A repository whose `aep.mjs` lacks `boardFor` still gets the version,
+// runs. It also names the session: one that starts in an effort's worktree gets
+// the effort's name as its title, where the runtime takes one and the person
+// gave it none of their own. A repository whose `aep.mjs` lacks `boardFor` still gets the version,
 // preferences and references. Outside an AEP repository it says which layout the
 // tree has and what to offer, with the same preferences, references and memory
 // rule, so no global instructions file has to. A hook that cannot help stays
@@ -88,7 +90,7 @@ function boardLines(board, top) {
     if (!name) continue;
     const parts = [`vision ${name}`];
     if (vision.title) parts.push(vision.title);
-    if (vision.name && vision.slug) parts.push(`its thread is named "${vision.name}"`);
+    if (vision.name && vision.slug) parts.push(`its thread's name: "${vision.name}"`);
     parts.push(...overdue(vision.beat));
     if (vision.efforts !== undefined) {
       const e = vision.efforts;
@@ -112,7 +114,7 @@ function boardLines(board, top) {
       parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it runs at ${effort.cap} until the human raises the cap` : ''}`);
     }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
-    if (effort.name && effort.effort) parts.push(`its thread is named "${effort.name}"`);
+    if (effort.name && effort.effort) parts.push(surface && same(surface, top) ? `this thread's name: "${effort.name}"; where it has another, rename it now (skills/effort/runtimes)` : `its thread's name: "${effort.name}"`);
     parts.push(...overdue(effort.beat));
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.join('; ')}`);
@@ -179,14 +181,15 @@ function memoryNote(home, top) {
 
 async function board(top) {
   const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
-  if (!fs.existsSync(script)) return { rows: [], cap: [] };
+  if (!fs.existsSync(script)) return { rows: [], cap: [], name: null };
   try {
     const aep = await import(pathToFileURL(script).href);
-    if (typeof aep.boardFor !== 'function') return { rows: [], cap: [] };
+    if (typeof aep.boardFor !== 'function') return { rows: [], cap: [], name: null };
     const found = await aep.boardFor(top);
-    return { rows: boardLines(found, top), cap: capLines(found) };
+    const here = (found?.efforts ?? []).find((effort) => effort?.effort && effort.surface && same(path.resolve(found.repo ?? top, effort.surface), top));
+    return { rows: boardLines(found, top), cap: capLines(found), name: typeof here?.name === 'string' ? here.name : null };
   } catch {
-    return { rows: [], cap: [] };
+    return { rows: [], cap: [], name: null };
   }
 }
 
@@ -254,7 +257,7 @@ async function main() {
   const sections = [`AEP${version ? ` ${version}` : ''} runs in this repository. Its rules and loop start at .aep/protocol.md.`];
   if (read(path.join(top, '.aep', 'product.md')) !== null) sections.push('The product\'s own vision is .aep/product.md: read it before a vision or an effort starts.');
 
-  const { rows, cap } = await board(top);
+  const { rows, cap, name } = await board(top);
   if (cap.length) sections.push({ keep: 'cap', text: cap.join('\n'), rest: 'node .aep/scripts/aep.mjs status shows it' });
   if (rows.length) {
     let text = rows.join('\n');
@@ -263,7 +266,14 @@ async function main() {
   }
 
   standing(sections, home, top);
-  emit(sections);
+  emit(sections, titleFor(input, name));
+}
+
+/** The title to give this session: its effort's name, unless it has that one or one a person chose. */
+function titleFor(input, name) {
+  const now = typeof input.session_title === 'string' ? input.session_title.trim() : '';
+  const ours = /^(?:#\d+|Vision \S+)(?: \u00b7 |$)/.test(now);
+  return name && name !== now && (!now || ours) ? name : null;
 }
 
 /** The preferences, general ones first so a project's own come last and win; the references; the memory rule. */
@@ -304,10 +314,10 @@ function fitted(sections) {
   return parts.map((part) => part.text).join('\n\n');
 }
 
-function emit(sections) {
+function emit(sections, title = null) {
   let context = fitted(sections);
   if (context.length > CONTEXT_LIMIT) context = `${context.slice(0, CONTEXT_LIMIT)}\n(cut)`;
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context, ...(title ? { sessionTitle: title } : {}) } }));
 }
 
 main().catch(() => {});

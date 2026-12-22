@@ -1,5 +1,5 @@
 ---
-version: 5.7.1
+version: 5.8.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -11,7 +11,7 @@ gets out of your way. Inside them, the work is yours.
 
 ## The rules
 
-Six rules, each with its reason. Everything else in AEP is guidance you weigh.
+Six rules, each with its reason. The rest is guidance you weigh.
 
 1. **The repository wins.** Source, config, tests and history are the truth;
    every AEP file describes them and loses to them. Read before you claim
@@ -31,7 +31,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    (`$AEP_HOME`, default `~/.aep/`), the OS temp dir through its API, and the
    folders `settings.md` declares under `outside:`. Make no
    folder outside these, a drive root included. Read anywhere; another
-   repository is read, never written. *Why: the human can see and undo
+   repository is read, never written. **Leave nothing behind**: stop what you
+   started and delete what you made. *Why: the human can see and undo
    everything you did.*
 4. **One effort is one branch, one worktree, one thread, one pull request.**
    `aep open` creates the branch and its worktree; work only there. *Why:
@@ -40,8 +41,8 @@ Six rules, each with its reason. Everything else in AEP is guidance you weigh.
    proved it: the command and its result, the screenshot, or the case traced.
    *Why: a claim of done without evidence is the most expensive kind of wrong.*
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, or an irreversible outward act. Record anything
-   else in the effort's `# Decisions` or `# Needs you` and keep going. *Why: the
+   contract or to data at rest, or an irreversible outward act. Record the
+   rest in `# Decisions` or `# Needs you` and keep going. *Why: the
    human gave you the vision so they would not be asked about the steps.*
 
 Hooks and scripts enforce what they can: the repository's own `gate:` has to
@@ -57,12 +58,12 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | merging and releasing | whether a helper is worth its cost |
 | the cap on reasoning effort, the model roster | each agent's level, tier and role, within the cap |
 
-Ask about the left column up front, and after that only when rule 6 stops you. Decide the right column
-yourself, and record significant choices with one line of why.
+Ask about the left column up front, and after that only when rule 6 stops you.
+Decide the right yourself, and record significant choices with why.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
 unless the human's own settings say otherwise; a project or a vision may only
-lower it. Work that needs more runs at the cap and asks the human to raise it; it
+lower it. Work that needs more runs at the cap, asks to raise it, and
 never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ## The loop
@@ -73,7 +74,7 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull
-request. Small work is small: a one-screen spec and one commit. Use helpers only when they pay (`[[skills/effort/helpers]]`).
+request. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 
@@ -119,8 +120,8 @@ Run `node .aep/scripts/aep.mjs --help` before guessing a flag.
 ## Talking to the human
 
 Lead with the outcome, then the evidence, then what needs them. Plain words,
-short sentences, no filler; draw what has a shape. `[[skills/write]]` covers
-the rest, and where AEP may be named.
+short sentences, no filler. Draw a plan or change (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
+AEP may be named.
 
 ## Ownership
 

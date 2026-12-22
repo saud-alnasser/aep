@@ -31,4 +31,5 @@ Traps, history that still binds, where a surprising thing lives.
 ```
 
 A pointer says where to start reading; it never claims behaviour the source
-would contradict. When the code moves, the context moves with it.
+would contradict. `paths:` is how `aep review` knows to ask whether the page still
+holds when that code changes, so give it wherever the area has files.

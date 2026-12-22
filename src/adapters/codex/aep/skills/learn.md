@@ -97,5 +97,7 @@ stopped it, and build that.
 ## Keep it true
 
 When your work falsifies a reference, context or rule, correct it in the same
-effort. When two say different things, the repository wins and the file is
+effort, or delete it. `aep review` names each page that speaks of the files you
+changed, by its `paths:` or by naming one, and `aep check` a page whose files are
+gone. When two say different things, the repository wins and the file is
 fixed.

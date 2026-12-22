@@ -4,7 +4,6 @@ use-when: "committing, branching, opening an effort, or preparing work to land"
 
 # Version control
 
-This file is ours. Corrected against this repository's history and remote:
 GitHub issues and pull requests, squash-merged into `main`, one effort per pull
 request. `aep.mjs` reads its settings from `settings.md`.
 
@@ -58,5 +57,5 @@ staged.
 The shape in `[[templates/pull-request.template]]`, plus one line in the risk
 section: the release the change cuts.
 
-`[[references/git]]` has the invocations; `[[references/build]]` has the checks
-that must pass before a commit.
+`[[references/github]]` has the remote and GitHub's traps, and `[[references/build]]`
+the checks that must pass before a commit.

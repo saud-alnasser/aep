@@ -52,14 +52,13 @@ Pass the model `aep route` picked from the human's roster
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
 | none | the runtime's own model |
 
-Without a cross-provider launch, run the tier on your own provider and name
-the model that ran in the report.
+Without a cross-provider launch, run the tier on your own provider and report
+which model ran.
 
-To propose a roster, ask each runtime what it offers: T3 Code's
-`orchestrator_capabilities` lists its providers and their models; Claude Code
-takes `opus`, `sonnet`, `haiku` or `fable`, or a full model id, and `/model`
-lists them; for Codex, check `codex --help` on this machine for how it lists
-its models.
+To propose a roster, ask each runtime: T3 Code's
+`orchestrator_capabilities` lists providers and models; Claude Code
+takes a family name (`opus`) or a full model id, and `/model` lists them; for
+Codex, `codex --help` says how.
 
 ### Claude Code sub-agents
 
@@ -67,35 +66,37 @@ Claude Code's Agent tool sets a sub-agent's effort only when instructions
 explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
-none runs at the effort and model of the agent that spawned it, unless its
-definition sets one; the plugin's reviewer and scout carry their levels, so a
-dispatch that forgets still lands at high and medium, and only the parameter
-can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
+none runs at those of the agent that spawned it, unless its definition sets
+one: the plugin's reviewer and scout carry high and medium, and only the
+parameter can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
+
+A workflow (`ultracode`) runs only when the human asks for one, each of its
+agents on the model and level `aep route` picks.
 
 ## A thread's name
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the spec's or vision's `title:`. Set the name when the work starts, and again
-only when the subject changes, never for a step or a state.
+is the `title:`. Set it at the start and when that changes, never for a step or a
+state. `aep review`, `close` and `land` print it as `thread`: where yours
+differs, rename it.
 
 | Tool | Set it |
 | --- | --- |
 | T3 Code | `title` at `t3_thread_launch`; later and for your own thread, `t3_thread_update` with `action: "rename"` |
-| Claude Code | `claude --name "<name>"` at launch; `/rename` is the person's |
+| Claude Code | AEP's hook, as a session starts in the worktree, unless the person named it; `claude --name "<name>"` at launch |
 | Codex | none found in codex-cli 0.179.0: say the name in your first line |
 
 ## A visual in the chat
 
 | Runtime | Show it |
 | --- | --- |
-| T3 Code | write the HTML, pass it to `html_preview`, then `html_render` |
+| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. An explanation: `html_preview` first |
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without one, the same report carries a Markdown table or the text progress
-strip `aep status` prints (`[[skills/write/visuals]]`).
+Without one, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, rosterLimits, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -178,11 +178,14 @@ export function checkModelNames(root, { home } = {}) {
 
 /**
  * What is wrong with this person's roster, read from their own settings: an
- * entry with no provider, a tier that is not one, a floor not in it. A warning,
+ * entry with no provider, a tier that is not one, a floor not in it, and
+ * whatever in it holds its own models back. A warning,
  * never a failure: the roster is the person's, not the repository's.
  */
 export function checkRoster({ home } = {}) {
-  return modelRoster(home ? { home } : {}).problems;
+  const where = home ? { home } : {};
+  const roster = modelRoster(where);
+  return [...roster.problems, ...rosterLimits(roster, effortCap(where))];
 }
 
 // --- reference drift -------------------------------------------------------------
@@ -459,13 +462,85 @@ export function checkDrive(root) {
   if (!fs.existsSync(file)) return [];
   const repository = path.dirname(root);
   const run = (args) => {
-    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, maxBuffer: 64 * 1024 * 1024 });
+    const result = spawnSync('git', args, { cwd: repository, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
     if (result.error?.code === 'ENOBUFS') return false;
     return result.error || result.status !== 0 ? null : result.stdout;
   };
   const page = path.relative(repository, file).split(path.sep).join('/');
   const warning = driveDrift(readArtifact(file).fields, run, page);
   return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
+}
+
+// --- pages that speak of code ----------------------------------------------------
+
+/** The folders whose pages say things of the repository's own code. */
+export const KNOWLEDGE = ['contexts', 'rules', 'references'];
+
+/** A `paths:` glob as an expression over a repository path: `**`, `*`, `?` and `{a,b}`; a bare folder is all in it. Null where its braces do not pair. */
+function globOf(glob) {
+  const body = glob.replace(/\/$/, '').replace(/\*\*\/|\*\*|[*?{},]|[.+^$()|[\]\\]/g, (part) => ({
+    '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]', '{': '(?:', '}': ')', ',': glob.includes('{') ? '|' : ',',
+  }[part] ?? `\\${part}`));
+  try {
+    return new RegExp(`^${body}(?:/.*)?$`);
+  } catch {
+    return null;
+  }
+}
+
+/** The repository's own pages of `KNOWLEDGE`, each `{ rel, text, globs }`. AEP's are not the repository's to correct. */
+function knowledgeOf(root) {
+  return KNOWLEDGE.flatMap((dir) => {
+    const base = path.join(root, dir);
+    if (!fs.existsSync(base)) return [];
+    return fs.readdirSync(base, { recursive: true }).map(String).filter((name) => name.endsWith('.md') && !name.endsWith('.local.md')).sort().map((name) => {
+      const file = path.join(base, name);
+      const text = fs.readFileSync(file, 'utf8');
+      return { rel: `${dir}/${name.split(path.sep).join('/')}`, text, globs: /^paths:/m.test(text) ? drivePaths(readArtifact(file).fields) : [] };
+    });
+  });
+}
+
+/** Whether `text` names `file` itself, not a longer path that holds it. */
+function names(text, file) {
+  for (let at = text.indexOf(file); at >= 0; at = text.indexOf(file, at + 1)) {
+    if (!/[\w-]$|\w\/$/.test(text.slice(Math.max(0, at - 2), at)) && !/^(?:[\w/-]|\.\w)/.test(text.slice(at + file.length, at + file.length + 2))) return true;
+  }
+  return false;
+}
+
+/**
+ * The pages that speak of what a change touched: whose `paths:` cover a file
+ * it changed, or that name one. Whoever made the change says which are still
+ * true, and this only sees that none is forgotten. `changed` holds paths
+ * relative to the repository root, and a page among them was looked at already.
+ */
+export function pagesOn(root, changed) {
+  const files = changed.map((file) => file.replace(/\\/g, '/'));
+  const aep = path.basename(root);
+  return knowledgeOf(root).filter(({ rel, text, globs }) => {
+    if (files.includes(`${aep}/${rel}`)) return false;
+    const covers = globs.map(globOf).filter(Boolean);
+    return files.some((file) => covers.some((glob) => glob.test(file)) || (file.includes('/') && names(text, file)));
+  }).map(({ rel }) => rel);
+}
+
+/** Warnings for a context or rule whose `paths:` cover no file any more: the area it speaks of moved, or is gone. */
+export function checkKnowledge(root) {
+  const pages = knowledgeOf(root).filter(({ rel, globs }) => globs.length > 0 && rel !== DRIVE_PAGE);
+  if (!pages.length) return [];
+  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: path.dirname(root), encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 });
+  if (listed.status !== 0) return [];
+  const files = listed.stdout.split('\0');
+  return pages.flatMap(({ rel, globs }) => {
+    const broken = globs.filter((glob) => !globOf(glob));
+    if (broken.length) return [`${rel}: paths: ${broken.join(', ')} cannot be read: close each { with a }`];
+    const dead = globs.filter((glob) => {
+      const covers = globOf(glob);
+      return !files.some((file) => covers.test(file));
+    });
+    return dead.length ? [`${rel}: paths: ${dead.join(', ')} ${dead.length > 1 ? 'match' : 'matches'} no file in this repository. What it speaks of moved or is gone: correct the page, or delete it`] : [];
+  });
 }
 
 /** The templates whose body ends with the closed `AEP` fold. */
@@ -509,7 +584,7 @@ function holdsHome(dir) {
  * an earlier release kept them, each a folder outside the checkout the project
  * writes: an absolute `path`, the `owner` that writes it, and the `cleanup`
  * that frees it after worktrees go. One missing any of them fails, and so does
- * a `trim-after` that is not a number of hours.
+ * a `trim-after` that is not a number of hours, or an `output-warn` that is not one of GB.
  */
 export function checkOutsideDeclared(root) {
   return [SETTINGS_FILE, 'rules/version-control.md'].flatMap((rel) => outsideDeclaredIn(root, rel));
@@ -533,11 +608,13 @@ function outsideDeclaredIn(root, rel) {
         else if (!ABSOLUTE.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} has the relative path ${item.path.trim()}: give the absolute path`);
         else if (/^(?:[A-Za-z]:)?[\\/]*$/.test(item.path.trim()) || /(^|[\\/])\.\.([\\/]|$)/.test(item.path)) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a drive root, or a path through .., is never one build's folder`);
         else if (/^[\\/]{2}[^\\/]+[\\/]+[^\\/]+[\\/]*$/.test(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: a network share's root is never one build's folder`);
+        else if (item.trim !== undefined && (typeof item.trim !== 'string' || !item.trim.trim())) hits.push(`${rel}: outside: entry ${at + 1} has an empty trim: give the command that removes only what no build uses any more, or leave it out`);
         else if (holdsHome(item.path.trim())) hits.push(`${rel}: outside: entry ${at + 1} names ${item.path.trim()}: it is or holds the home folder, never one build's folder`);
       });
     }
   }
   if (fields['trim-after'] !== undefined && !(Number(fields['trim-after']) >= 0)) hits.push(`${rel}: trim-after is ${fields['trim-after']}: give the hours before superseded build output is trimmed, or 0 for never`);
+  if (fields['output-warn'] !== undefined && !(Number(fields['output-warn']) >= 0)) hits.push(`${rel}: output-warn is ${fields['output-warn']}: give the GB one effort may take before it is named, or 0 for never`);
   return hits;
 }
 
@@ -618,6 +695,7 @@ export function runChecks(root) {
     ...validation.warnings,
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
     ...drivePage,
+    ...checkKnowledge(root),
     ...modelNames,
     ...roster,
     ...checkSettings(root),

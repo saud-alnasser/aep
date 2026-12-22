@@ -5,9 +5,10 @@
 // The facts come from the repository: each open effort's stage, checks and
 // measures, what landed, what waits on the human, what changed since the last
 // report. What the files cannot know, the agent gives as JSON in `--input`,
-// and never HTML or CSS: what was done, what is being done, what is next, how
-// each thread stands and the decisions to put. Without it the report still
-// comes out whole, with each thread's state said to be unknown.
+// and never HTML or CSS: how each thread stands and the decisions to put.
+// What was done, is being done and is next comes from commits, `aep note` and
+// the spec, and what the agent gives stands before each. Without its input the
+// report still comes out whole, with each thread's state said to be unknown.
 //
 //   {
 //     "efforts": {
@@ -33,11 +34,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase } from './aep.mjs';
-import { mapOf } from './board.mjs';
+import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
+import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
-import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
-import { HEADINGS, STATES, amountBar, clock, nameOf, stageSquares } from './style.mjs';
+import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
+import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
+import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
 const THREADS = ['running', 'waiting', 'ended', 'stopped', 'failed'];
 const STOPPERS = ['limit', 'human', 'error'];
@@ -146,13 +148,33 @@ function factsOf(views, merged, decisions) {
     efforts: Object.fromEntries(views.filter((view) => view.state !== 'done').map((view) => [view.name, {
       stage: view.label, ticked: view.checks.ticked, total: view.checks.total,
       measures: Object.fromEntries(view.measures.map((item) => [item.name, item.value])),
-      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks,
+      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.time?.set ? { time: view.time.set } : {}), ...(view.output?.over ? { over: true } : {}),
     }])),
   };
 }
 
+/** The report this one is compared with. A run right after another is the same report again, so it looks at the one before that. */
+const beforeOf = (last, now) => (!last ? null : now - last.at < SAME_MS ? last.before ?? null : { at: last.at, facts: last.facts });
+
+const short = (text) => (text.length > 110 ? `${text.slice(0, 109).trimEnd()}\u2026` : text);
+
+/**
+ * What files say of an open effort, so no thread is read for it: `done` from
+ * its commits since the last report, `now` from its agent's `aep note`, `next`
+ * from the first check not ticked. What the agent gives stands before each.
+ */
+function toldOf(effort, { repo, base, note, since, now }) {
+  const landing = effort.status === 'implemented';
+  const commits = since && base && effort.branch ? git(repo, ['log', '--format=%s', `--since=${Math.floor(since / 1000)}`, `${base}..${effort.branch}`]).split(/\r?\n/).filter(Boolean) : [];
+  return {
+    done: commits.length ? short(`${plural(commits.length, 'commit')}, the last: ${commits[0].replace(/^\w+(?:\([^)]*\))?!?: /, '')}`) : null,
+    now: note && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
+    next: effort.next_check && !landing ? short(effort.next_check) : null,
+  };
+}
+
 /** What differs between two reports' facts, a line an effort; a thread whose state is unknown says nothing either way. */
-function changesOf(before, after) {
+function changesOf(before, after, sizes = {}) {
   const lines = after.merged.filter((name) => !before.merged.includes(name)).map((name) => ({ state: 'done', name, text: 'landed' }));
   for (const [name, now] of Object.entries(after.efforts)) {
     const was = before.efforts[name];
@@ -168,6 +190,8 @@ function changesOf(before, after) {
       if (was.measures[key] !== value) parts.push(was.measures[key] === undefined ? `${key} ${value}` : `${key} ${was.measures[key]} \u2192 ${value}`);
     }
     if (was.measure !== now.measure && now.measure) parts.push(now.measure);
+    if (was.time && now.time && was.time !== now.time) parts.push(`time ${spanWords(was.time)} \u2192 ${spanWords(now.time)}`);
+    if (now.over && !was.over) parts.push(`takes ${sizes[name]}`);
     const asked = now.asks.filter((item) => !was.asks.includes(item)).length;
     if (asked) parts.push(`asks ${plural(asked, 'new thing')} of you`);
     else if (was.asks.length > now.asks.length) parts.push('got an answer it waited for');
@@ -202,13 +226,13 @@ function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
 /**
  * One report as data, both forms drawn from it. `efforts` are the board's;
  * `merged` is every effort in scope on the base; `visions` are `{ slug, title,
- * merged, total, ready, later }`; `record` is what the last reports left.
+ * merged, total, ready, later }`; `output` is what `tendOutput` measured;
+ * `record` is what the last reports left.
  */
-export function reportOf({ scope, efforts, merged = [], visions = [], free = null, input = {}, beat = false, heartbeat, record = null, now = Date.now() }) {
+export function reportOf({ scope, efforts, merged = [], visions = [], free = null, output = null, input = {}, beat = false, heartbeat, record = null, now = Date.now() }) {
   const kind = beat ? 'beat' : 'catchup';
   const last = record?.[kind] ?? null;
-  // A run right after another is the same report again, so it looks at the one before that.
-  const before = !last ? null : now - last.at < SAME_MS ? last.before ?? null : { at: last.at, facts: last.facts };
+  const before = beforeOf(last, now);
   const open = new Set(efforts.map((effort) => effort.effort));
   const fresh = (scope.type === 'effort' ? merged : before ? merged.filter((name) => !before.facts.merged.includes(name)) : []).filter((name) => !open.has(name));
   const views = [...efforts, ...fresh.map((effort) => ({ effort, landed: true }))].map((effort) => {
@@ -217,7 +241,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
       name: effort.effort, title: effort.name ?? nameOf({ effort: effort.effort }), ...standing(effort, said, now),
       index: effort.landed ? STAGES.length - 1 : effort.stage_index ?? 0, label: effort.landed ? 'Landed' : capital(effort.stage_label ?? effort.stage ?? STAGES[0]),
       checks: effort.checks ?? { ticked: 0, total: 0 }, measures: effort.measures ?? [], measure: effort.measure ?? null,
-      asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || null, now: said?.now?.trim() || null, next: said?.next?.trim() || null,
+      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || effort.told?.now || null, next: said?.next?.trim() || effort.told?.next || null,
     };
   });
   // A report on everything has no thread of its own to wake another from.
@@ -234,7 +258,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
     for (const ask of view.asks) decisions.push({ question: ask, effort: view.name, options: [], recommend: null });
   }
   const facts = factsOf(views, merged, (input.decisions ?? []).map((item) => item.question.trim()));
-  const changes = before ? changesOf(before.facts, facts) : [];
+  const changes = before ? changesOf(before.facts, facts, Object.fromEntries(views.map((view) => [view.name, view.output?.words]))) : [];
   const called = new Map(views.map((view) => [view.name, view.title]));
   for (const item of [...changes, ...decisions]) item.title = called.get(item.name ?? item.effort) ?? (item.name || item.effort ? nameOf({ effort: item.name ?? item.effort }) : null);
   const ready = visions.flatMap((vision) => vision.ready);
@@ -246,7 +270,8 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   return {
     kind: beat ? 'heartbeat' : 'catchup', at: now, since: before?.at ?? null,
     quiet: beat && Boolean(before) && !changes.length && heartbeat.report !== 'always' && !resume.some((item) => item.act === 'wake'),
-    scope, free, counts, unknown: views.filter((view) => view.unknown).length,
+    scope, free, output, counts, unknown: views.filter((view) => view.unknown).length,
+    large: views.filter((view) => view.output?.over && !before?.facts.efforts[view.name]?.over).map((view) => view.name),
     changes, efforts: views, visions, decisions, resume, ready, timer,
     record: { ...(record ?? {}), [kind]: { at: now, facts, before, ...(timer ? { every: heartbeat.every, timer: timer.act === 'set' ? 'keep' : timer.act, was, ...(timer.at ? { until: new Date(timer.at).toISOString() } : {}) } : {}) } },
   };
@@ -257,27 +282,45 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
 const TITLES = { heartbeat: 'Heartbeat', catchup: 'Catch-up' };
 
 const wordOf = (state) => (state === 'done' ? 'landed' : STATES[state].word);
-/** `2 running`, `1 waiting`: each state with any, as `[state, words]`. */
+/** `2 running`, `1 needs you`: each state with any, as `[state, words, tone, how many]`. */
 function tally(report) {
-  const parts = ['running', 'waiting', 'stopped', 'done'].filter((state) => report.counts[state]).map((state) => [state, `${report.counts[state]} ${wordOf(state)}`]);
-  if (report.unknown) parts.push(['todo', `${report.unknown} with the thread state unknown`]);
-  return parts.length ? parts : [['todo', 'nothing open']];
+  // What waits for the human is said as its card says it, apart from what waits for anything else.
+  const yours = report.efforts.filter((view) => view.state === 'waiting' && view.waits === 'you' && !view.unknown).length;
+  const parts = ['done', 'running', 'yours', 'waiting', 'stopped'].map((state) => {
+    const n = state === 'yours' ? yours : report.counts[state] - (state === 'waiting' ? yours : 0);
+    return n ? [state === 'yours' ? 'waiting' : state, state === 'yours' ? `${n} ${n === 1 ? 'needs' : 'need'} you` : `${n} ${wordOf(state)}`, state === 'yours' ? 'y' : state === 'waiting' ? 'n' : SHORT[state], n] : null;
+  }).filter(Boolean);
+  if (report.unknown) parts.push(['todo', `${report.unknown} with the thread state unknown`, 'n', report.unknown]);
+  return parts.length ? parts : [['todo', 'nothing open', 'n', 0]];
 }
 
-const diskWords = (report) => (report.free === null ? [] : [`${report.free} GB free`]);
+/** `builds take 404 GB, up 12 GB`: what the report's efforts take together, once it comes to anything. */
+function buildsWords(output) {
+  const all = Object.values(output?.efforts ?? {});
+  const sum = (key) => all.reduce((total, item) => total + (item[key] ?? 0), 0);
+  if (!worthSaying({ bytes: sum('bytes') })) return null;
+  return `builds take ${outputWords({ bytes: sum('bytes'), partial: all.some((item) => item.partial), grew: sum('grew'), since: null, over: false }, 0)}`;
+}
+const worthSaying = (output) => Boolean(output) && (output.bytes >= 1024 ** 3 || output.over);
+const diskWords = (report) => [
+  report.free === null ? null : `${Math.round(report.free)} GB free`,
+  buildsWords(report.output),
+  report.output?.freed >= 1024 ** 3 ? `${Math.round(report.output.freed / 1024 ** 3)} GB of old build output removed` : null,
+].filter(Boolean);
 function sinceWords(report) {
   if (report.since === null) return 'The first report here, so there is nothing to compare with';
   return `${report.changes.length ? 'Since' : 'Nothing changed since'} ${clock(report.since, report.at)}`;
 }
-const measureState = (item) => (item.met === null ? 'todo' : item.met ? 'done' : 'waiting');
+const measureState = (item) => (item.met === null ? 'todo' : item.met ? 'done' : 'running');
 /** `95%, at least 90%, met · nightly 12-20`: the number, its target, the run it came from. */
 function measureWords(item) {
   const against = item.target ? `, ${item.kind} ${item.target}${item.met === null ? '' : item.met ? ', met' : ', not met'}` : ', no target';
   return `${item.value}${against} \u00b7 ${item.run ?? 'its run is not named'}`;
 }
-const notStarted = (vision) => [
+/** What of a vision has not started; how many wait for others is in the picture, where there is one. */
+const notStarted = (vision, drawn = false) => [
   vision.ready.length ? `${vision.ready.length} ready to start: ${vision.ready.join(', ')}` : null,
-  vision.later ? `${vision.later} waiting for others` : null,
+  vision.later && !drawn ? `${vision.later} waiting for others` : null,
 ].filter(Boolean).join(', ');
 function timerWords(report) {
   const { act, why, at } = report.timer ?? {};
@@ -290,96 +333,177 @@ const single = (report) => report.scope.type === 'effort' && report.efforts.leng
 const named = (report, item) => (item.title && !single(report) && !item.question.includes(item.title) ? item.title : null);
 const said = (report, item) => (item.title && !single(report) ? item.title : null);
 
+/** What changed, where several efforts did the same thing said once: `{ state, titles, text }`. */
+function grouped(report) {
+  const groups = [];
+  for (const change of report.changes) {
+    const title = said(report, change);
+    const same = title && groups.find((group) => group.text === change.text && group.titles.length);
+    if (same) same.titles.push([change.state, title]);
+    else groups.push({ state: change.state, text: change.text, titles: title ? [[change.state, title]] : [] });
+  }
+  return groups;
+}
+
+/** What a report draws one by one: the efforts still open, or the one it is about. What landed is in the bar and under what changed. */
+const drawn = (report) => (single(report) ? report.efforts : report.efforts.filter((view) => view.state !== 'done'));
+
+/** Past this many open efforts, those that need nothing from the human say only their stage and what they do now, after the others. One that runs may still have asked. */
+const MANY = 6;
+const HEAD_BRIEF = 'Need nothing from you';
+const inBrief = (report, view) => drawn(report).length > MANY && ['b', 'n'].includes(toneOf(view)) && !view.output?.over && !report.decisions.some((item) => item.effort === view.name);
+
+/** A callout Markdown colours, around lines: amber for what needs the human, red for what stopped. */
+const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];
+
+/**
+ * The report in Markdown, which has no colour of its own: bars in code spans,
+ * one under another so they line up, each state as its word, and callouts for
+ * what the eye should find first.
+ */
 export function renderMarkdown(report) {
-  const dot = (state) => `${STATES[state].dot} `;
   const mark = HEADINGS[report.kind];
-  const line = [...tally(report).map(([state, words]) => `${dot(state)}${words}`), ...diskWords(report)].join(' \u00b7 ');
+  const sub = report.kind === 'heartbeat' ? '####' : '###';
+  const bar = (n, of) => inMarkdown(amountBar(n, of));
+  const line = [...tally(report).map(([, words]) => words), ...diskWords(report)].join(' \u00b7 ');
   const timer = timerWords(report);
   if (report.quiet) return [`${mark} ${clock(report.at, report.at)} \u00b7 nothing changed since ${clock(report.since, report.at)} \u00b7 ${line}`, timer].filter(Boolean).join('\n\n');
-  const out = [`${report.kind === 'heartbeat' ? '###' : '##'} ${mark} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}`, '', ...(single(report) ? [] : [`**${report.scope.title}** \u00b7 ${line}`, '']), `**${sinceWords(report)}**`, ''];
-  for (const change of report.changes) out.push(`- ${dot(change.state)}${said(report, change) ? `**${said(report, change)}** ` : ''}${change.text}`);
+  const out = [`${report.kind === 'heartbeat' ? '###' : '##'} ${mark} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}`, '', ...(single(report) ? [] : [`**${report.scope.title}** \u00b7 ${line}`, ''])];
+  for (const vision of report.visions.filter((item) => item.total)) {
+    const about = vision.title === report.scope.title ? '' : `**${vision.title}** `;
+    out.push(`${bar(vision.merged, vision.total)} ${about}${vision.merged} of ${vision.total} landed${notStarted(vision) ? ` \u00b7 ${notStarted(vision)}` : ''}`, '');
+  }
+  out.push(`${sub} ${HEADINGS.needs} Needs you`, '');
+  if (!report.decisions.length) out.push('Nothing needs you.');
+  const asked = [];
+  for (const [at, item] of report.decisions.entries()) {
+    asked.push(`${at + 1}. ${item.question}${named(report, item) ? ` (${item.title})` : ''}`, ...item.options.map((option) => `   - ${option}`));
+    if (item.recommend) asked.push(`   - **I recommend:** ${item.recommend}`);
+  }
+  if (asked.length) out.push(...callout('IMPORTANT', asked));
+  out.push('');
+  if (report.resume.length) out.push(`${sub} ${HEADINGS.resume} Stopped threads`, '', ...callout('CAUTION', report.resume.map((item) => `- **${item.title}** ${item.why}; ${item.text}`)), '');
+  out.push(report.since === null ? `${sinceWords(report)}.` : `${sub} ${sinceWords(report)}`, '');
+  for (const { titles, text } of grouped(report)) out.push(`- ${titles.length ? `${titles.map(([, title]) => `**${title}**`).join(', ')} ` : ''}${text}`);
   if (report.changes.length) out.push('');
-  for (const view of report.efforts) {
-    const checks = view.checks.total ? ` \u00b7 checks ${amountBar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${view.checks.total}` : '';
-    out.push(`**${view.title}** \u00b7 ${dot(view.state)}${view.word}`, '', `- ${stageSquares(view.index, view.state)} ${view.label}${checks}`);
+  const brief = drawn(report).filter((view) => inBrief(report, view));
+  for (const view of drawn(report).filter((item) => !brief.includes(item))) {
+    out.push(`${sub} ${view.title}`, '', `- ${inMarkdown(stageBar(view.index, view.state))} ${view.label} \u00b7 **${view.word}**`);
+    if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
+    for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
+    if (view.measure) out.push(`- ${view.measure}`);
+    if (view.time) out.push(`- **Time:** ${view.time.words}`);
+    if (worthSaying(view.output)) out.push(`- Takes ${view.output.words}`);
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
-    for (const item of view.measures) out.push(`- ${HEADINGS.measures} ${item.name} ${dot(measureState(item))}${item.percent ? `${amountBar(item.number, 100, item.met === false ? 'waiting' : 'done')} ` : ''}${measureWords(item)}`);
-    if (view.measure) out.push(`- ${HEADINGS.measures} ${view.measure}`);
     out.push('');
   }
-  for (const vision of report.visions.filter((item) => item.total)) {
-    out.push(`**${vision.title}** \u00b7 ${amountBar(vision.merged, vision.total)} ${vision.merged} of ${vision.total} landed${notStarted(vision) ? ` \u00b7 ${dot('todo')}${notStarted(vision)}` : ''}`, '');
-  }
-  out.push(`**${HEADINGS.needs} Needs you**`, '');
-  if (!report.decisions.length) out.push('Nothing needs you.');
-  for (const [at, item] of report.decisions.entries()) {
-    out.push(`${at + 1}. ${item.question}${named(report, item) ? ` (${item.title})` : ''}`, ...item.options.map((option) => `   - ${option}`));
-    if (item.recommend) out.push(`   - **I recommend:** ${item.recommend}`);
-  }
-  if (report.resume.length) out.push('', `**${HEADINGS.resume} Stopped threads**`, '', ...report.resume.map((item) => `- ${dot('stopped')}**${item.title}** ${item.why}; ${item.text}`));
+  if (brief.length) out.push(`${sub} ${HEAD_BRIEF}`, '', ...brief.map((view) => `- ${inMarkdown(stageBar(view.index, view.state))} ${view.label} \u00b7 **${view.title}** ${view.word}${view.now ? `: ${view.now}` : ''}`));
+  while (out.at(-1) === '') out.pop();
   if (timer) out.push('', timer);
   return out.join('\n');
 }
 
-/** The theme's colours, each with one of ours, light and dark, for where the page is shown outside it. */
-const THEME = {
-  ok: ['success', '#0d7a2f', '#4cc38a'], go: ['info', '#1f6fd0', '#5aa7f5'], wait: ['warning', '#a86a00', '#f0b44a'], bad: ['destructive', '#c62f2f', '#f2716b'],
-  rule: ['border', '#d9d7d2', '#3a3c40'], off: ['border', '#e6e4df', '#2c2e32'], ink: ['foreground', '#1b1b1a', '#ececea'], dim: ['muted-foreground', '#5f5e5a', '#a3a29d'],
-};
-const themed = (at) => Object.entries(THEME).map(([name, value]) => `--${name}:var(--${value[0]},${value[at]})`).join(';');
-const CSS = `:root{color-scheme:light dark;${themed(1)}}@media(prefers-color-scheme:dark){:root{${themed(2)}}}
-body{margin:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-h1{font-size:17px;margin:0}h2{font-size:15px;margin:0}p,ul,ol{margin:4px 0 0}ul,ol{padding-left:18px}ul.p{list-style:none;padding:0}small,.d{color:var(--dim)}
-section{padding:14px 0 0;margin-top:14px;border-top:1px solid var(--rule)}header{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
-.done{--c:var(--ok)}.running{--c:var(--go)}.waiting{--c:var(--wait)}.stopped{--c:var(--bad)}.todo{--c:var(--dim)}
-.s::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}.todo.s::before{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}.e{margin-left:auto}
-.g{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0;font-size:12px;color:var(--dim)}.g i,.t{display:block;height:8px;border-radius:4px;background:var(--off)}.g .f i{background:var(--ok)}.g .n i{background:var(--c)}.g .n{color:var(--ink);font-weight:600}
-dl{display:grid;grid-template-columns:44px 1fr;gap:2px 8px;margin:0}dt{color:var(--dim)}dd{margin:0}
-.r{display:grid;grid-template-columns:110px 1fr 250px;gap:10px;align-items:center;margin-top:8px;font-size:13px}.t{position:relative}.t b{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--c)}.t u{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink)}
-@media(max-width:560px){.r{grid-template-columns:auto 1fr;gap:4px 10px}.r .t{grid-column:1/-1;grid-row:2}.r>:last-child{text-align:right}.e{margin-left:0}}`;
+/** The letter of what a report draws: amber is what waits for the human, so what waits for anything else has no colour. */
+const toneOf = (view) => (view.state === 'waiting' && view.waits !== 'you' ? 'n' : SHORT[view.state]);
 
+/**
+ * The report as a page, in the look of every chat page (`chatPage` in
+ * `glass.mjs`). It is shown inside a chat, whose agent may have to write it out
+ * whole, so it is short: it draws no background of its own, and runs no script.
+ * All of it is in the open: what needs the human stands first, and each effort
+ * says what is done, what it is at and what comes next, one under the other.
+ */
 export function renderHtml(report) {
-  const mark = (state, text) => `<span class="s ${state}">${escape(text)}</span>`;
-  const at = (value) => Math.max(0, Math.min(100, value)).toFixed(0);
-  const row = (name, part, state, words, goal = null) => `<div class="r"><span>${escape(name)}</span>${part === null ? '<span></span>' : `<span class="t ${state}"><b style="width:${at(part)}%"></b>${goal === null ? '' : `<u style="left:${at(goal)}%"></u>`}</span>`}<span>${words}</span></div>`;
-  const list = (items) => `<ul class="p">${items.map(([state, name, text]) => `<li>${mark(state, '')}${name ? `<b>${escape(name)}</b> ` : ''}${escape(text)}</li>`).join('')}</ul>`;
-  const part = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
-  const effort = (view) => {
-    const steps = STAGES.map((stage, i) => {
-      const done = view.state === 'done' || i < view.index;
-      const here = !done && i === view.index;
-      return `<span${done ? ' class="f"' : here ? ` class="n ${view.state === 'todo' ? 'running' : view.state}"` : ''}><i></i>${escape(here ? view.label : capital(stage))}</span>`;
-    }).join('');
-    const words = [['Done', view.done], ['Now', view.now], ['Next', view.next]].filter(([, text]) => text).map(([label, text]) => `<dt>${label}</dt><dd>${escape(text)}</dd>`).join('');
-    const checks = view.checks.total ? row('Checks', (100 * view.checks.ticked) / view.checks.total, 'done', `${view.checks.ticked} of ${view.checks.total}`) : '';
-    const measures = view.measures.map((item) => row(item.name, item.percent ? item.number : null, measureState(item), mark(measureState(item), measureWords(item)), item.percent ? item.goal : null)).join('');
-    return `<section><header><h2>${escape(view.title)}</h2><span class="e">${mark(view.state, view.word)}</span></header><div class="g">${steps}</div>${words ? `<dl>${words}</dl>` : ''}${checks}${measures}${view.measure ? `<p class="d">${escape(view.measure)}</p>` : ''}</section>`;
+  const soft = (text) => `<small>${text}</small>`;
+  const mark = (tone, text) => `<u class="${tone}">${escape(capital(text))}</u>`;
+  const line = (name, said) => `<p class="w"><span>${escape(name)}</span>${said}</p>`;
+  const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+  const card = (tone, rows) => `<div class="s ${tone}">${rows.map((row) => `<div>${row}</div>`).join('')}</div>`;
+  const amount = (name, done, of) => `${line(name, soft(`<b>${Number(done)}</b> of ${Number(of)}`))}${bar(done, of, `${escape(name)}: ${Number(done)} of ${Number(of)}`, { most: 40 })}`;
+  // What needs the human first, then what stopped, then what runs by itself.
+  const order = ['y', 'r', 'b', 'n', 'g'];
+  const shown = [...drawn(report)].sort((a, b) => order.indexOf(toneOf(a)) - order.indexOf(toneOf(b)));
+  const stage = (view, head = '<span>Stage</span>') => {
+    const state = view.state === 'done' ? 'g' : ['todo', 'waiting'].includes(view.state) && toneOf(view) === 'n' ? 'b' : toneOf(view);
+    const at = view.state === 'done' ? STAGES.length : view.index;
+    return `<div class="${state}"><div class="w">${head}<b>${escape(view.label)}</b></div>${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`;
   };
-  const decisions = report.decisions.map((item) => `<li>${escape(item.question)}${named(report, item) ? ` <small>${escape(item.title)}</small>` : ''}${item.options.length ? `<ul>${item.options.map((one) => `<li>${escape(one)}</li>`).join('')}</ul>` : ''}${item.recommend ? `<p><b>I recommend:</b> ${escape(item.recommend)}</p>` : ''}</li>`).join('');
+  const effort = (view) => {
+    const steps = [['g', 'Done', view.done], ['b', 'Now', view.now], ['', 'Next', view.next]].filter(([, , text]) => text);
+    return `<div class="s ${toneOf(view)}">${[
+      `${mark(toneOf(view), view.word)}<h3>${escape(view.title)}</h3>`,
+      stage(view),
+      view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
+      ...view.measures.map((item) => {
+        const own = Math.max(0, Math.min(100, item.number));
+        return `<div class="${SHORT[measureState(item)]}">${line(item.name, `<b>${escape(measureWords(item))}</b>`)}${item.percent ? bar(0, 100, `${escape(item.name)}: ${own} of 100`, { here: own, goal: item.goal, most: 40 }) : ''}</div>`;
+      }),
+      view.measure ? `<p>${soft(escape(view.measure))}</p>` : '',
+      view.time ? line('Time', soft(escape(view.time.words))) : '',
+      worthSaying(view.output) ? `<p class="${view.output.over ? 'r' : 'n'}"><b class="t">Takes ${escape(view.output.words)}</b></p>` : '',
+      steps.length ? `<ol class="rail">${steps.map(([tone, label, text]) => `<li${tone ? ` class="${tone}"` : ''}>${soft(label)}<span>${escape(capital(text))}</span></li>`).join('')}</ol>` : '',
+    ].join('')}</div>`;
+  };
+  const brief = shown.filter((view) => inBrief(report, view));
+  const whole = shown.filter((view) => !brief.includes(view));
+  const efforts = `<div class="k even">${whole.map(effort).join('')}</div>`;
+  // The state is said once for all that share it; each says its stage and what it does now.
+  const words = [...new Set(brief.map((view) => view.word))];
+  const rest = `<div class="s n">${words.map((word) => {
+    const all = brief.filter((view) => view.word === word);
+    return `<div class="${toneOf(all[0])}">${mark(toneOf(all[0]), word)}<div class="k">${all.map((view) => `<div>${stage(view, `<h3>${escape(view.title)}</h3>`)}${view.now ? soft(escape(capital(view.now))) : ''}</div>`).join('')}</div></div>`;
+  }).join('')}</div>`;
+  // Where all of it stands, as one picture; one effort's report has its own bar.
+  const visions = report.visions.filter((vision) => vision.total);
+  const sum = (count) => visions.reduce((total, vision) => total + count(vision), 0);
+  const picture = single(report) || !shown.length ? '' : road({
+    stages: STAGES, next: sum((vision) => vision.ready.length + vision.later), landed: visions.length ? sum((vision) => vision.merged) : report.counts.done,
+    efforts: shown.map((view) => {
+      const [, id, name] = /^(#\d+)? ?(?:\u00b7 )?(.*)$/s.exec(view.title);
+      return { at: view.index, tone: toneOf(view), id: escape(id ?? name), name: '', word: escape(view.word.split(':')[0]) };
+    }),
+  });
+  const row = (tone, titles, text) => (titles.length ? `${titles.map(([own, title]) => `<b class="t ${SHORT[own]}">${escape(title)}</b>`).join(', ')} ${escape(text)}` : `<span class="t ${tone}">${escape(text)}</span>`);
+  const asked = report.decisions.map((item) => [
+    `<p><b>${escape(item.question)}</b>${named(report, item) ? ` ${soft(escape(item.title))}` : ''}</p>`,
+    item.options.length ? `<ol class="picks">${item.options.map((option) => `<li>${escape(option)}${option === item.recommend ? ` ${mark('y', 'I recommend')}` : ''}</li>`).join('')}</ol>` : '',
+    item.recommend && !item.options.includes(item.recommend) ? `<p>${soft('I recommend')} ${escape(item.recommend)}</p>` : '',
+  ].join(''));
   const timer = timerWords(report);
-  return [
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLES[report.kind]}</title><style>${CSS}</style>`,
-    `<header><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1>${single(report) ? '' : `<span>${escape(report.scope.title)}</span>`}</header>`,
-    single(report) ? '' : `<header>${tally(report).map(([state, words]) => mark(state, words)).join('')}${diskWords(report).map((words) => `<span class="d">${words}</span>`).join('')}</header>`,
-    part(sinceWords(report), report.changes.length ? list(report.changes.map((change) => [change.state, said(report, change), change.text])) : ''),
-    ...report.efforts.map(effort),
-    ...report.visions.filter((vision) => vision.total).map((vision) => part(escape(vision.title), `${row('Landed', (100 * vision.merged) / vision.total, 'done', `${vision.merged} of ${vision.total}`)}${notStarted(vision) ? `<p>${mark('todo', notStarted(vision))}</p>` : ''}`)),
-    part(`${HEADINGS.needs} Needs you`, decisions ? `<ol>${decisions}</ol>` : '<p>Nothing needs you.</p>'),
-    ...(report.resume.length ? [part(`${HEADINGS.resume} Stopped threads`, list(report.resume.map((item) => ['stopped', item.title, `${item.why}; ${item.text}`])))] : []),
-    ...(timer ? [`<p class="d">${escape(timer)}</p>`] : []),
-    '</html>', '',
-  ].join('\n');
+  const yours = report.efforts.some((view) => toneOf(view) === 'y');
+  const lead = report.counts.stopped ? 'r' : report.decisions.length || yours ? 'y' : report.counts.running ? 'b' : 'g';
+  return chatPage({
+    title: TITLES[report.kind],
+    body: [
+      `<header class="s ${lead}"><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p>${escape(report.scope.title)}</p>`,
+      picture,
+      ...visions.map((vision) => `<div>${amount(vision.title === report.scope.title ? 'Landed' : vision.title, vision.merged, vision.total)}${notStarted(vision, Boolean(picture)) ? `<p>${soft(escape(capital(notStarted(vision, Boolean(picture)))))}</p>` : ''}</div>`),
+      single(report) || !diskWords(report).length ? '' : `<p>${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
+      '</header>',
+      section(`${HEADINGS.needs} Needs you`, asked.length ? card('y', asked) : '<p>Nothing needs you.</p>'),
+      ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, card('r', report.resume.map((item) => row('r', [['stopped', item.title]], `${item.why}; ${item.text}`))))] : []),
+      report.since === null ? `<p>${soft(`${sinceWords(report)}.`)}</p>` : section(sinceWords(report), report.changes.length ? card('n', grouped(report).map(({ state, titles, text }) => row(SHORT[state], titles, text))) : ''),
+      ...(whole.length ? [section(single(report) ? 'The effort' : 'Open efforts', efforts)] : []),
+      ...(brief.length ? [section(HEAD_BRIEF, rest)] : []),
+      ...(timer ? [`<p>${soft(escape(timer))}</p>`] : []),
+    ].join('\n'),
+  });
 }
 
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
 function stepsOf(report, page, added = []) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = ['show: the report above, copied line by line or as its page; what you did comes after it'];
-  if (page) lines.push(`page: ${page} (show it where your runtime can; --html prints it)`);
+  const lines = [`show: ${page ? 'the page below where your runtime can show one, else ' : ''}the report above, copied line by line; what you did comes after it`];
+  // By its path a page costs nothing; read and written out again, it costs its whole length twice.
+  if (page) lines.push(`page: ${page} (pass it by its path, unread; only where that is refused, print it with --html and pass the text)`);
+  const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
+  if (report.kind === 'heartbeat' && report.scope.type === 'vision' && landed.length) lines.push(`relay: ${landed.join(', ')} landed; tell the open efforts it touches to take the default branch in`);
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
   if (of('self').length) lines.push('carry on: this effort is yours');
   if ([...of('offer'), ...of('leave')].length) lines.push(`wake only on the human's word: ${[...of('offer'), ...of('leave')].join(', ')}`);
   if (report.kind === 'heartbeat' && report.scope.type !== 'all' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
+  if (report.large.length) lines.push(`disk: tell ${report.large.join(', ')} to remove the build output it no longer needs`);
+  if (report.output?.failed.length) lines.push(`a trim failed: ${report.output.failed.join('; ')}`);
   if (report.kind === 'heartbeat' && added.length) lines.push(`also, as they say: ${added.join(', ')}`);
   if (report.timer) {
     const { act, at, why } = report.timer;
@@ -419,14 +543,14 @@ function addedTo(scope, aep, file) {
 
 function git(cwd, args) {
   try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trim();
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trim();
   } catch {
     return '';
   }
 }
 
 /** The vision, the effort or the whole project `name` means; without one, what this checkout is on. */
-function scopeOf(board, landed, name, surface) {
+export function scopeOf(board, landed, name, surface) {
   const everything = { type: 'all', name: 'all', title: path.basename(board.repo) };
   const visionScope = (vision) => ({ type: 'vision', name: vision.slug, title: vision.name, vision });
   const effortScope = (effort) => ({ type: 'effort', name: effort, title: board.efforts.find((item) => item.effort === effort)?.name ?? nameOf({ effort }) });
@@ -488,17 +612,23 @@ export function run(root, args = { positional: [], flags: {} }) {
     };
   });
   const key = scope.type === 'all' ? 'all' : `${scope.type}.${scope.name}`;
+  const output = flags.beat === true ? tendOutput(board.repo, efforts, { all: board.efforts }) : null;
+  const kept = catchupRecord(aep, key);
+  const now = Date.now();
+  const since = beforeOf(kept?.[flags.beat === true ? 'beat' : 'catchup'], now)?.at ?? null;
+  const notes = notesOf(aep, efforts);
+  const told = efforts.map((effort) => ({ ...effort, told: toldOf(effort, { repo: board.repo, base, note: notes[effort.effort], since, now }) }));
   const { record, ...report } = reportOf({
-    scope: { type: scope.type, name: scope.name, title: scope.title }, efforts, merged, visions, free: board.disk?.free_gb ?? null, input,
-    beat: flags.beat === true, heartbeat, record: catchupRecord(aep, key),
+    scope: { type: scope.type, name: scope.name, title: scope.title }, efforts: told, merged, visions, free: board.disk?.free_gb ?? null, output, input,
+    beat: flags.beat === true, heartbeat, record: kept, now,
   });
   const file = catchupFile(aep, key);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`, 'utf8');
   const page = report.quiet ? null : file.replace(/\.json$/, '.html');
   const html = page ? renderHtml(report) : '';
-  if (page) fs.writeFileSync(page, html, 'utf8');
   const markdown = renderMarkdown(report);
+  if (page) fs.writeFileSync(page, withWords(html, markdown), 'utf8');
   const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')));
   return {
     code: 0,

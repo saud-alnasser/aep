@@ -21,16 +21,21 @@ verified:                # left empty until driven; aep check then prints the va
 ## Launch
 The one command that brings the app up for checking, from an empty data
 directory (migrations, seed data), and the sign that it is ready to use, not
-just answering. How to run two side by side, or why not.
+just answering. The argument that gives a run its own port, data and account, so
+several agents drive at once, and how many this app takes; or why only one.
 
 ## Doctor
 One read-only check that this instance is worth driving: up, the right build,
 our port, valid auth. Run it first, and again after anything surprising.
 
 ## Drive
-How an agent works the app the way a user does: the harness (browser, terminal
-session, HTTP, the game's own script mode) and real handles from this
-repository (labels, routes, prompts, commands), never coordinates.
+How an agent works the app the way a user does: the interface this project
+prefers (its command line, an MCP server, a browser, the game's own script
+mode), headless unless a person watches, and real handles from this repository
+(labels, routes, prompts, commands), never coordinates. Where only the mouse and
+keys reach it, every control and what it does (a drag, a scroll step, a key),
+so nobody learns them from screenshots. Which paths a script
+already covers, so an agent drives only the rest.
 
 ## Evidence
 What proves a feature works, and where it goes: the action and the state it

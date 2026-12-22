@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { endFamily } from './footprint.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 /** What the child exits with where it stopped the command at the limit. */
@@ -98,7 +99,7 @@ function supervise(limit) {
   const child = spawn(command, { shell: true, stdio: 'inherit', windowsHide: true, detached: !windows, env });
   let stopped = false;
   const stopTree = () => {
-    if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
+    if (windows) endFamily(child.pid);
     else {
       try {
         process.kill(-child.pid, 'SIGKILL');

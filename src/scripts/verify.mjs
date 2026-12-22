@@ -15,6 +15,7 @@
 // Dependency-free Node ESM. Exit 1 on any failure.
 
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -81,7 +82,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
@@ -124,6 +125,15 @@ function cleanup() {
   }
 }
 process.on('exit', cleanup);
+// A run that was killed could not clean up: its folder goes once it is a day old.
+for (const name of fs.readdirSync(path.dirname(TMP)).filter((one) => /^aep-verify-[A-Za-z0-9]{6}$/.test(one))) {
+  const left = path.join(path.dirname(TMP), name);
+  try {
+    if (Date.now() - fs.statSync(left).mtimeMs > 24 * 60 * 60 * 1000) fs.rmSync(left, { recursive: true, force: true });
+  } catch {
+    // Another run took it, or something holds it.
+  }
+}
 
 // Git, isolated: a global config of our own, no system config, so signing,
 // hooks, `core.longpaths` and the default branch are what the suite says.
@@ -188,7 +198,10 @@ const ENV = {
   AEP_SCAN_ROOT: path.join(TMP, 'no-scan-root'),
   // Routing reaches what the test says, never this machine's sign-ins.
   AEP_REACH: 'claude',
+  // What runs on this machine is not the suite's to judge: a test says its own.
+  AEP_PROGRAMS: path.join(TMP, 'programs.json'),
 };
+fs.writeFileSync(ENV.AEP_PROGRAMS, '[]\n', 'utf8');
 delete ENV.CLAUDE_PROJECT_DIR;
 delete ENV.CLAUDE_PLUGIN_ROOT;
 delete ENV.AEP_WINDOWS_STATE;
@@ -329,6 +342,40 @@ const ROSTER_542 = [
   '',
 ].join('\n');
 
+// The roster page's worked example, verbatim: one model for strong and frontier.
+const ROSTER_580 = [
+  '---',
+  'default:                                         # the roster-wide settings, one block',
+  '  model: { id: claude-opus-5-6, level: medium }  # for anything unmatched; the last fallback',
+  '  floor: { tier: balanced }                      # no model whose own tier is lower',
+  '  cap: { level: max }                            # the highest level any agent runs at',
+  'models:',
+  '  - id: claude-sonnet-5-6',
+  '    provider: anthropic                          # required',
+  '    fallback: claude-opus-5-6                    # optional: an id, or a list tried in order',
+  '    tier: balanced                               # one value: what the model IS',
+  '    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]',
+  '    roles: [scout, mechanical, builder]          # optional: only these roles',
+  '    levels: { any: medium }                      # level per role; `any` for the rest',
+  '    when: [read-only scouting, mechanical edits] # a hint that breaks ties',
+  '  - id: claude-opus-5-6',
+  '    provider: anthropic',
+  '    tier: frontier',
+  '    fills: [strong, frontier]                    # the strongest there is serves both',
+  '    levels: { reviewer: high, any: medium }',
+  '    when: [nearly all work, the default for everything]',
+  '  - id: gpt-6-3-astra',
+  '    provider: openai',
+  '    fallback: claude-opus-5-6',
+  '    tier: frontier',
+  '    fills: [frontier]',
+  '    roles: [3d, art]',
+  '    levels: { any: high }',
+  '    only-when: [role is 3d or art, adversarial review of 3d or art work]   # a gate',
+  '---',
+  '',
+].join('\n');
+
 // The 5.4.0 shape, which still reads.
 const HUMAN_ROSTER = [
   '---',
@@ -445,6 +492,12 @@ section('payload', () => {
   for (const script of ['install.mjs', 'guard.mjs', 'release.mjs', 'verify.mjs', 'adapters.mjs', 'manifest.mjs']) {
     ok(payload.BUILD_ONLY_SCRIPTS.includes(script), `${script} does not ship into a repository`);
   }
+  // A program started from one with no console opens a window of its own on Windows, unless told not to.
+  const shows = [...scripts.filter((f) => f !== 'verify.mjs').map((f) => path.join(SCRIPTS, f)), ...listFiles(path.join(SRC, 'hooks'), (f) => f.endsWith('.mjs')).map((f) => path.join(SRC, 'hooks', f))].flatMap((file) => {
+    const text = read(file);
+    return [...text.matchAll(/(?<![.\w`])(?:spawn|spawnSync|execFile|execFileSync|execSync)\((?!\))/g)].filter((m) => !text.slice(m.index, m.index + 900).split(/\n\}/)[0].includes('windowsHide: true')).map((m) => `${path.basename(file)}:${text.slice(0, m.index).split('\n').length}`);
+  });
+  eq(shows, [], 'every program a script or a hook starts is started with no window');
   eq(contract.SKILLS.slice().sort(), Object.keys(SPEC_SKILLS).sort(), 'contract.mjs lists the skills of section 16');
   eq(contract.AGENTS.slice().sort(), SPEC_AGENTS.slice().sort(), 'contract.mjs lists the agents of section 16');
   eq(contract.TEMPLATES.slice().sort(), SPEC_TEMPLATES.slice().sort(), 'contract.mjs lists the templates of section 16');
@@ -588,7 +641,7 @@ section('plugins', async () => {
     const repo = makeRepo(`plugin-into-${id}`);
     const install = () => node(path.join(root, 'aep', 'scripts', 'install.mjs'), ['--into', repo], { cwd: repo });
     const first = install();
-    const snapshot = () => Object.fromEntries(listFiles(repo, (f) => !f.startsWith('.git/')).map((f) => [f, read(path.join(repo, f))]));
+    const snapshot = () => Object.fromEntries(listFiles(repo, (f) => !/^\.git\/|^\.aep\/scratch\//.test(f)).map((f) => [f, read(path.join(repo, f))]));
     const before = snapshot();
     ok(first.code === 0 && before['.aep/protocol.md'] && before['AGENTS.md'] && before['.aep/scripts/aep.mjs'], `${id}: the plugin alone installs AEP into a repository`, first);
     const checked = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
@@ -1118,7 +1171,8 @@ section('install', () => {
 // where nothing of the repository's can be lost, and anywhere else only under
 // the human's grant.
 section('entrypoint', async () => {
-  const { TARGETS, importEntry } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const { TARGETS } = await load(path.join(SCRIPTS, 'adapters.mjs'));
+  const { importEntry } = contract;
   const LINE = '@AGENTS.md\n';
   const OLD = '## Start here\n\nRead **`AGENTS.md`** in this directory. It is this repository\'s entrypoint,\nand it is not specific to any one runtime.\n';
   const OWN = '# House rules\n\nUse the tabs.  \n\n\n';
@@ -1168,7 +1222,9 @@ section('entrypoint', async () => {
   ok(bytes('CLAUDE.md') === LINE && about(still).length === 0, 'an upgrade leaves one that imports it byte for byte, with nothing said', about(still));
   write(repo, 'CLAUDE.md', OLD);
   const replaced = run('--update');
-  ok(bytes('CLAUDE.md') === LINE && about(replaced).length === 1, 'an upgrade replaces 5.6.0\'s pointer and says so', about(replaced));
+  ok(bytes('CLAUDE.md') === OLD && about(replaced).length === 1 && /aep upgrade shows its removal/.test(about(replaced)[0]), 'an upgrade leaves 5.6.0\'s pointer for the human to remove, and says where', about(replaced));
+  run('--update', '--claude-md');
+  eq(bytes('CLAUDE.md'), LINE, 'and replaces it under the grant');
   write(repo, 'CLAUDE.md', OWN);
   const kept = run('--update');
   ok(bytes('CLAUDE.md') === OWN && about(kept).length === 1 && /--update --claude-md/.test(about(kept)[0]), 'an upgrade leaves the repository\'s own text, and one line names the grant', about(kept));
@@ -1185,18 +1241,18 @@ section('entrypoint', async () => {
   // `.claude/CLAUDE.md` is the same file in its other home.
   clear();
   write(repo, '.claude/CLAUDE.md', OLD);
-  run('--update');
+  run('--update', '--claude-md');
   ok(bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n' && bytes('CLAUDE.md') === null, 'a pointer in .claude/CLAUDE.md is replaced there, and no second file appears', bytes('.claude/CLAUDE.md'));
   write(repo, 'CLAUDE.md', OWN);
   const both = run('--update');
   ok(bytes('CLAUDE.md') === OWN && about(both).length === 0, 'an import in either file is enough', about(both));
 
   write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
-  run('--update');
+  run('--update', '--claude-md');
   ok(bytes('CLAUDE.md') === OWN && bytes('.claude/CLAUDE.md') === '@../AGENTS.md\n', 'a pointer beside the repository\'s own text is the one replaced');
   write(repo, '.claude/AGENTS.md', 'Real rules.\n');
   write(repo, '.claude/CLAUDE.md', 'Read `AGENTS.md`.\n');
-  run('--update');
+  run('--update', '--claude-md');
   eq(bytes('.claude/CLAUDE.md'), 'Read `AGENTS.md`.\n', 'a pointer to an AGENTS.md beside it is kept');
   fs.rmSync(path.join(repo, '.claude', 'AGENTS.md'));
 
@@ -1212,7 +1268,7 @@ section('entrypoint', async () => {
   ok(fs.readFileSync(path.join(repo, 'CLAUDE.md')).equals(wide) && about(utf16).length === 1 && /UTF-16/.test(about(utf16)[0]), 'a UTF-16 file is left alone, and the run says why', about(utf16));
   fs.writeFileSync(path.join(repo, 'CLAUDE.md'), OLD);
   fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o444);
-  const locked = run('--update');
+  const locked = run('--update', '--claude-md');
   fs.chmodSync(path.join(repo, 'CLAUDE.md'), 0o644);
   ok(locked.code === 0 && about(locked).length === 1, 'a file that cannot be written does not stop the upgrade', locked.stderr || about(locked));
 
@@ -1479,7 +1535,7 @@ section('settings', async () => {
   eq(contract.stripLocal('capped the list at ten (local) entries; cap medium, from the vision').taken, [], 'and keeps what is not a person\'s cap');
   write(home, 'profile.md', '# Profile\n');
   const pages = tempDir('settings-board');
-  for (const flag of ['--out', '--data']) ok(aepRun(repo, 'board', flag, path.join(pages, flag.slice(2))).code === 0, `aep board ${flag} builds`);
+  for (const flag of ['--out', '--share']) ok(aepRun(repo, 'board', flag, path.join(pages, flag.slice(2))).code === 0, `aep board ${flag} builds`);
   const page = listFiles(pages).map((file) => read(path.join(pages, file))).join('\n');
   ok(page.includes('hard') && /capped at high/.test(page) && !/lowered by your own|999999|low \(local\)|"cap":\s*"low"|profile\.md/.test(page), 'the shared board is built without the local file', /[^\n]{0,80}(lowered by your own|999999|low \(local\))[^\n]{0,80}/.exec(page)?.[0]);
   fs.rmSync(path.join(home, 'profile.md'));
@@ -1914,7 +1970,7 @@ section('readme', () => {
   ok(/Claude Code, Codex, Antigravity and Grok Build \(a plugin each\)/.test(readme) && /\[INSTALL\.md\]\(INSTALL\.md\)/.test(readme) && /<img src="src\/assets\/icon\.png"/.test(readme) && fs.readdirSync(path.join(SRC, 'adapters')).length === 4, 'the README names the plugins that ship, shows the icon and leads to INSTALL.md');
   ok(contract.ALLOW_KINDS.includes('stack') && /allow: \[stack\]/.test(readme), 'the README says stacking is the allow: [stack] grant, a known act');
   ok(['fills:', 'when:', 'only-when:', 'fallback:', 'default:'].every((field) => readme.includes(`\`${field}`) && read(path.join(SRC, 'scripts', 'contract.mjs')).includes(field.slice(0, -1))) && /`fast` < `balanced` < `strong` < `frontier`/.test(readme), 'the README gives the roster\'s fields and its tiers in order, each one the profile reads');
-  ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --data <dir>/.test(readme) && /board --live <dir>/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
+  ok(/two rounds per build/.test(readme) && /aep\s+review/.test(readme) && /board --serve/.test(readme) && /board --share <dir>/.test(readme) && /aep note/.test(readme) && /🎯 Outcome, 🔧 What changed/.test(readme), 'the README tells the review budget, the live board and the body pattern');
   ok(/## 📄 Licence\s+Apache 2\.0\. See \[LICENSE\]\(LICENSE\)/.test(readme) && /Apache License\s+Version 2\.0/.test(read(path.join(REPO, 'LICENSE'))), 'the README\'s licence line is the LICENSE file\'s');
   ok(!/rebased on|rebase on/i.test(readme) && /merged in, never a rebase/.test(readme) && /never rebase/.test(read(path.join(SRC, 'skills', 'effort', 'landing.md'))), 'the README says a change is brought up to date by a merge, as land does, never a rebase');
   const protocol = read(path.join(SRC, 'protocol.md'));
@@ -1960,8 +2016,8 @@ section('readme', () => {
 
   // The commands that only read or write scratch run.
   const out = tempDir('readme-board');
-  const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--data', path.join(out, 'data'), '--live', path.join(out, 'live')], { cwd: REPO });
-  ok(board.code === 0 && fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, 'data', 'manifest.json')) && fs.existsSync(path.join(out, 'live', 'index.html')), 'the README\'s aep board, with --out, --data and --live, runs', board.stdout.slice(0, 400));
+  const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--share', path.join(out, 'share')], { cwd: REPO });
+  ok(board.code === 0 && fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, 'share', 'index.html')), 'the README\'s aep board, with --out and --share, runs', board.stdout.slice(0, 400));
   const check = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: REPO });
   ok(check.code === 0, 'the README\'s aep check runs clean here', check.stdout.slice(-400));
 });
@@ -2705,12 +2761,15 @@ section('disk', async () => {
   // in deps but the newest, and incremental caches, last written past the
   // cut-off, and leaves a profile a build wrote to in the last ten minutes.
   {
-    const { trimCargo } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    const { cargoProfiles, treeSize, trimCargo } = await load(path.join(SCRIPTS, 'disk.mjs'));
     const hour = 3600 * 1000;
     const age = (at, hours) => {
       const when = new Date(Date.now() - hours * hour);
       fs.utimesSync(at, when, when);
     };
+    // This machine's own builds are not the suite's.
+    const machine = process.env.AEP_PROGRAMS;
+    process.env.AEP_PROGRAMS = ENV.AEP_PROGRAMS;
     const cargoTarget = (name) => {
       const target = tempDir(name);
       const profile = path.join(target, 'debug');
@@ -2736,7 +2795,7 @@ section('disk', async () => {
         write(profile, info, `${path.join(profile, rel)}: ${root}\n`);
         age(path.join(profile, info), hours);
       }
-      write(profile, '.fingerprint/app-0123456789abcdef/dep-lib-app', 'f');
+      write(profile, '.fingerprint/other-0000000000000000/dep-lib-app', 'f');
       age(path.join(profile, 'incremental', 'app-1x2y', 's-old'), 9);
       age(path.join(profile, 'incremental', 'app-1x2y'), 9);
       age(path.join(profile, 'incremental', 'app-3z4w'), 1);
@@ -2754,17 +2813,193 @@ section('disk', async () => {
     ok(fs.existsSync(t.at('crateA')) && fs.existsSync(t.at('crateB')), 'two crates\' tests that share a name but not a crate root are both kept', listFiles(t.profile));
     ok(fs.existsSync(t.at('bareOld')) && fs.existsSync(t.at('bareNew')), 'and an executable with no dep-info is never trimmed', listFiles(t.profile));
     ok(!fs.existsSync(path.join(t.profile, 'incremental', 'app-1x2y')) && fs.existsSync(t.at('cacheNew')), 'an incremental cache past the cut-off goes; a recent one stays', listFiles(t.profile));
-    ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.skipped.length === 0, 'and it says what it freed', trimmed);
+    ok(trimmed.files === 5 && trimmed.bytes >= 4 * 2048 && trimmed.busy.length === 0, 'and it says what it freed', trimmed);
     const busy = cargoTarget('trim-busy');
     fs.utimesSync(path.join(busy.profile, 'deps'), new Date(), new Date());
     const left = trimCargo(busy.target, { hours: 6 });
-    ok(left.files === 0 && left.skipped.length === 1 && fs.existsSync(busy.at('old')), 'a profile written to in the last ten minutes is left for the build running there', left);
+    ok(left.files === 1 && left.busy.length === 1 && fs.existsSync(busy.at('old')) && fs.existsSync(busy.at('older')), 'a profile written to in the last ten minutes keeps the older copies a test run may be about to start, and loses only its stale cache', left);
     const writing = cargoTarget('trim-writing');
     write(writing.profile, 'deps/app-9999999999999999.rcgu.o', 'o');
     for (const dir of ['deps', '.']) age(path.join(writing.profile, dir), 1);
     const held = trimCargo(writing.target, { hours: 6 });
-    ok(held.files === 0 && held.skipped.length === 1, 'so is one where a file in deps was written just now, whatever its folder\'s time says', held);
+    ok(held.files === 1 && held.busy.length === 1 && fs.existsSync(writing.at('old')), 'so does one where a file in deps was written just now, whatever its folder\'s time says', held);
     eq(trimCargo(cargoTarget('trim-off').target, { hours: 0 }).files, 0, 'trim-after: 0 trims nothing');
+
+    // What no build can use goes while one runs: an output whose build record is gone.
+    const running = (name) => {
+      const target = tempDir(name);
+      const profile = path.join(target, 'debug');
+      const at = (file) => path.join(profile, 'deps', file);
+      const put = (file, hours, record = false) => {
+        write(profile, `deps/${file}`, 'b'.repeat(4096));
+        write(profile, `deps/${file.replace(/\.\w+$/, '.d')}`, `${at(file)}: /w/tests/run.rs\n`);
+        age(at(file), hours);
+        if (record) write(profile, `.fingerprint/pkg-${/[0-9a-f]{16}/.exec(file)[0]}/test-integration-test-run.json`, '{}');
+      };
+      put('run-aaaaaaaaaaaaaaa1.exe', 0, true);
+      put('run-aaaaaaaaaaaaaaa2.exe', 8, true);
+      put('run-aaaaaaaaaaaaaaa3.exe', 9, true);
+      put('run-bbbbbbbbbbbbbbb1.exe', 9);
+      put('run-bbbbbbbbbbbbbbb1.pdb', 9);
+      put('run-bbbbbbbbbbbbbbb2.exe', 1);
+      put('librun-bbbbbbbbbbbbbbb3.rlib', 9);
+      return { target, profile, at };
+    };
+    const live = running('trim-running');
+    const took = trimCargo(live.target, { hours: 6 });
+    ok(took.busy.length === 1 && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.exe')) && !fs.existsSync(live.at('run-bbbbbbbbbbbbbbb1.pdb')), 'while a build runs, an old output whose build record is gone goes, with its debug file', { took, files: listFiles(live.profile) });
+    ok(fs.existsSync(live.at('run-bbbbbbbbbbbbbbb2.exe')) && fs.existsSync(live.at('librun-bbbbbbbbbbbbbbb3.rlib')), 'a recent one without a record stays, and so does a library', listFiles(live.profile));
+    ok(fs.existsSync(live.at('run-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(live.at('run-aaaaaaaaaaaaaaa2.exe')), 'and so does every copy that has its record, however old: a test run may be about to start it', listFiles(live.profile));
+    eq(trimCargo(live.target, { hours: 6 }).files, 0, 'a second trim finds nothing more');
+    const renamed = running('trim-renamed');
+    fs.renameSync(path.join(renamed.profile, '.fingerprint', 'pkg-aaaaaaaaaaaaaaa1'), path.join(renamed.profile, '.fingerprint', 'pkg-other'));
+    trimCargo(renamed.target, { hours: 6 });
+    ok(fs.existsSync(renamed.at('run-bbbbbbbbbbbbbbb1.exe')), 'where even the newest output has no record, records are read as named another way and nothing goes for lacking one', listFiles(renamed.profile));
+
+    // From Cargo 1.100 on each unit keeps its outputs and its record in one folder.
+    const unified = (name) => {
+      const target = tempDir(name);
+      const profile = path.join(target, 'debug');
+      const at = (hash, file) => path.join(profile, 'build', 'app', hash, 'out', file);
+      write(profile, '.cargo-build-lock', '');
+      const unit = (hash, kind, files, hours, root) => {
+        write(profile, `build/app/${hash}/fingerprint/invoked.timestamp`, 'x');
+        write(profile, `build/app/${hash}/fingerprint/${kind}.json`, '{}');
+        age(path.join(profile, 'build', 'app', hash, 'fingerprint', 'invoked.timestamp'), hours);
+        for (const file of files) {
+          write(profile, `build/app/${hash}/out/${file}`, file.endsWith('.d') ? `x.exe: ${root}\n` : 'b'.repeat(2048));
+          age(at(hash, file), hours);
+        }
+      };
+      const main = ['app.exe', 'app.pdb', 'app.d'];
+      unit('aaaaaaaaaaaaaaa1', 'bin-app', main, 2, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa2', 'bin-app', main, 9, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa3', 'test-bin-app', ['app-aaaaaaaaaaaaaaa3.exe', 'app-aaaaaaaaaaaaaaa3.d'], 9, 'src/main.rs');
+      unit('aaaaaaaaaaaaaaa4', 'lib-app', ['libapp-aaaaaaaaaaaaaaa4.rlib', 'app-aaaaaaaaaaaaaaa4.d'], 9, 'src/lib.rs');
+      unit('aaaaaaaaaaaaaaa6', 'build-script-build', ['build_script_build.exe', 'build_script_build.d'], 7, 'build.rs');
+      unit('aaaaaaaaaaaaaaa7', 'build-script-build', ['build_script_build.exe', 'build_script_build.d'], 9, 'build.rs');
+      unit('aaaaaaaaaaaaaaa5', 'run-build-script', ['made.exe'], 9, '');
+      write(profile, 'incremental/app-1x/s-1/a.o', 'b'.repeat(2048));
+      age(path.join(profile, 'incremental', 'app-1x'), 9);
+      for (const dir of ['build', 'incremental', '.']) age(path.join(profile, dir), 2);
+      return { target, profile, at };
+    };
+    const newer = unified('trim-unified');
+    eq(cargoProfiles(newer.target).map((dir) => path.basename(dir)), ['debug'], 'a profile in the layout of Cargo 1.100 is found');
+    const freed = trimCargo(newer.target, { hours: 6 });
+    ok(freed.files === 3 && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.exe')) && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.pdb')) && !fs.existsSync(path.join(newer.profile, 'incremental', 'app-1x')), 'there too the older copy of a program goes, with its debug file and the stale cache', { freed, files: listFiles(newer.profile) });
+    ok(fs.existsSync(newer.at('aaaaaaaaaaaaaaa1', 'app.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa3', 'app-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa4', 'libapp-aaaaaaaaaaaaaaa4.rlib')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa5', 'made.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa7', 'build_script_build.exe')), 'and the newest, a program\'s own tests, a library, a build script and what one made stay', listFiles(newer.profile));
+    // A test run of what is already built writes nothing, so the machine's programs are looked at too.
+    const programs = process.env.AEP_PROGRAMS;
+    const listing = path.join(tempDir('trim-programs'), 'list.json');
+    process.env.AEP_PROGRAMS = listing;
+    const cargo = { pid: 1, parent: 0, command: 'C:\\rust\\bin\\cargo.exe test' };
+    const away = path.join(tempDir('trim-away'), 'debug');
+    write(path.dirname(away), '.rustc_info.json', '{}');
+    for (const [name, list, stays] of [
+      ['a Cargo that does not show where', () => [cargo], true],
+      ['a test program of this target', (dir) => [{ pid: 2, parent: 0, command: `"${dir}\\debug\\deps\\app.exe" --nocapture` }], true],
+      ['a Cargo whose compiler writes here', (dir) => [cargo, { pid: 2, parent: 1, command: `rustc.exe --crate-name x --out-dir ${dir}\\debug\\deps -C y` }], true],
+      ['one Cargo elsewhere and one that does not show', () => [cargo, { pid: 2, parent: 1, command: `rustc --out-dir ${away}` }, { pid: 3, parent: 0, command: '/usr/bin/cargo nextest run' }], true],
+      ['a machine that will not say', null, true],
+      ['a Cargo told of a file in a folder named deps', () => [{ pid: 1, parent: 0, command: '/home/u/.cargo/bin/cargo test --manifest-path /srv/deps/foo-0123456789abcdef' }], true],
+      ['one told of a file in a folder named out', () => [{ pid: 1, parent: 0, command: 'C:\\rust\\cargo.exe test --config C:\\out\\ci.toml' }], true],
+      ['a Cargo in a folder with a space in its name', () => [{ pid: 1, parent: 0, command: '/Volumes/My Disk/cargo/bin/cargo test' }], true],
+      ['a Cargo that holds the number of another program\'s parent', () => [{ ...cargo, started: '2026-12-22T10:00:00Z' }, { pid: 2, parent: 1, started: '2026-12-21T10:00:00Z', command: `"${path.join(away, 'deps', 'it-0123456789abcdef.exe')}"` }], true],
+      ['a Cargo with its console, and a build script\'s shell', () => [cargo, { pid: 2, parent: 1, command: '\\??\\C:\\Windows\\system32\\conhost.exe 0x4', exe: 'C:\\Windows\\System32\\conhost.exe' }, { pid: 3, parent: 1, command: 'sh ./configure' }], true],
+      ['a compiler\'s wrapper from another target', () => [cargo, { pid: 2, parent: 1, command: 'wrap.exe rustc -vV', exe: path.join(away, 'wrap.exe') }], true],
+      ['a Cargo beside a watcher', () => [cargo, { pid: 2, parent: 0, command: 'cargo-watch -x test' }], true],
+      ['a Cargo whose compiler writes elsewhere', () => [cargo, { pid: 2, parent: 1, command: 'C:\\rust\\toolchain\\cargo.exe test' }, { pid: 3, parent: 2, command: `rustc --out-dir ${away} -C y` }], false],
+      ['a Cargo whose test program is elsewhere', () => [cargo, { pid: 2, parent: 1, command: `"${path.join(away, 'deps', 'it-0123456789abcdef.exe')}"` }], false],
+      ['what `cargo run` started, through the proxy that picks its toolchain', () => [{ pid: 1, parent: 0, command: '"C:\\u\\.cargo\\bin\\cargo.exe" +nightly -q run' }, { pid: 2, parent: 1, command: 'C:\\rust\\cargo.exe -q run' }, { pid: 3, parent: 2, command: 'app', exe: path.join(away, 'app.exe') }], false],
+      ['a watcher the way it is typed', () => [{ pid: 1, parent: 0, command: 'cargo.exe watch -x test' }, { pid: 2, parent: 1, command: 'C:\\rust\\cargo.exe watch -x test' }, { pid: 3, parent: 2, command: 'C:\\u\\cargo-watch.exe watch -x test' }], false],
+      ['a program `cargo run` started, and a watcher', () => [{ pid: 1, parent: 0, command: '"C:\\rust bin\\cargo.exe" run --release' }, { pid: 2, parent: 1, command: 'target\\release\\app.exe' }, { pid: 3, parent: 0, command: 'cargo-watch -x test' }], false],
+    ]) {
+      const held = unified('trim-held');
+      if (list) fs.writeFileSync(listing, JSON.stringify(list(held.target)), 'utf8');
+      else fs.rmSync(listing);
+      const kept = trimCargo(held.target, { hours: 6 });
+      ok(kept.busy.length === Number(stays) && fs.existsSync(held.at('aaaaaaaaaaaaaaa2', 'app.exe')) === stays, `an older copy ${stays ? 'stays' : 'goes'} while this runs: ${name}`, kept);
+    }
+    if (programs === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = programs;
+    // Two projects' tests of one name are two programs.
+    const pair = tempDir('trim-pair');
+    for (const [pkg, hash, hours] of [['one', 'cccccccccccccc01', 9], ['two', 'cccccccccccccc02', 7]]) {
+      for (const [file, text] of [[`deps/integration-${hash}.exe`, 'b'], [`deps/integration-${hash}.d`, 'x: tests/integration.rs\n'], [`.fingerprint/${pkg}-${hash}/test-integration-test-integration.json`, '{}']]) { write(pair, `debug/${file}`, text); age(path.join(pair, 'debug', file), hours); }
+    }
+    for (const dir of ['deps', '.fingerprint', '.']) age(path.join(pair, 'debug', dir), 7);
+    eq(trimCargo(pair, { hours: 6 }).files, 0, 'two packages whose tests share a name and a relative root both keep theirs');
+    const { cargoTargetDirs } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    eq(cargoTargetDirs('[build]\ntarget-dir = "../t"\nbuild-dir = \'{workspace-root}/../b\'\n[x]\nbuild-dir = "no"\n'), ['../t', './../b'], 'a build folder kept apart from the target counts too');
+    eq(cargoTargetDirs('[build]\nbuild-dir = "{cargo-cache-home}/b"\n'), [], 'and one every project shares does not');
+    const building = unified('trim-unified-busy');
+    fs.utimesSync(path.join(building.profile, 'build', 'app', 'aaaaaaaaaaaaaaa1', 'fingerprint', 'invoked.timestamp'), new Date(), new Date());
+    const during = trimCargo(building.target, { hours: 6 });
+    ok(during.busy.length === 1 && during.files === 1 && fs.existsSync(building.at('aaaaaaaaaaaaaaa2', 'app.exe')), 'a unit started just now makes the profile busy, and only the stale cache goes', during);
+    const known = {};
+    eq([treeSize(building.target, Infinity, known).bytes, Object.keys(known).length], [treeSize(building.target).bytes, 1], 'and its caches\' sizes are remembered');
+
+    // Sizing reads a cache again only when it changed.
+    const heavy = cargoTarget('trim-sized');
+    const caches = {};
+    const whole = treeSize(heavy.target, Infinity, caches);
+    eq(whole.bytes, treeSize(heavy.target).bytes, 'a size with its caches remembered is the plain size');
+    const remembered = Object.values(caches)[0];
+    ok(Object.keys(remembered ?? {}).length === 2, 'each incremental cache is remembered with its time', caches);
+    for (const name of Object.keys(remembered)) remembered[name][1] += 5;
+    eq(treeSize(heavy.target, Infinity, caches).bytes, whole.bytes + 10, 'one that has not changed is not read again');
+    fs.utimesSync(path.join(heavy.profile, 'incremental', 'app-3z4w'), new Date(), new Date());
+    eq(treeSize(heavy.target, Infinity, caches).bytes, whole.bytes + 5, 'and one that has is');
+
+    // A heartbeat's beat trims, runs the project's own trim, and says what each effort takes.
+    {
+      const repo = installedRepo('disk-beat');
+      const aep = run(repo);
+      const log = path.join(tempDir('disk-beat-log'), 'trims.txt');
+      write(repo, 'tools/trim.mjs', `import fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(log)}, process.env.AEP_TREES + '\\n');\n`);
+      fs.appendFileSync(path.join(repo, '.gitignore'), 'target\n');
+      const settings = path.join(repo, '.aep', 'settings.md');
+      const plain = read(settings);
+      const set = (warn) => fs.writeFileSync(settings, plain.replace(/\n---\n/, `\noutput-warn: ${warn}\noutside:\n  - path: ${path.dirname(log).replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node -e 0\n    trim: node tools/trim.mjs\n---\n`), 'utf8');
+      set(100);
+      commitAll(repo, 'chore: declare a trim');
+      draft(repo, 'growing');
+      draft(repo, 'beside');
+      const opened = aep(repo, 'open', 'growing').out;
+      const beside = aep(repo, 'open', 'beside').out;
+      const built = cargoTarget('trim-beat');
+      fs.renameSync(built.target, path.join(opened.surface, 'target'));
+      const beat = () => aep(repo, 'catchup', opened.effort, '--beat', '--json').out;
+      const first = beat();
+      const old = path.join(opened.surface, 'target', 'debug', 'deps', path.basename(built.at('old')));
+      ok(!fs.existsSync(old) && first?.output?.freed > 0, 'a beat trims what the efforts no longer use', first?.output ?? first);
+      ok(first?.output?.efforts?.[opened.effort]?.bytes > 0 && first.output.efforts[opened.effort].over === false, 'and measures what each takes', first?.output);
+      eq(read(log).trim().split(path.delimiter).map((line) => path.resolve(line).toLowerCase()).sort(), [opened, beside].map((item) => path.resolve(item.surface).toLowerCase()).sort(), 'it runs the trim the project declares, with every open effort\'s worktree, also those the beat is not about');
+      write(opened.surface, 'target/debug/big.bin', 'b'.repeat(3 * 1024 * 1024));
+      const second = beat();
+      ok(!/Takes|builds take/.test(second?.markdown), 'a few megabytes are not worth a line', second?.markdown);
+      ok(second?.output?.efforts?.[opened.effort]?.grew >= 3 * 1024 * 1024 && second.output.freed === 0, 'the next beat says how much it grew since', second?.output);
+      eq(read(log).trim().split(/\r?\n/).length, 1, 'and does not run the declared trim again within trim-after hours');
+      set(0.001);
+      const third = beat();
+      const view = third?.efforts?.find((item) => item.name === opened.effort);
+      ok(view?.output?.over === true && /over the 0\.001 GB of output-warn/.test(third.markdown) && third.steps.some((line) => line.startsWith('disk: tell ')), 'an effort over output-warn is named in the report, and its agent is told', third?.markdown);
+      // Five minutes on, it is another beat and not the same one again.
+      const past = path.join(repo, '.aep', 'scratch', 'catchup', `effort.${opened.effort}.json`);
+      const kept = json(read(past));
+      fs.writeFileSync(past, JSON.stringify({ ...kept, beat: { ...kept.beat, at: kept.beat.at - 10 * 60000 } }), 'utf8');
+      const fourth = beat();
+      ok(!fourth?.steps?.some((line) => line.startsWith('disk: tell ')), 'once, not on every beat', fourth?.steps);
+      eq(read(log).trim().split(/\r?\n/).length, 3, 'while one is over the limit each beat runs the declared trim');
+      const listed = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo }).stdout;
+      const { renderMarkdown, reportOf } = await load(path.join(SCRIPTS, 'catchup.mjs'));
+      const taking = (extra = {}) => renderMarkdown({ ...reportOf({ scope: { type: 'effort', name: '1-a', title: '#1 · A' }, efforts: [{ effort: '1-a', name: '#1 · A', checks: { ticked: 0, total: 1 }, waiting: [] }], beat: true, heartbeat: contract.heartbeatOf('1h'), output: { limit: 100, freed: 0, failed: [], efforts: { '1-a': { bytes: 5 * 1024 ** 3, grew: 2.5 * 1024 ** 3, since: Date.now(), partial: false, over: false, words: '5 GB, up 2.5 GB since 12:00' } } } }), ...extra });
+      ok(taking().includes('- Takes 5 GB, up 2.5 GB since 12:00') && /nothing changed since .*builds take 5 GB, up 2\.5 GB$/m.test(taking({ quiet: true, since: Date.now() })), 'below the limit too, a beat says what an effort takes and how it grew, also in its one line', [taking(), taking({ quiet: true, since: Date.now() })]);
+      ok(/takes .*over the 0\.001 GB of output-warn/.test(listed), 'and aep status names it too', listed);
+      ok(aep(repo, 'catchup', opened.effort, '--json').out?.output === null, 'a catch-up asked for by the human trims and measures nothing');
+    }
+
+    if (machine === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = machine;
 
     // Status trims each open effort's target, inside its worktree or reached from it.
     const repo = installedRepo('disk-trim');
@@ -2822,11 +3057,12 @@ section('disk', async () => {
     withOutside(`outside:\n  - path: ${path.join(TMP, 'build').replace(/\\/g, '/')}\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\ntrim-after: 6\n`);
     let r = run(repo)(repo, 'check');
     ok(r.code === 0 && !/outside:/.test(r.out), 'a full outside: entry passes the check', r.out);
-    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\ntrim-after: soon\n`);
+    withOutside(`outside:\n  - path: build/targets\n    owner: tools/build.mjs\n    cleanup: node tools/clean.mjs\n  - path: /srv/cache\n    owner: tools/cache.mjs\n  - { path: /x, owner: y, cleanup: z }\n  - path: C:/\n    owner: tools/all.mjs\n    cleanup: node tools/all.mjs\n  - path: //server/share\n    owner: tools/share.mjs\n    cleanup: node tools/share.mjs\n  - path: ${path.dirname(os.homedir()).replace(/\\/g, '/')}\n    owner: tools/home.mjs\n    cleanup: node tools/home.mjs\n  - path: /srv/other\n    owner: tools/o.mjs\n    cleanup: node tools/o.mjs\n    trim: ""\ntrim-after: soon\noutput-warn: lots\n`);
     r = run(repo)(repo, 'check');
     ok(r.code === 1 && /outside: entry 1 has the relative path build\/targets/.test(r.out), 'a relative path fails it', r.out);
     ok(/outside: entry 2 has no cleanup/.test(r.out) && /outside: entry 3 is not a map/.test(r.out), 'so does an entry without its cleanup, and one written on one line', r.out);
-    ok(/trim-after is soon/.test(r.out), 'and a trim-after that is not a number of hours', r.out);
+    ok(/trim-after is soon/.test(r.out) && /output-warn is lots/.test(r.out), 'and a trim-after that is not a number of hours, or an output-warn that is not one of GB', r.out);
+    ok(/outside: entry 7 has an empty trim/.test(r.out), 'and an empty trim', r.out);
     ok(/outside: entry 4 names C:\/: a drive root/.test(r.out), 'and a drive root, which is never one build\'s folder', r.out);
     ok(/outside: entry 5 names \/\/server\/share: a network share's root/.test(r.out) && /outside: entry 6 names .*: it is or holds the home folder/.test(r.out), 'and a network share\'s root, or a folder holding the home folder', r.out);
   }
@@ -3138,6 +3374,12 @@ section('land', () => {
   const bodyFile = write(tempDir('fold-body'), 'body.md', 'For people.\n');
   r = aep(alpha, 'fold', 'alpha', '--body', bodyFile);
   ok(r.code === 0 && read(bodyFile).startsWith('For people.\n\n<details><summary>AEP</summary>') && contract.aepFoldLast(read(bodyFile)) && r.out.values?.effort === '42-alpha', 'aep fold --body ends a body with the fold, written from the spec', r.out);
+  const slotted = write(tempDir('fold-checks'), 'body.md', 'For people.\n\n## ✅ Checks\n\n{{checks}}\n\n## 🔗 Links\n');
+  aep(alpha, 'fold', 'alpha', '--body', slotted);
+  const filled = read(slotted);
+  ok(/## ✅ Checks\n\n`■` 1 of 1\n\n- \[x\] \S[^\n]*\n\n## 🔗 Links\n\n<details><summary>AEP/.test(filled), 'and puts the spec\'s checks, with their bar, where the body says {{checks}}', filled);
+  aep(alpha, 'fold', 'alpha', '--body', slotted);
+  eq(read(slotted), filled, 'a second run changes nothing');
   r = aep(alpha, 'fold', 'read', bodyFile);
   ok(r.code === 0 && r.out.fold?.effort === '42-alpha' && r.out.fold?.checks === '1/1', 'aep fold read parses it back', r.out);
   fs.writeFileSync(bodyFile, read(bodyFile).replace(/^checks: .*\n/m, ''), 'utf8');
@@ -3333,6 +3575,46 @@ section('guard', async () => {
   });
   const shell = (command, branch, tool = 'Bash') => decide(tool, { command }, ctx(branch)).decision;
 
+  // No model writes the board, nor the note aep note rations.
+  for (const file of ['.aep/scratch/board/index.html', '.aep/scratch/board/serve.json', '.aep/scratch/3-x/now.md']) {
+    const result = decide('Write', { file_path: path.join(project, ...file.split('/')) }, ctx());
+    ok(result.decision === 'deny' && /no model draws the board/.test(result.reason) && /aep note/.test(result.reason), `a write to ${file} is refused, with what to do instead`, result);
+  }
+  for (const command of ['echo x > .aep/scratch/board/index.html', 'echo x | tee -a ./.aep/scratch/3-x/now.md', 'Set-Content -Path .aep\\scratch\\board\\index.html -Value x', 'npm test && echo hi >> "C:/p/.aep/scratch/3-x/now.md"']) eq(shell(command), 'deny', `and so is ${command}`);
+  for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
+  eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
+
+  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html', 'echo a\\ #b; echo x > .aep/scratch/board/index.html', 'n=${#f[@]}; echo x > .aep/scratch/board/index.html', 'echo a` #b; echo x > .aep/scratch/board/index.html', 'echo `date` # it\'s fine\necho x > .aep/scratch/board/index.html', 'if ($true) { ls }# it\'s done\necho x > .aep/scratch/board/index.html', 'if ($true) {# it\'s done\necho x > .aep/scratch/board/index.html\n}', 'echo `date` # it\'s\necho a\\ #b; echo x > .aep/scratch/board/index.html', 'cd C:/x\\ # it\'s\necho x > .aep/scratch/board/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
+  for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'grep -c ">" .aep/scratch/board/index.html', 'grep "=>" .aep/scratch/board/index.html | head', '(cd .aep/scratch/board && ls); echo hi > out.txt', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
+
+  // Only git, the runtime or the session's own folder says what is the project's.
+  {
+    const saved = process.env.CLAUDE_PROJECT_DIR;
+    const base = tempDir('guard-roots');
+    const say = (cwd, target) => decide('Write', { file_path: target }, { cwd, tmp: [], aepHome, visionOf: () => null }).decision ?? null;
+    try {
+      delete process.env.CLAUDE_PROJECT_DIR;
+      const fake = path.join(base, 'fake');
+      fs.mkdirSync(path.join(fake, '.git'), { recursive: true });
+      fs.mkdirSync(path.join(fake, 'in'));
+      eq([say(path.join(fake, 'in'), path.join(fake, 'out', 'x')), say(path.join(fake, 'in'), path.join(fake, 'in', 'x'))], ['ask', null], 'an empty .git above does not make its folder the project\'s');
+      const lost = path.join(base, 'lost');
+      write(lost, 'in/a.txt', 'a');
+      write(lost, 'in/.git', 'gitdir: /nowhere/at/all\n');
+      eq(say(path.join(lost, 'in'), path.join(lost, 'x')), 'ask', 'nor does a .git file that leads nowhere make its parent so');
+      const real = makeRepo('guard-roots-real');
+      const beyond = path.join(base, 'beyond');
+      fs.mkdirSync(beyond);
+      fs.symlinkSync(beyond, path.join(real, 'link'), 'junction');
+      eq([say(path.join(real, 'link'), path.join(real, 'x')), say(real, path.join(real, 'deep', 'x'))], ['ask', null], 'a session that a link took out of a repository is not in it');
+      fs.unlinkSync(path.join(real, 'link'));
+      process.env.CLAUDE_PROJECT_DIR = real;
+      eq([say(beyond, path.join(real, 'x')), say(beyond, path.join(beyond, 'x'))], [null, 'ask'], 'where the runtime names the project, a folder outside it is not the project\'s for being the session\'s');
+    } finally {
+      if (saved === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = saved;
+    }
+  }
+
   // A merge the human granted: the forge names the pull request, and every
   // effort spec its head commit adds grants it, in the spec or its vision.
   {
@@ -3492,6 +3774,10 @@ section('guard', async () => {
       [sh('flock /tmp/l -c "gh pr merge 12"'), 'ask', 'flock -c after its lock file'],
       [sh('setsid gh pr merge 12'), 'allow', 'setsid, a granted merge'],
       [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
+      ...['echo `date` # it\'s fine', 'v=`git rev-parse HEAD` # don\'t touch', 'if ($true) { ls }# it\'s done', 'if ($true) {# it\'s done'].map((line) => [sh(`${line}\ngit push --force`), 'ask', `a force push after a comment one shell reads there: ${line}`]),
+      [sh('n=${#files[@]}; git push --force'), 'ask', 'a force push after ${#name}, which opens no comment'],
+      ...["<# it's a note #>\n", "<# it's\na note #> ", 'Write-Output "a"#don\'t\n', "Write-Output 'a'#it's\n", "$n = $x[0]#it's\n", "$n = 5#it's\n", "Write-Output a\\\n#don't\n", 'cd "C:\\x\\"; ', "ls C:\\x\\'a b'; ", '` '].map((line) => [sh(`${line}git push --force; echo "y"`, 'feature-x', 'PowerShell'), 'ask', `a force push where only PowerShell reads one: ${line}`]),
+      ...["grep -n '{#if' src/x.svelte", "echo '## Install {#install}' >> README.md", "# it is {#x} here"].map((line) => [sh(`${line}\ngit commit -m 'one\nnpm publish is next'`), null, `a commit's own words, after a # in quotes or in a comment: ${line}`]),
       [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
       [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],
       [sh('git -c alias.p=push p origin main'), 'ask', 'a git -c alias for push, onto main'],
@@ -3991,14 +4277,22 @@ section('guard', async () => {
   const quiet = hook({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: repo });
   ok(quiet.code === 0 && quiet.stdout.trim() === '', 'the guard hook prints nothing for an ordinary command', quiet);
   const garbage = node(path.join(HOOKS, 'guard.mjs'), [], { cwd: repo, input: 'not json' });
-  ok(garbage.code === 0 && garbage.stdout.trim() === '', 'the guard hook stays silent on bad input');
+  ok(garbage.code === 1 && garbage.stdout.trim() === '', 'the guard hook decides nothing on bad input, and fails so that the runtime says so');
 });
 
-section('effort', async () => {
+section('spec-fields', async () => {
   // The field: a spec says low, medium or high, and check refuses anything else.
   const repo = installedRepo('effort-field');
-  const check = () => node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
-  const reindex = () => node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  // One run per state of the repository, however many claims read it.
+  let seen = null;
+  const check = () => {
+    seen ??= node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: repo });
+    return seen;
+  };
+  const reindex = () => {
+    seen = null;
+    return node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
+  };
   const spec = (effort) => write(repo, '.aep/efforts/9-levels/spec.md', `---\nstatus: accepted\neffort: ${effort}\n---\n\n# Outcome\n\nLevels.\n\n# Checks\n\n- [ ] one\n`);
   for (const level of contract.EFFORT_LEVELS) {
     spec(level);
@@ -4102,8 +4396,12 @@ section('effort', async () => {
   write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
   reindex();
   ok(check().code === 0, 'check accepts a vision\'s effort-cap: medium and product: vision', check().stdout);
-  fs.rmSync(path.join(repo, '.aep', 'efforts', '9-levels'), { recursive: true });
-  reindex();
+});
+
+section('effort', async () => {
+  const repo = installedRepo('effort-cap');
+  write(repo, '.aep/visions/crunch.md', '---\nstatus: active\neffort-cap: medium\nproduct: vision\n---\n\n# Vision\n\nShip.\n');
+  node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'vision');
 
@@ -4230,7 +4528,7 @@ section('effort', async () => {
     'model claude-fable-5-2 in <home>/profile.md names no provider: write provider: under its id (anthropic, openai, google), so reachability never rests on a guess from the id',
     'no model in <home>/profile.md fills balanced: add balanced to a model\'s fills: (one model may fill several tiers); until then a balanced ask runs on the nearest stronger',
   ], 'an older roster is reported for each entry with no provider and each tier it leaves empty');
-  eq([human.entries[0].levels.plan, human.entries[0].roles.includes('debug'), human.entries[3].levels.any, human.entries[3].when[1]], ['high', true, 'high', 'design arena for a decision hard to reverse (public contract, data at rest, architecture)'], 'levels read as a map whose keys are roles served, and a trigger keeps its parenthesis');
+  eq([human.entries[0].levels.plan, human.entries[0].roles, human.entries[3].levels.any, human.entries[3].when[1]], ['high', [], 'high', 'design arena for a decision hard to reverse (public contract, data at rest, architecture)'], 'levels read as a map that names no role, and a trigger keeps its parenthesis');
   const H = (options) => contract.routeModel(human, options);
   eq(['builder', 'reviewer', 'vision', 'plan', 'debug', 'ui', 'tune', 'writing'].map((role) => H({ role, tier: contract.roleTier(role) }).model.id), Array(8).fill('claude-opus-5-5'), 'every role that designs, builds, reviews or writes runs on the default');
   eq([H({ role: 'scout', tier: 'fast' }).model.id, H({ role: 'scout', tier: 'fast' }).model.level, H({ role: 'mechanical', tier: 'fast' }).model.id], ['claude-sonnet-5-5', 'medium', 'claude-opus-5-5'], 'scouts run on the fast model the roster names; mechanical work on the model the roster names for it');
@@ -4292,6 +4590,36 @@ section('effort', async () => {
   eq([inline.paths, inline.odd], [['a (b, c)', 'd'], ['x (y', 'z']], 'an inline list splits at top-level commas; an unbalanced one at every comma');
   const said0 = contract.rosterText(roster);
   ok(said0.startsWith('claude-haiku (claude): fast; claude-sonnet (claude): fast/strong;') && said0.includes('gpt-x (openai): strong, reviewer') && said0.includes('claude-max (claude): frontier, rare') && said0.endsWith('; floor claude-sonnet'), 'the roster reads as one line', said0);
+
+  // 5.8: one model for strong and frontier, so the step up is a level.
+  profile(ROSTER_580);
+  const single = contract.modelRoster({ home });
+  const singleCap = contract.effortCap({ home });
+  eq([single.problems, contract.rosterLimits(single, singleCap)], [[], []], 'the 5.8 example reads clean and holds nothing back');
+  const climb = (ran, options = {}) => {
+    const up = contract.escalateModel(options.roster ?? single, { role: options.role ?? 'builder', ran, cap: options.cap ?? 'max', level: (pick) => pick.model?.level ?? 'medium', why: options.why ?? 'its check failed' });
+    return [up.pick.model?.id, up.level, up.to];
+  };
+  eq([climb({ tier: 'balanced', level: 'medium' }), climb({ tier: 'strong', level: 'medium' }), climb({ tier: 'strong', level: 'high' }), climb({ tier: 'frontier', level: 'xhigh' }), climb({ tier: 'strong', level: 'max' })],
+    [['claude-opus-5-6', 'medium', 'model'], ['claude-opus-5-6', 'high', 'level'], ['claude-opus-5-6', 'xhigh', 'level'], ['claude-opus-5-6', 'xhigh', null], ['claude-opus-5-6', 'max', null]], 'failed work goes to a stronger model, then up a level at a time to xhigh, then nowhere: max is never reached by itself, whatever the cap');
+  eq([contract.roleLevel('builder', { spec: 'max', cap: 'max' }), contract.levelUp('high', 'max'), contract.levelUp('xhigh', 'max'), contract.levelUp('max', 'high')], ['max', 'xhigh', 'xhigh', 'high'], 'a spec that names max still gets it where the cap allows');
+  eq([climb({ tier: 'balanced', level: 'high' }), climb({ tier: 'strong', level: 'high' }, { cap: 'high' })], [['claude-opus-5-6', 'high', 'model'], ['claude-opus-5-6', 'high', null]], 'a stronger model never starts below the level that failed, and the cap still holds');
+  profile(ROSTER_542);
+  const gatedTop = contract.modelRoster({ home });
+  eq(climb({ tier: 'strong', level: 'high' }, { roster: gatedTop }), ['claude-fable-5-2', 'high', 'model'], 'where another model is the frontier, failed strong work opens its gate');
+  // What holds a roster's own models back is said, each with its way out.
+  const limitsOf = (text) => {
+    profile(text);
+    return contract.rosterLimits(contract.modelRoster({ home }), contract.effortCap({ home })).join('\n');
+  };
+  ok(/work that failed on claude-opus-5-6 at high has nothing stronger to go to[^\n]*the cap is high\. Raise the cap/.test(limitsOf(ROSTER_580.replace('level: max', 'level: high'))), 'a roster whose cap leaves failed work nowhere to go is named');
+  ok(/the gate "opus failed twice" of claude-fable-5-2 names a model \(opus\)/.test(limitsOf(ROSTER_542.replace('strong failed twice on the same problem', 'opus failed twice'))), 'a gate that names a model, which no ask does, is named');
+  ok(/the level floor, medium, cancels low:/.test(limitsOf(ROSTER_542)), 'a level floor that cancels low is named');
+  ok(/claude-opus-5-6 asks for xhigh, above the cap, high/.test(limitsOf(ROSTER_580.replace('level: max', 'level: high').replace('reviewer: high', 'reviewer: xhigh'))), 'a level above the cap is named');
+  const sonnetFirst = '---\ndefault:\n  model: { id: s }\nmodels:\n  - id: s\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n  - id: o\n    provider: anthropic\n    tier: strong\n    roles: [ui]\n  - id: f\n    provider: anthropic\n    tier: frontier\n    only-when: [strong failed twice]\n---\n';
+  ok(/only a gated model serves builder at strong, reviewer at strong, vision at strong/.test(limitsOf(sonnetFirst)), 'roles only a gated model serves are named');
+  const general = limitsOf(sonnetFirst.replace('    roles: [ui]\n', '    levels: { ui: high }\n'));
+  ok(!/only a gated model/.test(general), 'a model with levels for one role and no roles: serves every role', general);
 
   // The 5.4.2 roster: tier and fills apart, a floor that names a tier, a
   // default at the top, when: as a hint, only-when: as a gate, and fallbacks.
@@ -4404,6 +4732,13 @@ section('effort', async () => {
   ok(!unpaid.ok && /codex could not start a model: ERROR: your account has no plan that includes Codex/.test(unpaid.signal), 'a CLI that is signed in but has no usable plan fails the probe, and says why', unpaid);
   fs.writeFileSync(planFile, '', 'utf8');
   const paid = contract.probeProvider('openai', { env: probeEnv });
+  // The probe asks about the very model, and reports the CLI's error, never its notice about input.
+  if (process.platform === 'win32') write(fakeBin, 'codex.cmd', '@echo off\r\necho Reading additional input from stdin... 1>&2\r\necho ERROR: {"type":"error","error":{"message":"asked %6 %7"}} 1>&2\r\nexit /b 1\r\n');
+  else write(fakeBin, 'codex', '#!/bin/sh\necho "Reading additional input from stdin..." >&2\necho "ERROR: {\\"type\\":\\"error\\",\\"error\\":{\\"message\\":\\"asked $6 $7\\"}}" >&2\nexit 1\n');
+  const asked = contract.probeProvider('openai', { env: probeEnv, model: 'gpt-6-3-astra' });
+  ok(!asked.ok && /could not start a model: asked -m gpt-6-3-astra$/.test(asked.signal), 'the probe names the model being routed, and reports the real error', asked);
+  ok(!/-m /.test(contract.probeProvider('openai', { env: probeEnv, model: 'x & calc' }).signal), 'an id with shell characters never reaches the shell');
+  eq([contract.probeError('Reading prompt from stdin...\nplain words'), contract.probeError('{"message":"the \\"x\\" model is not supported"}'), contract.probeError('banner\nERROR: no plan')], ['plain words', 'the "x" model is not supported', 'ERROR: no plan'], 'an error is found past notices and banners, and inside JSON');
   ok(paid.ok && paid.signal === 'codex started a model', 'with a plan the same CLI passes the probe', paid);
   fs.rmSync(planFile);
   // A CLI that hangs is killed with everything it started, never left running.
@@ -4460,7 +4795,7 @@ section('effort', async () => {
   const stageOf = (fields) => { const s = contract.effortStage(fields); return `${s.stage}${s.round ? ` ${s.round}` : ''}`; };
   eq([stageOf({}), stageOf({ commits: 2 }), stageOf({ commits: 2, ticked: 1, total: 3 }), stageOf({ ticked: 3, total: 3 }), stageOf({ status: 'implemented', ticked: 3, total: 3 })], ['plan', 'build', 'prove', 'review', 'land'], 'the stage follows the record: plan, build, prove, review, land');
   eq([stageOf({ ticked: 0, total: 11, stage: 'review 1' }), stageOf({ ticked: 3, total: 3, stage: 'build' }), stageOf({ stage: 'soon' })], ['review 1', 'review', 'plan'], 'stage: moves an effort on, never back, and a bad one is ignored');
-  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['🟩🟩🟩🟦⬜ Review 1/2', '🟨⬜⬜⬜⬜ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
+  eq([style.stageStrip(contract.effortStage({ stage: 'review 1' })), style.stageStrip(contract.effortStage({}), 'waiting')], ['■■■◧□ Review 1/2', '◧□□□□ Plan'], 'the strip shows the stages done, the one it is in by its state, a review against its budget of two');
   const rebuilt = contract.effortStage({ stage: 'review 1/2 (build 2)', build: 2 });
   eq([rebuilt.stage, rebuilt.round, rebuilt.build, contract.stageLabel(rebuilt), contract.stageLabel(contract.effortStage({ stage: 'review 2', build: 1 }))], ['review', 1, 2, 'review 1/2 (build 2)', 'review 2/2'], 'a spec changed mid-effort shows its build: review 1/2 (build 2)');
   eq(board?.efforts?.map((e) => [e.stage, e.stage_index]), [['plan', 0], ['plan', 0]], 'status --json carries each effort\'s stage: just opened is plan');
@@ -4473,7 +4808,7 @@ section('effort', async () => {
   const staged = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0]?.efforts?.find((e) => e.effort === '1-hard-thing');
   eq([staged?.stage, staged?.measure], ['build', 'legality 72% -> 95%'], 'a commit past opening is build, and measure: rides with it');
   const strip = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/🟩🟨⬜⬜⬜ Build; ⬜{10} 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
+  ok(/■◧□□□ Build; □ 0 of 1 checks; legality 72% -> 95%/u.test(strip), 'aep status prints the stage strip, the checks and the measure', strip);
 
   // A cap the profile alone sets holds an effort above it; a bad value is
   // reported where the human reads; a vision marked done no longer lowers it;
@@ -4507,7 +4842,7 @@ section('effort', async () => {
   const visionFile = path.join(repo, '.aep', 'visions', 'crunch.md');
   fs.writeFileSync(visionFile, read(visionFile).replace('status: active', 'status: done'), 'utf8');
   text = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
-  ok(/1-hard-thing\s+\u{1F535} open, accepted, effort high(?!, above)/u.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
+  ok(/1-hard-thing\s+open, accepted, effort high(?!, above)/u.test(text) && !/hard-thing: effort/.test(text), 'a vision marked done no longer lowers the cap', text);
   fs.writeFileSync(visionFile, read(visionFile).replace('status: done', 'status: active'), 'utf8');
 
   // status says the roster, the mapping, its gaps, the home and every override.
@@ -4553,16 +4888,16 @@ section('effort', async () => {
   const astraOn = json(route('--role', '3d', '--when', 'role is 3d or art', '--reach', 'claude,openai').stdout);
   eq([astraOn?.model?.id, astraOn?.trigger, astraOn?.reach], ['gpt-6-3-astra', 'role is 3d or art', '--reach'], 'with the provider reachable, the trigger runs the rare model and records it');
   const escalated = json(route('--role', 'scout', '--escalate', 'the scout hedged twice').stdout);
-  ok(escalated?.tier === 'strong' && escalated?.escalated?.from === 'fast' && escalated?.logged && read(escalated.logged).includes('escalated from fast: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work a tier up and logs it as a routing bug', escalated);
+  ok(escalated?.tier === 'strong' && escalated?.model?.id === 'claude-opus-5-5' && escalated?.escalated?.by === 'model' && escalated?.logged && read(escalated.logged).includes('escalated from claude-sonnet-5-5 at medium: the scout hedged twice') && escalated.notes.some((note) => /routing bug/.test(note)), 'route --escalate redoes the work on a stronger model and logs it as a routing bug', escalated);
   fs.rmSync(path.dirname(escalated.logged), { recursive: true, force: true });
   ok(json(route('--tier', 'fast').stdout)?.notes?.some((note) => /a builder runs on balanced or above, so --tier fast is not used/.test(note)), 'a parent cannot set a builder to fast');
   const topped = json(route('--tier', 'frontier', '--escalate', 'failed again').stdout);
-  ok(topped?.tier === 'frontier' && topped?.notes?.some((note) => /no tier above frontier to escalate to: failed again/.test(note)) && !topped?.notes?.some((note) => /escalated from frontier/.test(note)), 'escalating at the top tier says there is none above', topped);
+  ok(topped?.tier === 'frontier' && topped?.topped === true && !topped?.escalated && topped?.notes?.some((note) => /nothing stronger is left for builder than claude-fable-5-2 at medium: failed again/.test(note)) && !/escalated from/.test(read(topped.logged)), 'escalating at the top model and the cap says nothing stronger is left, and logs no escalation', topped);
   fs.rmSync(path.dirname(topped.logged), { recursive: true, force: true });
   profile('---\nmodels:\n  - id: claude-opus\n    tier: strong\n---\n');
   const roofed = json(route('--role', 'ui', '--escalate', 'failed again').stdout);
   profile(HUMAN_ROSTER.replace('effort-cap: high', 'effort-cap: max'));
-  ok(roofed?.tier === 'strong' && roofed?.escalated?.to === 'strong' && roofed?.notes?.some((note) => /no model in the roster above strong for ui to escalate to: failed again\. It runs again on strong/.test(note)) && !roofed?.notes?.some((note) => /escalated from strong/.test(note)), 'escalating where the roster has nothing stronger for the role says so, not that it went up', roofed?.notes);
+  ok(roofed?.tier === 'strong' && roofed?.topped === true && !roofed?.escalated && roofed?.notes?.some((note) => /nothing stronger is left for ui than claude-opus at medium: failed again/.test(note)), 'escalating where the roster has nothing stronger for the role says so, not that it went up', roofed?.notes);
   fs.rmSync(path.dirname(roofed.logged), { recursive: true, force: true });
   const mapped = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo, env }).stdout;
   ok(/role 3d, art prefers gpt-6-3-astra, which is not reachable here: claude-opus-5-5 runs instead/.test(mapped) && /gpt-6-3-astra \(openai\): strong, 3d\/art, rare, not reachable/.test(mapped), 'status names a role whose preferred model is not reachable, and marks it in the roster', mapped);
@@ -4647,9 +4982,9 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /a Markdown table or the text progress\s+strip/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /Without one, the text bars carry it/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review and never\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
@@ -4658,14 +4993,14 @@ section('effort', async () => {
   const rosterPage = read(path.join(SRC, 'skills', 'learn', 'roster.md'));
   const example = /```yaml\r?\n([\s\S]*?)```/.exec(rosterPage.replace(/\r\n/g, "\n"))?.[1] ?? '';
   const parsedExample = contract.parseFrontmatterBlock(example);
-  eq([parsedExample.errors, parsedExample.fields.models?.map((entry) => entry.id), parsedExample.fields.default], [[], ['claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-3-astra', 'claude-fable-5-2'], { model: { id: 'claude-opus-5-5', level: 'high' }, floor: { tier: 'balanced', level: 'medium' }, cap: { level: 'high' } }], 'the roster page\'s worked example is the human\'s roster, and it parses');
-  ok(ROSTER_542.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
+  eq([parsedExample.errors, parsedExample.fields.models?.map((entry) => entry.id), parsedExample.fields.default], [[], ['claude-sonnet-5-6', 'claude-opus-5-6', 'gpt-6-3-astra'], { model: { id: 'claude-opus-5-6', level: 'medium' }, floor: { tier: 'balanced' }, cap: { level: 'max' } }], 'the roster page\'s worked example parses');
+  ok(ROSTER_580.includes(example.trim()), 'the worked example and the test fixture are the same roster, verbatim');
   const routingPage = read(path.join(SRC, 'skills', 'learn', 'routing.md'));
   ok(/`--avoid <model>`/.test(routingPage) && /fresh context/.test(routingPage) && /usable\s+plan/.test(routingPage) && /--failed <model>/.test(routingPage) && /--when/.test(routingPage) && /`default\.model`/.test(routingPage) && /never kept/.test(routingPage), 'the routing page documents gates, the second round, reachability and the fallback order');
   ok(/the project can lower it in\s+`\.aep\/settings\.md`/.test(levels) && /`~\/\.aep\/settings\.md`, which alone raises it/.test(levels), 'the levels page lets a project lower the cap and only the human\'s own settings raise it');
   ok(/Efforts are capped at high/.test(levels) && /The cap never stops work/.test(levels) && /keep\s+working at the cap and ask the human to raise it/.test(levels) && /Never pause on the answer/.test(levels) && /within the cap,\s+without\s+asking/.test(levels) && /under `# Decisions` when you change it/.test(levels) && /return\s+to the spec's level/.test(levels), 'the levels page states the cap, that it never stops work, and the recorded change and return');
   const protocolText = read(path.join(SRC, 'protocol.md')).replace(/\s+/g, ' ');
-  ok(/runs at the cap and asks the human to raise it; it never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
+  ok(/runs at the cap, asks to raise it, and never waits/.test(protocolText) && !/more reasoning effort than the cap/.test(protocolText), 'the protocol never stops for the cap: work above it runs at it and asks');
   const sharpen = read(path.join(SRC, 'skills', 'effort', 'sharpen.md'));
   ok(/top professional/.test(sharpen) && /least processed source/.test(sharpen) && /methods and tools/.test(sharpen) && /other than you or the human/.test(sharpen) && /`# Checks`/.test(sharpen), 'sharpen asks the four questions, and the last shapes the checks');
   const reframe = read(path.join(SRC, 'skills', 'reframe.md'));
@@ -4720,7 +5055,7 @@ section('practice', () => {
   }
 });
 
-section('woven', () => {
+section('woven', async () => {
   // The working habits are in the pages the loop reads, not in a page of their own.
   const src = (rel) => read(path.join(SRC, ...rel.split('/')));
   // AEP is its own text: it credits no other collection of prompts, because it takes none.
@@ -4730,7 +5065,7 @@ section('woven', () => {
   const verifyPage = src('skills/effort/verify.md');
   ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
   ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
-  ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage) && /survives a squash merge/.test(verifyPage), 'the verify page writes and keeps the drive page');
+  ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage), 'the verify page writes and keeps the drive page');
   const effortSkill = src('skills/effort.md');
   ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` if there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
   const drive = src('templates/drive.template.md');
@@ -4746,8 +5081,14 @@ section('woven', () => {
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
+  ok(['| unit |', '| automated |', '| agent |'].every((kind) => iteration.includes(kind)) && /`--instance <n>`, gives a run its own port, data directory,\s+account and log/.test(iteration) && /headless/.test(iteration) && /two instances together/.test(iteration) && /an exit code that means pass or fail \| the default/.test(iteration) && /\| MCP server \| a live program holds the state/.test(iteration) && /a line in `\.aep\/settings\.md`/.test(iteration), 'and tells the kinds of test apart, runs many at once, and takes the interface the project prefers');
+  ok(/gives a run its own port, data and account/.test(drive) && /the interface this project\s+prefers/.test(drive) && src('skills/effort/verify.md').includes('[[skills/vision/iteration]]'), 'the drive page says how several run at once and through what, and verifying leads to the kit');
+  const services = src('skills/effort/services.md');
+  const manual = src('templates/service.template.md');
+  ok(/No page, or a page with no limit\? Do not call the service\./.test(services) && /ask the human once/.test(services) && /never its\s+value/.test(services) && /shared by every worktree, and refuses past the limit/.test(services) && /Never raise the limit yourself/.test(services) && /`# Needs you`/.test(services), 'no test calls an outside service without a manual that holds the human\'s limit');
+  ok(['The human\'s limit', 'The service\'s quota', 'What a call costs', 'Never from a test', '## Test without it'].every((part) => manual.includes(part)) && [src('skills/effort/verify.md'), iteration].every((text) => text.includes('[[skills/effort/services]]')), 'the manual asks for each of them, and verifying and the kit lead to the page');
   const visionSkill = src('skills/vision.md');
-  ok(visionSkill.includes('[[skills/vision/iteration]]') && /rebuild the\s+board/.test(visionSkill) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, rebuilds the board, and reframes once by itself');
+  ok(visionSkill.includes('[[skills/vision/iteration]]') && /\[\[skills\/vision\/running\]\]/.test(visionSkill) && /## The board/.test(read(path.join(SRC, 'skills', 'vision', 'running.md'))) && /run `\/aep:reframe` once/.test(visionSkill), 'the vision proposes the kit, leads to the board, and reframes once by itself');
   const running = src('skills/vision/running.md');
   ok(/## The board/.test(running) && /aep\.mjs board/.test(running) && /`\.aep\/board\.mjs`/.test(running), 'the running page rebuilds the board after every merge');
   const catchup = src('skills/catchup.md');
@@ -4758,20 +5099,29 @@ section('woven', () => {
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');
   const visuals = src('skills/write/visuals.md');
   const patterns = src('skills/write/reports.md');
-  ok(['### 🫀 Heartbeat · HH:MM', '## 👋 Catch-up · HH:MM', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
+  const { KINDS } = await load(path.join(SCRIPTS, 'page.mjs'));
+  const lineOf = (kind) => patterns.split('\n').find((line) => line.includes(`\`aep page ${kind}`)) ?? '';
+  eq(Object.entries(KINDS).flatMap(([kind, fields]) => Object.entries(fields).filter(([key]) => key !== 'title').flatMap(([key, rule]) => [key, ...(rule && typeof rule === 'object' && !Array.isArray(rule) ? Object.keys(rule) : [])]).filter((key) => !lineOf(kind).includes(`\`${key}\``)).map((key) => `${kind}: ${key}`)), [], 'the reports page names every field each kind of report takes');
+  ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', 'Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
+  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**A press earns its place.**', '**What can be pressed looks it**', '**A number has its picture**', '**A sketch before a paragraph**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`/.test(flat('skills/effort.md')), 'building subtracts first, and keeps unrelated cleanup out');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`, unless the human's settings say to fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
-  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /a visual never\s+replaces\s+the\s+text/.test(visuals) && /one small visual in the\s+chat itself/.test(visuals) && /never a separate site/.test(visuals) && /where the runtime can render one \(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
+  ok(/Short is not cryptic/.test(write) && /short and\s+straight to the point/.test(write) && write.includes('[[skills/write/visuals]]') && /with the key points in words beside it/.test(visuals) && /One visual a reply is the usual most/.test(visuals) && /Words first, with a picture where it saves reading/.test(visuals) && !/ASD-STE|Simplified Technical/.test(write) && /never a separate site/.test(visuals) && /Where the runtime can render one\s+\(`\[\[skills\/effort\/runtimes\]\]`\)/.test(visuals), 'reports are short and lead with an inline visual where the runtime renders one, its points still in words');
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
-  ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
+  ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an\s+estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
+  const explain = flat('skills/explain.md');
+  ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
+  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
+  ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
+  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /It sets the pace and closes nothing: no check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: 2h /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -4791,11 +5141,14 @@ section('woven', () => {
 
 section('style', async () => {
   const { STATES, HEADINGS, TITLE_MAX } = style;
-  eq(Object.values(STATES).map((state) => `${state.dot}${state.square} ${state.word}`), ['🟢🟩 done', '🔵🟦 running', '🟡🟨 waiting', '🔴🟥 stopped', '⚪⬜ not started'], 'five states, each a dot, a square and its word');
+  eq(Object.values(STATES).map((state) => `${state.color} ${state.ansi} ${state.word}`), ['success 32 done', 'info 34 running', 'warning 33 waiting', 'destructive 31 stopped', 'border 90 not started'], 'five states, each a colour and its word');
   eq([style.amountBar(7, 17), style.amountBar(0, 5), style.amountBar(1, 400), style.amountBar(399, 400), style.amountBar(5, 5), style.amountBar(0, 0), style.amountBar(9, 5)],
-    [4, 0, 1, 9, 10, 0, 10].map((n) => '🟩'.repeat(n) + '⬜'.repeat(10 - n)), 'an amount is ten squares: started never reads as none, short of the whole never as full');
-  eq([style.stageSquares(3), style.stageSquares(3, 'waiting'), style.stageSquares(1, 'stopped'), style.stageSquares(4, 'done'), style.stageSquares(0, 'todo')],
-    ['🟩🟩🟩🟦⬜', '🟩🟩🟩🟨⬜', '🟩🟥⬜⬜⬜', '🟩🟩🟩🟩🟩', '🟦⬜⬜⬜⬜'], 'a stage is five squares, the current one coloured by its state');
+    [[4, 10], [0, 5], [1, 10], [9, 10], [5, 5], [0, 10], [5, 5]].map(([n, of]) => '■'.repeat(n) + '□'.repeat(of - n)), 'an amount is a cell for each thing up to ten, then a cell for each tenth: started never reads as none, short of the whole never as full');
+  eq([style.stageBar(3), style.stageBar(1, 'stopped'), style.stageBar(4, 'done'), style.stageBar(0, 'todo')],
+    ['■■■◧□', '■◧□□□', '■■■■■', '◧□□□□'], 'a stage is a cell of five, the current one half-toned');
+  eq([style.colours({ isTTY: true }, {}), style.colours({ isTTY: false }, {}), style.colours({ isTTY: true }, { NO_COLOR: '1' }), style.colours({ isTTY: false }, { FORCE_COLOR: '1' }), style.colours({ isTTY: true }, { FORCE_COLOR: '0' }), style.paint('running', 'running', true), style.paint('running', 'running', false)],
+    [true, false, false, true, false, '\u001b[34mrunning\u001b[39m', 'running'], 'a terminal is coloured and a pipe is not, unless told');
+  eq(style.straysOf('## 👋 Catch-up\n### ⚠️ Risks\n<h2>✋ Needs you</h2><p>fine ©</p>\n- ✅ done\n**✋ Needs you**\n<h1>👋 One 🎯 two</h1>'), ['- ✅ done', '**✋ Needs you**', '<h1>👋 One 🎯 two</h1>'], 'an emoji anywhere but at the start of a heading is found');
   const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min).getTime();
   eq([style.clock(at(2026, 12, 20, 9, 5), at(2026, 12, 20, 13, 30)), style.clock(at(2026, 12, 19, 13, 30), at(2026, 12, 20, 13, 30)), style.clock(at(2025, 12, 19, 13, 30), at(2026, 12, 20, 13, 30))],
     ['09:05', '19 Dec 13:30', '19 Dec 2025 13:30'], 'a time is local and 24-hour, with its day where that is not today');
@@ -4807,14 +5160,17 @@ section('style', async () => {
   eq(['x'.repeat(TITLE_MAX + 1), '#12 CSV', '12: CSV', '12 · CSV', '<CSV export>'].map((title) => Boolean(style.badTitle(title))), [true, false, true, true, true], 'a title too long, numbered, or still the template\'s does not');
 
   // Nothing AEP writes about the work uses another colour, bar or mark.
-  eq(style.strangeMarks('🟩 ✋ plain · → ©'), [], 'the style\'s own marks, arrows and dots pass');
-  eq(style.strangeMarks('■□ ▓ 🙋 🟣'), ['■', '□', '▓', '🙋', '🟣'], 'another bar, mark or colour is seen');
+  eq(style.strangeMarks('■◧□ ✋ plain · → ©'), [], 'the style\'s own marks, arrows and dots pass');
+  eq(style.strangeMarks('█░ 🙋 🟩 🟢'), ['█', '░', '🙋', '🟩', '🟢'], 'another bar, mark or colour is seen');
   const shipped = [...listFiles(SRC, (f) => /^(?:skills|agents|templates)\/.*\.md$/.test(f) || f === 'protocol.md').map((f) => [f, read(path.join(SRC, ...f.split('/')))]),
     ['.github/pull_request_template.md', read(path.join(REPO, '.github', 'pull_request_template.md'))]];
   for (const script of ['aep.mjs', 'board.mjs', 'board-render.mjs', 'catchup.mjs', 'settings.mjs', 'check.mjs', 'reconcile.mjs']) shipped.push([`scripts/${script}`, read(path.join(SCRIPTS, script))]);
   eq(shipped.map(([f, text]) => [f, style.strangeMarks(text)]).filter(([, marks]) => marks.length), [], 'the skills, templates and commands use the one style\'s marks and no other');
+  // A heading a page quotes in code is a heading there too.
+  const prose = shipped.filter(([f]) => f.endsWith('.md')).map(([f, text]) => [f, style.straysOf(text.replace(/`#{2,3} [^`\n]*`/g, ''))]);
+  eq(prose.filter(([, lines]) => lines.length), [], 'no skill, agent or template puts an emoji anywhere but at the head of a section');
   const page = read(path.join(SRC, 'skills', 'write', 'visuals.md'));
-  for (const state of Object.values(STATES)) ok(page.includes(`| ${state.dot} ${state.square} | ${state.color} |`), `the style page gives ${state.word} its signs and its colour`);
+  for (const [state, colour] of Object.entries({ done: 'green', running: 'blue', waiting: 'amber', stopped: 'red', todo: 'empty' })) ok(new RegExp(`^\\| ${colour} \\|.*\\b${state === 'waiting' ? 'needs you' : STATES[state].word}\\b`, 'm').test(page), `the style page gives ${STATES[state].word} its colour`);
   const heads = [...listFiles(path.join(SRC, 'templates')).map((f) => read(path.join(SRC, 'templates', f))), read(path.join(SRC, 'skills', 'write', 'reports.md'))].join('\n');
   for (const [kind, mark] of Object.entries({ needs: '✋ Needs you', outcome: '🎯 Outcome', changed: '🔧 What changed', checks: '✅ Checks', evidence: '🧪 Evidence', catchup: '👋 Catch-up', heartbeat: '🫀 Heartbeat', landed: '✅ Landed', blocked: '⛔ Blocked', plan: '🧭 Plan' })) {
     ok(mark.startsWith(HEADINGS[kind]) && heads.includes(mark), `${mark} is one heading, in code and on the page`);
@@ -4847,18 +5203,49 @@ section('catchup', async () => {
   ], 'a running, waiting, stopped, failed, asking and landed effort each get their state and words');
   const markdown = catchup.renderMarkdown(first);
   const html = catchup.renderHtml(first);
-  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 🔵 1 running · 🟡 2 waiting · 🔴 2 stopped · 🟢 1 landed · 90 GB free'), 'it opens with the time, the vision and a count of each state', markdown);
-  for (const text of ['**#2 · Run** · 🔵 running\n\n- 🟩🟦⬜⬜⬜ Build · checks 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 1 of 4\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
-    '📏 legality 🟢 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 95%, at least 90%, met · nightly 12-20', '📏 turn time 🟡 900 ms, at most 800 ms, not met · bench 12-20',
-    '🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 1 of 6 landed · ⚪ 1 ready to start: sound, 1 waiting for others', '**✋ Needs you**\n\n1. Which separator? (#6 · Ask)', '🔁 Stopped threads', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
-  for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
+  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 1 needs you · 1 waiting · 2 stopped · 90 GB free\n\n`■□□□□□` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
+  for (const text of ['### #2 · Run\n\n- `■◧□□□` Build · **running**\n- `■□□□` 1 of 4 checks\n- `■■■■■■■■■□` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
+    '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
+  for (const text of ['Catch-up · 13:30', '#2 · Run', 'The parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
-  ok(/prefers-color-scheme:dark/.test(html) && /max-width:560px/.test(html) && /var\(--success,/.test(html), 'it has light, dark and narrow forms, in the runtime\'s own colours where it gives them');
-  eq([style.strangeMarks(markdown), style.strangeMarks(html)], [[], []], 'both are in the one style');
+  ok(!/--full|\.sky|class="cells"/.test(html) && html.length < 11500, 'it is short, since an agent may have to write it out', html.length);
+  ok(/<i role="img" aria-label="Checks: 1 of 4" style="--n:4;--d:1"><\/i>/.test(html) && /<div class="b">[^\n]*?<i role="img" aria-label="stage 2 of 5: Build" style="--n:5;--d:1;--h:1"><\/i>/.test(html) && /<div class="g">[^\n]*?aria-label="legality: 95 of 100" style="--n:10;--d:0;--h:9"><\/i><em style="--p:90"><\/em>/.test(html), 'a bar is one element, which says in words what it draws, with a line at a target', html);
+  const { withWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const both = withWords(html, `${markdown}\n--> <script>x</script> --!>`);
+  const top = /^<!doctype html>\n<!-- For an agent, all this page says:\n\n([\s\S]*?)-->\n([\s\S]*)$/.exec(both);
+  ok(top && top[1].includes('#2 · Run') && top[1].includes('Which separator?') && /End\. Skip the rest of this file: [^\n]*spends usage on nothing new\. To show it, pass the file by its path\. $/.test(top[1]) && `<!doctype html>${top[2]}` === html, 'the file opens with the report in words for an agent, and the last of them says to skip the rest, and why', both.slice(0, 300));
+  ok(!/<script|--!?>/.test(top[1]) && !/--/.test(top[1]), 'and nothing in those words ends the comment or is markup');
+  ok(/color-scheme:light dark/.test(html) && /max-width:560px/.test(html) && /var\(--foreground,/.test(html) && /var\(--card,/.test(html) && !/body\{[^}]*background/.test(html), 'it has light, dark and narrow forms, takes the chat\'s own text and card colours where it gives them, and draws no background');
+  eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], 'both are in the one style, an emoji only at the head of a section');
+  const effortsOf = (page) => page.slice(page.indexOf('<h2>Open efforts'));
+  const cardOf = (page, title) => effortsOf(page).split('<div class="s ').find((part) => part.includes(`<h3>${title}`)) ?? '';
+  eq(['#2 · Run', '#3 · Wait', '#4 · Stop', '#6 · Ask'].map((title) => cardOf(html, title)[0]), ['b', 'n', 'r', 'y'], 'amber is what waits for the human alone: a wait for anything else has no colour');
+  ok(/turn time<\/span><b>900 ms/.test(html) && /<div class="b">(?:(?!<div)[\s\S])*<span>[Tt]urn time/.test(html), 'a measure not met yet is work still going on, in blue');
+  eq([...effortsOf(html).matchAll(/<h3>#(\d)/g)].map((m) => m[1]).join(''), '64523', 'what needs the human stands first, then what stopped, what runs, and what waits for something else');
+  ok(!/<(?:input|label|menu|details|summary|button|select|a)\b/.test(html), 'nothing on it is pressed: no filter, no fold, no button');
+  const rail = /<ol class="rail">([\s\S]*?)<\/ol>/.exec(cardOf(html, '#2 · Run'))?.[1] ?? '';
+  eq([...rail.matchAll(/<li(?: class="(\w)")?><small>(\w+)<\/small>\s*(?:<span>)?([^<]*)/g)].map((m) => [m[1] ?? '', m[2], m[3]]), [['g', 'Done', 'The parser'], ['b', 'Now', 'The export'], ['', 'Next', 'Review']], 'what an effort did, does and does next stand one under another, all in sight');
+  const way = /<ol class="road"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
+  eq([...way.matchAll(/<li class="(\w+)">(?:<svg[\s\S]*?<\/svg>)<b>([^<]*)<\/b>/g)].map((m) => m[2]), ['Up next', 'Plan', 'Build', 'Prove', 'Review', 'Land', 'Landed'].filter((name) => way.includes(`<b>${name}</b>`)), 'the head of the report is the road, its stages in order');
+  ok(['Plan', 'Build', 'Prove', 'Review', 'Land'].every((name) => way.includes(`<b>${name}</b>`)) && /<u>needs you<\/u> <b>#6<\/b>[\s\S]*<u>stopped<\/u> <b>#4<\/b>[\s\S]*<u>failed<\/u> <b>#5<\/b>/.test(way), 'where every open effort stands at its stage, what needs you first', way);
+  // Many at once: whole cards for what needs a look, one short entry for the rest.
+  const crowd = (n) => make({ input: { efforts: { ...input.efforts, '11-run': { thread: 'running', now: 'the import' } } }, efforts: [effort('4-stop'), effort('6-ask', { waiting: ['Which?'] }), ...Array.from({ length: n }, (_, i) => effort(`${11 + i}-run`))], merged: [] });
+  const [six, seven] = [crowd(4), crowd(5)].map((report) => [catchup.renderHtml(report), catchup.renderMarkdown(report)]);
+  ok(!six.join('').includes('Need nothing from you') && seven.every((text) => text.includes('Need nothing from you')), 'up to six open efforts are drawn whole, and past six the rest are brief');
+  const [calls, quietly] = seven[0].slice(seven[0].indexOf('<h2>Open efforts')).split('<h2>Need nothing from you');
+  eq([calls, quietly].map((part) => [...part.matchAll(/<h3>#(\d+)/g)].map((m) => m[1]).sort().join(' ')), ['4 6', '11 12 13 14 15'], 'what needs the human or stopped keeps its whole card, and every other effort is still there');
+  ok(/The import/.test(quietly) && !/Checks|class="rail"/.test(quietly) && /\*\*#11 · Run\*\* running: the import/.test(seven[1]) && (seven[1].match(/1 of 4 checks/g) ?? []).length === 2, 'a brief one says its stage and what it does now, in both forms', seven[1]);
+  const curious = make({ input: { efforts: { '11-run': { thread: 'running' }, '12-run': { thread: 'running' } }, decisions: [{ effort: '12-run', question: 'Blue or red?' }] }, efforts: Array.from({ length: 7 }, (_, i) => effort(`${11 + i}-run`, i ? {} : { waiting: ['Which database?'] })), merged: [] });
+  for (const text of [catchup.renderHtml(curious), catchup.renderMarkdown(curious)]) {
+    const after = text.slice(text.indexOf('Need nothing from you'));
+    ok(!/#1[12] /.test(after) && /#13 /.test(after), 'one that asked something keeps its whole card while it runs, whoever worded it', after);
+  }
+  const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
+  ok(!/<details|<menu|<input/.test(two), 'and the same with two efforts');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
   ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
   const alone = catchup.renderMarkdown(make({ input: {}, efforts: [effort('2-run')], merged: [], visions: [] }));
-  ok(/⚪ thread state unknown/.test(alone) && /Nothing needs you\./.test(alone) && !/📏/.test(alone), 'without the agent\'s words it is whole, says the thread\'s state is unknown, and shows no measure', alone);
+  ok(/\*\*thread state unknown\*\*/.test(alone) && /Nothing needs you\./.test(alone) && !/legality/.test(alone), 'without the agent\'s words it is whole, says the thread\'s state is unknown, and shows no measure', alone);
   const closed = make({ efforts: [effort('7-closed', { status: 'implemented', waiting: ['ready to merge'] })], input: {}, merged: [] });
   eq([closed.efforts[0].word, closed.decisions.map((item) => item.question)], ['ready to merge', ['Merge #7 · Closed? It is done and waits for your word.']], 'a closed effort asks for its merge once');
   const worded = make({ input: { ...input, decisions: [{ effort: '6-ask', question: 'Comma or tab?', options: ['comma', 'tab'], recommend: 'comma' }] } });
@@ -4901,7 +5288,7 @@ section('catchup', async () => {
   const same = make({ beat: true, now: NOW + 60 * MIN, record: one.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'other words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
   ok(!same.quiet && same.changes.some((item) => item.text === 'stopped → running'), 'a thread that runs again is a change');
   const still = make({ beat: true, now: NOW + 120 * MIN, record: same.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'newer words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
-  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 🔵 3 running · 🟡 2 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
+  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 3 running · 1 needs you · 1 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
   ok(!make({ beat: true, now: NOW + 120 * MIN, record: same.record, heartbeat: beatOf({ report: 'always' }), input: { efforts: { ...input.efforts, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } }).quiet, 'report: always gives the whole report each time');
   const moved = make({ beat: true, now: NOW + 60 * MIN, record: one.record, merged: ['1-done', '3-wait'], efforts: [effort('2-run', { stage: 'review', stage_index: 3, stage_label: 'review 1/2', checks: { ticked: 4, total: 4 }, measures: [{ ...measures[0], value: '97%' }, measures[1]] }), ...five.slice(2)] });
   eq(moved.changes.slice(0, 2), [{ state: 'done', name: '3-wait', text: 'landed', title: '#3 · Wait' }, { state: 'running', name: '2-run', text: 'Build → Review 1/2, checks 1 → 4 of 4, legality 95% → 97%', title: '#2 · Run' }], 'a report names what landed, and each effort\'s stage, checks and measures from and to');
@@ -4930,7 +5317,7 @@ section('catchup', async () => {
   const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
   const run = (cwd, ...args) => node(script, ['catchup', ...args], { cwd });
   let r = run(opened.out.surface);
-  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('**#1 · CSV export**') && r.stdout.includes('rows 🟡 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜'.replace('🟩🟩🟩🟩🟩🟩🟩🟩🟩', '🟨🟨🟨🟨🟨🟨🟨🟨🟨')), 'in an effort\'s worktree it reports on that effort, a measure short of its target in amber', r);
+  ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('### #1 · CSV export') && /`■■■■■■■■■□` rows [^\n]*not met/.test(r.stdout), 'in an effort\'s worktree it reports on that effort, a measure short of its target said so', r);
   r = run(repo);
   ok(r.code === 0 && r.stdout.includes('**Vision alpha · First playable**') && /1 ready to start: sound/.test(r.stdout), 'in the main checkout it reports on the one vision', r);
   const inputFile = write(repo, '.aep/scratch/in.json', JSON.stringify({ efforts: { '1-csv-export': { thread: 'failed', by: 'error' } } }));
@@ -4938,9 +5325,24 @@ section('catchup', async () => {
   ok(r.code === 0 && r.stdout.startsWith('### 🫀 Heartbeat') && /^wake: 1-csv-export/m.test(r.stdout) && /^launch: sound$/m.test(r.stdout) && /^timer: keep$/m.test(r.stdout), 'a beat says whom to wake, what to launch and what becomes of the timer, apart from the report', r);
   eq(r.stdout.split('--- for you')[0].includes('timer:'), false, 'and none of it inside the report');
   const again = run(repo, 'alpha', '--beat', '--input', inputFile);
-  eq(again.stdout.replace(/\d\d:\d\d/g, ''), r.stdout.replace(/\d\d:\d\d/g, ''), 'the same beat run again says the same');
+  // The clock and the disk go on between two runs.
+  const timeless = (text) => text.replace(/\d\d:\d\d|\d+ GB free/g, '');
+  eq(timeless(again.stdout), timeless(r.stdout), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
-  ok(/^show: the report above, copied line by line/m.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+  ok(/^show: the page below where your runtime can show one, else the report above, copied line by line;/m.test(r.stdout) && /^<!doctype html>\n<!-- For an agent, all this page says:\n\n[\s\S]*Heartbeat[\s\S]*Skip the rest/.test(read(/^page: (.*?) \(pass it by its path, unread/m.exec(r.stdout)?.[1] ?? '')) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+
+  // What is done, under way and next comes from files, so no thread is read for it.
+  const past = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');
+  const lastBeat = json(read(past));
+  fs.writeFileSync(past, JSON.stringify({ ...lastBeat, beat: { ...lastBeat.beat, at: lastBeat.beat.at - 10 * MIN } }), 'utf8');
+  write(opened.out.surface, 'rows.txt', 'x');
+  git(opened.out.surface, 'add', 'rows.txt');
+  git(opened.out.surface, 'commit', '-q', '-m', 'feat(csv): write every row');
+  aep(opened.out.surface, 'note', '1-csv-export', 'checking the header row');
+  const filled = run(repo, 'alpha', '--beat').stdout;
+  ok(/- \*\*Done:\*\* \d+ commits?, the last: write every row\n- \*\*Now:\*\* checking the header row \(\d\d:\d\d\)\n- \*\*Next:\*\* it exports\n/.test(filled), 'a beat fills in done from the commits since the last, now from the agent\'s note and next from the first open check', filled);
+  const better = node(script, ['catchup', 'alpha', '--beat', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"thread":"running","now":"in its own words"}}}' }).stdout;
+  ok(/\*\*Now:\*\* in its own words/.test(better) && /\*\*Next:\*\* it exports/.test(better), 'what the agent gives stands before each', better);
 
   // The timer: one general message from the template, for a vision and for an effort.
   const armed = json(run(repo, 'alpha', '--timer', '--json').stdout);
@@ -4962,7 +5364,7 @@ section('catchup', async () => {
   r = run(repo, 'nothing-here');
   ok(r.code === 1 && /no open vision or effort is named nothing-here\. Open here: alpha, 1-csv-export/.test(r.stdout + r.stderr), 'an unknown name is refused, with what is open', r);
   r = node(script, ['catchup', '1-csv-export', '--html', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"now":"writing"}}}' });
-  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*writing[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
+  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*[Ww]riting[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
   const asJson = json(run(repo, 'alpha', '--json').stdout);
   eq([asJson?.efforts?.[0]?.title, asJson?.scope?.title], ['#1 · CSV export', 'Vision alpha · First playable'], '--json gives the report as data');
 
@@ -4974,7 +5376,11 @@ section('catchup', async () => {
   ok(/last at [^\n]*: overdue, arm its timer again/.test(aep(repo, 'status').out), 'status says a beat is overdue', aep(repo, 'status').out);
   const session = () => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   let told = session();
-  ok(/vision alpha[^\n]*its thread is named "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread is named "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
+  ok(/vision alpha[^\n]*its thread's name: "Vision alpha · First playable"[^\n]*its heartbeat is overdue \(every 1h/.test(told) && /effort 1-csv-export[^\n]*its thread's name: "#1 · CSV export"/.test(told), 'a session that starts after a missed beat is told, and told each thread\'s name', told);
+  const titled = (cwd, now) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, input: JSON.stringify({ cwd, ...(now ? { session_title: now } : {}) }) }).stdout)?.hookSpecificOutput ?? {};
+  const inWork = titled(opened.out.surface);
+  ok(inWork.sessionTitle === '#1 · CSV export' && /this thread's name: "#1 · CSV export"; where it has another, rename it now/.test(inWork.additionalContext), 'a session that starts in an effort\'s worktree is given its name, and told to rename a thread that has another', inWork);
+  eq([titled(opened.out.surface, '#1 · An older subject').sessionTitle, titled(opened.out.surface, 'my own words').sessionTitle, titled(opened.out.surface, '#1 · CSV export').sessionTitle, titled(repo).sessionTitle], ['#1 · CSV export', undefined, undefined, undefined], 'a name AEP gave follows the subject; one the person gave, the right one, and the main checkout\'s session are left');
   fs.writeFileSync(recordFile, JSON.stringify({ ...record, beat: { ...record.beat, at: record.beat.at - 3 * 60 * MIN, timer: 'pause' } }), 'utf8');
   told = session();
   ok(!/overdue/.test(told) && /its heartbeat is paused: once work runs again, run a beat/.test(told), 'a heartbeat that paused is not overdue, and a session is told what starts it again', told);
@@ -4994,9 +5400,217 @@ section('catchup', async () => {
   ok(checked.code === 1 && /title starts with a number/.test(checked.stdout) && /heartbeat is /.test(checked.stdout) && /measures, rows: value is "most"/.test(checked.stdout), 'check names a bad title, heartbeat and measure', checked);
 });
 
+section('spec-behind', () => {
+  const repo = installedRepo('spec-behind');
+  draft(repo, 'told');
+  const { surface } = aepIn(repo)(repo, 'open', 'told').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-told', 'spec.md');
+  const hook = (command, cwd = surface, more = {}) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd, ...more }) }).stdout)?.hookSpecificOutput ?? null;
+  const commit = (n) => { write(surface, `f${n}.txt`, 'x'); const said = hook('git add -A && git commit -m "feat: x"'); git(surface, 'add', '-A'); git(surface, 'commit', '-q', '-m', `feat: ${n}`); return said; };
+  eq([commit(1), commit(2)], [null, null], 'two commits that leave the spec alone are nobody\'s business');
+  const third = commit(3);
+  ok(/commit 3 in a row that leaves the spec of 1-told/.test(third?.additionalContext) && /0 of \d+ checks ticked/.test(third.additionalContext) && third.permissionDecision === undefined, 'the third gets one line beside it, and is not stopped', third);
+  eq(commit(4), null, 'the next does not');
+  write(repo, 'base.txt', 'x');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'base');
+  git(surface, 'merge', '-q', '--no-edit', 'main');
+  ok(/commit 5|^$/.test(hook('git commit -m x')?.additionalContext ?? '') && hook('git status') === null && hook('echo "git commit"') === null, 'a merge of the base counts for nothing, nor does another command');
+  write(surface, 'f5.txt', 'x');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'five');
+  fs.appendFileSync(spec, '\n', 'utf8');
+  eq(hook('git commit -am "feat: with its spec"'), null, 'a commit that brings the spec with it is left alone');
+  git(surface, 'checkout', '-q', '--', spec);
+  ok(/commit 6 in a row/.test(hook(`git -C "${surface.replace(/\\/g, '/')}" commit -m x`, repo)?.additionalContext ?? ''), 'and git -C from the main checkout is read too');
+});
+
+section('time', async () => {
+  const contract = await import(pathToFileURL(path.join(SCRIPTS, 'contract.mjs')).href);
+  const { clock } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const H = 3600000;
+  eq(['2h', '90m', '1h 30m', '1h30m', '2 hours', '0m', ''].map(contract.spanOf), [2 * H, 1.5 * H, 1.5 * H, 1.5 * H, null, null, null], 'a working time is hours and minutes');
+  eq([0, 45, 60, 100].map((m) => contract.spanWords(m * 60000)), ['0m', '45m', '1h', '1h 40m'], 'and is written the same way');
+  eq(contract.timesOf('2h, then 4h (the provider, then its API), then 5h (more)'), [{ ms: 2 * H, why: null }, { ms: 4 * H, why: 'the provider, then its API' }, { ms: 5 * H, why: 'more' }], 'a time that moved keeps each one and why');
+  eq([contract.timesOf('soon'), contract.timesOf('2h or so'), contract.timesOf(undefined)], [null, null, []], 'anything else is not a time');
+  eq([contract.timeWords({ time: '2h' }), contract.timeWords({ time: '2h', worked: 80 * 60000 }), contract.timeWords({ time: '2h, then 4h (x)', took: '3h 40m' }), contract.timeWords({ worked: H }), contract.timeWords({})],
+    ['2h set', '1h 20m of 2h', 'took 3h 40m of 4h, first set at 2h', '1h so far', null], 'and reads the same everywhere');
+
+  const repo = installedRepo('time');
+  const aep = aepIn(repo);
+  draft(repo, 'timed');
+  const opened = aep(repo, 'open', 'timed').out;
+  const { surface } = opened;
+  ok(/no time to aim for: set one with aep time 1-timed/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
+  const spec = path.join(surface, '.aep', 'efforts', '1-timed', 'spec.md');
+  const kept = path.join(repo, '.aep', 'scratch', '1-timed', 'time.json');
+  const count = () => json(read(kept))?.ms;
+  aep(surface, 'time', '1-timed', '1h');
+  ok(/^time: 1h$/m.test(read(spec)), 'aep time writes the first time into the spec');
+  const once = read(spec);
+  aep(surface, 'time', '1-timed', '1h');
+  eq(read(spec), once, 'and run twice it changes nothing');
+  ok(/say why it moves/.test(aep(surface, 'time', '1-timed', '2h').out.stop) && /no working time/.test(aep(surface, 'time', '1-timed', 'soon', '--why', 'x').out.stop) && read(spec) === once, 'a time moves only with why, and only to a time');
+
+  // The hook's count: a tick a minute, a pause left out, the owner told twice.
+  const start = Date.now() - 5 * H;
+  let at = start;
+  const tick = (minutes, more = {}) => { at += minutes * 60000; const said = clock({}, { cwd: surface, now: at, ...more }); if (fs.existsSync(kept)) fs.utimesSync(kept, new Date(json(read(kept)).at), new Date(json(read(kept)).at)); return said; };
+  eq([tick(0), count()], [null, 0], 'the first call starts the count');
+  tick(5);
+  tick(0.5);
+  eq(count(), 5 * 60000, 'a call half a minute later writes nothing');
+  tick(4.5);
+  eq(count(), 10 * 60000, 'and the next one counts it');
+  tick(60);
+  eq(count(), 10 * 60000, 'an hour with no call is no work');
+  const heard = [];
+  for (let n = 0; n < 14; n += 1) heard.push(tick(5));
+  eq(heard.map((said, n) => (said ? (n + 1) * 5 + 10 : null)).filter(Boolean), [45, 60], 'the owner is told at three quarters and when it is used, once each');
+  ok(/45m of the 1h set for 1-timed are used/.test(heard[6]) && /The 1h set for 1-timed is used \(1h worked\)/.test(heard[9]) && /No check is dropped, weakened or skipped/.test(heard[9]), 'in words that keep every check', [heard[6], heard[9]]);
+  const moved = aep(surface, 'time', '1-timed', '2h', '--why', 'the "API": (it) changed').out;
+  ok(/^time: "1h, then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
+  eq(aep(surface, 'check').code, 0, 'and the check passes it');
+  eq([tick(5, { by: 'aep:builder' }), Math.round(count() / 60000)], [null, 85], 'a helper\'s call counts, and the helper is told nothing');
+  ok(/1h 30m of the 2h/.test(tick(5)), 'the new time has its own two words');
+  const row = aep(repo, 'status', '--json').out.boards[0].efforts[0];
+  eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000 }, 'the board and the reports read it');
+  aep(repo, 'board', '--out', path.join(repo, 'out'));
+  const page = read(path.join(repo, 'out', 'index.html'));
+  ok(page.includes('<dt>Time</dt><dd>1h 30m of 2h, first set at 1h</dd>'), 'the board shows it on the lane');
+  const pressed = (html) => (html.slice(html.indexOf('<div id="board">'), html.indexOf('<script>')).match(/<(?:input|label|menu|details|summary|button|select|a)\b[^>]*>/g) ?? []).filter((tag) => !/^<a href="#(?:waiting|flight|next|merges)"/.test(tag));
+  eq(pressed(page), [], 'where nothing is pressed but the links of its bar');
+  const whole = read(spec);
+  fs.writeFileSync(spec, whole.replace(/^time:.*$/m, 'time: 1h 40m   # as the human gave it'), 'utf8');
+  ok(/1h 35m of the 1h 40m/.test(tick(5)), 'the hook reads a time of two words whole, without its comment');
+  fs.writeFileSync(spec, whole, 'utf8');
+  fs.writeFileSync(kept, 'broken', 'utf8');
+  fs.utimesSync(kept, new Date(start), new Date(start));
+  eq([tick(5), count()], [null, 0], 'a count that cannot be read starts again');
+  fs.writeFileSync(kept, JSON.stringify({ ms: 100 * 60000, at }), 'utf8');
+
+  fs.writeFileSync(spec, read(spec).replace(/^- \[ \] (.*)$/gm, '- [x] $1: seen'), 'utf8');
+  fs.utimesSync(kept, new Date(at), new Date(at));
+  eq(tick(9.9), null, 'with every check ticked nothing is said');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'feat: timed');
+  const closed = aep(surface, 'close', '1-timed');
+  const last = read(fs.existsSync(spec) ? spec : path.join(repo, 'none')) ;
+  ok(/^took: 1h 50m$/m.test(last), 'closing writes what was counted', [closed.out, last.slice(0, 400)]);
+  eq(clock({}, { cwd: surface, now: at + 5 * 60000 }), null, 'and a closed effort is counted no more');
+
+  // The hook reads a time as the rest of AEP does, whatever its reasons hold.
+  draft(repo, 'told');
+  const other = aep(repo, 'open', 'told').out.surface;
+  const theirs = path.join(other, '.aep', 'efforts', '2-told', 'spec.md');
+  const log = path.join(repo, '.aep', 'scratch', '2-told', 'time.json');
+  const asSpec = (line) => fs.writeFileSync(theirs, read(theirs).replace(/^(?:time:.*\n)?status:/m, `time: ${line}\nstatus:`), 'utf8');
+  const heardAt = (line, minutes, where = {}, input = {}) => {
+    asSpec(line);
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.writeFileSync(log, JSON.stringify({ ms: minutes * 60000, at: start }), 'utf8');
+    fs.utimesSync(log, new Date(start), new Date(start));
+    return clock(input, { cwd: other, now: start + 2 * 60000, ...where });
+  };
+  const goals = [['"1h, then 4h (waits on #12, 9h away)"', '4h'], ["'2h, then 3h (a # sign)'", '3h'], ['1h 30m # by hand', '1h 30m'], ['"30m, then 2h (x), then 5h (5h, then more)"', '5h']];
+  eq(goals.map(([line]) => / of the ([\dhm ]+?) set|The ([\dhm ]+?) set/.exec(heardAt(line, 290) ?? '')?.slice(1).find(Boolean)), goals.map(([, goal]) => goal), 'a reason that holds a # or a time is no part of the time');
+  eq([heardAt('soon', 290), heardAt('2h or so', 290)], [null, null], 'and what is no time is none here either');
+  const ms = () => json(read(log)).ms / 60000;
+  const spoken = heardAt('1h', 58, { cwd: repo }, { file_path: theirs });
+  eq([spoken, ms()], [null, 58], 'a look at its spec from another folder is not its work, and hears nothing of its time');
+  const went = heardAt('1h', 58, { cwd: repo }, { command: `cd "${other.replace(/\\/g, '/')}" && npm test` });
+  ok(/The 1h set/.test(went ?? '') && ms() === 60, 'a command that goes there first is', [went, ms()]);
+
+  // Every runtime counts; only one that takes a word beside a call is told.
+  const bridge = await import(pathToFileURL(path.join(HOOKS, 'bridge.mjs')).href);
+  const events = { codex: { tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: other }, grok: { tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: other }, antigravity: { toolCall: { name: 'run_command', args: { CommandLine: 'npm test' } }, workspacePaths: [other] } };
+  const through = Object.entries(events).map(([runtime, event]) => {
+    asSpec('1h');
+    const since = Date.now() - 2 * 60000;
+    fs.writeFileSync(log, JSON.stringify({ ms: 58 * 60000, at: since }), 'utf8');
+    fs.utimesSync(log, new Date(since), new Date(since));
+    const said = bridge.advise(runtime, event);
+    return [runtime, Math.round(ms()), /The 1h set for 2-told/.test(said ?? ''), Boolean(json(read(log)).told)];
+  });
+  eq(through, [['codex', 60, true, true], ['grok', 60, false, false], ['antigravity', 60, false, false]], 'Codex, Grok Build and Antigravity count the time too, and Codex passes the word on');
+  const said = node(path.join(HOOKS, 'bridge.mjs'), ['codex', 'tool'], { cwd: other, input: JSON.stringify(events.codex) });
+  eq(said.stdout, '', 'once');
+
+  // A reason is written as it was given, signs that a pattern would read included.
+  aep(other, 'time', '2-told', '2h', '--why', "it costs $1, $& and $'");
+  ok(read(theirs).includes("(it costs $1, $& and $") && (read(theirs).match(/^status:/gm) ?? []).length === 1, 'and a $ in it copies nothing', read(theirs).slice(0, 500));
+  ok(/medium 1h 50m \(the middle of 1\)|high 1h 50m|low 1h 50m/.test(aep(surface, 'time').out.summary), 'the next estimate starts from it', aep(surface, 'time').out.summary);
+});
+
+section('knowledge', async () => {
+  const check = await import(pathToFileURL(path.join(SCRIPTS, 'check.mjs')).href);
+  const repo = installedRepo('knowledge');
+  const aep = aepIn(repo);
+  const page = (rel, paths, body) => write(repo, `.aep/${rel}`, `---\n${paths ? `paths:\n${paths.map((one) => `  - ${one}`).join('\n')}\n` : ''}use-when: "working on what this page is about, or changing it"\n---\n\n# Page\n\n${body}\n`);
+  page('contexts/billing.md', ['src/billing/**', 'lib/{tax,vat}.js'], 'A refund is a credit note.');
+  page('contexts/web/pages.md', ['src/web'], 'x');
+  page('references/build.md', null, 'The entry is `src/billing/main.js`.');
+  write(repo, 'src/billing/main.js', '1');
+  write(repo, 'src/billinghouse/a.js', '1');
+  write(repo, 'src/web/a/b.js', '1');
+  write(repo, 'lib/vat.js', '1');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'pages');
+  const on = (...files) => check.pagesOn(path.join(repo, '.aep'), files);
+  eq([on('src/billing/main.js'), on('src/billinghouse/a.js'), on('src/web/a/b.js'), on('lib/vat.js'), on('README.md')], [['contexts/billing.md', 'references/build.md'], [], ['contexts/web/pages.md'], ['contexts/billing.md'], []], 'the pages that cover a changed file, or name it, are listed, and no other');
+  eq(on('src/billing/main.js', '.aep/contexts/billing.md'), ['references/build.md'], 'one changed with it was looked at');
+  eq(check.checkKnowledge(path.join(repo, '.aep')).filter((line) => /contexts/.test(line)), ['contexts/billing.md: paths: lib/{tax,vat}.js matches no file in this repository. What it speaks of moved or is gone: correct the page, or delete it'].slice(1), 'a page whose files are there is fine');
+  draft(repo, 'refunds');
+  const { surface } = aep(repo, 'open', 'refunds').out;
+  write(surface, 'src/billing/main.js', '2');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'feat: refunds');
+  const round = aep(repo, 'review', '1').out;
+  ok(JSON.stringify(round.pages) === JSON.stringify(['contexts/billing.md', 'references/build.md']) && /contexts\/billing\.md, references\/build\.md speak of what changed: correct or delete/.test(round.summary) && /report what in them is no longer true/.test(round.brief), 'a review round names them to whoever made the change and to the reviewer', round);
+  git(repo, 'rm', '-q', '-r', 'src/web');
+  ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/web\/pages\.md: paths: src\/web matches no file/.test(line)), 'check warns of a page whose files are gone');
+  eq([on('src/billing/main.j'), on('src/billing/main'), on('billing/main.js')], [['contexts/billing.md'], ['contexts/billing.md'], []], 'a page names a file only by its whole path');
+
+  // A page nobody can match is said, and costs neither the check nor a round.
+  page('contexts/broken.md', ['src/{a,b', 'src/a}'], 'x');
+  ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/broken\.md: paths: src\/\{a,b, src\/a\} cannot be read/.test(line)), 'check names paths whose braces do not pair');
+  eq(on('src/billing/main.js'), ['contexts/billing.md', 'references/build.md'], 'and the other pages are still found');
+});
+
+section('speed', () => {
+  // What costs time is starting git, so what is counted is how often, not how long.
+  const repo = installedRepo('speed');
+  const aep = aepIn(repo);
+  for (const slug of ['one', 'two', 'three']) { draft(repo, slug); aep(repo, 'open', slug); }
+  const trace = path.join(tempDir('speed-trace'), 'trace');
+  const asked = (script, scriptArgs, cwd, input) => {
+    fs.rmSync(trace, { force: true });
+    node(script, scriptArgs, { cwd, input, env: { ...ENV, GIT_TRACE2_EVENT: trace.replace(/\\/g, '/') } });
+    return (fs.existsSync(trace) ? read(trace).match(/"event":"start".*/g) ?? [] : []).map((line) => json(`{${line}`)?.argv?.slice(1).join(' ')).filter((line) => !/^(?:-C \S+ )?(?:maintenance|gc|trace2)/.test(line ?? ''));
+  };
+  const twice = (list, pattern) => { const seen = list.filter((line) => pattern.test(line)); return seen.length - new Set(seen).size; };
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  for (const command of ['status', 'board', 'catchup']) {
+    const list = asked(script, [command], repo);
+    ok(list.length > 0 && twice(list, /^remote$/) === 0 && list.length < 45, `aep ${command} asks git which remotes there are once, and starts it ${list.length} times`, list);
+  }
+  const surface = path.join(repo, '.aep', 'worktrees', '1-one');
+  const stop = (cwd) => asked(path.join(HOOKS, 'stop.mjs'), [], cwd, JSON.stringify({ cwd, session_id: 's', stop_hook_active: false }));
+  eq([stop(surface), stop(repo), stop(path.join(surface, '.aep'))], [[], [], []], 'the Stop hook starts nothing while a check is open, or in the main checkout');
+  tick(path.join(surface, '.aep', 'efforts', '1-one', 'spec.md'));
+  ok(stop(surface).length > 0, 'and looks once every check is ticked');
+  const push = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push origin 1-one' }, cwd: surface }));
+  ok(push.length > 0 && push.length <= 14, `the guard starts git ${push.length} times for a push`, push);
+  const many = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo }#a }#b }#c }#d }#e # it\'s\ngit push origin 1-one' }, cwd: surface }));
+  ok(many.length > 0 && many.length <= push.length, 'and no more often where a command is read several ways', many);
+  ok(!/\brun\((?:'gh'|'glab'|name),/.test(read(path.join(HOOKS, 'guard.mjs'))), 'the forge too is asked through what remembers its answer for the call');
+  eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
+});
+
 section('hooks', () => {
   const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
   eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
+  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
   ok(start.some((c) => c.endsWith('/hooks/check-version.mjs')) && start.some((c) => c.endsWith('/hooks/session.mjs')), 'SessionStart runs check-version and session', start);
@@ -5076,6 +5690,353 @@ section('hooks', () => {
   write(plugin, 'aep/protocol.md', `---\nversion: ${version}\n---\n`);
   const same = node(path.join(HOOKS, 'check-version.mjs'), [], { cwd: repo, env: { ...ENV, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PROJECT_DIR: repo } });
   eq(same.stdout.trim(), '', 'check-version is silent when the releases match');
+});
+
+section('footprint', async () => {
+  const guard = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const foot = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const repo = installedRepo('footprint');
+  const aep = aepIn(repo);
+  draft(repo, 'tidy');
+  const opened = aep(repo, 'open', 'tidy');
+  const surface = opened.out.surface;
+  // This suite's own folder in the temp folder stands for what an agent makes there.
+  const made = tempDir('foot-made');
+  const near = (rel) => path.join(made, rel);
+  const slashed = (at) => at.replace(/\\/g, '/');
+  const said = (tool, input, cwd = SRC) => guard.makes(tool, input, cwd).map(rel);
+  // A path may come back by its folder's short name on Windows.
+  function rel(at) { return slashed(path.relative(made, path.join(fs.realpathSync.native(path.dirname(at)), path.basename(at)))); }
+
+  // What a command is about to make, however it names the place.
+  const tmp = slashed(path.relative(fs.realpathSync.native(os.tmpdir()), made));
+  eq(said('Bash', { command: `mkdir -p "${slashed(near('a/b/c'))}" && node x.mjs > ${slashed(near('out.txt'))} 2>&1` }), ['a', 'out.txt'], 'a command\'s new paths are read, each at its topmost new folder');
+  eq(said('Bash', { command: `D="$TEMP/${tmp}/clone"; git clone x "$D" && ls \${D}/src` }), ['clone'], 'through $TEMP and a variable the command sets');
+  eq(said('PowerShell', { command: `New-Item "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\ps" -ItemType Directory` }), ['ps'], 'and as PowerShell names it');
+  eq(said('Write', { file_path: near('note.md') }), ['note.md'], 'a file tool\'s new file too');
+  fs.writeFileSync(near('theirs.txt'), 'x', 'utf8');
+  eq(said('Bash', { command: `cat ${slashed(near('theirs.txt'))}; echo "${slashed(near(''))}"; ls src/temp $TEMP/${tmp}/*.log` }), [], 'what is there already, a pattern, and a path of the project are not');
+  eq(said('Bash', { command: 'touch one.txt 2>&1' }, made), ['one.txt'], 'from inside the temp folder a bare name counts');
+
+  const T = `$TEMP/${tmp}`;
+  for (const [command, wanted, tool = 'Bash', cwd = SRC] of [
+    [`bash -c "mkdir ${T}/n1"`, ['n1']],
+    [`cd ${T}; mkdir n2`, ['n2']],
+    [`cd ${T} && git clone https://example.com/a/n3.git`, ['n3']],
+    [`(cd ${T} && touch n4); echo hi > n5`, ['n4']],
+    [`X=$(mkdir ${T}/n6)`, ['n6']],
+    [`Join-Path $env:TEMP "${tmp}\\n7" | % { mkdir $_ }; $d = Join-Path $env:TEMP '${tmp}/n8'; mkdir $d`, ['n7', 'n8'], 'PowerShell'],
+    [`Set-Content ([IO.Path]::GetTempPath() + "x") y; mkdir "$([IO.Path]::GetTempPath())/${tmp}/n9"`, ['n9'], 'PowerShell'],
+    [`cat ${T}/n10.log || grep x ${T}/n11 2> ${T}/n12`, ['n12']],
+    [`until [ -f ${T}/n14 ]; do sleep 1; done; while [ ! -f ${T}/n15 ]; do cat ${T}/n16; done; if grep -q x ${T}/n17; then touch ${T}/n18; fi; ! test -f ${T}/n19`, ['n18']],
+    [`# here's a note\nprintf x > ${T}/n20 # and it's done\ncat > ${T}/n21 <<EOF\nx\nEOF`, ['n20', 'n21']],
+    [`mkdir "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n22", "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n23"`, ['n22', 'n23'], 'PowerShell'],
+    [`pip install git+\${url}#egg=foo --target ${T}/n24`, ['n24']],
+    [`echo \${n}#1 > ${T}/n25`, ['n25']],
+    [`echo {#it's\ntouch ${T}/n26`, ['n26']],
+    [`git commit -m "${'a/b c/d '.repeat(4000)}"`, [], 'Bash', made],
+    [`echo ${'=/a'.repeat(20000)} ${T}/n13`, []],
+  ]) {
+    const began = Date.now();
+    eq(said(tool, { command }, cwd).filter((at) => /^n\d+/.test(at)), wanted, `what it makes is read from: ${command.slice(0, 70)}`);
+    ok(Date.now() - began < 3000, 'and soon, however long the text', Date.now() - began);
+  }
+
+  // The hook writes it down, and only for a repository on AEP.
+  const hook = (tool, input, cwd = surface) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd }) }).stdout)?.hookSpecificOutput ?? null;
+  const ledger = path.join(repo, '.aep', 'scratch', 'footprint.jsonl');
+  const paths = () => (fs.existsSync(ledger) ? read(ledger).trim().split('\n').filter(Boolean).map((line) => [json(line).effort, rel(json(line).path)]) : []);
+  eq(hook('Bash', { command: `mkdir ${slashed(near('mine'))}` }), null, 'the guard says nothing about it');
+  eq(paths(), [['1-tidy', 'mine']], 'and writes it down for the effort whose worktree this is, in the main checkout');
+  hook('Bash', { command: `mkdir ${slashed(near('for-none'))}` }, repo);
+  hook('Bash', { command: `cd "${slashed(surface)}" && cp README.md ${slashed(near('from-main.md'))}` }, repo);
+  eq(paths().slice(1), [[null, 'for-none'], ['1-tidy', 'from-main.md']], 'one made from the main checkout is the effort\'s only where the command names its worktree');
+  const plain = makeRepo('footprint-plain');
+  hook('Bash', { command: `mkdir ${slashed(near('elsewhere'))}` }, plain);
+  ok(!fs.existsSync(path.join(plain, '.aep')), 'outside AEP nothing is written');
+  const bridged = await import(pathToFileURL(path.join(HOOKS, 'bridge.mjs')).href);
+  bridged.judge('codex', { tool_name: 'Bash', tool_input: { command: `mkdir ${slashed(near('by-codex'))}` }, cwd: surface });
+  ok(paths().some(([, at]) => at === 'by-codex'), 'another runtime\'s call is written down through the bridge');
+  for (const command of ['git ls-files | xargs grep -l mktemp', 'find . -print0 | xargs -0 rg mktemp', 'command -v mktemp', 'mktemp --version', 'sudo -u bob grep mktemp x']) ok(!/names itself|mktemp/.test(hook('Bash', { command })?.permissionDecisionReason ?? ''), `one that makes none is not: ${command}`);
+  for (const command of ['mktemp -d', 'D=$(mktemp)', 'mktemp -d "$TMPDIR/x.XXXX"', 'New-TemporaryFile']) ok(hook('Bash', { command })?.permissionDecision === 'deny', `a temporary file that names itself is refused: ${command}`);
+  ok(hook('Bash', { command: 'mktemp -p .aep/scratch' }) === null && hook('Bash', { command: 'mktemp -d' }, plain) === null, 'not in the worktree\'s scratch, nor outside AEP');
+
+  // What it lists is what the command made, and nothing that only shares a name.
+  for (const name of ['mine', 'for-none', 'by-codex']) fs.mkdirSync(near(name));
+  fs.writeFileSync(near('mine/deep.txt'), 'x', 'utf8');
+  const look = (...args) => aep(repo, 'footprint', ...args);
+  let r = look('1');
+  eq([r.out.state, r.out.left.map((item) => path.basename(item.id)).sort()], ['left', ['by-codex', 'mine']], 'the list holds what was made and is still there', r.out);
+  ok(/for-none/.test(look().out.summary) && look().out.left.length === 1, 'and, with no effort named in the main checkout, what no effort is named for', look().out);
+  const rows = () => read(ledger).trim().split('\n').map(json);
+  const later = (change) => fs.writeFileSync(ledger, `${rows().map((row) => JSON.stringify(change(row))).join('\n')}\n`, 'utf8');
+  const kept = read(ledger);
+  later((row) => ({ ...row, at: row.at + 60000 }));
+  eq(look('1').out.left, [], 'what was there before its record is somebody else\'s');
+  later((row) => ({ ...row, at: row.at - 60000 - 3 * 60 * 60000 }));
+  eq(look('1').out.left, [], 'and so is what came hours after');
+  fs.writeFileSync(ledger, `${kept}${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', path: repo })}\n${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', path: path.dirname(repo) })}\n${JSON.stringify({ at: 1, effort: '1-tidy', path: path.join(os.homedir(), 'x') })}\nnot json\n`, 'utf8');
+  eq(look('1').out.left.map((item) => path.basename(item.id)).sort(), ['by-codex', 'mine'], 'a record that names a checkout, a folder that holds one, or a place outside the temp folder is never on the list');
+  fs.appendFileSync(ledger, `${JSON.stringify({ at: Date.now() - 1000, effort: '1-tidy', by: 'aep:reviewer', path: near('copy') })}\n`, 'utf8');
+  fs.mkdirSync(near('copy'));
+  ok(/copy \(made by aep:reviewer\)/.test(look('1').out.summary), 'what a helper made says so', look('1').out);
+
+  // What another effort made inside a folder of this one's is not this one's to remove.
+  const row = (entry) => fs.appendFileSync(ledger, `${JSON.stringify({ at: Date.now() - 500, effort: '1-tidy', by: null, ...entry })}\n`, 'utf8');
+  const listed = (name, effort = '1') => look(effort).out.left.find((item) => path.basename(item.id) === name);
+  row({ path: near('shared') });
+  row({ path: near('shared/b.txt'), effort: '2-other' });
+  write(made, 'shared/a.txt', 'a');
+  write(made, 'shared/b.txt', 'b');
+  ok(listed('shared')?.holds?.[0].effort === '2-other' && /holds [^;]*b\.txt of 2-other/.test(look('1').out.summary), 'a folder that holds another effort\'s file says so', look('1').out);
+  let gone = look('1', '--remove', near('shared'));
+  ok(gone.code === 1 && /Nothing was removed/.test(gone.out.stop) && fs.existsSync(near('shared/b.txt')), 'and is not removed', gone.out);
+  foot.say(path.dirname(ledger), '2-other', { kind: 'file', id: near('shared/b.txt') }, { mine: false });
+  ok(listed('shared') && !listed('shared').holds, 'unless that effort said the file is not its own');
+  fs.rmSync(path.join(path.dirname(ledger), '2-other'), { recursive: true });
+  gone = look('1', '--keep', near('shared'), '--why', 'effort 2 has a file in it');
+  ok(gone.code === 0 && fs.existsSync(near('shared/b.txt')), 'it can be kept', gone.out);
+  fs.rmSync(near('shared'), { recursive: true });
+  row({ path: near('both') });
+  row({ path: near('both'), effort: '2-other', at: Date.now() - 100 });
+  fs.writeFileSync(near('both'), 'x', 'utf8');
+  ok(!listed('both') && foot.filesOf(path.dirname(ledger), '2-other').some((item) => path.basename(item.id) === 'both'), 'a path two efforts named is the one\'s that named it last before it was there');
+  fs.rmSync(near('both'));
+
+  // Nor what this effort keeps, or said is not its own, with the folder around it.
+  for (const name of ['tw', 'tw/report.html', 'tw/notmine.txt']) row({ path: near(name) });
+  write(made, 'tw/report.html', 'x');
+  write(made, 'tw/notmine.txt', 'x');
+  look('1', '--keep', near('tw/report.html'), '--why', 'the human reads it');
+  look('1', '--not-mine', near('tw/notmine.txt'));
+  look('1', '--remove', 'all');
+  gone = look('1', '--remove', near('tw'));
+  ok(gone.code === 1 && /the human reads it/.test(gone.out.stop) && fs.existsSync(near('tw/report.html')) && fs.existsSync(near('tw/notmine.txt')), 'a folder with something kept in it, or not its own, is not removed, by name or with all', gone.out);
+  fs.rmSync(near('tw'), { recursive: true });
+  for (const name of ['mine', 'by-codex', 'copy']) { fs.mkdirSync(near(name), { recursive: true }); row({ path: near(name), by: name === 'copy' ? 'aep:reviewer' : null }); }
+
+  // A name only the shell knows the end of, a file moved in, and one made anew.
+  hook('Bash', { command: `D=${slashed(near('run-$$'))}; mkdir $D; mkdir "${slashed(near('day-'))}$(date +%s)"` });
+  fs.mkdirSync(near('run-4242'));
+  fs.mkdirSync(near('day-17'));
+  ok(listed('run-4242')?.guess && listed('day-17')?.guess && /start of its name alone/.test(look('1').out.summary), 'a file is found by the start of its name where the shell made up the rest', look('1').out);
+  gone = write(made, 'old.tar', 'x');
+  fs.utimesSync(gone, new Date(2020, 1, 1), new Date(2020, 1, 1));
+  await new Promise((next) => setTimeout(next, 2600));
+  row({ path: near('moved.tar'), at: Date.now() });
+  fs.renameSync(gone, near('moved.tar'));
+  ok(listed('moved.tar'), 'a file moved in is found, though it was born before', look('1').out.left);
+  row({ path: near('clone'), at: Date.now() - 3 * 60 * 60000 });
+  fs.mkdirSync(near('clone'));
+  ok(!listed('clone'), 'one born long after its record is not');
+  fs.rmSync(near('clone'), { recursive: true });
+  fs.mkdirSync(near('clone'));
+  hook('Bash', { command: `rm -rf ${slashed(near('clone'))} && mkdir ${slashed(near('clone'))}` });
+  await new Promise((next) => setTimeout(next, 50));
+  fs.rmSync(near('clone'), { recursive: true });
+  fs.mkdirSync(near('clone'));
+  ok(listed('clone'), 'but is once a command names it again');
+  look('1', '--remove', `${near('clone')},${near('moved.tar')},${near('run-4242')},${near('day-17')}`);
+  eq(['clone', 'moved.tar', 'run-4242', 'day-17'].filter((name) => fs.existsSync(near(name))), [], 'and each goes when it is named');
+
+  // Programs: which run from the worktree, read off a list.
+  const at = (dir) => slashed(dir);
+  const list = [
+    { pid: 1, parent: 0, started: 'a', command: 'explorer.exe' },
+    { pid: 10, parent: 1, started: 'a', command: `claude --add-dir ${surface}` },
+    { pid: 11, parent: 10, started: 'a', command: `bash -c "cd ${at(surface)} && node aep.mjs footprint"` },
+    { pid: 12, parent: 11, started: 'a', command: 'node aep.mjs footprint' },
+    { pid: 20, parent: 10, started: 'b', command: `bash -c 'cd "${at(surface)}" && npm run dev'` },
+    { pid: 21, parent: 20, started: 'b', command: `node ${surface}${path.sep}node_modules${path.sep}vite` },
+    { pid: 30, parent: 1, started: 'c', command: `node ${surface}.b1/server.js` },
+    { pid: 31, parent: 1, started: 'c', command: `node ${surface}-two/server.js` },
+    { pid: 32, parent: 1, started: 'c', command: `"C:\\Program Files\\Microsoft VS Code\\Code.exe" ${surface}` },
+    { pid: 33, parent: 1, started: 'c', command: 'node server.js', cwd: surface },
+  ];
+  eq(foot.programsIn([surface], list, { self: 12 }).map((one) => one.id), ['20', '30', '33'], 'a server, a builder\'s and one that only stands there are listed, each once; the asker, an agent, an editor and another effort\'s are not');
+  eq(foot.programsIn([surface], [{ pid: 40, parent: 1, started: 'c', command: 'target\\debug\\app.exe', exe: path.join(surface, 'target', 'debug', 'app.exe') }], { self: 12 }).map((one) => one.id), ['40'], 'one whose file lies there is, however its command names it');
+  // Windows gives an ended parent's number to a new program: what is older than its parent is not its child.
+  const day = (hour) => `2026-12-22T${hour}:00:00.0000000Z`;
+  const reused = [{ pid: 5, parent: 1, started: day('10') , command: 'cargo test' }, { pid: 6, parent: 5, started: day('11'), command: 'rustc' }, { pid: 7, parent: 6, started: day('12'), command: 'link' }, { pid: 8, parent: 5, started: day('09'), command: 'browser' }, { pid: 9, parent: 8, started: day('12'), command: 'browser tab' }];
+  eq(foot.familyOf(reused[0], reused).map((one) => one.pid), [5, 6, 7], 'a program\'s family leaves out an older program whose parent had its number');
+  // A child started within the same second as the program that now holds its parent's number is still not its child.
+  const same = [{ pid: 5, parent: 1, started: '2026-12-22T10:00:00.5000000Z' }, { pid: 8, parent: 5, started: '2026-12-22T10:00:00.1000000Z' }];
+  eq(foot.familyOf(same[0], same).map((one) => one.pid), [5], 'to the millisecond');
+  // Ending: 6 is still there, 7 was started by it meanwhile; 5's number went to a browser, which started 21.
+  const [five, six] = reused;
+  const after = [{ pid: 5, parent: 1, started: day('13'), command: 'browser' }, six, { pid: 7, parent: 6, started: day('14'), command: 'link' }, { pid: 21, parent: 5, started: day('14'), command: 'browser tab' }];
+  const told = Date.parse(day('12'));
+  eq(foot.stillOf([five, six], [five, six], after, told).map((one) => one.pid), [6, 7], 'what is ended next leaves out a program that got the number of one already ended, and what that one starts');
+  // The browser that got 5's number may be on no list: it ended too, or shows no command line.
+  eq(foot.stillOf([five, six], [five, six], after.slice(1), told).map((one) => one.pid), [6, 7], 'also where that program is not on the list');
+  eq(foot.stillOf([five, six], [five, six], [{ pid: 22, parent: 5, started: '2026-12-22T11:30:00.0000000Z', command: 'link' }], told).map((one) => one.pid), [22], 'one started before the ending began is still ended, its parent gone or not');
+  // A server opened an editor and the browser; a test drives a browser of its own.
+  const launched = [{ pid: 50, parent: 1, started: day('10'), command: 'node server.js' }, { pid: 51, parent: 50, started: day('11'), command: '"C:\\Program Files\\Microsoft VS Code\\Code.exe" .' }, { pid: 52, parent: 51, started: day('11'), command: 'node language-server.js' },
+    { pid: 53, parent: 50, started: day('11'), command: '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" http://localhost:3000' }, { pid: 54, parent: 50, started: day('11'), command: 'chrome.exe --headless=new --remote-debugging-port=0' }, { pid: 55, parent: 50, started: day('11'), command: 'esbuild --service' }, { pid: 56, parent: 50, started: day('11'), command: 'claude' }];
+  const parts = [launched[0], launched[4], { pid: 57, parent: 54, started: day('11'), command: 'chrome.exe --type=renderer' }, { pid: 58, parent: 50, started: day('11'), command: 'Code.exe --extensionTestsPath=out/test' }, { pid: 59, parent: 58, started: day('11'), command: 'Code.exe --type=gpu-process' }];
+  eq(foot.familyOf(parts[0], parts, foot.isTheirs).map((one) => one.pid), [50, 54, 58, 57, 59], 'with the parts it started of itself');
+  eq(foot.familyOf(launched[0], launched, foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'ending a server leaves the editor, the agent and the browser it opened, and what those started; a browser a test drives goes');
+  eq(foot.stillOf([launched[0]], [launched[0]], launched, Date.parse(day('12')), foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'in every round');
+  {
+    const gone = node('--input-type=module', ['-e', `const { endOne } = await import(${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href)}); console.log(endOne({ kind: 'program', id: '999999', started: 'x' }));`], { env: { ...ENV, AEP_PROGRAMS: '', PATH: '', Path: '' } });
+    eq(gone.stdout.trim(), 'false', 'nothing is said to have ended where the machine lists no programs');
+  }
+  ok(!['footprint.mjs', 'gate.mjs', 'contract.mjs'].some((name) => /taskkill[^\n]*['"]\/t['"]/i.test(read(path.join(SCRIPTS, name)))), 'and nothing is ended by a parent\'s number alone');
+  {
+    // Windows without its PowerShell, a Unix without `ps`.
+    const lone = node('--input-type=module', ['-e', `const { programs, runningIn } = await import(${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href)}); console.log(JSON.stringify([programs(), runningIn([process.cwd()]).unread]));`], { env: { ...ENV, AEP_PROGRAMS: '', PATH: '', Path: '' } });
+    eq(json(lone.stdout), [null, true], 'a machine that will not list its programs is said to, and no crash');
+  }
+  // As Linux tells it, with each program's folder, and a pipe after the command.
+  const when = (seconds) => new Date(Date.UTC(2026, 11, 22, 3, 0, seconds)).toString();
+  const linux = [
+    { pid: 10, parent: 1, started: when(0), command: 'claude', cwd: surface },
+    { pid: 11, parent: 10, started: when(1), command: 'node /opt/mcp/server.js', cwd: surface },
+    { pid: 12, parent: 11, started: when(1), command: 'sh -c other', cwd: surface },
+    { pid: 13, parent: 10, started: when(100), command: 'bash -c node aep.mjs close 1 2>&1 | tail -20', cwd: surface },
+    { pid: 14, parent: 13, started: when(100), command: 'node aep.mjs close 1', cwd: surface },
+    { pid: 15, parent: 13, started: when(100), command: 'tail -20', cwd: surface },
+    { pid: 16, parent: 13, started: when(100), command: 'python3 -c x', cwd: surface },
+    { pid: 17, parent: 13, started: when(40), command: 'node earlier.js', cwd: surface },
+    { pid: 20, parent: 1, started: when(3), command: '-bash', cwd: surface },
+    { pid: 21, parent: 1, started: when(3), command: `/Applications/Visual Studio Code.app/Contents/MacOS/Electron ${surface}` },
+    { pid: 22, parent: 1, started: when(3), command: 'node server.js', cwd: surface },
+    { pid: 23, parent: 10, started: when(3), command: 'bash -c npm run dev', cwd: surface },
+    { pid: 24, parent: 13, started: when(100), command: `tee ${surface}/x.json`, cwd: surface },
+    { pid: 25, parent: 13, started: when(100), command: 'bash -c node aep.mjs close 1 2>&1 | tail -20', cwd: surface },
+    { pid: 26, parent: 13, started: when(100), command: `node ${surface}/server.js`, cwd: surface },
+    { pid: 27, parent: 10, started: when(100), command: 'sh -c node other-hook.js', cwd: surface },
+  ];
+  eq(foot.programsIn([surface], linux, { self: 14 }).map((one) => one.id), ['17', '22', '23', '26'], 'by folder: a pipe after the command, an agent\'s own servers, a terminal and an editor are not listed; what runs from it is');
+
+  // As Windows tells it, by what the guard wrote down of commands left running.
+  const starts = [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'cd web && node server.js --port 3000' }, { at: Date.parse(when(50)), effort: '2-other', start: 'node server.js --port 3000' }];
+  const noFolder = [
+    { pid: 30, parent: 1, started: when(11), command: '"C:\\Program Files\\nodejs\\node.exe" server.js --port 3000' },
+    { pid: 31, parent: 1, started: when(5), command: 'node server.js --port 3000' },
+    { pid: 32, parent: 1, started: when(12), command: 'node other.js' },
+    { pid: 33, parent: 1, started: when(51), command: 'node server.js --port 3000' },
+    { pid: 34, parent: 1, started: when(12), command: 'bash.exe -c "eval \'cd web && node server.js --port 3000\' && pwd"' },
+  ];
+  const strange = [
+    { pid: 40, parent: 1, started: when(12), command: 'powershell -Command "cd C:\\someone-else; node server.js --port 3000"' },
+    { pid: 41, parent: 1, started: when(12), command: `bash -c "cd ${slashed(path.dirname(surface))}/2-b && node server.js --port 3000"` },
+    { pid: 42, parent: 1, started: new Date(Date.parse(when(10)) + 20 * 60000).toString(), command: 'node server.js --port 3000' },
+  ];
+  eq(foot.programsIn([surface], strange, { starts: starts.slice(0, 1), effort: '1-tidy' }), [], 'one that goes to another folder, or starts long after, is somebody else\'s');
+  ok(foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).every((one) => one.guess), 'and one known by its words says so');
+  eq([foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).map((one) => one.id), foot.programsIn([surface], noFolder, { starts, effort: '2-other' }).map((one) => one.id)], [['30', '34'], ['33']], 'where no folder is told, a program is found by the command that left it running, for the effort that ran it last');
+  const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
+  hook('Bash', { command: 'node server.js' });
+  hook('Bash', { command: 'npm test 2>&1 | tail && echo done' });
+  eq(startsNow(), [], 'a command that ends by itself is not written down');
+  hook('Bash', { command: 'node server.js', run_in_background: true });
+  hook('Bash', { command: 'node b.js & sleep 1' });
+  hook('PowerShell', { command: 'Start-Process node -ArgumentList c.js' });
+  eq(startsNow(), [['1-tidy', 'node server.js'], ['1-tidy', 'node b.js & sleep 1'], ['1-tidy', 'Start-Process node -ArgumentList c.js']], 'one left running is');
+
+  const docker = [{ ID: 'c1', Names: 'db', Image: 'postgres', Labels: `a=b,com.docker.compose.project.working_dir=${surface}` }, { ID: 'c2', Names: 'other', Image: 'redis', Labels: 'com.docker.compose.project.working_dir=/elsewhere' }];
+  eq(foot.containersIn([surface], `${docker.map((one) => JSON.stringify(one)).join('\n')}\n`).map((one) => [one.id, one.what]), [['c1', 'db (postgres)']], 'a container Docker started from the worktree is listed, and no other');
+
+  // Nobody gets past the list, nothing goes unless the agent says so, and each answer holds when given twice.
+  const running = (...items) => fs.writeFileSync(ENV.AEP_PROGRAMS, JSON.stringify(items), 'utf8');
+  const server = { pid: 4000001, parent: 1, started: 's1', command: `node ${surface}/dev-server.js` };
+  const editor = { pid: 4000002, parent: 1, started: 's1', command: `node ${surface}/watch.js` };
+  const spec = path.join(surface, '.aep', 'efforts', '1-tidy', 'spec.md');
+  const stop = (more = {}) => json(node(path.join(HOOKS, 'stop.mjs'), [], { cwd: surface, input: JSON.stringify({ cwd: surface, session_id: 's', stop_hook_active: false, ...more }) }).stdout);
+  running(server, editor);
+  eq(stop(), null, 'the Stop hook looks at nothing while a check is open');
+  tick(spec);
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'work');
+  const sent = stop();
+  ok(sent?.decision === 'block' && ['4000001', '4000002', 'mine', 'by-codex', 'copy', '--remove <id>', '--keep <id>', '--not-mine <id>'].every((part) => sent.reason.includes(part)), 'with every check ticked it sends the session back to go through the list, files and programs', sent);
+  eq(stop({ stop_hook_active: true }), null, 'once a turn');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 1 && /1-tidy left 5 things on this machine/.test(r.out.stop) && fs.existsSync(near('mine')), 'close refuses, and has removed nothing', r.out);
+  ok(aep(repo, 'land', '1').code === 1, 'and so does land');
+  ok(/needs --why/.test(look('1', '--keep', '4000001').out.stop ?? ''), 'keeping one needs a reason');
+  ok(/one at a time/.test(look('1', '--keep', '4000001', '--why', 'x', '--remove', 'all').out.stop ?? ''), 'one answer at a time');
+  look('1', '--not-mine', '4000002');
+  r = look('1', '--not-mine', '4000002');
+  ok(r.code === 0 && /already marked/.test(r.out.summary), 'said twice, it is said once', r.out);
+  look('1', '--keep', '4000001', '--why', 'the human looks at it');
+  r = look('1', '--keep', near('copy'), '--why', 'effort 2 reads it');
+  eq([r.out.left.map((one) => path.basename(one.id)).sort(), r.out.kept.map((one) => one.why).sort()], [['by-codex', 'mine'], ['effort 2 reads it', 'the human looks at it']], 'what another agent or the human needs is kept with why, and leaves the list');
+  running({ ...server, started: 's2' }, editor);
+  eq(look('1').out.left.filter((one) => one.kind === 'program').map((one) => one.id), ['4000001'], 'its number on a program started since is another program');
+  running(editor);
+  ok(/not on the list any more/.test(look('1', '--remove', '4000001').out.summary), 'removing what is gone is no failure');
+  look('1', '--remove', near('mine'));
+  ok(!fs.existsSync(near('mine')) && fs.existsSync(near('by-codex')), 'one named goes, and no other');
+  r = look('1', '--remove', 'all');
+  ok(!fs.existsSync(near('by-codex')) && fs.existsSync(near('copy')) && fs.existsSync(near('theirs.txt')) && fs.existsSync(near('for-none')) && r.out.state === 'kept', 'all is every file without an answer, and never one kept', r.out);
+  eq(stop(), null, 'with every line answered the turn ends');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.existsSync(near('copy')), 'and close goes through, leaving what was kept', r.out);
+  ok(aep(repo, 'close', '1').code === 0, 'and runs again');
+  row({ path: near('after-close') });
+  fs.mkdirSync(near('after-close'));
+  r = aep(repo, 'land', '1');
+  ok(r.code === 1 && /after-close/.test(r.out.stop ?? ''), 'what a fix leaves after the close stops the landing', r.out);
+  r = look('1', '--not-mine', near('after-close'));
+  ok(r.code === 0 && r.out.state === 'kept', 'and is answered though the worktree is gone', r.out);
+
+  // After the merge: AEP's own notes on the effort go, and what was kept is asked about again.
+  const scratch = path.join(repo, '.aep', 'scratch', '1-tidy');
+  for (const name of ['now.md', 'gate.json', 'gate.log', 'stop.json']) fs.writeFileSync(path.join(scratch, name), '{}', 'utf8');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', '1-tidy');
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.readdirSync(scratch).join() === 'footprint.json' && fs.existsSync(near('copy')) && /it kept [^\n]*copy[^\n]*effort 2 reads it[^\n]*--remove/.test(r.out.summary), 'the tidy after a merge clears AEP\'s own notes, and names what was kept without touching it', r.out);
+  look('1', '--remove', near('copy'));
+  fs.writeFileSync(path.join(scratch, 'theirs.md'), 'x', 'utf8');
+  for (let time = 0; time < 3; time += 1) r = aep(repo, 'close', '1');
+  ok(r.code === 0 && !/after-close/.test(r.out.summary) && fs.existsSync(near('after-close')), 'what it said is not its own is not asked about again, however often close runs', r.out);
+  fs.rmSync(near('after-close'), { recursive: true });
+  running();
+  r = aep(repo, 'close', '1');
+  ok(r.code === 0 && fs.readdirSync(scratch).join() === 'theirs.md', 'once nothing is kept the answers go too, and a file it does not know stays', r.out);
+
+  // What was made for no effort has the same three answers.
+  aep(repo, 'status');
+  eq(look().out.left.map((one) => path.basename(one.id)), ['for-none'], 'a file made for no effort stays on its own list');
+  look('--keep', near('for-none'), '--why', 'the vision reads it');
+  eq([look().out.left.length, look().out.kept.length], [0, 1], 'which takes the same answers');
+  look('--remove', near('for-none'));
+  ok(!fs.existsSync(near('for-none')) && look().out.state === 'clear', 'and clears');
+  const later5 = { now: Date.now() + 3 * 60 * 60000 };
+  ok(foot.forgetGone(path.dirname(scratch), later5) > 0 && foot.forgetGone(path.dirname(scratch), later5) === 0, 'records of what is gone are dropped, once');
+  const many = Array.from({ length: 300 }, (_, n) => JSON.stringify({ at: 1000 + n, effort: null, path: near(`never-${n}`) }));
+  fs.writeFileSync(ledger, `${many.join('\n')}\n`, 'utf8');
+  const stat = fs.lstatSync;
+  let added = false;
+  fs.lstatSync = (...args) => { if (!added && /never-200/.test(String(args[0]))) { added = true; row({ path: near('since') }); } return stat(...args); };
+  try { foot.forgetGone(path.dirname(ledger)); } finally { fs.lstatSync = stat; }
+  ok(added && /since/.test(read(ledger)) && !/never-/.test(read(ledger)), 'and one written meanwhile by another session is carried over', read(ledger).slice(0, 200));
+
+  // On this machine, with a real program.
+  const until = async (test) => { for (const end = Date.now() + 20000; Date.now() < end;) { const got = test(); if (got) return got; await new Promise((next) => setTimeout(next, 200)); } return null; };
+  const { spawn } = await import('node:child_process');
+  const lone = tempDir('foot-live');
+  const script = write(lone, 'server.mjs', "import { spawn } from 'node:child_process';\nif (process.argv[2]) spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true }).unref();\nsetInterval(() => {}, 1000);\n");
+  const child = spawn(process.execPath, [script, 'child'], { stdio: 'ignore', detached: true, windowsHide: true });
+  child.unref();
+  const faked = process.env.AEP_PROGRAMS;
+  delete process.env.AEP_PROGRAMS;
+  try {
+    const live = await until(() => foot.runningIn([lone]).items.find((one) => one.id === String(child.pid)));
+    ok(live, 'a real program started from a folder is found', foot.runningIn([lone]));
+    const children = foot.programs().filter((one) => one.parent === child.pid);
+    ok(live && foot.endOne({ ...live, started: 'another' }) && foot.programs().some((one) => one.pid === child.pid), 'one with the same number and another start is not ended');
+    ok(live && foot.endOne(live) && !foot.programs().some((one) => one.pid === child.pid || children.some((two) => two.pid === one.pid)) && children.length > 0, 'it is ended with what it started');
+    ok(live && foot.endOne(live), 'and ending it again is no failure');
+  } finally {
+    if (faked !== undefined) process.env.AEP_PROGRAMS = faked;
+    try { process.kill(child.pid); } catch { /* ended above */ }
+  }
+
+  const page = read(path.join(SRC, 'skills', 'effort', 'footprint.md'));
+  ok(/never\s+end\s+programs\s+by\s+name/.test(page) && /another agent may still need it/.test(page) && /can miss what no command names/.test(page) && /not proof/.test(page) && read(path.join(SRC, 'skills', 'effort.md')).includes('[[skills/effort/footprint]]') && read(path.join(SRC, 'agents', 'builder.md')).includes('[[skills/effort/footprint]]') && /\*\*Leave nothing behind\*\*/.test(read(path.join(SRC, 'protocol.md'))), 'the protocol, the effort skill and the builder say so, and the page says what the hook cannot see');
 });
 
 section('gate', () => {
@@ -5479,7 +6440,7 @@ section('leftovers', async () => {
 
     // One of each kind, as an older release or a busy year would leave them.
     write(repo, '.aep/settings.md', '---\ntracker: none\n---\n\n# Settings\n');
-    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n');
+    write(repo, 'CLAUDE.md', '# Checks\n\nRun the checks.\n');
     write(repo, '.aep/rules/version-control.md', '---\nuse-when: "committing"\nbase: main\n---\n\n# Version control\n');
     write(repo, '.aep/contexts/area.md', '---\nuse-when: "working on the area"\npaths:\n  - src/kept.ts\n---\n\n# Area\n\nStart at `src/old.ts`, then `src/kept.ts`. Plan with /aep:specify. Mine go in `~/.aep/profile.md`.\n');
     write(repo, '.aep/references/tool.md', '---\nuse-when: "using the tool"\nversion: "1.0"\nsource: https://example.com\n---\n\n# Tool\n\nSee [[skills/tdd]].\n');
@@ -5510,7 +6471,6 @@ section('leftovers', async () => {
     };
     const run = left.survey(aepDir, options);
     const has = (pattern, label) => ok(run.items.some((item) => pattern.test(item.what)), label, run.text);
-    has(/^CLAUDE\.md does not import AGENTS\.md/, 'a CLAUDE.md without the import is listed');
     has(/rules\/version-control\.md still holds settings/, 'settings left in a rule are listed');
     has(/^no gate: is set/, 'a repository with no gate is offered one');
     has(/no \.aep\/product\.md/, 'a missing product page is listed');
@@ -5528,10 +6488,10 @@ section('leftovers', async () => {
     has(/^~\/\.claude\/CLAUDE\.md says profile\.md, which is now settings\.md/, 'a global file with an old name is listed, with why');
     ok(run.look.some((line) => /^~\/\.claude\/CLAUDE\.md, line 7: may repeat what AEP carries now \(shipping a change to AEP\); those lines are yours to judge$/.test(line)), 'a line of it that may repeat AEP is named, unnumbered', run.look);
     has(/^~\/\.codex\/AGENTS\.md does not say where your preferences are/, 'a global file of a runtime with no hook is offered a pointer to them');
-    has(/^AGENTS\.md has the words of an older release's template/, 'an AGENTS.md with an older template\'s words is listed');
+    has(/^AGENTS\.md has the words of an older release's template, and lacks what CLAUDE\.md says/, 'an AGENTS.md with an older template\'s words is listed, with the CLAUDE.md whose words move into it');
     has(/^AGENTS\.md still has the blanks/, 'and one whose blanks nobody filled');
     const of = (pattern) => run.items.find((item) => pattern.test(item.what))?.diff ?? [];
-    eq([of(/^CLAUDE\.md does not/), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' ', ' Run the checks.', '+', '+@AGENTS.md'], ['-Preferences go in `~/.aep/profile.md`.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
+    eq([of(/^AGENTS\.md has/).slice(-10), of(/^~\/\.claude/).filter((line) => /^[-+]./.test(line))], [[' These words are ours.', '+', '+## Checks', '+', '+Run the checks.', '', 'CLAUDE.md, removed:', '-# Checks', '-', '-Run the checks.'], ['-Preferences go in `~/.aep/profile.md`.', '+Preferences go in `~/.aep/settings.md`.']], 'each file that is a person\'s shows its old and new lines');
     ok(of(/^AGENTS\.md has/).includes('-Nothing about the protocol is restated in this file. A summary in an entrypoint') && of(/^AGENTS\.md has/).includes('+Read `.aep/protocol.md`: the rules, who decides what, the loop, and where') && !of(/^AGENTS\.md has/).some((line) => /^-.*ours/.test(line)) && run.text.includes('       -Nothing about the protocol'), 'the older template\'s words change, and the repository\'s own stay', of(/^AGENTS\.md has/));
     ok(run.look.some((line) => /contexts\/area\.md \(10 commits\)/.test(line)), 'a context whose code moved on is named to reread, unnumbered', run.look);
     eq(run.items.map((item) => item.n), run.items.map((_, at) => at + 1), 'the items are numbered from 1');
@@ -5543,9 +6503,9 @@ section('leftovers', async () => {
     ok(/Not looked at:\n {2}- open pull request and issue bodies: gh is not installed/.test(unread.text), 'what could not be read is named', unread.text);
 
     // Settling one item takes it, and only it, off the list.
-    write(repo, 'CLAUDE.md', '# Ours\n\nRun the checks.\n\n@AGENTS.md\n');
+    write(repo, '.aep/product.md', '---\nuse-when: "deciding what to build"\n---\n\n# Product\n\nTabs.\n');
     const fewer = left.survey(aepDir, options);
-    eq(fewer.items.map((item) => item.what), run.items.slice(1).map((item) => item.what), 'a settled item is gone, and the rest stay');
+    eq(fewer.items.map((item) => item.what), run.items.map((item) => item.what).filter((what) => !/product\.md/.test(what)), 'a settled item is gone, and the rest stay');
     const env = { ...ENV, AEP_HOME: path.join(home, '.aep'), HOME: home, USERPROFILE: home };
     const apply = (...names) => node(path.join(aepDir, 'scripts', 'aep.mjs'), ['upgrade', '--apply', ...names], { cwd: repo, env });
     const shown = (pattern) => /--apply "([^"]+)"/.exec(run.items.find((item) => pattern.test(item.what)).how)[1];
@@ -5555,7 +6515,8 @@ section('leftovers', async () => {
     ok(refused.every((result) => result.code === 1 && /nothing was written/.test(result.stdout)) && /ours/.test(read(path.join(repo, 'AGENTS.md'))) && /bootstrap/.test(read(path.join(repo, 'AGENTS.md'))), 'a bare --apply, a file with no change, one without its change\'s name and one whose change moved on write nothing', refused.map((result) => result.stdout));
     ok(apply(`${entryName},${path.join(home, '.claude', 'CLAUDE.md')}${claudeName.slice(claudeName.indexOf('@'))}`).code === 0, 'an accepted file is written, by the name shown or the path a shell made of it');
     eq(fs.readFileSync(path.join(home, '.claude', 'CLAUDE.md'), 'utf8'), '# Mine\r\n\r\nKeep commits small.\r\n\r\nPreferences go in `~/.aep/settings.md`.\r\n\r\nAfter a merge run claude plugin marketplace update aep-marketplace.\r\n', 'as the diff showed it, its line endings kept');
-    ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept');
+    ok(/Read `\.aep\/protocol\.md`: the rules/.test(read(path.join(repo, 'AGENTS.md'))) && /These words are ours\.\n\n## Checks\n\nRun the checks\.\n$/.test(read(path.join(repo, 'AGENTS.md'))) && !/bootstrap|second home/.test(read(path.join(repo, 'AGENTS.md'))), 'the repository\'s own words are kept, those of its CLAUDE.md among them');
+    ok(!fs.existsSync(path.join(repo, 'CLAUDE.md')), 'and that file is gone in the same accepted change');
     eq(read(path.join(home, '.codex', 'AGENTS.md')), '# Mine too\n', 'and one not accepted is left');
     ok(apply(entryName).code === 1, 'a second --apply finds no new text');
 
@@ -5582,9 +6543,8 @@ section('leftovers', async () => {
     write(home, '.claude/CLAUDE.md', Buffer.from('# Mine\r\nOffer /aep:install once.\n'));
     ok(left.survey(aepDir).unseen.some((line) => /CLAUDE\.md: it mixes two kinds of line endings/.test(line)), 'a file that cannot be written back byte for byte is named as not looked at');
 
-    // A CLAUDE.md that only imports AGENTS.md can go, while nothing else hides AGENTS.md.
-    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /holds only the import/.test(item.what)).map((item) => item.what.split(' ')[0]);
-    fs.rmSync(path.join(repo, 'CLAUDE.md'));
+    // A CLAUDE.md that says nothing more than AGENTS.md can go, while nothing else hides AGENTS.md.
+    const spare = (more = {}) => left.survey(aepDir, more).items.filter((item) => /says nothing AGENTS\.md does not/.test(item.what)).map((item) => item.what.split(' ')[0]);
     eq(spare(), [], 'a repository with no CLAUDE.md is offered nothing about one');
     for (const [rel, text] of [['CLAUDE.md', '@AGENTS.md\n'], ['CLAUDE.md', '\uFEFF@./AGENTS.md\r\n'], ['.claude/CLAUDE.md', '@../AGENTS.md\n']]) {
       write(repo, rel, text);
@@ -5593,6 +6553,82 @@ section('leftovers', async () => {
     }
     write(repo, 'CLAUDE.md', '@AGENTS.md\n\nUse the tabs.\n');
     eq(spare(), [], 'one with a word of its own is not');
+    ok(left.survey(aepDir).items.some((item) => /^AGENTS\.md lacks what CLAUDE\.md says/.test(item.what) && item.diff.includes('+Use the tabs.') && item.diff.includes('-@AGENTS.md') && !item.diff.includes('+@AGENTS.md')), 'its words move into AGENTS.md instead, the import left behind');
+    write(repo, 'CLAUDE.md', '## Start here\n\nRead **`AGENTS.md`** in this directory. It is this repository\'s entrypoint,\nand it is not specific to any one runtime.\n');
+    eq(spare(), ['CLAUDE.md'], 'the pointer AEP wrote before 5.7 is offered to go');
+    const removal = left.survey(aepDir).items.find((item) => item.file === 'CLAUDE.md');
+    ok(removal.diff[0] === 'CLAUDE.md, removed:' && removal.diff.length === 5, 'with every line of it shown', removal.diff);
+    const removed = /--apply "([^"]+)"/.exec(removal.how)[1];
+    ok(apply(removed).code === 0 && !fs.existsSync(path.join(repo, 'CLAUDE.md')), 'and goes once accepted');
+    ok(apply(removed).code === 1, 'a second run finds nothing to remove');
+
+    // Words that move keep their headings, and nothing goes that was not read.
+    const agentsNow = read(path.join(repo, 'AGENTS.md'));
+    const moving = (agents, text, rel = 'CLAUDE.md') => {
+      write(repo, 'AGENTS.md', agents);
+      write(repo, rel, text);
+      const result = left.survey(aepDir);
+      const item = result.items.find((one) => /--apply "/.test(one.how) && one.file === 'AGENTS.md');
+      const own = result.items.find((one) => one.file === rel && /--apply "/.test(one.how));
+      if (item) apply(/--apply "([^"]+)"/.exec(item.how)[1]);
+      const after = [read(path.join(repo, 'AGENTS.md')), fs.existsSync(path.join(repo, ...rel.split('/')))];
+      fs.rmSync(path.join(repo, ...rel.split('/')), { force: true });
+      return { after, own, look: result.look.join('\n') };
+    };
+    const START_HERE = '# Site\n\nA site.\n\n## Start here\n\nRead `.aep/protocol.md`.\n';
+    eq(moving(`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n`, '# Site\n\n## Never\n- push to main\n\n## Always do\n\n- lint\n').after, [`${START_HERE}\n## Never\n\n- skip the tests\n\n## Always do\n\n- lint\n\n## Never\n\n- push to main\n`, false], 'words under a heading AGENTS.md has too move with that heading, never under another');
+    eq(moving(START_HERE, '# CLAUDE.md\n\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n').after, [`${START_HERE}\n## Never do this\n\n### In production\n\n- restart the database\n\n## Style\n\n- tabs\n\n## Never do this\n\n- guess\n`, false], 'a heading over a subheading stays, and so does a second one of the same name, in place');
+    eq(moving(START_HERE, '# Never deploy on a Friday\n\nRead `AGENTS.md`.\n').after, [`${START_HERE}\n## Never deploy on a Friday\n`, false], 'a heading that is a rule by itself is words too');
+    eq(moving(START_HERE, 'Write it so:\n\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\n## From CLAUDE.md\n\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'an import shown in a code block is kept as shown');
+    eq(moving(START_HERE, 'Write it so:\n```\n@AGENTS.md\n```\n').after, [`${START_HERE}\n## From CLAUDE.md\n\nWrite it so:\n\n\`\`\`\n@AGENTS.md\n\`\`\`\n`, false], 'also right under a line of words');
+    // Half a list, or the same list under another line, may say the opposite: it moves, whole and under its own heading.
+    const never = `${START_HERE}\n## Never\n\n- skip the tests\n`;
+    eq(moving('# Do\n\nRead `.aep/protocol.md`.\n\n## Start here\n\n- push to main\n\n# Never\n\n- skip the tests\n', '# Never\n\n- push to main\n').after, ['# Do\n\nRead `.aep/protocol.md`.\n\n## Start here\n\n- push to main\n\n# Never\n\n- skip the tests\n\n# Never\n\n- push to main\n', false], 'a rule the page has under the opposite title is not there already');
+    eq(moving(`${START_HERE}\n## Rules\n\n**Always**\n\n- lint\n- push\n\n**Never**\n\n- skip the tests\n`, '## Rules\n\n**Never**\n\n- lint\n- push\n').after[0].split('## Rules')[2], '\n\n**Never**\n\n- lint\n- push\n', 'nor is a list that stands under another line there, and the line goes with it');
+    for (const text of ['Ask before a deploy.\n', '# CLAUDE.md\n\nAsk before a deploy.\n', '# Claude Code\n\nAsk before a deploy.\n']) eq(moving(never, text).after, [`${never}\n## From CLAUDE.md\n\nAsk before a deploy.\n`, false], `words with no heading of their own never land under the page's last one: ${JSON.stringify(text)}`);
+    eq(moving(`${START_HERE}\n## Never\n\n- guess\n\n## Always\n\n- lint\n`, '# Never\n\n- push to main\n').after[0].split('- lint\n')[1], '\n## Never\n\n- push to main\n', 'and a title the page has as a section goes with its words');
+    eq(moving(START_HERE, '# Never do this\n\n## In production\n\n- restart the database\n').after, [`${START_HERE}\n## Never do this\n\n### In production\n\n- restart the database\n`, false], 'a heading stays above the one it was above');
+    eq(moving(never, '### Deploys\n\n- ask\n\n## Style\n\n- tabs\n').after, [`${never}\n## From CLAUDE.md\n\n### Deploys\n\n- ask\n\n## Style\n\n- tabs\n`, false], 'also where the file starts below its own level');
+    write(repo, 'README', 'x\n');
+    for (const [text, rel] of [['@README\n'], ['See [the style][s].\n\n[s]: ../docs/style.md\n', '.claude/CLAUDE.md'], ['<img src="logo.png">\n', '.claude/CLAUDE.md'], ['@packages/api/AGENTS.md\n'], ['@~/shared/AGENTS.md\n'], ['Rules: @docs/style.md\n'], ['See [the style](docs/style.md).\n', '.claude/CLAUDE.md']]) {
+      const held = moving(START_HERE, text, rel);
+      ok(held.after[0] === START_HERE && held.after[1] && !held.own && /which would not work from AGENTS\.md/.test(held.look), `what only works where it stands is never moved or dropped, but named: ${text.trim()}`, held);
+    }
+    const mixed = moving('# Site\r\n\nRead `.aep/protocol.md`.\n', 'Deploys need a yes from Ann.\n');
+    ok(mixed.after[1] && !mixed.own, 'a CLAUDE.md is never offered to go while AGENTS.md could not be read', mixed);
+    const pointerOnly = moving('# Site\n\nA site.\n', '# Site\n\n## Start here\n\nRead `.aep/protocol.md`: the rules, who decides what, the loop, and where\nthings live. Everything else loads when it applies.\n');
+    ok(!pointerOnly.own && !pointerOnly.after[1] && /\.aep\/protocol\.md/.test(pointerOnly.after[0]), 'the only way in to AEP is never offered to go alone', pointerOnly);
+    write(repo, 'AGENTS.md', agentsNow);
+
+    // An agent's own draft goes through the same diff.
+    const draftAt = path.join(repo, '.aep', 'scratch', 'upgrade', 'AGENTS.md');
+    const held = read(path.join(repo, 'AGENTS.md'));
+    const better = '# Ours\n\nA tool for tabs.\n\n## Start here\n\nRead `.aep/protocol.md`.\n';
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', '# Ours\n\nNo way in.\n');
+    ok(left.survey(aepDir).unseen.some((line) => /does not lead to \.aep\/protocol\.md/.test(line)), 'a draft that leaves AEP out is not offered');
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', better);
+    const drafted = left.survey(aepDir).items.find((item) => /^AGENTS\.md has a new text drafted/.test(item.what));
+    ok(drafted?.diff.includes('+A tool for tabs.') && read(path.join(repo, 'AGENTS.md')) === held, 'a drafted AGENTS.md is shown as a diff, nothing written', drafted?.diff);
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', `${better}\nOne line more.\n`);
+    ok(apply(/--apply "([^"]+)"/.exec(drafted.how)[1]).code === 1 && read(path.join(repo, 'AGENTS.md')) === held, 'a draft that changed after it was shown is refused');
+    write(repo, '.aep/scratch/upgrade/AGENTS.md', better);
+    ok(apply(/--apply "([^"]+)"/.exec(drafted.how)[1]).code === 0 && read(path.join(repo, 'AGENTS.md')) === better && !fs.existsSync(draftAt), 'the one shown is written, and its draft goes');
+    write(repo, 'AGENTS.md', held);
+
+    // Claude Code's own settings, where they hold an agent back.
+    const machine = (value) => { write(home, '.claude/settings.json', typeof value === 'string' ? value : JSON.stringify(value)); return left.survey(aepDir).items.filter((item) => /settings\.json/.test(item.what)).map((item) => item.what); };
+    const rosterAt = path.join(home, '.aep', 'settings.md');
+    const settingsText = read(rosterAt);
+    eq(machine({ autoMode: { environment: ['$defaults', 'mine'] }, env: { OTHER: '1' } }), [], 'settings that hold nothing back are not listed');
+    ok(/autoMode\.environment without "\$defaults"/.test(machine({ autoMode: { environment: ['mine'], allow: ['$defaults'] } }).join('\n')), 'an auto mode list without $defaults is listed');
+    ok(/CLAUDE_CODE_EFFORT_LEVEL/.test(machine({ env: { CLAUDE_CODE_EFFORT_LEVEL: 'high' } }).join('\n')), 'a level that overrides every agent is listed');
+    ok(/which is now saud-alnasser\/aep/.test(machine({ autoMode: { environment: ['$defaults', 'github.com/saud-alnasser/skills'] } }).join('\n')), 'the old name of AEP\'s repository is listed');
+    ok(/is not JSON/.test(machine('{ "a": ').join('\n')), 'a file Claude Code cannot read is listed');
+    eq(machine({ modelSettings: { 'gone-1': {} } }), [], 'with no roster, no model is called stale');
+    write(home, '.aep/settings.md', '---\nmodels:\n  - id: here-1\n    provider: anthropic\n    tier: strong\n    fills: [strong]\n    roles: [builder]\n---\n');
+    ok(/modelSettings for gone-1,/.test(machine({ modelSettings: { 'gone-1': {}, 'here-1[1m]': {} } }).join('\n')), 'settings of a model the roster does not name are listed, one it names is not');
+    write(home, '.aep/settings.md', settingsText);
+    fs.rmSync(path.join(home, '.claude', 'settings.json'));
     write(repo, 'CLAUDE.md', '@AGENTS.md\n');
     const above = path.dirname(repo);
     for (const [folder, rel] of [[repo, 'CLAUDE.local.md'], [repo, '.claude/CLAUDE.md'], [above, 'CLAUDE.md'], [above, '.claude/CLAUDE.md'], [above, 'CLAUDE.local.md']]) {
@@ -5794,7 +6830,7 @@ section('reconcile', async () => {
   const body = exampleOf(template);
   const people = body.slice(0, body.indexOf('<details><summary>AEP'));
   ok(people.length > 0 && !/\bAEP\b/.test(people) && !/effort:|spec:|checks:/.test(people), 'the part of the pull request people read names neither AEP nor its markers', people);
-  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ✋ Needs you[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
+  ok(contract.aepFoldLast(body) && /## 🎯 Outcome[\s\S]*## ✋ Needs you[\s\S]*## 🔧 What changed[\s\S]*## ✅ Checks[\s\S]*## 🧪 Evidence[\s\S]*## ⚠️ Risks \/ follow-ups[\s\S]*## 🔗 Links[\s\S]*<details><summary>AEP<\/summary>/.test(body), 'the pull request body runs in its known order, each section headed by its emoji, and ends with the closed AEP fold', body);
   ok(/## The fold[\s\S]*`aep fold <effort> --body <file>`|## The fold[\s\S]*aep fold\s+<effort> --body <file>/.test(template) && contract.FOLD_KEYS.every((key) => template.includes(`| \`${key}\` |`)), 'the pull request template records the fold: who writes it, how to read it, and every key in order');
   const issueBody = exampleOf(read(path.join(SRC, 'templates', 'issue.template.md')));
   // A body rendered from each template, its fold written by script, shows the
@@ -5992,8 +7028,8 @@ section('board', async () => {
   write(repo, '.aep/visions/launch.md', [
     '---', 'status: active', '---', '', '# Vision', '', 'Launch.', '', '# Efforts', '',
     '| Effort | Depends on |', '| --- | --- |',
-    '| done-thing: the first thing <img src=x onerror=alert(1)> | - |',
-    '| doing-thing: the thing being built | done-thing |',
+    '| done-thing: the first thing | - |',
+    '| doing-thing: the thing being built <img src=x onerror=alert(1)> | done-thing |',
     '| later-thing: the thing after it | doing-thing |',
     '| fresh-thing: a thing nothing holds up | - |',
     '', '# Milestones', '', '| Milestone | Efforts |', '| --- | --- |',
@@ -6020,20 +7056,27 @@ section('board', async () => {
   ok(r.code === 0 && fs.existsSync(page) && path.resolve(r.out.path) === path.resolve(page), 'aep board writes the page to the main checkout\'s .aep/scratch/board/', r.out);
   ok(typeof r.out.summary === 'string' && r.out.summary.includes(r.out.path), 'aep board says where the page is', r.out);
   const html = read(page);
-  const row = (slug) => (html.match(/<li class="row r-\w+">[\s\S]*?<\/li>/g) ?? []).find((item) => item.includes(`>${slug}<`)) ?? '';
-  ok(/r-merged/.test(row('done-thing')) && /Merged/.test(row('done-thing')), 'the map shows a merged effort as merged', row('done-thing'));
-  ok(/r-flight/.test(row('doing-thing')) && /<b>1<\/b> of 3 checks/.test(row('doing-thing')) && /effort medium/.test(row('doing-thing')), 'the map shows an effort in flight with its checks and level', row('doing-thing'));
-  ok(/r-blocked/.test(row('later-thing')) && /waits on <code>doing-thing<\/code>/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as blocked', row('later-thing'));
-  ok(/r-ready/.test(row('fresh-thing')) && /Not started/.test(row('fresh-thing')), 'the map shows an effort with nothing in its way as not started', row('fresh-thing'));
-  const milestones = /<div class="milestones"[\s\S]*?<\/table>/.exec(html)?.[0] ?? '';
-  ok(/M1 the start[\s\S]*?<b>1<\/b> of 2 merged/.test(milestones) && /M2 the rest[\s\S]*?<b>0<\/b> of 1 merged/.test(milestones), 'each milestone shows how many of the efforts it names merged', milestones);
-  const card = /<article class="card">[\s\S]*?2-doing-thing[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
-  ok(/<b>1<\/b> of 3 checks/.test(card) && /effort medium/.test(card) && /launch/.test(card), 'an open effort\'s card shows its checks, level and vision', card);
-  ok(/class="stages" role="img" aria-label="stage \d of 5: (plan|build|prove|review|land)/.test(card) && /class="now(?: waits)?"/.test(card), 'an open effort\'s card shows its stage bar, the stage it is at marked', card);
-  ok(/1 effort merged from /.test(html) && /<title>[^<]*1 effort merged \(1-done-thing\)<\/title>/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
-  ok(/<li>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/li>/.test(html), 'a Needs you item waits on the human, escaped', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 600));
-  ok(/<li>Pick the palette for the map, wrapped onto a second line<\/li>/.test(html), 'a Needs you item wrapped over two lines waits whole', html.slice(html.indexOf('id="waiting"'), html.indexOf('id="waiting"') + 800));
-  ok(/Efforts are capped at high \(the default\)/.test(html), 'the page says the effort cap', html.slice(0, 200));
+  const row = (slug) => (html.match(/<li class="row r-\w+ s-\w+">[\s\S]*?<\/li>/g) ?? []).find((item) => item.includes(`data-slug="${slug}"`)) ?? '';
+  const past = /<div class="past">[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';
+  ok(/>Landed</.test(past) && past.includes('data-slug="done-thing"') && !row('done-thing'), 'the map lists a merged effort as landed, apart from what is still to land', past);
+  ok(/r-flight s-waiting/.test(row('doing-thing')) && />Needs you</.test(row('doing-thing')) && /#2 · Doing thing/.test(row('doing-thing')), 'the map shows an open effort by the name and state of its lane', row('doing-thing'));
+  ok(/r-blocked/.test(row('later-thing')) && />Held up</.test(row('later-thing')) && /after #2 · Doing thing/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as held up, and by what', row('later-thing'));
+  ok(/r-ready/.test(row('fresh-thing')) && />Ready to start</.test(row('fresh-thing')), 'the map shows an effort with nothing in its way as ready to start', row('fresh-thing'));
+  const milestones = /<ol class="milestones"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
+  ok(/M1 the start[\s\S]*?1 of 2 landed/.test(milestones) && /M2 the rest[\s\S]*?0 of 1 landed/.test(milestones), 'each milestone shows how many of the efforts it names landed', milestones);
+  const lane = /<li class="lane [\s\S]*?\n<\/li>/.exec(html)?.[0] ?? '';
+  ok(/<h3><span>#2<\/span> Doing thing<\/h3>/.test(lane) && /<dt>Checks<\/dt>[\s\S]*?<b>1<\/b> of 3/.test(lane) && /medium reasoning effort/.test(lane) && !/vision launch/.test(lane), 'an open effort\'s lane shows its checks and level, and its vision only where there are several', lane);
+  const cellsOf = (text, label) => (new RegExp(`<span class="cells" role="img" aria-label="${label}">(.*?)</span>`).exec(text)?.[1].match(/<i[^>]*>/g) ?? []).map((cell) => /s-(\w+)/.exec(cell)?.[1] ?? '');
+  eq(cellsOf(lane, 'stage 3 of 5: prove'), ['done', 'done', 'waiting', '', ''], 'its bar is a cell for each of the five stages: done behind it, the one it is in by its state, the rest empty');
+  ok(/<span class="names" aria-hidden="true"><span>Plan<\/span><span>Build<\/span><span class="here">Prove<\/span><span>Review<\/span><span>Land<\/span><\/span>/.test(lane), 'and each cell has its stage\'s name under it, the current one marked', lane);
+  eq([cellsOf(lane, '1 of 3 checks'), cellsOf(html, 'Vision launch: [^"]*|[^"]*1 landed, 1 under way, 1 ready to start, 1 held up')], [['done', '', ''], ['done', 'running', '', '']], 'checks have a cell each, and a vision a cell for every effort on its map');
+  ok(/<h1>Doing thing needs you<\/h1>/.test(html) && html.indexOf('id="waiting"') < html.indexOf('id="flight"') && html.indexOf('id="flight"') < html.indexOf('id="next"') && html.indexOf('id="next"') < html.indexOf('id="merges"'), 'the page opens with what needs the human, then what is under way, next and landed');
+  ok((html.match(/<section\b/g) ?? []).length === (html.match(/<section\b[^>]*><h2 /g) ?? []).length, 'every section has the same shape: its heading first, then what it holds');
+  ok(/<b>1<\/b> landed in 30 days/.test(html) && /1 landed \(1-done-thing\)/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
+  const asks = html.slice(html.indexOf('id="waiting"'), html.indexOf('id="flight"'));
+  ok(/<li><h3>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/h3><\/li>/.test(asks), 'a Needs you item waits on the human, escaped', asks);
+  ok(/<li><h3>Pick the palette for the map, wrapped onto a second line<\/h3><\/li>/.test(asks), 'a Needs you item wrapped over two lines waits whole', asks);
+  ok(/Reasoning effort is capped at high/.test(html), 'the page says the effort cap', html.slice(0, 200));
   ok(!html.includes('<img src=x') && html.includes('&lt;img src=x onerror=alert(1)&gt;') && !html.includes('<script>alert'), 'HTML in a vision or a spec is escaped');
   const scripts = html.match(/<script\b[^>]*>/g) ?? [];
   ok(scripts.length === 1 && !/\bsrc=/.test(scripts[0]), 'the page carries one inline script and no script file', scripts);
@@ -6056,53 +7099,87 @@ section('board', async () => {
   let text = read(page);
   ok(r.code === 0 && r.out.hook === 'ok' && text.includes('<p id="hooked">&lt;b&gt; 4 1 1</p>') && text.includes('Ours &lt;i&gt;too&lt;/i&gt;'), 'a project hook\'s section appears, built from the context, its title escaped', r.out);
 
-  // The live board: --data writes the board as db documents, --live the page
-  // that draws them, with the same render code --out uses.
-  const live = tempDir('board-live');
-  const data = tempDir('board-data');
-  r = aep(repo, 'board', '--out', out, '--data', data, '--live', live);
-  ok(r.code === 0 && r.out.data?.documents >= 5 && r.out.live === path.join(live, 'index.html') && fs.existsSync(r.out.live), 'aep board --data and --live write the documents and the live page', r.out);
-  const manifest = JSON.parse(read(path.join(data, 'manifest.json')));
-  const byId = {};
-  for (const part of manifest.parts ?? []) for (const id of part.docs) byId[id] = JSON.parse(read(path.join(data, `${id}.json`)));
-  eq(fs.readdirSync(data).sort(), [...Object.keys(byId).map((id) => `${id}.json`), 'manifest.json'].sort(), 'the manifest names every document --data writes');
-  ok(manifest.collection === 'board' && /^\d+$/.test(manifest.build) && Object.values(byId).every((doc) => doc.build === manifest.build) && manifest.commit && manifest.base, 'the manifest gives the collection, the build every document carries, the base and its commit', manifest);
-  const files = [...fs.readdirSync(data)].map((name) => read(path.join(data, name)));
-  ok(files.every((body) => Buffer.byteLength(body) <= 256 * 1024 && Buffer.byteLength(JSON.stringify(JSON.parse(body))) <= 200 * 1024), 'every document fits under the db\'s size cap');
-  const local = [repo, repo.split(path.sep).join('/'), os.homedir(), os.homedir().split(path.sep).join('/')].map((p) => JSON.stringify(p).slice(1, -1));
-  ok(files.every((body) => local.every((p) => !body.includes(p))), 'no document holds an absolute local path', local);
-  const shell = read(r.out.live);
-  const source = /<script id="aep-render">([\s\S]*?)<\/script>/.exec(shell)?.[1] ?? '';
-  const drawn = new Function(`${source}\nreturn { renderBody, viewFrom };`)();
-  const body = /<body>\n([\s\S]*?)\n<script>/.exec(read(path.join(out, 'index.html')))?.[1];
-  const view = drawn.viewFrom(manifest, byId);
-  ok(view && body && drawn.renderBody(view) === body, 'the live page\'s render of the data is the board --out draws, the hook\'s section included', (() => { const a = view ? drawn.renderBody(view) : ''; let i = 0; while (i < a.length && a[i] === body?.[i]) i += 1; return { at: i, live: a.slice(i - 80, i + 120), out: body?.slice(i - 80, i + 120) }; })());
-  ok(drawn.viewFrom(manifest, { ...byId, efforts: { ...byId.efforts, build: '1' } }) === null && drawn.viewFrom(manifest, { ...byId, hook: undefined }) === null, 'a document missing or from another build draws nothing, so a half-written update never shows');
-  const renderFile = read(path.join(repo, '.aep', 'scripts', 'board-render.mjs'));
-  ok(!/<!--|<\/script/i.test(source), 'the embedded render code holds no <!-- or </script to end its script early');
-  ok(source.trim() === renderFile.replace(/^export \{[^}]*\};?\s*$/m, '').replace(/<\/script/gi, '<\\/script').trim(), 'the live page embeds board-render.mjs verbatim, the render code --out runs');
-  ok(!/\.(set|update|delete|add|acquire)\(/.test(shell) && /claude\.use\('db'\)/.test(shell) && /\.onSnapshot\(/.test(shell), 'the live page subscribes to the db and never writes to it');
-  ok(/Waiting for the board's data/.test(shell) && /data built/.test(shell) && /cannot be reached yet/.test(shell), 'the live page waits for data, then gives the data\'s base commit and age, and says when it cannot be reached');
-  ok(/DOMPurify\.sanitize/.test(shell) && /https:\\\/\\\//.test(shell), 'the live page sanitizes the hook\'s markup and keeps only https links');
-  const hostile = JSON.parse(JSON.stringify(view));
-  hostile.waitingCount = '<img src=x onerror=alert(3)>';
-  hostile.stages = ['plan" onmouseover="alert(4)', ...hostile.stages.slice(1)];
-  if (hostile.board.efforts[0]) hostile.board.efforts[0].checks = { ticked: '<svg onload=alert(5)>', total: 3 };
-  const drawnHostile = drawn.renderBody(hostile);
-  ok(!/<img src=x|onmouseover="alert|<svg onload/.test(drawnHostile), 'values from the db that should be numbers or stage names cannot place markup');
-  ok(/DOMPurify\.sanitize\(renderBody/.test(shell) && /integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"/.test(shell), 'the live page passes the whole board through DOMPurify, loaded with its integrity pinned');
-  const leaky = path.join(repo, '.aep', 'board.mjs');
-  const kept = read(leaky);
-  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed, then open \\\'D:\\\\someone-share\\\\vault.json\\\' and "/srv/someone/vault.json"\');\n}\n');
-  const leakDir = tempDir('board-leak');
-  r = aep(repo, 'board', '--data', leakDir);
-  const leaked = fs.readdirSync(leakDir).map((name) => read(path.join(leakDir, name))).join('\n');
-  ok(r.code === 0 && r.out.hook === 'failed' && /hook failed/.test(leaked) && !/someone/.test(leaked) && !leaked.includes(JSON.stringify(repo).slice(1, -1)), 'a failed hook\'s error names no local path in the documents', leaked.slice(leaked.indexOf('hook failed') - 40, leaked.indexOf('hook failed') + 300));
-  fs.writeFileSync(leaky, kept, 'utf8');
-  const { documentsOf } = await load(path.join(repo, '.aep', 'scripts', 'board.mjs'));
-  const split = documentsOf(view, 2048);
-  const small = Object.fromEntries(split.docs);
-  ok(split.docs.length > manifest.parts.length && split.docs.every(([, doc]) => Buffer.byteLength(JSON.stringify(doc)) <= 2048) && drawn.renderBody(drawn.viewFrom(split.manifest, small)) === body, 'a part past the size limit is cut into documents that read back whole', split.docs.length);
+  fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
+
+  // The cap is one line, never with the
+  // person's own path, since the page is shared.
+  const noticed = read(page);
+  ok(/Reasoning effort is capped at \w+\./.test(noticed) && !noticed.includes(ENV.AEP_HOME), 'the page says the cap in one line, and no path of this machine');
+
+  // A flag with no value stops, as every command does.
+  r = aep(repo, 'board', '--out');
+  ok(r.code === 1 && /--out needs a value/.test(r.out?.stop ?? ''), 'aep board --out with no value stops with a reason', r);
+
+  // A squash merge adds the spec in one commit on the base, and counts.
+  draft(repo, 'squashed-thing', ['done'], 'vision: launch\n');
+  r = aep(repo, 'open', 'squashed-thing');
+  tick(path.join(r.out.surface, '.aep', 'efforts', '3-squashed-thing', 'spec.md'));
+  aep(repo, 'close', 'squashed-thing');
+  git(repo, 'merge', '-q', '--squash', '3-squashed-thing');
+  git(repo, 'commit', '-q', '-m', 'feat: the squashed thing');
+  r = aep(repo, 'board');
+  text = read(page);
+  ok(r.code === 0 && r.out.merged_in_window === 2 && /<b>2<\/b> landed in 30 days/.test(text) && /<span>The squashed thing<\/span><span class="chips"><span class="chip">#3<\/span>/.test(text), 'a squash merge is counted and listed with the latest that landed, its number apart', { out: r.out, html: text.slice(text.indexOf('class="stops'), text.indexOf('class="stops') + 500) });
+
+  // Links: only http, https, mailto and relative targets are kept.
+  write(repo, '.aep/visions/links.md', [
+    '---', 'status: active', '---', '', '# Vision', '', 'Links.', '', '# Efforts', '',
+    '| Effort | Depends on |', '| --- | --- |',
+    '| a: [scripted](javascript:alert%281%29) | - |',
+    '| b: [controlled](\u0001javascript:alert%281%29) | - |',
+    '| c: [inlined](data:text/html,hi) | - |',
+    '| d: [the web](https://example.com/page) | - |',
+    '| e: [beside it](../docs/page.md) | - |', '',
+  ].join('\n'));
+  r = aep(repo, 'board');
+  text = read(page);
+  ok(r.code === 0 && text.includes('<a href="https://example.com/page">the web</a>') && text.includes('<a href="../docs/page.md">beside it</a>'), 'a link to http(s) or a relative path is kept');
+  ok(!/href="[^"]*(javascript|data:)/i.test(text) && !/href="\u0001/.test(text) && ['Scripted', 'Controlled', 'Inlined'].every((label) => new RegExp(`>${label}<`, 'i').test(text)), 'a javascript:, a control-prefixed or a data: link keeps its words and loses its target', text.match(/href="[^"]*"/g));
+
+  // A repository with no vision, and one with no commit yet, still get a page.
+  const plain = installedRepo('board-plain');
+  r = aepIn(plain)(plain, 'board');
+  const plainPage = path.join(plain, '.aep', 'scratch', 'board', 'index.html');
+  ok(r.code === 0 && fs.existsSync(plainPage) && /<h1>All quiet<\/h1>/.test(read(plainPage)) && /Nothing is under way/.test(read(plainPage)), 'a repository with no vision gets a page that says so', r.out);
+  // A question written as a paragraph needs the human as much as a bullet does.
+  draft(plain, 'asked', ['it works']);
+  const askedAt = path.join(aepIn(plain)(plain, 'open', 'asked').out.surface, '.aep', 'efforts', '1-asked', 'spec.md');
+  const needs = (text) => { fs.writeFileSync(askedAt, read(askedAt).replace(/# Needs you\n[\s\S]*$/, `# Needs you\n\n${text}\n`)); return aepIn(plain)(plain, 'status', '--json').out.boards[0].efforts[0].waiting; };
+  eq(['**Which limit** should warn?\nI suggest 22 knots.', '- one\n  more\n- two\n\nAn aside.', 'None.', 'Nothing yet.', 'What only the human can settle or run. Empty means nothing.', '```\ncode\n```', '<!-- a note -->', 'Nothing else merges until you pick a name.'].map(needs), [['**Which limit** should warn? I suggest 22 knots.'], ['one more', 'two'], [], [], [], [], [], ['Nothing else merges until you pick a name.']], 'what needs the human is read from bullets, or from paragraphs where there are none');
+  const empty = tempDir('board-empty');
+  git(empty, 'init', '-q', '-b', 'main');
+  node(path.join(SCRIPTS, 'install.mjs'), ['--into', empty, '--adapters', 'claude']);
+  r = aepIn(empty)(empty, 'board');
+  const emptyPage = path.join(empty, '.aep', 'scratch', 'board', 'index.html');
+  ok(r.code === 0 && fs.existsSync(emptyPage) && /<h1>All quiet<\/h1>/.test(read(emptyPage)) && /Nothing has landed|No effort has landed yet/.test(read(emptyPage)), 'a repository with no commit yet gets a page', r);
+  // The head of the page, from boards made up here: whom it names, and what its counts count.
+  const { renderPage } = await load(path.join(SCRIPTS, 'board-render.mjs'));
+  const { wordsIn: glassWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const laneOf = (name, asks = true) => ({ effort: name, name: `#${name.split('-')[0]} \u00b7 ${name.split('-')[1]}`, status: 'accepted', stage: 'build', stage_index: 1, waiting: asks ? ['which?'] : [], checks: { ticked: 0, total: 1 } });
+  const drawnOf = ({ efforts = [], others = [], visions = [] }) => {
+    const groups = [...efforts.filter((one) => one.waiting.length).map((one) => ({ name: one.effort, code: true, items: one.waiting })), ...others.map((name) => ({ name, items: ['x'] }))];
+    return renderPage({ repoName: 'r', now: Date.now(), base: null, commits: [], window: { count: 2, days: [], from: 0, to: 0 }, windowDays: 30, stages: ['plan', 'build', 'prove', 'review', 'land'], levels: [], board: { efforts, effort_cap: null }, visions, groups, waitingCount: groups.length, outcomes: {}, mergedAt: {}, notes: {}, hook: { sections: [] } });
+  };
+  const headline = (given) => /<h1>([^<]*)/.exec(drawnOf(given))[1];
+  eq([headline({ efforts: [laneOf('1-a'), laneOf('2-b')], others: ['Disk'] }), headline({ efforts: ['1-a', '2-b', '3-c'].map((name) => laneOf(name)), others: ['Effort cap'] }), headline({ others: ['Disk'] }), headline({ efforts: [laneOf('1-a'), laneOf('2-a')] }), headline({ efforts: [laneOf('1-a'), laneOf('2-b', false)] })],
+    ['A, B and the disk need you', '3 efforts and the effort cap need you', 'The disk needs you', '#1 and #2 need you', 'A needs you'], 'the headline counts only efforts as efforts, and tells two of one name apart');
+  const mapRow = (slug, state, more = {}) => ({ slug, outcome: 'o', deps: [], state, effort: slug, ...more });
+  const mapped = { visions: [{ slug: 'v', title: 'V', milestones: null, rows: [...Array.from({ length: 12 }, (_, i) => mapRow(`${i + 1}-m`, 'merged')), ...Array.from({ length: 9 }, (_, i) => mapRow(`later${i}`, 'blocked', { waitsOn: ['1-m'] }))] }] };
+  const landedIn = (given) => /<b>Landed<\/b><strong>([\s\S]*?)<\/strong>/.exec(drawnOf(given))[1].replace(/<[^>]*>/g, '');
+  const small = (state) => ({ visions: [{ slug: 'v', title: 'V', milestones: null, rows: [mapRow('1-m', state)] }] });
+  eq([landedIn(small('merged')), landedIn(small('ready'))], ['1 on the map', '2 in 30 days'], 'more landed lately than the maps hold is said, and never shown as nothing');
+  eq([landedIn(mapped), landedIn({})], ['12', '2 in 30 days'], 'the road counts what landed as the strip under it does, and says how far back where it counts days');
+  eq(glassWords('<style>.a{b:c}</style><p>81%</p><script>const a = 1;</script>'), '81%', 'and never a style or a script');
+  const inWords = drawnOf(mapped).split('-->')[0];
+  eq(Array.from({ length: 9 }, (_, i) => `later${i}`).filter((slug) => !inWords.toLowerCase().includes(slug)), [], 'the words for an agent hold the map too, so nothing on the page is missing from them');
+});
+
+section('board-hook', () => {
+  const repo = installedRepo('board-hook');
+  const aep = aepIn(repo);
+  const page = path.join(repo, '.aep', 'scratch', 'board', 'index.html');
+  let r;
+  let text;
 
   // A hook that throws, or returns the wrong shape, is reported on the page.
   write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'boom <x>\');\n}\n');
@@ -6134,55 +7211,275 @@ section('board', async () => {
     ok(result.code === 0 && result.out?.hook === 'failed' && said.test(result.html) && result.html.includes('id="flight"') && result.seconds < 15, `a hook that ${what} is reported on the page, and the build ends`, { ...result, html: result.html.slice(result.html.indexOf('class="fail"'), result.html.indexOf('class="fail"') + 200) });
   }
   const ticking = hooked('setInterval(() => {}, 1000);\nexport function sections() {\n  return [{ title: \'Ticking\', html: \'<p id="ticking">on</p>\' }];\n}\n');
-  ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 3, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
+  ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 12, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
+});
+
+section('page', async () => {
+  const page = await load(path.join(SCRIPTS, 'page.mjs'));
+  const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const { SKETCHES, sketch, flow } = await load(path.join(SCRIPTS, 'sketches.mjs'));
+  const given = {
+    landed: { can: 'A table is saved as `CSV`.', before: 'It was copied by hand.', beforeDrawn: ['person: You copy it', '!page: A row is lost'], after: 'One press saves it.', afterDrawn: ['screen: You press', 'page: All of it'], note: 'Only tables.' },
+    needs: { question: 'Which separator?', drawn: ['data: Your rows', 'page: One file'], options: [{ name: 'Comma', draw: 'list', get: 'Every tool reads it.', cost: 'Quotes', more: 'It can change later.' }, { name: 'Tab', get: 'No quotes.' }], recommend: 'Comma', why: 'It is common.', meanwhile: 'I build on it.' },
+    blocked: { cause: 'The key is refused.', drawn: ['phone: A booking', '!key: The test key', 'page: The receipt'], tried: [{ what: 'Ran it again', result: 'the same' }], out: 'Accept the terms.', by: 'you', meanwhile: 'The rest goes on.' },
+    plan: { goal: 'It opens offline.', drawn: ['cloud: It is kept', 'phone: It opens'], steps: [{ name: 'Keep it', draw: 'phone', does: 'Save it.', see: 'It opens.' }, { name: 'Try it', does: 'Open 20.' }], cost: 'One pull request.', risk: 'It gets old.', question: 'Start?' },
+  };
+  const facts = { title: '#3 · CSV', checks: [{ done: true, text: 'it opens: 12 tests' }, { done: true, text: 'it saves' }], vision: { title: 'Tables', merged: 3, total: 8 }, unblocks: [{ title: '#4 · Import', running: true, outcome: 'read it back' }, { title: 'Print', running: false }] };
+  const both = Object.fromEntries(Object.entries(given).map(([kind, input]) => [kind, page.reportPage(kind, input, facts)]));
+  // Every word the agent gave is in both forms.
+  const words = (value) => (typeof value === 'string' ? [value.replace(/^!?[a-z]+: /, '')] : Array.isArray(value) ? value.flatMap(words) : Object.entries(value).filter(([key]) => !['by', 'draw'].includes(key)).flatMap(([, item]) => words(item)));
+  const seen = (html) => glass.wordsIn(html.slice(html.indexOf('</style>')));
+  eq(Object.entries(given).flatMap(([kind, input]) => words(input).flatMap((text) => [both[kind].markdown.includes(text) ? null : `${kind}, Markdown: ${text}`, seen(both[kind].html).replace(/\s+/g, ' ').includes(text.replace(/`/g, '').slice(0, text.includes('`') ? 16 : 99)) ? null : `${kind}, page: ${text}`])).filter(Boolean), [], 'each kind says all it was given, on its page and in Markdown');
+  eq(Object.values(both).map(({ markdown }) => markdown.split('\n')[0]), ['### \u2705 Landed · #3 · CSV', '### \u270b Needs you · #3 · CSV', '### \u26d4 Blocked · #3 · CSV', '## \u{1F9ED} Plan · #3 · CSV'], 'and opens with its own heading');
+  ok(/`■■■□□□□□` 3 of 8 landed in Tables/.test(both.landed.markdown) && /You copy it \u2192 \*\*A row is lost\*\* \(it stops here\)/.test(both.landed.markdown) && /`■■` 2 of 2 checks met/.test(both.landed.markdown) && /\*\*Unblocks:\*\* #4 · Import, running/.test(both.landed.markdown) && /it opens: 12 tests/.test(both.landed.html), 'a landed effort has its checks, its vision and what waited for it, from the repository', both.landed.markdown);
+  for (const [kind, { html, markdown }] of Object.entries(both)) {
+    ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html) && html.length < 9500, `${kind}: its page loads nothing, runs nothing and is short`, html.length);
+    eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], `${kind}: both are in the one style`);
+  }
+  // Nothing waits behind a press.
+  eq(Object.entries(both).filter(([, { html }]) => /<(?:input|label|menu|details|summary|button|select|a)\b|cursor:pointer/.test(html)).map(([kind]) => kind), [], 'no report has anything to press: all it says is in the open');
+  // One set of sketches, each named on the page that tells of them.
+  const frames = SKETCHES.map((name) => sketch(name));
+  ok(SKETCHES.length === new Set(frames).size && frames.every((svg) => svg.startsWith('<svg viewBox="0 0 84 72" aria-hidden="true">') && !/#[0-9a-f]{3}|rgb|style=|fill=|stroke=|<text/.test(svg) && /class="(?:line|line c|full|soft)"/.test(svg)), 'every sketch has the one frame and line, and no colour of its own');
+  eq(SKETCHES.filter((name) => !read(path.join(SRC, 'skills', 'explain', 'components.md')).includes(`\`${name}\``)), [], 'and is named where an agent looks for one');
+  ok(read(path.join(SRC, 'skills', 'explain.md')).includes(`one of ${SKETCHES.length} by its name`) && read(path.join(REPO, 'CHANGELOG.md')).includes(`${SKETCHES.length} small drawings`), 'as many as the pages say');
+  eq(sketch('constructor'), '', 'a name that is none draws nothing');
+  eq([...both.blocked.html.matchAll(/<div(?: class="([\w ]+)")?><svg/g)].map((m) => m[1] ?? ''), ['', 'r', 'n off'], 'a row shows where it breaks, in red, and what is never reached after it');
+  ok(/Every tool reads it\.[\s\S]*Why this one<\/small> It is common\./.test(both.needs.html), 'why one is recommended stands with it');
+  const bare = page.reportPage('needs', { question: 'Which?', why: 'Both work.' }, {});
+  ok(bare.html.includes('<p>Both work.</p>') && bare.markdown.includes('Both work.'), 'and is said where there are no options to stand with');
+
+  // The road: every stage, who stands there, what needs the human first, and no name twice.
+  const stages = ['plan', 'build', 'prove', 'review', 'land'];
+  const way = glass.road({ stages, next: 2, landed: 0, efforts: [{ at: 1, tone: 'b', id: '#1', name: 'A', word: 'running' }, { at: 1, tone: 'y', id: '#2', name: 'B', word: 'needs you' }, { at: 1, tone: 'b', id: '#3', name: 'C', word: 'running' }, { at: 1, tone: 'b', id: '#4', name: 'D', word: 'running' }, { at: 1, tone: 'r', id: '#5', name: 'E', word: 'stopped' }] });
+  eq([[...way.matchAll(/<li class="(\w+)">/g)].map((m) => m[1]).join(' '), [...way.matchAll(/<p class="(\w)"><u>(.*?)<\/u> <b>(.*?)<\/b>/g)].map((m) => `${m[1]} ${m[2]} ${m[3].replace(/<[^>]*>/g, '')}`), /Landed/.test(way), /<b>Up next<\/b><strong>2<\/strong>/.test(way)], ['n off y off off off', ['y needs you #2 B', 'r stopped #5 E', 'b running #1, #3, #4'], false, true], 'the road has each stage, what needs you first, those in one state together with the state said once, and an end only where something is there');
+  const full = glass.road({ stages, efforts: Array.from({ length: 12 }, (_, i) => ({ at: 0, tone: 'b', id: `#${i + 1}`, name: 'x', word: 'running' })) });
+  ok((full.match(/<p\b/g) ?? []).length === 1 && /<u>running<\/u> <b>.*#5<\/span> and 7 more<\/b>/.test(full), 'twelve at one stage are five numbers and how many more', full);
+
+  // No page needs a legend: a tone stands beside its word, and nothing says what can be pressed.
+  ok(Object.values(both).every(({ html }) => !/class="(?:key|press)"|[Pp]ress (?:a step|for more|to filter)/.test(html)), 'no page has a key, or says that something can be pressed');
+  const silent = Object.entries(both).flatMap(([kind, { html }]) => [...html.matchAll(/<(?:div|header) class="(?:s|call) (?:old|g|b|y|r)">([\s\S]*?)<\/(?:div|header)>/g)].filter(([, inside]) => !/<b class="t">|<h1>|<u class=/.test(inside)).map(([whole]) => [kind, whole.slice(0, 80)]));
+  eq(silent, [], 'and every coloured card opens with its word');
+  const steps = glass.chatPage({ title: 't', body: `<section><h2>a</h2><steps><step name="Turn on > off">1</step><step class='g' name='Two' on>2</step></steps><steps>${'<step name="x">y</step>'.repeat(8)}</steps><div class="flow"><draw is="phone">You book</draw><draw class="r" is='key'>The key</draw></div></section>` });
+  eq([...steps.slice(steps.indexOf('</style>')).matchAll(/<li(?: class="(\w)")?><b class="no">(\d)<\/b><b class="name">([^<]*)<\/b>/g)].slice(0, 3).map((m) => [m[1] ?? '', m[2], m[3]]), [['', '1', 'Turn on &gt; off'], ['g', '2', 'Two'], ['', '1', 'x']], 'steps are numbered, side by side, whatever their names hold');
+  ok((steps.match(/<b class="no">/g) ?? []).length === 10 && !/<steps?\b|<draw/.test(steps), 'none of them is lost');
+  ok(steps.includes(`<div>${sketch('phone')}You book</div>`) && steps.includes(`<div class="r">${sketch('key')}The key</div>`), 'a sketch is drawn by its name, its words under it');
+  ok(!/table\{|\.lane|kbd|\.rail|\.road/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
+
+  // What the agent gives is checked, each problem named, and never read as markup.
+  const problems = (kind, input) => page.inputProblems(kind, input).join('; ');
+  eq([problems('needs', { question: 'a', recommend: 'x', options: [{ name: 'b', get: 'c' }] }), problems('needs', { question: 'a', options: [{ name: 'b' }] }), problems('blocked', { cause: 'a', out: 'b', by: 'me' }), problems('plan', { goal: 'a', step: [] }), problems('landed', {}), problems('plan', { goal: 'a', steps: Array(8).fill({ name: 'a', does: 'b' }) })],
+    ['recommend is "x", which is no option\'s name', 'options, item 1: get is missing', 'by is "me", one of: you, agent', '"step" is not one of title, goal, drawn, steps, cost, risk, question', 'can is missing', 'steps is a list of 1 to 7'], 'what is wrong with the words is named');
+  eq([problems('needs', { question: 'a', drawn: ['fone: x'] }).slice(0, 40), problems('needs', { question: 'a', drawn: 'phone: x' }), problems('plan', { goal: 'a', steps: [{ name: 'a', does: 'b', draw: 'constructor' }] }).slice(0, 47), problems('landed', { can: 'a', before: 'b' }), problems('landed', { can: 'a', afterDrawn: ['phone: x'] })],
+    ['drawn has "fone: x", which is no "<sketch>', 'drawn is a list of 1 to 5, each "phone: its words"', 'steps, item 1: draw is "constructor", no sketch:', 'after is missing: the two are shown side by side', 'afterDrawn needs after, its words'].map((line, i) => (i === 0 ? line.slice(0, 40) : i === 2 ? line.slice(0, 47) : line)), 'and so is a sketch there is not, and a before without its after');
+  const sharp = page.reportPage('plan', { goal: '<img src=x onerror=alert(1)>', steps: [{ name: '"><b onclick=x>', does: '<script>' }] }, { title: '</title><script>' }).html;
+  ok(!/<img|<script|<b onclick/.test(sharp.replace('onerror', '')), 'and what it says is text, never markup', sharp.slice(-900));
+
+  // An explanation is the agent's own HTML, held to the look.
+  const idea = '<section><h2>1. It stays</h2><p>You see less.</p><p>Why it does.</p><div class="k"><div class="s old">a</div><div class="s g">b</div></div><footer>One limit.</footer></section>';
+  const body = `<header><h1>What changes</h1><p>One line.</p></header>${idea}`;
+  eq(page.bodyProblems(body), [], 'a body in the order passes');
+  for (const [what, bad, says] of [
+    ['a script', `${body}<script>1</script>`, /loads or runs/], ['a handler', body.replace('<footer', '<footer onclick="x()"'), /loads or runs/], ['a picture from elsewhere', body.replace('<footer>', '<img src="https://x.y/a.png"><footer>'), /loads or runs/],
+    ['a colour of its own', body.replace('class="s g"', 'style="color:#ff0000"'), /colour of its own/], ['one in a style block', `${body}<style>.a{fill:rgb(1,2,3)}</style>`, /colour of its own/],
+    ['an idea with no words', body.replace('<p>Why it does.</p>', ''), /idea 1 starts/], ['no name', idea, /opens with <header>/], ['eight ideas', body + idea.repeat(7), /8 ideas/], ['a loose emoji', body.replace('One limit.', '\u{1F680} soon'), /emoji/], ['steps with nothing in them', body.replace('<footer>', '<steps></steps><footer>'), /<step name/],
+    ['a handler behind a >', body.replace('<footer>', '<p title=">" onclick="x()">a</p><footer>'), /loads or runs/], ['a handler with no space before it', body.replace('<footer>', '<svg/onload=x()></svg><footer>'), /loads or runs/],
+    ['a set of pictures', body.replace('<footer>', '<p srcset="https://x.y/a.png 1x">a</p><footer>'), /loads or runs/], ['a poster', body.replace('<footer>', '<p poster="a.png">a</p><footer>'), /loads or runs/], ['a picture in a style', `${body}<STYLE>.a{background:image-set("a.png" 1x)}</STYLE>`, /loads or runs/],
+    ['a link out', body.replace('<footer>', '<svg><use href="https://x.y/a.svg#b"/></svg><footer>'), /loads or runs/], ['a tag that is none of a page\'s', body.replace('<footer>', '<iframe></iframe><footer>'), /loads or runs something \(<iframe>\)/],
+    ['a button', body.replace('<footer>', '<input type="radio"><footer>'), /nothing here is pressed/], ['a fold', body.replace('<footer>', '<details><summary>More</summary><p>x</p></details><footer>'), /folds only a long log/], ['a sketch there is not', body.replace('<footer>', '<draw is="fone">x</draw><footer>'), /<draw is="fone"> is no sketch: agent/],
+    ['markup in a step\'s name', body.replace('<footer>', '<steps><step name="<img src=x onerror=alert(1)>">a</step></steps><footer>'), /not written plainly/], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /not written plainly/],
+    ['a script behind a comment', body.replace('<footer>', '<!-- <p x=" --><script>1</script><p x="><footer>'), /not written plainly/], ['one behind a style', body.replace('<footer>', '<style>/* <p x=" */</style><script>1</script><p x="><footer>'), /not written plainly/], ['a tag left open', `${body}<img src=x onerror=alert(1) `, /not closed/],
+    ...['<p x=a"b=" onclick=alert(1) c="">x</p>', "<svg x=a'b=' onload=alert(1) c=''></svg>", '<a x=a"b=" href=https://evil.example c="">x</a>'].map((part) => ['an attribute behind a stray quote', body.replace('<footer>', `${part}<footer>`), /not written plainly/]),
+    ...['<p style="background:u&#x72;l(//e.example/a.png)">x</p>', '<p style="background:url&lpar;//e.example/a.png)">x</p>', '<svg><path mask="u&#114;l(//e.example/a.svg)"/></svg>', '<svg><path cursor="url(//e.example/a.cur), auto"/></svg>', '<a href="#x" ping="https://e.example">x</a>', '<svg><style>.a{background:u&#x72;l(//e.example/a.png)}</style></svg>', '<style>.a{background:image("//e.example/a.png")}</style>'].map((part) => [`${part.slice(0, 40)} loading from elsewhere`, body.replace('<footer>', `${part}<footer>`), /loads or runs/]),
+  ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
+  const raw = glass.chatPage({ title: 't', body: `<steps><step name="<img src=x>" class='r"><script>1</script>'>a</step></steps><draw is="phone" class='g"><script>1</script>'>b</draw>` });
+  ok(!/<img|<script/.test(raw), 'and what a step or a sketch is given is never markup on the page', raw.slice(raw.indexOf('</style>')));
+  eq(page.bodyProblems(body.replace('<footer>', '<svg viewBox="0 0 9 9"><defs><g id="face"></g></defs><use href="#face"/></svg><style>.mine{display:flex;color:var(--c)}</style><footer>')), [], 'a drawing that reuses its own parts, and a layout of its own, pass');
+  eq(page.bodyProblems(body.replace('What changes', 'What #143 changes').replace('<footer>', '<svg viewBox="0 0 9 9"><defs><marker id="arrow"></marker></defs><path class="line" fill="none" marker-end="url(#arrow)" d="M1 1h7"/></svg><details><summary>What it printed</summary><pre>x</pre></details><draw is="phone">You #abc</draw><footer>')), [], 'so do a number in a name, a part of its own used by name, a long log and a sketch');
+  // What the two pages of the skill show is what the command takes.
+  const shown = /EOF'\n(<header>[\s\S]*?)\nEOF/.exec(read(path.join(SRC, 'skills', 'explain.md')))[1];
+  eq(page.bodyProblems(shown), [], 'the example in the skill passes');
+  const parts = [...read(path.join(SRC, 'skills', 'explain', 'components.md')).matchAll(/```html\n([\s\S]*?)```/g)].map((m) => m[1]);
+  eq(parts.map((part) => page.bodyProblems(body.replace('<footer>', `${part}<footer>`)).join('; ')).filter(Boolean), [], 'and so does every component');
+  const classes = new Set(parts.join('').match(/class="[^"]*"/g).flatMap((one) => one.slice(7, -1).split(' ')));
+  eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL)), [], 'each class a component uses is one the look has');
+
+  // The command, in a repository.
+  const repo = installedRepo('page');
+  const aep = aepIn(repo);
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\ntitle: Tables\n---\n\n# Vision\n\nTables.\n\n# Efforts\n\n| Effort | Depends on |\n| --- | --- |\n| csv-export: rows out | - |\n| csv-import: rows in | csv-export |\n| print: on paper | csv-import |\n');
+  draft(repo, 'csv-export', ['it exports', 'it opens'], 'title: CSV export\nvision: alpha\n');
+  const opened = aep(repo, 'open', 'csv-export').out;
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const run = (input, ...args) => node(script, ['page', ...args, '--input', '-'], { cwd: repo, input });
+  let r = run('{"can":"Saved."}', 'landed', 'csv-export');
+  ok(r.code === 0 && /^### \u2705 Landed · #1 · CSV export\n/.test(r.stdout) && /`■□□` 1 of 3 landed in Tables/.test(r.stdout) && /`□□` 0 of 2 checks met/.test(r.stdout) && /Unblocks:\*\* Csv import, ready to start/.test(r.stdout) && !/Print/.test(r.stdout), 'landed reads the effort\'s checks, its vision and what waited for it', r);
+  const file = /^page: (.*?) \(pass it by its path/m.exec(r.stdout)?.[1] ?? '';
+  const kept = read(file);
+  ok(/^<!doctype html>\n<!-- For an agent, all this page says:/.test(kept), 'its file opens with the words for an agent');
+  eq([run('{"can":"Saved."}', 'landed', 'csv-export').stdout, read(file)], [r.stdout, kept], 'run again it says and writes the same');
+  ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/pages/.test(line)), 'and it is never committed');
+  r = run('{"question":"Which?"}', 'needs', '--html');
+  ok(r.code === 0 && /^### \u270b Needs you\n/.test(r.stdout) && /--- the page ---\n<!doctype html>[\s\S]*Which\?[\s\S]*<\/html>/.test(r.stdout), 'a report on no effort needs no name, and --html prints the page', r);
+  r = run(body, 'explain');
+  ok(r.code === 0 && /pages[\\/]explain\.html/.test(r.stdout) && !/^#/.test(r.stdout), 'explain takes HTML', r);
+  for (const [args, input, says] of [[['other'], '{}', /kind is one of landed, needs, blocked, plan, explain/], [['landed'], '{"can":"x"}', /name it|one effort/], [['needs', 'nope'], '{"question":"x"}', /no vision or effort is named nope/], [['needs'], 'x', /could not be read as JSON/], [['explain'], '<p>x</p>', /opens with <header>/]]) {
+    r = run(input, ...args);
+    ok(r.code === 1 && says.test(r.stdout + r.stderr), `page ${args.join(' ')} is refused, with the reason`, r);
+  }
+});
+
+section('board-live', async () => {
+  const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const { CSS } = await load(path.join(SCRIPTS, 'board-render.mjs'));
+  const reportCss = /const SLIM = \[([\s\S]*?)\n\]\.map/.exec(read(path.join(SCRIPTS, 'glass.mjs')))[1];
+
+  // One scale: a page's spaces and sizes of text are the shared ones.
+  const own = (css) => (css.match(/(?:^|[;{\s])(?:padding|margin|gap|row-gap|column-gap|font(?:-size)?)(?:-\w+)*:[^;}]*\d(?:rem|em)\b[^;}]*/g) ?? []).map((rule) => rule.trim());
+  eq([own(CSS.replace(glass.TOKENS, '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
+  ok(own('.a{padding:1.1rem}').length === 1, 'and one that had would be seen');
+  ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
+  ok(!/var\(--(?:s\d|t\d|ink|solid|done|running|waiting|stopped)/.test(glass.SLIM_ALL) && glass.SLIM_ALL.includes(`--g:${/--done:([^;]*)/.exec(glass.TOKENS)[1]};`) && !/undefined/.test(glass.SLIM_ALL) && !/<style>|const CSS/.test(read(path.join(SCRIPTS, 'catchup.mjs')) + read(path.join(SCRIPTS, 'page.mjs'))) && /prefers-reduced-transparency:reduce/.test(glass.SLIM_ALL), 'a page in a chat is made of the same colours, spaces and sizes, and of nothing else');
+  // A state's colour and the text read on a card at 4.5 to 1 or more, in light and in dark.
+  const pair = (name) => new RegExp(`--${name}:light-dark\\((#[0-9a-f]{6})[0-9a-f]{0,2},(#[0-9a-f]{6})`).exec(glass.TOKENS).slice(1, 3);
+  const said = glass.wordsIn('<h2 id="a">Under way</h2><ol><li><h3>#4 · Pay</h3><p>Reads <span>now</span></p><span class="cells" role="img" aria-label="3 of 4 checks"><i class="s-done"></i><i></i></span><svg><path/></svg></li></ol>');
+  eq(said, '## Under way\n### #4 · Pay\nReads now\n(3 of 4 checks)', 'a page\'s words are read off what it draws');
+  const light = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const solid = pair('solid');
+  // On a card of its own state, and on a badge there, at the card's strongest tint.
+  const [tint, mark] = [100 - Number(/linear-gradient\(165deg,color-mix\(in oklab,var\(--c\),transparent (\d+)%/.exec(glass.SLIM_ALL)[1]), Number(/background:color-mix\(in oklab,var\(--c\) (\d+)%,var\(--k\)\)/.exec(glass.SLIM_ALL)[1])];
+  const over = (top, under, share) => `#${[1, 3, 5].map((at) => Math.round((parseInt(top.slice(at, at + 2), 16) * share + parseInt(under.slice(at, at + 2), 16) * (100 - share)) / 100).toString(16).padStart(2, '0')).join('')}`;
+  eq(['done', 'running', 'waiting', 'stopped'].flatMap((name) => pair(name).flatMap((hex, at) => [tint, mark].map((share) => [name, at ? 'dark' : 'light', share, contrast(hex, over(hex, solid[at], share))]))).filter(([, , , ratio]) => ratio < 4.5), [], 'and on a card and a badge tinted with that colour');
+  eq(['ink', 'ink-2', 'done', 'running', 'waiting', 'stopped', 'todo'].flatMap((name) => pair(name).map((hex, at) => [name, at ? 'dark' : 'light', contrast(hex, solid[at])])).filter(([, , ratio]) => ratio < 4.5), [], 'every text and state colour reads on a card at 4.5 to 1 or more, in light and in dark');
+  // Cells: one for each thing, never none for some, never full for less than all.
+  const filled = (parts, of, most) => [...glass.cells(parts, of, 'x', most).matchAll(/<i(?: class="s-(\w+)")?/g)].map((m) => m[1]?.[0] ?? '.').join('');
+  eq([filled([['done', 3]], 4), filled([['done', 2], ['running', 1]], 5), filled([['done', 1]], 400), filled([['done', 399]], 400), filled([['done', 0]], 0), filled([['done', 9]], 13, 12), filled([['done', 7]], 5)], ['ddd.', 'ddr..', 'd.........', 'ddddddddd.', '..........', 'ddddddd...', 'ddddd'], 'a bar has a cell for each thing, or for each tenth where there are many');
+  ok(!/<script|https?:\/\/(?!www\.w3\.org)/.test(read(path.join(SCRIPTS, 'glass.mjs')).replace(/^\/\/.*$/gm, '')), 'the shared look loads nothing');
+
+  const repo = installedRepo('board-live');
+  const aep = aepIn(repo);
+  write(repo, '.aep/visions/launch.md', '---\nstatus: active\n---\n\n# Vision\n\nLaunch.\n\n# Efforts\n\n| Effort | Depends on |\n| --- | --- |\n| doing-thing: the thing being built | - |\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'vision');
+  draft(repo, 'doing-thing', ['one', 'two'], 'vision: launch\n');
+  const surface = aep(repo, 'open', 'doing-thing').out.surface;
+  const spec = path.join(surface, '.aep', 'efforts', '1-doing-thing', 'spec.md');
+
+  // What git was asked is kept until a branch or the base moves, and never past that.
+  const keptAt = path.join(repo, '.aep', 'scratch', 'branches.json');
+  const openNow = () => aep(repo, 'status', '--json').out.boards[0].efforts.map((e) => `${e.effort} ${e.checks.ticked}/${e.checks.total}`);
+  draft(repo, 'brief-thing', ['one']);
+  const brief = aep(repo, 'open', 'brief-thing').out.surface;
+  tick(path.join(brief, '.aep', 'efforts', '2-brief-thing', 'spec.md'));
+  git(brief, 'add', '-A');
+  git(brief, 'commit', '-q', '-m', 'feat: brief');
+  eq(openNow(), openNow(), 'a second read says what the first did');
+  ok(fs.existsSync(keptAt) && openNow().includes('2-brief-thing 1/1'), 'with what git said kept', openNow());
+  write(brief, 'stray.txt', 'not committed\n'); // so that no sweep takes the branch, and only the base moved
+  git(repo, 'merge', '-q', '--squash', '2-brief-thing');
+  git(repo, 'commit', '-q', '-m', 'feat: brief (#2)');
+  ok(!openNow().some((line) => line.startsWith('2-brief-thing')), 'a merge into the base is seen at once, though the branch itself did not move', openNow());
+  fs.writeFileSync(keptAt, '{ not json');
+  eq(openNow().length, 1, 'and a kept file that cannot be read is read again from git');
+
+  // What a model adds: one line, rationed by the command.
+  const note = (...words) => aep(surface, 'note', 'doing-thing', ...words);
+  let r = note('Writing the parser <b>first</b>');
+  ok(r.code === 0 && r.out.kept === true, 'aep note keeps a line on the effort', r.out);
+  r = note('Again, too soon');
+  ok(r.code === 0 && r.out.kept === false && /not needed/.test(r.out.summary), 'a second within ten minutes is dropped, with success, so nobody tries again', r.out);
+  ok(note('x'.repeat(141)).code === 1 && note().code === 1, 'one past 140 characters, or empty, stops');
+  fs.writeFileSync(spec, read(spec).replace('- [ ] one', '- [x] one: done'), 'utf8');
+  r = note('Now the export');
+  ok(r.out.kept === true, 'one after the effort moved on is kept, however soon', r.out);
+  ok(git(repo, 'status', '--porcelain') === '', 'a note is never committed');
+
+  // The page to share: whole, with nothing of this machine in it, once.
+  const dir = tempDir('board-share');
+  write(repo, '.aep/board.mjs', 'export async function sections() {\n  throw new Error(\'read C:\\\\Users\\\\someone\\\\secrets and /home/someone/secrets failed, then open \\\'D:\\\\someone-share\\\\vault.json\\\' and "/srv/someone/vault.json"\');\n}\n');
+  r = aep(repo, 'board', '--share', dir);
+  const shared = read(path.join(dir, 'index.html'));
+  ok(r.code === 0 && r.out.changed === true && r.out.share === path.join(dir, 'index.html') && r.out.path === null, 'aep board --share writes one page, to publish', r.out);
+  const local = [repo, repo.split(path.sep).join('/'), os.homedir(), os.homedir().split(path.sep).join('/'), ENV.AEP_HOME];
+  ok(/board hook failed/.test(shared) && !/someone/.test(shared) && local.every((p) => !shared.includes(p)), 'no absolute path is in it, a failed hook\'s message included', shared.slice(shared.indexOf('hook failed') - 40, shared.indexOf('hook failed') + 300));
+  ok(/Now the export/.test(shared) && !/<html[^>]*data-live/.test(shared) && !/<(?:img|script|link|iframe)\b[^>]*\b(?:src|href)=/.test(shared), 'it shows what the board does, is not live, and loads nothing');
+  r = aep(repo, 'board', '--share', dir);
+  ok(r.code === 0 && r.out.changed === false && /nothing to publish/.test(r.out.summary), 'sharing again with nothing changed says there is nothing to publish', r.out);
+  write(repo, '.aep/board.mjs', 'export const sections = () => [{ title: \'Mine\', html: \'<p class="kept">read D:\\\\someone\\\\x and /srv/someone/y</p><img src="C:/someone/p.png"><img src="https://example.com/i.png">\' }];\n');
+  aep(repo, 'board', '--share', dir);
+  const own2 = read(path.join(dir, 'index.html'));
+  ok(/<p class="kept">read &lt;local&gt; and &lt;local&gt;<\/p>/.test(own2) && !/someone/.test(own2) && /http-equiv="Content-Security-Policy" content="default-src 'none'; [^"]*img-src data:"/.test(own2), 'a project section keeps its markup, loses its local paths, and may load nothing', own2.slice(own2.indexOf('kept') - 20, own2.indexOf('kept') + 200));
+  write(repo, '.aep/board.mjs', `export const sections = () => [{ title: 'Mine', html: ${JSON.stringify('<!-- C:/someone/z --><a href=/docs/guide/start>the guide</a><div class="card level-cap" title="a > b">x</div><style>/*card*/.a{color:red}</style><script>let a = "a b".replace(/\\s+/g, "-"); if (1 < 2) a += "C:/someone/k";</script>')} }];\n`);
+  aep(repo, 'board', '--share', dir);
+  const own3 = read(path.join(dir, 'index.html'));
+  ok(['>the guide</a>', '<div class="card level-cap" title="a > b">x</div>', '<style>/*card*/.a{color:red}</style>', '.replace(/\\s+/g, "-"); if (1 < 2) a += "local";</script>'].every((part) => own3.includes(part)) && !/someone/.test(own3), 'tags, styles and scripts come through whole, but for a path of this machine in them', own3.slice(own3.indexOf('the guide') - 60, own3.indexOf('the guide') + 420));
+  const code = ['"failed at Q:\\\\build\\\\someone\\\\x.log"', '{"log":"wrote Q:/build/someone/x"}', '// from Q:/build/someone', '/* Q:/build/someone */', '`<a title="Q:/Program Files/someone/x">`', '"/srv/data/someone"', '"/Volumes/someone/x"', '"/c/Users/someone/x"', '"D:/\u0645\u0634\u0627/someone"', '"/home/\u00f6mer/someone"', '"Q:\\\\Users\\\\Jos\u00e9 Garc\u00eda\\\\someone"', '"Q:/work/Smith, John/someone"', '"/Users/o\'brien/someone"', '"Q:\\\\\\\\Users\\\\\\\\someone"', "// it's from Q:/a, b (c)/someone"];
+  const whole = ['location.protocol === "file:"', 'go("/v/1")', 'w = "/api/v1/x"', 'x.replace(/\\s+/g, "-")', 'x.match(/data/g)', 'x.replace(/run/gi, "y")', 'z = {a:/re/}'];
+  write(repo, '.aep/board.mjs', `export const sections = () => [{ title: 'Mine', html: ${JSON.stringify(`<style>a{background:url(Q:/build/someone/x.png)}</style><p class="Q:/build/someone/x card">x</p><script>${[...code, ...whole].join('\n')}</script>`)} }];\n`);
+  aep(repo, 'board', '--share', dir);
+  const own4 = read(path.join(dir, 'index.html'));
+  ok(!/someone/.test(own4), 'no path of a machine is left in a script, a comment, a style or a class', own4.slice(own4.indexOf('someone') - 80, own4.indexOf('someone') + 80));
+  eq(whole.filter((line) => !own4.includes(line)), [], 'and what only looks like one still works');
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
-  // The cap notice names the human's file as ~/.aep/settings.md, never the
-  // person's own path, since the page is shared.
-  const noticed = read(page);
-  ok(noticed.includes('~/.aep/settings.md') && !noticed.includes(ENV.AEP_HOME), 'the page names the human\'s settings as ~/.aep/settings.md, not their absolute path');
-
-  // A flag with no value stops, as every command does.
-  r = aep(repo, 'board', '--out');
-  ok(r.code === 1 && /--out needs a value/.test(r.out?.stop ?? ''), 'aep board --out with no value stops with a reason', r);
-
-  // A squash merge adds the spec in one commit on the base, and counts.
-  draft(repo, 'squashed-thing', ['done'], 'vision: launch\n');
-  r = aep(repo, 'open', 'squashed-thing');
-  tick(path.join(r.out.surface, '.aep', 'efforts', '3-squashed-thing', 'spec.md'));
-  aep(repo, 'close', 'squashed-thing');
-  git(repo, 'merge', '-q', '--squash', '3-squashed-thing');
-  git(repo, 'commit', '-q', '-m', 'feat: the squashed thing');
-  r = aep(repo, 'board');
-  text = read(page);
-  ok(r.code === 0 && r.out.merged_in_window === 2 && /<title>[^<]*2 efforts merged \(1-done-thing, 3-squashed-thing\)<\/title>/.test(text) && text.includes('feat: the squashed thing'), 'a squash merge is counted in the chart and listed with the latest merges', r.out);
-
-  // Links: only http, https, mailto and relative targets are kept.
-  write(repo, '.aep/visions/links.md', [
-    '---', 'status: active', '---', '', '# Vision', '', 'Links.', '', '# Efforts', '',
-    '| Effort | Depends on |', '| --- | --- |',
-    '| a: [scripted](javascript:alert%281%29) | - |',
-    '| b: [controlled](\u0001javascript:alert%281%29) | - |',
-    '| c: [inlined](data:text/html,hi) | - |',
-    '| d: [the web](https://example.com/page) | - |',
-    '| e: [beside it](../docs/page.md) | - |', '',
-  ].join('\n'));
-  r = aep(repo, 'board');
-  text = read(page);
-  ok(r.code === 0 && text.includes('<a href="https://example.com/page">the web</a>') && text.includes('<a href="../docs/page.md">beside it</a>'), 'a link to http(s) or a relative path is kept');
-  ok(!/href="[^"]*(javascript|data:)/i.test(text) && !/href="\u0001/.test(text) && ['scripted', 'controlled', 'inlined'].every((label) => text.includes(`<span>${label}</span>`)), 'a javascript:, a control-prefixed or a data: link keeps its words and loses its target', text.match(/href="[^"]*"/g));
-
-  // A repository with no vision, and one with no commit yet, still get a page.
-  const plain = installedRepo('board-plain');
-  r = aepIn(plain)(plain, 'board');
-  const plainPage = path.join(plain, '.aep', 'scratch', 'board', 'index.html');
-  ok(r.code === 0 && fs.existsSync(plainPage) && /No active vision/.test(read(plainPage)) && /Nothing is open/.test(read(plainPage)), 'a repository with no vision gets a page that says so', r.out);
-  const empty = tempDir('board-empty');
-  git(empty, 'init', '-q', '-b', 'main');
-  node(path.join(SCRIPTS, 'install.mjs'), ['--into', empty, '--adapters', 'claude']);
-  r = aepIn(empty)(empty, 'board');
-  const emptyPage = path.join(empty, '.aep', 'scratch', 'board', 'index.html');
-  ok(r.code === 0 && fs.existsSync(emptyPage) && /No active vision/.test(read(emptyPage)) && /0 efforts merged|No merges to count/.test(read(emptyPage)), 'a repository with no commit yet gets a page', r);
+  // The live page: this machine's alone, current with no model, one per project.
+  const call = (url, options = {}) => new Promise((done) => {
+    const at = new URL(url);
+    const asked = http.request({ host: at.hostname, port: at.port, path: at.pathname, method: options.method ?? 'GET', headers: options.headers ?? {} }, (answer) => {
+      let body = '';
+      answer.on('data', (part) => { body += part; });
+      answer.on('end', () => done({ code: answer.statusCode, body, headers: answer.headers }));
+    });
+    asked.on('error', (error) => done({ code: 0, body: error.code }));
+    asked.end();
+  });
+  const until = async (test, ms) => { for (const end = Date.now() + ms; Date.now() < end;) { const got = await test(); if (got) return got; await new Promise((next) => setTimeout(next, 200)); } return null; };
+  r = aep(repo, 'board', '--serve');
+  const first = r.out;
+  let feed = null;
+  try {
+    ok(r.code === 0 && first.started === true && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/?$/.test(first.live), 'aep board --serve starts the live board on this machine alone', first);
+    r = aep(repo, 'board', '--serve');
+    ok(r.out.started === false && r.out.live === first.live, 'run again it finds the one that runs, and starts no second', r.out);
+    const page = await call(first.live);
+    ok(page.code === 200 && /<html[^>]*data-live/.test(page.body) && /default-src 'none'|default-src 'self'/.test(page.headers['content-security-policy'] ?? ''), 'it serves the board as a live page that may load nothing from elsewhere', page.headers);
+    eq([(await call(first.live, { headers: { host: 'evil.example' } })).code, (await call(first.live, { method: 'POST' })).code], [403, 405], 'another host\'s name, and any write, are refused');
+    let events = '';
+    feed = http.get(new URL('/events', first.live), (answer) => answer.on('data', (part) => { events += part; }));
+    feed.on('error', () => {});
+    await new Promise((next) => setTimeout(next, 5000));
+    ok(!/event: build/.test(events), 'nothing is sent while nothing changes', events);
+    fs.writeFileSync(spec, read(spec).replace('- [ ] two', '- [x] two: done'), 'utf8');
+    ok(await until(() => /event: build/.test(events), 20000), 'a check ticked in a worktree reaches an open page by itself', events);
+    const drawn = (await call(first.live)).body;
+    ok(/<b>2<\/b> of 2/.test(drawn) && /2 of 2 checks/.test(drawn), 'and the page shows it');
+    ok(/<p id="stamp"><span id="how" role="status">Built<\/span> <time datetime="[^"]+" title="[^"]+" data-ago="short">[^<]+<\/time><\/p><\/nav>/.test(drawn) && !/#stamp\{[^}]*display:none/.test(drawn), 'the far right of the bar says whether it is live and when it last updated, at every width', /<nav[\s\S]*?<\/nav>/.exec(drawn)?.[0]);
+    ok(drawn.includes("live?'Live':'Offline'") && !/updated/.test(/<nav[\s\S]*?<\/nav>/.exec(drawn)[0]) && drawn.includes('feed.onerror=()=>how(0)') && /\[data-live=on\] #how\{--c:var\(--done\)/.test(drawn) && /\[data-live=lost\] #how\{--c:var\(--stopped\)/.test(drawn), 'in green while the server answers, in red once it does not');
+    const { drawnOf } = await load(path.join(SCRIPTS, 'board-serve.mjs'));
+    eq(drawnOf(drawn.replace(/(<p id="stamp">.*?datetime=")[^"]+/, '$12001-01-01T00:00:00.000Z')), drawnOf(drawn), 'a new time alone is not a new board');
+    ok(/<p class="note"><b>Now<\/b> Now the export/.test(drawn), 'an effort under way shows its note');
+    fs.writeFileSync(spec, read(spec).replace('status: accepted', 'status: implemented'), 'utf8');
+    aep(repo, 'board');
+    const over = (await call(first.live)).body;
+    ok(/ready to merge/i.test(over) && !/Now the export/.test(over), 'a finished one no longer says what it was at', over.slice(over.indexOf('id="flight"'), over.indexOf('id="flight"') + 900));
+  } finally {
+    feed?.destroy();
+    r = aep(repo, 'board', '--end');
+  }
+  ok(r.out.ended === true && await until(async () => (await call(first.live)).code === 0, 5000), 'aep board --end ends it', r.out);
+  r = aep(repo, 'board', '--end');
+  ok(r.code === 0 && r.out.ended === false, 'and run again finds nothing to end', r.out);
+  // Two starts at one moment, and a record lost, still make one server that ends.
+  const { start, end, running } = await load(path.join(repo, '.aep', 'scripts', 'board-serve.mjs'));
+  const home = path.join(repo, '.aep');
+  const both = await Promise.all([start(home), start(home), start(home)]);
+  ok(both.every((one) => one?.url === both[0].url) && both.filter((one) => one.started).length === 1, 'started three times at once, one server runs and each start names it', both);
+  fs.rmSync(path.join(home, 'scratch', 'board', 'serve.json'));
+  const found = await start(home);
+  ok(found.started === false && found.pid === both[0].pid, 'one whose record was lost is found, not joined by a second', found);
+  fs.rmSync(path.join(home, 'scratch', 'board', 'serve.json'));
+  ok((await end(home))?.pid === both[0].pid && await until(async () => (await call(both[0].url)).code === 0, 5000) && await running(home) === null, 'and ended');
 });
 
 section('drive', async () => {

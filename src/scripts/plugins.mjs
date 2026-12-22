@@ -109,7 +109,8 @@ export const PACKAGES = {
             SessionStart: [group([run('check-version', 15), run('session', 30)])],
             PreToolUse: [
               group([run('guard', TIMEOUT.tool)], 'Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree'),
-              group([run('guard', TIMEOUT.tool)], `^mcp__.*${MERGES}$`),
+              // A merge cannot be taken back, so a guard that crashed or ran out of time stops it.
+              group([{ ...run('guard', TIMEOUT.tool), onFailure: 'block' }], `^mcp__.*${MERGES}$`),
             ],
             Stop: [group([run('stop', TIMEOUT.stop)])],
           },

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.7.1
+**Version:** 5.8.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -143,8 +143,8 @@ the session hook shows in the same order (18). What each file may set:
   `.aep/settings.md`. `gate`, and the `outside` the guard goes by, are read from
   the base branch's copy. The guard takes `base` as committed there, and asks
   before a push to that one and to any the working copy names.
-- `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees` and
-  `trim-after` in any. The seed leaves these as comments, since a value in the
+- `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`,
+  `trim-after` and `output-warn` in any. The seed leaves these as comments, since a value in the
   team's file wins over the human's home.
 - `model`, the default tier, in the project's two.
 - `cap` in any: the home sets it either way, the others only lower it (11.9).
@@ -411,6 +411,15 @@ has tests first (a check that can be a test is written before the code, seen
 to fail, committed, and not weakened to pass) and the root cause after a fix
 that did not hold; `sharpen` has prototypes, and `landing` has conflicts.
 
+Seven habits come from how the current models work best. A picture stays a file
+that is handed on, never a description. Sources that disagree are listed before
+anything is built. What a request to change something does not mark stays as it was. Visual
+work gets a rough version early and at most two passes over it, each kept
+only where it beats the last. Speed work is measured, fixes the biggest cause,
+and keeps only what is clearly faster. A time to aim for sets the pace and
+closes no check (11.3). A drive page lists the controls of an app that only a mouse
+and keys can reach.
+
 ### 11.3 The effort spec
 
 Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
@@ -424,7 +433,7 @@ check` rejects any other value), optional `vision:` and `builds-on:`,
 optional `reviewed:` and `rounds:`, the review record `aep review` writes
 (11.5), and optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
 as `review 2`, or `land`; `aep check` rejects any other value), `title:` (its name, 11.15),
-`heartbeat:` (11.14) and `measures:`, a measured effort's numbers, each
+`heartbeat:` (11.14), `time:` and `took:` (below) and `measures:`, a measured effort's numbers, each
 `{ name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }`, with
 `at-most:` for one to keep down and the run it came from. `aep check` rejects a
 measure whose value and target are in two units or start with no number. The
@@ -435,6 +444,21 @@ owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
+
+**Time.** A spec sets the working time it aims for in `time:`, estimated from what
+finished efforts of its level took (`aep time`), or as the human gave it. No model
+keeps the time: the guard hook, which runs on an agent's calls anyway, counts the
+time between those made in the effort's folder where it is under ten minutes, however
+many agents work, and writes once a minute at most to `.aep/scratch/<effort>/time.json`.
+The owner is told twice, at three quarters and once it is used, and only while a check
+is open. Codex, Antigravity and Grok Build count the same through the bridge; the last
+two take no word beside a call that goes on, so there the count is only read.
+`aep time <effort> <new time> --why "<why>"` moves it, and the spec keeps every time
+that was set: `"2h, then 4h (the provider changed its API)"`. `aep close` writes what
+was counted to `took:`, which the next estimate starts from. The board, the catch-up
+and the landed report show it. It closes no check, and drops none; one the human gave
+is the human's to move. Where a runtime runs no hook, nothing is counted, and the
+spec has its `time:` alone.
 
 ### 11.4 Helpers
 
@@ -494,6 +518,14 @@ built before the first round, and the budget starts at the freeze.
 
 ### 11.6 UI
 
+A screen carries what it means in its look, the same on every screen: one meaning
+for a colour, a shape or a weight, what matters first and largest, few sizes of
+type that rank, even spaces, and what can be pressed looking so. A press does
+something, or opens what cannot stand on the screen: what fits in the open is never
+put behind a tab, a filter, a fold or a hover. A number stands with what it is out
+of, a few things are named rather than counted, and decoration that says nothing
+goes. A project's own design system stands before this.
+
 UI requirements state the user, the job, the feel and the constraints, never
 pixel sizes or layouts. New UI extends the look and feel of `product.md` where
 there is one (11.12), and review holds it to that. The agent commits to one direction (or offers two or
@@ -512,10 +544,10 @@ written back into a document's vision.
 ### 11.8 Writing for the human
 
 Text the human reads mid-task (reports, questions, pull request and issue
-bodies, commit messages) takes the core of ASD-STE100 without its word list:
-one topic per sentence, active voice with the actor named, the plain word
-first, one word per meaning, exact names in backticks, short and straight to
-the point. Structure is drawn: a fenced sketch, a table, or a rendered page
+bodies, commit messages) is short and plain, and sounds like a person: the
+answer first, whole sentences each about one thing, the actor named, the
+everyday word, one word per meaning, exact names in backticks. It follows no
+controlled language, which makes the current models stiff. Structure is drawn: a fenced sketch, a table, or a rendered page
 for anything larger. A report of status, a plan, a comparison or a catch-up
 leads with one small visual shown in the chat itself where the runtime can
 (T3 Code's `html_render`, per the effort skill's `runtimes` page), with text
@@ -620,8 +652,11 @@ runs its `fallback:` chain, else a reachable peer in its tier whose `when:` or
 of them able to run, the nearest that serves, up or across, a level higher
 across; never below the floor or the role's minimum. The pick says which and
 why and logs it; when nothing is reachable the finding is set aside.
-`--escalate <why>` redoes failed or hedged work a tier up and logs it as a
-routing bug. A tier the roster lacks takes the nearest stronger model and says
+`--escalate <why>` redoes failed or hedged work on a stronger model, or on the
+same one a level higher, up to the cap and at most `xhigh`, where none is stronger, and logs it as a
+routing bug; at the top it says so and logs none. `aep check` and `aep status`
+name a roster that blocks itself: nothing to escalate to, a gate no ask can
+open, a floor that cancels a lower level. A tier the roster lacks takes the nearest stronger model and says
 so; `aep status` and the session hook list that gap as waiting on the human,
 and with no roster at all, ask for one, and name each role whose preferred
 model is not reachable. The floor lifting a role's tier is said as a note, not
@@ -687,7 +722,20 @@ system adds the tools it needs. The kit is dev-only tools that show a change
 in seconds, by kind of project (a game's state editor, time jump and rewind,
 live tuning, inspector, AI and log viewer; a web app's seed data and state
 switcher; a CLI's fixtures and replay), and the drive page drives the app
-through it. Measured checks explain the number (what limits it, what else it
+through it. It sorts tests in three (unit, automated with no model, and an agent for
+what no script can judge), and turns a check an agent did twice into a script. Every
+tool takes an instance of its own (port, data, account), so agents in several
+worktrees test at once, runs headless, and sits behind the interface the project
+prefers: a command line with JSON out by default, an MCP server where a live program
+holds the state. The preference is a line in a settings file, not a key a script reads.
+
+A service outside the machine has a manual (`service` template, in `references/`):
+how to use it here, what a call costs, its quota, the limit the human set and what a
+test never does. With no manual, or none of the human's limit in it, no test calls
+the service: the agent fills in what is public, asks the human once for the rest and
+writes it down, and unattended it tests against a stand-in and asks under `# Needs
+you`. Repeated runs use a fake, a sandbox or recorded answers; the few real calls go
+through one client that counts for every worktree and refuses past the limit. Measured checks explain the number (what limits it, what else it
 could have measured, the spread over repeats), and after two failed fixes the
 effort attacks the premise the fixes shared before a third; both are on the
 effort skill's `verify` page.
@@ -748,9 +796,11 @@ the state as it finds it.
 `/aep:catchup` is one short report on an effort, a vision or everything open:
 what changed since the last one, how each effort stands, what needs the human,
 what stopped. `aep catchup` writes it from the repository, as Markdown and as a
-small page. What files cannot know (how each thread stands, what it does now
-and next, the decisions in words) the agent gives as JSON, never as HTML; what
-it leaves out is said to be unknown, and a percentage is shown only where
+small page. For each effort it fills in what is done (its commits since the last
+report), now (its `aep note`, with the time) and next (its first open check), so
+no thread is read for them; what the agent gives stands before each. What files
+cannot know (how each thread stands, the decisions in words) the agent gives as
+JSON, never as HTML; a state it leaves out is said to be unknown, and a percentage is shown only where
 something was counted or measured. Asked by the human, it reads and reports, and
 wakes, starts and changes nothing.
 
@@ -798,10 +848,63 @@ does by itself and how its timer is armed.
 What AEP shows a person about the work looks the same in a report, on a page,
 on the board, in `aep` output, and in its pull request and issue text. The style
 is defined once, in `style.mjs`: five states, each a colour that always has its
-word beside it (🟢 done, 🔵 running, 🟡 waiting, 🔴 stopped, ⚪ not started); a stage as
-five squares, an amount as ten with its count; local 24-hour times, with the day
-when it is not today; and one emoji for each kind of heading, none elsewhere. The
-write skill's `visuals` page tells writers. A project's own documents and
+word beside it (green done, blue running, amber waiting, red stopped, grey not
+started); progress as a bar of cells that can be counted, one for each of the
+five stages (`■■■◧□`) or for each thing there is (`■■■□` 3 of 4), a tenth each
+past ten; the same order everywhere, what needs the human first; local 24-hour
+times, with the day when it is not today; and one emoji for each kind of
+heading, none elsewhere. The write skill's `visuals` page tells writers.
+
+On a page a colour or a pattern has one meaning everywhere: green new, better or
+finished; blue an agent at work; amber the human's to give or decide, so what waits
+for anything else has no colour; red stopped, failed or lost; striped grey how it was
+before; empty not done yet. A state is a small shape and its word, not a pill: a dot
+done, an arrow running, a diamond the human's, a square stopped, a ring none of
+these, so it is told without its colour too. The work as a whole is one picture, the
+road: a named sketch for each stage, joined, with every effort standing at its own.
+Those in one state stand together, their numbers in a row and the state said once,
+and only the two ends are a count. Past six open efforts, a report draws whole only
+those that asked something, need the human, stopped or take too much disk; the rest follow in one
+sheet, the state said once, each its stage and what it does now. What an effort did, does and does next stand one
+under another on a rail. No page carries a key, and none hides what it says: a
+report has nothing to press, and the board only the links of its bar.
+
+The sketches are one set, `sketches.mjs`, each with a plain name, in one frame and one
+line, so an agent names one and never draws it, and a thing looks the same on every
+page. A row of them says how something is handed on, or where it breaks.
+
+What an agent explains to the human, an idea, a change, a plan or a choice, it draws, as
+`/aep:explain` says: for each idea a heading, one line, a short explanation in
+words, one drawing of the kind that fits it (cards, a flow of sketches, a table, steps
+side by side, a lane, bars, a callout, or one of its own), and a footnote for what
+neither says. What is explained and how it is drawn is the agent's; the look is
+not. The skill's `components` page has each kind written out, to start from and
+never as a limit. Without a page to draw on, the same in a table. An answer or a
+reason stays in words.
+
+`aep page` makes the pages an agent would otherwise write by hand. `landed`,
+`needs`, `blocked` and `plan` take the agent's words as JSON and are drawn whole, as
+a page and as Markdown, with every fact the repository holds filled in: a landed
+effort's checks, how far its vision is, and what waited for it. `explain` takes the
+body of a page as HTML and adds the style, the sketches it names and the numbers of
+its steps. It refuses what would load or run something, a tag not written plainly
+or not closed, a colour of its own, an idea
+without its words, something to press, and an unknown field or sketch, each named; the
+one fold it takes is a long log. It writes one file a kind, over the last one, in
+`.aep/scratch/pages/`.
+
+Every page AEP draws takes its look from `glass.mjs`: sheets of thick glass over
+soft light coloured by the work's own state, clear glass on the navigation bar
+alone, one scale of eight spaces, seven text sizes and one corner. Text stands on
+a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A page's file opens
+with a comment that holds all it says in words, for an agent, whose last line says
+to skip the rest, and why. A page in a chat uses the short form of the look (`chatPage`), with only the parts
+of the style it uses, since an agent whose chat takes no path has to write it
+out. It runs no script. A browser that
+cannot bend light blurs it, and a person who asks for less transparency, more
+contrast or less motion gets solid surfaces and none. Where a tracker removes
+styles, a card is a two-column table and a long part a fold; plain text keeps
+the cells and the words. A project's own documents and
 screens are not touched.
 
 An effort and a vision have one name, made by `aep` from the number and the
@@ -809,7 +912,11 @@ An effort and a vision have one name, made by `aep` from the number and the
 `Vision closed-alpha · First playable`. `aep open`, `aep status`, the session
 hook, the board and the reports give the same one, and the thread or session
 that does the work carries it. It changes when the subject does, never for a step
-or a state. `aep check` rejects a title over 40 characters, or one that starts
+or a state. Three things keep a thread to it: in Claude Code the session hook sets
+it as the title of a session that starts in the effort's worktree, over an older
+name of AEP's and never over one the person gave; elsewhere the hook tells the
+thread to rename itself; and `aep review`, `close` and `land` print it as
+`thread`. A vision's thread renames its efforts' on each beat. `aep check` rejects a title over 40 characters, or one that starts
 with a number of its own.
 
 ## 12. Knowledge
@@ -867,7 +974,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
-| `board [--out <dir>] [--data <dir>] [--live <dir>]` | writes the progress board, one self-contained page; its data as db documents; the live page that draws them |
+| `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
+| `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
 
@@ -964,7 +1072,7 @@ is reported, and `status --clear` deletes it.
 
 A project declares each folder it writes outside the checkout under `outside:`
 in `settings.md`: an absolute `path`, the `owner` that writes it,
-and the `cleanup` command that frees it. After a command removes worktrees,
+and the `cleanup` command that frees it, with a `trim` where it has one (below). After a command removes worktrees,
 each distinct cleanup runs once in the main checkout, with the removed paths
 in `AEP_REMOVED` (joined by the path delimiter) and the main checkout in
 `AEP_REPO`, only where a worktree or its build output went; a failure, or a
@@ -983,18 +1091,48 @@ the AEP home or a declared path. Another project's folders carry no such tie,
 so they are never named.
 
 **Trimming.** Cargo never deletes what it superseded. Each sweep, and so
-`status` and `close`, trims the Cargo target of each of AEP's worktrees and
+`status` and `close`, and each heartbeat's beat trims the Cargo target of each of AEP's worktrees and
 of each open effort's surface a runtime made, inside it or reached from it
 where provably its own: in each profile (a folder holding
-`deps` and `.fingerprint`), every copy of an executable or its debug file
-(`.exe`, `.pdb`, `.dwp`, or no extension) in `deps` but the newest of its
-name, with the 16-hex-digit hash taken out, and its crate root, which its
-dep-info (`.d`) names first (one with none is kept), and every `incremental` cache, last
-written more than `trim-after` hours ago (default 6; 0 never). Libraries are
-never trimmed: two sharing a name are often both current. A profile where
-anything in `deps` or `incremental`, or one of its folders, was written in the
-last ten minutes is left for the build running there. What it freed is
-reported.
+`deps` and `.fingerprint`), of the executables and their debug files in `deps`
+(`.exe`, `.pdb`, `.dwp`, or no extension), last written more than `trim-after`
+hours ago (default 6; 0 never): each whose build record
+(`.fingerprint/<package>-<hash>`) is gone, which Cargo can never use again, and
+each copy but the newest of its name, with the 16-hex-digit hash taken out, its
+package and kind, which its record names, and its crate root, which its dep-info
+(`.d`) names first (one with none is kept);
+and every `incremental` cache as old. A missing record counts only where the
+newest output has its own. Libraries are never trimmed: two sharing a name are often
+both current. In a profile where anything in `deps` or `incremental`, or one of
+its folders, was written in the last ten minutes, every copy with a record stays,
+and so it does while a running program names the target, a Cargo runs that shows
+no other place it works in, or the machine will not say: Cargo leaves a fresh
+copy's time alone and writes nothing before a test run starts it. A copy built
+with other features may be the one that goes, and costs its own rebuild. A build
+script's program always stays. From Cargo 1.100 a profile is
+a folder with a `.cargo-build-lock`, and each unit keeps its outputs and its
+record in `build/<package>/<hash>/`: the same rules hold there, by the kind its
+record names, and no output is without a record. A cache is renamed before it is
+deleted, so no build reads half of one. What it freed is reported.
+
+An `outside:` entry may also name a `trim`: the project's own command that
+removes only what no build uses any more, for a build tool AEP does not know.
+It has to be safe while builds run. A beat runs each distinct one in the main
+checkout, with every open effort's worktrees in `AEP_TREES`, whatever the beat is
+about, and the main checkout
+in `AEP_REPO`, once in `trim-after` hours, or on every beat while an effort is
+over its limit; one that fails, or still runs after two minutes, is reported, and
+the latter waits its hours out before the next.
+
+**What an effort takes.** A beat, and `status`, measure each open effort's
+worktrees with what they reach outside, and say how far that moved since the last
+beat (with no heartbeat, since the first `status` of the last day); the report
+leaves out what comes to less than 1 GB. One over
+`output-warn` GB (default 100; 0 never) is named, and a beat has its agent told
+once. Sizes are kept in `.aep/scratch/output.json` with each Cargo cache's own,
+read again only when its folder's time changed, and a beat spends 30 seconds on
+them at most: one cut short says "at least". A catch-up the human asks for
+trims and measures nothing.
 
 **builder.** Builders share the effort's surface by default. `builder <effort>`
 makes `.aep/worktrees/<effort>.b<n>`, beside the surface, detached at the tip of
@@ -1028,7 +1166,50 @@ Stop hook also accept a pass that differs only in this effort's own records,
 the index and the friction log, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
-**close.** Refuses while a check is unticked, while the branch lacks commits
+**footprint.** The list of what an effort left on this machine outside its worktree,
+and the agent's answer to each line. A machine makes the list, so nothing is
+forgotten; the agent decides what goes, since another agent or the human may still
+need a thing. Nothing here deletes or ends anything on its own.
+
+- **Files.** Before a call runs, the guard hook writes down every path in the OS
+  temp folder the call names that does not exist yet, with the effort whose
+  worktree it runs in or names and the helper that ran it, in the main checkout's
+  `.aep/scratch/footprint.jsonl`. A file there afterwards, born within two hours of
+  its record or moved in since, is on the list of the effort that named it last
+  before it was there. A name whose end only the shell knows (`x-$$`) is recorded by
+  its start, and what it finds says so. One outside the temp folder, one that was
+  there before, and one that is or holds a checkout never is. A program that picks its
+  file's name itself (`mktemp`, `New-TemporaryFile`) is refused in an AEP
+  repository, with where to put it instead. What a script writes there by itself is
+  not seen, and the skill page says so.
+- **Programs.** Those whose command line, or on Linux folder, is in the effort's
+  worktree or a builder's, and the containers Docker Compose or a dev container
+  started from it. Windows and macOS do not say a program's folder, so the guard
+  also records each command left running (in the background, `&`, `nohup`,
+  `Start-Process`), and a program with its words that starts within ten minutes of
+  it and goes to no other folder is on the list, marked as known by its words. Agents, editors, what these start themselves, terminals, and the
+  asking command with its parents and its pipe are left out. One is ended with
+  what it started and nothing else: a program older than its seeming parent was
+  never its child, since Windows gives an ended program's number to a new one, and
+  what starts while it ends is its own only where that can be shown. An editor, an
+  agent, a terminal or a browser it opened stays, with what that started; one a test
+  drives goes.
+
+Three answers: `--remove <id>,...` deletes a file, or ends a program with what is its own,
+as above, once its start time still matches, and `--remove all` is every file without
+an answer, never a program, one known only by the start of its name, or a folder
+that holds something another effort made, or this one keeps or disowned, which nothing
+removes; `--keep <id> --why` says who still needs it;
+`--not-mine <id>` leaves it alone for good. `close` refuses while a line has no
+answer, except on a `--stop`, and `land` looks again where the effort was closed
+before. The tidy after a merge clears AEP's own records in
+`.aep/scratch/<effort>/`, by name, and names what was kept or came since, without
+touching it. With no effort, the list is the files made for none. `--when-ticked`
+is the Stop hook's form (18). Where the machine will not list its programs, the
+command says so.
+
+**close.** Refuses while a check is unticked, while a line of the effort's
+footprint has no answer, while the branch lacks commits
 from its base (the unmerged branch it stacks on, else the default branch's
 remote copy, fetched first), or while the gate fails, unless `--stop`. Stamps
 `status: implemented` (not on a stop), appends friction lines to `friction.md`,
@@ -1093,8 +1274,8 @@ tracker it stops and names the manual path.
 **status.** Each open effort shows its stage, the later of what its record
 shows (closed is land, every check ticked review, some ticked prove, a commit
 changing more than its spec and the index build, else plan) and what its
-`stage:` says, as the stage strip (`🟩🟩🟩🟦⬜ Review 1/2`, 11.15) with its checks and
-measures, its state (🔵 open, 🟡 waits on you) and its name; the JSON carries
+`stage:` says, as the stage strip (`■■■◧□ Review 1/2`, 11.15) with its checks and
+measures, its state (open, or waits on you) and its name; the JSON carries
 `name`, `stage`, `stage_round`, `stage_index`, `measure`, `measures`, and `beat`,
 the heartbeat in force with its last one. Progress is
 by stage, not by ticks, because checks often sit at none ticked until late.
@@ -1114,36 +1295,49 @@ waits on them. The session hook reads the same board without sweeping or
 sizing, and its warning points to `status`.
 
 **board.** Writes `index.html` to the main checkout's `.aep/scratch/board/`
-(per clone, never committed), or to `--out <dir>`: each active vision's map and
-milestones, the open efforts with their checks and levels, the efforts
-merged over the last 30 days, and what waits on the human. It reads files and
+(per clone, never committed), or to `--out <dir>`: what waits on the human, the
+open efforts with their checks and levels, what each active vision has next, the
+efforts landed over the last 30 days, and each map and milestone. It reads files and
 git only, and the page loads nothing: its style and its one script are inline.
-Each open effort carries its name, a five-segment stage bar and its measures
-beside its checks, and each vision a bar of its efforts merged of all, in the
-colours of 11.15.
+Each open effort carries its name, its last note, a bar of five cells with each
+stage's name under its cell, its checks and its measures, and each vision a bar
+with a cell for every effort, in the look of 11.15.
 A repository adds sections with `.aep/board.mjs`, its own file, exporting
 `sections(context)` that returns `{ title, html }` items; a hook that throws,
 returns another shape, or takes over 20 seconds is reported on the page, and
-the board is still written. The vision thread runs it after every merge.
-The board runs live with two more flags. `--data <dir>` writes the same board's
-data, hook sections included, as JSON documents for an artifact's db (one per
-part, each under 200 KiB, a part past it cut into pieces) and a `manifest.json`
-naming them and the build each carries; every string but a hook's markup
-passes `stripLocal`. `--live <dir>` writes a static page that subscribes to
-the `board` collection, waits while the manifest or any document it names is
-missing or from another build, gives the data's base commit and age, and
-draws the view with `board-render.mjs`, the render code `--out` runs, embedded
-verbatim. It never writes, sanitizes the hook's markup, and keeps only https
-links. The vision thread publishes it once as an artifact declared `db`,
-writes the documents on every merge and heartbeat, the manifest last, and
-republishes only when the page changes.
+the board is still written.
+
+`--serve` keeps it live with no model and no tokens: one background server a
+project, on 127.0.0.1 alone and on a port of the project's own, which answers
+only GET and only its own host name. While a page is open it looks at the size
+and time of the files the board is drawn from every two seconds, rebuilds when
+one changed, and tells the page, which puts the new board in place with what was
+unfolded kept. At the right end of its bar, at every width, a page says whether it is
+live and how long ago what it shows was drawn: `Live just now` in green, `Offline` in red
+once the server is gone, and `Built` on a page nobody serves. Once it finds the server
+again it takes the board as it is by then, before it says so. It ends with `--end`, or after eight hours with no page open. Run
+again, or twice at once, it finds the one that runs, also where its record was
+lost, unless `--port` put it on another port. What an effort's git history says
+is read once and kept until a branch or the base moves.
+
+What a model adds is one line an effort, by `aep note`, which the command
+rations; the guard refuses an agent's other writes under `.aep/scratch/board/`
+or to an effort's note, by a file tool or a shell redirect, and no
+timer or heartbeat touches the board.
+
+`--share <dir>` writes the board as it is now for others: one page that loads
+nothing, by its own content policy too, is not live, and has had every string
+through `stripLocal`, the words and values of a project section's markup included. It says when nothing changed since the last one, and then nothing
+is published. The agent publishes it as an artifact only when the human asks,
+over the last one where there is one.
 
 **check.** Frontmatter, `use-when`, links, a spec's `effort:` and `measures:`, a vision's
 `cap:` and `product:`, and a `title:` or `heartbeat:` in any of them,  ownership, index freshness, reference
 version drift, links into retired paths (warnings), a drive page
 (`skills/effort/drive.md`) never verified, whose covered files no longer match
 its `verified:` fingerprint, or whose `paths:` match nothing (warnings, each
-with the value to set), what is wrong with this machine's roster (warnings:
+with the value to set), a context, rule or reference whose `paths:` match no file
+(warnings), what is wrong with this machine's roster (warnings:
 the same problems the session hook lists), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
@@ -1195,10 +1389,10 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; thirteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); eleven templates (`spec`, `vision`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`); the runtime scripts; `.gitignore`.
+The payload: `protocol.md`; fourteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`) with their pages; three agents (`reviewer`,
+`scout`, `builder`); twelve templates (`spec`, `vision`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
@@ -1206,12 +1400,13 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
-| manage | `upgrade`, `upgrade-4`, `audit` |
+| explain | `components` |
+| manage | `upgrade`, `upgrade-4`, `fresh`, `audit` |
 
 ## 17. Plugins and adapters
 
@@ -1281,7 +1476,14 @@ As Claude Code runs them:
   layout or an `.aep/` without its protocol; no automated path for Tenure;
   with the same preferences, references and memory rule, so no global instructions
   file has to carry AEP's rules. Outside any repository it offers nothing.
-- **PreToolUse**: `guard.mjs`. On shell tools it returns `ask`, with a reason,
+- **A spec left behind.** Under Claude Code the guard also puts one line beside
+  every third commit in a row that leaves the effort's spec as it was, with how
+  many checks are ticked and what to bring up to date, since the next agent, the
+  vision and the board read the spec alone. It refuses nothing, and takes no turn
+  of its own; a merge of the base does not count.
+- **PreToolUse**: `guard.mjs`. Where it crashes or runs out of time it decides
+  nothing, and the runtime says so: a merge by a forge's tool then stops
+  (`onFailure: block`), any other call meets the normal permissions. On shell tools it returns `ask`, with a reason,
   for merging a pull request, publishing a package, creating a release,
   force-pushing, pushing the base branch, or pushing tags. A merge is allowed
   when the forge's CLI (`gh pr view`, `glab mr view`), asked exactly as
@@ -1329,7 +1531,9 @@ As Claude Code runs them:
   outside an effort it is asked.
 
 - **Stop**: `stop.mjs`. Where the session's checkout holds an open effort whose
-  every check is ticked, it runs `aep gate --when-ticked` before the turn ends.
+  every check is ticked, it runs `aep gate --when-ticked` before the turn ends,
+  then `aep footprint --when-ticked`, and sends the session back once a turn while
+  a line of that list has no answer.
   A failing gate sends the session back with the end of the output. After three
   failures in a row it lets the session stop and tells the human. A gate that
   ran out of time only warns. It is silent outside an effort, mid-build, with
@@ -1372,7 +1576,7 @@ the gate holds there too, at `close` and `land`.
 `install.mjs --into <repo>` installs; `--update` upgrades; `--adapters` and
 `--automation` write runtime adapters and forge automation on request;
 `--dry-run` prints without writing. An upgrade replaces AEP's files and never
-touches the repository's, `CLAUDE.md` below excepted, then runs the installed `aep status`, whose sweep
+touches the repository's, then runs the installed `aep status`, whose sweep
 removes the worktrees finished efforts left and the letters into the project,
 and prints what it did. On Windows, install and upgrade set `core.longpaths`
 on the repository and warn, with the command, while `LongPathsEnabled` is off.
@@ -1391,13 +1595,12 @@ human to confirm (11.12). `merge: ask` reads as `human`.
 Every target reads `AGENTS.md` itself, so AEP writes no `CLAUDE.md`. Claude Code
 (2.1.277 and later) reads it only where no `CLAUDE.md` or `CLAUDE.local.md`
 stands in the folder it starts in or above it, so one that is there has to
-import it. Install and upgrade turn one that holds only a pointer, such as the
-paragraph AEP wrote before 5.7, into the one line `@AGENTS.md`, and the list
-(19.2) then offers to delete it. A `CLAUDE.md` with any
-text of its own is the repository's. The run says in one line that it lacks the
-import, and adds it, every other byte kept, only under the human's grant:
-`--claude-md`, or `--adapters claude` where the file does not mention
-`AGENTS.md`. One that imports it already is left alone, with nothing printed.
+import it. A project needs `AGENTS.md` alone. An install or upgrade by itself
+changes no `CLAUDE.md`: it says in one line what the file lacks, and the list
+(19.2) offers the change as a diff. Under the human's grant, `--claude-md`, or
+`--adapters claude` where the file does not mention `AGENTS.md`, it makes one
+that holds only a pointer the one line `@AGENTS.md`, and adds that line to one
+with text of its own, every other byte kept. One that imports it already is left alone, with nothing printed.
 `.claude/CLAUDE.md` is treated the same, its import `@../AGENTS.md`. A link is
 never written through: not a symlink, not the one line of text git checks one
 out as, not a linked `.claude` folder. Where a file in such a folder hides
@@ -1469,8 +1672,9 @@ write, and lists what still has an older shape, numbered, each with what to do.
 Without `--apply` it changes nothing, and it does not ask which release the repository came from, so
 it finds what an earlier upgrade left behind, and an item is gone once settled:
 
-- **the repository**: a `CLAUDE.md` without the import, or one that holds nothing
-  else while nothing but it hides `AGENTS.md`; an `AGENTS.md` with an
+- **the repository**: a `CLAUDE.md` that alone hides `AGENTS.md`, to go, its own
+  words moved into `AGENTS.md` first, or, where something else hides it too, one
+  without the import; an `AGENTS.md` with an
   older template's words, with the template's blanks, or that never names
   `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
@@ -1485,21 +1689,31 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
 - **the person's machine**: `~/.aep/profile.md`, once no repository beside this
   one needs it; a missing or older roster; preferences that name this project;
   a global instructions file that says `profile.md` once it is `settings.md`,
-  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`.
+  or, in a runtime with no AEP session hook, does not lead to `~/.aep/`; in
+  Claude Code's own settings, an auto mode list without `"$defaults"`, model
+  settings for a model the roster does not name, `CLAUDE_CODE_EFFORT_LEVEL`,
+  AEP's old repository name, or a file that is not JSON.
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are
 replaced, what is missing is added at the end, and every other line stays. An
 older template's words are whole paragraphs, word for word: one a person changed
 is theirs. Nothing is ever cut from a global file, for which AEP gave out no
-wording; its lines that may repeat what AEP carries are named, unnumbered.
+wording; its lines that may repeat what AEP carries are named, unnumbered. An
+agent that would write one of these files anew drafts it under
+`.aep/scratch/upgrade/`, and the list shows that draft as the diff; an
+`AGENTS.md` not laid out as the template is named for one. Words that move from
+a `CLAUDE.md` keep the headings they stood under. One that imports another
+file, or has a relative link from `.claude/`, waits for such a draft, since
+neither would work from `AGENTS.md`, and none is offered to go while `AGENTS.md`
+could not be read.
 
 The list prints each change's name, `<file>@<id>`, and `aep upgrade --apply "<file>@<id>,..."` writes exactly that
-change, keeps the line endings, and refuses a bare `--apply`, a file with no
+change, a `CLAUDE.md` whose words moved removed with it, keeps the line endings, and refuses a bare `--apply`, a file with no
 change, and an id that is no longer the change's, since the human saw another.
 A link in the repository is never written through, and two global files that are
 one through a link are one item, under the file's own name.
-`CLAUDE.md` is the installer's to write (`--claude-md`). A file that is not
+A file that is not
 plain UTF-8 text, or that mixes line endings, is named as not looked at.
 
 What only a reader can judge comes after, unnumbered: contexts and the product
@@ -1509,7 +1723,10 @@ page whose code had ten commits or more since they were last edited, and, with
 
 `/aep:manage` replaces AEP's files, shows this list once, and updates what the
 human names, each kind by its own command or by hand, open efforts in their own
-surfaces. What they decline is listed again at the next upgrade.
+surfaces. What they decline is listed again at the next upgrade. Its `fresh`
+page goes further, on request: the repository's own pages written again from the
+code as it is, finished efforts deleted once what still binds has a home, and no
+application code changed.
 
 ## 20. Release
 
@@ -1549,13 +1766,19 @@ upgrade notes.
   tree at its limit, remembers a pass by content and never a failure; `close`
   and `land` refuse while it fails; the Stop hook sends a session back three
   times at most and is silent everywhere section 18 says;
+- `footprint` lists what a command made and not what was there, a program that runs
+  from the worktree and not one that shares its name, removes only what it is told
+  to, and each of its answers holds when given twice; `close` and the Stop hook hold
+  the effort until every line has one;
+- a session that starts in an effort's worktree is given its name, and one a person
+  named is left;
 - `reviewer` and `scout` deny editing and starting agents, and the setup skills
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;
-- `CLAUDE.md` is never created, is replaced where only a pointer, kept to
-  the byte where it has text of its own and no grant, and unchanged by a second
-  run or where it imports `AGENTS.md` already;
+- `CLAUDE.md` is never created, is kept to the byte without a grant, and
+  unchanged by a second run or where it imports `AGENTS.md` already; `aep upgrade`
+  moves its words into `AGENTS.md` and removes it only as the diff accepted;
 - `check` warns on an entrypoint over 200 lines and on a shouted rule in the
   repository's own instructions, and not on one in a code block;
 - `open` and `builder` refuse below the disk floor and warn below the mark;
@@ -1576,9 +1799,11 @@ upgrade notes.
   `status` lists the ask to raise it;
 - `board` writes a self-contained page from files and git alone, with every
   section the board names, and a project hook's sections, or its failure, on it;
-- `board --data` and `--live` round-trip: the live page's render of the
-  documents equals `--out`'s page, a part past the size limit reads back
-  whole, no document holds a local path, and the page never writes to the db;
+- `board --serve` answers only this machine, sends a page that is open the
+  change when a file or a ref moves and nothing while none does, starts once,
+  and stops when told; `board --share` writes a page with no local path or
+  request in it, and says when nothing changed since the last; the guard refuses
+  an agent's write to the board's own files, and `aep note` keeps to its limits;
 - `catchup` reports a running, waiting, stopped, failed and landed effort, an
   at-least and an at-most measure, none, and a beat where nothing changed, the
   same data drawn as Markdown and as a page that loads nothing; an input with

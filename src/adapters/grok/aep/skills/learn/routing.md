@@ -20,7 +20,17 @@ with it.
    nothing at all takes the strongest there is, and says so.
 4. The level: the parent's `--level`, else the spec's `effort:` for the roles
    that take the effort's, else the entry's `levels:`, else the blueprint's;
-   raised to the floor's level, then lowered to the cap.
+   raised to the floor's level, then lowered to the cap. Frontier runs at
+   `xhigh`, or a lower cap, where the model that serves strong serves it too.
+
+## When the work failed
+
+`--escalate "<why>"` gives something stronger, one step at a time: the next
+tier's model where it is another one, else the same model a level higher, up to
+the cap and never to `max`. Say what failed with `--tier` and `--level` where it was not the role's
+usual; the route prints both for the next step. At the top it says nothing
+stronger is left: then change the approach, or ask the human for a higher cap (or `max`, where the cap allows it) or
+a stronger model, since the same run again changes nothing.
 
 The second review round runs on the default with a fresh context; a gate line
 such as `adversarial review of 3d or art work` brings the specialist, and
@@ -31,8 +41,8 @@ such as `adversarial review of 3d or art work` brings the specialist, and
 Reachability is worked out at each launch, with no setting. Where `aep route`
 runs inside a runtime, that runtime's provider is reachable. For any other,
 a sign-in on this machine is not enough: the route asks the provider's own CLI
-(`codex`, `claude`, `gemini`) to start a model once, since a sign-in without a
-usable plan launches nothing. A usable answer is kept for the session in
+(`codex`, `claude`, `gemini`) to start that very model once, since a plan may
+not reach it. A usable answer is kept for the session in
 `~/.aep/cache/reach.json`. An unusable one is never kept, so a plan the human
 buys is picked on the next route, with no change to the roster. `aep status`
 and the session hook start no model: they read that cache and the sign-ins.

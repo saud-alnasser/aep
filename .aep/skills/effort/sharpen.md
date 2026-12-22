@@ -24,6 +24,17 @@ Then write the spec to ask for exactly that. The fourth answer shapes the
 `# Checks`: a check another person or a script can run, against something that
 does not share your assumptions, beats one that restates the build.
 
+## What you were given
+
+- **A picture stays a picture.** Save a sketch, a photo or a screenshot under
+  `notes/`, name it in the spec, and hand on the file itself, to a helper
+  too: a description drops what its writer did not notice.
+- **Several sources** (an issue, a mock-up, the code): list where they do not
+  match up before you build, with what you go by, under `# Decisions`, or
+  `# Needs you` where it is the human's to say.
+- **A change to something that exists**: what the request does not mark stays
+  as it was, and the spec says so.
+
 ## The words
 
 The first question names the field: ask for the work in the words a top
@@ -42,6 +53,19 @@ A choice no experiment can settle (taste, product direction, what users
 should get) is not yours. Put it under `# Needs you` with your recommendation,
 or, under a vision that granted its product calls, send it to the vision
 thread.
+
+## The time to aim for
+
+Every spec sets one, in `time:`. Do not guess it from nothing: `aep time` says
+what finished efforts took here, by level, and yours is that, moved for what is
+different. One the human gave is used as given.
+
+A hook counts it. At three quarters, and once it is used, you are told (in
+Antigravity and Grok Build, ask `aep time`). Then do first what the open checks
+need, and move the time as soon as you see it is wrong: `aep time <effort> 4h
+--why "<what took longer>"`. The spec keeps the first beside it. One the human
+gave is theirs to move: say so in your report. It sets the pace and closes nothing: no check is dropped, weakened or
+skipped to fit it.
 
 ## The design arena
 
