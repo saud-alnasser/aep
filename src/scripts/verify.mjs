@@ -3398,7 +3398,7 @@ section('guard', async () => {
   for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
   eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
 
-  for (const command of ['echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
+  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
   for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'grep -c ">" .aep/scratch/board/index.html', 'grep "=>" .aep/scratch/board/index.html | head', '(cd .aep/scratch/board && ls); echo hi > out.txt', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
 
   // Only git, the runtime or the session's own folder says what is the project's.
@@ -5155,6 +5155,60 @@ section('catchup', async () => {
   ok(checked.code === 1 && /title starts with a number/.test(checked.stdout) && /heartbeat is /.test(checked.stdout) && /measures, rows: value is "most"/.test(checked.stdout), 'check names a bad title, heartbeat and measure', checked);
 });
 
+section('spec-behind', () => {
+  const repo = installedRepo('spec-behind');
+  draft(repo, 'told');
+  const { surface } = aepIn(repo)(repo, 'open', 'told').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-told', 'spec.md');
+  const hook = (command, cwd = surface, more = {}) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd, ...more }) }).stdout)?.hookSpecificOutput ?? null;
+  const commit = (n) => { write(surface, `f${n}.txt`, 'x'); const said = hook('git add -A && git commit -m "feat: x"'); git(surface, 'add', '-A'); git(surface, 'commit', '-q', '-m', `feat: ${n}`); return said; };
+  eq([commit(1), commit(2)], [null, null], 'two commits that leave the spec alone are nobody\'s business');
+  const third = commit(3);
+  ok(/commit 3 in a row that leaves the spec of 1-told/.test(third?.additionalContext) && /0 of \d+ checks ticked/.test(third.additionalContext) && third.permissionDecision === undefined, 'the third gets one line beside it, and is not stopped', third);
+  eq(commit(4), null, 'the next does not');
+  write(repo, 'base.txt', 'x');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'base');
+  git(surface, 'merge', '-q', '--no-edit', 'main');
+  ok(/commit 5|^$/.test(hook('git commit -m x')?.additionalContext ?? '') && hook('git status') === null && hook('echo "git commit"') === null, 'a merge of the base counts for nothing, nor does another command');
+  write(surface, 'f5.txt', 'x');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'five');
+  fs.appendFileSync(spec, '\n', 'utf8');
+  eq(hook('git commit -am "feat: with its spec"'), null, 'a commit that brings the spec with it is left alone');
+  git(surface, 'checkout', '-q', '--', spec);
+  ok(/commit 6 in a row/.test(hook(`git -C "${surface.replace(/\\/g, '/')}" commit -m x`, repo)?.additionalContext ?? ''), 'and git -C from the main checkout is read too');
+});
+
+section('knowledge', async () => {
+  const check = await import(pathToFileURL(path.join(SCRIPTS, 'check.mjs')).href);
+  const repo = installedRepo('knowledge');
+  const aep = aepIn(repo);
+  const page = (rel, paths, body) => write(repo, `.aep/${rel}`, `---\n${paths ? `paths:\n${paths.map((one) => `  - ${one}`).join('\n')}\n` : ''}use-when: "working on what this page is about, or changing it"\n---\n\n# Page\n\n${body}\n`);
+  page('contexts/billing.md', ['src/billing/**', 'lib/{tax,vat}.js'], 'A refund is a credit note.');
+  page('contexts/web/pages.md', ['src/web'], 'x');
+  page('references/build.md', null, 'The entry is `src/billing/main.js`.');
+  write(repo, 'src/billing/main.js', '1');
+  write(repo, 'src/billinghouse/a.js', '1');
+  write(repo, 'src/web/a/b.js', '1');
+  write(repo, 'lib/vat.js', '1');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'pages');
+  const on = (...files) => check.pagesOn(path.join(repo, '.aep'), files);
+  eq([on('src/billing/main.js'), on('src/billinghouse/a.js'), on('src/web/a/b.js'), on('lib/vat.js'), on('README.md')], [['contexts/billing.md', 'references/build.md'], [], ['contexts/web/pages.md'], ['contexts/billing.md'], []], 'the pages that cover a changed file, or name it, are listed, and no other');
+  eq(on('src/billing/main.js', '.aep/contexts/billing.md'), ['references/build.md'], 'one changed with it was looked at');
+  eq(check.checkKnowledge(path.join(repo, '.aep')).filter((line) => /contexts/.test(line)), ['contexts/billing.md: paths: lib/{tax,vat}.js matches no file in this repository. What it speaks of moved or is gone: correct the page, or delete it'].slice(1), 'a page whose files are there is fine');
+  draft(repo, 'refunds');
+  const { surface } = aep(repo, 'open', 'refunds').out;
+  write(surface, 'src/billing/main.js', '2');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'feat: refunds');
+  const round = aep(repo, 'review', '1').out;
+  ok(JSON.stringify(round.pages) === JSON.stringify(['contexts/billing.md', 'references/build.md']) && /contexts\/billing\.md, references\/build\.md speak of what changed: correct or delete/.test(round.summary) && /report what in them is no longer true/.test(round.brief), 'a review round names them to whoever made the change and to the reviewer', round);
+  git(repo, 'rm', '-q', '-r', 'src/web');
+  ok(check.checkKnowledge(path.join(repo, '.aep')).some((line) => /^contexts\/web\/pages\.md: paths: src\/web matches no file/.test(line)), 'check warns of a page whose files are gone');
+});
+
 section('hooks', () => {
   const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
   eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
@@ -5276,6 +5330,9 @@ section('footprint', async () => {
     [`Join-Path $env:TEMP "${tmp}\\n7" | % { mkdir $_ }; $d = Join-Path $env:TEMP '${tmp}/n8'; mkdir $d`, ['n7', 'n8'], 'PowerShell'],
     [`Set-Content ([IO.Path]::GetTempPath() + "x") y; mkdir "$([IO.Path]::GetTempPath())/${tmp}/n9"`, ['n9'], 'PowerShell'],
     [`cat ${T}/n10.log || grep x ${T}/n11 2> ${T}/n12`, ['n12']],
+    [`until [ -f ${T}/n14 ]; do sleep 1; done; while [ ! -f ${T}/n15 ]; do cat ${T}/n16; done; if grep -q x ${T}/n17; then touch ${T}/n18; fi; ! test -f ${T}/n19`, ['n18']],
+    [`# here's a note\nprintf x > ${T}/n20 # and it's done\ncat > ${T}/n21 <<EOF\nx\nEOF`, ['n20', 'n21']],
+    [`mkdir "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n22", "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n23"`, ['n22', 'n23'], 'PowerShell'],
     [`git commit -m "${'a/b c/d '.repeat(4000)}"`, [], 'Bash', made],
     [`echo ${'=/a'.repeat(20000)} ${T}/n13`, []],
   ]) {
@@ -5345,6 +5402,18 @@ section('footprint', async () => {
   ok(!listed('both') && foot.filesOf(path.dirname(ledger), '2-other').some((item) => path.basename(item.id) === 'both'), 'a path two efforts named is the one\'s that named it last before it was there');
   fs.rmSync(near('both'));
 
+  // Nor what this effort keeps, or said is not its own, with the folder around it.
+  for (const name of ['tw', 'tw/report.html', 'tw/notmine.txt']) row({ path: near(name) });
+  write(made, 'tw/report.html', 'x');
+  write(made, 'tw/notmine.txt', 'x');
+  look('1', '--keep', near('tw/report.html'), '--why', 'the human reads it');
+  look('1', '--not-mine', near('tw/notmine.txt'));
+  look('1', '--remove', 'all');
+  gone = look('1', '--remove', near('tw'));
+  ok(gone.code === 1 && /the human reads it/.test(gone.out.stop) && fs.existsSync(near('tw/report.html')) && fs.existsSync(near('tw/notmine.txt')), 'a folder with something kept in it, or not its own, is not removed, by name or with all', gone.out);
+  fs.rmSync(near('tw'), { recursive: true });
+  for (const name of ['mine', 'by-codex', 'copy']) { fs.mkdirSync(near(name), { recursive: true }); row({ path: near(name), by: name === 'copy' ? 'aep:reviewer' : null }); }
+
   // A name only the shell knows the end of, a file moved in, and one made anew.
   hook('Bash', { command: `D=${slashed(near('run-$$'))}; mkdir $D; mkdir "${slashed(near('day-'))}$(date +%s)"` });
   fs.mkdirSync(near('run-4242'));
@@ -5399,8 +5468,12 @@ section('footprint', async () => {
     { pid: 21, parent: 1, started: when(3), command: `/Applications/Visual Studio Code.app/Contents/MacOS/Electron ${surface}` },
     { pid: 22, parent: 1, started: when(3), command: 'node server.js', cwd: surface },
     { pid: 23, parent: 10, started: when(3), command: 'bash -c npm run dev', cwd: surface },
+    { pid: 24, parent: 13, started: when(100), command: `tee ${surface}/x.json`, cwd: surface },
+    { pid: 25, parent: 13, started: when(100), command: 'bash -c node aep.mjs close 1 2>&1 | tail -20', cwd: surface },
+    { pid: 26, parent: 13, started: when(100), command: `node ${surface}/server.js`, cwd: surface },
+    { pid: 27, parent: 10, started: when(100), command: 'sh -c node other-hook.js', cwd: surface },
   ];
-  eq(foot.programsIn([surface], linux, { self: 14 }).map((one) => one.id), ['17', '22', '23'], 'by folder: a pipe after the command, an agent\'s own servers, a terminal and an editor are not listed; what runs from it is');
+  eq(foot.programsIn([surface], linux, { self: 14 }).map((one) => one.id), ['17', '22', '23', '26'], 'by folder: a pipe after the command, an agent\'s own servers, a terminal and an editor are not listed; what runs from it is');
 
   // As Windows tells it, by what the guard wrote down of commands left running.
   const starts = [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'cd web && node server.js --port 3000' }, { at: Date.parse(when(50)), effort: '2-other', start: 'node server.js --port 3000' }];
@@ -5411,6 +5484,13 @@ section('footprint', async () => {
     { pid: 33, parent: 1, started: when(51), command: 'node server.js --port 3000' },
     { pid: 34, parent: 1, started: when(12), command: 'bash.exe -c "eval \'cd web && node server.js --port 3000\' && pwd"' },
   ];
+  const strange = [
+    { pid: 40, parent: 1, started: when(12), command: 'powershell -Command "cd C:\\someone-else; node server.js --port 3000"' },
+    { pid: 41, parent: 1, started: when(12), command: `bash -c "cd ${slashed(path.dirname(surface))}/2-b && node server.js --port 3000"` },
+    { pid: 42, parent: 1, started: new Date(Date.parse(when(10)) + 20 * 60000).toString(), command: 'node server.js --port 3000' },
+  ];
+  eq(foot.programsIn([surface], strange, { starts: starts.slice(0, 1), effort: '1-tidy' }), [], 'one that goes to another folder, or starts long after, is somebody else\'s');
+  ok(foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).every((one) => one.guess), 'and one known by its words says so');
   eq([foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).map((one) => one.id), foot.programsIn([surface], noFolder, { starts, effort: '2-other' }).map((one) => one.id)], [['30', '34'], ['33']], 'where no folder is told, a program is found by the command that left it running, for the effort that ran it last');
   const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
   hook('Bash', { command: 'node server.js' });
@@ -6757,8 +6837,8 @@ section('board-live', async () => {
   aep(repo, 'board', '--share', dir);
   const own3 = read(path.join(dir, 'index.html'));
   ok(['>the guide</a>', '<div class="card level-cap" title="a > b">x</div>', '<style>/*card*/.a{color:red}</style>', '.replace(/\\s+/g, "-"); if (1 < 2) a += "local";</script>'].every((part) => own3.includes(part)) && !/someone/.test(own3), 'tags, styles and scripts come through whole, but for a path of this machine in them', own3.slice(own3.indexOf('the guide') - 60, own3.indexOf('the guide') + 420));
-  const code = ['"failed at Q:\\\\build\\\\someone\\\\x.log"', '{"log":"wrote Q:/build/someone/x"}', '// from Q:/build/someone', '/* Q:/build/someone */', '`<a title="Q:/Program Files/someone/x">`', '"/srv/data/someone"', '"/Volumes/someone/x"', '"/c/Users/someone/x"'];
-  const whole = ['location.protocol === "file:"', 'go("/v/1")', 'w = "/api/v1/x"', 'x.replace(/\\s+/g, "-")'];
+  const code = ['"failed at Q:\\\\build\\\\someone\\\\x.log"', '{"log":"wrote Q:/build/someone/x"}', '// from Q:/build/someone', '/* Q:/build/someone */', '`<a title="Q:/Program Files/someone/x">`', '"/srv/data/someone"', '"/Volumes/someone/x"', '"/c/Users/someone/x"', '"D:/\u0645\u0634\u0627/someone"', '"/home/\u00f6mer/someone"', '"Q:\\\\Users\\\\Jos\u00e9 Garc\u00eda\\\\someone"', '"Q:/work/Smith, John/someone"', '"/Users/o\'brien/someone"', '"Q:\\\\\\\\Users\\\\\\\\someone"', "// it's from Q:/a, b (c)/someone"];
+  const whole = ['location.protocol === "file:"', 'go("/v/1")', 'w = "/api/v1/x"', 'x.replace(/\\s+/g, "-")', 'x.match(/data/g)', 'x.replace(/run/gi, "y")', 'z = {a:/re/}'];
   write(repo, '.aep/board.mjs', `export const sections = () => [{ title: 'Mine', html: ${JSON.stringify(`<style>a{background:url(Q:/build/someone/x.png)}</style><p class="Q:/build/someone/x card">x</p><script>${[...code, ...whole].join('\n')}</script>`)} }];\n`);
   aep(repo, 'board', '--share', dir);
   const own4 = read(path.join(dir, 'index.html'));

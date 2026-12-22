@@ -430,35 +430,49 @@ function viewOf({ board, repo, now, base, baseSha, commits, win, visions, times,
 
 // --- the page to share --------------------------------------------------------
 
-/**
- * A path on a machine, as it stands in a script, a style or a name, where most
- * slashes are no path at all: a drive's, a share's, a `file:` address, or one
- * under a folder systems keep people's and servers' files in. Spaces are part
- * of one while more folders follow.
- */
-const REST = '(?:[^\\s"\'`<>|*?(){};,]|(?<=[\\w.-]) (?=[\\w.-]+(?: [\\w.-]+)*[\\\\/]))*';
-const MACHINE_PATH = new RegExp([
-  `\\bfile:/{2,}${REST}`,
-  `(?<![\\w.])[A-Za-z]:(?:\\\\{1,2}|/(?!/))(?=[\\w.$~%-])${REST}`,
-  `(?<![\\w\\\\])\\\\{2,4}[\\w.$-]+\\\\{1,2}[\\w.$-]${REST}`,
-  `(?<![\\w.:/-])/(?:[a-z]/)?(?:Users|home|root|mnt|media|srv|opt|var|tmp|etc|data|private|Volumes|workspaces?|run|usr)/(?=[\\w.$~-])${REST}`,
-].join('|'), 'gi');
+/** Where a path on a machine begins: a drive, a share, a `file:` address, or a folder systems keep people's and servers' files in. */
+const PATH_START = [
+  '\\bfile:/{2,}',
+  '(?<![\\p{L}\\p{N}_.])[A-Za-z]:(?:\\\\{1,4}|/(?!/))(?=[^\\s\\\\/])',
+  '(?<![\\p{L}\\p{N}_\\\\])\\\\{2,8}[\\p{L}\\p{N}_.$-]+\\\\{1,4}(?=[^\\s\\\\])',
+  '(?<![\\p{L}\\p{N}_.:/-])/(?:[a-z]/)?(?:Users|home|root|mnt|media|srv|opt|var|tmp|etc|data|private|Volumes|workspaces?|run|usr)/(?=[^\\s/])',
+].join('|');
+/** In a string or a comment a path may hold spaces, commas and brackets, so all that follows it on the line goes with it. */
+const toEnd = (text, stops) => text.replace(new RegExp(`(?:${PATH_START})[^${stops}\\n]*`, 'giu'), 'local');
+/** Outside both, one slash more or less is a regular expression: only what has two folders more is a path. */
+const IN_CODE = new RegExp(`(?:${PATH_START})(?:[^\\s"'\`<>|*?(){};,\\\\/]+[\\\\/]+){2}[^\\s"'\`<>|*?(){};,]*`, 'giu');
+
+/** A script or a style with no path of a machine in it, its strings and comments read apart from its code. */
+function cleanCode(text, style) {
+  const parts = /\/\*[\s\S]*?\*\/|(?<![:\\(])\/\/[^\n]*|(["'`])(?:(?!\1)[^\\\n]|\\[\s\S]|(?<=`[^`]*)\n)*\1/g;
+  let out = '';
+  let from = 0;
+  const code = (piece) => (style ? toEnd(piece, '"\'<>;{})') : piece.replace(IN_CODE, 'local'));
+  for (const found of text.matchAll(parts)) {
+    const [whole, quote] = found;
+    out += code(text.slice(from, found.index));
+    if (quote) out += `${quote}${toEnd(whole.slice(1, -1), quote === '"' ? '"<>' : `${quote}"<>`)}${quote}`;
+    else if (whole.startsWith('/*')) out += `${toEnd(whole.slice(0, -2), '')}*/`;
+    else out += toEnd(whole, '');
+    from = found.index + whole.length;
+  }
+  return out + code(text.slice(from));
+}
 
 /**
  * The project's own markup with no one's local data. Words and the values of
  * attributes are cleaned as any other; the markup around them is left as it is. In a
  * script, a style, a class or an id, which read much like paths, only what is
- * plainly a path on a machine is taken out, comments included.
+ * plainly a path on a machine is taken out.
  */
 function cleanMarkup(html) {
   const clean = (text, as) => stripLocal(text).text.replaceAll('<local>', as);
-  const code = (text) => text.replace(MACHINE_PATH, 'local');
   return html.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi, (part, open, name, body, close) => {
-    if (name) return `${cleanMarkup(open)}${code(body)}${close}`;
+    if (name) return `${cleanMarkup(open)}${cleanCode(body, name.toLowerCase() === 'style')}${close}`;
     if (part.startsWith('<!--')) return '';
     if (part[0] !== '<') return clean(part, '&lt;local&gt;');
     return part.replace(/([\w:-]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/g, (whole, key, is, value) => {
-      if (/^(?:class|id|for|role|type|rel)$/i.test(key)) return code(whole);
+      if (/^(?:class|id|for|role|type|rel)$/i.test(key)) return toEnd(whole, '"\'<>');
       const quote = /^["']/.test(value) ? value[0] : '';
       return `${key}${is}${quote}${clean(quote ? value.slice(1, -1) : value, 'local')}${quote}`;
     });

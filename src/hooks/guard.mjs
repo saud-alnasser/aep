@@ -1554,6 +1554,10 @@ function prepared(text) {
         at += 1;
       }
       out += QUOTED[src[at]] ?? src[at] ?? '';
+    } else if (ch === '#' && /(?:^|[\s;&|(){}])$/.test(src.slice(Math.max(0, at - 1), at))) {
+      // A comment, whose apostrophe opens no quote.
+      const close = src.indexOf('\n', at);
+      at = (close < 0 ? src.length : close) - 1;
     } else if (ch === '\\' && /[\s"'\\$`;&|()<>{}#]/.test(src[at + 1] ?? '')) {
       at += 1;
       out += QUOTED[src[at]] ?? `\\${src[at]}`;
@@ -1601,6 +1605,7 @@ function commandsIn(text, cwd, depth = 0) {
       const target = to[2] || all[at += 1];
       if (target) targets.push(unquoted(target));
     }
+    while (/^(?:if|then|elif|else|while|until|do|!)$/.test(words[0] ?? '')) words.shift();
     const { words: command } = unwrap(words);
     found.push({ dir, words, targets, command, apart: marks.seps[place] === '&' });
     const into = cdTarget(command);
@@ -1674,7 +1679,7 @@ function spellOut(text) {
     out = out.replace(new RegExp(`${start}/tmp(?=/)`, 'g'), (_, before) => `${before}${tmp}`)
       .replace(new RegExp(`${start}/([a-z])(?=/)`, 'gi'), (_, before, letter) => `${before}${letter}:`);
   }
-  out = out.replace(/\(?\bJoin-Path\s+(?:-Path\s+)?(["']?)([^\s"'()]+)\1\s+(?:-ChildPath\s+)?(["']?)([^"'()\n;|]+?)\3(?:\)|(?=\s*(?:$|[;|\n])))/gi, (_, _q, dir, _r, name) => `"${dir.replace(/[\\/]$/, '')}/${name.trim()}"`);
+  out = out.replace(/\(?\bJoin-Path\s{1,20}(?:-Path\s{1,20})?(["']?)([^\s"'()]+)\1\s{1,20}(?:-ChildPath\s{1,20})?(["']?)([^"'()\n;|]+?)\3(?:\)|(?=\s*(?:$|[;|\n])))/gi, (_, _q, dir, _r, name) => `"${dir.replace(/[\\/]$/, '')}/${name.trim()}"`);
   // A variable the command gives a path, and then uses.
   for (const [, name, value] of [...out.matchAll(/(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)/g)].slice(0, 20)) {
     const said = value.replace(/^["']|["']$/g, '');
@@ -1701,7 +1706,7 @@ function projectOf(cwd) {
 }
 
 /** Programs that only look, or take away: a path one names is not one it makes, save where a redirect writes. */
-const LOOKS = /^(?:cat|less|more|head|tail|ls|dir|stat|test|\[{1,2}|wc|file|du|find|grep|egrep|rg|findstr|diff|cmp|jq|which|echo|printf|cd|pushd|rm|rmdir|type|gc|gci|sls|test-path|get-content|get-childitem|get-item|select-string|write-output|write-host|set-location|remove-item)$/;
+const LOOKS = /^(?:for|case|select|cat|less|more|head|tail|ls|dir|stat|test|\[{1,2}|wc|file|du|find|grep|egrep|rg|findstr|diff|cmp|jq|which|echo|printf|cd|pushd|rm|rmdir|type|gc|gci|sls|test-path|get-content|get-childitem|get-item|select-string|write-output|write-host|set-location|remove-item)$/;
 
 /** More paths than a person's command names, and longer or deeper than one is: past these a word is text, and costs too much to look up. */
 const [MOST_PATHS, LONGEST_PATH, DEEPEST_PATH] = [60, 1000, 40];
@@ -1739,7 +1744,7 @@ function namedBy(toolName, toolInput, cwd) {
         for (const word of words) {
           if (word.length > LONGEST_PATH || word.includes('\n')) continue;
           const at = /(?:^|[>='"])((?:[A-Za-z]:)?[\\/][^'"<>|]*)$/.exec(word)?.[1] ?? (here.has(word) && !/^[-&]|:\/\//.test(word) ? word : '');
-          if (at) said.push(at);
+          if (at) said.push(at.replace(/,$/, ''));
         }
         const from = name === 'git' && run.includes('clone') ? run[run.length - 1] : '';
         if (/:\/\/|^[\w.-]+@[\w.-]+:|\.git$/.test(from)) said.push(path.posix.basename(from.replace(/[\\:]/g, '/')).replace(/\.git$/, ''));
@@ -1758,7 +1763,8 @@ function namedBy(toolName, toolInput, cwd) {
     for (let part = target; !fs.lstatSync(part, { throwIfNoEntry: false }); part = path.dirname(part)) missing = part;
     if (missing) out.missing.push(missing);
     else if (unknown >= 0) {
-      if (target !== sure && !sure.endsWith(path.sep)) out.begun.push(sure);
+      // Fewer letters than three would claim half the folder.
+      if (!sure.endsWith(path.sep) && path.basename(sure).length > 2) out.begun.push(sure);
     } else out.there.push(target);
   }
   for (const key of Object.keys(out)) out[key] = [...new Set(out[key])];
@@ -1830,6 +1836,37 @@ export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = 
   } catch {
     // The call matters more than its record.
   }
+}
+
+// --- a spec left behind -----------------------------------------------------------
+
+/** Every how many commits that leave the spec alone it is spoken of. */
+const COMMITS_BEHIND = 3;
+
+/**
+ * What to tell an agent whose commit is the third in a row, or the sixth, to
+ * leave its effort's spec as it was, or null. The spec is all the next agent, the
+ * vision and the live board know of the work. It rides on a call the agent makes
+ * anyway, so it costs one line and no turn.
+ */
+export function specBehind(toolName, toolInput, cwd = process.cwd()) {
+  const command = String(toolInput?.command ?? '');
+  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
+  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
+  if (!call) return null;
+  const at = call.command.indexOf('-C');
+  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
+  if (!project || canonical(project.main) === canonical(project.top)) return null;
+  const effort = effortOf(project, project.top, '');
+  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
+  if (!spec || !fs.existsSync(spec) || frontmatterField(spec, 'status') !== 'accepted') return null;
+  if (git(project.top, ['status', '--porcelain', '--', spec]) !== '') return null;
+  const last = git(project.top, ['log', '-1', '--format=%H', '--', spec]);
+  const behind = last ? Number(git(project.top, ['rev-list', '--count', '--first-parent', '--no-merges', `${last}..HEAD`])) + 1 : 0;
+  if (!behind || behind % COMMITS_BEHIND) return null;
+  const boxes = fs.readFileSync(spec, 'utf8').match(/^- \[[ x]\]/gim) ?? [];
+  const ticked = boxes.filter((box) => /x/i.test(box)).length;
+  return `This is commit ${behind} in a row that leaves the spec of ${effort} as it was, at ${ticked} of ${boxes.length} checks ticked. If the work moved on, bring the spec up to date in your next commit: tick each check you have evidence for, write a choice you made under Decisions, what only the human can settle under Needs you, and stage: where ticks do not show it. The next agent, the vision and the live board read nothing else. If nothing in it changed, carry on.`;
 }
 
 // --- decision -------------------------------------------------------------------
@@ -1919,13 +1956,13 @@ export function decide(toolName, toolInput = {}, context = {}) {
 }
 
 /** The PreToolUse hook output for a decision, or null when there is nothing to say. */
-export function hookOutput(result) {
-  if (!result?.decision) return null;
+export function hookOutput(result, context = null) {
+  if (!result?.decision && !context) return null;
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
-      permissionDecision: result.decision,
-      permissionDecisionReason: result.reason,
+      ...(result?.decision ? { permissionDecision: result.decision, permissionDecisionReason: result.reason } : {}),
+      ...(context ? { additionalContext: context } : {}),
     },
   };
 }
@@ -1935,7 +1972,13 @@ function main() {
   const cwd = event.cwd || process.cwd();
   const result = decide(event.tool_name, event.tool_input, { cwd });
   if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
-  const output = hookOutput(result);
+  let behind = null;
+  try {
+    if (result.decision !== 'deny') behind = specBehind(event.tool_name, event.tool_input, cwd);
+  } catch {
+    // A word of advice never stops a call.
+  }
+  const output = hookOutput(result, behind);
   if (output) process.stdout.write(JSON.stringify(output));
 }
 

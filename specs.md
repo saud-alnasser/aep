@@ -1080,14 +1080,15 @@ need a thing. Nothing here deletes or ends anything on its own.
   worktree or a builder's, and the containers Docker Compose or a dev container
   started from it. Windows and macOS do not say a program's folder, so the guard
   also records each command left running (in the background, `&`, `nohup`,
-  `Start-Process`), and a program with its words, started within two hours of it,
-  is the effort's. Agents, editors, what these start themselves, terminals, and the
+  `Start-Process`), and a program with its words that starts within ten minutes of
+  it and goes to no other folder is on the list, marked as known by its words. Agents, editors, what these start themselves, terminals, and the
   asking command with its parents and its pipe are left out.
 
 Three answers: `--remove <id>,...` deletes a file, or ends a program with all it
 started once its start time still matches, and `--remove all` is every file without
 an answer, never a program, one known only by the start of its name, or a folder
-that holds another effort's file, which nothing removes; `--keep <id> --why` says who still needs it;
+that holds something another effort made, or this one keeps or disowned, which nothing
+removes; `--keep <id> --why` says who still needs it;
 `--not-mine <id>` leaves it alone for good. `close` refuses while a line has no
 answer, except on a `--stop`, and `land` looks again where the effort was closed
 before. The tidy after a merge clears AEP's own records in
@@ -1221,7 +1222,8 @@ over the last one where there is one.
 version drift, links into retired paths (warnings), a drive page
 (`skills/effort/drive.md`) never verified, whose covered files no longer match
 its `verified:` fingerprint, or whose `paths:` match nothing (warnings, each
-with the value to set), what is wrong with this machine's roster (warnings:
+with the value to set), a context, rule or reference whose `paths:` match no file
+(warnings), what is wrong with this machine's roster (warnings:
 the same problems the session hook lists), word budgets for AEP-owned
 files (section 15), and any paragraph of a Markdown file outside `efforts/`,
 `scratch/` and `worktrees/` that tells agents to map a drive letter (`subst`,
@@ -1359,6 +1361,11 @@ As Claude Code runs them:
   layout or an `.aep/` without its protocol; no automated path for Tenure;
   with the same preferences, references and memory rule, so no global instructions
   file has to carry AEP's rules. Outside any repository it offers nothing.
+- **A spec left behind.** Under Claude Code the guard also puts one line beside
+  every third commit in a row that leaves the effort's spec as it was, with how
+  many checks are ticked and what to bring up to date, since the next agent, the
+  vision and the board read the spec alone. It refuses nothing, and takes no turn
+  of its own; a merge of the base does not count.
 - **PreToolUse**: `guard.mjs`. Where it crashes or runs out of time it decides
   nothing, and the runtime says so: a merge by a forge's tool then stops
   (`onFailure: block`), any other call meets the normal permissions. On shell tools it returns `ask`, with a reason,

@@ -52,7 +52,7 @@ import { outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimit
 import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
-import { runChecks, renderReport } from './check.mjs';
+import { pagesOn, runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
@@ -2785,15 +2785,19 @@ function review(root, args) {
   fs.writeFileSync(file, next, 'utf8');
   git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): review round ${round} of build ${build}`, '--', specRel]);
   const scope = whole ? 'whole' : 'delta';
+  // The repository's own pages on what changed: a machine lists them, and who made the change says which still hold.
+  const pages = pagesOn(aepIn(tree, where), (git(where.repo, ['diff', '--name-only', against, head], { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean));
+  const spoken = pages.length ? `${pages.join(', ')} speak${pages.length > 1 ? '' : 's'} of what changed` : '';
   const diff = whole ? `git diff ${from}...${head}` : against !== from ? `git diff ${against} ${head}` : `git diff ${from}..${head}`;
   return {
     effort, thread: nameOf({ effort, title: readSpec(path.join(aepIn(tree, where), 'efforts', effort)).fields.title }), build, round, of: REVIEW_ROUNDS, scope, from, to: head, diff,
     ...(against !== from ? { base_merged: merged } : {}),
     adversarial: round === REVIEW_ROUNDS,
-    brief: whole
+    ...(pages.length ? { pages } : {}),
+    brief: (whole
       ? `review the whole branch against the spec: ${diff}`
-      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}${against !== from ? ` (the base merged in since, ${merged.slice(0, 12)}, is left out)` : ''}; the rest was reviewed, so judge it only where this change reaches it`,
-    summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}`,
+      : `review only what changed since the last round read ${from.slice(0, 12)}: ${diff}${against !== from ? ` (the base merged in since, ${merged.slice(0, 12)}, is left out)` : ''}; the rest was reviewed, so judge it only where this change reaches it`) + (spoken ? `. ${spoken}: report what in them is no longer true` : ''),
+    summary: `review round ${round} of ${REVIEW_ROUNDS} in build ${build}, ${scope === 'whole' ? 'the whole branch' : `the delta since ${from.slice(0, 12)}`}: ${diff}${spoken ? `. ${spoken}: correct or delete what is no longer true, and only that` : ''}`,
   };
 }
 
@@ -4182,18 +4186,18 @@ const fenceOf = (where) => ({ fence: worktreeList(where.repo).map((tree) => tree
 
 /** One thing left, in words, with which agent made it where a helper did. */
 const leftLine = (item) => {
-  if (item.kind !== 'file') return `${item.kind} ${item.id}: ${item.what}`;
+  if (item.kind !== 'file') return `${item.kind} ${item.id}: ${item.what}${item.guess ? ' (known by its words alone, so see whose it is first)' : ''}`;
   const notes = [
     item.by ? `made by ${item.by}` : null,
     item.guess ? 'known by the start of its name alone' : null,
-    item.holds ? `holds ${item.holds.map((one) => `${one.path} of ${one.effort ?? 'no effort'}`).join(', ')}` : null,
+    item.holds ? `holds ${item.holds.map((one) => `${one.path}${one.why ? `, ${one.why}` : ` of ${one.effort ?? 'no effort'}`}`).join(', ')}` : null,
   ].filter(Boolean);
   return `${item.id}${notes.length ? ` (${notes.join('; ')})` : ''}`;
 };
 
 /** What `aep close` and the Stop hook say of things that have no answer yet. */
 function unanswered(effort, left) {
-  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file that holds nothing of another effort's and is known by its whole name); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
+  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file that holds nothing another effort made or you kept, and is known by its whole name); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
 }
 
 /**
@@ -4244,7 +4248,7 @@ function footprint(root, args) {
     const ids = act === 'remove' && asked === 'all' ? now.left.filter((item) => item.kind === 'file' && !item.holds && !item.guess).map((item) => item.id)
       : known(asked) ? [asked] : asked.split(',').map((part) => part.trim()).filter(Boolean);
     const shared = act === 'remove' ? ids.map(known).filter((item) => item?.holds) : [];
-    if (shared.length) throw new Stop(`${shared.map(leftLine).join('; ')}: removing it would take another effort's work with it. Nothing was removed. Keep it until that effort is done with its part: --keep <id> --why "<what is in it>"`);
+    if (shared.length) throw new Stop(`${shared.map(leftLine).join('; ')}: removing it would take that with it. Nothing was removed. Keep it until nobody needs what is in it: --keep <id> --why "<what is in it>"`);
     for (const id of ids) {
       const item = known(id);
       if (!item) {

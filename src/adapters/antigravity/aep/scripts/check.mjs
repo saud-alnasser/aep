@@ -471,6 +471,64 @@ export function checkDrive(root) {
   return warning ? [`${DRIVE_PAGE}: ${warning}`] : [];
 }
 
+// --- pages that speak of code ----------------------------------------------------
+
+/** The folders whose pages say things of the repository's own code. */
+export const KNOWLEDGE = ['contexts', 'rules', 'references'];
+
+/** A `paths:` glob as an expression over a repository path: `**`, `*`, `?` and `{a,b}`; a bare folder is all in it. */
+function globOf(glob) {
+  const body = glob.replace(/\/$/, '').replace(/\*\*\/|\*\*|[*?{},]|[.+^$()|[\]\\]/g, (part) => ({
+    '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]', '{': '(?:', '}': ')', ',': glob.includes('{') ? '|' : ',',
+  }[part] ?? `\\${part}`));
+  return new RegExp(`^${body}(?:/.*)?$`);
+}
+
+/** The repository's own pages of `KNOWLEDGE`, each `{ rel, text, globs }`. AEP's are not the repository's to correct. */
+function knowledgeOf(root) {
+  return KNOWLEDGE.flatMap((dir) => {
+    const base = path.join(root, dir);
+    if (!fs.existsSync(base)) return [];
+    return fs.readdirSync(base, { recursive: true }).map(String).filter((name) => name.endsWith('.md') && !name.endsWith('.local.md')).sort().map((name) => {
+      const file = path.join(base, name);
+      const text = fs.readFileSync(file, 'utf8');
+      return { rel: `${dir}/${name.split(path.sep).join('/')}`, text, globs: /^paths:/m.test(text) ? drivePaths(readArtifact(file).fields) : [] };
+    });
+  });
+}
+
+/**
+ * The pages that speak of what a change touched: whose `paths:` cover a file
+ * it changed, or that name one. Whoever made the change says which are still
+ * true, and this only sees that none is forgotten. `changed` holds paths
+ * relative to the repository root, and a page among them was looked at already.
+ */
+export function pagesOn(root, changed) {
+  const files = changed.map((file) => file.replace(/\\/g, '/'));
+  const aep = path.basename(root);
+  return knowledgeOf(root).filter(({ rel, text, globs }) => {
+    if (files.includes(`${aep}/${rel}`)) return false;
+    const covers = globs.map(globOf);
+    return files.some((file) => covers.some((glob) => glob.test(file)) || (file.includes('/') && text.includes(file)));
+  }).map(({ rel }) => rel);
+}
+
+/** Warnings for a context or rule whose `paths:` cover no file any more: the area it speaks of moved, or is gone. */
+export function checkKnowledge(root) {
+  const pages = knowledgeOf(root).filter(({ rel, globs }) => globs.length > 0 && rel !== DRIVE_PAGE);
+  if (!pages.length) return [];
+  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: path.dirname(root), encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024 });
+  if (listed.status !== 0) return [];
+  const files = listed.stdout.split('\0');
+  return pages.flatMap(({ rel, globs }) => {
+    const dead = globs.filter((glob) => {
+      const covers = globOf(glob);
+      return !files.some((file) => covers.test(file));
+    });
+    return dead.length ? [`${rel}: paths: ${dead.join(', ')} ${dead.length > 1 ? 'match' : 'matches'} no file in this repository. What it speaks of moved or is gone: correct the page, or delete it`] : [];
+  });
+}
+
 /** The templates whose body ends with the closed `AEP` fold. */
 export const FOLDED_TEMPLATES = ['templates/pull-request.template.md', 'templates/issue.template.md'];
 
@@ -621,6 +679,7 @@ export function runChecks(root) {
     ...validation.warnings,
     ...drift.map((entry) => `${entry.file}: pinned to ${entry.tool} ${entry.pinned}, and ${entry.where} declares ${entry.declared}. Re-verify it and update version:`),
     ...drivePage,
+    ...checkKnowledge(root),
     ...modelNames,
     ...roster,
     ...checkSettings(root),

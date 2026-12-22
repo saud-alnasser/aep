@@ -18,24 +18,11 @@ point in one pass.
 - **Cut** what the reader would skip: preamble, restating the question, hedges,
   summaries of what you just said.
 
-## What marks text as machine-made
+## What to check
 
-Fix these when you see them:
-
-- puffery and promotional adjectives (*pivotal*, *seamless*, *robust*,
-  *testament to*);
-- tacked-on participles (*..., ensuring quality*, *..., highlighting the need*);
-- model vocabulary (*delve*, *leverage*, *crucial*, *additionally*,
-  *underscore*, *intricate*);
-- *serves as* and *stands as* for *is*; *not just X but Y*;
-- ideas forced into threes; synonyms rotated for variety;
-- vague attribution (*experts say*) and lists of sources that establish nothing;
-- em dashes, curly quotes, and decorative emoji (a body's section markers are
-  not decoration). A script checks dashes and quotes; use commas, colons,
-  parentheses or a new sentence.
-
-Removing patterns is half the job. Give it a voice: vary the rhythm, say the
-awkward part plainly, use *I* or *we* where it fits.
+A claim has its number or its source, and praise is cut: say what a thing does.
+No em dash or curly quote, which a script checks, and no emoji but a heading's.
+The tone is yours: nothing here asks for a style.
 
 ## Text the human reads mid-task
 
@@ -46,7 +33,7 @@ no preamble, no restating the question, no padding. Short is not cryptic:
 keep every point the reader needs, in whole sentences that sound like a person
 explaining the work to a colleague:
 
-- short sentences, each about one thing, varied so they do not read as a list;
+- short sentences, each about one thing;
 - who did what: *the check failed*, *I merged it*;
 - the everyday word (*before*, not *prior to*), and the same word for the same
   thing;

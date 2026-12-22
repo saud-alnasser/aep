@@ -119,8 +119,8 @@ function owned(scratch, fence) {
 
 /**
  * The temporary files and folders still there that the commands of `effort`
- * made; of no effort where it is null. `holds` names what another effort made
- * inside one, and `guess` one known by the start of its name alone.
+ * made; of no effort where it is null. `holds` names what is inside one that
+ * another effort made, or that this one keeps or said is not its own, and `guess` one known by the start of its name alone.
  */
 export function filesOf(scratch, effort, { fence = [] } = {}) {
   const all = owned(scratch, fence);
@@ -131,8 +131,11 @@ export function filesOf(scratch, effort, { fence = [] } = {}) {
     return disowned.get(key);
   };
   return all.filter((one) => whose(one) === effort).map((one) => {
-    const holds = all.filter((other) => whose(other) !== effort && within(other.path, one.path) && !answers(whose(other) ?? NO_EFFORT).has(flat(other.path)))
+    // What it was told to keep, or that is not its own, stays with the folder around it.
+    const spoken = saidOf(scratch, effort ?? NO_EFFORT).filter((other) => other.kind === 'file' && within(other.id, one.path) && fs.lstatSync(other.id, { throwIfNoEntry: false }));
+    const theirs = all.filter((other) => whose(other) !== effort && within(other.path, one.path) && !answers(whose(other) ?? NO_EFFORT).has(flat(other.path)))
       .map((other) => ({ path: other.path, effort: whose(other) }));
+    const holds = [...theirs, ...spoken.map((other) => ({ path: other.id, effort, why: other.mine ? other.why : 'not this effort\'s' }))];
     return { kind: 'file', id: one.path, at: one.entry.at, by: one.entry.by ?? null, ...(one.entry.begun ? { guess: true } : {}), ...(holds.length ? { holds } : {}) };
   });
 }
@@ -244,8 +247,19 @@ function names(command, root) {
 /** A command line as its words alone, however its quotes and slashes are written. */
 const plain = (text) => String(text).replace(/["'`\\/]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** Whether a program is what a recorded command left running: the shell that holds it, or a program with its words. */
-function leftBy(entry, command) {
+/** How long after its record a command left running starts: at once, save where a person is asked first. */
+const STARTED_WITHIN_MS = 10 * 60 * 1000;
+
+/**
+ * Whether a program looks like what a recorded command left running: the shell
+ * that holds it, or a program with its words. One that goes to a folder the
+ * command did not name, outside `roots`, is somebody else's.
+ */
+function leftBy(entry, command, roots) {
+  const inRoots = (dir) => roots.some((root) => names(dir, root));
+  const goes = [...command.matchAll(/(?:\b(?:cd|pushd|set-location)|\s(?:-C|--prefix|--cwd))[\s=]+\\?["']?((?:[A-Za-z]:|\/)[^"';&|]*)/gi)].map((one) => one[1].trim());
+  if (goes.some((dir) => !inRoots(dir) && !plain(entry.start).includes(plain(dir)))) return false;
+  if ([...flat(command).matchAll(/\S*\/\.aep\/worktrees\/[^\s"'\/;&|]+/g)].some((one) => !inRoots(one[0]))) return false;
   if (plain(command).includes(plain(entry.start))) return true;
   const said = new Set((entry.start.match(/"[^"]*"|'[^']*'|[^\s;&|()]+/g) ?? []).map((word) => plain(word)));
   const [, ...args] = command.match(/"[^"]*"|\S+/g) ?? [];
@@ -269,33 +283,43 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   const asking = new Set(asker.map((one) => one.pid));
   // The shells the asker was typed into: what else they started just now is the same command line.
   const line = new Set();
+  const typed = new Set();
   for (const one of asker.slice(1)) {
     if (!SHELL.test(programOf(one.command))) break;
     line.add(one.pid);
+    typed.add(one.command);
   }
+  const host = asker.find((one) => isHost(one.command));
   const at = (one) => Date.parse(one.started);
-  const sameLine = (one, chain) => chain.some((up) => line.has(up.pid))
-    && (READERS.test(programOf(one.command)) || !(at(one) < at(asker[0]) - SLACK_MS));
+  // A shell's own fork, as at the end of a pipe, has its command line.
+  const pipe = (one, chain) => chain.some((up) => line.has(up.pid)) && (READERS.test(programOf(one.command)) || typed.has(one.command));
+  // A hook that runs beside this one is as new as the asker, and gone as soon.
+  const justNow = (one, chain) => (chain.some((up) => line.has(up.pid)) && !(at(one) < at(asker[0]) - SLACK_MS))
+    || (chain.includes(host) && at(one) >= at(asker[0]) - SLACK_MS);
   const hostsOwn = (chain) => {
     const host = chain.findIndex((one, place) => place > 0 && isHost(one.command));
     return host > 0 && !SHELL.test(programOf(chain[host - 1].command));
   };
   const started = (one) => {
     if (one.cwd || !starts.length || !Number.isFinite(at(one))) return false;
-    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + MADE_WITHIN_MS && leftBy(entry, one.command));
+    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + STARTED_WITHIN_MS && leftBy(entry, one.command, roots));
     return mine.length > 0 && mine.reduce((last, entry) => (entry.at >= last.at ? entry : last)).effort === effort;
   };
+  const guessed = new Set();
   const found = list.filter((one) => {
     if (asking.has(one.pid) || isHost(one.command) || TERMINALS.test(programOf(one.command))) return false;
     const named = roots.some((root) => names(one.command, root));
-    if (!named && !roots.some((root) => one.cwd && names(one.cwd, root)) && !started(one)) return false;
+    if (!named && !roots.some((root) => one.cwd && names(one.cwd, root))) {
+      if (!started(one)) return false;
+      guessed.add(one.pid);
+    }
     const chain = above(one.pid);
-    if (hostsOwn(chain)) return false;
-    return named || !(sameLine(one, chain) || (SHELL.test(programOf(one.command)) && TYPED_IN.test(one.command)));
+    if (hostsOwn(chain) || pipe(one, chain)) return false;
+    return named || !(justNow(one, chain) || (SHELL.test(programOf(one.command)) && TYPED_IN.test(one.command)));
   });
   const pids = new Set(found.map((one) => one.pid));
   return found.filter((one) => !above(one.parent).some((parent) => pids.has(parent.pid)))
-    .map((one) => ({ kind: 'program', id: String(one.pid), started: one.started, what: shortened(one.command, roots) }));
+    .map((one) => ({ kind: 'program', id: String(one.pid), started: one.started, what: shortened(one.command, roots), ...(guessed.has(one.pid) ? { guess: true } : {}) }));
 }
 
 /** A long command line as its program and the part that names the worktree, which is what says what it is. */

@@ -40,8 +40,8 @@ Sharpen the task first (`[[skills/effort/sharpen]]`), then write
   you and the reviewer know it works: be sharp.
 - **Out of scope**.
 
-Size it to the change: a fix is five lines, a feature a page. Decide an
-open approach in `notes/` or `# Decisions`.
+Size it to the change: a fix is five lines, a feature a page. Settle an
+open approach in `notes/`.
 
 Then open it:
 
@@ -59,9 +59,9 @@ started you, never by you; where one is set, it holds you to your checks.
 
 You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
-write that test first (`[[skills/effort/verify]]`). Match the code around you
-or improve it. Subtract before you add: first remove the dead code,
-redundant checks and stale references the change touches. Fix root causes. Keep
+write that test first (`[[skills/effort/verify]]`). Subtract before
+you add: first remove the dead code, redundant checks and stale references the
+change touches. Fix root causes. Keep
 the diff on this effort: note an unrelated problem under `# Needs you`,
 unless the human's settings say to fix it now.
 
@@ -79,8 +79,9 @@ Load a page when it applies:
 | a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
-Commit as you go, in the repository's convention; keep what you learned
-about a tool with `[[skills/learn]]`. When the step changes, tell the board:
+Commit as you go, in the repository's convention, the spec with it: what is
+proven ticked, choices noted. The next agent and the board read nothing else.
+Keep what you learned with `[[skills/learn]]`. When the step changes, tell the board:
 `aep note <effort> "<what you do now>"`.
 
 ## 4. Verify
@@ -89,9 +90,9 @@ Verify per `[[skills/effort/verify]]`: against the running app, each costly
 step once. `aep gate <effort>` runs the repository's own `gate:`, which `close`
 and `land` refuse without. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
-cannot meet stays unticked with what blocked it under `# Needs you`. Keep the
-spec's `stage:` current where ticks cannot show it (`review 2`), and a
-measured effort's numbers in `measures:`.
+cannot meet stays unticked with what blocked it under `# Needs you`. Keep
+`stage:` current where ticks cannot show it (`review 2`), and measured
+numbers in `measures:`.
 
 ## 5. Review
 
@@ -111,8 +112,8 @@ node .aep/scripts/aep.mjs land <effort>
 ```
 
 It closes the effort first, refusing an unticked check, a failing gate or
-something you left with no answer. With
-something genuinely blocked, close with
+something you left with no answer. When
+blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
 `--friction "<what got in the way>"` to either.
 

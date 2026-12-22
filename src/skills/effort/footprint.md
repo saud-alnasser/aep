@@ -30,8 +30,9 @@ Read it line by line and answer each:
 
 Before you remove a thing, know what it is: a helper still at work may be reading
 it, so wait for the helper or keep it. Move what is worth keeping into
-the effort's `evidence/` first. A folder that holds another effort's file says
-so and is not removed: keep it until that effort is done. Look before you end a program, and never end
+the effort's `evidence/` first. A folder that holds another effort's file, or one
+you kept, says so and is not removed: keep it until nobody needs what is in it.
+A program known by its words alone may be somebody else's. Look before you end a program, and never end
 programs by name: another thread may run the same one.
 
 The Stop hook sends you to the list once every check is ticked, and `aep close`

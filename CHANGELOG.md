@@ -15,6 +15,13 @@ touches no words of yours until you accept the diff.
 - **`aep note`**: one line from an agent on what it is doing now. It is held to
   140 characters, once in ten minutes unless the work moved on, and a hook
   refuses an agent's other writes to the board.
+- **A spec that stays true.** The board, the vision and the next agent know the
+  work by its spec, so each third commit in a row that leaves the spec alone gets
+  one line from the guard hook: tick what is proven, note what was decided. It
+  comes with the commit, so it costs no turn. Claude Code only.
+- **Pages that stay true.** `aep review` names each context, rule and reference
+  that speaks of the files an effort changed, for the agent to correct or delete,
+  and `aep check` warns of one whose files are gone.
 - **Nothing left behind.** A hook writes down each temporary file an agent's command
   is about to make, and `aep footprint` lists them with the programs and containers
   still running from an effort's folder. The agent goes through the list: remove it,
@@ -58,8 +65,9 @@ touches no words of yours until you accept the diff.
   `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
   upgrade by itself changes no `CLAUDE.md`.
 - The heartbeat's message is shorter and reads only the threads that moved.
-- The writing rules ask for plain, short sentences and no longer for a
-  controlled language, which made text stiff.
+- The writing rules no longer steer tone. The controlled language, the list of
+  words to avoid and the advice on voice are gone; what stays is for the reader:
+  the answer first, plain short sentences, exact names.
 - An unrelated defect met while building is fixed at once where your settings
   say so. The skills used to forbid it.
 - The README is rewritten, with the long parts folded.
