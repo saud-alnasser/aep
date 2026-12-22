@@ -8,7 +8,7 @@ allow: []
 build: 5
 reviewed: 55e09b38105e2d0849016d78d36aa0ea195bd1f5
 rounds: 2
-review: 6 rounds over 3 builds, every Important fixed; the last fixes tested, not reviewed again
+review: 9 rounds over 5 builds, every Important fixed; the last fixes tested, not reviewed again
 ---
 
 # Outcome
@@ -119,7 +119,7 @@ entrypoint changed before they accepted the diff.
 - [x] `aep check` and `aep status` name a roster that blocks itself: nothing to escalate to, a gate phrase that cannot fire, a floor that cancels a lower level: `effort` and `check` passed (276, 17)
 - [x] A model's roles come only from `roles:` (#81), and the Codex probe asks about the model being routed and reports its real error (#80): `effort` passed (276)
 - [x] `levels.md` says when `xhigh` and `max` are worth it, and the shipped examples name current models: read `levels.md` and `settings.md`; `effort` passed (276)
-- [x] The guard and session hooks answer faster than 5.7.1, measured on this machine, with every guard case in the suite still passing: guard 718 to 90 ms and session start 1,844 to 1,093 ms on this machine; `guard` passed (417)
+- [x] The guard and session hooks answer faster than 5.7.1, measured on this machine, with every guard case in the suite still passing: guard 314 to 63 ms and session start 1.0 to 0.7 s on this machine; `guard` passed (417)
 - [x] The writing rules drop the controlled language and keep short, plain sentences: `register` and `budgets` passed (256, 46)
 - [x] An unrelated defect met while building is fixed or noted by the human's standing preference, the same in `effort.md` and `review.md`: read both pages; `woven` passed (57)
 - [x] Reports, `aep status`, the board, the README and the templates show progress as segmented bars and state as a coloured word; the suite finds no emoji outside a heading in anything AEP prints or ships: `style`, `readme` and `catchup` passed (28, 48, 82)
@@ -137,18 +137,18 @@ entrypoint changed before they accepted the diff.
 - [x] A run of commits that leaves the spec alone gets one line from the guard on every third, and no turn is spent on it: `spec-behind` passed (6)
 - [x] `aep review` names the contexts, rules and references that speak of the files changed, and `aep check` warns of a page whose files are gone: `knowledge` passed (8)
 - [x] Nothing sends an agent to `max` by itself: only a spec, the roster or `--level max` does: `effort` passed (276)
-- [x] `aep status`, the board and the catch-up start git far less often, and take less time than 5.7.1 did, measured: `speed` passed (8); `aep status` with six open efforts 183 to 68 git starts, 8.0 to 4.6 s
+- [x] `aep status`, the board and the catch-up start git far less often, and take less time than 5.7.1 did, measured: `speed` passed (8); `aep status` with six open efforts 183 to 68 git starts, 8.0 to 4.6 s, and on a small copy 2.0 to 1.1 s
 - [x] A heartbeat trims what no build can use from each open effort, also one that is building, runs a project's own `trim`, never takes what a running build or test may need, and says what each effort takes, how it grew, and which is over its limit: `disk` and `catchup` passed (229, 82); a run beside real Cargo 1.100 kept what its tests needed
-- [ ] `/aep:explain` explains anything in words and drawings of its own choice, in one look, with a reference of parts that is no limit
-- [ ] `aep page` draws a landed effort, a question, a block, a plan and an explanation from a few words and the repository's facts, as a page and as Markdown, and refuses what breaks the look
-- [ ] No page or board has a legend, and none hides what it says behind a press: every colour stands beside its word, a state is a shape and its word, and the board's bar has the only links
-- [ ] The board and the catch-up open with one picture of the work, every effort at its stage; what needs the human is named, not counted; and an effort's done, now and next are in the open
-- [ ] One set of named sketches draws how a thing works or where it breaks, on every kind of page
-- [ ] The rules for any UI an agent builds say that the look carries the meaning, below a project's own design system
-- [ ] The seven habits from the Opus 5.6 post stand on the pages an agent reads when they apply
-- [ ] A spec's `time:` is estimated from what earlier efforts took, a hook counts the work, its owner is told at three quarters and at the end, a moved time keeps the first and why, and no check gives way to it
-- [ ] Ending a program ends what it started and nothing else, also where the system has given its number to another
-- [ ] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes
+- [x] `/aep:explain` explains anything in words and drawings of its own choice, in one look, with a reference of parts that is no limit: `page` and `budgets` passed (83, 48); every part on the reference page is taken by the command
+- [x] `aep page` draws a landed effort, a question, a block, a plan and an explanation from a few words and the repository's facts, as a page and as Markdown, and refuses what breaks the look: `page` passed (83)
+- [x] No page or board has a legend, and none hides what it says behind a press: every colour stands beside its word, a state is a shape and its word, and the board's bar has the only links: `page`, `board` and `catchup` passed (83, 36, 99); every page looked at in light, dark and narrow
+- [x] The board and the catch-up open with one picture of the work, every effort at its stage; what needs the human is named, not counted; and an effort's done, now and next are in the open: `board` and `catchup` passed (36, 99); looked at with 3, 14 and 20 efforts
+- [x] One set of named sketches draws how a thing works or where it breaks, on every kind of page: `page` passed (83)
+- [x] The rules for any UI an agent builds say that the look carries the meaning, below a project's own design system: `woven` passed (63)
+- [x] The seven habits from the Opus 5.6 post stand on the pages an agent reads when they apply: `woven` passed (63)
+- [x] A spec's `time:` is estimated from what earlier efforts took, a hook counts the work, its owner is told at three quarters and at the end, a moved time keeps the first and why, and no check gives way to it: `time` passed (35)
+- [x] Ending a program ends what it started and nothing else, also where the system has given its number to another: `footprint` passed (121)
+- [x] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes: the whole suite passed (3,800 in 52 sections); `adapters`, `readme` and `links` passed (106, 50, 397)
 
 # Out of scope
 

@@ -132,7 +132,7 @@ touches no words of yours until you accept the diff.
 - The guard reads a PowerShell command as PowerShell does where a comment follows a
   quote or a bracket, or a folder's name ends in `\`. A force push after one of
   these got through.
-- The guard answers in about 0.12 seconds, from 0.5, and a second read of a
+- The guard answers about five times faster, in 0.06 seconds from 0.31, and a second read of a
   large repository's work is cached.
 - The Codex probe asks about the model being routed and reports its real error
   (#80), and a model's roles come only from `roles:` (#81).
