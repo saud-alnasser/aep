@@ -1462,7 +1462,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |

@@ -50,8 +50,7 @@ Pass the model `aep route` picked from the human's roster
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
 | none | the runtime's own model |
 
-Without a cross-provider launch, run the tier on your own provider and report
-which model ran.
+Without a cross-provider launch, run the tier on your own provider.
 
 To propose a roster, ask each runtime: T3 Code's
 `orchestrator_capabilities` lists providers and models; Claude Code
@@ -70,7 +69,7 @@ overrides everything.
 
 Its auto mode judges a call by reading it, so write edits and deletes it can read:
 the edit tool, not a script that rewrites files; full literal paths, not variables or
-patterns; one act to a command. Never look for a way around a refusal.
+patterns; one act to a command.
 
 A workflow (`ultracode`) runs only when the human asks for one, each of its
 agents on the model and level `aep route` picks.
@@ -97,7 +96,8 @@ differs, rename it.
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without any render, the text bars carry it (`[[skills/write/visuals]]`).
+A written-out page is short: never swap it for text to save usage. Without any
+render, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

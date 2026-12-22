@@ -49,9 +49,8 @@ never paper over it in the page. Then commit, and set `verified:` to the value
 
 Run each costly step once, where it tells most: targeted tests between fixes,
 the full suite once on the final head, one rebless or export just before
-landing. A pass of the gate is remembered for the same files: write the spec's last
-words first, and closing costs no second run. Tick from what that run showed; never paste output blocks into the
-spec. A check only the human can run (a live server, a device, their taste) is
+landing. Never run a passing test again. A pass of the gate is remembered for the same files:
+write the spec's last words first. Tick from what that run showed, without its output. A check only the human can run (a live server, a device, their taste) is
 written `- [ ] human: <check>`. Under their yes for small decisions it holds nothing
 up, and `aep tried <effort>` clears it once they tried it; else it goes to
 `# Needs you`. Never mark one you could run.

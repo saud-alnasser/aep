@@ -1057,14 +1057,20 @@ section('launch', () => {
   ok(/the vision never does any of them for an effort/.test(t3) && /Begin every turn by reconciling/.test(t3),
     'vision/t3code.md keeps the vision off effort pull requests and reconciles every turn');
   const vision = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat\s+\(`\[\[skills\/catchup\]\]`\) checks every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
+  ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat\s+\(`\[\[skills\/catchup\]\]`\) checks every thread on a timer/.test(vision) && /Never copy a grant into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
-  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/landing\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
+  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/grants\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
   const landing = read(path.join(SRC, 'skills', 'effort', 'landing.md'));
-  ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(landing) && /never arms an auto-merge/.test(landing),
+  ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(read(path.join(SRC, 'skills', 'effort', 'grants.md'))) && landing.includes('[[skills/effort/grants]]') && /never arms an auto-merge/.test(landing),
     'effort/landing.md lands with aep land under the merge and bypass grants');
+  // 5.8.4: one yes up front, one message at the end, and every way an effort starts under a vision.
+  const said = (rel) => read(path.join(SRC, ...rel.split('/'))).replace(/\s+/g, ' ');
+  ok([said('skills/effort.md'), said('skills/vision.md')].every((page) => /[Oo]ne last message/i.test(page) && /asked as a question/.test(page) && /how to undo it/.test(page)), 'an effort and a vision end with one message: what needs the human as questions, and the small decisions');
+  ok(/All that are ready now \(recommend it\); later; or one by one/.test(said('skills/vision/orchestrating.md')) && /The interview was the vision's, so ask nothing/.test(said('skills/effort/start.md')) && /open <effort> --vision <vision>/.test(said('skills/effort/start.md')) && /give it a row in the map/.test(said('skills/effort/start.md')), 'a vision starts its efforts all, later or one by one, and takes in one that ran by itself');
+  const letGo = said('skills/effort/grants.md');
+  ok(/another CI, a preview host, a scanner/.test(letGo) && /One that ran and failed is a failure, always/.test(letGo) && /None reaches past one project/.test(letGo) && /you judge whether this question is one of those/.test(letGo), 'the grants page: any service\'s bill, never a failure passed, one project, and the agent judges');
   for (const state of ['updated', 'conflicts', 'ready', 'waiting', 'failing', 'merged']) ok(landing.includes(`| \`${state}\` |`), `effort/landing.md names land's ${state} state`);
   ok(/aep\.mjs land <effort>/.test(read(path.join(SRC, 'skills', 'effort.md'))), 'effort.md closes through aep land');
   for (const name of ['spec', 'vision']) {
@@ -3421,7 +3427,7 @@ section('land', () => {
   forgeIs({ branch: '42-alpha', pr: { number: 42, state: 'OPEN', isDraft: false }, checks: [{ name: 'build', state: 'FAILURE', bucket: 'fail' }] });
   aep(repo, 'land', 'alpha');
   r = aep(repo, 'land', 'alpha');
-  ok(r.code === 0 && r.out.state === 'failing' && JSON.stringify(r.out.checks?.failing) === '["build"]' && /--bypass/.test(r.out.next ?? ''), 'a failing required check: failing, named, fix or bypass', r.out);
+  ok(r.code === 0 && r.out.state === 'failing' && JSON.stringify(r.out.checks?.failing) === '["build"]' && /^read what each check says.*ask the human once/.test(r.out.next ?? ''), 'a failing required check: failing, named, fix, or ask about one that never ran', r.out);
   r = aep(repo, 'land', 'alpha', '--bypass', 'ci is down');
   ok(r.code === 1 && r.out.state === 'stopped' && /not granted/.test(r.out.stop ?? '') && merges().length === 0, '--bypass without bypass: allowed stops and merges nothing', r.out);
   ok(!read(alphaSpec).includes('ci is down'), 'and records nothing');
@@ -5030,7 +5036,7 @@ section('effort', async () => {
   for (const tool of ['T3 Code', 'Claude Code, open', 'Claude Code, `claude -p`', 'Codex alone']) ok(timers.includes(`| ${tool} |`), `the timers page says how ${tool} carries on after a usage limit`);
   const naming = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   ok(/## A thread's name/.test(naming) && /never for a step or a\s+state/.test(runtimes) && ['T3 Code', 'Claude Code', 'Codex'].every((tool) => new RegExp(`## A thread's name[\\s\\S]*\\| ${tool} \\|[\\s\\S]*## A visual`).test(naming)), 'the runtimes page says how each tool names a thread');
-  ok(/title:\s+<the name aep open printed/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /`--name` with the name `aep\s+open` printed/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /give your thread the `name`/.test(effortSkill), 'a launch, and the effort itself, name the thread as aep does');
+  ok(/title:\s+<the name aep open printed/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))) && /`--name` with the name `aep\s+open` printed/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /give your thread its `name`/.test(effortSkill), 'a launch, and the effort itself, name the thread as aep does');
   ok(/modelSelection:\s+\{ instanceId, model: <tier's model>, options: \{ effort: <level> \} \}/.test(read(path.join(SRC, 'skills', 'vision', 't3code.md'))), 'the T3 launch sets each thread\'s effort and its tier\'s model');
   ok(/--effort <level>/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))) && /`--model` with\s+the (?:profile|roster)'s model for its tier/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'the Claude Code launch sets each session\'s effort and model');
   const specTemplate = read(path.join(SRC, 'templates', 'spec.template.md'));
@@ -5122,7 +5128,7 @@ section('woven', async () => {
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /an unrelated problem goes under `# Needs you`, unless their settings say fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
+  ok(/Subtract before you add: remove the dead code and stale references the change touches/.test(flat('skills/effort.md')) && /an unrelated problem goes under `# Needs you`, unless their settings say fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');

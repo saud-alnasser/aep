@@ -3557,7 +3557,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   return {
     repo: where.main, version, effort_cap, models: modelsFor(efforts, project), home: homeReport(),
     ...(project.file ? { project: { file: project.file, cap: lowestCap(project), model: project.model ?? null } } : {}),
-    visions, efforts, to_try: toTry(where), disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
+    visions, efforts, to_try: toTry(where, stageBase), disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
 }
 
 /**
@@ -3792,8 +3792,7 @@ const triedFile = (where) => path.join(aepIn(where.main, where), 'scratch', 'tri
 const triedSoFar = (where) => (fs.existsSync(triedFile(where)) ? parseJson(fs.readFileSync(triedFile(where), 'utf8')) : null) ?? {};
 
 /** The checks merged efforts left for the human to try, as `{ effort, checks }`, less those they have tried. */
-function toTry(where) {
-  const ref = knownBase(where);
+function toTry(where, ref = knownBase(where)) {
   if (!ref) return [];
   const out = git(where.repo, ['grep', '-I', '-i', '-E', '^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true }) ?? '';
   const left = new Map();
@@ -4761,12 +4760,13 @@ function grants(root, args) {
     : open ? frontmatterOf(specText(where, effort, branchFrom(index, effort)) ?? '')
       : draft ? readArtifact(draft).fields : {};
   const has = grantsFor(where, fields);
+  if (vision && fields.product === 'vision') has.product = 'spec';
   const allow = [].concat(fields.allow ?? []).map(String).filter((act) => Object.hasOwn(ACTS, act));
   // An effort of a vision has what the vision has, so the vision is what is asked about, unless the effort has a yes of its own to take back.
   const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) && fs.existsSync(path.join(aepDir, 'visions', `${fields.vision}.md`)) ? fields.vision : null;
   if (from && !saysYes(fields) && fields.grants !== 'own' && !args.flags.own) {
     const its = grants(root, { ...args, positional: [from] });
-    return { ...its, effort, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread; --own asks about this one alone. ${its.summary}` };
+    return { ...its, effort, merge: has.merge, bypass: has.bypass, product: has.product, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread; --own asks about this one alone. ${its.summary}` };
   }
   // Kept is for work that has no name but its slug yet: an answer for anything else would lie where nobody reads it.
   if (effort && !open && !draft) {

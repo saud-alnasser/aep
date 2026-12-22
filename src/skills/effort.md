@@ -30,7 +30,7 @@ go. What comes up later waits for the report.
 
 ## 2. Spec and open
 
-Sharpen the task (`[[skills/effort/sharpen]]`), then write
+Sharpen the task (`[[skills/effort/sharpen]]`), write
 `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
 `effort:`, and `role:` or `model:` as the table says, from `[[skills/effort/levels]]`:
 
@@ -123,8 +123,8 @@ pull request, then two lists:
 - **What I decided**: each small decision, and how to undo it.
 
 At most one `New word:` line (`[[skills/write]]`).
-Where the message that started you names a thread to report to, sending it
-there is your last action; otherwise it goes to the human. Under a grant, report once `land` closed the effort, and again once it merged.
+Where the message that started you names a thread or session to report to,
+sending the report there is your last action. Under a grant, report once `land` closed the effort, and again once it merged.
 
 ## Resuming
 
