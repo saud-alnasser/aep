@@ -191,13 +191,34 @@ export function programs() {
   return process.env.AEP_PROGRAMS ? JSON.parse(fs.readFileSync(process.env.AEP_PROGRAMS, 'utf8')) : onMachine();
 }
 
+/**
+ * `list` with the parents Git Bash knows and Windows does not. A program its shell
+ * starts through a fork, as `timeout` is, has a parent that is gone at once, so
+ * the shell that waits for it looks like nobody's. `ps` in the folder of such a
+ * program has who really started it. A parent Windows still shows is left as it is.
+ */
+export function joined(list, tell = (file) => (fs.existsSync(file) ? run(file, []) : null)) {
+  const byPid = new Map(list.map((one) => [one.pid, one]));
+  const lone = list.filter((one) => one.exe && !(byPid.has(one.parent) && startedBy(one, byPid.get(one.parent))));
+  const up = new Map();
+  for (const file of new Set(lone.filter((one) => /[\\/]usr[\\/]bin$/i.test(path.win32.dirname(one.exe))).map((one) => path.win32.join(path.win32.dirname(one.exe), 'ps.exe')))) {
+    const rows = [...String(tell(file) ?? '').matchAll(/^\s*[A-Z]?\s*(\d+)\s+(\d+)\s+\d+\s+(\d+)\s/gm)].map((row) => row.slice(1).map(Number));
+    const windows = new Map(rows.map(([own, , there]) => [own, there]));
+    for (const [, above, there] of rows) if (windows.has(above)) up.set(there, windows.get(above));
+  }
+  return list.map((one) => {
+    const parent = lone.includes(one) ? byPid.get(up.get(one.pid)) : null;
+    return parent && startedBy({ ...one, parent: parent.pid }, parent) ? { ...one, parent: parent.pid } : one;
+  });
+}
+
 function onMachine(patience = 15000) {
   if (windowsLike()) {
     const out = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
       '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,ExecutablePath,CreationDate | Where-Object CommandLine | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; parent = $_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString("o"); command = $_.CommandLine; exe = $_.ExecutablePath } } | ConvertTo-Json -Compress'], patience);
     if (!out) return null;
     try {
-      return [JSON.parse(out)].flat();
+      return joined([JSON.parse(out)].flat());
     } catch {
       return null;
     }
@@ -251,6 +272,8 @@ const AGENT_SCRIPT = /@anthropic-ai\/claude-code|@openai\/codex|claude-agent-sdk
 /** On macOS `ps` writes a program's path with its spaces, unquoted. */
 const MAC_APP = /^\/[^"]*\/(?:Visual Studio Code|Code|Cursor|Windsurf|Zed|Terminal|iTerm|Warp|Ghostty|kitty|WezTerm|Alacritty|Xcode|Claude|Codex|T3 Code|IntelliJ IDEA|WebStorm|PyCharm|GoLand|Rider|Android Studio)[^/]*\.app\/Contents\//i;
 const SHELL = /^-?(?:bash|sh|zsh|dash|ksh|fish|nu|pwsh|powershell|cmd)$/i;
+/** What runs the command after it and nothing else, so the shell above it is the asker's. */
+const WRAPS = /^(?:g?timeout|env|nice|ionice|stdbuf|setsid|sudo|time|winpty)$/i;
 /** A shell with nothing to run: somebody types in it. */
 const TYPED_IN = /^\s*(?:"[^"]*"|\S+)(?:\s+(?:-[il]+|--login|--interactive|-NoLogo))*\s*$/i;
 /** What reads the end of a pipe, and is gone when the command asking is. */
@@ -330,6 +353,7 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   const line = new Set();
   const typed = new Set();
   for (const one of asker.slice(1)) {
+    if (WRAPS.test(programOf(one.command))) continue;
     if (!SHELL.test(programOf(one.command))) break;
     line.add(one.pid);
     typed.add(one.command);
@@ -523,6 +547,8 @@ export function deleteFiles(items) {
 
 /** AEP's own files on an effort, which mean nothing once it merged. By name: anything else there is somebody's. */
 const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'stop.json', 'log.md'];
+/** The logs of gates that failed, as `runGate` names them. */
+const FAILED_LOG = /^gate-failed-[\d-]+\.log$/;
 
 /**
  * What a merged effort still has, kept or without an answer, once AEP's own
@@ -532,7 +558,8 @@ const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'stop.json', 'log.m
 export function settle(scratch, effort, roots, { fence = [] } = {}) {
   const { left, kept, others } = footprintOf(scratch, effort, roots, { fence });
   const own = path.join(scratch, effort);
-  for (const name of [...OWN, ...(left.length + kept.length + others.length ? [] : ['footprint.json'])]) fs.rmSync(path.join(own, name), { force: true });
+  const logs = fs.existsSync(own) ? fs.readdirSync(own).filter((name) => FAILED_LOG.test(name)) : [];
+  for (const name of [...OWN, ...logs, ...(left.length + kept.length + others.length ? [] : ['footprint.json'])]) fs.rmSync(path.join(own, name), { force: true });
   try {
     fs.rmdirSync(own);
   } catch {

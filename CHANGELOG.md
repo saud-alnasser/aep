@@ -1,5 +1,28 @@
 # Changelog
 
+## 5.8.3
+
+What you put in stays in. Found while six projects moved to 5.8.2.
+
+### Fixed
+
+- **An upgrade from AEP 4 deletes only what AEP wrote.** It removed `.aep/position/` whole,
+  with any file of yours in it. Such a file is now named, by the installer, `aep check` and
+  `aep upgrade`, and the agent moves what it says to its place in the new structure: a
+  context, a rule, a reference, the product page or an effort's notes.
+- **AEP never advises removing a folder with live work in it.** One that held worktrees
+  further in was called a leftover to remove. AEP now looks inside, and says to remove
+  only what is nobody's.
+- **A failed gate's log is kept.** The next run wrote over it, so why it failed was lost. The
+  last five stay until the effort merges.
+- **A reason given to `aep time` is kept** when the time stays the same.
+- **`aep land` runs under `timeout`.** In Git Bash it took its own command line for a program
+  left running, and stopped.
+- **A path a page writes from a subfolder is not called gone** while the file is there.
+- **`aep fold` works for a merged effort** whose branch is deleted.
+- **A fresh start keeps specs short.** An old effort's tickets, plan and logs go to `notes/`
+  beside its spec. One spec had reached 464 KB.
+
 ## 5.8.2
 
 Pages in the chat cost a third of what they did, look the same, and are used where they

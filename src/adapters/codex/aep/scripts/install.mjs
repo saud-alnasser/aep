@@ -9,7 +9,7 @@
 //
 // The 5.0 upgrade removes more than earlier ones did, and each removal is
 // bounded by proof that the file is AEP's: a path a 4.x release shipped
-// (`RETIRED`), per-clone state nobody authors (`position/`), or a reference
+// (`RETIRED`), the one file it kept in `position/`, or a reference
 // byte-identical to a seed some release wrote (`SEEDED_REFERENCE_HASHES`).
 // Everything else under `.aep/` stays, and what looks out of date in it is
 // reported for a person to decide.
@@ -23,7 +23,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, NEW_HOMES, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, leftInRetired, outsideFences, readArtifact,
   SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
@@ -195,15 +195,16 @@ function retirePayload(aep, dryRun) {
     report.removed.push(`${rel}${RETIRED[rel] ? ` (now ${RETIRED[rel]})` : ' (retired, no successor)'}`);
     removeEmptyUp(path.dirname(file), aep, dryRun);
   }
-  for (const { dir, since, was, perClone } of RETIRED_DIRS) {
+  for (const { dir, since, was, shipped } of RETIRED_DIRS) {
     const full = path.join(aep, dir);
     if (!fs.existsSync(full)) continue;
-    if (perClone) {
-      if (!dryRun) fs.rmSync(full, { recursive: true, force: true });
-      report.removed.push(`${dir}/ (per-clone state, retired in ${since}: ${was})`);
-      continue;
+    for (const name of shipped ?? []) {
+      const file = path.join(full, name);
+      if (!fs.existsSync(file)) continue;
+      if (!dryRun) fs.rmSync(file);
+      report.removed.push(`${dir}/${name} (retired in ${since}: ${was})`);
     }
-    for (const file of walk(full).filter((entry) => !Object.hasOwn(RETIRED, toPosix(aep, entry)))) report.keptInRetired.push(`${toPosix(aep, file)} (${dir}/ retired in ${since}: ${was}; this file is not one AEP shipped)`);
+    for (const rel of leftInRetired(aep, [dir])) report.keptInRetired.push(`${rel} (${dir}/ retired in ${since}: ${was}; this file is not one AEP shipped)`);
     if (!dryRun) removeEmptyDirs(full);
     removeEmptyUp(full, aep, dryRun);
   }
@@ -825,7 +826,8 @@ function main() {
   list('repository-owned files preserved', report.preserved);
   list('retired protocol files removed', report.removed, asIs);
   list('seeded references removed, never edited', report.seededReferences, asIs);
-  list('files left in a retired directory, yours to move', report.keptInRetired, asIs);
+  list('files left in a retired directory, each to move to its place in this release', report.keptInRetired, asIs);
+  if (report.keptInRetired.length) wrapped(`Read each, and put what it says where this release keeps it: ${NEW_HOMES}. Then remove the old file.`, '     ');
   list('notes beside a retired skill, yours to move', report.orphanNotes, asIs);
   list('links into retired paths in files you own, yours to repair', report.retiredLinks, asIs);
   list('files in a protocol directory this release does not ship', report.strays, asIs);

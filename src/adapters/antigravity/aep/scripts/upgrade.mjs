@@ -22,8 +22,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
-  aepHome, carriedLines, homeSettings, importEntry, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
+  CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, NEW_HOMES, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
+  aepHome, carriedLines, homeSettings, importEntry, isLocalFile, leftInRetired, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
 import { runChecks } from './check.mjs';
 import { insideLink, linkTarget } from './disk.mjs';
@@ -95,9 +95,10 @@ function named(text) {
 }
 
 /** What is out of date in one of the repository's pages, each as a few words. */
-function pageProblems(page, text, gone, checks) {
+function pageProblems(page, text, { have, gone }, checks) {
   const prose = outsideFences(text);
-  const lost = named(prose).filter((value) => gone.has(value) && !value.startsWith('.aep/'));
+  // A page about one part of the repository may write its paths from there.
+  const lost = named(prose).filter((value) => gone.has(value) && !value.startsWith('.aep/') && ![...have].some((there) => there.endsWith(`/${value}`)));
   const commands = [...new Set([...prose.matchAll(COMMAND)].map((match) => match[1]))].filter((name) => !SKILLS.includes(name));
   return [
     ...(lost.length ? [`names ${some(lost)}, which ${lost.length > 1 ? 'are' : 'is'} gone`] : []),
@@ -646,6 +647,11 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const unseen = [];
   const add = (where, what, how, extra = {}) => items.push({ where, what, how, ...extra });
 
+  // What an older release's folders still hold that is not AEP's: git may have no copy, so the main checkout's count too.
+  const kept = new Map();
+  for (const dir of new Set([path.join(at, path.basename(root)), root])) for (const rel of fs.existsSync(dir) ? leftInRetired(dir) : []) kept.set(rel, path.join(dir, ...rel.split('/')));
+  if (kept.size) add('repository', `${plural(kept.size, 'file')} of yours ${kept.size > 1 ? 'are' : 'is'} in a folder of .aep/ this release has no use for: ${some([...kept.values()])}`, `read each, and put what it says where this release keeps it, then remove the old file. ${NEW_HOMES}`, { files: [...kept.values()] });
+
   // The repository's files.
   const { out: texts, skipped, yours } = rewrites(repo, at);
   // Where something else would hide AGENTS.md still, the entry file stays, and imports it.
@@ -670,7 +676,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
     return { ...page, text, fields: readArtifact(page.file).fields };
   });
   for (const page of pages) {
-    const why = pageProblems(page, page.text, gone, checks.get(page.rel) ?? []);
+    const why = pageProblems(page, page.text, { have, gone }, checks.get(page.rel) ?? []);
     if (why.length) add('repository', `${page.top ? '' : '.aep/'}${page.rel} ${why.join('; ')}`, 'rewrite those lines against the source', { file: page.rel });
   }
   const untitled = [...visions.filter((item) => !item.title).map((item) => `vision ${item.slug}`), ...efforts.filter((item) => !item.title).map((item) => item.effort)];

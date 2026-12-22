@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.2
+**Version:** 5.8.3
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1181,6 +1181,7 @@ change cannot choose the command that judges it; a script that command calls is
 the branch's own copy, which is why CODEOWNERS names it (19.1). A command only
 the branch proposes is run by `aep gate`, which says so, and by nothing else. It runs in the effort's
 surface, with its output in the surface's `.aep/scratch/<effort>/gate.log`,
+a failed run's kept beside it (`gate-failed-<time>.log`, the last five),
 for nine minutes at most: past the limit its whole process tree is stopped and
 the gate has failed. A pass is recorded in the main checkout's
 `.aep/scratch/<effort>/gate.json` under a key made from the command and the
@@ -1676,11 +1677,16 @@ hard rule that stays, the tool that should hold it, a gate, a deny rule, a hook
 or a required check. It changes only what the human agrees to.
 
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
-skills, agents, templates and scripts) and `position/`; removes
+skills, agents, templates and scripts) and its own marker in `position/`; removes
 `references/*.md` files byte-identical to a 4.x seed, listing them; keeps every
 other repository file, with old efforts as valid history; and reports each link
-into a retired path with its successor. The manage skill's `upgrade-4` page
-guides the agent through the rest.
+into a retired path with its successor. A file AEP never wrote in one of those
+folders stays: git may have no copy of it. The installer, `aep check` and `aep
+upgrade` (which looks in the main checkout too) name it, with the places this
+release has for what it says, and the agent moves it there, rewritten as that
+kind of page. The manage skill's `upgrade-4` page guides the agent through it
+and the rest. A 4.x effort's tickets, plan and logs go to `notes/` beside its
+spec on a fresh start, never into the spec.
 
 A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
 

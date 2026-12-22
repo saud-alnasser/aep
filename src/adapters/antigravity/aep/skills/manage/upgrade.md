@@ -6,8 +6,8 @@ use-when: "a repository on AEP 5 declares an older release, or the human asks wh
 
 One effort (`[[skills/effort]]`), in its surface. `<aep>` is where
 `[[skills/install]]` says. AEP's own files are replaced without asking.
-Everything else belongs to the repository or the human, so it is listed once,
-and changes only on their word.
+The rest is the repository's or the human's: listed once,
+and changed only on their word.
 
 ## 1. Replace AEP's files
 
@@ -31,7 +31,7 @@ It changes nothing, and finds what any earlier upgrade left:
 
 | Where | What it looks for |
 | --- | --- |
-| the repository | `AGENTS.md` and `CLAUDE.md`, settings in the old rules, no `gate:` or product page, the pull request template; each context, rule, reference and active vision that names a file, command or page that is gone; open efforts with no `title:` |
+| the repository | files in a retired folder; `AGENTS.md` and `CLAUDE.md`, settings in the old rules, no `gate:` or product page, the pull request template; each context, rule, reference and active vision that names a file, command or page that is gone; open efforts with no `title:` |
 | the forge | open pull requests and issues AEP wrote, with an older AEP section or in an older style; missing labels |
 | the human's machine | `~/.aep/profile.md`, the model roster, preferences about one project, global instructions files with an old name, or that do not lead to AEP; Claude Code settings that hold an agent back |
 

@@ -29,7 +29,7 @@ import {
   SETTINGS_FILE,
   RETIRED,
   RETIRED_FIELDS,
-  RETIRED_PER_CLONE_DIRS,
+  NEW_HOMES, RETIRED_PER_CLONE, leftInRetired,
   SPEC_STATUSES,
   MERGE_MODES,
   ALLOW_KINDS,
@@ -261,10 +261,10 @@ function checkStructure(root, out) {
         'it removes what AEP shipped there. Move anything of yours to rules/ or contexts/');
     }
   }
-  for (const dir of RETIRED_PER_CLONE_DIRS) {
-    if (fs.existsSync(path.join(root, dir))) {
-      out.warn(`${dir}/`, '4.x per-clone state that 5.0 no longer uses. Delete it; nothing in it is anybody\'s work');
-    }
+  for (const dir of Object.keys(RETIRED_PER_CLONE)) {
+    if (!fs.existsSync(path.join(root, dir))) continue;
+    const own = leftInRetired(root, [dir]);
+    out.warn(`${dir}/`, own.length ? `4.x's, and it holds ${own.length} file${own.length > 1 ? 's' : ''} AEP never wrote, which git may have no copy of: ${own.slice(0, 5).join(', ')}${own.length > 5 ? ` and ${own.length - 5} more` : ''}. Move what each says to its place, then delete it. ${NEW_HOMES}` : '4.x per-clone state that 5.0 no longer uses, and AEP wrote all of it: delete it');
   }
   if (!fs.existsSync(path.join(root, 'protocol.md'))) {
     out.fail('protocol.md', 'missing. It is the bootstrap and everything starts there');
@@ -390,7 +390,7 @@ export function validateTree(root) {
     checkStructure(root, out);
     checkStrays(root, out);
   }
-  const skip = [...PER_CLONE_DIRS, ...RETIRED_PER_CLONE_DIRS, ...(distribution ? ['adapters', 'seed', 'kit'] : [])];
+  const skip = [...PER_CLONE_DIRS, ...Object.keys(RETIRED_PER_CLONE), ...(distribution ? ['adapters', 'seed', 'kit'] : [])];
   for (const file of walk(root, { skip })) {
     const rel = toPosix(root, file);
     // Markdown is what an artifact is; a retired 4.x script is read only to say so.

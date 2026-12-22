@@ -5,6 +5,7 @@ effort: medium
 merge: human
 bypass: never
 allow: []
+time: "1h (eight small fixes with tests, one review, the suite twice at nine minutes)"
 ---
 
 # Outcome

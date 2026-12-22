@@ -1988,11 +1988,25 @@ export const STATUS_LADDER = [
 export const FORBIDDEN_DIRS = ['decisions', 'tools', 'grill', 'modes', 'policies'];
 
 /**
- * Directories retired as per-clone state. Nothing in them is anybody's work, so
- * an upgrade deletes them whole, and a check only warns: another clone pulling a
- * 5.0 `.gitignore` keeps its old copy until it upgrades or deletes it.
+ * Directories retired as per-clone state, and what AEP itself wrote in each. An
+ * upgrade deletes those files. Anything else is somebody's, and git never had it,
+ * so it stays until a person's hand moves it. A check only warns: another clone
+ * pulling a 5.0 `.gitignore` keeps its old copy until it upgrades.
  */
-export const RETIRED_PER_CLONE_DIRS = ['position'];
+export const RETIRED_PER_CLONE = { position: ['marker.json'] };
+
+/** Where in this release's structure something an older one left can go, in the words every message has. */
+export const NEW_HOMES = 'how a part of the code works or why: contexts/; a standard: rules/; how a tool behaves: references/, or ~/.aep/references/ where it holds in every project; what the product is or looks like: product.md; work on one effort: that effort\'s notes/';
+
+/**
+ * What stands in a folder a release retired and is not AEP's own, as paths from
+ * `root`, a `.aep/`: `position/`'s, and in the folders whose pages moved.
+ */
+export function leftInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) {
+  return dirs.filter((dir) => fs.existsSync(path.join(root, dir))).flatMap((dir) => walk(path.join(root, dir)))
+    .map((file) => toPosix(root, file))
+    .filter((rel) => !Object.hasOwn(RETIRED, rel) && !RETIRED_PER_CLONE[rel.split('/')[0]]?.includes(rel.split('/').slice(1).join('/'))).sort();
+}
 
 /**
  * Where an artifact needs no `use-when`.

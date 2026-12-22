@@ -5565,6 +5565,86 @@ section('grants', async () => {
   eq(helper({ subagent_type: 'Explore' }).decision, null, 'and one that scouts explores');
 });
 
+section('kept', async () => {
+  // What was put in stays in, and nothing says to remove what is in use.
+  const repo = installedRepo('kept');
+  const aep = aepIn(repo);
+  draft(repo, 'one', ['it works'], 'time: "1h (one file)"\n');
+  const { surface } = aep(repo, 'open', 'one').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-one', 'spec.md');
+
+  // The same time with a new reason.
+  const same = aep(surface, 'time', '1-one', '1h', '--why', 'and its test');
+  ok(/^time: "1h \(one file; and its test\)"$/m.test(read(spec)) && /the reason added/.test(same.out.summary), 'a reason given with the same time joins the one it has', [read(spec), same.out]);
+  const once = read(spec);
+  aep(surface, 'time', '1-one', '1h', '--why', 'and its test');
+  aep(surface, 'time', '1-one', '1h');
+  eq(read(spec), once, 'and given twice, or not at all, it changes nothing');
+  eq(contract.timesOf('1h (one file; and its test)').length, 1, 'which reads as one time');
+  fs.writeFileSync(spec, once.replace(/^time: .*$/m, 'time: 1h'), 'utf8');
+  aep(surface, 'time', '1-one', '1h', '--why', 'one file');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'a time that had none gets it');
+
+  // A folder with worktrees further in.
+  const trees = path.join(repo, '.aep', 'worktrees');
+  git(repo, 'worktree', 'add', '-q', '-b', 'run/a', path.join(trees, '46-old', 'deep', 'a'));
+  write(trees, '46-old/notes.txt/x', 'x');
+  write(trees, 'litter/x', 'x');
+  const disk = aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason));
+  eq(disk.map((item) => path.relative(trees, item.path).split(path.sep).join('/')).sort(), ['46-old/notes.txt', 'litter'], 'a folder that holds a live worktree is no leftover, and what stands beside it is');
+  ok(disk.every((item) => /remove it only where nothing in it is somebody's/.test(item.reason)), 'and nothing is told to be removed unread', disk);
+
+  // The log of a gate that failed.
+  const gate = await import(pathToFileURL(path.join(SCRIPTS, 'gate.mjs')).href);
+  const dir = tempDir('kept-gate');
+  const log = path.join(dir, 'gate.log');
+  const fail = (word) => gate.runGate(`echo ${word}&& exit 1`, dir, { limit: 30, log });
+  const first = fail('first');
+  const second = fail('second');
+  const passed = gate.runGate('echo fine', dir, { limit: 30, log });
+  ok(!first.ok && first.log !== second.log && /first/.test(read(first.log)) && /second/.test(read(second.log)) && passed.ok && passed.log === log && /fine/.test(read(log)), 'each failed run keeps its log, whatever ran after it', [first, second, passed]);
+  for (let n = 0; n < 5; n += 1) fail(`more${n}`);
+  const logs = listFiles(dir).filter((name) => /^gate-failed-/.test(name));
+  ok(logs.length === 5 && !fs.existsSync(first.log), 'the last five stay', logs);
+  const { settle } = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const scratch = path.join(repo, '.aep', 'scratch');
+  fs.mkdirSync(path.join(scratch, '9-x'), { recursive: true });
+  fs.copyFileSync(log, path.join(scratch, '9-x', logs[0]));
+  settle(scratch, '9-x', []);
+  ok(!fs.existsSync(path.join(scratch, '9-x')), 'and go once the effort merged');
+
+  // The section of an effort whose branch is gone.
+  const open = aep(repo, 'fold', '1-one').out.values;
+  tick(spec);
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'done');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', '1-one');
+  git(repo, 'worktree', 'remove', '--force', surface);
+  git(repo, 'branch', '-D', '1-one');
+  const merged = aep(repo, 'fold', 'one');
+  ok(merged.code === 0 && open.checks === '0/1' && merged.out.values.effort === '1-one' && merged.out.values.checks === '1/1', 'fold reads a merged effort from the base', [open, merged]);
+  ok(/none of that name has merged/.test(aep(repo, 'fold', 'nobody').out.stop), 'and stops on a name nobody had');
+
+  // Git Bash's own word on who started a program, where Windows shows no parent.
+  const foot = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const bin = 'C:\\Program Files\\Git\\usr\\bin\\';
+  const at = (s) => `2026-12-22T10:00:0${s}.0000000Z`;
+  const typed = `"${bin}bash.exe" -c "cd ${surface} && timeout 600 node aep.mjs land"`;
+  const list = [
+    { pid: 5, parent: 1, started: at(0), command: typed, exe: `${bin}bash.exe` },
+    { pid: 6, parent: 77, started: at(1), command: `"${bin}timeout.exe" 600 node aep.mjs land`, exe: `${bin}timeout.exe` },
+    { pid: 7, parent: 6, started: at(2), command: 'node aep.mjs land', exe: 'C:\\node.exe' },
+    { pid: 8, parent: 5, started: at(1), command: typed, exe: `${bin}bash.exe` },
+    { pid: 9, parent: 1, started: at(0), command: `node ${surface}/server.js`, exe: 'C:\\node.exe' },
+  ];
+  const ps = '      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n     1040       1    1040          5  ?         197610 17:10:52 /usr/bin/bash\n     1041    1040    1040          6  ?         197610 17:10:52 /usr/bin/timeout\n';
+  eq(foot.programsIn([surface], list, { self: 7 }).map((one) => one.id), ['5', '9'], 'without it the shell above timeout looks left running');
+  const whole = foot.joined(list, () => ps);
+  eq([whole.find((one) => one.pid === 6).parent, whole.filter((one, i) => one !== list[i]).length], [5, 1], 'its parent is found, and no other changes');
+  eq(foot.programsIn([surface], whole, { self: 7 }).map((one) => one.id), ['9'], 'and then only the server is, not the command line that asks');
+  eq(foot.joined(list, () => null), list, 'where nothing answers, the list is as it was');
+});
+
 section('time', async () => {
   const contract = await import(pathToFileURL(path.join(SCRIPTS, 'contract.mjs')).href);
   const { clock } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
@@ -6552,13 +6632,27 @@ section('upgrade', () => {
   write(aep, 'efforts/12-old-thing/plan.md', '---\nuse-when: "building it"\n---\n\n# Plan\n');
   write(aep, 'efforts/12-old-thing/tickets/01-a.md', '---\nstatus: resolved\nblocked-by: []\n---\n\n# 01\n\n## Acceptance Criteria\n\n- [x] requirement 1\n');
   write(aep, 'position/marker.json', '{}');
+  write(aep, 'position/book/design.md', '# How it looks\n');
+  write(aep, 'policies/ours.md', '# Ours\n');
   write(repo, '.claude/skills/mine/SKILL.md', '---\nname: mine\ndescription: mine\n---\n\nMy own skill.\n');
   const rulesBefore = read(path.join(aep, 'rules', 'house.md'));
 
   const up = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
   ok(up.code === 0, 'the 5.0 update exits 0', up.stderr);
-  ok(!fs.existsSync(path.join(aep, 'policies')), 'policies/ is removed');
-  ok(!fs.existsSync(path.join(aep, 'position')), 'position/ is removed');
+  // Only what AEP wrote goes. What the repository kept in those folders is named, with the places it can go.
+  eq([listFiles(path.join(aep, 'position')), listFiles(path.join(aep, 'policies'))], [['book/design.md'], ['ours.md']], 'policies/ and the marker in position/ are removed, and a file AEP never wrote is not');
+  ok(/position\/book\/design\.md/.test(up.stdout) && /policies\/ours\.md/.test(up.stdout) && /put what it says where\s+this release keeps it/.test(up.stdout) && /contexts\/[\s\S]*rules\/[\s\S]*references\/[\s\S]*product\.md[\s\S]*notes\//.test(up.stdout), 'the upgrade names each and the places this release has for it', up.stdout);
+  {
+    const said = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout;
+    ok(/position\/: 4\.x's, and it holds 1 file AEP never wrote[^\n]*position\/book\/design\.md[^\n]*contexts\//.test(said) && !/anybody's work/.test(said), 'check says the same, and never to delete it unread', said);
+    const again = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+    ok(again.code === 0 && /position\/book\/design\.md/.test(again.stdout) && fs.existsSync(path.join(aep, 'position', 'book', 'design.md')), 'a second upgrade leaves it and names it again');
+    fs.rmSync(path.join(aep, 'position'), { recursive: true });
+    fs.rmSync(path.join(aep, 'policies'), { recursive: true });
+    write(aep, 'position/marker.json', '{}');
+    ok(/AEP wrote all of it: delete it/.test(node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout), 'with only the marker in it, it can go');
+    fs.rmSync(path.join(aep, 'position'), { recursive: true });
+  }
   for (const retired of ['skills/specify.md', 'skills/implement.md', 'agents/implementer.md', 'templates/ticket.template.md', 'scripts/frontier.mjs']) {
     ok(!fs.existsSync(path.join(aep, ...retired.split('/'))), `retired ${retired} is removed`);
   }
@@ -6626,6 +6720,24 @@ section('leftovers', async () => {
     const base = left.survey(aepDir);
     eq(base.items.map((item) => item.what), [], 'a repository in this release\'s shape has nothing on the list');
     ok(/^nothing is left from an older release$/.test(base.summary), 'and the run says so', base.summary);
+
+    // A file of the repository's in a folder of 4.x, which only the main checkout has.
+    const elsewhere = tempDir('leftovers-main');
+    write(elsewhere, '.aep/position/book.md', 'x');
+    write(elsewhere, '.aep/position/marker.json', '{}');
+    const theirs = left.survey(aepDir, { at: elsewhere }).items.filter((item) => /ha(?:s|ve) no use for/.test(item.what));
+    ok(theirs.length === 1 && /1 file of yours is in a folder/.test(theirs[0].what) && theirs[0].files.join() === path.join(elsewhere, '.aep', 'position', 'book.md') && /contexts\//.test(theirs[0].how), 'a file of theirs in a retired folder is on the list, with where it can go', theirs);
+    // A path written from a subfolder is there while a file by it is.
+    fs.mkdirSync(path.join(repo, 'src', 'lib'), { recursive: true });
+    write(repo, 'app/src/old.ts', 'a\n');
+    write(repo, '.aep/contexts/app.md', '---\nuse-when: "working on the app"\n---\n\n# App\n\nIt starts at `src/old.ts`.\n');
+    commit('a part of its own');
+    eq(left.survey(aepDir).items.map((item) => item.what), [], 'a path a page writes from a subfolder is not called gone');
+    fs.rmSync(path.join(repo, 'app'), { recursive: true });
+    commit('and gone');
+    ok(left.survey(aepDir).items.some((item) => /app\.md names src\/old\.ts, which is gone/.test(item.what)), 'and is once no file by it is there');
+    fs.rmSync(path.join(repo, '.aep', 'contexts', 'app.md'));
+    commit('settle again');
 
     // One of each kind, as an older release or a busy year would leave them.
     write(repo, '.aep/settings.md', '---\ntracker: none\n---\n\n# Settings\n');
@@ -6871,7 +6983,7 @@ section('leftovers', async () => {
     for (const [key, value] of Object.entries(saved)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
   const page = read(path.join(SRC, 'skills', 'manage', 'upgrade.md')).replace(/\s+/g, ' ');
-  ok(/They answer "all" or with numbers/.test(page) && /changes only on their word/.test(page) && /what was declined still is/.test(page), 'the skill asks once, updates what is approved, and keeps the rest on the list');
+  ok(/They answer "all" or with numbers/.test(page) && /changed only on their word/.test(page) && /what was declined still is/.test(page), 'the skill asks once, updates what is approved, and keeps the rest on the list');
   ok(/aep bodies --apply <numbers>/.test(page) && /Never a pull request or issue AEP did not write/.test(page), 'and covers open pull requests and issues, never a person\'s');
 });
 
