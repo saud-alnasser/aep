@@ -1,11 +1,12 @@
 ---
-status: accepted
+status: implemented
 title: Finished efforts stay
 effort: low
 time: 30m
 merge: human
 bypass: never
 allow: []
+took: 3m
 ---
 
 # Outcome
