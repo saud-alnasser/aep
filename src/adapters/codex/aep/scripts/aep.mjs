@@ -2743,7 +2743,8 @@ function grantsFor(where, fields, { onlyAep = true } = {}) {
     product: fields.product === 'effort' ? 'spec' : null,
     stack: allows(fields) ? 'spec' : null,
   };
-  const vision = typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
+  // An answer of the effort's own is the human's last word on it, the stricter one too.
+  const vision = fields.grants !== 'own' && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
   const file = vision ? path.join(aepIn(where.main, where), 'visions', `${vision}.md`) : null;
   if (file && fs.existsSync(file)) {
     let own = {};
@@ -2766,7 +2767,7 @@ function grantsFor(where, fields, { onlyAep = true } = {}) {
  */
 function mayWords(where, fields) {
   const grant = grantsFor(where, fields);
-  const above = typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? path.join(aepIn(where.main, where), 'visions', `${fields.vision}.md`) : null;
+  const above = fields.grants !== 'own' && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? path.join(aepIn(where.main, where), 'visions', `${fields.vision}.md`) : null;
   const allowed = [fields, above && fs.existsSync(above) ? readArtifact(above).fields : {}].flatMap((own) => [].concat(own.allow ?? []).map(String));
   const from = [...new Set([grant.merge, grant.bypass, grant.product].filter(Boolean))].map((one) => (one === 'spec' ? 'its spec' : one));
   const can = [
@@ -3992,7 +3993,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'upgrades', 'upgrade', 'ask'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'upgrades', 'upgrade', 'ask', 'own'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -4778,10 +4779,9 @@ function grants(root, args) {
   const allow = [].concat(fields.allow ?? []).map(String).filter((act) => Object.hasOwn(ACTS, act));
   // An effort of a vision has what the vision has, so the vision is what is asked about, unless the effort has a yes of its own to take back.
   const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) && fs.existsSync(path.join(aepDir, 'visions', `${fields.vision}.md`)) ? fields.vision : null;
-  const under = from ? readArtifact(path.join(aepDir, 'visions', `${from}.md`)).fields : {};
-  if (from && !saysYes(fields)) {
+  if (from && !saysYes(fields) && fields.grants !== 'own' && !args.flags.own) {
     const its = grants(root, { ...args, positional: [from] });
-    return { ...its, effort, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread. ${its.summary}` };
+    return { ...its, effort, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread; --own asks about this one alone. ${its.summary}` };
   }
   // Kept is for work that has no name but its slug yet: an answer for anything else would lie where nobody reads it.
   if (effort && !open && !draft) {
@@ -4799,18 +4799,18 @@ function grants(root, args) {
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
   if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
   // An answer sets every field, so what was given already is offered again.
-  const acts = Object.keys(ACTS).filter((act) => asked.includes(act) || allow.includes(act));
+  const acts = from ? [] : Object.keys(ACTS).filter((act) => asked.includes(act) || allow.includes(act));
   const ask = {
-    question: vision ? `What may every effort of the vision ${vision} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
+    question: vision ? `What may every effort of the vision ${vision} do without asking you again?` : from ? `What may effort ${effort} of the vision ${from} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
     header: 'Permissions',
     multiSelect: false,
-    options: LET(acts),
+    options: [...(from ? [{ label: 'The same as its vision', description: `It may do what ${from} lets all of its efforts do.` }] : []), ...LET(acts)],
   };
   const refused = effort ? refusedOf(aepDir, effort) : [];
   // What this answer does not reach, so nobody takes a yes back and believes it gone.
   const alone = vision ? ownYes(where, vision) : [];
   const still = alone.length ? `${alone.join(', ')} ${alone.length === 1 ? 'has a yes of its own in its spec' : 'have a yes of their own in their specs'}, which this answer does not change: ask for each with aep grants`
-    : from && saysYes(under) ? `its vision, ${from}, has a yes for all of its efforts, which this answer does not change: ask with aep grants ${from}` : null;
+    : null;
   const words = [has.merge ? `merges itself (${has.merge})` : 'does not merge itself', has.bypass ? `past a stuck check too (${has.bypass})` : null, has.product ? `makes the small decisions (${has.product})` : null, allow.length ? `allow: ${allow.join(', ')}` : null].filter(Boolean).join(', ');
   return {
     for: vision ?? effort, merge: has.merge, bypass: has.bypass, product: has.product, allow, refused, into, still, ask: { questions: [ask] },
@@ -5135,10 +5135,11 @@ const USAGE = [
   '  time [<effort>] [<2h> --why <why>]                   the working time an effort aims for and what it',
   '                                                        counts on, with what is worked of it; alone: what',
   '                                                        finished ones took',
-  '  grants <effort|vision> [--for <act>,<act>]           what the human lets it do without them, and the',
+  '  grants <effort|vision> [--for <act>,<act>] [--own]   what the human lets it do without them, and the',
   '       | --new-efforts | --upgrades                     question that asks, which a hook records; or their',
   '                                                        usual answer: this project\'s new efforts, or AEP',
-  '                                                        upgrades in every project',
+  '                                                        upgrades in every project; --own: one effort of a',
+  '                                                        vision, by itself',
   '  may [--session <id>]                                  what the work here may do without asking, and where',
   '                                                        it stands: what the hook at a turn\'s end shows',
   '  tried [<effort>]                                      what merged work left for the human to try; with a',

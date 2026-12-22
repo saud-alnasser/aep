@@ -237,9 +237,10 @@ function mainCheckout(where) {
  * hide a spec; a commit this clone does not have is not read (fetch first).
  * A pull request that changes, deletes or renames any other effort spec is
  * granted nothing: with renames off, a rename is a deletion. `merge: upgrade`
- * grants only while every file it changes is AEP's own.
+ * grants only while every file it changes is AEP's own, and `grants: own` leaves
+ * the vision's out.
  */
-function grantAt(head, base, where) {
+export function grantAt(head, base, where) {
   const none = { merge: false, bypass: false };
   const sha = /^[0-9a-f]{7,64}$/i;
   if (!sha.test(head ?? '') || !sha.test(base ?? '')) return none;
@@ -277,7 +278,8 @@ function grantAt(head, base, where) {
   };
   const grants = added.map((file) => {
     const text = git(where, ['show', `${head}:${file}`]);
-    const vision = visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
+    // An answer of the effort's own is the human's last word on it, the stricter one too.
+    const vision = fieldIn(text, 'grants') === 'own' ? {} : visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
     return {
       merge: fieldIn(text, 'merge') === 'auto' || (fieldIn(text, 'merge') === 'upgrade' && onlyAep) || vision.merge === 'auto',
       bypass: fieldIn(text, 'bypass') === 'allowed' || vision.bypass === 'allowed',
@@ -393,7 +395,7 @@ function effortAt(where, base) {
   for (const { rel, text } of specs) {
     const named = fieldIn(text, 'vision');
     vision ??= named;
-    const own = new Set([...listIn(text, 'allow'), ...visionAllow(rel, named)]);
+    const own = new Set([...listIn(text, 'allow'), ...(fieldIn(text, 'grants') === 'own' ? [] : visionAllow(rel, named))]);
     allow = allow ? new Set([...allow].filter((kind) => own.has(kind))) : own;
   }
   return { vision, allow: [...allow] };
@@ -2165,7 +2167,7 @@ function ownModel(input, context) {
 }
 
 /** The question `aep grants` prints, which only a person answers. */
-const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+|each new effort in this project|an AEP upgrade) do (?:in any of your projects )?without asking you again\?/;
+const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+(?: of the vision \S+)?|each new effort in this project|an AEP upgrade) do (?:in any of your projects )?without asking you again\?/;
 
 /** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
 function answersForThem(toolName, input, cwd) {

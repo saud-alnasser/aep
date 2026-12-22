@@ -5515,9 +5515,23 @@ section('grants', async () => {
   const ownSpec = path.join(own.surface, '.aep', 'efforts', own.effort, 'spec.md');
   ok(new RegExp(`${own.effort} has a yes of its own in its spec`).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'taking a vision\'s yes back says which effort keeps one');
   const mine = aep(repo, 'grants', own.effort).out;
-  eq([mine.merge, mine.ask.questions[0].question], ['spec', `What may effort ${own.effort} do without asking you again?`], 'and that effort says it merges itself, and is asked about by itself');
+  eq([mine.merge, mine.ask.questions[0].question], ['spec', `What may effort ${own.effort} of the vision alpha do without asking you again?`], 'and that effort says it merges itself, and is asked about by itself');
   pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Go on by itself');
-  ok(/Tell them this too: its vision, alpha, has a yes for all of its efforts/.test(pick(mine.ask.questions, 'Ask me each time')) && fieldsOf(ownSpec)[0] === 'human', 'its own is taken back, and what the vision allows is said');
+  // Its own answer wins over the vision's both ways: for land, for the guard, and until it is given back.
+  eq(mine.ask.questions, [hook.questionFor({ effort: own.effort, under: 'alpha' })], 'in the hook\'s words');
+  const { grantAt } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const now = () => {
+    git(own.surface, 'commit', '-q', '-am', 'the answer');
+    const { merge, bypass, product } = aep(repo, 'grants', own.effort).out;
+    return [merge, bypass, product, grantAt(git(own.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), repo)];
+  };
+  ok(/grants: own, merge: human/.test(pick(mine.ask.questions, 'Ask me each time')), 'the stricter answer is recorded as its own');
+  eq(now(), [null, null, null, { merge: false, bypass: false }], 'and holds it back, though the vision may merge');
+  pick(mine.ask.questions, 'Merge when checks pass');
+  eq(now(), ['spec', null, null, { merge: true, bypass: false }], 'merging alone is merging alone, though the vision may do more');
+  pick(aep(repo, 'grants', own.effort, '--own').out.ask.questions, 'The same as its vision');
+  eq(now(), ['vision alpha', 'vision alpha', 'vision alpha', { merge: true, bypass: true }], 'and given back, it has what the vision has');
+  ok(fieldsOf(ownSpec)[0] === 'human' && aep(own.surface, 'check').code === 0, 'its spec says so, and the check reads it');
   // What nobody would read is not kept.
   git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
   ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');
@@ -5533,6 +5547,7 @@ section('grants', async () => {
   ok(/Nothing was recorded: the question was not the one/.test(pick([reworded], 'Merge when checks pass')) && /in their own words/.test(pick([asked], 'yes but not on Fridays')) && read(file) === before, 'another wording, or an answer in their own words, records nothing');
   eq(pick([{ ...asked, header: 'Launch', question: 'Launch now?' }], 'Yes'), null, 'and any other question is not AEP\'s');
   const guard = (tool, input) => decide(tool, input, { cwd: repo }).decision;
+  eq(guard('AskUserQuestion', { questions: [], answers: { [hook.questionFor({ effort: '1-a', under: 'alpha' }).question]: 'Go on by itself' } }), 'deny', 'nor for one effort of a vision');
   eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Go on by itself' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
   const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
   eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
@@ -5711,18 +5726,16 @@ section('standing', async () => {
     draft(repo, 'up-two', ['a'], 'vision: alpha\n');
     eq(field(specOf(aep(repo, 'open', 'up-two', '--upgrade').out), 'merge'), 'upgrade', 'it holds in a vision that gave no yes');
     // The guard and land read the same limit, from the commits.
-    const grant = () => guard.grantAt?.(git(up.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), up.surface);
-    if (guard.grantAt) {
-      write(up.surface, 'AGENTS.md', '# x\n');
-      write(up.surface, 'packages/a/CLAUDE.md', '# x\n');
-      git(up.surface, 'add', '-A');
-      git(up.surface, 'commit', '-q', '-m', 'aep');
-      eq(grant(), { merge: true, bypass: true }, 'the guard lets an upgrade of AEP\'s own files merge');
-      write(up.surface, 'src/app.js', '1\n');
-      git(up.surface, 'add', '-A');
-      git(up.surface, 'commit', '-q', '-m', 'and code');
-      eq(grant().merge, false, 'and one that changes anything else, not');
-    }
+    const grant = () => guard.grantAt(git(up.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), up.surface);
+    write(up.surface, 'AGENTS.md', '# x\n');
+    write(up.surface, 'packages/a/CLAUDE.md', '# x\n');
+    git(up.surface, 'add', '-A');
+    git(up.surface, 'commit', '-q', '-m', 'aep');
+    eq(grant(), { merge: true, bypass: true }, 'the guard lets an upgrade of AEP\'s own files merge');
+    write(up.surface, 'src/app.js', '1\n');
+    git(up.surface, 'add', '-A');
+    git(up.surface, 'commit', '-q', '-m', 'and code');
+    eq(grant().merge, false, 'and one that changes anything else, not');
     eq(['src/a.md', '.github/workflows/x.yml', '.claude/settings.json', 'docs/AGENTS.md.txt', 'x.aep/a', '.aep', 'sub/.gitignore'].filter((file) => guard.UPGRADE_FILES.test(file)), [], 'workflows, runtime settings and code are never AEP\'s own');
     eq(String(guard.UPGRADE_FILES), String(contract.UPGRADE_FILES), 'the guard and the scripts have one list');
   } finally {

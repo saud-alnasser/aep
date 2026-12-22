@@ -37,6 +37,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 export const HEADER = 'Permissions';
 const [GO, MERGE, PAST, ASK] = ['Go on by itself', 'Merge when checks pass', 'Also past a stuck check', 'Ask me each time'];
 const ALSO = 'All of that, and ';
+const SAME = 'The same as its vision';
 /** The usual answers, and the one word each is kept as in a settings file. */
 export const STANDING = { [GO]: 'go-on', [PAST]: 'past', [MERGE]: 'merge', [ASK]: 'ask' };
 const EVERY = {
@@ -48,9 +49,19 @@ const KEPT_AS = { project: 'new-efforts', upgrades: 'upgrades' };
 
 /**
  * The question for one effort or vision, with `acts` offered beside the merge;
- * with `every`, the usual answer for a project's new efforts, or for upgrades.
+ * with `every`, the usual answer for a project's new efforts, or for upgrades;
+ * with `under`, one effort of that vision by itself, whose answer wins over the
+ * vision's both ways.
  */
-export function questionFor({ effort = null, vision = null, acts = [], every = null }) {
+export function questionFor({ effort = null, vision = null, under = null, acts = [], every = null }) {
+  if (under) {
+    const plain = questionFor({ effort });
+    return {
+      ...plain,
+      question: `What may effort ${effort} of the vision ${under} do without asking you again?`,
+      options: [{ label: SAME, description: `It may do what ${under} lets all of its efforts do.` }, ...plain.options],
+    };
+  }
   if (every === 'upgrades') {
     return {
       question: EVERY.upgrades,
@@ -101,6 +112,10 @@ export function readQuestion(asked) {
     && want.options.every((option, i) => asked.options[i].label === option.label && asked.options[i].description === option.description);
   const every = Object.keys(EVERY).find((one) => EVERY[one] === asked?.question);
   if (every) return asIs(questionFor({ every })) ? { effort: null, vision: null, every, acts: [] } : null;
+  const [, one, over] = /^What may effort (\S+) of the vision (\S+) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
+  if (one) {
+    return NAME.test(one) && NAME.test(over) && asIs(questionFor({ effort: one, under: over })) ? { effort: one, vision: null, under: over, every: null, acts: [] } : null;
+  }
   const [, vision, effort] = /^What may (?:every effort of the vision (\S+)|effort (\S+)) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
   if (!NAME.test(vision ?? effort ?? '')) return null;
   const also = (asked.options ?? []).map((option) => String(option?.label)).find((label) => label.startsWith(ALSO));
@@ -116,7 +131,12 @@ export function readQuestion(asked) {
  * `product:` names who makes the small decisions; the older question never
  * asked about them, so its answer leaves that field alone.
  */
-export function fieldsFor(answer, { acts = [], vision = null, every = null, older = false } = {}) {
+export function fieldsFor(answer, { acts = [], vision = null, under = null, every = null, older = false } = {}) {
+  if (under) {
+    if (answer === SAME) return { grants: 'vision', merge: 'human', bypass: 'never', product: 'human', allow: [] };
+    const own = fieldsFor(answer);
+    return own && { grants: 'own', ...own };
+  }
   if (every) {
     const offered = questionFor({ every }).options.some((option) => option.label === answer);
     return offered ? { [KEPT_AS[every]]: STANDING[answer] } : null;
@@ -185,7 +205,7 @@ export function record(event) {
       continue;
     }
     const project = projectOf(event.cwd ?? process.cwd());
-    const place = project ? placeOf(wanted.every ? [`--${KEPT_AS[wanted.every]}`] : [name], project) : { stop: 'this is no repository on AEP' };
+    const place = project ? placeOf(wanted.every ? [`--${KEPT_AS[wanted.every]}`] : [name, ...(wanted.under ? ['--own'] : [])], project) : { stop: 'this is no repository on AEP' };
     if (wanted.every && !place.stop) {
       const before = fs.existsSync(place.file) ? fs.readFileSync(place.file, 'utf8') : '# Settings\n';
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
@@ -217,7 +237,7 @@ export function record(event) {
       draft: 'aep open carries it into the effort.',
       kept: 'aep open puts it in the spec, so leave these fields as the template has them.',
     }[place.kind];
-    said.push(`Recorded by a hook from the human's answer, in ${place.file}: merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
+    said.push(`Recorded by a hook from the human's answer, in ${place.file}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }
   return said.length ? said.join('\n') : null;
 }
