@@ -1,6 +1,7 @@
 ---
 status: accepted
 title: AEP 5.9, faster tasks
+build: 2
 effort: high
 merge: human
 bypass: never
@@ -14,6 +15,8 @@ rounds: 1
 AEP's own commands answer in about two seconds in a repository with many branches, a
 project's tests run when they tell something, and a thread that waits for another effort
 sleeps until it lands. The human can ask where a project's time goes and get an answer.
+An idea nobody is sure of is tried first as a rough prototype, of any kind of software, and
+only what the human likes is built with an effort's care.
 
 # Context
 Measured over 43 hours in one project with six threads: of about 212 thread-hours, 128 went
@@ -28,6 +31,12 @@ on install the user is asked or figured out by the agent on their repo mechanism
 and asked with educated question so it sets the settings"; of the waits: "needs careful
 mechanical tracking that uses the power of models"; of the report: "good so the user can
 know where this project bottleneck".
+
+The human, 2026-12-22, on prototypes: "prototype asks question not just one but it skips the
+full fledge testing and effort workflow when a prototype type liked it's code and looks used
+as ref alongside the interview of prototype and another interview but never prototype it's
+self used and it's code unless something meets the standard of an effort", "this translate to
+not just games apps, programing lanauges anything software", to be enacted in 5.9.
 
 # Constraints
 - Nothing deletes a branch or a worktree on a remembered answer.
@@ -46,6 +55,9 @@ know where this project bottleneck".
 - [x] `aep wait` records what an effort waits for and what it will do then; a landing, and each beat, name who to wake and what landed; a circle of waits, or a wait for stopped work, is named. section waits 33/33.
 - [x] A waiting effort holds no thread's place, and a loop that polls for a landing is told of `aep wait` once, never stopped. section waits.
 - [x] A report splits a project's or an effort's hours into the model, tests and builds, waiting, AEP and the rest, names the biggest, and says how it was counted. section hours 7/7, and run on the measured project.
+- [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 28/28.
+- [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
+- [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
 - [ ] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure.
 
 # Out of scope
@@ -56,6 +68,8 @@ Evals of AEP's rules, which come after with this report. Changing any other proj
 - **A long pass belongs to the change, not to the base under it.** Its key is the effort's own diff, so somebody else's merge does not cost another run. What two changes break together is caught by the gate, or by the nightly run on what landed.
 - **A base run cut short clears nothing by itself.** Its leftovers cannot be told from a person's, so `--again` is what says they may go.
 - **Unset `long-when` means before the landing**: in some projects a merge is production, and the careful answer costs time, never a broken release.
+- **No setting for alpha or production.** Review already follows what a mistake costs, and `long-when` what a merge does; prototypes and an early whole bring the speed.
+- **A prototype's record lives on its own branch only**, so its path in an effort's history is the proof that the prototype was merged, which `close` reads.
 - **A conflict in `.aep/index.md` alone is settled by writing it again**: it is made from the files.
 
 # Needs you

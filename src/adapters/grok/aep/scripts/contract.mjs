@@ -289,6 +289,18 @@ export const RETIRED = {
  * write its own note at, so the path alone does not say whose the file is.
  */
 const RETIRED_PAGE_HASHES = new Set([
+  '68b7c4f6bc0743c6d0f80b4d882210eb6b9b9fae947bf06601710bceb70fd800', // prototype/logic
+  'ca79eb2356079675b4b69ae9282c3649f36bc0afd3183c15dd98f67decec8906', // prototype/logic
+  'dfb91e3f0dd99ad69bf9f1474648de8657470c0040e92dca14a8c0dd1954b114', // prototype/logic
+  'e5d09475bd097d9d0afa3bd5c9465382d9389f04994a6ea38ffedb50521f8d9f', // prototype/logic
+  'efefcfc51db3908b0ad5641574883cc72599fce54916b8de66a797e6c31be354', // prototype/logic
+  '1873d6b38edc072d0a97cdabe7c1da8cbe6efc4ba3bd57d3217ecea6c0aed608', // prototype/ui
+  '27fc0f6d2a07fe640c56f19f9b67f71e61a268db5f4236f83afd07eb66719f4d', // prototype/ui
+  '3d61756c237c9450360ade57be5248f6b3987f3d8eaa61d7d515ab12e6bc102d', // prototype/ui
+  '467e6280bbde8998c6bb229bae68131fab2ed6073f0502853766588466c200ff', // prototype/ui
+  '78b2f27236ab0c375833b32dbb3cd57fd2fd522871055f3a3176ccc6bd480618', // prototype/ui
+  'a782dd506dc89fa1235708feb4c17cf0e1ab6cda28cf6c2474ad3c9a0c2d2de7', // prototype/ui
+  'edd279dda2d511d6957fd37ff8d43ef18f7c5734d1251e924e9674f6f440662d', // prototype/ui
   '4923df4b21c781a01bb913e4d0b6175b2d5505e91d370a9212d78f3e8231c7d9', // effort/conflicts
   'd3580ce110eb02fe4a28843f8d27ec0ea78496356994dea73da9eaeeda0ddd60', // effort/debugging
   'e1af6f6175154653f6ffa1c8dd1eaae9e990f418373d64f880216d900e5974c1',
