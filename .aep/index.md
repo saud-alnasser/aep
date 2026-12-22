@@ -92,4 +92,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/91-slimmer-pages/spec]] (accepted)
 - 15 implemented, under efforts/
