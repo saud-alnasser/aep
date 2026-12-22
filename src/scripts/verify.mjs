@@ -7639,13 +7639,20 @@ section('show', async () => {
   // Where it can be run is a thing that can be done: the main checkout only where it can simply become it, else a copy.
   git(repo, 'checkout', '-q', '-b', 'mine', 'HEAD~1');
   const copyLine = run(null, 'alpha').stdout;
-  const copied = / worktree add --detach "([^"]+)" ([0-9a-f]+)/.exec(copyLine);
+  const copied = / worktree add -f --detach "([^"]+)" ([0-9a-f]+)/.exec(copyLine);
   ok(/holds other work, so run it from a copy/.test(copyLine) && copied, 'a main checkout on other work is left alone', copyLine);
   const guard = await import(pathToFileURL(path.join(SRC, 'hooks', 'guard.mjs')).href);
-  eq(guard.decide('Bash', { command: `git -C "${repo.split(path.sep).join('/')}" worktree add --detach "${copied[1]}" ${copied[2]}` }, { cwd: repo }).decision ?? 'allow', 'allow', 'and the guard lets the copy be made');
+  eq(guard.decide('Bash', { command: `git -C "${repo.split(path.sep).join('/')}" worktree add -f --detach "${copied[1]}" ${copied[2]}` }, { cwd: repo }).decision ?? 'allow', 'allow', 'and the guard lets the copy be made');
   git(repo, 'worktree', 'add', '-q', '--detach', copied[1], copied[2]);
   ok(/latest" checkout --detach/.test(run(null, 'alpha').stdout) && git(repo, 'status', '--porcelain') === '', 'which the next version takes over, and which is never committed');
+  ok((aep(repo, 'status', '--json').out.boards[0].disk.leftovers ?? []).some((item) => /latest$/.test(item.path) && /to try; once nobody does: git worktree remove/.test(item.reason)), 'status lists it until it is removed');
   git(repo, 'worktree', 'remove', copied[1]);
+  // What a removal left behind is no copy: git in it would move the main checkout.
+  fs.mkdirSync(copied[1], { recursive: true });
+  ok(/worktree add -f --detach "[^"]*\/latest"/.test(run(null, 'alpha').stdout), 'an empty folder left there is filled again');
+  write(copied[1], 'node_modules/left.txt', 'x\n');
+  ok(/worktree add -f --detach "[^"]*\/latest-2"/.test(run(null, 'alpha').stdout) && !/ checkout --detach /.test(run(null, 'alpha').stdout), 'and one with files in it is left alone', run(null, 'alpha').stdout);
+  fs.rmSync(copied[1], { recursive: true, force: true });
   git(repo, 'checkout', '-q', 'main');
 
   // Written out, a page holds no picture: they are printed apart, for the message.
@@ -7677,7 +7684,7 @@ section('show', async () => {
   aep(repo, 'prototype', 'dodge', '--ready', 'npm run dodge');
   r = run({ new: [{ name: 'Dodge', does: 'You roll.', prints: 'rolled' }], faked: 'The wolf.' }, 'dodge');
   ok(r.code === 0 && /never merged/.test(r.stdout) && /Start it:\*\* npm run dodge/.test(r.stdout) && /change it, drop it, or build it for real\?[\s\S]*It waits for you/.test(r.stdout) && /then: wait for what they say/.test(r.stdout) && /Not real yet:\*\* The wolf/.test(r.stdout), 'a prototype asks the three things, says what is faked and waits', r);
-  ok(run(null, 'dodge').stdout.includes(`run it in ${rough.surface}`), 'and runs in its own folder', run(null, 'dodge').stdout);
+  ok(run(null, 'dodge').stdout.includes(`to run: in ${rough.surface}`), 'and runs in its own folder', run(null, 'dodge').stdout);
   aep(repo, 'prototype', 'dodge');
   write(repo, '.aep/efforts/9-dodge/spec.md', '---\nstatus: implemented\n---\n\n# Outcome\n\nDodge.\n');
   git(repo, 'add', '-A');
@@ -7687,7 +7694,7 @@ section('show', async () => {
   draft(repo, 'potions', ['a potion heals']);
   const surface = aep(repo, 'open', 'potions').out.surface;
   r = run({ new: [{ name: 'Potions', does: 'They heal.', prints: 'healed' }], start: 'npm start' }, 'potions');
-  ok(r.code === 0 && /not merged yet/.test(r.stdout) && /then: go on with the work/.test(r.stdout) && run(null, 'potions').stdout.includes(`run it in ${surface}`), 'an effort shows what it has so far, and goes on', r);
+  ok(r.code === 0 && /not merged yet/.test(r.stdout) && /then: go on with the work/.test(r.stdout) && run(null, 'potions').stdout.includes(`to run: in ${surface}`), 'an effort shows what it has so far, and goes on', r);
   git(repo, 'worktree', 'remove', '--force', surface);
   ok(/it has no folder now: aep open \S+potions gives it one/.test(run(null, 'potions').stdout), 'a branch without a folder is never merged into the main checkout to be seen', run(null, 'potions').stdout);
   const odd = page.reportPage('version', { new: [{ name: 'a | b', does: 'x', picture: shot, before: past }, { name: 'c', does: 'd', prints: '````\ne' }], start: 'x', question: 'One?\nTwo?' }, {}).markdown;

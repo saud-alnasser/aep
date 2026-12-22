@@ -58,6 +58,7 @@ import { testsHere } from './tests.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
+import { isCopy } from './shown.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
 import { NO_EFFORT, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -4918,6 +4919,9 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     seen.add(norm(at));
     leftovers.push({ path: at, reason, ...extra, ...sized(at) });
   };
+  for (const tree of trees) {
+    if (fs.existsSync(tree.path) && isCopy(aepIn(where.main, where), tree.path)) add(tree.path, `the latest version, to try; once nobody does: git worktree remove "${tree.path}"`);
+  }
   for (const record of readRemoving(where)) {
     if (fs.existsSync(record.path)) add(record.path, `its removal is unfinished: ${record.first ?? 'a file'} is held by a process`);
     for (const target of [].concat(record.reach ?? [])) {

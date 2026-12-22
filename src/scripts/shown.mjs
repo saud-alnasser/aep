@@ -55,13 +55,26 @@ export function versionOf(repo, aep, scope) {
     ? scope.merged.filter((name) => !(seen?.merged ?? []).includes(name))
     : scope.kind === 'project' && seen?.commit ? [...new Set(git(repo, ['log', '--no-renames', '--diff-filter=A', '--format=', '--name-only', `${seen.commit}..${commit}`, '--', `:(glob)${rel}/efforts/*/spec.md`]).split('\n').filter(Boolean).map((file) => path.posix.basename(path.posix.dirname(file))))].reverse() : [];
   return {
-    ...scope, commit, short, at, landed, first: !seen, made: git(repo, ['log', '-1', '--format=%cI', commit, '--', '.', `:(exclude)${rel}`]) || at,
+    ...scope, commit, short, at, landed, first: !seen, made: git(repo, ['log', '-1', '--first-parent', '--format=%cI', commit, '--', '.', `:(exclude)${rel}`]) || at,
     start: (based ? all.start : scope.start ?? last?.start) ?? null,
-    where: scope.folder ? `run it in ${scope.folder}` : based ? whereOnBase(repo, aep, commit, short, scope.ref) : `it has no folder now: ${scope.open} gives it one, to run it in`,
+    where: scope.folder ? `in ${scope.folder}` : based ? whereOnBase(repo, aep, commit, short, scope.ref) : `it has no folder now: ${scope.open} gives it one, to run it in`,
   };
 }
 
 const onBase = ({ kind }) => kind === 'project' || kind === 'vision';
+
+/** The folder, in the main checkout's scratch, a version is run from where that checkout holds other work. */
+const COPY = 'latest';
+const emptyDir = (dir) => {
+  try {
+    return fs.readdirSync(dir).length === 0;
+  } catch {
+    return false;
+  }
+};
+
+/** Whether a folder is such a copy. */
+export const isCopy = (aep, dir) => path.resolve(path.dirname(dir)) === path.resolve(aep, 'scratch') && new RegExp(`^${COPY}(?:-\\d+)?$`).test(path.basename(dir));
 
 /** Where the default branch can be run: the main checkout where that is it, or can simply become it, else a copy of its own. */
 function whereOnBase(repo, aep, commit, short, ref) {
@@ -70,8 +83,12 @@ function whereOnBase(repo, aep, commit, short, ref) {
   const behind = Number(git(repo, ['rev-list', '--count', `HEAD..${commit}`]) || 0);
   const on = git(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   if (behind && on && (ref === on || ref.endsWith(`/${on}`)) && git(repo, ['merge-base', 'HEAD', commit]) === head && !git(repo, ['status', '--porcelain', '-uno'])) return `the main checkout, ${repo}, is ${behind} commit${behind === 1 ? '' : 's'} behind it: git -C "${repo}" merge --ff-only ${ref}`;
-  const copy = path.join(aep, 'scratch', 'latest').split(path.sep).join('/');
-  return `the main checkout, ${repo}, holds other work, so run it from a copy: git -C "${fs.existsSync(copy) ? `${copy}" checkout --detach ${short}` : `${repo}" worktree add --detach "${copy}" ${short}`}, and once nobody tries it: git -C "${repo}" worktree remove "${copy}"`;
+  // A folder left there is no copy: git in it would be git in the main checkout, and move that.
+  const at = (n) => path.join(aep, 'scratch', n ? `${COPY}-${n + 1}` : COPY);
+  let n = 0;
+  while (fs.existsSync(at(n)) && !fs.existsSync(path.join(at(n), '.git')) && !emptyDir(at(n))) n += 1;
+  const copy = at(n).split(path.sep).join('/');
+  return `the main checkout, ${repo}, holds other work, so run it from a copy: git -C "${fs.existsSync(path.join(copy, '.git')) ? `${copy}" checkout --detach ${short}` : `${repo}" worktree add -f --detach "${copy}" ${short}`}, and once nobody tries it: git -C "${repo}" worktree remove "${copy}"`;
 }
 
 /** Keeps that this version was shown, and how it is started: the project's is each running vision's too. The same one again keeps what came before it. */

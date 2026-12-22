@@ -1038,7 +1038,7 @@ to see the latest never do: the work goes on, and what they say changes what com
 
 `aep page version [<name>]` says which commit that is and where to run it: a prototype's or an
 open effort's own branch, else the default branch as last fetched, in the main checkout only where
-that is it or can be fast-forwarded to it, else in a copy, `.aep/scratch/latest`. It names what landed since
+that is it or can be fast-forwarded to it, else in a copy, `.aep/scratch/latest`, which `aep status` lists until it is removed. It names what landed since
 they last saw it and how it was started then: a showing of the project is one of each vision, kept in `.aep/scratch/shown.json`. With
 `--input` it draws the page, refuses one where nothing is seen or a picture is not there,
 names a picture older than the version, and keeps what was shown. The same version again is
@@ -1575,7 +1575,7 @@ settings once, and asked again after anything that may have moved one. What the 
 commands read of a branch is kept between runs under the branch's own commit and the base's,
 so a commit or a fetch is seen at once. A branch that landed is not judged again while its own
 commit stays and the base only grows, unless a commit there says it reverts something or takes an
-effort's spec away. What git could not say is not kept. What
+effort's spec away. A list of a branch's efforts that git could not give is not kept. What
 the board reads of the base alone is kept under the base's commit. On Windows a question goes
 to git itself where a launcher stands before it on the path; what changes something goes the
 usual way, with the launcher's folders. Nothing is deleted on a kept answer: the sweep asks git

@@ -59,8 +59,8 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 - [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 47/47.
 - [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
 - [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
-- [x] `/aep:show` puts a version in front of the human one way each time: pictures from that version running or what it prints, how to start it, what is not real, one question. A prototype waits; a vision and an effort go on; the latest is there on request. `skills/show.md`, `aep page version`; section show 30/30, and drawn here with two real pictures.
-- [x] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure. 4,354 passed, 0 failed; check 0 failures; two review rounds a build, every finding fixed with a test; the speed sweep after them is checked by tests alone.
+- [x] `/aep:show` puts a version in front of the human one way each time: pictures from that version running or what it prints, how to start it, what is not real, one question. A prototype waits; a vision and an effort go on; the latest is there on request. `skills/show.md`, `aep page version`; section show 42/42.
+- [x] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure. SUITE; check 0 failures; two review rounds in each of three builds, every finding fixed, the last round's fixes checked by tests.
 
 # Out of scope
 Evals of AEP's rules, which come after with this report. Changing any other project.
