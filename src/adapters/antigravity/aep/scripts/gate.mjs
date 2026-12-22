@@ -31,7 +31,7 @@ const END_BYTES = 256 * 1024;
 const FAILURES = 5;
 
 /** Keeps the log of a run that failed, the newest few of them, and returns its path; the log itself where a full disk takes no copy. */
-function keepLog(log) {
+export function keepLog(log) {
   const dir = path.dirname(log);
   const stem = path.basename(log, '.log');
   const at = new Date().toISOString().replace(/[-:]/g, '').replace(/T(\d+)\.(\d+)Z/, '-$1-$2');
@@ -59,14 +59,17 @@ function endOf(log) {
 }
 
 /** Runs the command through the shell in `cwd`, for at most `limit` seconds. */
-export function runGate(command, cwd, { limit, log, beat = null }) {
+export function runGate(command, cwd, { limit, log, beat = null, run = '' }) {
   fs.mkdirSync(path.dirname(log), { recursive: true });
   const out = fs.openSync(log, 'w');
   const started = Date.now();
   let result;
   try {
     result = spawnSync(process.execPath, [SELF, String(limit)], {
-      cwd, stdio: ['ignore', out, out], windowsHide: true, env: { ...process.env, AEP_GATE_COMMAND: command, ...(beat ? { AEP_GATE_BEAT: beat } : {}) },
+      cwd, stdio: ['ignore', out, out], windowsHide: true,
+      // Windows ends a Node program's own children with it, though not what those started: the one that watches would go and its tests stay.
+      detached: Boolean(beat) && process.platform === 'win32',
+      env: { ...process.env, AEP_GATE_COMMAND: command, ...(beat ? { AEP_GATE_BEAT: beat, AEP_GATE_RUN: run } : {}) },
     });
   } finally {
     fs.closeSync(out);
@@ -143,9 +146,54 @@ export function beating(beat) {
   }
 }
 
+/** What git sees in a worktree: its commit, and each changed file as `<state> <path>`. */
+export function seenIn(cwd) {
+  const git = (...args) => spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).stdout ?? '';
+  return { head: git('rev-parse', 'HEAD').trim(), changed: git('status', '--porcelain', '-z', '--untracked-files=all').split('\0').filter(Boolean) };
+}
+
+const endOfRun = (beat) => beat.replace(/\.beat$/, '.end');
+
+/** How the run that kept `beat` ended, where it did: `{ run, status, seconds, at, head, changed }`, or null. */
+export function readEnd(beat) {
+  try {
+    const end = JSON.parse(fs.readFileSync(endOfRun(beat), 'utf8'));
+    return Number.isInteger(end?.status) ? end : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets a run's beat and its end, once a record has what it said. */
+export function dropBeat(beat) {
+  for (const file of [beat, endOfRun(beat)]) fs.rmSync(file, { force: true });
+}
+
 /** The child: runs the command, and stops all it started at the limit. */
 function supervise(limit) {
-  const { AEP_GATE_COMMAND: command, AEP_GATE_BEAT: beat, ...env } = process.env;
+  const { AEP_GATE_COMMAND: command, AEP_GATE_BEAT: beat, AEP_GATE_RUN: run, ...env } = process.env;
+  const started = Date.now();
+  const hush = () => {
+    try {
+      if (beat && Number(fs.readFileSync(beat, 'utf8')) === process.pid) fs.rmSync(beat, { force: true });
+    } catch {
+      // Gone already.
+    }
+  };
+  // The command that asked may be gone by now, so how it ended is written down, with what git saw then.
+  const finish = (status) => {
+    if (beat) {
+      try {
+        const said = JSON.stringify({ run, status, seconds: Math.round((Date.now() - started) / 1000), at: new Date().toISOString(), ...seenIn(process.cwd()) });
+        fs.writeFileSync(`${endOfRun(beat)}.${process.pid}`, said, 'utf8');
+        fs.renameSync(`${endOfRun(beat)}.${process.pid}`, endOfRun(beat));
+      } catch {
+        // Its folder is gone, and with it the record this was for.
+      }
+      hush();
+    }
+    process.exit(status);
+  };
   if (beat) {
     // The one that asked may be stopped while this goes on: the file says that it does.
     const say = () => {
@@ -180,18 +228,19 @@ function supervise(limit) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(signal, () => {
       stopTree();
+      hush();
       process.exit(130);
     });
   }
   child.on('error', (error) => {
     clearTimeout(timer);
     console.error(error.message);
-    process.exit(1);
+    finish(1);
   });
   child.on('exit', (code) => {
     clearTimeout(timer);
     if (stopped) console.error(`\n(stopped at the limit of ${limit} s)`);
-    process.exit(stopped ? TIMED_OUT : code ?? 1);
+    finish(stopped ? TIMED_OUT : code ?? 1);
   });
 }
 

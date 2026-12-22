@@ -151,7 +151,11 @@ export async function hoursIn(lines, { since = 0, own = [] } = {}) {
 function ownCommands(project) {
   try {
     const { fields } = committedSettings(readerOf(mainAep(path.join(project, '.aep'))));
-    return ['quick', 'gate', 'long'].map((key) => fields[key]).filter((said) => typeof said === 'string').map((said) => said.split(/<\w/)[0].trim()).filter((said) => /\s/.test(said));
+    return ['quick', 'gate', 'long'].map((key) => fields[key]).filter((said) => typeof said === 'string' && said.trim()).map((said) => {
+      // What stands before a `<part>` is the command only where it is more than a program's name.
+      const head = said.split(/<\w/)[0].trim();
+      return head === said.trim() || /\s/.test(head) ? head : said.trim();
+    });
   } catch {
     return [];
   }

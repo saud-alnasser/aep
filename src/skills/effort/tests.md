@@ -26,7 +26,8 @@ node .aep/scripts/aep.mjs long <effort>
 ```
 
 Start it in the background, leave the worktree alone, end the turn, and carry on
-when it ends. `close` and `land` refuse until it passed. The pass is for what this
+when it ends. Where the runtime stops the command, the tests go on and their result
+counts: the same command says it. `close` and `land` refuse until it passed. The pass is for what this
 effort changes: somebody else's merge does not undo it, an edit of yours does.
 A merge that changes one of its files asks again too.
 Where the work cannot change what they test, such as a page of docs, say so:

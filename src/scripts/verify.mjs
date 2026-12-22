@@ -7160,15 +7160,73 @@ section('long', async () => {
     r = aep(repo, 'long', busy.effort);
     ok(r.out.state === 'running' && runs() === during && aep(repo, 'long', busy.effort, '--skip', 'x').code === 1, 'tests that outlive the command that started them are still running', r.out);
     fs.rmSync(beatFile);
-    const { runGate, beating } = await import(pathToFileURL(path.join(SRC, 'scripts', 'gate.mjs')).href);
+    const { runGate, beating, dropBeat, readEnd } = await import(pathToFileURL(path.join(SRC, 'scripts', 'gate.mjs')).href);
     const seen = path.join(runsDir, 'seen');
-    runGate(`node -e "const fs=require('fs');setTimeout(()=>fs.writeFileSync(process.argv[1],fs.readFileSync(process.argv[2],'utf8')),300)" "${seen}" "${beatFile}"`, busy.surface, { limit: 60, log: path.join(runsDir, 'beat.log'), beat: beatFile });
-    ok(Number(read(seen)) > 0 && beating(beatFile) === Number(read(seen)), 'a run keeps its beat while it goes on');
-    fs.rmSync(beatFile);
+    runGate(`node -e "const fs=require('fs');setTimeout(()=>fs.writeFileSync(process.argv[1],fs.readFileSync(process.argv[2],'utf8')),300)" "${seen}" "${beatFile}"`, busy.surface, { limit: 60, log: path.join(runsDir, 'beat.log'), beat: beatFile, run: 'one' });
+    ok(Number(read(seen)) > 0 && beating(beatFile) === null && readEnd(beatFile)?.run === 'one' && readEnd(beatFile).status === 0, 'a run keeps its beat while it goes on, then says how it ended', readEnd(beatFile));
+    dropBeat(beatFile);
     write(busy.surface, 'litters.txt', 'x\n');
     commit(busy.surface, 'feat: litter');
     r = aep(repo, 'long', busy.effort);
     ok(r.code === 1 && r.out.state === 'moved' && r.out.wrote?.includes('litter.txt'), 'a pass that left files git sees did not judge what is there', r.out);
+  }
+
+  // The command is stopped, its tests go on to their end, and what they came to counts.
+  {
+    const slow = (repoAt) => {
+      write(repoAt, 'slow.cjs', 'const fs = require("fs"); fs.writeFileSync(require("path").join(process.env.AEP_TEST_RUNS, "started"), "x"); setTimeout(() => process.exit(fs.existsSync("broken.txt") ? 3 : 0), 2500);\n');
+      set(repoAt, { long: 'node slow.cjs' });
+      commit(repoAt, 'chore: slow long tests');
+    };
+    const cutOff = async (repoAt, ...args) => {
+      fs.rmSync(path.join(runsDir, 'started'), { force: true });
+      const child = spawn(process.execPath, [path.join(repoAt, '.aep', 'scripts', 'aep.mjs'), 'long', ...args], { cwd: repoAt, env, stdio: 'ignore', windowsHide: true });
+      const left = new Promise((resolve) => { child.on('exit', resolve); });
+      for (let i = 0; i < 600 && !fs.existsSync(path.join(runsDir, 'started')); i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); });
+      child.kill('SIGKILL');
+      await left;
+    };
+    const ended = async (file) => { for (let i = 0; i < 400 && !fs.existsSync(file); i += 1) await new Promise((resolve) => { setTimeout(resolve, 50); }); };
+    const cut = make('long-cut', { 'long-when': 'landing' });
+    slow(cut);
+    draft(cut, 'alone', ['it works']);
+    const alone = aep(cut, 'open', 'alone').out;
+    tick(path.join(alone.surface, '.aep', 'efforts', alone.effort, 'spec.md'));
+    write(alone.surface, 'broken.txt', 'x\n');
+    commit(alone.surface, 'feat: a fault');
+    const endFile = path.join(cut, '.aep', 'scratch', alone.effort, 'long.end');
+    await cutOff(cut, alone.effort);
+    ok(aep(cut, 'close', alone.effort).out.long?.state === 'running', 'tests whose command was stopped still run');
+    await ended(endFile);
+    r = aep(cut, 'close', alone.effort);
+    ok(r.code === 1 && r.out.long?.state === 'failed', 'their failure counts, with nobody there to hear it', r.out);
+    ok(/ran on this work and failed/.test(aep(cut, 'long', alone.effort, '--skip', 'docs only').out.stop), 'and is not skipped past');
+    git(alone.surface, 'rm', '-q', 'broken.txt');
+    write(alone.surface, 'fine.txt', 'x\n');
+    commit(alone.surface, 'fix: the fault');
+    await cutOff(cut, alone.effort);
+    ok(fs.readdirSync(path.dirname(endFile)).some((name) => /^long-failed-/.test(name)), 'the log of that failure is kept when they run again');
+    await ended(endFile);
+    r = aep(cut, 'long', alone.effort);
+    ok(r.out.state === 'passed' && r.out.remembered === true && aep(cut, 'close', alone.effort).code === 0, 'and their pass counts too', r.out);
+    draft(cut, 'stirred', ['it works']);
+    const stirred = aep(cut, 'open', 'stirred').out;
+    write(stirred.surface, 'one.txt', 'x\n');
+    commit(stirred.surface, 'feat: one');
+    await cutOff(cut, stirred.effort);
+    write(stirred.surface, 'two.txt', 'x\n');
+    await ended(path.join(cut, '.aep', 'scratch', stirred.effort, 'long.end'));
+    fs.rmSync(path.join(stirred.surface, 'two.txt'));
+    ok(aep(cut, 'close', stirred.effort, '--stop', 'x').code === 0 && json(aep(cut, 'open', stirred.effort).text) !== null && aep(cut, 'long', stirred.effort).out.remembered === false, 'a pass over files that changed under it does not');
+    // On what landed.
+    set(cut, { 'long-when': 'nightly' });
+    write(cut, 'broken.txt', 'x\n');
+    commit(cut, 'feat: broken');
+    const baseEnd = path.join(cut, '.aep', 'scratch', 'long.end');
+    await cutOff(cut, '--base');
+    await ended(baseEnd);
+    r = aep(cut, 'long', '--base');
+    ok(r.out.state === 'failed' && r.out.remembered === true, 'nor is a base run\'s end lost', r.out);
   }
 
   // Nothing but records, and no long tests at all.
@@ -7211,6 +7269,22 @@ section('long', async () => {
   commit(night, 'fix: the fault');
   r = aep(night, 'long', '--base');
   ok(r.out.state === 'passed' && r.out.left?.includes('litter.txt') && git(tree, 'status', '--porcelain') === '', 'what a run leaves is named and cleared, so the next one starts clean', r.out);
+  ok(/--clear removes only what a run left/.test(aep(night, 'long', '--base', '--clear').out.summary), '--clear with nothing to clear says so');
+  if (process.platform === 'win32') {
+    // A program the run started still holds a file: Windows does not let it go.
+    write(night, 'long.cjs', `${LONG.replace('process.exit(', 'if (fs.existsSync("holds.txt")) { require("child_process").spawn("cmd", ["/c", "ping -n 12 127.0.0.1 > held.log"], { detached: true, stdio: "ignore", windowsHide: true }).unref(); const until = Date.now() + 1500; while (Date.now() < until); } process.exit(')}`);
+    write(night, 'holds.txt', 'x\n');
+    commit(night, 'feat: a server that stays');
+    r = aep(night, 'long', '--base');
+    ok(r.code === 0 && r.out.state === 'passed' && /did not go \(held\.log/.test(r.out.summary), 'a pass is said where what the run left cannot be removed', r.out);
+    ok(aep(night, 'long', '--base').out.state === 'nothing', 'and is a pass');
+    await new Promise((resolve) => { setTimeout(resolve, 13000); });
+    r = aep(night, 'long', '--base', '--clear');
+    ok(r.code === 0 && /held\.log/.test(r.out.summary) && git(tree, 'status', '--porcelain') === '', '--clear removes it once its program ended', r.out);
+    git(night, 'rm', '-q', 'holds.txt');
+    commit(night, 'fix: no server');
+    aep(night, 'long', '--base');
+  }
   // What somebody left there is theirs.
   write(tree, 'notes.txt', 'mine\n');
   write(night, 'next.txt', 'x\n');
@@ -7373,6 +7447,25 @@ section('waits', async () => {
     eq(asked.sort(), [0, 1], 'of two that would wait for each other, asked at once, one is refused');
   }
 
+  // What is waited for is on the base in part: another brought its branch in early.
+  {
+    const early = installedRepo('waits-early', { 'app.txt': 'one\n' });
+    for (const slug of ['maker', 'needs', 'taker']) { draft(early, slug, ['it works']); aep(early, 'open', slug); }
+    const treeOf = (name) => path.join(early, '.aep', 'worktrees', name);
+    git(treeOf('3-taker'), 'merge', '-q', '-X', 'ours', '--no-edit', '1-maker');
+    write(treeOf('1-maker'), 'api.txt', 'what is waited for\n');
+    commit(treeOf('1-maker'), 'feat: the api');
+    aep(early, 'wait', '2-needs', '--for', '1-maker', '--needs', 'api.txt', '--then', 'go on');
+    write(treeOf('3-taker'), 'taker.txt', 'x\n');
+    tick(path.join(treeOf('3-taker'), '.aep', 'efforts', '3-taker', 'spec.md'));
+    commit(treeOf('3-taker'), 'feat: taker');
+    ok(aep(early, 'close', '3-taker').code === 0, 'the one that took it in early closes');
+    git(early, 'merge', '-q', '--no-edit', '3-taker');
+    r = aep(early, 'wait');
+    ok(r.out.waits.length === 1 && !r.out.waits[0].over && r.out.waits[0].left.join() === '1-maker', 'its spec on the base through another\'s branch is no landing', r.out);
+    ok(aep(early, 'wait', '2-needs', '--for', '1-maker', '--needs', 'api.txt', '--then', 'go on').out.state === 'waiting', 'and asked again it still waits');
+  }
+
   // A circle that is there anyway, and a merge only a person makes.
   report = beat(efforts.map((effort) => (effort.effort === '1-api' ? { ...effort, wait: { for: ['2-page'], needs: 'x', then: 'y', left: ['2-page'], landed: [], gone: [] } } : effort)), { '1-api': { thread: 'ended' }, '2-page': { thread: 'ended' }, '3-mail': { thread: 'ended' }, '4-twin': { thread: 'ended' } });
   ok(report.sleep.circle?.length === 3, 'a beat names a circle it finds', report.sleep);
@@ -7501,6 +7594,31 @@ section('prototype', () => {
   ok(/carries a prototype's own history/.test(aep(repo, 'close', effort).out.stop), 'nor one where only the record was taken out');
   git(real.surface, 'reset', '-q', '--hard', merge);
   git(real.surface, 'revert', '--no-edit', '-m', '1', merge);
+  const undoneAt = git(real.surface, 'rev-parse', 'HEAD').trim();
+  const before = git(real.surface, 'rev-parse', `${merge}^1`).trim();
+  const holds = () => aep(repo, 'close', effort).out;
+  git(real.surface, 'reset', '-q', '--hard', before);
+  git(real.surface, 'merge', '-q', '--no-commit', '--no-ff', 'prototype/fight');
+  git(real.surface, 'rm', '-rqf', '.aep/prototypes');
+  git(real.surface, 'commit', '-qm', 'feat: a fight');
+  ok(/carries a prototype's own history/.test(holds().stop), 'a merge that left the record out is seen all the same');
+  git(real.surface, 'reset', '-q', '--hard', before);
+  git(real.surface, 'cherry-pick', 'main..prototype/fight');
+  const picked = holds();
+  ok(picked.prototype_commits?.length === 3, 'copies of its commits are named, each of them', picked);
+  const records = git(repo, 'log', '--format=%H %s', '-3', git(real.surface, 'rev-parse', 'HEAD').trim()).split('\n').filter((line) => / docs\(fight\)/.test(line)).map((line) => line.split(' ')[0]);
+  git(real.surface, 'revert', '--no-edit', ...records);
+  eq([records.length, holds().prototype_commits?.length], [2, 1], 'and undoing the record\'s alone is not enough');
+  // One the base has is the base's: an effort that takes the base in is not held for it.
+  git(real.surface, 'reset', '-q', '--hard', before);
+  git(repo, 'branch', 'keep-main', 'main');
+  git(repo, 'merge', '-q', '--no-edit', '--no-ff', 'prototype/fight');
+  git(real.surface, 'merge', '-q', '--no-edit', '-X', 'ours', 'main');
+  ok(!/carries a prototype/.test(holds().stop ?? ''), 'a prototype the human merged into the base holds nobody', holds());
+  aep(repo, 'open', effort);
+  git(repo, 'reset', '-q', '--hard', 'keep-main');
+  git(repo, 'branch', '-D', 'keep-main');
+  git(real.surface, 'reset', '-q', '--hard', undoneAt);
   ok(aep(repo, 'close', effort).out.closed === 'clean', 'once the merge is undone it does');
 
   // A vision's prototype is each of its efforts'.
@@ -7508,6 +7626,34 @@ section('prototype', () => {
   draft(repo, 'ring');
   const ring = aep(repo, 'open', 'ring', '--vision', 'arena').out;
   ok(/^prototype: fight$/m.test(read(path.join(ring.surface, '.aep', 'efforts', ring.effort, 'spec.md'))), 'a vision\'s prototype goes with each of its efforts');
+  // One given to the vision later has it too.
+  draft(repo, 'late');
+  const late = aep(repo, 'open', 'late', '--vision', 'none').out;
+  aep(repo, 'open', late.effort, '--vision', 'arena');
+  ok(/^prototype: fight$/m.test(read(path.join(late.surface, '.aep', 'efforts', late.effort, 'spec.md'))) && fs.existsSync(path.join(late.surface, '.aep', 'efforts', late.effort, 'notes', 'prototype', 'look.png')) && git(late.surface, 'status', '--porcelain') === '', 'and with one that joins it later');
+  // Another machine has the vision and not the prototype.
+  write(repo, '.aep/visions/far.md', '---\nstatus: active\nprototype: elsewhere\n---\n\n# Vision\n\nFar.\n');
+  draft(repo, 'apart');
+  const apart = aep(repo, 'open', 'apart', '--vision', 'far').out;
+  ok(apart.effort && /elsewhere, which is not on this machine/.test(JSON.stringify(apart.warnings ?? apart)), 'a vision\'s prototype that is not here stops nothing, and is said', apart);
+  draft(repo, 'without', ['a'], 'prototype: none\n');
+  const without = aep(repo, 'open', 'without', '--vision', 'arena').out;
+  ok(without.effort && !fs.existsSync(path.join(without.surface, '.aep', 'efforts', without.effort, 'notes', 'prototype')), 'and an effort may say it has none', without);
+  // What they said is saved before work starts from it.
+  const recordAt = path.join(at, '.aep', 'prototypes', 'fight', 'prototype.md');
+  fs.appendFileSync(recordAt, '\n# What they said\n\n- faster\n');
+  draft(repo, 'heard', ['a'], 'prototype: fight\n');
+  ok(/record has changes not committed/.test(aep(repo, 'open', 'heard').out.stop), 'work does not start without the human\'s last words');
+  git(at, 'commit', '-qam', 'what they said');
+  // How to try it, as it was given.
+  for (const how of ['start C:\\games\\new\\fight.exe', 'python -c "print(1)"', 'node "C:\\games\\fight.exe" --arg #1']) {
+    aep(repo, 'prototype', 'fight', '--ready', how);
+    eq(aep(repo, 'prototype').out.prototypes.find((item) => item.prototype === 'fight').try, how, `how to try it comes back as it went in: ${how}`);
+  }
+  ok(node(path.join(at, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: at }).code === 0, 'and the check passes in its folder', node(path.join(at, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: at }).stdout);
+  // A branch of the human's under the same name.
+  git(repo, 'branch', 'prototype/theirs', 'main~1');
+  ok(!aep(repo, 'prototype').out.prototypes.some((item) => item.prototype === 'theirs') && /leaves it alone/.test(aep(repo, 'prototype', 'theirs', '--drop', 'x').out.stop), 'a branch of the human\'s with such a name is not AEP\'s');
   draft(repo, 'lost', ['a'], 'prototype: nowhere\n');
   ok(/no prototype nowhere/.test(aep(repo, 'open', 'lost').out.stop), 'one that is not there is named');
 
@@ -7520,6 +7666,11 @@ section('prototype', () => {
   git(second, 'add', '-A');
   git(second, 'commit', '-qm', 'half');
   const last = git(repo, 'rev-parse', 'prototype/other').trim();
+  git(second, 'switch', '-q', '--detach');
+  write(second, 'loose.txt', 'x\n');
+  ok(/is not on prototype\/other/.test(aep(repo, 'prototype', 'other', '--drop', 'no').out.stop) && git(repo, 'branch', '--list', 'prototype/other').trim() !== '', 'nor while its folder is off its branch');
+  fs.rmSync(path.join(second, 'loose.txt'));
+  git(second, 'switch', '-q', 'prototype/other');
   const gone = aep(repo, 'prototype', 'other', '--drop', 'too slow').out;
   ok(gone.dropped && gone.tip === last && !fs.existsSync(second) && !git(repo, 'branch', '--list', 'prototype/other').trim() && git(repo, 'cat-file', '-t', last).trim() === 'commit', 'dropping takes the folder and the branch, and says how to bring them back', gone);
   ok(aep(repo, 'prototype', 'other', '--drop', 'too slow').out.already === true && json(read(path.join(repo, '.aep', 'scratch', 'prototypes.json'))).length === 1, 'and twice does nothing more');
@@ -7527,7 +7678,7 @@ section('prototype', () => {
 
   const page = read(path.join(SRC, 'skills', 'prototype.md')).replace(/\s+/g, ' ');
   ok(/## 1\. The first interview/.test(page) && /## 5\. The second interview/.test(page) && /never what they already answered/.test(page), 'the skill asks before the prototype and again before the real work');
-  ok(/A part is taken only where it already meets an effort's standard/.test(page) && /Never merge, rebase onto or continue/.test(page), 'and takes only parts that meet the standard');
+  ok(/A part is taken only where it already meets an effort's standard/.test(page) && /Never merge, squash, copy the commits of, or continue/.test(page), 'and takes only parts that meet the standard');
   ok(['a game or an app', 'a language', 'a library or an API', 'a command-line tool', 'a server or a pipeline'].every((kind) => page.includes(`| ${kind} |`)), 'for any kind of software');
   const vision = read(path.join(SRC, 'skills', 'vision.md')).replace(/\s+/g, ' ');
   ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, and again as it grows');
@@ -7562,8 +7713,11 @@ section('hours', async () => {
   git(project, 'add', '-A');
   git(project, 'commit', '-qm', 'settings');
   write(home, `projects/${mangle(project)}/two.jsonl`, `${[line(0, 'user', 'go'), line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'node check.mjs --part one' } }]), line(31, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }])].join('\n')}\n`);
+  write(project, '.aep/settings.md', '---\nquick: "node check.mjs --part <the part>"\ngate: ./all\n---\n\n# Settings\n');
+  git(project, 'commit', '-qam', 'more');
+  write(home, `projects/${mangle(project)}/three.jsonl`, `${[line(0, 'user', 'go'), line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: './all' } }]), line(41, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }])].join('\n')}\n`);
   const own = node(path.join(SRC, 'scripts', 'usage.mjs'), ['--hours', '--project', project], { env: { ...ENV, CLAUDE_CONFIG_DIR: home } });
-  ok(/The bottleneck: tests and builds/.test(own.stdout), 'and knows the project\'s own test command with its part filled in', own.stdout + own.stderr);
+  ok(/The bottleneck: tests and builds/.test(own.stdout) && own.stdout.includes('./all'), 'and knows the project\'s own test command with its part filled in', own.stdout + own.stderr);
   ok(run.code === 0 && /The bottleneck: tests and builds/.test(run.stdout) && /How it is counted/.test(run.stdout), 'aep usage --hours names the bottleneck and how it counted', run.stdout + run.stderr);
 });
 

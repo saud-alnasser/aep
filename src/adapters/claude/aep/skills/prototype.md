@@ -69,7 +69,7 @@ what they did not, and whether to change it, drop it or build it.
 ## 4. Change it
 
 Write what they say under `# What they said`, in their own words with the date, set
-`status: building`, change it, and make it ready again. As often as they want, and in
+`status: building`, commit, change it, and make it ready again. As often as they want, and in
 minutes: a remark needs no plan.
 
 ## 5. The second interview
@@ -97,12 +97,12 @@ where the interview ends. What they liked becomes checks, or `# Taste` and `# Do
   to last. The prototype shows how it should look and behave, not how to build it.
 - **A part is taken only where it already meets an effort's standard**: it fits that
   design, reads clearly, fakes nothing, and has its tests. Bring in its files alone, as
-  your own commit. Never merge, rebase onto or continue the prototype's branch.
+  your own commit. Never merge, squash, copy the commits of, or continue the prototype's branch.
 - **The rest is read, then written properly.** What was faked becomes real or is out of scope.
 - Say it under `# Decisions`, one line a part, or `nothing`:
   `- Taken from the prototype: <part>, <why it meets the standard>`.
 
-`close` and `land` refuse work that carries the prototype's history, or that does not say what it took.
+`close` and `land` refuse work that carries the prototype's commits, or that does not say what it took.
 
 ## 7. When it is over
 

@@ -183,29 +183,13 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The fourteen skills, and the pages each loads when they apply. */
+/** The skills. Each is `skills/<name>.md`, and its pages are in the folder beside it. */
 export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
-export const SKILL_PAGES = {
-  vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
-  effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
-  catchup: ['timers'],
-  review: ['survey'],
-  learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
-  handoff: [],
-  write: ['visuals', 'reports'],
-  install: [],
-  manage: ['upgrade', 'upgrade-4', 'fresh', 'audit'],
-  labels: [],
-  ci: [],
-  repo: [],
-  reframe: [],
-  explain: [],
-};
 
 /** The four agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
-/** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
+/** The templates, by stem; each ships as `templates/<stem>.template.md`. */
 export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
 
 /**

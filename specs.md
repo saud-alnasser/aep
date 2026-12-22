@@ -1294,13 +1294,17 @@ moved, or that left files git sees, did not judge what is there. Where `long-whe
 effort that changes nothing but its records. `--skip <why>` lets it through with the reason
 under `# Decisions`, for the reviewer and the human to weigh; it is refused once they failed on
 that same work, and while they run. A run says it is alive by a file it writes every 15
-seconds, since a process number can pass to another program: silent, it is over.
+seconds, since a process number can pass to another program: silent, it is over. Where a runtime
+stops the command, the tests go on and write down how they ended, with what git saw then, and
+whatever asks next takes that in: a failure is one, and a pass is one where nothing changed
+under it.
 
 `long --base` runs them on the default branch's remote copy, fetched first, in a worktree of
 its own, `.aep/worktrees/long-tests`, kept so that a run builds only what changed. It does
 nothing where no work outside `.aep/` landed since they last passed, and does not repeat a
 commit that failed without `--again`. A failure lists what landed since the last pass. What
-the run leaves is named and cleared, since the worktree was clean at that commit; anything
+the run leaves is named and cleared, since the worktree was clean at that commit, or named with
+why it could not be and kept as the run's; the result stands either way; anything
 else there, a change, a branch, a commit no branch has, stops it and stays, and after a run
 cut short it is named, and only `--clear` removes it, since it cannot be told from a person's. `--end` removes the worktree under the same
 rule. Under `nightly`, `status` and the heartbeat say they are due once work landed and the
@@ -1312,7 +1316,8 @@ ends its turn and starts no timer. The answer says which files both change and w
 have them conflict now (`merge-tree`), and that this alone is no reason to wait. A wait for
 what landed is not recorded; one for itself, for no effort here, or that closes a circle is
 refused, the circle named, and two asked at once are judged one after the other. Landed is what
-the base says: its spec there reads `implemented`, whatever its branch did since. `land`, and the tidy after a merge, print `wakes`: each thread that
+the base says, whatever its branch did since; for one still open, that its spec there reads
+`implemented`, since another branch may have brought an early copy. `land`, and the tidy after a merge, print `wakes`: each thread that
 waited, with the message that wakes it once all it waited for landed, until that effort says
 `--done` or its branch carries the landings. `--done` says what landed, as which commit, and
 which files both change.
@@ -1322,11 +1327,16 @@ which files both change.
 to one that exists. `--ready` refuses what is not committed, so what the human tried can be
 found again, and keeps how to try it in the record; the board, the catch-up and the session
 hook then name it as waiting for them. `--drop` removes the worktree and the branch, refused
-with uncommitted work, or while an open effort or active vision names it, and writes down
+with uncommitted work, while the worktree is off its branch, or while an open effort or active
+vision names it, and writes down
 the commit that brings it back first, in `.aep/scratch/prototypes.json`. No sweep touches one.
-`open` never starts real work on a prototype's branch, and `close` and `land` refuse an effort
-whose history brings in a prototype's record, by a merge or a commit nothing reverts, or
-whose `prototype:` stands without a line on what it took.
+A branch of that name without a record is somebody's own and left alone.
+`open` never starts real work on a prototype's branch, nor from a record with words not
+committed; a vision's prototype that is not on this machine is a warning, and `prototype: none`
+in a spec means none. `close` and `land` refuse an effort whose history holds a prototype's
+commits the base has not: by a merge, the record left out or not, or copied one by one, until
+each is reverted; or whose `prototype:` stands without a line on what it took. A squash leaves
+no commits to see, so that line is all that tells of it.
 
 **footprint.** The list of what an effort left on this machine outside its worktree,
 and the agent's answer to each line. A machine makes the list, so nothing is
