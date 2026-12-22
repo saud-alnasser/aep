@@ -6339,6 +6339,13 @@ section('usage', async () => {
 });
 
 section('upgrade', () => {
+  // A fresh start keeps the record: 5.8.0 told an agent to delete finished efforts.
+  const fresh = read(path.join(SRC, 'skills', 'manage', 'fresh.md')).replace(/\s+/g, ' ');
+  ok(/Every finished effort stays/.test(fresh) && /stay as recorded/.test(fresh), 'a fresh start keeps every finished effort, with what it recorded');
+  const deletes = fs.readdirSync(path.join(SRC, 'skills'), { recursive: true }).filter((f) => f.endsWith('.md'))
+    .filter((f) => /\b(delete|clear|remove) (the |every |all |its |their )?finished efforts?\b(?!['’])|\bfinished efforts?(['’]s? folders?)?,? (are |is )?(deleted|gone|cleared|removed)\b/i.test(read(path.join(SRC, 'skills', f)).replace(/\s+/g, ' ')));
+  eq(deletes.join(), '', 'no page tells an agent to delete a finished effort');
+
   if (spawnSync('git', ['cat-file', '-e', `${OLD_RELEASE}^{commit}`], { cwd: REPO, env: ENV }).status !== 0) {
     ok(false, `the 4.15 fixture needs commit ${OLD_RELEASE} in this clone's history (fetch with --unshallow)`);
     return;

@@ -17,7 +17,7 @@ it: the repository's pages, open pull requests and issues, and the human's own
 files. The human says which to update, once, and you update those.
 
 To bring a repository to this release as if it had started on it, its pages
-rewritten from the code and its finished efforts gone:
+rewritten from the code and its finished efforts in this format:
 `[[skills/manage/fresh]]`.
 
 From 4.x, which has no `aep open`, follow `[[skills/manage/upgrade-4]]`. A 1.x,

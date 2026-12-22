@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.0
+**Version:** 5.8.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1725,7 +1725,7 @@ page whose code had ten commits or more since they were last edited, and, with
 human names, each kind by its own command or by hand, open efforts in their own
 surfaces. What they decline is listed again at the next upgrade. Its `fresh`
 page goes further, on request: the repository's own pages written again from the
-code as it is, finished efforts deleted once what still binds has a home, and no
+code as it is, every finished effort kept and its spec brought to this format, and no
 application code changed.
 
 ## 20. Release

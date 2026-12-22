@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.8.1
+
+### Fixed
+
+- **A fresh start keeps your finished efforts.** 5.8.0 told the agent to delete them
+  once their decisions had a home. Now each one stays, and its spec is brought to
+  this release's format with everything it recorded.
+
 ## 5.8.0
 
 AEP stops holding back the models it runs on, and everything it shows you is
