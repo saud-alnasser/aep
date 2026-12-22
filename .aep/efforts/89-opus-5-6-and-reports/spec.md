@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: "AEP 5.8: live board, no model limits"
 effort: high
 merge: human
