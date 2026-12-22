@@ -19,7 +19,7 @@ next.
 2. **One soft line**: what they will notice.
 3. **A short explanation**, two or three plain sentences: why it matters and
    how it works. Someone who skips the drawing still understands.
-4. **One drawing**, of the kind that fits the idea.
+4. **One drawing**, of the kind that fits the idea, all of it in the open.
 5. **A footnote**, one sentence: what neither of them says, such as a limit,
    what happens next, or that the numbers are an example.
 
@@ -31,13 +31,16 @@ that, group them. An explanation that needs a fourth sentence is a second idea.
 | It is about | Draw |
 | --- | --- |
 | a plain before and after, or two choices | two cards |
-| something handed from one to the next | a flow |
+| something handed from one to the next, or where it breaks | a flow of sketches |
 | sources or options compared | a table, its verdict last |
-| one picture that changes in steps | steps to press |
+| one picture that changes in steps | steps, side by side |
 | order, or how long each part takes | a lane |
 | amounts | bars or cells, to scale |
 | a limit, a warning, a question | a callout |
 | something else | your own drawing, in the same colours |
+
+**Reach for sketches first.** `forecast → bookings it meets → one message` is
+read in a second. `<draw is="phone">You book</draw>` draws one of 35 by its name.
 
 `[[skills/explain/components]]` has each one written out. It is a place to start,
 never a limit: mix them, change them or draw something new where the idea asks
@@ -62,10 +65,9 @@ for it. Different ideas on a page usually need different drawings.
   through.
 - **Before** stands first, on the left or on top, and the new way second. A
   verdict stands last, on the right.
-- **It needs no key.** A page that has to say what its colours mean, or what can
-  be pressed, is not clear yet: put the word beside the colour, and give a button
-  its raised edges and a name that says what it shows. Nothing the human must know
-  is only behind a press.
+- **It needs no key and no press.** A page that has to say what its colours mean
+  is not clear yet: put the word beside the colour. What would go behind a button
+  is laid out, or cut.
 - **Amounts** are to scale. Made-up numbers are called examples.
 - **Few words on a drawing**, about ten, and real names from their own project.
 - *Before* says what could go wrong, never that it always did.

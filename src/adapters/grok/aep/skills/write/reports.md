@@ -13,20 +13,26 @@ decoration; add no others.
 | Report | Drawn by | You give |
 | --- | --- | --- |
 | `## 👋 Catch-up`, `### 🫀 Heartbeat` | `aep catchup` (`[[skills/catchup]]`) | how each thread stands, the decisions |
-| `### ✅ Landed` | `aep page landed <effort>` | `can`, what a person can do now; `before` and `after`; `note` |
-| `### ✋ Needs you` | `aep page needs [<effort>]` | `question`; `options`, each a `name`, what you `get`, its `cost`, and `more`; `recommend` and `why`; `meanwhile` |
-| `### ⛔ Blocked` | `aep page blocked [<effort>]` | `cause`; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
-| `## 🧭 Plan` | `aep page plan [<name>]` | `goal`; `steps`, each a `name`, what it `does` and what they `see` after it; `cost`; `risk`; `question` |
+| `### ✅ Landed` | `aep page landed <effort>` | `can`, what a person can do now; `before` and `after`, drawn by `beforeDrawn` and `afterDrawn`; `note` |
+| `### ✋ Needs you` | `aep page needs [<effort>]` | `question`; `drawn`; `options`, each a `name`, what you `get`, its `cost`, `more` and a `draw`; `recommend` and `why`; `meanwhile` |
+| `### ⛔ Blocked` | `aep page blocked [<effort>]` | `cause`; `drawn`, where it stops; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
+| `## 🧭 Plan` | `aep page plan [<name>]` | `goal`; `drawn`, how it will work; `steps`, each a `name`, what it `does`, what they `see` after it and a `draw`; `cost`; `risk`; `question` |
 | Explainer | `aep page explain` | the body: `[[skills/explain]]` |
 
 ```
 node .aep/scripts/aep.mjs page needs 12-csv --input - <<'EOF'
 { "question": "Which separator should an export use?",
+  "drawn": ["data: Your rows", "page: One file", "!screen: Excel reads it"],
   "options": [{ "name": "Comma", "get": "Every tool reads it.", "cost": "Decimals like `1,5` are quoted." },
               { "name": "The system's", "get": "Excel opens it directly.", "cost": "A file from one country fails in another." }],
   "recommend": "Comma", "meanwhile": "I build on the comma." }
 EOF
 ```
+
+**Draw it.** `drawn` is a row of up to five sketches, each `"<sketch>: its words"`,
+with `!` first where it breaks; `draw` is one sketch's name. Give one wherever
+something passes from one place to the next: it is the part people understand
+first. The names are in `[[skills/explain/components]]`.
 
 Leave out what you have nothing to say on, and its part is left out. `title`
 names a report on no effort. A landed effort's checks, how far its vision is and

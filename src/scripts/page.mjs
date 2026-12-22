@@ -2,8 +2,8 @@
 //
 //   node .aep/scripts/aep.mjs page <kind> [<effort|vision>] --input <file|-> [--html] [--json]
 //
-// The agent gives the words, this gives the look: the colours, the key to them,
-// the marks of what can be pressed, the bars, and every fact the repository
+// The agent gives the words and names the sketches (`sketches.mjs`), this gives
+// the look: the colours, the bars, the drawings, and every fact the repository
 // already holds. So each kind looks the same every time and costs its words
 // alone. `landed`, `needs`, `blocked` and `plan` take JSON and are drawn whole, as
 // a page and as Markdown (`KINDS` lists their fields; text may hold `code` and
@@ -22,17 +22,30 @@ import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
 import { timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, withWords, wordsIn } from './glass.mjs';
+import { SKETCHES, flow, sketch } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
 
-/** What each kind takes: `!` a field it needs, a list of the fields its items have, or the words a field may be. */
+/**
+ * What each kind takes: `!` a field it needs, a list of the fields its items have,
+ * the words a field may be, `sketch` the name of one, or `sketches` a row of up to
+ * five, each `"phone: You book"`, with `!` first at the one where it breaks.
+ */
 export const KINDS = {
-  landed: { title: '', can: '!', before: '', after: '', note: '' },
-  needs: { title: '', question: '!', options: { name: '!', get: '!', cost: '', more: '' }, recommend: '', why: '', meanwhile: '' },
-  blocked: { title: '', cause: '!', tried: { what: '!', result: '!' }, out: '!', by: ['you', 'agent'], meanwhile: '' },
-  plan: { title: '', goal: '!', steps: { name: '!', does: '!', see: '' }, cost: '', risk: '', question: '' },
+  landed: { title: '', can: '!', before: '', beforeDrawn: 'sketches', after: '', afterDrawn: 'sketches', note: '' },
+  needs: { title: '', question: '!', drawn: 'sketches', options: { name: '!', get: '!', cost: '', more: '', draw: 'sketch' }, recommend: '', why: '', meanwhile: '' },
+  blocked: { title: '', cause: '!', drawn: 'sketches', tried: { what: '!', result: '!' }, out: '!', by: ['you', 'agent'], meanwhile: '' },
+  plan: { title: '', goal: '!', drawn: 'sketches', steps: { name: '!', does: '!', see: '', draw: 'sketch' }, cost: '', risk: '', question: '' },
 };
-/** The most steps a person presses through, and the most ideas one explanation holds. */
+/** The most steps a plan has, and the most ideas one explanation holds. */
 const MOST = 7;
+/** The most sketches in a row: more is a second row, or a story. */
+const ROW = 5;
+
+/** One of a row as it was given, `"!key: The test key"`: `{ draw, label, broken }`, or null. */
+function drawnOf(text) {
+  const [, broken, draw, label] = /^(!?)([a-z]+):\s*(\S.*)$/s.exec(String(text).trim()) ?? [];
+  return SKETCHES.includes(draw) ? { draw, label: label.trim(), broken: Boolean(broken) } : null;
+}
 
 const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -45,6 +58,11 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
     const value = input[key];
     if (value === undefined) {
       if (rule === '!') problems.push(`${where}${key} is missing`);
+    } else if (rule === 'sketch') {
+      if (!SKETCHES.includes(value)) problems.push(`${where}${key} is "${value}", no sketch: ${SKETCHES.join(', ')}`);
+    } else if (rule === 'sketches') {
+      if (!Array.isArray(value) || !value.length || value.length > ROW) problems.push(`${where}${key} is a list of 1 to ${ROW}, each "phone: its words"`);
+      else problems.push(...value.filter((item) => !drawnOf(item)).map((item) => `${where}${key} has "${item}", which is no "<sketch>: its words". The sketches: ${SKETCHES.join(', ')}`));
     } else if (plain(rule)) {
       if (!Array.isArray(value) || !value.length || value.length > MOST) problems.push(`${where}${key} is a list of 1 to ${MOST}`);
       else problems.push(...value.flatMap((item, at) => inputProblems(kind, item, rule, `${key}, item ${at + 1}: `)));
@@ -52,24 +70,46 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
     else if (Array.isArray(rule) && !rule.includes(value)) problems.push(`${where}${key} is "${value}", one of: ${rule.join(', ')}`);
   }
   if (!where && kind === 'needs' && !problems.length && input.recommend && !(input.options ?? []).some((option) => option.name === input.recommend)) problems.push(`recommend is "${input.recommend}", which is no option's name`);
+  if (!where && kind === 'landed' && !problems.length) {
+    if (!input.before !== !input.after) problems.push(`${input.before ? 'after' : 'before'} is missing: the two are shown side by side`);
+    for (const [drawn, words] of [['beforeDrawn', 'before'], ['afterDrawn', 'after']]) if (input[drawn] && !input[words]) problems.push(`${drawn} needs ${words}, its words`);
+  }
   return problems;
 }
+
+/** Every tag of a body, its quoted values whole, so a `>` in one never ends it early: `{ name, attrs }`. */
+const tagsOf = (body) => [...body.matchAll(/<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi)].map(([, name, rest]) => ({
+  name: name.toLowerCase(),
+  attrs: [...rest.matchAll(/([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)].map(([, key, a, b, c]) => [key.toLowerCase(), a ?? b ?? c ?? '']),
+}));
+/** What a body may be made of: words, tables, lists and SVG. Anything else could load or run something. */
+const TAGS = new Set('a b br code dd defs details div dl draw dt ellipse em footer g h1 h2 h3 h4 header hr i kbd li line lineargradient marker mask ol p path pattern polygon polyline pre rect circle s section small span stop step steps strong style sub summary sup svg table tbody td text th thead title tr tspan u ul use clippath'.split(' '));
+/** What would bring something in from outside the page, in a style or an attribute; `url(#x)` is its own part. */
+const LOADS = /@import|image-set\(|url\((?!\s*["']?#)|expression\(|javascript:|https?:|\\/i;
+const COLOUR = /#[0-9a-f]{3,8}\b(?!["']?\))|\b(?:rgb|hsl|hwb|oklch|oklab|lab|lch|color)a?\(/i;
+const OWN_PAINT = /^(?:none|currentcolor|inherit|var\(--[\w-]+\)|url\(#[\w-]+\))$/i;
 
 /** What is wrong with the body of an explanation: what would load or run something, or break the one look. */
 export function bodyProblems(body) {
   const problems = [];
-  const marks = (body.match(/<style[\s\S]*?<\/style>|<[^>]*>/g) ?? []).join('\n');
+  const tags = tagsOf(body);
+  const styles = [...body.matchAll(/<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi)].map(([, css]) => css);
+  const strange = tags.find(({ name }) => !TAGS.has(name) && !['html', 'head', 'body', 'input', 'menu'].includes(name));
+  const loaded = tags.flatMap(({ name, attrs }) => attrs.filter(([key, value]) => /^on./.test(key) && key !== 'on' || ['src', 'srcset', 'poster', 'data', 'action', 'formaction', 'background'].includes(key) || (/^(?:xlink:)?href$/.test(key) && !/^#/.test(value)) || LOADS.test(value.replace(/^#/, '')) && (key === 'style' || OWN_PAINT.test(value) === false && ['fill', 'stroke', 'mask', 'filter', 'clip-path', 'marker-end', 'marker-start'].includes(key))).map(([key]) => `${name} ${key}`));
   const sections = [...body.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)].map(([, inner]) => inner);
-  if (/<(?:script|link|iframe|object|embed|base|meta|form)\b|\son\w+\s*=|javascript:|@import|url\(|(?:src|href)\s*=\s*(?!["']?#)/i.test(marks)) problems.push('it loads or runs something: a page here is HTML and SVG alone, with links only to its own parts');
-  if (/<(?:html|head|body)\b/i.test(marks)) problems.push('give the body alone: <header>, then a <section> for each idea');
-  if (/#[0-9a-f]{3,8}\b(?=[;"'\s)}])|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i.test(marks.replace(/href="#[^"]*"/g, ''))) problems.push('it has a colour of its own: give an element the class of what it means (old, g, b, y, r, n), and var(--c) is that colour');
+  if (strange || loaded.length || styles.some((css) => LOADS.test(css))) problems.push(`it loads or runs something${strange ? ` (<${strange.name}>)` : loaded.length ? ` (${loaded[0]})` : ''}: a page here is HTML and SVG alone, with links only to its own parts`);
+  if (tags.some(({ name }) => ['html', 'head', 'body'].includes(name))) problems.push('give the body alone: <header>, then a <section> for each idea');
+  if (styles.some((css) => COLOUR.test(css)) || tags.some(({ attrs }) => attrs.some(([key, value]) => (key === 'style' && COLOUR.test(value)) || (['fill', 'stroke', 'stop-color', 'color', 'bgcolor'].includes(key) && !OWN_PAINT.test(value))))) problems.push('it has a colour of its own: give an element the class of what it means (old, g, b, y, r, n), and var(--c) is that colour');
   if (!/<header>\s*<h1>[^<]+<\/h1>/.test(body)) problems.push('it opens with <header><h1>the name</h1><p>one line</p></header>');
   if (!sections.length || sections.length > MOST) problems.push(`it has ${plural(sections.length, 'idea')}: 1 to ${MOST}, each a <section>`);
   for (const [at, inner] of sections.entries()) {
     if (!/^\s*<h2>[\s\S]*?<\/h2>\s*<p>[\s\S]*?<\/p>\s*<p>[\s\S]*?<\/p>/.test(inner)) problems.push(`idea ${at + 1} starts with its <h2>, one <p> for what they notice, and one <p> that explains it`);
   }
-  if ((body.match(/<steps>/g) ?? []).length !== (body.match(/<\/steps>/g) ?? []).length || /<steps>(?:(?!<step\b)[\s\S])*?<\/steps>/.test(body)) problems.push('a <steps> holds a <step name=""> for each button, and is closed');
-  if (/<(?:script|input|menu)\b/.test(marks)) problems.push('buttons come from <steps>, which makes them itself');
+  if ((body.match(/<steps>/g) ?? []).length !== (body.match(/<\/steps>/g) ?? []).length || /<steps>(?:(?!<step\b)[\s\S])*?<\/steps>/.test(body)) problems.push('a <steps> holds a <step name=""> for each step, and is closed');
+  if (tags.some(({ name }) => ['input', 'menu'].includes(name))) problems.push('nothing here is pressed: lay each state out, as a <step> of a <steps> or a card');
+  if ([...body.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)].some(([, inner]) => !/<pre\b/.test(inner))) problems.push('a <details> folds only a long log, in a <pre>: say the rest in the open');
+  const undrawn = tags.filter(({ name }) => name === 'draw').map(({ attrs }) => Object.fromEntries(attrs).is ?? '').find((name) => !SKETCHES.includes(name));
+  if (undrawn !== undefined) problems.push(`<draw is="${undrawn}"> is no sketch: ${SKETCHES.join(', ')}`);
   const strays = straysOf(body);
   if (strays.length) problems.push(`an emoji only opens a heading: ${strays[0].slice(0, 80)}`);
   return problems;
@@ -80,9 +120,18 @@ export function bodyProblems(body) {
 const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];
 const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
-const badge = (tone, text) => `<u class="${tone}">${inline(text)}</u>`;
-const card = (tone, head, text) => `<div class="s ${tone}"><b class="t">${head}</b><p>${inline(text)}</p></div>`;
-const amount = (name, done, of) => `<p class="w"><span>${inline(name)}</span><small>${done} of ${of}</small></p>${bar(done, of, `${inline(name).replace(/<[^>]*>/g, '')}: ${done} of ${of}`, { most: 40 })}`;
+const badge = (tone, text) => `<u class="${tone}">${inline(text.charAt(0).toUpperCase() + text.slice(1))}</u>`;
+const card = (tone, head, text, picture = '') => `<div class="s ${tone}"><b class="t">${head}</b>${picture}<p>${inline(text)}</p></div>`;
+/** A row of sketches, each handed to the next: red where it breaks, and grey past that, where nothing arrives. The same in one line of words. */
+const row = (given, tone) => {
+  const drawn = (given ?? []).map(drawnOf);
+  const broken = drawn.findIndex((one) => one.broken);
+  return drawn.length ? flow(drawn.map(({ draw, label }, at) => ({ draw, label: inline(label), tone: broken < 0 || at < broken ? '' : at === broken ? 'r' : 'n off' })), tone) : '';
+};
+const rowWords = (given) => (given ? given.map(drawnOf).map(({ label, broken }) => (broken ? `**${label}** (it stops here)` : label)).join(' \u2192 ') : '');
+/** Things one under another: its name, what is said of it, and its state at the right. */
+const table = (rows) => `<div class="table"><table><tbody>${rows.map(([name, text, state]) => `<tr><th>${inline(name)}</th><td>${inline(text)}</td><td>${state}</td></tr>`).join('')}</tbody></table></div>`;
+const amount = (name, done, of) => `<p class="w"><span>${inline(name)}</span><small><b>${done}</b> of ${of}</small></p>${bar(done, of, `${inline(name).replace(/<[^>]*>/g, '')}: ${done} of ${of}`, { most: 40 })}`;
 const header = (tone, kind, title, line) => `<header class="s ${tone}"><h1>${HEADINGS[kind]} ${title}</h1>${line}</header>`;
 
 /** Each kind drawn from what the agent gave and what the repository says: `{ title, body, markdown }`. */
@@ -95,15 +144,15 @@ export const DRAW = {
       title: name,
       body: [
         header('g', 'landed', inline(name), `<p class="on">${inline(input.can)}</p>${vision ? `<div>${amount(`Landed in ${vision.title}`, vision.merged, vision.total)}</div>` : ''}`),
-        ...(compared ? [section('What changed', `<div class="k">${card('old', 'Before', input.before)}${card('g', 'Now', input.after)}</div>`)] : []),
-        ...(checks.length ? [section('How it was checked', `<div class="s n"><div>${amount('Checks', done, checks.length)}</div><details><summary>The ${plural(checks.length, 'check')}</summary>${checks.map((check) => `<p>${badge(check.done ? 'g' : 'n', check.done ? 'met' : 'open')}${inline(check.text)}</p>`).join('')}</details>${time ? `<p><small>Time</small> ${inline(time)}</p>` : ''}</div>`)] : []),
-        ...(unblocks.length ? [section('What waited for it', `<div class="s n">${unblocks.map((item) => `<p>${badge(item.running ? 'b' : 'n', item.running ? 'running' : 'ready to start')}<b>${inline(item.title)}</b> ${inline(item.outcome ?? '')}</p>`).join('')}</div>`)] : []),
+        ...(compared ? [section('What changed', `<div class="k">${card('old', 'Before', input.before, row(input.beforeDrawn, 'n'))}${card('g', 'Now', input.after, row(input.afterDrawn, 'g'))}</div>`)] : []),
+        ...(checks.length ? [section('How it was checked', `<div class="s n"><div>${amount('Checks', done, checks.length)}</div><ul class="ticks">${checks.map((check) => `<li${check.done ? ' class="g"' : ''}>${inline(check.text)}${check.done ? '' : ' <small>not met</small>'}</li>`).join('')}</ul>${time ? `<p class="w"><span>Time</span><small>${inline(time)}</small></p>` : ''}</div>`)] : []),
+        ...(unblocks.length ? [section('What waited for it', table(unblocks.map((item) => [item.title, item.outcome ?? '', badge(item.running ? 'b' : 'n', item.running ? 'running' : 'ready to start')])))] : []),
         ...(input.note ? [`<p>${inline(input.note)}</p>`] : []),
       ],
       markdown: [
         `### ${HEADINGS.landed} ${name}`, '', `**${input.can}**`, '',
         ...(vision ? [`${inMarkdown(amountBar(vision.merged, vision.total))} ${vision.merged} of ${vision.total} landed in ${vision.title}`, ''] : []),
-        ...(compared ? ['| Before | Now |', '| --- | --- |', `| ${cell(input.before)} | ${cell(input.after)} |`, ''] : []),
+        ...(compared ? ['| Before | Now |', '| --- | --- |', `| ${cell(input.before)} | ${cell(input.after)} |`, ...(input.beforeDrawn || input.afterDrawn ? [`| ${cell(rowWords(input.beforeDrawn))} | ${cell(rowWords(input.afterDrawn))} |`] : []), ''] : []),
         ...(checks.length ? [`${inMarkdown(amountBar(done, checks.length))} ${done} of ${plural(checks.length, 'check')} met`, ''] : []),
         ...(time ? [`- **Time:** ${time}`, ''] : []),
         ...unblocks.map((item) => `- **Unblocks:** ${item.title}, ${item.running ? 'running' : 'ready to start'}`), ...(unblocks.length ? [''] : []),
@@ -119,11 +168,14 @@ export const DRAW = {
       title: name,
       body: [
         header('y', 'needs', inline(name), `<p class="on"><b>${inline(input.question)}</b></p>`),
-        ...(options.length ? [section('Your options', `<div class="k">${options.map((option, at) => `<div class="s ${chosen(option) ? 'y' : 'n'}"><h3>${at + 1}. ${inline(option.name)}</h3>${chosen(option) ? badge('y', 'I recommend') : ''}<p><small>You get</small> ${inline(option.get)}</p>${option.cost ? `<p><small>It costs</small> ${inline(option.cost)}</p>` : ''}${option.more ? `<details><summary>What happens then</summary><p>${inline(option.more)}</p></details>` : ''}</div>`).join('')}</div>${input.why ? `<p>${inline(input.why)}</p>` : ''}<footer>Answer with the number, or in your own words.</footer>`)] : []),
+        ...(input.drawn ? [row(input.drawn, 'y')] : []),
+        ...(options.length ? [section('Your options', `<div class="k">${options.map((option, at) => `<div class="s ${chosen(option) ? 'y' : 'n'}">${option.draw ? sketch(option.draw) : ''}<h3><b class="no">${at + 1}</b>${inline(option.name)}</h3>${chosen(option) ? badge('y', 'I recommend') : ''}<p><small>You get</small> ${inline(option.get)}</p>${option.cost ? `<p><small>It costs</small> ${inline(option.cost)}</p>` : ''}${option.more ? `<p><small>Then</small> ${inline(option.more)}</p>` : ''}${chosen(option) && input.why ? `<p><small>Why this one</small> ${inline(input.why)}</p>` : ''}</div>`).join('')}</div><footer>Answer with the number, or in your own words.</footer>`)] : []),
+        ...(input.why && !options.some(chosen) ? [`<p>${inline(input.why)}</p>`] : []),
         ...(input.meanwhile ? [`<div class="call b"><b class="t">Meanwhile</b><p>${inline(input.meanwhile)}</p></div>`] : []),
       ],
       markdown: [
         `### ${HEADINGS.needs} ${name}`, '', ...callout('IMPORTANT', [input.question]), '',
+        ...(input.drawn ? [rowWords(input.drawn), ''] : []),
         ...(options.length ? ['| | Option | You get | It costs |', '| --- | --- | --- | --- |', ...options.map((option, at) => `| ${at + 1} | ${chosen(option) ? `**${cell(option.name)} (I recommend)**` : cell(option.name)} | ${cell(option.get)} | ${cell(option.cost)} |`), ''] : []),
         ...(input.why ? [input.why, ''] : []),
         ...options.filter((option) => option.more).flatMap((option) => [`- **${option.name}:** ${option.more}`]), ...(options.some((option) => option.more) ? [''] : []),
@@ -138,12 +190,14 @@ export const DRAW = {
       title: name,
       body: [
         header('r', 'blocked', inline(name), `<p class="on">${inline(input.cause)}</p>`),
-        ...(input.tried ? [section('What was tried', `<div class="table"><table><tbody>${input.tried.map((item) => `<tr><th>${inline(item.what)}</th><td>${inline(item.result)}</td><td>${badge('r', 'didn\u2019t work')}</td></tr>`).join('')}</tbody></table></div>`)] : []),
+        ...(input.drawn ? [section('Where it stops', row(input.drawn, 'g'))] : []),
+        ...(input.tried ? [section('What was tried', table(input.tried.map((item) => [item.what, item.result, badge('r', 'didn\u2019t work')])))] : []),
         section('The way out', card(yours ? 'y' : 'b', yours ? 'Yours to do' : 'I do this next', input.out)),
         ...(input.meanwhile ? [`<div class="call b"><b class="t">Meanwhile</b><p>${inline(input.meanwhile)}</p></div>`] : []),
       ],
       markdown: [
         `### ${HEADINGS.blocked} ${name}`, '', ...callout('CAUTION', [input.cause]), '',
+        ...(input.drawn ? [rowWords(input.drawn), ''] : []),
         ...(input.tried ? ['| Tried | What came of it |', '| --- | --- |', ...input.tried.map((item) => `| ${cell(item.what)} | ${cell(item.result)} |`), ''] : []),
         `**${yours ? 'The way out, yours to do' : 'The way out, which I do next'}:** ${input.out}`, '',
         ...(input.meanwhile ? [`**Meanwhile:** ${input.meanwhile}`] : []),
@@ -157,12 +211,14 @@ export const DRAW = {
       title: name,
       body: [
         header('y', 'plan', inline(name), `<p class="on">${inline(input.goal)}</p>`),
-        ...(steps.length ? [section(`${plural(steps.length, 'step')}, in this order`, `<steps>${steps.map((step) => `<step class="b" name="${inline(step.name).replace(/<[^>]*>/g, '')}"><div class="k">${card('b', 'What I do', step.does)}${step.see ? card('g', 'What you see after it', step.see) : ''}</div></step>`).join('')}</steps>`)] : []),
+        ...(input.drawn ? [section('How it will work', row(input.drawn, 'g'))] : []),
+        ...(steps.length ? [section(`${plural(steps.length, 'step')}, in this order`, `<steps>${steps.map((step) => `<step class="b" name="${inline(step.name).replace(/<[^>]*>/g, '')}">${step.draw ? sketch(step.draw) : ''}<p>${inline(step.does)}</p>${step.see ? `<p><b class="t g">Then you see</b> ${inline(step.see)}</p>` : ''}</step>`).join('')}</steps>`)] : []),
         ...(input.cost || input.risk ? [`<div class="k">${input.cost ? card('n', 'What it costs', input.cost) : ''}${input.risk ? card('n', 'What could go wrong', input.risk) : ''}</div>`] : []),
         ...(input.question ? [`<div class="call y"><b class="t">Yours to decide</b><p>${inline(input.question)}</p></div>`] : []),
       ],
       markdown: [
         `## ${HEADINGS.plan} ${name}`, '', `**${input.goal}**`, '',
+        ...(input.drawn ? [rowWords(input.drawn), ''] : []),
         ...(steps.length ? ['| | Step | What I do | What you see after it |', '| --- | --- | --- | --- |', ...steps.map((step, at) => `| ${at + 1} | **${cell(step.name)}** | ${cell(step.does)} | ${cell(step.see)} |`), ''] : []),
         ...(input.cost ? [`- **Costs:** ${input.cost}`] : []), ...(input.risk ? [`- **Could go wrong:** ${input.risk}`] : []), ...(input.cost || input.risk ? [''] : []),
         ...(input.question ? callout('IMPORTANT', [input.question]) : []),

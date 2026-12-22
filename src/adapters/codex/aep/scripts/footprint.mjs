@@ -191,10 +191,10 @@ export function programs() {
   return process.env.AEP_PROGRAMS ? JSON.parse(fs.readFileSync(process.env.AEP_PROGRAMS, 'utf8')) : onMachine();
 }
 
-function onMachine() {
+function onMachine(patience = 15000) {
   if (windowsLike()) {
     const out = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,ExecutablePath,CreationDate | Where-Object CommandLine | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; parent = $_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString("o"); command = $_.CommandLine; exe = $_.ExecutablePath } } | ConvertTo-Json -Compress']);
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,ExecutablePath,CreationDate | Where-Object CommandLine | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; parent = $_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString("o"); command = $_.CommandLine; exe = $_.ExecutablePath } } | ConvertTo-Json -Compress'], patience);
     if (!out) return null;
     try {
       return [JSON.parse(out)].flat();
@@ -225,7 +225,7 @@ function onMachine() {
  * number now. Windows keeps the number of a parent that has ended and gives it
  * to another program, which is newer than the child it seems to have.
  */
-const startedBy = (child, parent) => child.parent === parent.pid && child.pid !== parent.pid && !(Date.parse(child.started) < Date.parse(parent.started) - 1000);
+const startedBy = (child, parent) => child.parent === parent.pid && child.pid !== parent.pid && !(Date.parse(child.started) < Date.parse(parent.started));
 
 /** `one` and every program it started, and those started, in that order. */
 export function familyOf(one, list) {
@@ -385,10 +385,11 @@ export function runningIn(folders, { starts = [], effort = null } = {}) {
   return { items: [...programsIn(roots, list ?? [], { starts, effort }), ...containers], unread: list === null };
 }
 
-/** Ends one program with all it started, or one container. True once it is gone. */
+/** Ends one program with all it started, or one container. True once it is gone, and false where the machine will not say. */
 export function endOne(item) {
   if (item.kind === 'container') return run('docker', ['stop', item.id], 60000) !== null;
-  const list = programs() ?? [];
+  const list = programs();
+  if (!list) return false;
   const there = list.find((one) => String(one.pid) === item.id);
   // The number may be another program's by now.
   if (!there || there.started !== item.started) return true;
@@ -401,23 +402,34 @@ export function endOne(item) {
     while (Date.now() < until && family.some(alive)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
     if (family.some(alive)) send('SIGKILL');
   }
-  return !(programs() ?? []).some((one) => String(one.pid) === item.id && one.started === item.started);
+  return !(programs() ?? [item]).some((one) => String(one.pid ?? one.id) === item.id && one.started === item.started);
+}
+
+const same = (one, two) => one.pid === two.pid && one.started === two.started;
+
+/**
+ * What to end next, once `family` was told to end: those of it that still run, and
+ * what it started meanwhile. A number of the family's that another program has by
+ * now is that program's, and so is what it starts.
+ */
+export function stillOf(family, before, now) {
+  const fresh = now.filter((one) => !before.some((old) => same(old, one)));
+  const others = now.filter((one) => family.some((old) => old.pid === one.pid && !same(old, one)));
+  return now.filter((one) => family.some((old) => same(old, one)) || (fresh.includes(one) && family.some((up) => startedBy(one, up)) && !others.some((other) => startedBy(one, other))));
 }
 
 /**
  * Ends the program `pid` on Windows with all it started. Not by `taskkill /T`,
  * which follows a parent's number to whatever program has it now. What the
- * family starts as it ends goes in the next round.
+ * family starts as it ends goes in the next round. A machine too busy to list its
+ * programs is asked once more, with a minute to answer.
  */
-export function endFamily(pid, list = onMachine() ?? []) {
-  const same = (one, two) => one.pid === two.pid && one.started === two.started;
+export function endFamily(pid, list = onMachine() ?? onMachine(60000) ?? []) {
   const first = list.find((one) => one.pid === pid);
   let family = first ? familyOf(first, list) : [{ pid }];
   for (let round = 0; family.length && round < 3; round += 1) {
     run('taskkill.exe', ['/F', ...family.flatMap((one) => ['/PID', String(one.pid)])]);
-    const now = first ? onMachine() ?? [] : [];
-    const fresh = now.filter((one) => !list.some((old) => same(old, one)));
-    family = [...now.filter((one) => family.some((old) => same(old, one))), ...fresh.filter((one) => family.some((up) => startedBy(one, up)))];
+    family = stillOf(family, list, first ? onMachine() ?? [] : []);
   }
 }
 

@@ -9,8 +9,7 @@ touches no words of yours until you accept the diff.
 ### Added
 
 - **A live board.** `aep board --serve` opens it on your machine and it redraws
-  itself when something changes, and its bar says that it is live and how long
-  ago it last updated. No model draws it. `aep board --share <dir>`
+  itself when something changes, and its bar says `Live just now`. No model draws it. `aep board --share <dir>`
   writes the same board as one file to publish or send, with no path of your
   machine in it, and says when nothing changed since the last one.
 - **`aep note`**: one line from an agent on what it is doing now. It is held to
@@ -19,7 +18,7 @@ touches no words of yours until you accept the diff.
 - **A spec that stays true.** The board, the vision and the next agent know the
   work by its spec, so each third commit in a row that leaves the spec alone gets
   one line from the guard hook: tick what is proven, note what was decided. It
-  comes with the commit, so it costs no turn. Claude Code only.
+  comes with the commit, so it costs no turn. In Claude Code and Codex.
 - **Pages that stay true.** `aep review` names each context, rule and reference
   that speaks of the files an effort changed, for the agent to correct or delete,
   and `aep check` warns of one whose files are gone.
@@ -75,12 +74,19 @@ touches no words of yours until you accept the diff.
   right matters more than the cost. One model may be both `strong` and
   `frontier`.
 - **One look everywhere.** Progress is a row of cells you can count, a state is a
-  word in its colour, and an emoji only heads a section. The board and the reports
+  small shape and its word, and an emoji only heads a section. The board and the reports
   are drawn in glass, in light and dark, with solid sheets where your system asks
   for less transparency. Pull requests, issues, the catch-up and the heartbeat
   follow the same order: what needs you first, detail folded.
-- **A clearer board.** Your questions stand open at the top, the work under way can be
-  filtered by state, and what comes next is drawn as a path from what it waits for.
+- **A clearer board.** It opens with one picture of all the work: a sketch for each
+  stage, and every effort standing at the one it has reached. Your questions come
+  next, by name, then each effort with what it is doing now.
+- **Nothing to press.** No report and no part of the board hides behind a filter, a tab
+  or a fold: what matters is in the open, and the rest is gone. UI work under AEP
+  follows the same rule.
+- **Sketches that explain.** 35 small drawings, each with a name, such as `forecast`,
+  `phone` or `key`. An agent names them in a row, and you see how something works or
+  where it breaks before you read about it.
 - **A screen tells by how it looks.** Work on a UI now gives each colour, place, size
   and mark one meaning and keeps it on every screen, so that nothing needs a legend. A
   project's own design system comes first.
@@ -91,12 +97,12 @@ touches no words of yours until you accept the diff.
   body says `{{checks}}`.
 - **`/aep:explain`**: anything explained in words and drawn. Each idea is a few
   plain sentences and one drawing of the kind that fits it: cards, a flow, a table,
-  steps you press, a timeline, bars, or something new. A colour means the same thing on
-  every page and stands beside its word, and a button looks like one, so no page needs a key.
+  steps side by side, a timeline, bars, or something new. A colour means the same thing
+  on every page and stands beside its word, so no page needs a key.
 - **Every report has a ready page.** `aep page` draws a landed effort, a question, a
   block or a plan from a few words of the agent's and what the repository knows, as a
-  page and as Markdown. The catch-up and the heartbeat share the look, and with three
-  or more efforts you can filter them.
+  page and as Markdown. The catch-up and the heartbeat share the look, with the effort
+  that needs you first.
 - **A time to aim for, and what it really took.** Every spec sets a working time, estimated
   from what earlier efforts took. A hook counts it, so no model does, and tells the
   agent at three quarters and when it is used. If more is needed, `aep time` moves it

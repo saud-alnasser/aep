@@ -448,9 +448,11 @@ remain valid history.
 **Time.** A spec sets the working time it aims for in `time:`, estimated from what
 finished efforts of its level took (`aep time`), or as the human gave it. No model
 keeps the time: the guard hook, which runs on an agent's calls anyway, counts the
-time between them where it is under ten minutes, however many agents work, and
-writes once a minute at most to `.aep/scratch/<effort>/time.json`. The owner is told
-twice, at three quarters and once it is used, and only while a check is open.
+time between those made in the effort's folder where it is under ten minutes, however
+many agents work, and writes once a minute at most to `.aep/scratch/<effort>/time.json`.
+The owner is told twice, at three quarters and once it is used, and only while a check
+is open. Codex, Antigravity and Grok Build count the same through the bridge; the last
+two take no word beside a call that goes on, so there the count is only read.
 `aep time <effort> <new time> --why "<why>"` moves it, and the spec keeps every time
 that was set: `"2h, then 4h (the provider changed its API)"`. `aep close` writes what
 was counted to `took:`, which the next estimate starts from. The board, the catch-up
@@ -518,8 +520,11 @@ built before the first round, and the budget starts at the freeze.
 
 A screen carries what it means in its look, the same on every screen: one meaning
 for a colour, a shape or a weight, what matters first and largest, few sizes of
-type that rank, even spaces, and what can be pressed looking so; decoration that
-says nothing goes. A project's own design system stands before this.
+type that rank, even spaces, and what can be pressed looking so. A press does
+something, or opens what cannot stand on the screen: what fits in the open is never
+put behind a tab, a filter, a fold or a hover. A number stands with what it is out
+of, a few things are named rather than counted, and decoration that says nothing
+goes. A project's own design system stands before this.
 
 UI requirements state the user, the job, the feel and the constraints, never
 pixel sizes or layouts. New UI extends the look and feel of `product.md` where
@@ -844,20 +849,31 @@ What AEP shows a person about the work looks the same in a report, on a page,
 on the board, in `aep` output, and in its pull request and issue text. The style
 is defined once, in `style.mjs`: five states, each a colour that always has its
 word beside it (green done, blue running, amber waiting, red stopped, grey not
-started). On a page a colour or a pattern has one meaning everywhere: green new, better or finished; blue an agent at work; amber the
-human's to give or decide, so what waits for anything else has no colour; red
-stopped, failed or lost; striped grey how it was before; empty not done yet. No
-page carries a key to them or says what can be pressed: the word beside a colour and
-the look of a button do, and where a legend would be needed the look is changed; progress as a bar of cells that can be counted, one for each of the
+started); progress as a bar of cells that can be counted, one for each of the
 five stages (`■■■◧□`) or for each thing there is (`■■■□` 3 of 4), a tenth each
 past ten; the same order everywhere, what needs the human first; local 24-hour
 times, with the day when it is not today; and one emoji for each kind of
 heading, none elsewhere. The write skill's `visuals` page tells writers.
 
+On a page a colour or a pattern has one meaning everywhere: green new, better or
+finished; blue an agent at work; amber the human's to give or decide, so what waits
+for anything else has no colour; red stopped, failed or lost; striped grey how it was
+before; empty not done yet. A state is a small shape and its word, not a pill: a dot
+done, an arrow running, a diamond the human's, a square stopped, a ring none of
+these, so it is told without its colour too. The work as a whole is one picture, the
+road: a named sketch for each stage, joined, with every effort standing at its own,
+and a count only at the two ends. What an effort did, does and does next stand one
+under another on a rail. No page carries a key, and none hides what it says: a
+report has nothing to press, and the board only the links of its bar.
+
+The sketches are one set, `sketches.mjs`, each with a plain name, in one frame and one
+line, so an agent names one and never draws it, and a thing looks the same on every
+page. A row of them says how something is handed on, or where it breaks.
+
 What an agent explains to the human, an idea, a change, a plan or a choice, it draws, as
 `/aep:explain` says: for each idea a heading, one line, a short explanation in
-words, one drawing of the kind that fits it (cards, a flow, a table, steps to
-press, a lane, bars, a callout, or one of its own), and a footnote for what
+words, one drawing of the kind that fits it (cards, a flow of sketches, a table, steps
+side by side, a lane, bars, a callout, or one of its own), and a footnote for what
 neither says. What is explained and how it is drawn is the agent's; the look is
 not. The skill's `components` page has each kind written out, to start from and
 never as a limit. Without a page to draw on, the same in a table. An answer or a
@@ -867,9 +883,10 @@ reason stays in words.
 `needs`, `blocked` and `plan` take the agent's words as JSON and are drawn whole, as
 a page and as Markdown, with every fact the repository holds filled in: a landed
 effort's checks, how far its vision is, and what waited for it. `explain` takes the
-body of a page as HTML and adds the style, the key and the marks. It refuses what
-would load or run something, a colour of its own, an idea without its words, and an
-unknown field, each named. It writes one file a kind, over the last one, in
+body of a page as HTML and adds the style, the sketches it names and the numbers of
+its steps. It refuses what would load or run something, a colour of its own, an idea
+without its words, something to press, and an unknown field or sketch, each named; the
+one fold it takes is a long log. It writes one file a kind, over the last one, in
 `.aep/scratch/pages/`.
 
 Every page AEP draws takes its look from `glass.mjs`: sheets of thick glass over
@@ -879,7 +896,7 @@ a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A page's file op
 with a comment that holds all it says in words, for an agent, whose last line says
 to skip the rest, and why. A page in a chat uses the short form of the look (`chatPage`), with only the parts
 of the style it uses, since an agent whose chat takes no path has to write it
-out. It runs no script: its buttons are radio buttons and folds. A browser that
+out. It runs no script. A browser that
 cannot bend light blurs it, and a person who asks for less transparency, more
 contrast or less motion gets solid surfaces and none. Where a tracker removes
 styles, a card is a two-column table and a long part a fold; plain text keeps
@@ -1289,8 +1306,9 @@ only GET and only its own host name. While a page is open it looks at the size
 and time of the files the board is drawn from every two seconds, rebuilds when
 one changed, and tells the page, which puts the new board in place with what was
 unfolded kept. At the right end of its bar, at every width, a page says whether it is
-live and how long ago what it shows was last updated: `Live` in green, `Offline` in red
-once the server is gone, and `Built` on a page nobody serves. It ends with `--end`, or after eight hours with no page open. Run
+live and how long ago what it shows was drawn: `Live just now` in green, `Offline` in red
+once the server is gone, and `Built` on a page nobody serves. Once it finds the server
+again it takes the board as it is by then, before it says so. It ends with `--end`, or after eight hours with no page open. Run
 again, or twice at once, it finds the one that runs, also where its record was
 lost, unless `--port` put it on another port. What an effort's git history says
 is read once and kept until a branch or the base moves.

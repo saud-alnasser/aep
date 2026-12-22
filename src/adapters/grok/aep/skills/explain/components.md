@@ -18,11 +18,20 @@ names a colour. The spaces are `.25`, `.5`, `.75`, `1`, `1.5`, `2` and `3rem`.
 ## A flow: handed from one to the next
 
 ```html
-<b class="t">Before</b><div class="flow"><div><svg viewBox="0 0 84 92">…</svg>You</div><div>…</div></div>
-<b class="t g">Now</b><div class="flow g">…</div>
+<b class="t">Before</b><div class="flow"><draw is="person">You book</draw><draw is="data">The harbour knows</draw><draw is="map" class="r">Your map is old</draw></div>
+<b class="t g">Now</b><div class="flow g"><draw is="person">You book</draw><draw is="map">Every map shows it</draw></div>
 ```
 
-Give what travels one colour, and it shows where it stops.
+`class="r"` is where it breaks, `class="n off"` what is never reached. Five are the
+most in a row. The sketches, which also stand alone in a card or a step:
+
+`agent` `branch` `build` `calendar` `card` `chart` `check` `clock` `cloud` `code`
+`data` `flag` `forecast` `globe` `key` `land` `list` `lock` `map` `message`
+`package` `page` `people` `person` `phone` `plan` `question` `review` `screen`
+`search` `server` `stack` `stop` `test` `warning`
+
+None fits? Draw one in `viewBox="0 0 84 72"`: `line` for the thing, `line c` or
+`full` for the one part to look at.
 
 ## A table with a verdict
 
@@ -31,17 +40,17 @@ Give what travels one colour, and it shows where it stops.
 <tbody><tr class="y"><th>Warn from</th><td>22</td><td>28</td><td><u class="y">You decide</u></td></tr></tbody></table></div>
 ```
 
-`<u class="g">Matches</u>` is a badge, anywhere. Colour the one row that needs them.
+`<u class="g">Matches</u>` is a state, its shape and its word, anywhere. Colour the
+one row that needs them.
 
-## Steps to press
+## Steps, side by side
 
 ```html
-<steps><step name="Before">…</step><step class="y" name="You mark" on>…</step><step class="g" name="You get">…</step></steps>
+<steps><step name="Before"><draw is="page"></draw><p>…</p></step><step class="y" name="You mark">…</step><step class="g" name="You get">…</step></steps>
 ```
 
-For one picture in up to seven states: the same drawing in each, and a line
-under it that says what this step shows. `on` is the step shown first: one that
-leaves something to press. The buttons need no script.
+For one picture in up to seven states, or things in an order: they are numbered
+and all stay in sight. Each has the same drawing, and a line that says what changed.
 
 ## A lane: order and length
 
@@ -70,11 +79,13 @@ colour; `<i class="old">` is striped.
 <div class="keys"><kbd>Drag</kbd><span>moves a piece</span></div>
 ```
 
-## More behind a press
+## A long log
 
 ```html
-<details><summary>The five checks</summary>…</details>
+<details><summary>What the build printed</summary><pre>…</pre></details>
 ```
+
+The one thing that folds. All else is in the open, or left out.
 
 ## Your own drawing
 

@@ -493,7 +493,7 @@ function setField(text, field, value) {
   // block would match at offset 0, outside the frontmatter.
   const [whole, eol, block = ''] = match;
   const line = new RegExp(`^${field}:.*$`, 'm');
-  const next = line.test(block) ? block.replace(line, `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
+  const next = line.test(block) ? block.replace(line, () => `${field}: ${value}`) : block ? `${block}${eol}${field}: ${value}` : `${field}: ${value}`;
   return `${bom}---${eol}${next}${eol}---${rest.slice(whole.length)}`;
 }
 

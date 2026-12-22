@@ -5103,7 +5103,7 @@ section('woven', async () => {
   const lineOf = (kind) => patterns.split('\n').find((line) => line.includes(`\`aep page ${kind}`)) ?? '';
   eq(Object.entries(KINDS).flatMap(([kind, fields]) => Object.entries(fields).filter(([key]) => key !== 'title').flatMap(([key, rule]) => [key, ...(rule && typeof rule === 'object' && !Array.isArray(rule) ? Object.keys(rule) : [])]).filter((key) => !lineOf(kind).includes(`\`${key}\``)).map((key) => `${kind}: ${key}`)), [], 'the reports page names every field each kind of report takes');
   ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', 'Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
-  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**What can be pressed looks it**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
+  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**A press earns its place.**', '**What can be pressed looks it**', '**A number has its picture**', '**A sketch before a paragraph**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
@@ -5119,7 +5119,7 @@ section('woven', async () => {
   ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an\s+estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
   const explain = flat('skills/explain.md');
   ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
-  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', 'Nothing the human must know is only behind a press', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
+  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
   ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
   ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /It sets the pace and closes nothing: no check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: 2h /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
@@ -5170,7 +5170,7 @@ section('style', async () => {
   const prose = shipped.filter(([f]) => f.endsWith('.md')).map(([f, text]) => [f, style.straysOf(text.replace(/`#{2,3} [^`\n]*`/g, ''))]);
   eq(prose.filter(([, lines]) => lines.length), [], 'no skill, agent or template puts an emoji anywhere but at the head of a section');
   const page = read(path.join(SRC, 'skills', 'write', 'visuals.md'));
-  for (const [state, colour] of Object.entries({ done: 'green', running: 'blue', waiting: 'amber', stopped: 'red', todo: 'empty' })) ok(new RegExp(`^\\| ${colour} \\|.*\\b${STATES[state].word}\\b`, 'm').test(page), `the style page gives ${STATES[state].word} its colour`);
+  for (const [state, colour] of Object.entries({ done: 'green', running: 'blue', waiting: 'amber', stopped: 'red', todo: 'empty' })) ok(new RegExp(`^\\| ${colour} \\|.*\\b${state === 'waiting' ? 'needs you' : STATES[state].word}\\b`, 'm').test(page), `the style page gives ${STATES[state].word} its colour`);
   const heads = [...listFiles(path.join(SRC, 'templates')).map((f) => read(path.join(SRC, 'templates', f))), read(path.join(SRC, 'skills', 'write', 'reports.md'))].join('\n');
   for (const [kind, mark] of Object.entries({ needs: '✋ Needs you', outcome: '🎯 Outcome', changed: '🔧 What changed', checks: '✅ Checks', evidence: '🧪 Evidence', catchup: '👋 Catch-up', heartbeat: '🫀 Heartbeat', landed: '✅ Landed', blocked: '⛔ Blocked', plan: '🧭 Plan' })) {
     ok(mark.startsWith(HEADINGS[kind]) && heads.includes(mark), `${mark} is one heading, in code and on the page`);
@@ -5206,7 +5206,7 @@ section('catchup', async () => {
   ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 1 needs you · 1 waiting · 2 stopped · 90 GB free\n\n`■□□□□□` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
   for (const text of ['### #2 · Run\n\n- `■◧□□□` Build · **running**\n- `■□□□` 1 of 4 checks\n- `■■■■■■■■■□` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
-  for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
+  for (const text of ['Catch-up · 13:30', '#2 · Run', 'The parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
   ok(!/--full|\.sky|class="cells"/.test(html) && html.length < 11500, 'it is short, since an agent may have to write it out', html.length);
   ok(/<i role="img" aria-label="Checks: 1 of 4" style="--n:4;--d:1"><\/i>/.test(html) && /<div class="b">[^\n]*?<i role="img" aria-label="stage 2 of 5: Build" style="--n:5;--d:1;--h:1"><\/i>/.test(html) && /<div class="g">[^\n]*?aria-label="legality: 95 of 100" style="--n:10;--d:0;--h:9"><\/i><em style="--p:90"><\/em>/.test(html), 'a bar is one element, which says in words what it draws, with a line at a target', html);
@@ -5220,12 +5220,16 @@ section('catchup', async () => {
   const effortsOf = (page) => page.slice(page.indexOf('<h2>Open efforts'));
   const cardOf = (page, title) => effortsOf(page).split('<div class="s ').find((part) => part.includes(`<h3>${title}`)) ?? '';
   eq(['#2 · Run', '#3 · Wait', '#4 · Stop', '#6 · Ask'].map((title) => cardOf(html, title)[0]), ['b', 'n', 'r', 'y'], 'amber is what waits for the human alone: a wait for anything else has no colour');
-  ok(/turn time<\/span><b>900 ms/.test(html) && /<div class="b"><p class="w"><span>turn time/.test(html), 'a measure not met yet is work still going on, in blue');
-  const filters = [...effortsOf(html).matchAll(/<label(?: class="(\w)")?><input type="radio" name="f"( checked)?>([^<]*)</g)].map((m) => [m[1] ?? '', Boolean(m[2]), m[3]]);
-  eq(filters, [['', true, 'All 5'], ['b', false, 'Running 1'], ['y', false, 'Needs you 1'], ['n', false, 'Waiting 1'], ['r', false, 'Stopped 2']], 'three efforts or more in two states can be filtered, all of them shown first');
-  ok(/<h2>Open efforts<\/h2><div class="sift">/.test(html) && /<details><summary>Done and next<\/summary>/.test(cardOf(html, '#2 · Run')) && /<small>Now<\/small> the export/.test(cardOf(html, '#2 · Run').split('<details>')[0]), 'the efforts can be filtered, and what one does now is not behind a press');
+  ok(/turn time<\/span><b>900 ms/.test(html) && /<div class="b">(?:(?!<div)[\s\S])*<span>[Tt]urn time/.test(html), 'a measure not met yet is work still going on, in blue');
+  eq([...effortsOf(html).matchAll(/<h3>#(\d)/g)].map((m) => m[1]).join(''), '64523', 'what needs the human stands first, then what stopped, what runs, and what waits for something else');
+  ok(!/<(?:input|label|menu|details|summary|button|select|a)\b/.test(html), 'nothing on it is pressed: no filter, no fold, no button');
+  const rail = /<ol class="rail">([\s\S]*?)<\/ol>/.exec(cardOf(html, '#2 · Run'))?.[1] ?? '';
+  eq([...rail.matchAll(/<li(?: class="(\w)")?><small>(\w+)<\/small>\s*(?:<span>)?([^<]*)/g)].map((m) => [m[1] ?? '', m[2], m[3]]), [['g', 'Done', 'The parser'], ['b', 'Now', 'The export'], ['', 'Next', 'Review']], 'what an effort did, does and does next stand one under another, all in sight');
+  const way = /<ol class="road"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
+  eq([...way.matchAll(/<li class="(\w+)">(?:<svg[\s\S]*?<\/svg>)<b>([^<]*)<\/b>/g)].map((m) => m[2]), ['Up next', 'Plan', 'Build', 'Prove', 'Review', 'Land', 'Landed'].filter((name) => way.includes(`<b>${name}</b>`)), 'the head of the report is the road, its stages in order');
+  ok(['Plan', 'Build', 'Prove', 'Review', 'Land'].every((name) => way.includes(`<b>${name}</b>`)) && /<b>#6<\/b> needs you[\s\S]*<b>#4<\/b> stopped[\s\S]*and 3 more/.test(way), 'where every open effort stands at its stage, what needs you first and the rest counted', way);
   const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
-  ok(!/<details|<menu|class="press"/.test(two), 'with one or two efforts nothing is folded and nothing is to press');
+  ok(!/<details|<menu|<input/.test(two), 'and the same with two efforts');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
   ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
   const alone = catchup.renderMarkdown(make({ input: {}, efforts: [effort('2-run')], merged: [], visions: [] }));
@@ -5348,7 +5352,7 @@ section('catchup', async () => {
   r = run(repo, 'nothing-here');
   ok(r.code === 1 && /no open vision or effort is named nothing-here\. Open here: alpha, 1-csv-export/.test(r.stdout + r.stderr), 'an unknown name is refused, with what is open', r);
   r = node(script, ['catchup', '1-csv-export', '--html', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"now":"writing"}}}' });
-  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*writing[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
+  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*[Ww]riting[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
   const asJson = json(run(repo, 'alpha', '--json').stdout);
   eq([asJson?.efforts?.[0]?.title, asJson?.scope?.title], ['#1 · CSV export', 'Vision alpha · First playable'], '--json gives the report as data');
 
@@ -5461,8 +5465,9 @@ section('time', async () => {
   eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000 }, 'the board and the reports read it');
   aep(repo, 'board', '--out', path.join(repo, 'out'));
   const page = read(path.join(repo, 'out', 'index.html'));
-  ok(page.includes('<p class="measure">Time: 1h 30m of 2h, first set at 1h</p>'), 'the board shows it on the lane');
-  ok(/menu label,summary\{[^}]*box-shadow/.test(page) && /\.sift:has/.test(page) && !/class="(?:key|press)"/.test(page), 'whose filter and folds look like buttons, with no legend beside them');
+  ok(page.includes('<dt>Time</dt><dd>1h 30m of 2h, first set at 1h</dd>'), 'the board shows it on the lane');
+  const pressed = (html) => (html.slice(html.indexOf('<div id="board">'), html.indexOf('<script>')).match(/<(?:input|label|menu|details|summary|button|select|a)\b[^>]*>/g) ?? []).filter((tag) => !/^<a href="#(?:waiting|flight|next|merges)"/.test(tag));
+  eq(pressed(page), [], 'where nothing is pressed but the links of its bar');
   const whole = read(spec);
   fs.writeFileSync(spec, whole.replace(/^time:.*$/m, 'time: 1h 40m   # as the human gave it'), 'utf8');
   ok(/1h 35m of the 1h 40m/.test(tick(5)), 'the hook reads a time of two words whole, without its comment');
@@ -5481,6 +5486,47 @@ section('time', async () => {
   const last = read(fs.existsSync(spec) ? spec : path.join(repo, 'none')) ;
   ok(/^took: 1h 50m$/m.test(last), 'closing writes what was counted', [closed.out, last.slice(0, 400)]);
   eq(clock({}, { cwd: surface, now: at + 5 * 60000 }), null, 'and a closed effort is counted no more');
+
+  // The hook reads a time as the rest of AEP does, whatever its reasons hold.
+  draft(repo, 'told');
+  const other = aep(repo, 'open', 'told').out.surface;
+  const theirs = path.join(other, '.aep', 'efforts', '2-told', 'spec.md');
+  const log = path.join(repo, '.aep', 'scratch', '2-told', 'time.json');
+  const asSpec = (line) => fs.writeFileSync(theirs, read(theirs).replace(/^(?:time:.*\n)?status:/m, `time: ${line}\nstatus:`), 'utf8');
+  const heardAt = (line, minutes, where = {}, input = {}) => {
+    asSpec(line);
+    fs.mkdirSync(path.dirname(log), { recursive: true });
+    fs.writeFileSync(log, JSON.stringify({ ms: minutes * 60000, at: start }), 'utf8');
+    fs.utimesSync(log, new Date(start), new Date(start));
+    return clock(input, { cwd: other, now: start + 2 * 60000, ...where });
+  };
+  const goals = [['"1h, then 4h (waits on #12, 9h away)"', '4h'], ["'2h, then 3h (a # sign)'", '3h'], ['1h 30m # by hand', '1h 30m'], ['"30m, then 2h (x), then 5h (5h, then more)"', '5h']];
+  eq(goals.map(([line]) => / of the ([\dhm ]+?) set|The ([\dhm ]+?) set/.exec(heardAt(line, 290) ?? '')?.slice(1).find(Boolean)), goals.map(([, goal]) => goal), 'a reason that holds a # or a time is no part of the time');
+  eq([heardAt('soon', 290), heardAt('2h or so', 290)], [null, null], 'and what is no time is none here either');
+  const ms = () => json(read(log)).ms / 60000;
+  const spoken = heardAt('1h', 58, { cwd: repo }, { file_path: theirs });
+  eq([spoken, ms()], [null, 58], 'a look at its spec from another folder is not its work, and hears nothing of its time');
+  const went = heardAt('1h', 58, { cwd: repo }, { command: `cd "${other.replace(/\\/g, '/')}" && npm test` });
+  ok(/The 1h set/.test(went ?? '') && ms() === 60, 'a command that goes there first is', [went, ms()]);
+
+  // Every runtime counts; only one that takes a word beside a call is told.
+  const bridge = await import(pathToFileURL(path.join(HOOKS, 'bridge.mjs')).href);
+  const events = { codex: { tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: other }, grok: { tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: other }, antigravity: { toolCall: { name: 'run_command', args: { CommandLine: 'npm test' } }, workspacePaths: [other] } };
+  const through = Object.entries(events).map(([runtime, event]) => {
+    asSpec('1h');
+    const since = Date.now() - 2 * 60000;
+    fs.writeFileSync(log, JSON.stringify({ ms: 58 * 60000, at: since }), 'utf8');
+    fs.utimesSync(log, new Date(since), new Date(since));
+    const said = bridge.advise(runtime, event);
+    return [runtime, Math.round(ms()), /The 1h set for 2-told/.test(said ?? ''), Boolean(json(read(log)).told)];
+  });
+  eq(through, [['codex', 60, true, true], ['grok', 60, false, false], ['antigravity', 60, false, false]], 'Codex, Grok Build and Antigravity count the time too, and Codex passes the word on');
+  const said = node(path.join(HOOKS, 'bridge.mjs'), ['codex', 'tool'], { cwd: other, input: JSON.stringify(events.codex) });
+  eq(said.stdout, '', 'once');
+
+  // A reason is written as it was given, signs that a pattern would read included.
+  aep(other, 'time', '2-told', '2h', '--why', "it costs $1, $& and $'");
+  ok(read(theirs).includes("(it costs $1, $& and $") && (read(theirs).match(/^status:/gm) ?? []).length === 1, 'and a $ in it copies nothing', read(theirs).slice(0, 500));
   ok(/medium 1h 50m \(the middle of 1\)|high 1h 50m|low 1h 50m/.test(aep(surface, 'time').out.summary), 'the next estimate starts from it', aep(surface, 'time').out.summary);
 });
 
@@ -5801,6 +5847,17 @@ section('footprint', async () => {
   const day = (hour) => `2026-12-22T${hour}:00:00.0000000Z`;
   const reused = [{ pid: 5, parent: 1, started: day('10') , command: 'cargo test' }, { pid: 6, parent: 5, started: day('11'), command: 'rustc' }, { pid: 7, parent: 6, started: day('12'), command: 'link' }, { pid: 8, parent: 5, started: day('09'), command: 'browser' }, { pid: 9, parent: 8, started: day('12'), command: 'browser tab' }];
   eq(foot.familyOf(reused[0], reused).map((one) => one.pid), [5, 6, 7], 'a program\'s family leaves out an older program whose parent had its number');
+  // A child started within the same second as the program that now holds its parent's number is still not its child.
+  const same = [{ pid: 5, parent: 1, started: '2026-12-22T10:00:00.5000000Z' }, { pid: 8, parent: 5, started: '2026-12-22T10:00:00.1000000Z' }];
+  eq(foot.familyOf(same[0], same).map((one) => one.pid), [5], 'to the millisecond');
+  // Ending: 6 is still there, 7 was started by it meanwhile; 5's number went to a browser, which started 21.
+  const [five, six] = reused;
+  const after = [{ pid: 5, parent: 1, started: day('13'), command: 'browser' }, six, { pid: 7, parent: 6, started: day('14'), command: 'link' }, { pid: 21, parent: 5, started: day('14'), command: 'browser tab' }];
+  eq(foot.stillOf([five, six], [five, six], after).map((one) => one.pid), [6, 7], 'what is ended next leaves out a program that got the number of one already ended, and what that one starts');
+  {
+    const gone = node('--input-type=module', ['-e', `const { endOne } = await import(${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href)}); console.log(endOne({ kind: 'program', id: '999999', started: 'x' }));`], { env: { ...ENV, AEP_PROGRAMS: '', PATH: '', Path: '' } });
+    eq(gone.stdout.trim(), 'false', 'nothing is said to have ended where the machine lists no programs');
+  }
   ok(!['footprint.mjs', 'gate.mjs', 'contract.mjs'].some((name) => /taskkill[^\n]*['"]\/t['"]/i.test(read(path.join(SCRIPTS, name)))), 'and nothing is ended by a parent\'s number alone');
   {
     // Windows without its PowerShell, a Unix without `ps`.
@@ -6948,8 +7005,8 @@ section('board', async () => {
   write(repo, '.aep/visions/launch.md', [
     '---', 'status: active', '---', '', '# Vision', '', 'Launch.', '', '# Efforts', '',
     '| Effort | Depends on |', '| --- | --- |',
-    '| done-thing: the first thing <img src=x onerror=alert(1)> | - |',
-    '| doing-thing: the thing being built | done-thing |',
+    '| done-thing: the first thing | - |',
+    '| doing-thing: the thing being built <img src=x onerror=alert(1)> | done-thing |',
     '| later-thing: the thing after it | doing-thing |',
     '| fresh-thing: a thing nothing holds up | - |',
     '', '# Milestones', '', '| Milestone | Efforts |', '| --- | --- |',
@@ -6977,24 +7034,25 @@ section('board', async () => {
   ok(typeof r.out.summary === 'string' && r.out.summary.includes(r.out.path), 'aep board says where the page is', r.out);
   const html = read(page);
   const row = (slug) => (html.match(/<li class="row r-\w+ s-\w+">[\s\S]*?<\/li>/g) ?? []).find((item) => item.includes(`data-slug="${slug}"`)) ?? '';
-  ok(/r-merged s-done/.test(row('done-thing')) && />Landed</.test(row('done-thing')), 'the map shows a merged effort as landed', row('done-thing'));
+  const past = /<div class="past">[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';
+  ok(/>Landed</.test(past) && past.includes('data-slug="done-thing"') && !row('done-thing'), 'the map lists a merged effort as landed, apart from what is still to land', past);
   ok(/r-flight s-running/.test(row('doing-thing')) && />Under way</.test(row('doing-thing')), 'the map shows an open effort as under way', row('doing-thing'));
   ok(/r-blocked/.test(row('later-thing')) && />Held up</.test(row('later-thing')) && /after #2 · Doing thing|after Doing thing/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as held up, and by what', row('later-thing'));
   ok(/r-ready/.test(row('fresh-thing')) && />Ready to start</.test(row('fresh-thing')), 'the map shows an effort with nothing in its way as ready to start', row('fresh-thing'));
   const milestones = /<ol class="milestones"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
   ok(/M1 the start[\s\S]*?1 of 2 landed/.test(milestones) && /M2 the rest[\s\S]*?0 of 1 landed/.test(milestones), 'each milestone shows how many of the efforts it names landed', milestones);
   const lane = /<li class="lane [\s\S]*?\n<\/li>/.exec(html)?.[0] ?? '';
-  ok(/#2 · Doing thing/.test(lane) && /1 of 3 checks/.test(lane) && /Reasoning effort<\/dt><dd>medium/.test(lane) && /Vision<\/dt><dd>launch/.test(lane), 'an open effort\'s lane shows its checks, level and vision', lane);
+  ok(/<h3><span>#2<\/span> Doing thing<\/h3>/.test(lane) && /<dt>Checks<\/dt>[\s\S]*?<b>1<\/b> of 3/.test(lane) && /medium reasoning effort/.test(lane) && !/vision launch/.test(lane), 'an open effort\'s lane shows its checks and level, and its vision only where there are several', lane);
   const cellsOf = (text, label) => (new RegExp(`<span class="cells" role="img" aria-label="${label}">(.*?)</span>`).exec(text)?.[1].match(/<i[^>]*>/g) ?? []).map((cell) => /s-(\w+)/.exec(cell)?.[1] ?? '');
   eq(cellsOf(lane, 'stage 3 of 5: prove'), ['done', 'done', 'waiting', '', ''], 'its bar is a cell for each of the five stages: done behind it, the one it is in by its state, the rest empty');
   ok(/<span class="names" aria-hidden="true"><span>Plan<\/span><span>Build<\/span><span class="here">Prove<\/span><span>Review<\/span><span>Land<\/span><\/span>/.test(lane), 'and each cell has its stage\'s name under it, the current one marked', lane);
   eq([cellsOf(lane, '1 of 3 checks'), cellsOf(html, 'Vision launch: [^"]*|[^"]*1 landed, 1 under way, 1 ready to start, 1 held up')], [['done', '', ''], ['done', 'running', '', '']], 'checks have a cell each, and a vision a cell for every effort on its map');
-  ok(/<h1>2 things need you<\/h1>/.test(html) && html.indexOf('id="waiting"') < html.indexOf('id="flight"') && html.indexOf('id="flight"') < html.indexOf('id="next"') && html.indexOf('id="next"') < html.indexOf('id="merges"'), 'the page opens with what needs the human, then what is under way, next and landed');
+  ok(/<h1>Doing thing needs you<\/h1>/.test(html) && html.indexOf('id="waiting"') < html.indexOf('id="flight"') && html.indexOf('id="flight"') < html.indexOf('id="next"') && html.indexOf('id="next"') < html.indexOf('id="merges"'), 'the page opens with what needs the human, then what is under way, next and landed');
   ok((html.match(/<section\b/g) ?? []).length === (html.match(/<section\b[^>]*><h2 /g) ?? []).length, 'every section has the same shape: its heading first, then what it holds');
   ok(/<b>1<\/b> landed in 30 days/.test(html) && /1 landed \(1-done-thing\)/.test(html), 'the chart counts the merged effort in its window, by name', html.slice(html.indexOf('id="merges"'), html.indexOf('id="merges"') + 400));
   const asks = html.slice(html.indexOf('id="waiting"'), html.indexOf('id="flight"'));
-  ok(/<li>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/li>/.test(asks), 'a Needs you item waits on the human, escaped', asks);
-  ok(/<li>Pick the palette for the map, wrapped onto a second line<\/li>/.test(asks), 'a Needs you item wrapped over two lines waits whole', asks);
+  ok(/<li><h3>Decide &lt;script&gt;alert\(2\)&lt;\/script&gt; before the demo<\/h3><\/li>/.test(asks), 'a Needs you item waits on the human, escaped', asks);
+  ok(/<li><h3>Pick the palette for the map, wrapped onto a second line<\/h3><\/li>/.test(asks), 'a Needs you item wrapped over two lines waits whole', asks);
   ok(/Reasoning effort is capped at high/.test(html), 'the page says the effort cap', html.slice(0, 200));
   ok(!html.includes('<img src=x') && html.includes('&lt;img src=x onerror=alert(1)&gt;') && !html.includes('<script>alert'), 'HTML in a vision or a spec is escaped');
   const scripts = html.match(/<script\b[^>]*>/g) ?? [];
@@ -7020,10 +7078,10 @@ section('board', async () => {
 
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
-  // The cap notice names the human's file as ~/.aep/settings.md, never the
+  // The cap is one line, never with the
   // person's own path, since the page is shared.
   const noticed = read(page);
-  ok(noticed.includes('~/.aep/settings.md') && !noticed.includes(ENV.AEP_HOME), 'the page names the human\'s settings as ~/.aep/settings.md, not their absolute path');
+  ok(/Reasoning effort is capped at \w+\./.test(noticed) && !noticed.includes(ENV.AEP_HOME), 'the page says the cap in one line, and no path of this machine');
 
   // A flag with no value stops, as every command does.
   r = aep(repo, 'board', '--out');
@@ -7116,39 +7174,59 @@ section('board-hook', () => {
 section('page', async () => {
   const page = await load(path.join(SCRIPTS, 'page.mjs'));
   const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const { SKETCHES, sketch, flow } = await load(path.join(SCRIPTS, 'sketches.mjs'));
   const given = {
-    landed: { can: 'A table is saved as `CSV`.', before: 'It was copied by hand.', after: 'One press saves it.', note: 'Only tables.' },
-    needs: { question: 'Which separator?', options: [{ name: 'Comma', get: 'Every tool reads it.', cost: 'Quotes', more: 'It can change later.' }, { name: 'Tab', get: 'No quotes.' }], recommend: 'Comma', why: 'It is common.', meanwhile: 'I build on it.' },
-    blocked: { cause: 'The key is refused.', tried: [{ what: 'Ran it again', result: 'the same' }], out: 'Accept the terms.', by: 'you', meanwhile: 'The rest goes on.' },
-    plan: { goal: 'It opens offline.', steps: [{ name: 'Keep it', does: 'Save it.', see: 'It opens.' }, { name: 'Try it', does: 'Open 20.' }], cost: 'One pull request.', risk: 'It gets old.', question: 'Start?' },
+    landed: { can: 'A table is saved as `CSV`.', before: 'It was copied by hand.', beforeDrawn: ['person: You copy it', '!page: A row is lost'], after: 'One press saves it.', afterDrawn: ['screen: You press', 'page: All of it'], note: 'Only tables.' },
+    needs: { question: 'Which separator?', drawn: ['data: Your rows', 'page: One file'], options: [{ name: 'Comma', draw: 'list', get: 'Every tool reads it.', cost: 'Quotes', more: 'It can change later.' }, { name: 'Tab', get: 'No quotes.' }], recommend: 'Comma', why: 'It is common.', meanwhile: 'I build on it.' },
+    blocked: { cause: 'The key is refused.', drawn: ['phone: A booking', '!key: The test key', 'page: The receipt'], tried: [{ what: 'Ran it again', result: 'the same' }], out: 'Accept the terms.', by: 'you', meanwhile: 'The rest goes on.' },
+    plan: { goal: 'It opens offline.', drawn: ['cloud: It is kept', 'phone: It opens'], steps: [{ name: 'Keep it', draw: 'phone', does: 'Save it.', see: 'It opens.' }, { name: 'Try it', does: 'Open 20.' }], cost: 'One pull request.', risk: 'It gets old.', question: 'Start?' },
   };
   const facts = { title: '#3 · CSV', checks: [{ done: true, text: 'it opens: 12 tests' }, { done: true, text: 'it saves' }], vision: { title: 'Tables', merged: 3, total: 8 }, unblocks: [{ title: '#4 · Import', running: true, outcome: 'read it back' }, { title: 'Print', running: false }] };
   const both = Object.fromEntries(Object.entries(given).map(([kind, input]) => [kind, page.reportPage(kind, input, facts)]));
   // Every word the agent gave is in both forms.
-  const words = (value) => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(words) : Object.entries(value).filter(([key]) => key !== 'by').flatMap(([, item]) => words(item)));
-  const seen = (html) => glass.wordsIn(html.slice(html.indexOf('</style>'))) + [...html.matchAll(/<label[^>]*>(?:<input[^>]*>)?([^<]*)/g)].map((m) => m[1]).join('\n');
+  const words = (value) => (typeof value === 'string' ? [value.replace(/^!?[a-z]+: /, '')] : Array.isArray(value) ? value.flatMap(words) : Object.entries(value).filter(([key]) => !['by', 'draw'].includes(key)).flatMap(([, item]) => words(item)));
+  const seen = (html) => glass.wordsIn(html.slice(html.indexOf('</style>')));
   eq(Object.entries(given).flatMap(([kind, input]) => words(input).flatMap((text) => [both[kind].markdown.includes(text) ? null : `${kind}, Markdown: ${text}`, seen(both[kind].html).replace(/\s+/g, ' ').includes(text.replace(/`/g, '').slice(0, text.includes('`') ? 16 : 99)) ? null : `${kind}, page: ${text}`])).filter(Boolean), [], 'each kind says all it was given, on its page and in Markdown');
   eq(Object.values(both).map(({ markdown }) => markdown.split('\n')[0]), ['### \u2705 Landed · #3 · CSV', '### \u270b Needs you · #3 · CSV', '### \u26d4 Blocked · #3 · CSV', '## \u{1F9ED} Plan · #3 · CSV'], 'and opens with its own heading');
-  ok(/`■■■□□□□□` 3 of 8 landed in Tables/.test(both.landed.markdown) && /`■■` 2 of 2 checks met/.test(both.landed.markdown) && /\*\*Unblocks:\*\* #4 · Import, running/.test(both.landed.markdown) && /it opens: 12 tests/.test(both.landed.html), 'a landed effort has its checks, its vision and what waited for it, from the repository', both.landed.markdown);
+  ok(/`■■■□□□□□` 3 of 8 landed in Tables/.test(both.landed.markdown) && /You copy it \u2192 \*\*A row is lost\*\* \(it stops here\)/.test(both.landed.markdown) && /`■■` 2 of 2 checks met/.test(both.landed.markdown) && /\*\*Unblocks:\*\* #4 · Import, running/.test(both.landed.markdown) && /it opens: 12 tests/.test(both.landed.html), 'a landed effort has its checks, its vision and what waited for it, from the repository', both.landed.markdown);
   for (const [kind, { html, markdown }] of Object.entries(both)) {
     ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html) && html.length < 9500, `${kind}: its page loads nothing, runs nothing and is short`, html.length);
     eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], `${kind}: both are in the one style`);
   }
-  ok(/<h1>[^<]*Needs you[\s\S]*Which separator\?/.test(both.needs.html) && both.needs.html.indexOf('Every tool reads it.') < both.needs.html.indexOf('<details>') && both.needs.html.includes('No quotes.'), 'every option shows what it gives and costs without a press');
+  // Nothing waits behind a press.
+  eq(Object.entries(both).filter(([, { html }]) => /<(?:input|label|menu|details|summary|button|select|a)\b|cursor:pointer/.test(html)).map(([kind]) => kind), [], 'no report has anything to press: all it says is in the open');
+  // One set of sketches, each named on the page that tells of them.
+  const frames = SKETCHES.map((name) => sketch(name));
+  ok(SKETCHES.length === new Set(frames).size && frames.every((svg) => svg.startsWith('<svg viewBox="0 0 84 72" aria-hidden="true">') && !/#[0-9a-f]{3}|rgb|style=|fill=|stroke=|<text/.test(svg) && /class="(?:line|line c|full|soft)"/.test(svg)), 'every sketch has the one frame and line, and no colour of its own');
+  eq(SKETCHES.filter((name) => !read(path.join(SRC, 'skills', 'explain', 'components.md')).includes(`\`${name}\``)), [], 'and is named where an agent looks for one');
+  ok(read(path.join(SRC, 'skills', 'explain.md')).includes(`one of ${SKETCHES.length} by its name`) && read(path.join(REPO, 'CHANGELOG.md')).includes(`${SKETCHES.length} small drawings`), 'as many as the pages say');
+  eq(sketch('constructor'), '', 'a name that is none draws nothing');
+  eq([...both.blocked.html.matchAll(/<div(?: class="([\w ]+)")?><svg/g)].map((m) => m[1] ?? ''), ['', 'r', 'n off'], 'a row shows where it breaks, in red, and what is never reached after it');
+  ok(/Every tool reads it\.[\s\S]*Why this one<\/small> It is common\./.test(both.needs.html), 'why one is recommended stands with it');
+  const bare = page.reportPage('needs', { question: 'Which?', why: 'Both work.' }, {});
+  ok(bare.html.includes('<p>Both work.</p>') && bare.markdown.includes('Both work.'), 'and is said where there are no options to stand with');
+
+  // The road: every stage, who stands there, what needs the human first, and no name twice.
+  const stages = ['plan', 'build', 'prove', 'review', 'land'];
+  const way = glass.road({ stages, next: 2, landed: 0, efforts: [{ at: 1, tone: 'b', id: '#1', name: 'A', word: 'running' }, { at: 1, tone: 'y', id: '#2', name: 'B', word: 'needs you' }, { at: 1, tone: 'b', id: '#3', name: 'C', word: 'running' }, { at: 1, tone: 'b', id: '#4', name: 'D', word: 'running' }] });
+  eq([[...way.matchAll(/<li class="(\w+)">/g)].map((m) => m[1]).join(' '), [...way.matchAll(/<p class="\w"><b>(#\d)/g)].map((m) => m[1]).join(' '), /and 2 more/.test(way), /Landed/.test(way), /<b>Up next<\/b><strong>2<\/strong>/.test(way)], ['n off y off off off', '#2 #1', true, false, true], 'the road has each stage, the one that needs you first, the rest counted, and an end only where something is there');
 
   // No page needs a legend: a tone stands beside its word, and nothing says what can be pressed.
   ok(Object.values(both).every(({ html }) => !/class="(?:key|press)"|[Pp]ress (?:a step|for more|to filter)/.test(html)), 'no page has a key, or says that something can be pressed');
   const silent = Object.entries(both).flatMap(([kind, { html }]) => [...html.matchAll(/<(?:div|header) class="(?:s|call) (?:old|g|b|y|r)">([\s\S]*?)<\/(?:div|header)>/g)].filter(([, inside]) => !/<b class="t">|<h1>|<u class=/.test(inside)).map(([whole]) => [kind, whole.slice(0, 80)]));
   eq(silent, [], 'and every coloured card opens with its word');
-  ok(/summary\{[^}]*cursor:pointer[^}]*box-shadow|menu label,summary\{[^}]*cursor:pointer[^}]*box-shadow/.test(both.landed.html) && /menu label,summary\{/.test(both.plan.html), 'a button has raised edges');
-  const steps = glass.chatPage({ title: 't', body: '<section><h2>a</h2><steps><step name="One">1</step><step class="g" name="Two" on>2</step></steps><steps><step name="Three">3</step></steps></section>' });
-  eq([...steps.matchAll(/<input type="radio" name="(\w+)"( checked)?>([^<]*)/g)].map((m) => [m[1], Boolean(m[2]), m[3]]), [['s1', false, '1. One'], ['s1', true, '2. Two'], ['s2', true, '1. Three']], 'steps are numbered buttons, each group its own, the marked one shown first');
-  ok(!/\.flow|table\{|\.lane|kbd/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
+  const steps = glass.chatPage({ title: 't', body: `<section><h2>a</h2><steps><step name="Turn on > off">1</step><step class='g' name='Two' on>2</step></steps><steps>${'<step name="x">y</step>'.repeat(8)}</steps><div class="flow"><draw is="phone">You book</draw><draw class="r" is='key'>The key</draw></div></section>` });
+  eq([...steps.slice(steps.indexOf('</style>')).matchAll(/<li(?: class="(\w)")?><b class="no">(\d)<\/b><b class="name">([^<]*)<\/b>/g)].slice(0, 3).map((m) => [m[1] ?? '', m[2], m[3]]), [['', '1', 'Turn on > off'], ['g', '2', 'Two'], ['', '1', 'x']], 'steps are numbered, side by side, whatever their names hold');
+  ok((steps.match(/<b class="no">/g) ?? []).length === 10 && !/<steps?\b|<draw/.test(steps), 'none of them is lost');
+  ok(steps.includes(`<div>${sketch('phone')}You book</div>`) && steps.includes(`<div class="r">${sketch('key')}The key</div>`), 'a sketch is drawn by its name, its words under it');
+  ok(!/table\{|\.lane|kbd|\.rail|\.road/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
 
   // What the agent gives is checked, each problem named, and never read as markup.
   const problems = (kind, input) => page.inputProblems(kind, input).join('; ');
   eq([problems('needs', { question: 'a', recommend: 'x', options: [{ name: 'b', get: 'c' }] }), problems('needs', { question: 'a', options: [{ name: 'b' }] }), problems('blocked', { cause: 'a', out: 'b', by: 'me' }), problems('plan', { goal: 'a', step: [] }), problems('landed', {}), problems('plan', { goal: 'a', steps: Array(8).fill({ name: 'a', does: 'b' }) })],
-    ['recommend is "x", which is no option\'s name', 'options, item 1: get is missing', 'by is "me", one of: you, agent', '"step" is not one of title, goal, steps, cost, risk, question', 'can is missing', 'steps is a list of 1 to 7'], 'what is wrong with the words is named');
+    ['recommend is "x", which is no option\'s name', 'options, item 1: get is missing', 'by is "me", one of: you, agent', '"step" is not one of title, goal, drawn, steps, cost, risk, question', 'can is missing', 'steps is a list of 1 to 7'], 'what is wrong with the words is named');
+  eq([problems('needs', { question: 'a', drawn: ['fone: x'] }).slice(0, 40), problems('needs', { question: 'a', drawn: 'phone: x' }), problems('plan', { goal: 'a', steps: [{ name: 'a', does: 'b', draw: 'constructor' }] }).slice(0, 47), problems('landed', { can: 'a', before: 'b' }), problems('landed', { can: 'a', afterDrawn: ['phone: x'] })],
+    ['drawn has "fone: x", which is no "<sketch>', 'drawn is a list of 1 to 5, each "phone: its words"', 'steps, item 1: draw is "constructor", no sketch:', 'after is missing: the two are shown side by side', 'afterDrawn needs after, its words'].map((line, i) => (i === 0 ? line.slice(0, 40) : i === 2 ? line.slice(0, 47) : line)), 'and so is a sketch there is not, and a before without its after');
   const sharp = page.reportPage('plan', { goal: '<img src=x onerror=alert(1)>', steps: [{ name: '"><b onclick=x>', does: '<script>' }] }, { title: '</title><script>' }).html;
   ok(!/<img|<script|<b onclick/.test(sharp.replace('onerror', '')), 'and what it says is text, never markup', sharp.slice(-900));
 
@@ -7160,8 +7238,13 @@ section('page', async () => {
     ['a script', `${body}<script>1</script>`, /loads or runs/], ['a handler', body.replace('<footer', '<footer onclick="x()"'), /loads or runs/], ['a picture from elsewhere', body.replace('<footer>', '<img src="https://x.y/a.png"><footer>'), /loads or runs/],
     ['a colour of its own', body.replace('class="s g"', 'style="color:#ff0000"'), /colour of its own/], ['one in a style block', `${body}<style>.a{fill:rgb(1,2,3)}</style>`, /colour of its own/],
     ['an idea with no words', body.replace('<p>Why it does.</p>', ''), /idea 1 starts/], ['no name', idea, /opens with <header>/], ['eight ideas', body + idea.repeat(7), /8 ideas/], ['a loose emoji', body.replace('One limit.', '\u{1F680} soon'), /emoji/], ['steps with nothing in them', body.replace('<footer>', '<steps></steps><footer>'), /<step name/],
+    ['a handler behind a >', body.replace('<footer>', '<p title=">" onclick="x()">a</p><footer>'), /loads or runs/], ['a handler with no space before it', body.replace('<footer>', '<svg/onload=x()></svg><footer>'), /loads or runs/],
+    ['a set of pictures', body.replace('<footer>', '<p srcset="https://x.y/a.png 1x">a</p><footer>'), /loads or runs/], ['a poster', body.replace('<footer>', '<p poster="a.png">a</p><footer>'), /loads or runs/], ['a picture in a style', `${body}<STYLE>.a{background:image-set("a.png" 1x)}</STYLE>`, /loads or runs/],
+    ['a link out', body.replace('<footer>', '<svg><use href="https://x.y/a.svg#b"/></svg><footer>'), /loads or runs/], ['a tag that is none of a page\'s', body.replace('<footer>', '<iframe></iframe><footer>'), /loads or runs something \(<iframe>\)/],
+    ['a button', body.replace('<footer>', '<input type="radio"><footer>'), /nothing here is pressed/], ['a fold', body.replace('<footer>', '<details><summary>More</summary><p>x</p></details><footer>'), /folds only a long log/], ['a sketch there is not', body.replace('<footer>', '<draw is="fone">x</draw><footer>'), /<draw is="fone"> is no sketch: agent/],
   ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
   eq(page.bodyProblems(body.replace('<footer>', '<svg viewBox="0 0 9 9"><defs><g id="face"></g></defs><use href="#face"/></svg><style>.mine{display:flex;color:var(--c)}</style><footer>')), [], 'a drawing that reuses its own parts, and a layout of its own, pass');
+  eq(page.bodyProblems(body.replace('What changes', 'What #143 changes').replace('<footer>', '<svg viewBox="0 0 9 9"><defs><marker id="arrow"></marker></defs><path class="line" fill="none" marker-end="url(#arrow)" d="M1 1h7"/></svg><details><summary>What it printed</summary><pre>x</pre></details><draw is="phone">You #abc</draw><footer>')), [], 'so do a number in a name, a part of its own used by name, a long log and a sketch');
   // What the two pages of the skill show is what the command takes.
   const shown = /EOF'\n(<header>[\s\S]*?)\nEOF/.exec(read(path.join(SRC, 'skills', 'explain.md')))[1];
   eq(page.bodyProblems(shown), [], 'the example in the skill passes');
@@ -7169,7 +7252,6 @@ section('page', async () => {
   eq(parts.map((part) => page.bodyProblems(body.replace('<footer>', `${part}<footer>`)).join('; ')).filter(Boolean), [], 'and so does every component');
   const classes = new Set(parts.join('').match(/class="[^"]*"/g).flatMap((one) => one.slice(7, -1).split(' ')));
   eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL)), [], 'each class a component uses is one the look has');
-  const whole = glass.chatPage({ title: 'x', body, key: 'top' });
 
   // The command, in a repository.
   const repo = installedRepo('page');
@@ -7203,7 +7285,7 @@ section('board-live', async () => {
 
   // One scale: a page's spaces and sizes of text are the shared ones.
   const own = (css) => (css.match(/(?:^|[;{\s])(?:padding|margin|gap|row-gap|column-gap|font(?:-size)?)(?:-\w+)*:[^;}]*\d(?:rem|em)\b[^;}]*/g) ?? []).map((rule) => rule.trim());
-  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details><menu class="sift">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
+  eq([own(CSS.replace(glass.TOKENS, '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
   ok(own('.a{padding:1.1rem}').length === 1, 'and one that had would be seen');
   ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
   ok(!/var\(--(?:s\d|t\d|ink|solid|done|running|waiting|stopped)/.test(glass.SLIM_ALL) && glass.SLIM_ALL.includes(`--g:${/--done:([^;]*)/.exec(glass.TOKENS)[1]};`) && !/undefined/.test(glass.SLIM_ALL) && !/<style>|const CSS/.test(read(path.join(SCRIPTS, 'catchup.mjs')) + read(path.join(SCRIPTS, 'page.mjs'))) && /prefers-reduced-transparency:reduce/.test(glass.SLIM_ALL), 'a page in a chat is made of the same colours, spaces and sizes, and of nothing else');
@@ -7320,12 +7402,12 @@ section('board-live', async () => {
     fs.writeFileSync(spec, read(spec).replace('- [ ] two', '- [x] two: done'), 'utf8');
     ok(await until(() => /event: build/.test(events), 20000), 'a check ticked in a worktree reaches an open page by itself', events);
     const drawn = (await call(first.live)).body;
-    ok(/2 of 2 checks/.test(drawn), 'and the page shows it');
-    ok(/<p id="stamp"><span id="how" role="status">Built<\/span><span id="did">updated<\/span> <time datetime="[^"]+" title="[^"]+" data-ago="short">[^<]+<\/time><\/p><\/nav>/.test(drawn) && !/#stamp\{[^}]*display:none/.test(drawn), 'the far right of the bar says whether it is live and when it last updated, at every width', /<nav[\s\S]*?<\/nav>/.exec(drawn)?.[0]);
-    ok(drawn.includes("live?'Live':'Offline'") && drawn.includes('feed.onerror=()=>how(0)') && /\[data-live=on\] #how\{--c:var\(--done\)/.test(drawn) && /\[data-live=lost\] #how\{--c:var\(--stopped\)/.test(drawn), 'in green while the server answers, in red once it does not');
+    ok(/<b>2<\/b> of 2/.test(drawn) && /2 of 2 checks/.test(drawn), 'and the page shows it');
+    ok(/<p id="stamp"><span id="how" role="status">Built<\/span> <time datetime="[^"]+" title="[^"]+" data-ago="short">[^<]+<\/time><\/p><\/nav>/.test(drawn) && !/#stamp\{[^}]*display:none/.test(drawn), 'the far right of the bar says whether it is live and when it last updated, at every width', /<nav[\s\S]*?<\/nav>/.exec(drawn)?.[0]);
+    ok(drawn.includes("live?'Live':'Offline'") && !/updated/.test(/<nav[\s\S]*?<\/nav>/.exec(drawn)[0]) && drawn.includes('feed.onerror=()=>how(0)') && /\[data-live=on\] #how\{--c:var\(--done\)/.test(drawn) && /\[data-live=lost\] #how\{--c:var\(--stopped\)/.test(drawn), 'in green while the server answers, in red once it does not');
     const { drawnOf } = await load(path.join(SCRIPTS, 'board-serve.mjs'));
     eq(drawnOf(drawn.replace(/(<p id="stamp">.*?datetime=")[^"]+/, '$12001-01-01T00:00:00.000Z')), drawnOf(drawn), 'a new time alone is not a new board');
-    ok(/Now the export/.test(drawn), 'an effort under way shows its note');
+    ok(/<p class="note"><b>Now<\/b> Now the export/.test(drawn), 'an effort under way shows its note');
     fs.writeFileSync(spec, read(spec).replace('status: accepted', 'status: implemented'), 'utf8');
     aep(repo, 'board');
     const over = (await call(first.live)).body;

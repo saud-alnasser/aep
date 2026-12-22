@@ -1946,18 +1946,38 @@ const PAUSE_MS = 10 * 60 * 1000;
 const COUNT_EVERY_MS = 60 * 1000;
 
 const minutesOf = (span) => Number(/(\d+)h/.exec(span)?.[1] ?? 0) * 60 + Number(/(\d+)m/.exec(span)?.[1] ?? 0);
+/**
+ * The working time a spec's `time:` stands at, in minutes: the last one in it,
+ * or 0. Read as `timesOf` in `contract.mjs` reads it, quotes and comment as in
+ * YAML, so a `#` or a number in the reason of an earlier one is no part of it.
+ */
+function goalOf(text) {
+  const said = (/^time:[ \t]*(.*)$/m.exec(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')?.[1] ?? '').trim();
+  let rest = (/^"([^"]*)"|^'([^']*)'/.exec(said)?.slice(1).find((part) => part !== undefined) ?? said.replace(/\s#.*$/, '')).trim();
+  let goal = 0;
+  while (rest) {
+    const one = /^(\d[\dhm ]*?)(?: \([^()]*\))?(?:, then |$)/.exec(rest);
+    if (!one) return 0;
+    goal = minutesOf(one[1]);
+    rest = rest.slice(one[0].length);
+  }
+  return goal;
+}
 const inHours = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)}h` : '', minutes % 60 || minutes < 60 ? `${minutes % 60}m` : ''].filter(Boolean).join(' ');
 
 /**
  * Counts the time an effort is worked on, in the main checkout's
  * `.aep/scratch/<effort>/time.json`: the time between one call and the next,
- * where it is under ten minutes, however many agents make them. Returns what to
+ * where it is under ten minutes, however many agents make them in its folder.
+ * `by` is the helper that made the call, which is told nothing. Returns what to
  * tell its owner, once at three quarters of the spec's `time:` and once past
  * it, or null. The model times nothing and is asked nothing until then.
  */
 export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.now() } = {}) {
   const project = projectOf(cwd);
-  const effort = project && effortOf(project, cwd, String(toolInput?.command ?? toolInput?.file_path ?? ''));
+  // Work is done in the effort's own folder. A call that only names a file of it, as a vision's look at a spec does, is none.
+  const goes = /^\s*(?:cd|pushd|set-location)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/i.exec(String(toolInput?.command ?? ''))?.slice(1).find(Boolean);
+  const effort = project && effortOf(project, goes ? path.resolve(cwd, goes) : cwd, '');
   if (!effort) return null;
   const spec = [project.top, path.join(project.main, '.aep', 'worktrees', effort)].map((top) => path.join(top, '.aep', 'efforts', effort, 'spec.md')).find((file) => fs.existsSync(file));
   if (!spec) return null;
@@ -1969,9 +1989,7 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
   const before = (stat && json(fs.readFileSync(file, 'utf8'))) || { ms: 0, at: now };
   const gap = now - before.at;
   const next = { ...before, ms: before.ms + (gap > 0 && gap < PAUSE_MS ? gap : 0), at: now };
-  // The whole line: a time is more than its first word.
-  const set = (/^time:[ \t]*(.*)$/m.exec(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')?.[1] ?? '').replace(/\s#.*$/, '').replace(/\([^()]*\)/g, '').split(', then ').pop().replace(/["']/g, '').trim();
-  const [goal, worked] = [minutesOf(set), Math.round(next.ms / 60000)];
+  const [goal, worked] = [goalOf(text), Math.round(next.ms / 60000)];
   const mark = !goal || by ? 0 : worked >= goal ? 100 : worked >= goal * 0.75 ? 75 : 0;
   const boxes = mark ? text.match(/^- \[[ x]\]/gim) ?? [] : [];
   const open = boxes.filter((box) => !/x/i.test(box)).length;

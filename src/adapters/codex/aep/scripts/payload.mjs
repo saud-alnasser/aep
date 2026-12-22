@@ -21,7 +21,7 @@ export const PAYLOAD_DIRS = ['skills', 'agents', 'templates'];
  * because `aep.mjs` keeps a worktree's disk with it, as `gate.mjs` does for the
  * repository's own check, and `footprint.mjs` for what an effort leaves outside it; `board-render.mjs` is
  * `board.mjs`'s render code, `board-serve.mjs` what keeps the board live, `glass.mjs` the look its pages
- * share, and `style.mjs` how all of them show a state.
+ * share, `sketches.mjs` the small drawings in them, and `style.mjs` how all of them show a state.
  */
 export const PAYLOAD_SCRIPTS = [
   'contract.mjs',
@@ -42,6 +42,7 @@ export const PAYLOAD_SCRIPTS = [
   'catchup.mjs',
   'page.mjs',
   'glass.mjs',
+  'sketches.mjs',
   'style.mjs',
 ];
 

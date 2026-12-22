@@ -5,9 +5,8 @@ use-when: "an effort builds or changes user interface: screens, components, layo
 # UI: design it, then prove it in the running app
 
 You are the designer on this effort. The human gave you the outcome and the
-feel; the layout, components, hierarchy, motion and copy are yours. Make
-something with a point of view that you would show a demanding designer, not a
-safe template.
+feel; the layout, components, motion and copy are yours. Make something with a
+point of view, not a safe template.
 
 ## Start from the outcome
 
@@ -20,21 +19,18 @@ this screen, what they came to do, and what they must never miss.
 UI requirements in a spec state the user, the job, the feel and the
 constraints: "a staff member finds a tenant's balance in one glance", "dense
 but calm, like Linear", "Chromium 103, no container queries". They never state
-pixel sizes, grid columns or component lists. If a spec you inherit does,
-treat those as an illustration of intent unless the human marked them binding.
+pixel sizes, grid columns or component lists; where a spec does, read those as
+intent unless the human marked them binding.
 
 ## Choose a direction and commit
 
-Decide the direction yourself: the hierarchy, the density, the type and colour
-system, the signature moment. When the human asked to choose between
+Decide the direction yourself: hierarchy, density, type and colour. When the human asked to choose between
 directions, sketch two or three that differ in substance and recommend one;
 otherwise commit to the one a strong designer would pick and say why in
-`# Decisions`. Name what you are deliberately avoiding: the generic patterns
-that make interfaces look machine-made (default card grids, gratuitous
-gradients, icon on every button, centred everything).
+`# Decisions`. Avoid the generic patterns that make interfaces look
+machine-made: default card grids, gratuitous gradients, an icon on every button.
 
-Use real data, or data shaped like it: a layout that suits invented short
-names often breaks on a long title.
+Use real data, or data shaped like it, long titles included.
 
 ## Let the look carry the meaning
 
@@ -49,18 +45,23 @@ the project's own design system says otherwise:
   what is only there if needed.
 - **Even spaces and edges**: less room inside a group than between two, so a gap
   or a break in the pattern means something.
-- **What can be pressed looks it**, and the next step stands out.
+- **A press earns its place.** It does something, or opens what cannot stand
+  here. No tab, filter, fold or hover for what fits in the open: lay it out, or cut it.
+- **What can be pressed looks it**, and nothing else does.
+- **A number has its picture**: where it stands, out of how many, never a loose
+  badge. A few things are named, not counted.
+- **A sketch before a paragraph** where something moves from one to the next.
 - **No legend, no "click here".** Where one is needed, change the look.
 - **Decoration that says nothing goes.**
 
-Check it with someone's eyes, or yours after a pause: what is this, what
-matters, what do I do next, answered before a label is read.
+Check it: what is this, what matters and what do I do next are answered before a
+label is read.
 
 ## Rough first, then look
 
 Get a rough version working end to end early, and spend most of the time
 looking at it and improving it. Each pass takes the weakest part first, and
-its new version stays only where it beats the old one beside it. Two passes at
+stays only where it beats the old one. Two passes at
 most, unless the human asks for more or a check is not met.
 
 ## Prove it in the running app
@@ -68,14 +69,13 @@ most, unless the human asks for more or a check is not met.
 Run the app. Look at every state you touched: empty, loading, full, error, the
 longest real content, the smallest supported screen. Take screenshots and judge
 them against the vision and taste as a critic would. Fix what you would fix if
-it were your product, then look again. A check like "the balance is visible
-above the fold at 1280x720" ticks with a screenshot path.
+it were your product, then look again. A check ticks with a screenshot path.
 
 ## Keep tests about behaviour
 
 Test what the user can do and see: the action works, the state shows, the error
-is announced. Never pin layout numbers, pixel sizes, or grid columns in tests;
-they freeze today's look and turn every redesign into test churn.
+is announced. Never pin layout numbers or pixel sizes; they turn every redesign
+into test churn.
 
 ## Feedback
 

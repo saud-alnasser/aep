@@ -60,12 +60,11 @@ Every spec sets one, in `time:`. Do not guess it from nothing: `aep time` says
 what finished efforts took here, by level, and yours is that, moved for what is
 different. One the human gave is used as given.
 
-It is working time, and a hook counts it. At three quarters, and once it is
-used, you are told. Then do first what the open checks need, and move the time
-as soon as you see it is wrong: `aep time <effort> 4h --why "<what took
-longer>"`. The spec keeps the first beside it, so the next
-estimate is better. One the human gave is theirs to move: say so in your
-report. It sets the pace and closes nothing: no check is dropped, weakened or
+A hook counts it. At three quarters, and once it is used, you are told (in
+Antigravity and Grok Build, ask `aep time`). Then do first what the open checks
+need, and move the time as soon as you see it is wrong: `aep time <effort> 4h
+--why "<what took longer>"`. The spec keeps the first beside it. One the human
+gave is theirs to move: say so in your report. It sets the pace and closes nothing: no check is dropped, weakened or
 skipped to fit it.
 
 ## The design arena

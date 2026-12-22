@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
-import { SHORT, bar, chatPage, withWords } from './glass.mjs';
+import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
@@ -317,9 +317,10 @@ function measureWords(item) {
   const against = item.target ? `, ${item.kind} ${item.target}${item.met === null ? '' : item.met ? ', met' : ', not met'}` : ', no target';
   return `${item.value}${against} \u00b7 ${item.run ?? 'its run is not named'}`;
 }
-const notStarted = (vision) => [
+/** What of a vision has not started; how many wait for others is in the picture, where there is one. */
+const notStarted = (vision, drawn = false) => [
   vision.ready.length ? `${vision.ready.length} ready to start: ${vision.ready.join(', ')}` : null,
-  vision.later ? `${vision.later} waiting for others` : null,
+  vision.later && !drawn ? `${vision.later} waiting for others` : null,
 ].filter(Boolean).join(', ');
 function timerWords(report) {
   const { act, why, at } = report.timer ?? {};
@@ -402,53 +403,53 @@ const toneOf = (view) => (view.state === 'waiting' && view.waits !== 'you' ? 'n'
  * The report as a page, in the look of every chat page (`chatPage` in
  * `glass.mjs`). It is shown inside a chat, whose agent may have to write it out
  * whole, so it is short: it draws no background of its own, and runs no script.
- * From three efforts in two states on, they can be filtered, and each keeps its
- * measures and what is done and next behind a press.
+ * All of it is in the open: what needs the human stands first, and each effort
+ * says what is done, what it is at and what comes next, one under the other.
  */
 export function renderHtml(report) {
-  const words = tally(report);
-  const all = words.reduce((sum, [, , , n]) => sum + n, 0);
   const soft = (text) => `<small>${text}</small>`;
-  const badge = (tone, text) => `<u class="${tone}">${escape(text)}</u>`;
+  const mark = (tone, text) => `<u class="${tone}">${escape(capital(text))}</u>`;
   const line = (name, said) => `<p class="w"><span>${escape(name)}</span>${said}</p>`;
   const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
   const card = (tone, rows) => `<div class="s ${tone}">${rows.map((row) => `<div>${row}</div>`).join('')}</div>`;
-  const amount = (name, done, of) => `${line(name, soft(`${done} of ${of}`))}${bar(done, of, `${escape(name)}: ${Number(done)} of ${Number(of)}`, { most: 40 })}`;
-  const shown = drawn(report);
-  const tones = [...new Set(shown.map(toneOf))];
-  const many = shown.length > 2;
+  const amount = (name, done, of) => `${line(name, soft(`<b>${Number(done)}</b> of ${Number(of)}`))}${bar(done, of, `${escape(name)}: ${Number(done)} of ${Number(of)}`, { most: 40 })}`;
+  // What needs the human first, then what stopped, then what runs by itself.
+  const order = ['y', 'r', 'b', 'n', 'g'];
+  const shown = [...drawn(report)].sort((a, b) => order.indexOf(toneOf(a)) - order.indexOf(toneOf(b)));
   const effort = (view) => {
     const state = view.state === 'done' ? 'g' : ['todo', 'waiting'].includes(view.state) && toneOf(view) === 'n' ? 'b' : toneOf(view);
     const at = view.state === 'done' ? STAGES.length : view.index;
-    const told = (label, text) => (text ? `<p>${soft(label)} ${escape(text)}</p>` : '');
-    const more = [
+    const steps = [['g', 'Done', view.done], ['b', 'Now', view.now], ['', 'Next', view.next]].filter(([, , text]) => text);
+    return `<div class="s ${toneOf(view)}">${[
+      `${mark(toneOf(view), view.word)}<h3>${escape(view.title)}</h3>`,
+      `<div class="${state}">${line('Stage', `<b>${escape(view.label)}</b>`)}${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`,
+      view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
       ...view.measures.map((item) => {
         const own = Math.max(0, Math.min(100, item.number));
         return `<div class="${SHORT[measureState(item)]}">${line(item.name, `<b>${escape(measureWords(item))}</b>`)}${item.percent ? bar(0, 100, `${escape(item.name)}: ${own} of 100`, { here: own, goal: item.goal, most: 40 }) : ''}</div>`;
       }),
       view.measure ? `<p>${soft(escape(view.measure))}</p>` : '',
-      view.time ? told('Time', view.time.words) : '',
+      view.time ? line('Time', soft(escape(view.time.words))) : '',
       worthSaying(view.output) ? `<p class="${view.output.over ? 'r' : 'n'}"><b class="t">Takes ${escape(view.output.words)}</b></p>` : '',
-      told('Done', view.done), told('Next', view.next),
-    ].join('');
-    return `<div class="s ${toneOf(view)}">${[
-      `${badge(toneOf(view), view.word)}<h3>${escape(view.title)}</h3>`,
-      `<div class="${state}">${line('Stage', `<b>${escape(view.label)}</b>`)}${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`,
-      view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
-      told('Now', view.now),
-      many && more ? `<details><summary>Done and next</summary>${more}</details>` : more,
+      steps.length ? `<ol class="rail">${steps.map(([tone, label, text]) => `<li${tone ? ` class="${tone}"` : ''}>${soft(label)}<span>${escape(capital(text))}</span></li>`).join('')}</ol>` : '',
     ].join('')}</div>`;
   };
-  const cards = `<div class="k">${shown.map(effort).join('')}</div>`;
-  const names = { b: 'Running', y: 'Needs you', n: 'Waiting', r: 'Stopped', g: 'Landed' };
-  const label = (tone, name, on) => `<label${tone ? ` class="${tone}"` : ''}><input type="radio" name="f"${on ? ' checked' : ''}>${name}</label>`;
-  const efforts = many && tones.length > 1
-    ? `<div class="sift"><menu>${label('', `All ${shown.length}`, true)}${Object.keys(names).filter((tone) => tones.includes(tone)).map((tone) => label(tone, `${names[tone]} ${shown.filter((view) => toneOf(view) === tone).length}`)).join('')}</menu>${cards}</div>` : cards;
+  const efforts = `<div class="k even">${shown.map(effort).join('')}</div>`;
+  // Where all of it stands, as one picture; one effort's report has its own bar.
+  const visions = report.visions.filter((vision) => vision.total);
+  const sum = (count) => visions.reduce((total, vision) => total + count(vision), 0);
+  const picture = single(report) || !shown.length ? '' : road({
+    stages: STAGES, next: sum((vision) => vision.ready.length + vision.later), landed: visions.length ? sum((vision) => vision.merged) : report.counts.done,
+    efforts: shown.map((view) => {
+      const [, id, name] = /^(#\d+)? ?(?:\u00b7 )?(.*)$/s.exec(view.title);
+      return { at: view.index, tone: toneOf(view), id: escape(id ?? name), name: '', word: escape(view.word.split(':')[0]) };
+    }),
+  });
   const row = (tone, titles, text) => (titles.length ? `${titles.map(([own, title]) => `<b class="t ${SHORT[own]}">${escape(title)}</b>`).join(', ')} ${escape(text)}` : `<span class="t ${tone}">${escape(text)}</span>`);
   const asked = report.decisions.map((item) => [
     `<p><b>${escape(item.question)}</b>${named(report, item) ? ` ${soft(escape(item.title))}` : ''}</p>`,
-    item.options.length ? `<p>${item.options.map((option) => badge(option === item.recommend ? 'y' : 'n', option)).join('')}</p>` : '',
-    item.recommend ? `<p>${soft('I recommend')} ${escape(item.recommend)}</p>` : '',
+    item.options.length ? `<ol class="picks">${item.options.map((option) => `<li>${escape(option)}${option === item.recommend ? ` ${mark('y', 'I recommend')}` : ''}</li>`).join('')}</ol>` : '',
+    item.recommend && !item.options.includes(item.recommend) ? `<p>${soft('I recommend')} ${escape(item.recommend)}</p>` : '',
   ].join(''));
   const timer = timerWords(report);
   const yours = report.efforts.some((view) => toneOf(view) === 'y');
@@ -457,8 +458,9 @@ export function renderHtml(report) {
     title: TITLES[report.kind],
     body: [
       `<header class="s ${lead}"><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p>${escape(report.scope.title)}</p>`,
-      ...report.visions.filter((vision) => vision.total).map((vision) => `<div>${amount(vision.title === report.scope.title ? 'Landed' : vision.title, vision.merged, vision.total)}${notStarted(vision) ? `<p>${soft(escape(notStarted(vision)))}</p>` : ''}</div>`),
-      single(report) || !all ? '' : `<p>${words.map(([, said, tone]) => badge(tone, said)).join('')}${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
+      picture,
+      ...visions.map((vision) => `<div>${amount(vision.title === report.scope.title ? 'Landed' : vision.title, vision.merged, vision.total)}${notStarted(vision, Boolean(picture)) ? `<p>${soft(escape(capital(notStarted(vision, Boolean(picture)))))}</p>` : ''}</div>`),
+      single(report) || !diskWords(report).length ? '' : `<p>${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
       '</header>',
       section(`${HEADINGS.needs} Needs you`, asked.length ? card('y', asked) : '<p>Nothing needs you.</p>'),
       ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, card('r', report.resume.map((item) => row('r', [['stopped', item.title]], `${item.why}; ${item.text}`))))] : []),

@@ -12,6 +12,8 @@
 // (Chromium); elsewhere the bar is blurred, and it is solid for a person who
 // asks for less transparency or more contrast.
 
+import { STAGE_SKETCH, sketch } from './sketches.mjs';
+
 /**
  * What every page is measured by: the colours, in light and in dark, where a
  * state's colour reads on a sheet at 4.5 to 1 or more; eight spaces (`--s1` to
@@ -53,7 +55,14 @@ export const wordsIn = (body) => body
   .replace(/<\/dt>/g, ': ').replace(/<\/(?:h\d|p|li|div|article|summary|footer|header|section)>/g, '\n')
   .replace(/<[^>]*>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\(([^()\n]+)\) (?=\1)/g, '').replace(/ (?=: )/g, '').replace(/ ?\n[\s]*/g, '\n').trim();
 
-/** The parts: a sheet, a bar of cells, a badge for a state, a chip for a name, the track of an effort's stages. */
+/**
+ * The shape of each state, before its word, so a state is told without its colour:
+ * a dot is done, an arrow runs, a diamond is the human's, a square has stopped, a
+ * ring is none of these. It is no pill: only a button has a button's look.
+ */
+const shapes = (el, [g, b, y, r, n], size) => `${el}::before{content:"";flex:none;width:${size};height:${size};border-radius:50%;background:var(--c)}${g ? `${g}::before{border-radius:50%}` : ''}${b}::before{border-radius:0;clip-path:polygon(8% 0,100% 50%,8% 100%)}${y}::before{border-radius:2px;rotate:45deg;scale:.86}${r}::before{border-radius:2px}${n}::before{background:none;box-shadow:inset 0 0 0 2px var(--c)}`;
+
+/** The parts: a sheet, a bar of cells, a state's mark, a chip for a name, the track of an effort's stages. */
 export const PARTS = `
 *,*::before,*::after{box-sizing:border-box;min-width:0}
 .sheet{background:var(--sheet);border-radius:var(--round);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--edge),0 1px 2px var(--shade),0 18px 48px -18px var(--shade)}
@@ -64,10 +73,9 @@ export const PARTS = `
 .track{display:grid;gap:var(--s2);align-content:start}.track .cells{gap:var(--s1);height:var(--s4)}.track .cells>i{border-radius:7px}
 .track .names{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s1);color:var(--ink-2);font-size:var(--t1);line-height:1.3}
 .track .here{color:var(--c);font-weight:600}
-.badge,.chip{display:inline-block;border-radius:99px;font-size:var(--t1);font-weight:600;line-height:1.3;white-space:nowrap}
-.badge{padding:var(--s1) var(--s3);color:var(--c);background:color-mix(in oklab,var(--c2),transparent 82%);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2),transparent 62%),inset 0 1px 0 var(--edge)}
-.chip{padding:var(--s1) var(--s2);font-weight:500;color:var(--ink-2);background:var(--well);box-shadow:inset 0 0 0 1px var(--rule)}
-.chips{display:inline-flex;gap:var(--s1)}
+.badge{display:inline-flex;align-items:center;gap:var(--s2);color:var(--c);font-size:var(--t2);font-weight:600;line-height:1.3}
+${shapes('.badge', ['', '.badge.s-running', '.badge.s-waiting', '.badge.s-stopped', '.badge.s-todo'], '.7em')}
+.chip{color:var(--ink-2);font-size:var(--t2);white-space:nowrap}.chips{display:inline-flex;gap:var(--s2)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.sheet{background:var(--solid)}}
 `;
 
@@ -80,6 +88,16 @@ radial-gradient(70vmax 56vmax at 60% 104%,color-mix(in oklab,var(--done-2),trans
 var(--base)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.sky{background:var(--base)}}
 `;
+
+/** How a sketch is drawn: soft for the thing, its colour for the part to look at. */
+export const LINES = '.line{fill:none;stroke:var(--q);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.line[class*=" "]{stroke:var(--c)}.soft{fill:var(--l)}.full{fill:var(--c)}';
+
+/**
+ * The whole of the work as one picture: what is not started, the five stages and
+ * what has landed, a sketch each, joined as one road, with every effort standing
+ * at the stage it has reached. A count stands only at the two ends.
+ */
+export const ROAD = '.road{--c:var(--q);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin:0;padding:0;list-style:none;text-align:center;font-size:var(--t1);line-height:1.3}.road>li{position:relative}.road svg{display:block;height:56px;max-width:100%;margin:0 auto var(--s2)}.road>.off svg{opacity:.5}.road>.off>b{color:var(--q);font-weight:400}.road>li+li::before{content:"";position:absolute;right:calc(50% + 34px);top:27px;width:calc(100% - 60px);height:2px;background:var(--l)}.road strong{display:block;font-size:var(--t5);line-height:1.2;color:var(--c)}.road p{margin-top:var(--s2);color:var(--c);font-weight:600}.road p b{display:block;color:var(--foreground,var(--ink))}@media(max-width:560px){.road{grid-auto-flow:row;gap:var(--s3)}.road>li{display:grid;grid-template-columns:var(--s7) 5rem 1fr;gap:0 var(--s3);align-items:center;text-align:left}.road svg{height:40px;margin:0}.road svg,.road>li>b{grid-row:1}.road p,.road strong{grid-column:3;margin:0}.road p b{display:inline}.road>.off,.road>li+li::before{display:none}}';
 
 /**
  * The same look for a page that is written out inside a chat, where each letter
@@ -100,50 +118,71 @@ small{font-size:var(--t1);color:var(--q)}
 `],
   [/<footer/, 'footer{padding-top:var(--s3);border-top:1px solid var(--l);font-size:var(--t1);color:var(--q)}'],
   [/class="s[ "]/, '.s{padding:var(--s5);border-radius:var(--s5);background:linear-gradient(165deg,color-mix(in oklab,var(--c),transparent 84%),transparent 55%),var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 1px light-dark(#fff,#ffffff33);break-inside:avoid}.s.n{background:var(--k)}.s.old{background:var(--z) 0 0/100% 6px no-repeat,var(--k)}.s>*+*{margin-top:var(--s2)}@media(max-width:560px){.s{padding:var(--s4)}}@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.s{background:var(--k)}}'],
-  [/<u[ >]/, 'u{display:inline-block;margin:0 var(--s2) var(--s1) 0;padding:var(--s1) var(--s3);border-radius:var(--s4);font-weight:600;font-size:var(--t1);line-height:1.3;text-decoration:none;color:var(--c);background:color-mix(in oklab,var(--c) 10%,var(--k));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c),transparent 60%)}u::first-letter{text-transform:uppercase}'],
+  [/<u[ >]/, `u{display:inline-flex;align-items:center;gap:var(--s2);margin-right:var(--s3);font-weight:600;font-size:var(--t1);line-height:1.3;text-decoration:none;color:var(--c)}${shapes('u', ['', 'u.b', 'u.y', 'u.r', 'u.n'], '.7em')}`],
   [/<i[ >]|class="(?:[^"]* )?old/, ':root{--z:repeating-linear-gradient(135deg,color-mix(in oklab,var(--q),transparent 45%) 0 3px,color-mix(in oklab,var(--q),transparent 82%) 0 7px)}'],
   [/<i[ >]/, 'i{display:block;height:var(--s4);margin:var(--s1) 0 var(--s4);border-radius:6px;--w:calc((100% + 4px)/var(--n));background:linear-gradient(#ffffff70,#fff0 45%),linear-gradient(90deg,var(--g) calc(var(--d)*var(--w) - 2px),var(--c) 0 calc((var(--d) + var(--h,0))*var(--w) - 2px),var(--l) 0);-webkit-mask:var(--m);mask:var(--m);--m:repeating-linear-gradient(90deg,#000 0 calc(var(--w) - 4px),#0000 0 var(--w))}i:last-child{margin-bottom:0}i.old{background:linear-gradient(90deg,#0000 calc(var(--d)*var(--w) - 2px),var(--k) 0),linear-gradient(90deg,#0000 calc(var(--d)*var(--w) - 2px),var(--l) 0),var(--z)}'],
   [/<em /, 'em{display:block;width:2px;height:var(--s5);margin:calc(-1*(var(--s6) + var(--s1))) 0 var(--s3) calc(var(--p)*1%);background:currentColor}'],
-  [/class="k[ "]/, '.k{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}.k>*{min-width:0}'],
-  [/class="w[ "]/, '.w{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--s3)}.w b{color:var(--c)}'],
-  [/<(?:menu|details)\b/, 'menu{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0}menu label,summary{padding:var(--s2) var(--s4);border-radius:10px;font-size:var(--t1);font-weight:600;line-height:1.3;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 -3px var(--l)}:is(menu label,summary):hover{box-shadow:inset 0 0 0 1px var(--q),inset 0 -3px var(--l)}menu input{position:absolute;opacity:0}menu label:not([class]){--c:var(--foreground,var(--ink))}menu label:has(:checked){color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}menu label:has(:focus-visible),summary:focus-visible{outline:2px solid;outline-offset:2px}'],
-  [/<details/, 'summary{width:fit-content}details>*+*{margin-top:var(--s3)}details[open]>summary{color:var(--q)}'],
-  [/class="steps"/, `.steps{display:grid;gap:var(--s4)}.steps>div{grid-area:2/1;min-width:0;visibility:hidden}${[1, 2, 3, 4, 5, 6, 7].map((n) => `.steps:has(label:nth-of-type(${n}) :checked)>div:nth-of-type(${n})`).join(',')}{visibility:visible}.steps>div>*+*{margin-top:var(--s3)}`],
-  [/class="sift"/, `.sift>*+*{margin-top:var(--s4)}${['b', 'y', 'n', 'r', 'g'].map((c) => `.sift:has(.${c} :checked) .k>:not(.${c})`).join(',')}{display:none}`],
-  [/class="flow/, '.flow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s5);text-align:center;font-size:var(--t1)}.flow>*{position:relative}.flow>*+*::before{content:"";position:absolute;left:-21px;top:36px;width:18px;height:2px;background:var(--c)}.flow>*+*::after{content:"";position:absolute;left:-10px;top:33px;width:6px;height:6px;border:solid var(--c);border-width:2px 2px 0 0;rotate:45deg}.flow svg{height:72px;margin:0 auto var(--s1)}'],
+  [/class="k[ "]/, '.k{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}.k>*{min-width:0}.even>:last-child:nth-child(odd){grid-column:1/-1}'],
+  [/class="w[ "]/, '.w{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--s3)}.w b{color:var(--c)}.w small b{color:var(--foreground,var(--ink));font-size:var(--t4)}'],
+  [/<details/, 'summary{width:fit-content;padding:var(--s2) var(--s4);border-radius:10px;font-size:var(--t1);font-weight:600;line-height:1.3;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 -3px var(--l)}summary:hover{box-shadow:inset 0 0 0 1px var(--q),inset 0 -3px var(--l)}summary:focus-visible{outline:2px solid;outline-offset:2px}details>*+*{margin-top:var(--s3)}details[open]>summary{color:var(--q)}pre{overflow-x:auto;font-size:var(--t1)}'],
+  [/class="no"/, '.no{display:inline-grid;place-items:center;flex:none;width:var(--s6);height:var(--s6);border-radius:50%;font-size:var(--t3);font-weight:600;color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}h3 .no{margin-right:var(--s2)}'],
+  [/class="steps"/, '.steps{display:grid;gap:var(--s5) 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));padding:0;list-style:none}.steps>li{position:relative;padding-right:var(--s5)}.steps>li::after{content:"";position:absolute;left:var(--s7);right:var(--s4);top:15px;height:2px;background:var(--l)}.steps>li:last-child::after{display:none}.steps>li>*+*{margin-top:var(--s2)}.steps>li>.name{display:block}.steps svg{height:72px}'],
+  [/class="rail"/, '.s>.rail{margin-top:var(--s4)}.rail{padding:0;list-style:none}.rail>li{position:relative;display:grid;grid-template-columns:2.75rem 1fr;padding:0 0 var(--s2) var(--s5)}.rail>li:last-child{padding-bottom:0}.rail>li::before{content:"";position:absolute;left:0;top:.35em;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--q)}.rail>.g::before{background:var(--c);box-shadow:none}.rail>.b::before{box-shadow:inset 0 0 0 2px var(--c),inset 0 0 0 4px var(--k),inset 0 0 0 8px var(--c)}.rail>li:not(:last-child)::after{content:"";position:absolute;left:5px;top:calc(.35em + 14px);bottom:calc(2px - .35em);width:2px;background:var(--l)}'],
+  [/class="ticks"/, '.ticks{display:grid;gap:var(--s2);padding:0;list-style:none}.ticks>li{position:relative;padding-left:var(--s5)}.ticks>li::before{content:"";position:absolute;left:0;top:.35em;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--q)}.ticks>.g::before{left:4px;top:.2em;width:6px;height:12px;border:solid var(--c);border-width:0 2.5px 2.5px 0;border-radius:0;box-shadow:none;rotate:40deg}'],
+  [/class="picks"/, '.picks{display:grid;gap:var(--s1);margin-top:var(--s2);padding-left:var(--s5)}.picks li::marker{font-weight:600}.picks u{margin-left:var(--s2)}'],
+  [/class="road"/, `${ROAD}.s>.road,.s>.road+*{margin-top:var(--s5)}`],
+  [/class="flow/, '.flow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s5);text-align:center;font-size:var(--t1)}.flow>*{position:relative}.flow>*+*::before{content:"";position:absolute;left:-21px;top:36px;width:18px;height:2px;background:var(--c)}.flow>*+*::after{content:"";position:absolute;left:-10px;top:33px;width:6px;height:6px;border:solid var(--c);border-width:2px 2px 0 0;rotate:45deg}.flow>.r::before{background:repeating-linear-gradient(90deg,var(--c) 0 4px,#0000 0 7px)}.flow>.off{color:var(--q)}.flow>.off svg{opacity:.5}.flow svg{height:72px;margin:0 auto var(--s1)}.s .flow{margin-bottom:var(--s3)}'],
   [/<table/, '.table{overflow-x:auto;border-radius:var(--s4);box-shadow:inset 0 0 0 1px var(--l)}table{width:100%;border-collapse:collapse}td,th{padding:var(--s3) var(--s4);text-align:left;font-weight:400}thead th{font-size:var(--t1);color:var(--q)}tbody tr{border-top:1px solid var(--l)}tbody th{font-weight:600}tr[class]{background:color-mix(in oklab,var(--c),transparent 90%)}td u{margin:0;white-space:nowrap}'],
   [/class="lane/, '.lane{display:flex;gap:4px}.lane>*{flex:var(--n,1);min-width:0;padding:var(--s2) 0;border-radius:8px;text-align:center;font-size:var(--t1);font-weight:600;color:var(--c);background:color-mix(in oklab,var(--c) 22%,var(--k))}.lane>.old{color:inherit;background:linear-gradient(color-mix(in oklab,var(--k),transparent 35%) 0 0),var(--z)}.lane>.look{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--c),transparent 40%)}.lane>.old.look{color:var(--q)}'],
   [/class="chart/, '.chart{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s4);align-items:center}.chart>div>div{height:var(--s3);width:calc(var(--n)*1%);border-radius:4px;background:var(--c)}.chart>div>.old{background:var(--z)}.chart>div>*+*{margin-top:var(--s1)}.chart u{margin:0;justify-self:start}'],
   [/class="call/, '.call{padding:var(--s4) var(--s5);border-radius:var(--s4);background:color-mix(in oklab,var(--c) 10%,var(--k));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c),transparent 60%)}.call>*+*{margin-top:var(--s2)}'],
   [/<kbd/, '.keys{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);align-items:center}kbd{padding:var(--s1) var(--s3);border-radius:9px;text-align:center;font:600 var(--t1) var(--font-sans,system-ui);box-shadow:inset 0 0 0 1px var(--l)}'],
   [/class="num/, '.num{font-size:var(--t5);font-weight:600;line-height:1.3}'],
-  [/<svg (?!viewBox="0 0 14 14")/, 'svg{display:block;max-width:100%}svg text{font:var(--t1) var(--font-sans,system-ui);fill:currentColor}svg text[class]{fill:var(--c);font-weight:600}.line{fill:none;stroke:var(--q);stroke-width:2}.line[class*=" "]{stroke:var(--c)}.soft{fill:var(--l)}.full{fill:var(--c)}'],
+  [/<svg (?!viewBox="0 0 14 14")/, 'svg{display:block;max-width:100%}svg text{font:var(--t1) var(--font-sans,system-ui);fill:currentColor}svg text[class]{fill:var(--c);font-weight:600}'],
+  [/<svg (?!viewBox="0 0 14 14")/, LINES],
 ].map(([where, css]) => [where, css.trim().replace(/var\(--(s\d|t\d|ink|ink-2|solid|done|running|waiting|stopped)\)/g, (_, name) => new RegExp(`--${name}:((?:light-dark\\([^)]*\\)|[^;}])+)`).exec(TOKENS)[1])]);
 
 /** The style of a chat page whose body is `body`: the parts it uses, and no other. */
 export const slim = (body) => SLIM.filter(([where]) => where.test(body)).map(([, css]) => css).join('\n');
 
-/** The style of some of those parts alone, for a page with a style of its own: the board. */
-export const partsFor = (body) => SLIM.slice(1).filter(([where]) => where.test(body)).map(([, css]) => css).join('\n');
-
 /** Every part at once, for a check. */
 export const SLIM_ALL = SLIM.map(([, css]) => css).join('\n');
 
+/** The ways a body names a part of its own: `<steps>` of `<step>`, and `<draw is="phone">`. */
+const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name, a, b]) => [name, a ?? b]));
+
 /**
  * A page for a chat, whole: `body` and the style it uses. A `<steps>` of
- * `<step name="">` becomes buttons with one picture each, the first shown, or the
- * one marked `on`. No page has a key to its colours or says what can be pressed:
- * a colour stands beside its word, and a button looks like one.
+ * `<step name="">` becomes numbered steps side by side, all of them in the open,
+ * and a `<draw is="phone">` its sketch with the words in it. No page has a key to
+ * its colours, and none hides what it says behind something to press.
  */
 export function chatPage({ title, body }) {
-  let group = 0;
-  const out = body.replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => {
-    group += 1;
-    const steps = [...inner.matchAll(/<step((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>([\s\S]*?)<\/step>/g)].map(([, attrs, html]) => ({ html: html.trim(), on: /\son(?=\s|$)/.test(attrs), name: /\sname="([^"]*)"/.exec(attrs)?.[1] ?? '', tone: /\sclass="([^"]*)"/.exec(attrs)?.[1] ?? '' }));
-    const first = Math.max(0, steps.findIndex((step) => step.on));
-    return `<div class="steps"><menu>${steps.map((step, i) => `<label${step.tone ? ` class="${step.tone}"` : ''}><input type="radio" name="s${group}"${i === first ? ' checked' : ''}>${i + 1}. ${step.name}</label>`).join('')}</menu>${steps.map((step) => `<div>${step.html}</div>`).join('')}</div>`;
-  });
+  const out = body
+    .replace(/<draw\b([^>]*)>([\s\S]*?)<\/draw>/g, (_, attrs, words) => {
+      const { is, class: tone } = attrsOf(attrs);
+      return `<div${tone ? ` class="${tone}"` : ''}>${sketch(is)}${words.trim()}</div>`;
+    })
+    .replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => `<ol class="steps">${[...inner.matchAll(/<step\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/step>/g)].map(([, attrs, html], i) => {
+      const { name = '', class: tone } = attrsOf(attrs);
+      return `<li${tone ? ` class="${tone}"` : ''}><b class="no">${i + 1}</b><b class="name">${name}</b>${html.trim()}</li>`;
+    }).join('')}</ol>`);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>\n${slim(out)}\n</style>\n${out}\n</html>\n`;
+}
+
+/**
+ * The road (`ROAD`): `efforts` are `{ at, tone, id, name, word }`, `at` the stage
+ * from 0, their words already safe. An end with nothing in it is left out.
+ */
+export function road({ stages, efforts, next = 0, landed = 0, most = 3 }) {
+  const end = (key, name, n, tone) => (n ? `<li class="${tone}">${sketch(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}</strong></li>` : '');
+  const urgent = ['y', 'r', 'b', 'n', 'g'];
+  const stops = stages.map((stage, at) => {
+    const here = efforts.filter((effort) => effort.at === at).sort((a, b) => urgent.indexOf(a.tone) - urgent.indexOf(b.tone));
+    const more = here.length > most ? here.length - most + 1 : 0;
+    return `<li class="${here[0]?.tone ?? 'off'}">${sketch(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${here.slice(0, more ? most - 1 : most).map((effort) => `<p class="${effort.tone}"><b>${effort.id}${effort.name ? ` ${effort.name}` : ''}</b> ${effort.word}</p>`).join('')}${more ? `<p class="n">and ${more} more</p>` : ''}</li>`;
+  }).join('');
+  return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g')}</ol>`;
 }
 
 /** The letter a chat page has for a state. */
@@ -187,7 +226,7 @@ function filled(parts, of, most) {
 
 const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** A state in words, in its colour. */
+/** A state: its shape and its word, in its colour. */
 export const badge = (state, text) => `<span class="badge s-${state}">${safe(text)}</span>`;
 
 /**

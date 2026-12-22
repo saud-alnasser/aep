@@ -4,11 +4,12 @@
 //
 // A person reads down: what needs them, what is moving, what comes next, what
 // landed. It is drawn like every page of AEP's, as `/aep:explain` has it: each
-// part has a heading and one line that says what it shows, a colour has the one
-// meaning the key gives it, and whatever can be pressed is marked. The material
-// is `glass.mjs`'s.
+// part has a heading and one line that says what it shows, a state is a shape and
+// its word in the one colour it has everywhere, and nothing waits behind a press.
+// The material is `glass.mjs`'s, the drawings `sketches.mjs`'s.
 
-import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, partsFor, sky, track, withWords, wordsIn } from './glass.mjs';
+import { LENS, LINES, PARTS, ROAD, SHORT, SKY, TOKENS, badge, cells, road, sky, track, withWords, wordsIn } from './glass.mjs';
+import { sketch } from './sketches.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -80,7 +81,7 @@ function when(at) {
  * The far right of the bar: whether the page is live, and when what it shows
  * was last updated. A page nobody serves says when it was built.
  */
-const stamp = (now) => `<p id="stamp"><span id="how" role="status">Built</span><span id="did">updated</span> ${when(now).replace(' data-ago', ' data-ago="short"')}</p>`;
+const stamp = (now) => `<p id="stamp"><span id="how" role="status">Built</span> ${when(now).replace(' data-ago', ' data-ago="short"')}</p>`;
 
 /** Each state of a map's row: its colour's state in `style.mjs`, and its word here. */
 const MAP = {
@@ -113,49 +114,72 @@ function pointOf(item) {
 
 // --- the parts ------------------------------------------------------------------
 
+const namesOf = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+/** An effort's number apart from its words: `['#4', 'Pay when booking']`. */
+const partsOf = (name) => {
+  const [, id = '', words] = /^(?:(#\d+) \u00b7 )?(.*)$/s.exec(headed(name));
+  return [id, words];
+};
+const nameIn = (board, effort) => board.efforts.find((item) => item.effort === effort)?.name ?? nameOf({ effort });
+const stageOf = (effort, stages) => Math.max(0, Math.min(stages.length - 1, Number(effort.stage_index ?? stages.indexOf(effort.stage)) || 0));
+/** Where an effort stands, in a word: what its colour says. */
+function wordOf(effort) {
+  if (effort.status === 'implemented') return 'ready to merge';
+  if (effort.status === 'held twice') return 'held by two branches';
+  return (effort.waiting ?? []).length ? 'needs you' : STATES[laneState(effort)].word;
+}
+
+/** How far a vision is: a cell for each effort on its map, and under each run of cells what they are and how many. */
+function renderStrip(vision) {
+  const total = vision.rows.length;
+  const title = escape(visionTitle(vision));
+  if (!total) return `<div class="strip"><h2>${title}</h2><p class="soft">No map yet: add an <code># Efforts</code> table to <code>visions/${escape(vision.slug)}.md</code></p></div>`;
+  const count = (state) => vision.rows.filter((row) => row.state === state).length;
+  const runs = [['merged', 'landed'], ['flight', 'under way'], ['ready', 'ready to start'], ['blocked', 'held up']].map(([state, word]) => [state, count(state), word]).filter(([, n]) => n);
+  return `<div class="strip"><h2>${title}</h2>
+${cells([['done', count('merged')], ['running', count('flight')]], total, `${title}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}<p class="runs" aria-hidden="true">${runs.map(([state, n, word]) => `<span class="s-${MAP[state].state}" style="--n:${n}"><b>${n}</b> ${word}</span>`).join('')}</p></div>`;
+}
+
 function renderHeader(data) {
-  const { board, repoName, now, window: win, visions } = data;
+  const { board, repoName, now, window: win, visions, stages, groups } = data;
   const waiting = Number(data.waitingCount);
   const open = board.efforts.length;
-  const under = open ? `${plural(open, 'effort')} under way` : 'Nothing is under way';
-  const landed = Number(win.count) ? `${Number(win.count)} landed in the last ${Number(data.windowDays)} days` : '';
-  const title = waiting ? `${plural(waiting, 'thing')} ${waiting === 1 ? 'needs' : 'need'} you` : open ? 'Nothing needs you' : 'All quiet';
-  const strips = visions.map((vision, at) => {
-    const total = vision.rows.length;
-    if (!total) return `<div class="strip sheet"><p><b>${escape(visionTitle(vision))}</b><span>no map yet: add an <code># Efforts</code> table to <code>visions/${escape(vision.slug)}.md</code></span></p></div>`;
-    const count = (state) => vision.rows.filter((row) => row.state === state).length;
-    const tally = ['flight', 'ready', 'blocked'].filter(count).map((state) => badge(MAP[state].state, `${count(state)} ${MAP[state].word.toLowerCase()}`)).join('');
-    return `<a class="strip sheet" href="#map-${at + 1}"><p><b>${escape(visionTitle(vision))}</b><span><b>${count('merged')}</b> of ${total} landed</span></p>
-${cells([['done', count('merged')], ['running', count('flight')]], total, `${escape(visionTitle(vision))}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}<p class="tally">${badge('done', `${count('merged')} landed`)}${tally}</p></a>`;
-  }).join('\n');
+  // It names what needs the human; how many is never the news.
+  const asking = [...new Set(groups.map((group) => (group.code ? partsOf(nameIn(board, group.name))[1] : group.name)))];
+  const title = !waiting ? (open ? 'Nothing needs you' : 'All quiet') : asking.length > 2 ? `${asking.length} efforts need you` : `${namesOf(asking)} ${asking.length === 1 ? 'needs' : 'need'} you`;
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
+  const picture = road({
+    stages, next, landed: Number(win.count),
+    efforts: board.efforts.map((effort) => {
+      const [id, words] = partsOf(effort.name ?? nameOf({ effort: effort.effort }));
+      return { at: stageOf(effort, stages), tone: SHORT[laneState(effort)], id: escape(id), name: escape(words), word: escape(wordOf(effort)) };
+    }),
+  });
   const tabs = [['waiting', 'Needs you', waiting], ['flight', 'Under way', open], ['next', 'Up next', next], ['merges', 'Landed', Number(win.count)]].filter(([, , n]) => n);
   return `${sky({ waiting, running: open, done: Number(win.count) })}
-<nav class="bar lens" aria-label="Parts of the board"><b>${escape(repoName)}</b><div>${tabs.map(([id, label, n]) => `<a href="#${id}"${id === 'waiting' ? ' class="hot"' : ''}>${label} <span>${n}</span></a>`).join('')}</div>${stamp(now)}</nav>
+<nav class="bar lens" aria-label="Parts of the board"><b>${escape(repoName)}</b><div>${tabs.map(([id, label]) => `<a href="#${id}"${id === 'waiting' ? ' class="hot"' : ''}>${label}</a>`).join('')}</div>${stamp(now)}</nav>
 <header class="top">
-<h1>${title}</h1>
-<p class="say">${[under, landed].filter(Boolean).join(', ')}.</p>
-${strips}
+<h1>${escape(title)}</h1>
+<div class="hero sheet">${picture}
+${visions.map(renderStrip).join('\n')}</div>
 </header>`;
 }
 
 function renderWaiting(data) {
-  const { groups } = data;
-  const nameFor = (group) => data.board.efforts.find((effort) => effort.effort === group.name)?.name ?? nameOf({ effort: group.name });
-  let n = 0;
-  const asks = groups.map((group) => `<article class="ask sheet s-waiting"><header>${badge('waiting', plural(group.items.length, 'thing'))}<h3>${escape(group.code ? headed(nameFor(group)) : group.name)}</h3></header><ul>${group.items.map((item) => {
-    const [point, rest] = pointOf(item);
-    n += 1;
-    // What helps a person decide is in the open, and folded only where it is long.
-    return `<li>${rest ? `<b>${inline(point)}</b>${rest.length > 320 ? `<details id="ask-${n}"><summary>The rest of it</summary><p>${inline(rest)}</p></details>` : `<p>${inline(rest)}</p>`}` : inline(point)}</li>`;
-  }).join('')}</ul></article>`).join('');
+  const asks = data.groups.map((group) => {
+    const merge = group.items.every((item) => /^ready to merge$/i.test(String(item).trim()));
+    const [id, words] = group.code ? partsOf(nameIn(data.board, group.name)) : ['', group.name];
+    return `<article class="ask sheet s-waiting">${sketch(merge ? 'land' : 'question')}<div><p class="of">${id ? `<b>${escape(id)}</b> ` : ''}${escape(words)}</p><ul>${group.items.map((item) => {
+      const [point, rest] = pointOf(item);
+      return `<li><h3>${inline(point)}</h3>${rest ? `<p>${inline(rest)}</p>` : ''}</li>`;
+    }).join('')}</ul></div></article>`;
+  }).join('');
   return asks ? section('waiting', 'Needs you', 'Your answer moves these on.', `<div class="asks">${asks}</div>`) : '';
 }
 
 /**
  * One section, the same everywhere: its heading, one line that says what it
- * shows, then what it holds. Nothing says that it can be pressed: this is a site,
- * not a page in a chat, and its buttons look like buttons.
+ * shows, then what it holds, all of it in the open.
  */
 const section = (id, title, says, body, kind = '') => {
   return `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h">${title}</h2>${says ? `<p class="says">${says}</p>` : ''}\n${body}\n</section>`;
@@ -163,41 +187,43 @@ const section = (id, title, says, body, kind = '') => {
 
 function renderFlight(data) {
   const { board, times, outcomes, stages } = data;
-  const lanes = board.efforts.map((effort) => {
+  // What needs the human first, then what stopped, then what runs by itself.
+  const order = ['waiting', 'stopped', 'running', 'done'];
+  const lanes = [...board.efforts].sort((a, b) => order.indexOf(laneState(a)) - order.indexOf(laneState(b))).map((effort) => {
     const state = laneState(effort);
-    const at = Math.max(0, Math.min(stages.length - 1, Number(effort.stage_index ?? stages.indexOf(effort.stage)) || 0));
+    const at = stageOf(effort, stages);
     const label = effort.stage_label ?? effort.stage ?? 'plan';
     const name = effort.name ?? nameOf({ effort: effort.effort });
+    const [id, words] = partsOf(name);
     const outcome = own(outcomes, effort.effort);
-    const waits = (effort.waiting ?? []).length;
-    const word = effort.status === 'implemented' ? 'ready to merge' : effort.status === 'held twice' ? 'held by two branches' : waits ? 'needs you' : STATES[state].word;
     const total = Number(effort.checks?.total ?? 0);
-    const numbers = [effort.time ? `Time: ${effort.time.words}` : null, effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? `, ${item.kind} ${item.target}` : ''}`)].filter(Boolean);
     const above = effort.effort_level && effort.cap && data.levels.indexOf(effort.effort_level) > data.levels.indexOf(effort.cap);
     const last = own(times, effort.branch);
-    const more = [
-      effort.effort_level ? ['Reasoning effort', `${escape(effort.effort_level)}${above ? `, above its cap of ${escape(effort.cap)}` : ''}`] : null,
-      effort.vision ? ['Vision', escape(effort.vision)] : null,
-      ['Branch', `<code>${escape(effort.branch ?? effort.effort)}</code>`],
-      effort.last ? ['Last commit', `<code>${escape(effort.last.replace(/\s*\([^)]*\)\s*$/, ''))}</code>${last ? ` ${when(last)}` : ''}`] : null,
-    ].filter(Boolean);
     const key = `e-${String(effort.effort).replace(/[^\w-]/g, '-')}`;
     const note = effort.status === 'implemented' ? null : own(data.notes, effort.effort); // what it was at is over
-    return `<li class="lane sheet ${SHORT[state]} s-${state}">
-<div class="who2">${badge(state, `${capital(label)}, ${word}`)}<h3>${escape(headed(name))}</h3>${note ? `<p class="note">${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}
+    const fact = (term, value, bar = '') => `<div><dt>${term}</dt>${bar ? `<dd class="amount">${bar}</dd>` : ''}<dd>${value}</dd></div>`;
+    // What only a person looking for it wants, in one quiet line.
+    const quiet = [
+      `<code>${escape(effort.branch ?? effort.effort)}</code>`,
+      last ? `last commit ${when(last)}` : '',
+      effort.effort_level ? `${escape(effort.effort_level)} reasoning effort${above ? `, above its cap of ${escape(effort.cap)}` : ''}` : '',
+      effort.vision && data.visions.length > 1 ? `vision ${escape(effort.vision)}` : '',
+    ].filter(Boolean);
+    return `<li class="lane sheet ${SHORT[state]} s-${state}" id="${key}">
+<div class="who2">${badge(state, capital(wordOf(effort)))}<h3>${id ? `<span>${escape(id)}</span> ` : ''}${escape(words)}</h3>${outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}${note ? `<p class="note"><b>Now</b> ${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : ''}
 </div>
 <div class="how">${track(state, at, stages, escape(label), key)}
-<p class="checks">${total ? `${meter(effort.checks.ticked, total, 'checks')}<span>${Number(effort.checks.ticked)} of ${plural(total, 'check')}</span>` : '<span>No checks yet</span>'}</p>
-${numbers.map((text) => `<p class="measure">${escape(text)}</p>`).join('')}<details id="${key}"><summary>Branch and last commit</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
+<dl>${[
+    total ? fact('Checks', `<b>${Number(effort.checks.ticked)}</b> of ${total}`, meter(effort.checks.ticked, total, 'checks')) : fact('Checks', 'none yet'),
+    effort.time ? fact('Time', escape(effort.time.words)) : '',
+    effort.measure ? fact('Measure', escape(effort.measure)) : '',
+    ...(effort.measures ?? []).map((item) => fact(escape(capital(item.name)), `<b>${escape(item.value)}</b>${item.target ? `, ${escape(item.kind)} ${escape(item.target)}` : ''}`)),
+  ].join('')}</dl></div>
+<p class="quiet">${quiet.map((text) => `<span>${text}</span>`).join('')}</p>
 </li>`;
   }).join('\n');
   if (!lanes) return section('flight', 'Nothing is under way', '', '<div class="sheet"><p class="empty">Open an effort and its lane appears here.</p></div>');
-  const states = board.efforts.map(laneState);
-  const names = [['running', 'Running'], ['waiting', 'Needs you'], ['stopped', 'Stopped'], ['done', 'Landing']].filter(([state]) => states.includes(state));
-  const button = (id, name, tone = '') => `<label${tone ? ` class="${tone}"` : ''}><input type="radio" name="flight-by" id="by-${id}"${id === 'all' ? ' checked' : ''}>${name}</label>`;
-  const list = `<ol class="lanes k">${lanes}</ol>`;
-  return section('flight', 'Under way', 'Each one goes through five stages, from plan to land.', states.length > 2 && names.length > 1
-    ? `<div class="sift"><menu>${button('all', `All ${states.length}`)}${names.map(([state, name]) => button(state, `${name} ${states.filter((one) => one === state).length}`, SHORT[state])).join('')}</menu>${list}</div>` : list);
+  return section('flight', 'Under way', 'Each one goes through five stages, from plan to land.', `<ol class="lanes">${lanes}</ol>`);
 }
 
 /** What a vision has not started: what can start now, then what waits, and on what. */
@@ -210,7 +236,7 @@ function renderNext(data) {
   const node = (vision, dep) => {
     const row = vision.rows.find((item) => item.slug === dep || item.effort === dep);
     const state = row?.open ? laneState(row.open) : 'todo';
-    return `<li class="node s-${state}"><b>${escape(row?.open?.name ?? nameOf({ effort: row?.effort ?? String(dep) }))}</b><span>${row?.open ? `${escape(capital(row.open.stage_label ?? ''))}${state === 'waiting' ? ', needs you' : ''}` : 'Not started'}</span></li>`;
+    return `<li class="node"><b>${escape(row?.open?.name ?? nameOf({ effort: row?.effort ?? String(dep) }))}</b>${badge(state, row?.open ? capital(wordOf(row.open)) : 'Not started')}</li>`;
   };
   const draw = (list) => {
     const paths = new Map();
@@ -221,8 +247,7 @@ function renderNext(data) {
     return [...paths].map(([key, rows]) => (key ? `<div class="path"><ul class="from" aria-label="After">${rows[0].waitsOn.map((dep) => node(rows[0].vision, dep)).join('')}</ul><span class="then" aria-hidden="true"></span><ol class="nexts">${rows.map(card).join('')}</ol></div>` : `<ol class="nexts">${rows.map(card).join('')}</ol>`)).join('');
   };
   const ordered = [...rows.filter((row) => row.state === 'ready'), ...rows.filter((row) => row.state === 'blocked')];
-  const rest = draw(ordered.slice(6));
-  return section('next', 'Up next', 'What starts once the one before it has landed.', `<div class="paths">${draw(ordered.slice(0, 6))}</div>${rest ? `<details id="next-rest"><summary>${plural(ordered.length - 6, 'more effort')} further on</summary><div class="paths">${rest}</div></details>` : ''}`);
+  return section('next', 'Up next', 'What starts once the one before it has landed.', `<div class="paths">${draw(ordered.slice(0, 6))}</div>${ordered.length > 6 ? `<p class="says">And ${plural(ordered.length - 6, 'more effort')} further on, all in the map below.</p>` : ''}`);
 }
 
 /** Efforts landed a day, as columns. */
@@ -262,21 +287,24 @@ function renderMilestones(vision) {
   return `<ol class="milestones" id="milestones-${escape(vision.slug)}">${rows}</ol>`;
 }
 
-/** Each vision in full, folded: its milestones in the open, every effort of its map behind a click. */
+/** Each vision in full: its milestones, what is still to land row by row, and what has landed by its name. */
 function renderMaps(data) {
   return data.visions.filter((vision) => vision.rows.length).map((vision, i) => {
     const at = data.visions.indexOf(vision) + 1;
-    const rows = vision.rows.map((row) => {
+    const title = (row) => `<b data-slug="${escape(row.slug ?? '?')}">${escape(nameOf({ effort: row.effort ?? row.slug ?? '?' }))}</b>`;
+    const order = ['flight', 'ready', 'blocked'];
+    const rows = vision.rows.filter((row) => row.state !== 'merged').sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map((row) => {
+      const detail = row.state === 'flight' ? capital(row.open?.stage_label ?? '') : row.state === 'blocked' ? `after ${row.waitsOn.map((dep) => nameOf({ effort: String(dep) })).join(', ')}` : '';
+      return `<li class="row r-${escape(row.state)} s-${MAP[row.state].state}">${badge(MAP[row.state].state, MAP[row.state].word)}<span>${title(row)} ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
+    }).join('');
+    const past = vision.rows.filter((row) => row.state === 'merged').map((row) => {
       const landed = own(data.mergedAt, row.effort);
-      const detail = row.state === 'merged' ? (landed ? dayLabel(dayOf(landed)) : '')
-        : row.state === 'flight' ? row.open?.stage_label ?? ''
-          : row.state === 'blocked' ? `after ${row.waitsOn.map((dep) => nameOf({ effort: String(dep) })).join(', ')}` : '';
-      return `<li class="row r-${escape(row.state)} s-${MAP[row.state].state}"><span class="word">${MAP[row.state].word}</span><span><b data-slug="${escape(row.slug ?? '?')}">${escape(nameOf({ effort: row.effort ?? row.slug ?? '?' }))}</b> ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
+      return `<li class="r-merged s-done">${title(row)}${landed ? ` <span class="soft">${dayLabel(dayOf(landed))}</span>` : ''}</li>`;
     }).join('');
     const lowered = vision.effort_cap && data.board.effort_cap && vision.effort_cap !== data.board.effort_cap.level ? `<p class="soft">Its efforts run at ${escape(vision.effort_cap)} reasoning effort at most.</p>` : '';
     return section(`map-${at}`, escape(visionTitle(vision)), 'The whole map, landed or not.', `<div class="sheet">${lowered}
 ${renderMilestones(vision)}
-<details id="map-${at}-all"><summary>All ${plural(vision.rows.length, 'effort')} on the map</summary><ol class="map">${rows}</ol></details></div>`, 'vision');
+${rows ? `<ol class="map">${rows}</ol>` : ''}${past ? `<div class="past">${badge('done', 'Landed')}<ul>${past}</ul></div>` : ''}</div>`, 'vision');
   }).join('\n');
 }
 
@@ -286,16 +314,15 @@ function renderProject(hook) {
 
 function renderFooter(data) {
   const cap = data.board.effort_cap;
-  const notice = cap?.notice ?? '';
   return `<footer>
-${notice ? `<details id="cap"><summary>Reasoning effort is capped${cap.level ? ` at ${escape(cap.level)}` : ''}</summary><p>${escape(capital(notice))}.</p></details>` : ''}
+${cap?.level && cap.level !== 'max' ? `<p>Reasoning effort is capped at ${escape(cap.level)}.</p>` : ''}
 <p>Read from the repository alone${data.base ? `, <code>${escape(data.base)}</code>${data.baseSha ? ` at <code>${escape(data.baseSha)}</code>` : ''} as last fetched` : ''}${data.board.version ? `, by AEP ${escape(data.board.version)}` : ''}.</p>
 </footer>`;
 }
 
 const CSS = `${TOKENS}${PARTS}${SKY}
 :root{--pad:clamp(var(--s4),4vw,var(--s7));--k:var(--solid);--q:var(--ink-2);--l:var(--rule)}
-.g{--c:var(--done)}.b{--c:var(--running)}.y{--c:var(--waiting)}.r{--c:var(--stopped)}
+.g{--c:var(--done)}.b{--c:var(--running)}.y{--c:var(--waiting)}.r{--c:var(--stopped)}.n{--c:var(--ink-2)}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--s8);scroll-behavior:smooth}
 body{margin:0;background:var(--base);color:var(--ink);font:400 var(--t3)/1.55 var(--type);font-variant-numeric:tabular-nums;overflow-x:clip}
 h1,h2,h3,h4,p,ol,ul,dl,dd,figure{margin:0;padding:0}
@@ -304,7 +331,8 @@ a{color:inherit}
 code{font-family:var(--mono);font-size:var(--code);overflow-wrap:anywhere}
 i{font-style:normal}
 :focus-visible{outline:3px solid var(--running);outline-offset:3px;border-radius:12px}
-${partsFor('<details><menu class="sift">')}
+${LINES}
+${ROAD}
 #board{position:relative;max-width:70rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
 .soft{color:var(--ink-2)}
 .bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
@@ -312,12 +340,10 @@ box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-d
 .bar>b{font:600 var(--t3)/1.2 var(--show)}
 .bar>div{flex:1;min-width:0;display:flex;justify-content:flex-end;gap:var(--s1)}
 .bar a{flex:none;padding:var(--s2) var(--s4);border-radius:99px;font-size:var(--t2);font-weight:500;text-decoration:none;white-space:nowrap}
-.bar a span{margin-left:var(--s1);color:var(--ink-2)}
-.bar a.hot,.bar a.hot span{color:var(--waiting)}
+.bar a.hot{color:var(--waiting)}
 .bar a:hover{background:light-dark(#ffffffa6,#ffffff24);box-shadow:inset 0 1px 0 var(--rim)}
 #stamp{flex:none;display:flex;align-items:center;gap:var(--s2);margin-left:var(--s2);padding:var(--s2) var(--s4);border-radius:99px;background:var(--well);box-shadow:inset 0 0 0 1px var(--rule);color:var(--ink-2);font-size:var(--t1);line-height:1.3;white-space:nowrap}
 #how{font-weight:600}
-:root:not([data-live=on],[data-live=lost]) #did{display:none}
 [data-live=on] #how{--c:var(--done);color:var(--c)}[data-live=lost] #how{--c:var(--stopped);color:var(--c)}
 :is([data-live=on],[data-live=lost]) #how::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--s2);border-radius:50%;background:var(--c)}
 [data-live=on] #how::before{animation:live 2.4s ease-out infinite}
@@ -329,41 +355,39 @@ h3{font-size:var(--t4);font-weight:600;line-height:1.35;text-wrap:pretty}
 .says{margin:var(--s1) 0 var(--s5);color:var(--ink-2)}
 h2+div,h2+ol{margin-top:var(--s5)}
 .top{display:grid;gap:var(--s5);padding:var(--s7) 0}
-.say{margin-top:calc(var(--s3)*-1);font-size:var(--t4);color:var(--ink-2)}
-.strip{display:block;text-decoration:none}
-.strip p{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s5);margin-bottom:var(--s3);color:var(--ink-2)}
-.strip p>b{font:600 var(--t4)/1.3 var(--show);color:var(--ink)}
-.strip span b{color:var(--ink);font-weight:600}
+.hero{display:grid;gap:var(--s6)}.hero .road{font-size:var(--t2)}.hero .road svg{height:64px}.hero .road>li+li::before{top:31px}
+.strip{padding-top:var(--s5);border-top:1px solid var(--rule)}
+.strip h2{margin-bottom:var(--s3);font-size:var(--t4)}
 .strip .cells{height:var(--s5)}.strip .cells>i{border-radius:7px}
-.strip .tally{justify-content:start;gap:var(--s2);margin:var(--s4) 0 0}
-main,.line,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
+.runs{display:flex;gap:3px;margin-top:var(--s2);color:var(--ink-2);font-size:var(--t2)}.runs span{flex:var(--n) 1 0;min-width:max-content}
+.runs b,.how b,.road strong{font-weight:600}.runs b{color:var(--c);font-size:var(--t4)}
+main,.lead,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
 .sheet{position:relative;padding:var(--s5)}
 .sheet[class*=" s-"]{background:linear-gradient(165deg,color-mix(in oklab,var(--c),transparent 86%),transparent 55%),var(--sheet)}
 .asks{display:grid;align-items:start;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
-.ask header{display:grid;justify-items:start;gap:var(--s2);margin-bottom:var(--s4)}
-.ask li{padding-block:var(--s3);border-top:1px solid var(--rule);line-height:1.5}.ask li:last-child{padding-bottom:0}
-.ask li>b{font-weight:600}.ask li p{margin-top:var(--s1);color:var(--ink-2);max-width:72ch}.ask details{margin-top:var(--s3)}
+.ask{display:grid;grid-template-columns:5.25rem minmax(0,1fr);gap:var(--s5);align-items:start}.ask svg{width:100%}
+.ask .of{color:var(--ink-2)}
+.ask li+li{margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--rule)}.ask li p{margin-top:var(--s1);color:var(--ink-2);max-width:72ch}
 .lanes{display:grid;gap:var(--s4)}
 .lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--s4) var(--s7)}
 .who2{display:grid;align-content:start;justify-items:start;gap:var(--s2)}
-.who2 p{color:var(--ink-2)}.who2 .note{color:var(--ink)}
+.who2 h3{font-size:var(--t5);line-height:1.25;font-family:var(--show)}.who2 h3 span{color:var(--ink-2);font-weight:400}.who2 p{color:var(--ink-2)}.who2 .note{color:var(--ink)}.note b{margin-right:var(--s1);color:var(--c);font-weight:600}
 .how{display:grid;align-content:start;gap:var(--s3)}
-.checks,.count{display:flex;align-items:center;gap:var(--s3);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
-.checks .cells{flex:1}.count .cells{width:7rem}
-.measure{color:var(--ink-2);font-size:var(--t1)}
-.how dl{display:grid;gap:var(--s1);font-size:var(--t2)}
-.how dl div{display:grid;grid-template-columns:9rem 1fr}
-.how dt{color:var(--ink-2)}
+.count{display:flex;align-items:center;gap:var(--s3);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}.count .cells{width:7rem}
+.how dl{display:grid;gap:var(--s2);font-size:var(--t2);color:var(--ink-2)}
+.how dl div{display:grid;grid-template-columns:minmax(4rem,auto) minmax(0,1fr) auto;align-items:center;gap:var(--s3)}
+.how dd:last-child{grid-column:3;text-align:right}.how dd:nth-child(2):last-child{grid-column:2/4}.how b{color:var(--ink);font-size:var(--t4)}
+.quiet{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s5);padding-top:var(--s3);border-top:1px solid var(--rule);color:var(--ink-2);font-size:var(--t1)}
 .paths{display:grid;gap:var(--s5)}
 .path{display:grid;grid-template-columns:minmax(0,15rem) var(--s7) minmax(0,1fr);align-items:center;gap:var(--s4)}
 .from{display:grid;gap:var(--s2)}
-.node{padding:var(--s3) var(--s4);border-radius:var(--s4);background:color-mix(in oklab,var(--c) 10%,var(--solid));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c),transparent 60%)}
-.node b{display:block;font-weight:600}.node span{color:var(--c);font-size:var(--t1);font-weight:600}
+.node{padding:var(--s3) var(--s4);border-radius:var(--s4);background:var(--solid);box-shadow:inset 0 0 0 1px var(--rule)}
+.node b{display:block;font-weight:600}
 .then{position:relative;height:2px;background:var(--ink-2)}.then::after{content:"";position:absolute;right:1px;top:-4px;width:8px;height:8px;border:solid var(--ink-2);border-width:2px 2px 0 0;rotate:45deg}
 .nexts{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
 .next{display:grid;align-content:start;justify-items:start;gap:var(--s1)}
 .next .badge{margin-bottom:var(--s1)}.next p{color:var(--ink-2)}.next .of{font-size:var(--t1)}
-#next>details{margin-top:var(--s5)}#next>details .paths{margin-top:var(--s4)}.vision .milestones+details{margin-top:var(--s5)}
+#next .paths+.says{margin:var(--s5) 0 0}.vision .milestones+*{margin-top:var(--s5)}
 .landed{display:grid;grid-template-columns:minmax(0,20rem) minmax(0,1fr);gap:var(--s4)}
 .landed>:only-child{grid-column:1/-1}
 .pace{display:grid;align-content:space-between;gap:var(--s5)}
@@ -385,29 +409,28 @@ main,.line,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
 .milestones .count{margin-top:var(--s2)}
 .row{display:grid;grid-template-columns:8rem minmax(0,1fr) minmax(0,10rem);gap:var(--s1) var(--s5);padding-block:var(--s2);border-top:1px solid var(--rule);font-size:var(--t2);color:var(--ink-2)}
 .row b{color:var(--ink);font-weight:600}
-.row .word{color:var(--c);font-weight:600}
+.row:first-child{border:0}
+.past{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:var(--s1) var(--s5);margin-top:var(--s2);padding-top:var(--s3);border-top:1px solid var(--rule);font-size:var(--t2)}.past>.badge{align-self:start}.past ul{display:grid;gap:var(--s1) var(--s5);grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}.past b{font-weight:500}.past:first-child{margin:0;padding:0;border:0}
 .row>:last-child{text-align:right}
 .project .body{display:grid;gap:var(--s4);overflow-x:auto}
 .project table{border-collapse:collapse}.project th,.project td{text-align:left;padding:var(--s2) var(--s4) var(--s2) 0;vertical-align:top;border-bottom:1px solid var(--rule)}
 .failed .fail{color:var(--stopped);font-weight:600}
 footer{display:grid;gap:var(--s3);padding:var(--s7) 0 0;color:var(--ink-2);font-size:var(--t2)}
-footer details p{max-width:48rem}
 ::view-transition-group(*){animation-duration:.7s;animation-timing-function:cubic-bezier(.3,1.2,.4,1)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.bar{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}.sheet[class*=" s-"]{background:var(--solid)}}
 @media(max-width:52rem){
-main,.line,.rest{gap:var(--s7)}
+main,.lead,.rest{gap:var(--s7)}
 .bar{padding-left:var(--s2)}.bar>b{display:none}.bar>div{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
-.lane,.landed,.row,.path{grid-template-columns:1fr}.row>:last-child{text-align:left}
+.lane,.landed,.row,.path,.past{grid-template-columns:1fr}.ask{grid-template-columns:3.5rem minmax(0,1fr);gap:var(--s4)}.row>:last-child{text-align:left}
 .then{justify-self:center;width:2px;height:var(--s5)}.then::after{right:-4px;top:auto;bottom:1px;rotate:135deg}
 .strip .cells{gap:2px}
 }
-@media(max-width:44rem){#did{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#how::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 `;
 
 // Rewrites each time to "N minutes ago" as the page is read. Where `aep board
 // --serve` serves the page it also listens for a new build and puts it in
-// place, whatever is folded open, the filter chosen and the place on the page kept.
+// place, whatever a project's own part has open and the place on the page kept.
 const SCRIPT = `{
 const ago=()=>{for(const t of document.querySelectorAll('time[data-ago]')){const s=Math.max(0,(Date.now()-Date.parse(t.dateTime))/1e3);if(!isFinite(s))continue;const m=Math.round(s/60),h=Math.round(m/60),d=Math.round(h/24);const n=(v,w)=>v+' '+(t.dataset.ago?{minute:'min',hour:'h',day:'d',week:'wk'}[w]:w+(v===1?'':'s'))+' ago';t.textContent=s<90?'just now':m<90?n(m,'minute'):h<36?n(h,'hour'):d<21?n(d,'day'):n(Math.round(d/7),'week')}};
 ago();setInterval(ago,3e4);
@@ -416,16 +439,16 @@ if('live' in document.documentElement.dataset){
 const root=document.documentElement;
 const how=(live)=>{root.dataset.live=live?'on':'lost';const at=document.getElementById('how');if(at)at.textContent=live?'Live':'Offline'};
 const swap=async()=>{
-const answer=await fetch('/',{cache:'no-store'});if(!answer.ok)return;
+const answer=await fetch('/',{cache:'no-store'});if(!answer.ok)throw new Error();
 const next=new DOMParser().parseFromString(await answer.text(),'text/html');
-const put=()=>{const open=[...document.querySelectorAll('details[open][id]')].map((d)=>d.id),by=document.querySelector('.sift :checked')?.id;
+const put=()=>{const open=[...document.querySelectorAll('details[open][id]')].map((d)=>d.id);
 document.getElementById('board').replaceWith(document.adoptNode(next.getElementById('board')));document.title=next.title;
 for(const id of open){const d=document.getElementById(id);if(d)d.open=true}
-const f=by&&document.getElementById(by);if(f)f.checked=true;
 how(1);ago();lens()};
 if(document.startViewTransition&&!document.hidden)document.startViewTransition(put);else put()};
-const feed=new EventSource('/events');
-feed.onopen=()=>how(1);
+const feed=new EventSource('/events');let met=false;
+// Back after a break it reads the board again first: a green mark never stands on an old one.
+feed.onopen=()=>{if(met)swap().catch(()=>how(0));else{met=true;how(1)}};
 feed.onerror=()=>how(0);
 feed.addEventListener('build',()=>swap().catch(()=>how(0)));
 }}`;
@@ -435,7 +458,7 @@ function renderBody(data) {
   return `<div id="board">
 ${renderHeader(data)}
 <main>
-<div class="line">
+<div class="lead">
 ${[renderWaiting(data), renderFlight(data), renderNext(data), renderMerges(data)].filter(Boolean).join('\n')}
 </div>
 <div class="rest">${[renderMaps(data), renderProject(data.hook)].filter(Boolean).join('\n')}</div>
