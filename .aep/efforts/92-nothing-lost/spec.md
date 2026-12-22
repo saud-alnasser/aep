@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: Nothing lost on an upgrade
 effort: medium
 merge: human
@@ -8,6 +8,7 @@ allow: []
 time: "1h (eight small fixes with tests, one review, the suite twice at nine minutes), then 1h 30m (the upgrade now moves and fits old files instead of listing them, and two reviews found seven ways to lose or repeat something)"
 reviewed: 167d1ebb757e9ebc5a89a6f393f0d99f31fae014
 rounds: 2
+took: 1h 10m
 ---
 
 # Outcome

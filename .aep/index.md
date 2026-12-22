@@ -92,5 +92,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/92-nothing-lost/spec]] (accepted)
-- 16 implemented, under efforts/
+- 17 implemented, under efforts/
