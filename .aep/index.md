@@ -93,5 +93,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/93-fewer-pauses/spec]] (accepted)
-- 17 implemented, under efforts/
+- 18 implemented, under efforts/

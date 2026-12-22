@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP 5.8.4, one yes keeps work going
 effort: high
 build: 1
@@ -10,6 +10,7 @@ time: "2h (five scripts and hooks with tests, two review rounds since the guard 
 reviewed: fc550beb6e064f6e8a8c0c080a090aa349be23d2
 rounds: 2
 review: "two rounds, the second adversarial: 13 Important and 10 Nit found, all fixed with tests; none open"
+took: 1h 23m
 ---
 
 # Outcome
