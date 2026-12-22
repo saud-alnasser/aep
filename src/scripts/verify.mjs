@@ -5084,7 +5084,7 @@ section('woven', async () => {
   ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
   ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Distill a design document's core and link it for the\s+detail; do not copy it/.test(src('skills/install.md')) && /only on\s+their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
-  ok(/Show a new product page or roster in full, and each change to\s+words that are not AEP's own [^)]*\) as\s+a `diff` block, old to new/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page in full, and a change to anyone else\'s words as a diff, before either is written');
+  ok(/Show a new product page or roster in full, and each change to\s+words outside `\.aep\/` [^)]*\) as\s+a `diff` block, old to new/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page in full, and a change to anyone else\'s words as a diff, before either is written');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
@@ -5581,6 +5581,12 @@ section('kept', async () => {
   aep(surface, 'time', '1-one', '1h');
   eq(read(spec), once, 'and given twice, or not at all, it changes nothing');
   eq(contract.timesOf('1h (one file; and its test)').length, 1, 'which reads as one time');
+  aep(surface, 'time', '1-one', '1h', '--why', 'a page; its picture');
+  aep(surface, 'time', '1-one', '1h', '--why', 'a page; its picture');
+  ok(/^time: "1h \(one file; and its test; a page; its picture\)"$/m.test(read(spec)), 'a reason of two parts is added once too', read(spec));
+  fs.writeFileSync(spec, once.replace(/^time: .*$/m, 'time: "1h ()"'), 'utf8');
+  aep(surface, 'time', '1-one', '1h', '--why', 'one file');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'and takes the place of an empty one');
   fs.writeFileSync(spec, once.replace(/^time: .*$/m, 'time: 1h'), 'utf8');
   aep(surface, 'time', '1-one', '1h', '--why', 'one file');
   ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'a time that had none gets it');
@@ -5643,6 +5649,13 @@ section('kept', async () => {
   eq([whole.find((one) => one.pid === 6).parent, whole.filter((one, i) => one !== list[i]).length], [5, 1], 'its parent is found, and no other changes');
   eq(foot.programsIn([surface], whole, { self: 7 }).map((one) => one.id), ['9'], 'and then only the server is, not the command line that asks');
   eq(foot.joined(list, () => null), list, 'where nothing answers, the list is as it was');
+  // `timeout 600 env nice node`: env and nice became node, so ps has only node's number, under timeout.
+  const deep = [list[0], list[1],
+    { pid: 20, parent: 78, started: at(2), command: `"${bin}env.exe" nice node aep.mjs land`, exe: `${bin}env.exe` },
+    { pid: 21, parent: 20, started: at(3), command: `"${bin}nice.exe" node aep.mjs land`, exe: `${bin}nice.exe` },
+    { pid: 22, parent: 21, started: at(4), command: 'node aep.mjs land', exe: 'C:\\node.exe' }, list[4]];
+  const known = foot.joined(deep, () => `${ps}     1042    1041    1040         22  ?         197610 17:10:53 /c/node\n`);
+  eq([known.find((one) => one.pid === 20).parent, foot.programsIn([surface], known, { self: 22 }).map((one) => one.id)], [6, ['9']], 'a wrapper that became its command is found through it');
 });
 
 section('time', async () => {
@@ -6649,6 +6662,15 @@ section('upgrade', () => {
     ok(/contexts\/book-design\.md: came from position\/book\/design\.md of an older AEP[^\n]*context\.template\.md/.test(said) && /rules\/ours\.md: came from policies/.test(said), 'check asks for each to be fit to its template', said);
     write(aep, 'position/marker.json', '{}');
     ok(/AEP wrote all of it: delete it/.test(node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout), 'with only the marker in it, it can go');
+    // A link is somebody's way to something else: named, never moved, and never called AEP's.
+    const far = tempDir('linked');
+    write(far, 'book.md', 'x');
+    fs.symlinkSync(far, path.join(aep, 'position', 'book'), 'junction');
+    const linked = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout;
+    ok(/position\/: holds position\/book, a link/.test(linked) && !/AEP wrote all of it/.test(linked), 'a link in it is named, and nothing says to delete the folder', linked);
+    const over = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+    ok(/position\/book \(it is a link\)/.test(over.stdout) && fs.existsSync(path.join(far, 'book.md')) && fs.existsSync(path.join(aep, 'position', 'book')), 'and the upgrade leaves it and what it leads to', over.stdout);
+    fs.unlinkSync(path.join(aep, 'position', 'book'));
     fs.rmSync(path.join(aep, 'position'), { recursive: true });
   }
   for (const retired of ['skills/specify.md', 'skills/implement.md', 'agents/implementer.md', 'templates/ticket.template.md', 'scripts/frontier.mjs']) {

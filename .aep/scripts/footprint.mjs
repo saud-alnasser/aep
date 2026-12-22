@@ -195,7 +195,9 @@ export function programs() {
  * `list` with the parents Git Bash knows and Windows does not. A program its shell
  * starts through a fork, as `timeout` is, has a parent that is gone at once, so
  * the shell that waits for it looks like nobody's. `ps` in the folder of such a
- * program has who really started it. A parent Windows still shows is left as it is.
+ * program has who really started it. One that becomes the program it runs, as
+ * `env` and `nice` do, stands in `ps` under that program's number, so its parent is
+ * the one its child has there. A parent Windows still shows is left as it is.
  */
 export function joined(list, tell = (file) => (fs.existsSync(file) ? run(file, []) : null)) {
   const byPid = new Map(list.map((one) => [one.pid, one]));
@@ -206,8 +208,17 @@ export function joined(list, tell = (file) => (fs.existsSync(file) ? run(file, [
     const windows = new Map(rows.map(([own, , there]) => [own, there]));
     for (const [, above, there] of rows) if (windows.has(above)) up.set(there, windows.get(above));
   }
+  const above = (one, seen = new Set([one.pid])) => {
+    if (up.has(one.pid)) return up.get(one.pid);
+    for (const child of list) {
+      if (seen.has(child.pid) || !startedBy(child, one)) continue;
+      const found = above(child, seen.add(child.pid));
+      if (found !== undefined && !seen.has(found)) return found;
+    }
+    return undefined;
+  };
   return list.map((one) => {
-    const parent = lone.includes(one) ? byPid.get(up.get(one.pid)) : null;
+    const parent = lone.includes(one) ? byPid.get(up.has(one.pid) || WRAPS.test(programOf(one.command)) ? above(one) : undefined) : null;
     return parent && startedBy({ ...one, parent: parent.pid }, parent) ? { ...one, parent: parent.pid } : one;
   });
 }
@@ -273,7 +284,7 @@ const AGENT_SCRIPT = /@anthropic-ai\/claude-code|@openai\/codex|claude-agent-sdk
 const MAC_APP = /^\/[^"]*\/(?:Visual Studio Code|Code|Cursor|Windsurf|Zed|Terminal|iTerm|Warp|Ghostty|kitty|WezTerm|Alacritty|Xcode|Claude|Codex|T3 Code|IntelliJ IDEA|WebStorm|PyCharm|GoLand|Rider|Android Studio)[^/]*\.app\/Contents\//i;
 const SHELL = /^-?(?:bash|sh|zsh|dash|ksh|fish|nu|pwsh|powershell|cmd)$/i;
 /** What runs the command after it and nothing else, so the shell above it is the asker's. */
-const WRAPS = /^(?:g?timeout|env|nice|ionice|stdbuf|setsid|sudo|time|winpty)$/i;
+const WRAPS = /^(?:g?timeout|env|nice|nohup|ionice|stdbuf|setsid|sudo|time|winpty)$/i;
 /** A shell with nothing to run: somebody types in it. */
 const TYPED_IN = /^\s*(?:"[^"]*"|\S+)(?:\s+(?:-[il]+|--login|--interactive|-NoLogo))*\s*$/i;
 /** What reads the end of a pipe, and is gone when the command asking is. */

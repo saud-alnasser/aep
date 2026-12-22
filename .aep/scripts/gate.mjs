@@ -28,13 +28,18 @@ const TAIL_CHARS = 4000;
 /** How many failed runs' logs stay. */
 const FAILURES = 5;
 
-/** Keeps the log of a run that failed, the newest few of them, and returns its path. */
+/** Keeps the log of a run that failed, the newest few of them, and returns its path; the log itself where a full disk takes no copy. */
 function keepLog(log) {
   const dir = path.dirname(log);
   const stem = path.basename(log, '.log');
   const at = new Date().toISOString().replace(/[-:]/g, '').replace(/T(\d+)\.(\d+)Z/, '-$1-$2');
   const kept = path.join(dir, `${stem}-failed-${at}.log`);
-  fs.copyFileSync(log, kept);
+  try {
+    fs.copyFileSync(log, kept);
+  } catch {
+    fs.rmSync(kept, { force: true });
+    return log;
+  }
   const all = fs.readdirSync(dir).filter((name) => name.startsWith(`${stem}-failed-`) && name.endsWith('.log')).sort();
   for (const name of all.slice(0, -FAILURES)) fs.rmSync(path.join(dir, name), { force: true });
   return kept;

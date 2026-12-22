@@ -552,7 +552,7 @@ export function timesOf(value) {
     const match = /^(\d[\dhm ]*?)(?: \(([^()]*)\))?(?:, then |$)/.exec(rest);
     const ms = match && spanOf(match[1]);
     if (!ms) return null;
-    out.push({ ms, why: match[2] ?? null });
+    out.push({ ms, why: match[2]?.trim() || null });
     rest = rest.slice(match[0].length);
   }
   return out;
@@ -2004,6 +2004,25 @@ export function leftInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), .
   return dirs.filter((dir) => fs.existsSync(path.join(root, dir))).flatMap((dir) => walk(path.join(root, dir)))
     .map((file) => toPosix(root, file))
     .filter((rel) => !Object.hasOwn(RETIRED, rel) && !RETIRED_PER_CLONE[rel.split('/')[0]]?.includes(rel.split('/').slice(1).join('/'))).sort();
+}
+
+/** The links in the folders a release retired, which `walk` passes over: what one points at is somebody's, so it is named and never moved. */
+export function linksInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) {
+  const found = [];
+  const visit = (rel) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) visit(`${rel}/${entry.name}`);
+      else if (!entry.isFile()) found.push(`${rel}/${entry.name}`);
+    }
+  };
+  dirs.forEach(visit);
+  return found.sort();
 }
 
 /** The line on top of a page brought in from an older release's folder, until somebody has fit it to its template. */

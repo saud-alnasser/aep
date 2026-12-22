@@ -4504,8 +4504,9 @@ function time(root, args) {
   if (set.at(-1)?.ms === ms) {
     // The same time with a new reason: the reason joins the one it has.
     const had = set.at(-1).why;
-    if (!why || (had ?? '').split('; ').includes(why)) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
-    const same = `${had ? String(fields.time).replace(/\)\s*$/, '') : `${fields.time} (`}${had ? '; ' : ''}${why})`;
+    if (!why || `; ${had ?? ''}; `.includes(`; ${why}; `)) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
+    const said = String(fields.time).trim();
+    const same = had ? `${said.replace(/\)$/, '')}; ${why})` : `${said.replace(/ \(\)$/, '')} (${why})`;
     fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', `"${same}"`), 'utf8');
     return { effort, set: same, worked, summary: `${effort}: ${words(same)}, the time as it was and the reason added. It goes in with your next commit` };
   }

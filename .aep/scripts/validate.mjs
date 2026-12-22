@@ -29,7 +29,7 @@ import {
   SETTINGS_FILE,
   RETIRED,
   RETIRED_FIELDS,
-  RETIRED_PER_CLONE, carriedFrom, leftInRetired,
+  RETIRED_PER_CLONE, carriedFrom, leftInRetired, linksInRetired,
   SPEC_STATUSES,
   MERGE_MODES,
   ALLOW_KINDS,
@@ -267,6 +267,9 @@ function checkStructure(root, out) {
   for (const dir of Object.keys(RETIRED_PER_CLONE)) {
     if (!fs.existsSync(path.join(root, dir))) continue;
     const own = leftInRetired(root, [dir]);
+    const links = linksInRetired(root, [dir]);
+    if (links.length) out.warn(`${dir}/`, `holds ${links.join(', ')}, a link the update leaves alone: move what it is for, then remove the link itself`);
+    if (links.length && !own.length) continue;
     out.warn(`${dir}/`, own.length ? `4.x's, and it holds ${own.length} file${own.length > 1 ? 's' : ''} AEP never wrote, which git may have no copy of: ${own.slice(0, 5).join(', ')}${own.length > 5 ? ` and ${own.length - 5} more` : ''}. Run the AEP update, which brings ${own.length > 1 ? 'them' : 'it'} into this release's structure` : '4.x per-clone state that 5.0 no longer uses, and AEP wrote all of it: delete it');
   }
   if (!fs.existsSync(path.join(root, 'protocol.md'))) {

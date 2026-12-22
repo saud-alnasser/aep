@@ -87,7 +87,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.8.2): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.8.3): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts

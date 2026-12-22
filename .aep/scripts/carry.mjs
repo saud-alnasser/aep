@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  FORBIDDEN_DIRS, RETIRED_PER_CLONE, carriedLine, isNonEmptyString, leftInRetired, readArtifact, toPosix, useWhenProblems, walk,
+  FORBIDDEN_DIRS, RETIRED_PER_CLONE, carriedLine, isNonEmptyString, leftInRetired, linksInRetired, readArtifact, toPosix, useWhenProblems, walk,
 } from './contract.mjs';
 
 /** Where the files of each retired folder go; a page pinned to a version and a source is a reference wherever it was. */
@@ -132,6 +132,8 @@ export function carryRetired(aep, { main = null, dryRun = false } = {}) {
   };
   for (const rel of leftInRetired(aep)) take(aep, rel, true);
   if (!dryRun) for (const dir of [...Object.keys(RETIRED_PER_CLONE), ...FORBIDDEN_DIRS]) prune(path.join(aep, dir));
+  for (const rel of linksInRetired(aep)) kept.push({ rel, why: 'it is a link' });
+  if (elsewhere) for (const rel of linksInRetired(main, Object.keys(RETIRED_PER_CLONE))) kept.push({ rel: toPosix(path.dirname(main), path.join(main, ...rel.split('/'))), why: 'it is a link' });
   if (elsewhere) for (const rel of leftInRetired(main, Object.keys(RETIRED_PER_CLONE))) take(main, rel, false);
   return { carried, kept };
 }

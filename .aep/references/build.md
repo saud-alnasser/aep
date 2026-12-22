@@ -1,5 +1,5 @@
 ---
-version: 5.8.2
+version: 5.8.3
 tool: aep
 source: src/scripts/, this repository
 use-when: "checking, regenerating, releasing, or installing this repository's own output"
