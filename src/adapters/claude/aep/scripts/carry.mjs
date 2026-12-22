@@ -4,7 +4,7 @@
 //
 // 4.x kept `position/` out of git, so what stands there exists once, in the main
 // checkout, while an upgrade runs in a worktree. It is copied into the worktree
-// and noted, and the original goes only once a page made from it is in what that
+// and noted, and the original goes only once its own words are in the page that
 // worktree's branch merged (`clearCarried`): where there is any doubt it stays, and
 // the run says so. Everything here says the same when run twice.
 
@@ -160,26 +160,47 @@ export function carryRetired(aep, { main = null, dryRun = false } = {}) {
   return { carried, kept };
 }
 
+/** The words of a text that say something: four letters or more, each once. */
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+
+/**
+ * Whether `page` says what `original` did: its bytes, or half its words, and
+ * of a short text three in four. A page of the same name about something else does not, and one
+ * cut down further is for a person to compare.
+ */
+export function says(page, original) {
+  if (page.equals(original)) return true;
+  const [now, then] = [page, original].map((bytes) => bytes.toString('utf8'));
+  if ([[now, page], [then, original]].some(([text, bytes]) => text.includes('\0') || !Buffer.from(text, 'utf8').equals(bytes))) return false;
+  const [have, want] = [wordsOf(now), wordsOf(then)];
+  if (!want.size) return false;
+  return [...want].filter((word) => have.has(word)).length >= Math.ceil(want.size * (want.size < 12 ? 0.75 : 0.5));
+}
+
 /**
  * Before the branches of a merged effort are deleted: the notes they carried,
- * each with `merged`, whether the page made from it is in `base`, what they merged
- * into, by a commit since the copy, and one on its own branch where that is
- * there. A copy that was never committed, or was taken out again, as something
- * private is, has no such page. A note whose branch is gone is among them only
- * where it has.
+ * each with `merged`, whether its words are in `base`, what they merged into. The
+ * branch must have committed the page itself since the copy, still have it, and the
+ * page in the base must say what the original does. A copy never committed, or
+ * taken out again as private, fails that, and so does a branch that is gone.
  */
 export function carriedBy(main, { branches = [], base }) {
   const repo = path.dirname(main);
-  const has = (ref) => git(repo, ['rev-parse', '--verify', '--quiet', ref]).code === 0;
   const top = git(repo, ['rev-parse', '--show-prefix']).out;
-  return carriedNotes(main).map((one) => {
-    const there = has(`refs/heads/${one.branch}`);
-    if (there && !branches.includes(one.branch)) return null;
-    const merged = Boolean(base) && has(`${base}:${top}${path.basename(main)}/${one.to}`) && touched(main, `${one.head}..${base}`, one.to)
-      && (!there || has(`refs/heads/${one.branch}:${top}${path.basename(main)}/${one.to}`))
-      && (!there || touched(main, `${one.head}..refs/heads/${one.branch}`, one.to));
-    return merged || branches.includes(one.branch) ? { ...one, merged } : null;
-  }).filter(Boolean);
+  const place = (one) => `${top}${path.basename(main)}/${one.to}`;
+  const pageIn = (ref, one) => {
+    const result = spawnSync('git', ['cat-file', 'blob', `${ref}:${place(one)}`], { cwd: repo, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 1024 * 1024 * 1024 });
+    return result.status === 0 ? result.stdout : null;
+  };
+  return carriedNotes(main).filter((one) => branches.includes(one.branch)).map((one) => {
+    const file = path.join(main, ...one.from.split('/'));
+    const branch = `refs/heads/${one.branch}`;
+    // Its own commits alone: one that came with the base may have brought another page of that name.
+    const own = () => git(repo, ['merge-base', '--is-ancestor', one.head, branch]).code === 0
+      && git(repo, ['log', '-1', '--format=%H', '--first-parent', '--no-merges', `${one.head}..${branch}`, '--', `:(top,literal)${place(one)}`]).out !== '';
+    const page = base && fs.existsSync(file) && own() && pageIn(branch, one) ? pageIn(base, one) : null;
+    return { ...one, merged: Boolean(page) && says(page, fs.readFileSync(file)) };
+  });
 }
 
 /**
@@ -194,8 +215,8 @@ export function clearCarried(main, items = []) {
   for (const one of items) {
     const file = path.join(main, ...one.from.split('/'));
     if (!fs.existsSync(file) || isLink(path.join(main, one.from.split('/')[0]))) continue;
-    if (!one.merged) kept.push(`${one.from} (no ${one.to} is in what merged: remove it by hand once its words are in another page, or keep it where it was held back)`);
-    else if (sha(fs.readFileSync(file)) !== one.sha256) kept.push(`${one.from} (it changed since it was copied)`);
+    if (sha(fs.readFileSync(file)) !== one.sha256) kept.push(`${one.from} (it changed since it was copied)`);
+    else if (!one.merged) kept.push(`${one.from} (its words are not in ${one.to} as it merged: remove it by hand where another page has them, or keep it where it was held back)`);
     else {
       fs.rmSync(file);
       removed.push(one.from);
