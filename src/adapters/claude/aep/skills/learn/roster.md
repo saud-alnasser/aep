@@ -20,7 +20,7 @@ models:
     fallback: claude-opus-5-6                    # optional: an id, or a list tried in order
     tier: balanced                               # one value: what the model IS
     fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]
-    roles: [scout, mechanical, builder]          # optional: only these roles
+    roles: [scout, lookup, mechanical, builder]  # optional: only these roles
     levels: { any: medium }                      # level per role; `any` for the rest
     when: [read-only scouting, mechanical edits] # a hint that breaks ties
   - id: claude-opus-5-6
@@ -40,7 +40,7 @@ models:
 ```
 
 The default runs nearly everything. One balanced model fills fast and balanced,
-for scouts, mechanical work and a builder whose spec asks for balanced. A costly
+for scouts, lookups, mechanical work and a builder whose spec asks for balanced. A costly
 model runs only when a gate line matches, and falls back to the default when it
 cannot run. Where one model serves both strong and frontier, frontier runs it at
 the cap. `[[skills/learn/routing]]` says how a job finds its model.

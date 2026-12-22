@@ -477,13 +477,16 @@ spec has its `time:` alone.
 | Helper | When | Agent |
 | --- | --- | --- |
 | scout | a wide read-only question that would flood the owner's context | `scout` |
+| lookup | a fact written in a place the owner can name, whose fetching would flood that context | `lookup` |
 | reviewer | the built effort needs eyes that did not write it (11.5) | `reviewer` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
 At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
 double-check the owner's work, per checklist item, or for design and UI. A
 builder works in the effort's surface on files it owns and does not commit; the
-owner commits. The reviewer and the scout only read: where the runtime can deny
+owner commits. A lookup quotes what it finds with its place and judges nothing, so the
+sender can check it and the cheapest model can do it; what needs a judgement goes back, or
+to a scout. The reviewer, the scout and the lookup only read: where the runtime can deny
 an agent tools, theirs deny the tools that edit files and start agents, so the
 limit is not only a request.
 
@@ -597,24 +600,24 @@ the human can see. A spec's `effort:` is AEP's own scale, `low`, `medium`,
 page: high for designing or building a system, tuning a model, migrating data
 or a bug whose cause is unknown; medium for tooling, CI, docs, polish and
 follow-ups; low for mechanical changes. The effort's own session and its
-builders run at that level, a reviewer at high, a scout and the vision thread
-at medium. The effort skill's `runtimes` page maps the scale to each tool
+builders run at that level, a reviewer at high, a scout, a lookup and the vision
+thread at medium. The effort skill's `runtimes` page maps the scale to each tool
 (Claude Code's `--effort` and `/effort`, its Agent tool's `effort` parameter,
 T3 Code's `modelSelection.options.effort`, Codex's `model_reasoning_effort`,
 and none), and is the explicit instruction Claude Code's Agent tool needs
 before it sets a sub-agent's effort or model. The Claude Code plugin's
-reviewer and scout carry `effort:` in their definitions as a fallback.
+reviewer, scout and lookup carry `effort:` in their definitions as a fallback.
 
 Shared files speak only in general terms, so a repository reads the same to
 every collaborator on every runtime: a level, a model tier (`fast`, `balanced`,
 `strong` or `frontier`, cheapest first) and a role. A role is a blueprint with a default tier and
 level, and a minimum tier: a builder runs at the effort's tier and level, a
-reviewer strong at high and never below the builder it reviews, a scout and a
-`mechanical` role fast at medium, the vision thread strong at medium;
+reviewer strong at high and never below the builder it reviews, a scout, a lookup and
+a `mechanical` role fast at medium, the vision thread strong at medium;
 specialists (`3d`, `ui`, `plan`, `writing`, an open vocabulary the learn
 skill's `models` page documents) run strong at the effort's level. A model
-choice must never be a cause of failure, so cost comes second: only the scout
-and the mechanical role (edits a check verifies) may run on `fast`; a builder
+choice must never be a cause of failure, so cost comes second: only the scout, the
+lookup and the mechanical role (edits a check verifies) may run on `fast`; a builder
 or a specialist runs `balanced` only where its spec asks; the reviewer's and
 the vision's minimum is `strong`; and `aep check` refuses `model: fast` in a
 spec, a vision or a project rule; mechanical work says `role: mechanical`. A spec may set `model:` (a tier), `role:` (the builder's
@@ -1417,8 +1420,8 @@ this section with the reason.
 ## 16. What ships
 
 The payload: `protocol.md`; fourteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`) with their pages; three agents (`reviewer`,
-`scout`, `builder`); twelve templates (`spec`, `vision`, `reference`, `context`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`) with their pages; four agents (`reviewer`,
+`scout`, `lookup`, `builder`); twelve templates (`spec`, `vision`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
@@ -1458,10 +1461,10 @@ path outside its folder.
 | --- | --- | --- | --- | --- |
 | manifest | `.claude-plugin/plugin.json` | `plugin.json`, Agent Plugins 1.0.0 with Codex's part under `com.openai` | `plugin.json` | `plugin.json` |
 | a skill | `/aep:effort` | `$aep:effort` | `/aep-effort` | `/aep:effort` |
-| agents | three | none: a Codex plugin cannot carry them, so the skills name the role files | three | three |
+| agents | four | none: a Codex plugin cannot carry them, so the skills name the role files | four | four |
 | hooks | native | through the bridge (18.1), once the human trusts them | through the bridge | through the bridge, less the session's start |
 
-In Claude Code and Grok Build `reviewer` and `scout` deny the tools that edit
+In Claude Code and Grok Build `reviewer`, `scout` and `lookup` deny the tools that edit
 files or start agents. In Claude Code `ci`, `labels` and `repo` start only when
 the human types them (`disable-model-invocation`), so their descriptions cost no session
 anything; `install` and `manage` stay open to the agent, which offers them.
@@ -1512,21 +1515,24 @@ As Claude Code runs them:
   writes `merge:`, `bypass:` and `allow:` into the vision file, the open spec, the draft, or,
   before there is one, a file `aep open` takes it from, each line saying whose it is. `aep
   grants` names the place (`into`): the checkout that has the effort's branch, whatever its
-  folder is called; none for a finished effort; and for a vision's effort the vision, whose
-  grants hold for all of its efforts and whose question is the one asked. An
+  folder is called; none for a finished effort, or for one only the remote has; and for a vision's effort the
+  vision, whose grants hold for all of its efforts and whose question is the one asked. An
+  effort with a yes of its own is asked about by itself, so that it can be taken back, and
+  each answer says where the other still allows something. An
   agent that writes its own grant is, to the runtime's own check, one giving itself
   permission, and is stopped; it cannot see a yes given in another thread. An answer in the
   human's own words, or to another wording, is recorded nowhere. The guard refuses the
   question with its answer filled in, an agent answering it for another thread
-  (`pending_request`), and the hook run by hand. In the other runtimes the agent writes the
+  (`pending_request`), and the hook run by hand, but no other script of that name. In the other runtimes the agent writes the
   grant from the human's words. AEP changes none of the runtime's own permission settings.
 - **A refusal does not stop the work.** What Claude Code's auto mode refuses is kept in
   `.aep/scratch/refused.jsonl` (`PermissionDenied`), and the guard puts one line beside that
   session's next call, once: no other way to the same act, put what needs the human under
   `# Needs you`, go on with what does not wait on it.
 - **Helpers run on the human's models.** Claude Code's `web-fetch` and `Explore` choose a
-  small model themselves. Where the roster has none of its family and the call names no
-  model, the guard sends it back with the one the roster gives a scout.
+  small model themselves. Reading a page is a lookup's job, else a scout's, and exploring a
+  scout's: where the call names no model and the roster gives that job to another, the guard
+  sends it back with the one it gives.
 - **A spec left behind.** Under Claude Code the guard also puts one line beside
   every third commit in a row that leaves the effort's spec as it was, with how
   many checks are ticked and what to bring up to date, since the next agent, the
@@ -1823,7 +1829,7 @@ upgrade notes.
   the effort until every line has one;
 - a session that starts in an effort's worktree is given its name, and one a person
   named is left;
-- `reviewer` and `scout` deny editing and starting agents, and the setup skills
+- `reviewer`, `scout` and `lookup` deny editing and starting agents, and the setup skills
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;

@@ -199,7 +199,7 @@ function checkArtifact(root, file, out) {
     // A model choice must never be what fails: whatever designs, builds,
     // debugs, reviews or judges runs on strong or above. Mechanical work takes
     // fast from its role's blueprint (role: mechanical), so no spec says it.
-    out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work a check verifies, which take it from their role (role: mechanical)`);
+    out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts, lookups and mechanical work a check verifies, which take it from their role (role: mechanical)`);
   }
   if (isSpec && fields.role !== undefined && !isRole(fields.role)) {
     out.fail(rel, `role is "${fields.role}": one lowercase word for the kind of work (builder, or a specialist such as 3d or ui), never a model or a provider`);
@@ -221,7 +221,7 @@ function checkArtifact(root, file, out) {
   if (rel === SETTINGS_FILE || rel === 'rules/agents.md') {
     if (capOf(fields) !== undefined && !EFFORT_CAPS.includes(capOf(fields))) out.fail(rel, `cap is "${capOf(fields)}", a level, one of: ${EFFORT_CAPS.join(', ')} (cap: { level: high })`);
     if (fields.model !== undefined && !isModelTier(fields.model)) out.fail(rel, `model is "${fields.model}": a tier, ${MODEL_TIERS.join(', ')}, never a model or a provider`);
-    else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts and mechanical work`);
+    else if (fields.model !== undefined && tierRank(fields.model) < tierRank(roleMinimum('builder'))) out.fail(rel, `model is "${fields.model}", below a builder's minimum, ${roleMinimum('builder')}: fast is only for scouts, lookups and mechanical work`);
   }
   if (isSpec && timesOf(fields.time) === null) out.fail(rel, `time is "${fields.time}": it takes ${TIME_SAYS}`);
   if (isSpec && fields.stage !== undefined && !parseStage(fields.stage)) {

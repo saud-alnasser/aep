@@ -54,6 +54,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 ## Agents
 
 - [[agents/builder]]: a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel
+- [[agents/lookup]]: a fact stands written in a place you can name, and fetching it would fill your context: a line on a web page, the errors in a long log, the files that mention a word
 - [[agents/reviewer]]: a finished change needs judging by someone who did not write it, against what was asked
 - [[agents/scout]]: a wide read-only question can be answered beside the work: searching a large codebase, reading many documents, or comparing libraries
 

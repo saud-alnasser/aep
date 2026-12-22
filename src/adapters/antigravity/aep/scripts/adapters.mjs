@@ -171,7 +171,7 @@ export const TARGETS = {
     path: (kind, wrapped) =>
       (kind === 'skill' ? `skills/${wrapped}/SKILL.md` : `agents/${wrapped}.md`),
     // Claude Code reads `effort` from an agent's definition, and a dispatch's
-    // own `effort` parameter overrides it. The reviewer and the scout run at a
+    // own `effort` parameter overrides it. The reviewer, scout and lookup run at a
     // fixed level, so a dispatch that forgets the parameter still lands there;
     // a builder runs at its effort's level, which it inherits from the session
     // that spawned it, so it carries none.
@@ -240,10 +240,10 @@ export const TARGETS = {
  * effort skill's levels page states it. A runtime that reads a level from an
  * agent's definition carries it; one that does not, carries nothing.
  */
-export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium' };
+export const AGENT_EFFORT = { reviewer: 'high', scout: 'medium', lookup: 'medium' };
 
 /** The roles that read and never write or delegate, and the Claude Code tools that therefore go. */
-export const READ_ONLY_AGENTS = ['reviewer', 'scout'];
+export const READ_ONLY_AGENTS = ['reviewer', 'scout', 'lookup'];
 export const CLAUDE_WRITING_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'Agent'];
 
 /**

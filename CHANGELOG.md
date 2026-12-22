@@ -26,8 +26,12 @@ should be.
   Code; elsewhere as before.
 - **A refusal does not stop the work.** The agent is told once to set that step aside, not to
   look for another way in, and to go on with the rest. What needs you comes as one question.
-- **Helpers stay on your models.** Claude Code's web reader picks Haiku by itself. Where your
-  roster has none, such a call is sent back with the model you gave scouts.
+- **A lookup, the fourth helper.** It fetches what is written down, a line on a web page, the
+  errors in a long log, the files that mention a word, and brings it back quoted with its
+  place. It decides nothing, so your cheapest model can do it: give it `roles: [lookup]` in
+  your roster. What needs a judgement stays with the scout.
+- **Helpers stay on your models.** Claude Code's web reader picks a small model by itself.
+  Where your roster gives lookups to another, such a call is sent back with that one.
 - **A reminder to draw.** Beside a question of yours, a hook tells the agent to draw an
   answer that teaches something, and to just answer the rest. In Claude Code and Codex;
   Codex asks you to trust the new hook once.

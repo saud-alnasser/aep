@@ -86,8 +86,9 @@ export function withGrants(text, fields, day = new Date().toISOString().slice(0,
       lines.push(line);
       continue;
     }
+    // A list of lines goes with its field, and what stands between its items too.
     let end = at + 1;
-    while (end < lines.length && /^\s*- /.test(lines[end])) end++;
+    for (let next = end; next < lines.length && /^\s*(?:- |#|$)/.test(lines[next]); next++) if (/^\s*- /.test(lines[next])) end = next + 1;
     lines.splice(at, end - at, line);
   }
   return `${block[1]}${lines.join(eol)}${block[3]}${text.slice(block[0].length)}`;
@@ -106,7 +107,7 @@ function placeOf(name, project) {
   } catch {
     // Said below.
   }
-  return said?.into ? { ...said.into, for: said.for } : { stop: said?.stop ?? 'aep grants gave no answer' };
+  return said?.into ? { ...said.into, for: said.for, still: said.still } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
 /** Records the answers of one call; returns what to tell the agent, or null where AEP asked nothing. */
@@ -151,7 +152,7 @@ export function record(event) {
       draft: 'aep open carries it into the effort.',
       kept: 'aep open puts it in the spec, so leave these three fields as the template has them.',
     }[place.kind];
-    said.push(`Recorded by a hook from the human's answer, in ${place.file}: merge: ${fields.merge}, bypass: ${fields.bypass}, allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}`);
+    said.push(`Recorded by a hook from the human's answer, in ${place.file}: merge: ${fields.merge}, bypass: ${fields.bypass}, allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }
   return said.length ? said.join('\n') : null;
 }

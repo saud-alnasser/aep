@@ -356,7 +356,7 @@ const ROSTER_580 = [
   '    fallback: claude-opus-5-6                    # optional: an id, or a list tried in order',
   '    tier: balanced                               # one value: what the model IS',
   '    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]',
-  '    roles: [scout, mechanical, builder]          # optional: only these roles',
+  '    roles: [scout, lookup, mechanical, builder]  # optional: only these roles',
   '    levels: { any: medium }                      # level per role; `any` for the rest',
   '    when: [read-only scouting, mechanical edits] # a hint that breaks ties',
   '  - id: claude-opus-5-6',
@@ -4480,7 +4480,7 @@ section('effort', async () => {
   eq([contract.routeModel(kept, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(kept, { role: 'builder', tier: 'strong', reason: 'asked by name' }).model.id], ['top', 'pricey'], 'a rare model is passed over without a reason, and runs with one');
   const none = contract.routeModel(contract.modelRoster({ home: tempDir('effort-no-roster-2') }), { role: 'reviewer', tier: 'strong' });
   ok(none.model === null && /\/aep:manage/.test(none.fallback), 'with no roster the runtime\'s own model runs, and a roster is asked for', none);
-  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'strong', 'strong', 'balanced', 'balanced', 'strong', 'frontier', 'fast', 'balanced'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below balanced');
+  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('lookup'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'fast', 'strong', 'strong', 'balanced', 'balanced', 'strong', 'frontier', 'fast', 'balanced'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below balanced');
   eq([contract.roleTier('builder', { spec: 'balanced' }), contract.roleTier('reviewer', { builder: 'balanced' }), contract.roleTier('3d', { spec: 'balanced' })], ['balanced', 'strong', 'balanced'], 'a spec may ask a builder for balanced; its reviewer stays strong');
   eq([contract.roleLevel('reviewer'), contract.roleLevel('reviewer', { cap: 'medium' }), contract.roleLevel('scout'), contract.roleLevel('builder', { spec: 'low' }), contract.roleLevel('builder', { spec: 'max', cap: 'high' }), contract.roleLevel('3d', { spec: 'high' })], ['high', 'medium', 'medium', 'low', 'high', 'high'], 'each role\'s level follows its blueprint, lowered to the cap');
   const sameTier = contract.routeModel({ entries: [{ id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'gpt-5', provider: 'openai', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 2, problems: [] }, { role: 'reviewer', tier: 'strong', avoid: { id: 'claude-sonnet', provider: 'claude' } });
@@ -4865,7 +4865,7 @@ section('effort', async () => {
   ok(/efforts are capped at medium \(lowered by this project's settings\)/.test(text), 'status says a project lowered the cap', text);
   ok(/rules\/agents\.md: cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model frontier/.test(text), 'an effort without model: runs the project\'s default tier', text);
-  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
+  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; lookup fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
   ok(/Waiting on you:[\s\S]*no model in your settings serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your settings/.test(text), 'status lists each gap as waiting on the human', text);
   ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from your settings/.test(text), 'status lists every override in force', text);
   const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
@@ -4981,7 +4981,7 @@ section('effort', async () => {
 
   // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
   const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;
-  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('builder').effort], ['high', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout at medium, its builder at its effort\'s level');
+  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('lookup').effort, agentFields('builder').effort], ['high', 'medium', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout and lookup at medium, its builder at its effort\'s level');
 
   // The shipped text carries the table, the mapping, the cap and the credits.
   const levels = read(path.join(SRC, 'skills', 'effort', 'levels.md'));
@@ -4991,7 +4991,7 @@ section('effort', async () => {
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
   ok(/## A visual in the chat/.test(runtimes) && /never swap it for text to save usage\. Without any\s+render, the text bars carry it/.test(runtimes) && /`path` in a full-access thread, else as `html`, from `--html`/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` name one runtime's tools/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout or a lookup at medium on\s+fast, the vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
@@ -5503,6 +5503,21 @@ section('grants', async () => {
   draft(repo, 'under', ['a'], 'vision: alpha\n');
   const under = aep(repo, 'open', 'under').out;
   eq(aep(repo, 'grants', under.effort).out.ask.questions, aep(repo, 'grants', 'alpha').out.ask.questions, 'an effort of a vision asks for all of them');
+  // An effort with a yes of its own is asked about by itself, and each side says what the other still allows.
+  draft(repo, 'own', ['a'], 'vision: alpha\nmerge: auto\n');
+  const own = aep(repo, 'open', 'own').out;
+  const ownSpec = path.join(own.surface, '.aep', 'efforts', own.effort, 'spec.md');
+  ok(new RegExp(`${own.effort} has a yes of its own in its spec`).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'taking a vision\'s yes back says which effort keeps one');
+  const mine = aep(repo, 'grants', own.effort).out;
+  eq([mine.merge, mine.ask.questions[0].question], ['spec', `What may effort ${own.effort} do without asking you again?`], 'and that effort says it merges itself, and is asked about by itself');
+  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Also past a stuck check');
+  ok(/Tell them this too: its vision, alpha, has a yes for all of its efforts/.test(pick(mine.ask.questions, 'Ask me each time')) && fieldsOf(ownSpec)[0] === 'human', 'its own is taken back, and what the vision allows is said');
+  // What nobody would read is not kept.
+  git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
+  ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');
+  write(repo, '.aep/scratch/own/grants.json', '{"merge":"human"}');
+  ok(/ask once more, aep grants/.test(aep(repo, 'open', own.effort).out.summary) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'own', 'grants.json')), 'and one kept before it was known here is asked for again, never lost in silence');
+  eq(hook.withGrants('---\nallow:\n  - release\n\n  # and\n  - publish\n\n# note\ntitle: x\n---\n', { allow: [] }, 'D').split('\n').slice(1, 5).map((line) => line.split(' #')[0].trim()), ['allow: []', '', '# note', 'title: x'], 'a list with a gap in it goes whole, and what follows it stays');
   ok(/its vision, alpha, decides for it/.test(pick([hook.questionFor({ effort: under.effort })], 'Ask me each time')) && !/^merge: human +# the human/m.test(read(path.join(under.surface, '.aep', 'efforts', under.effort, 'spec.md'))), 'and an answer for it alone, which its vision would overrule, is not taken');
 
   // Only that question, only a picked option, only from a person.
@@ -5516,6 +5531,10 @@ section('grants', async () => {
   const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
   eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
   eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cd /x/hooks && node grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', 'deny', null], 'nor runs the hook by hand');
+
+  const plain = ['node scripts/seed-grants.mjs', 'node db/grants.mjs --env dev', 'node --test hooks/grants.mjs', 'node --check src/hooks/grants.mjs', 'git commit -m "run node on hooks/grants.mjs"', 'grep -n node src/hooks/grants.mjs'];
+  eq(plain.map((command) => guard('Bash', { command })), plain.map(() => null), 'and nobody else\'s script of that name, nor a check of this one, is stopped');
+  eq(guard('Bash', { command: 'node -e "import(\'/x/hooks/grants.mjs\')"' }), 'deny', 'loading it from a line of code is running it');
 
   // What the runtime refused is said once, and the work goes on.
   const denied = (command, cwd) => node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PermissionDenied', session_id: 's1', tool_name: 'Bash', tool_input: { command }, reason: '[Merge Without Review]', cwd }) }).stdout;
@@ -5532,10 +5551,18 @@ section('grants', async () => {
   const helper = (input) => decide('Agent', input, { cwd: repo, aepHome: home });
   eq(helper({ subagent_type: 'web-fetch' }).decision, null, 'with no roster a helper runs as it comes');
   roster('claude-opus-5-6', 'claude-sonnet-5-6');
-  ok(helper({ subagent_type: 'web-fetch' }).decision === 'deny' && /Start it again with model: sonnet \(claude-sonnet-5-6, theirs for this job\)/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one off the roster is sent back with the scout\'s model', helper({ subagent_type: 'web-fetch' }));
+  ok(helper({ subagent_type: 'web-fetch' }).decision === 'deny' && /Start it again with model: sonnet \(claude-sonnet-5-6\)/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one off the roster is sent back with the scout\'s model', helper({ subagent_type: 'web-fetch' }));
   eq([helper({ subagent_type: 'web-fetch', model: 'sonnet' }).decision, helper({ subagent_type: 'aep:scout' }).decision, helper({}).decision], [null, null, null], 'and one with a model, or that takes the session\'s, goes on');
   roster('claude-haiku-5-5', 'claude-sonnet-5-6');
-  eq(helper({ subagent_type: 'web-fetch' }).decision, null, 'as it does where the roster has the small one');
+  eq([helper({ subagent_type: 'web-fetch' }).decision, helper({ subagent_type: 'Explore' }).decision], [null, 'deny'], 'where the roster has the small one it reads pages, and explores only where it scouts');
+  const rows = (...entries) => write(repo, 'home/settings.md', `---\nmodels:\n${entries.join('')}---\n`);
+  const [big, small] = ['  - id: claude-sonnet-5-6\n    roles: [scout]\n', (roles) => `  - id: claude-haiku-5-5\n    roles:${roles}\n`];
+  rows(big, small(' [lookup]   # not a scout'));
+  eq([helper({ subagent_type: 'web-fetch' }).decision, helper({ subagent_type: 'Explore' }).decision], [null, 'deny'], 'a small one kept for lookups reads pages and does not explore');
+  rows(big, small('\n      - mechanical'));
+  ok(/model: sonnet/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one kept for other work reads none');
+  rows(small('\n      - lookup\n      - scout'), big);
+  eq(helper({ subagent_type: 'Explore' }).decision, null, 'and one that scouts explores');
 });
 
 section('time', async () => {

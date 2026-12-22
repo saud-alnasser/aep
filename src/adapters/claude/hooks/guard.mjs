@@ -64,7 +64,7 @@ export const REASONS = {
   board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
   nameless: 'Name the temporary file yourself, so it is on the list of what this effort made: a path under this worktree\'s .aep/scratch/, or, where it must be in the OS temp folder, a folder you name there.',
   answer: 'Refused: only the human answers what an effort may do without them. Ask it with no answer filled in, exactly as node .aep/scripts/aep.mjs grants <effort|vision> prints it, in the thread where they are.',
-  model: ({ helper, word, id }) => `${helper} picks its own model, one that is not in the human's roster. Start it again with model: ${word} (${id}, theirs for this job).`,
+  model: ({ helper, word, id }) => `${helper} picks a small model by itself, not the one the human's roster gives this job. Start it again with model: ${word} (${id}).`,
   unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
   later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
@@ -2130,16 +2130,16 @@ function reasonFor(found) {
   return null;
 }
 
-/** Claude Code's own helpers that run on a model of their own choosing where the call names none. */
-const PICKS_ITS_OWN = new Set(['web-fetch', 'Explore']);
+/** Claude Code's own helpers that run on a model of their own choosing where the call names none, and the roles their job is, nearest first. */
+const PICKS_ITS_OWN = { 'web-fetch': ['lookup', 'scout'], Explore: ['scout'] };
 
 /**
- * A helper about to run on a model the human's roster does not have: the model
- * the roster gives a scout, in the word the call takes, or null where there is
- * no roster, the call names a model, or the roster has a small one of its own.
+ * A helper about to run on a model the human's roster does not give its job: the
+ * model the roster does give it, in the word the call takes, or null where there
+ * is no roster, the call names a model, or the job is the small one's there too.
  */
 function ownModel(input, context) {
-  if (input.model || !PICKS_ITS_OWN.has(input.subagent_type)) return null;
+  if (input.model || !Object.hasOwn(PICKS_ITS_OWN, input.subagent_type ?? '')) return null;
   let text;
   try {
     text = fs.readFileSync(path.join(context.aepHome, 'settings.md'), 'utf8');
@@ -2148,22 +2148,29 @@ function ownModel(input, context) {
   }
   const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
   const roster = block.slice(Math.max(0, block.search(/^models:/m))).split(/^[ \t]*-[ \t]+(?=id:)/m).slice(1)
-    .map((entry) => ({ id: /^id:[ \t]*["']?([^\s"'#]+)/.exec(entry)?.[1] ?? '', scouts: /^[ \t]*roles:.*\bscout\b/m.test(entry) }))
+    .map((entry) => ({ id: /^id:[ \t]*["']?([^\s"'#]+)/.exec(entry)?.[1] ?? '', roles: /^[ \t]*roles:([^\n]*(?:\n[ \t]*- [^\n]*)*)/m.exec(entry)?.[1].replace(/#[^\n]*/g, '').match(/[a-z0-9][a-z0-9-]*/g) ?? null }))
     .map((entry) => ({ ...entry, word: /(?:^|-)(haiku|sonnet|opus|fable)(?:-|$)/.exec(entry.id)?.[1] }))
     .filter((entry) => entry.word);
-  if (!roster.length || roster.some((entry) => entry.word === 'haiku')) return null;
-  const pick = roster.find((entry) => entry.scouts) ?? roster[0];
-  return { kind: 'model', helper: input.subagent_type, word: pick.word, id: pick.id };
+  if (!roster.length) return null;
+  // Who names the job has it; then the small one, where it is kept for no other; then the nearest role; then the first.
+  const [first, next] = PICKS_ITS_OWN[input.subagent_type].map((role) => roster.find((entry) => entry.roles?.includes(role)));
+  const pick = first ?? roster.find((entry) => entry.word === 'haiku' && !entry.roles) ?? next ?? roster[0];
+  return pick.word === 'haiku' ? null : { kind: 'model', helper: input.subagent_type, word: pick.word, id: pick.id };
 }
 
 /** The question `aep grants` prints, which only a person answers. */
 const GRANTS_QUESTION = /What may (?:every effort of the vision|effort) \S+ do without asking you again\?/;
 
 /** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
-function answersForThem(toolName, input) {
+function answersForThem(toolName, input, cwd) {
   if (toolName === 'AskUserQuestion') return GRANTS_QUESTION.test(Object.keys(input.answers ?? {}).join('\n'));
   if (/(^|_)pending_request$/.test(toolName ?? '')) return input.action === 'respond' && GRANTS_QUESTION.test(JSON.stringify(input.answers ?? {}));
-  return SHELL_TOOLS.has(toolName) && /\b(?:node|bun|deno)(?:\.exe)?["']?\s[^;&|\n]*\bgrants\.mjs/.test(String(input.command ?? ''));
+  if (!SHELL_TOOLS.has(toolName) || !/\bgrants\.mjs\b/.test(String(input.command ?? ''))) return false;
+  return commandsIn(String(input.command), cwd ?? process.cwd()).some(({ dir, command }) => {
+    if (!/^(?:node|bun|deno)$/.test(programName(command[0] ?? '')) || command.some((word) => /^(?:-c|--check|--test)$/.test(word))) return false;
+    // Named as the script, or loaded by code given on the line.
+    return command.slice(1).some((word) => /[\\/]hooks[\\/]grants\.mjs$/.test(path.resolve(dir, word)) || /\bhooks[\\/]+grants\.mjs\b/.test(word));
+  });
 }
 
 /**
@@ -2248,7 +2255,7 @@ function judge(toolName, toolInput = {}, context = {}) {
     ctx ??= resolveContext(context);
     found = ownModel(input, ctx);
   }
-  if (!found && answersForThem(toolName, input)) found = 'answer';
+  if (!found && answersForThem(toolName, input, (ctx ?? context).cwd)) found = 'answer';
   if (!found) return { decision: null, reason: null };
   if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
   if (refused(found)) return { decision: 'deny', reason: reasonFor(found) };

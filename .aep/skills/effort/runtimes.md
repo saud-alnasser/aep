@@ -65,7 +65,7 @@ explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
 none runs at its parent's, unless its definition sets
-one: the plugin's reviewer and scout carry high and medium, and only the
+one: the plugin's reviewer carries high, its scout and lookup medium, and only the
 parameter can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
 

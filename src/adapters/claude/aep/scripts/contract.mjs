@@ -56,6 +56,7 @@ export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', '
 export const PROTOCOL_FILES = [
   '.gitignore',
   'agents/builder.md',
+  'agents/lookup.md',
   'agents/reviewer.md',
   'agents/scout.md',
   'protocol.md',
@@ -192,8 +193,8 @@ export const SKILL_PAGES = {
   explain: [],
 };
 
-/** The three agents. A helper is the exception, so there are few kinds of one. */
-export const AGENTS = ['reviewer', 'scout', 'builder'];
+/** The four agents. A helper is the exception, so there are few kinds of one. */
+export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
 export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
@@ -703,7 +704,7 @@ export function effortRank(value) {
 /**
  * Model tiers and roles. The repository speaks in general terms only: a level
  * (`effort:`), a tier (`model:`, `fast`, `balanced`, `strong` or `frontier`,
- * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, or a
+ * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, `lookup`, or a
  * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
  * is named in a shared file: each person's profile masks the terms onto the
  * models they can reach, so two people on one repository run their own
@@ -716,7 +717,7 @@ export const REVIEW_ROUNDS = 2;
 /**
  * A role is a blueprint: its default tier and level, and its minimum tier.
  * `effort` means the effort's own; a reviewer is never weaker than the builder
- * it reviews. Only read-only scouting and mechanical edits a check verifies may
+ * it reviews. Only read-only scouting, looking up and mechanical edits a check verifies may
  * run on `fast`; a builder may run on `balanced` where its spec asks for it;
  * whatever designs, debugs, reviews or judges runs on `strong` or above, since
  * a model choice must never be what fails. A role not listed is a specialist:
@@ -726,6 +727,7 @@ export const ROLES = {
   builder: { tier: 'effort', level: 'effort', min: 'balanced' },
   reviewer: { tier: 'strong', level: 'high', atLeast: 'builder', min: 'strong' },
   scout: { tier: 'fast', level: 'medium', min: 'fast' },
+  lookup: { tier: 'fast', level: 'medium', min: 'fast' },
   mechanical: { tier: 'fast', level: 'medium', min: 'fast' },
   vision: { tier: 'strong', level: 'medium', min: 'strong' },
 };
@@ -975,7 +977,7 @@ export function projectAgents(aepRoot, { shared = false } = {}) {
     problems.push(`model "${model}" in ${named('model')} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
     model = undefined;
   } else if (model !== undefined && tierRank(model) < tierRank(ROLES.builder.min)) {
-    problems.push(`model "${model}" in ${named('model')} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts and mechanical work`);
+    problems.push(`model "${model}" in ${named('model')} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts, lookups and mechanical work`);
     model = undefined;
   }
   const file = [settings.from.cap, settings.ownCap === undefined ? undefined : LOCAL_SETTINGS_FILE, settings.from.model].filter(Boolean);
@@ -1430,7 +1432,7 @@ export function triggerFires(entry, said) {
  * The model for one job, by the profile's mask. A model choice must never be
  * the cause of a failure, so cost comes second: a role never runs below its
  * minimum (`strong` for most, `balanced` for a builder whose spec asks, `fast`
- * for `scout` and `mechanical`), never below the floor, and a gated model
+ * for `scout`, `lookup` and `mechanical`), never below the floor, and a gated model
  * (`only-when:`, or an older `use: rare`) runs only when one of its lines
  * matches the ask, when frontier is asked for with a reason, or as the last
  * model that serves. Otherwise the cheapest entry, in tier order then roster
@@ -1610,7 +1612,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   const lift = start > asked
     ? (floorLift >= least && floorLift > asked
       ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start], floor: true }
-      : { said: `the ${role}'s minimum (fast is only for scouts and mechanical work)`, to: MODEL_TIERS[start] })
+      : { said: `the ${role}'s minimum (fast is only for scouts, lookups and mechanical work)`, to: MODEL_TIERS[start] })
     : null;
   // What the asked tier had that the pick passed over, so a message never says
   // nothing serves where a rare use or a second round set it aside.

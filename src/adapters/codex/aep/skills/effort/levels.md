@@ -31,14 +31,14 @@ frontier only where strong has failed twice on the same problem, or the choice
 is hard to reverse, and say so. Go up on evidence: `xhigh` costs more and
 suits long work; `max` often spends far more for no gain, so nothing goes
 there by itself: past `xhigh`, change the approach. A new model starts from the table again, not
-from its predecessor's level.
+its predecessor's level.
 
 ## Who runs at what
 
 Each role is a blueprint with a default tier and level
 (`[[skills/learn/models]]`): a builder at its effort's, a reviewer at high on
-strong and never below the builder it reviews, a scout at medium on fast, the
-vision thread at medium on strong. Fast and balanced never review or
+strong and never below the builder it reviews, a scout or a lookup at medium on
+fast, the vision thread at medium on strong. Fast and balanced never review or
 design: a balanced effort switches to strong for design work.
 
 Launch every agent the same way: its role's blueprint, then the caps, then the

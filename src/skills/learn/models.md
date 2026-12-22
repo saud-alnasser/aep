@@ -17,7 +17,7 @@ Visions, specs, rules and every brief speak only in these:
 | --- | --- | --- |
 | level | `effort:` `low` to `max` | how hard to think (`[[skills/effort/levels]]`) |
 | tier | `model:` `fast`, `balanced`, `strong`, `frontier` | how capable a model the job needs, cheapest first; `balanced` is the rung between, for well-specified work a check verifies end to end; `frontier` is for what strong failed twice, a decision hard to reverse, or a spec that asks |
-| role | `role:`, or a dispatch's role | the kind of work: `builder`, `reviewer`, `scout`, `mechanical`, `vision`, or a specialist such as `3d`, `ui`, `plan`, `debug`, `writing` |
+| role | `role:`, or a dispatch's role | the kind of work: `builder`, `reviewer`, `scout`, `lookup`, `mechanical`, `vision`, or a specialist such as `3d`, `ui`, `plan`, `debug`, `writing` |
 
 The roles are an open vocabulary: name a new specialist in one lowercase word
 when the work needs one. No model or provider name goes in a shared file;
@@ -31,6 +31,7 @@ own roster's ids appear in their text.
 | builder | the effort's (`model:`, else the project's, else strong) | the effort's | balanced |
 | reviewer | strong, and never below the builder it reviews | high | strong |
 | scout | fast | medium | fast |
+| lookup | fast | medium | fast |
 | mechanical | fast | medium | fast |
 | vision | strong | medium | strong |
 | a specialist | the effort's `model:`, else strong | the effort's | balanced |
@@ -44,8 +45,8 @@ never below the role's minimum (a reviewer at least as strong as its builder).
 A model choice must never be the cause of a failure. Redone work costs more
 than a stronger model would have, so cost comes second, always:
 
-- `fast` is only for work plainly within its reach: read-only scouting, and
-  `mechanical` edits whose result a check verifies; `aep check` refuses
+- `fast` is only for work plainly within its reach: read-only scouting, looking
+  up what is written, and `mechanical` edits whose result a check verifies; `aep check` refuses
   `model: fast` in any spec or rule. A builder runs `balanced` only where its
   spec asks, for work a check verifies end to end. Whatever reviews or judges,
   and the vision, runs on `strong` or above. When in doubt, go stronger.
