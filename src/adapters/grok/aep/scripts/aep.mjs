@@ -1976,10 +1976,15 @@ function linkVision(where, settings, effort, branch, slug, ask) {
   const moves = Boolean(slug) && (slug === 'none' ? Boolean(now) : now !== slug);
   const kept = ask ? askedAbout(text) : text;
   if (!moves && kept === text) return {};
-  const clean = !dirtyPaths(surface).includes(rel);
+  const dirty = dirtyPaths(surface);
+  const clean = !dirty.includes(rel);
+  const index = `${where.aepRel}/index.md`;
   fs.writeFileSync(file, !moves ? kept : slug === 'none' ? without(kept) : givenTo(kept, slug), 'utf8');
   // Words not yet committed are their writer's: the line waits for their commit.
-  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${!moves ? 'the human wants to be asked' : slug === 'none' ? `leaves ${now}` : `belongs to ${slug}`}`, '--', rel]);
+  // The index says whose an open effort is, so it goes with the line.
+  const both = clean && !dirty.includes(index) && fs.existsSync(path.join(surface, ...index.split('/')));
+  if (both) writeIndex(aepIn(surface, where));
+  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${!moves ? 'the human wants to be asked' : slug === 'none' ? `leaves ${now}` : `belongs to ${slug}`}`, '--', rel, ...(both ? [index] : [])]);
   return { ...(!moves ? { asks: true } : slug === 'none' ? { left: now } : { vision: slug }), linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
 }
 
@@ -2539,8 +2544,13 @@ function close(root, args, { keep = false } = {}) {
     if (behind) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
+    // This commits the index below, so the gate judges it as it will be.
+    const putBack = indexForGate(where, effort, surface);
     const gated = gateRun(where, { effort, surface, exact: true });
-    if (gated.state === 'failed') throw gateStop(effort, gated);
+    if (gated.state === 'failed') {
+      putBack();
+      throw gateStop(effort, gated);
+    }
     if (gated.state === 'passed') gatePassed = gated;
   }
 
@@ -2685,6 +2695,20 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   return { state: 'passed', ...ran };
 }
 
+/**
+ * Writes the index as the close will commit it, since a gate may check that it
+ * is current, and returns what puts the old one back. An effort whose close is
+ * committed is judged by what is committed, so there it does nothing.
+ */
+function indexForGate(where, effort, surface) {
+  const file = path.join(aepIn(surface, where), 'index.md');
+  const spec = git(surface, ['show', `HEAD:${where.aepRel}/efforts/${effort}/spec.md`], { allowFail: true });
+  if (frontmatterOf(spec).status === 'implemented' || !fs.existsSync(file)) return () => {};
+  const before = fs.readFileSync(file);
+  writeIndex(aepIn(surface, where));
+  return () => fs.writeFileSync(file, before);
+}
+
 /** Why a failed gate stops, in one line; the output's tail travels beside it. */
 function gateReason(gated) {
   if (gated.wrote) return `the gate \`${gated.command}\` passed but left files git sees: ${gated.wrote.join(', ')}. Commit them, or have git ignore them`;
@@ -2756,7 +2780,13 @@ function gate(root, args) {
   const early = whenTicked ? at.idle ?? unfinishedWork(where, at, ['accepted']) : null;
   if (early) return idle(early);
   const { effort, surface } = at;
-  const gated = gateRun(where, { effort, surface, limit, proposals: true });
+  const putBack = indexForGate(where, effort, surface);
+  let gated;
+  try {
+    gated = gateRun(where, { effort, surface, limit, proposals: true });
+  } finally {
+    putBack();
+  }
   if (gated.state === 'none') return { effort, ...gated, summary: `${effort}: this repository sets no gate: in ${where.aepRel}/settings.md, so nothing ran` };
   const note = gated.in_force ? '' : '; the base sets none yet, so this one counts once it has merged';
   if (gated.state === 'failed') {
@@ -3942,7 +3972,7 @@ function renderBoard(boards, colour = colours()) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${plural(vision.threads, 'thread')} at once` : ''}${beatWords(vision.beat)})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
