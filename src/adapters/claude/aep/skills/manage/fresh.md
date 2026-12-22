@@ -32,7 +32,8 @@ Take each page in turn, and read the code it speaks of before writing:
 | settings | every choice in `.aep/settings.md`, with `gate:` as the command CI runs |
 | visions | an unfinished one in this release's shape, its map and answers kept |
 
-A fact that is still true is kept, in fewer words. A decision keeps its reason.
+The form changes, never the intent: a fact still true is kept, in fewer words, and a
+requirement or decision with its reason.
 Where the page and the code disagree and the code does not say which is right,
 ask.
 

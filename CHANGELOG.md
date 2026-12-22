@@ -6,10 +6,15 @@ What you put in stays in. Found while six projects moved to 5.8.2.
 
 ### Fixed
 
-- **An upgrade from AEP 4 deletes only what AEP wrote.** It removed `.aep/position/` whole,
-  with any file of yours in it. Such a file is now named, by the installer, `aep check` and
-  `aep upgrade`, and the agent moves what it says to its place in the new structure: a
-  context, a rule, a reference, the product page or an effort's notes.
+- **An upgrade from AEP 4 brings your files along.** It removed `.aep/position/` whole, with
+  any file of yours in it. Every file you put in a folder that is gone now moves, whole, into
+  `contexts/`, `rules/` or `references/`. A line on top has the agent fit it to that page's
+  template, and `aep check` warns until it has. What only your main checkout had is copied,
+  and its original goes once the upgrade has merged, never before.
+- **Your own pages come up to the release too.** Rules, contexts and references kept an older
+  release's shape for good. `aep upgrade` now names each one, and the agent writes it again
+  from today's template with every requirement, reason and fact kept. Where a rule of yours
+  and the release disagree, you decide. Files outside `.aep/` still change only on your word.
 - **AEP never advises removing a folder with live work in it.** One that held worktrees
   further in was called a leftover to remove. AEP now looks inside, and says to remove
   only what is nobody's.

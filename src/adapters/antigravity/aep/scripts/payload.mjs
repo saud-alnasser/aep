@@ -33,6 +33,7 @@ export const PAYLOAD_SCRIPTS = [
   'disk.mjs',
   'gate.mjs',
   'footprint.mjs',
+  'carry.mjs',
   'settings.mjs',
   'upgrade.mjs',
   'usage.mjs',

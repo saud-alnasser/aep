@@ -64,6 +64,7 @@ export const PROTOCOL_FILES = [
   'scripts/board-render.mjs',
   'scripts/board-serve.mjs',
   'scripts/board.mjs',
+  'scripts/carry.mjs',
   'scripts/catchup.mjs',
   'scripts/check.mjs',
   'scripts/contract.mjs',
@@ -1990,13 +1991,10 @@ export const FORBIDDEN_DIRS = ['decisions', 'tools', 'grill', 'modes', 'policies
 /**
  * Directories retired as per-clone state, and what AEP itself wrote in each. An
  * upgrade deletes those files. Anything else is somebody's, and git never had it,
- * so it stays until a person's hand moves it. A check only warns: another clone
- * pulling a 5.0 `.gitignore` keeps its old copy until it upgrades.
+ * so it is brought into this release's structure whole (`carry.mjs`). A check only
+ * warns: another clone pulling a 5.0 `.gitignore` keeps its old copy until it upgrades.
  */
 export const RETIRED_PER_CLONE = { position: ['marker.json'] };
-
-/** Where in this release's structure something an older one left can go, in the words every message has. */
-export const NEW_HOMES = 'how a part of the code works or why: contexts/; a standard: rules/; how a tool behaves: references/, or ~/.aep/references/ where it holds in every project; what the product is or looks like: product.md; work on one effort: that effort\'s notes/';
 
 /**
  * What stands in a folder a release retired and is not AEP's own, as paths from
@@ -2006,6 +2004,42 @@ export function leftInRetired(root, dirs = [...Object.keys(RETIRED_PER_CLONE), .
   return dirs.filter((dir) => fs.existsSync(path.join(root, dir))).flatMap((dir) => walk(path.join(root, dir)))
     .map((file) => toPosix(root, file))
     .filter((rel) => !Object.hasOwn(RETIRED, rel) && !RETIRED_PER_CLONE[rel.split('/')[0]]?.includes(rel.split('/').slice(1).join('/'))).sort();
+}
+
+/** The line on top of a page brought in from an older release's folder, until somebody has fit it to its template. */
+export const carriedLine = (from, template) => `<!-- An older AEP kept this in \`${from}\`. Fit it to ${template}: keep what it says and why, check it against the code, then delete this line. -->`;
+const CARRIED_LINE = /^<!-- An older AEP kept this in `([^`]+)`\. Fit it to (\S+):/m;
+
+/** Where a page still waiting to be fit came from, as `{ from, template }`, or null. */
+export function carriedFrom(body) {
+  const found = CARRIED_LINE.exec(outsideFences(body));
+  return found ? { from: found[1], template: found[2] } : null;
+}
+
+/** The sections of 4.x's templates that this release's have none of. */
+const OLD_SECTIONS = {
+  contexts: { few: 1, names: ['What this area is'] },
+  references: { few: 3, names: ['Purpose', 'Prerequisites', 'Commands', 'Expected output', 'Verification', 'Failure handling', 'Never run'] },
+};
+
+/**
+ * What of a page the repository wrote still has the shape of an older release's
+ * template, as a few words, or null: its title, its sections, the frontmatter.
+ * What the page asks for or says is never judged here.
+ */
+export function olderShape(relative, { fields = {}, body = '' }) {
+  const top = topDirOf(relative);
+  if (!['contexts', 'rules', 'references'].includes(top)) return null;
+  const prose = outsideFences(body);
+  const title = /^# (?:Rule|Context|Reference) (?:\u2014|\u2013|-) \S.*$/m.exec(prose)?.[0];
+  const old = OLD_SECTIONS[top];
+  const sections = (old?.names ?? []).filter((name) => new RegExp(`^## ${name}\\s*$`, 'm').test(prose));
+  const retired = RETIRED_FIELDS.filter((field) => fields[field] !== undefined);
+  return [
+    title ? `the title "${title}"` : null,
+    sections.length >= (old?.few ?? 1) ? `the section${sections.length > 1 ? 's' : ''} ${sections.join(', ')}` : null,
+    retired.length ? `the field${retired.length > 1 ? 's' : ''} ${retired.join(', ')}` : null,
+  ].filter(Boolean).join(', ') || null;
 }
 
 /**

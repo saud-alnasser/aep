@@ -1680,12 +1680,22 @@ From 4.x, an upgrade also removes the retired payload (`policies/`, retired
 skills, agents, templates and scripts) and its own marker in `position/`; removes
 `references/*.md` files byte-identical to a 4.x seed, listing them; keeps every
 other repository file, with old efforts as valid history; and reports each link
-into a retired path with its successor. A file AEP never wrote in one of those
-folders stays: git may have no copy of it. The installer, `aep check` and `aep
-upgrade` (which looks in the main checkout too) name it, with the places this
-release has for what it says, and the agent moves it there, rewritten as that
-kind of page. The manage skill's `upgrade-4` page guides the agent through it
-and the rest. A 4.x effort's tickets, plan and logs go to `notes/` beside its
+into a retired path with its successor. The manage skill's `upgrade-4` page
+guides the agent through the rest.
+
+A file AEP never wrote in a retired folder moves, whole, into this release's:
+from `policies/` and `modes/` to `rules/`, from `tools/` or with a `version:` and
+a `source:` to `references/`, else to `contexts/`, its folders in its name, with
+a number where another file has that name. A page gets a `use-when` where it had
+none, and a line on top that names where it came from and the template to fit it
+to; `aep check` warns until that line is gone. 4.x kept `position/` out of git,
+so an upgrade in a worktree copies the main checkout's files and notes them in
+its `.aep/scratch/carried.json`. An original goes when that effort's merge is
+tidied, only where its copy was once committed and its bytes are still those
+copied; else it stays and the summary says why. A file git would ignore in its
+new place is not moved, and named. Run twice, it changes nothing.
+
+A 4.x effort's tickets, plan and logs go to `notes/` beside its
 spec on a fresh start, never into the spec.
 
 A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
@@ -1742,7 +1752,8 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
   longer has, a command AEP no longer has, or `~/.aep/profile.md`, or that
-  `aep check` has something to say about; open efforts without a `title:`; a
+  `aep check` has something to say about; a context, rule or reference with the
+  title, sections or fields of a 4.x template; open efforts without a `title:`; a
   pull request template AEP wrote with an older release's sections;
 - **the forge**, with `tracker: github`: open pull requests and issues AEP
   wrote whose AEP section is not the fold, or whose part for people lacks the
@@ -1756,6 +1767,11 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   Claude Code's own settings, an auto mode list without `"$defaults"`, model
   settings for a model the roster does not name, `CLAUDE_CODE_EFFORT_LEVEL`,
   AEP's old repository name, or a file that is not JSON.
+
+A page under `.aep/` is part of the structure the release defines, so the upgrade's
+pull request brings it to its template without asking: every requirement, reason
+and fact stays, its form and what AEP renamed change, and what AEP does itself
+goes. A rule the release contradicts is the human's to settle.
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are

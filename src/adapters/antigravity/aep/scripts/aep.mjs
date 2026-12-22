@@ -55,6 +55,7 @@ import { effortOfBody } from './reconcile.mjs';
 import { pagesOn, runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
+import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
 import { NO_EFFORT, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -2256,6 +2257,8 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
 
   const trees = worktreeList(where.repo);
   const footprint = settled(where, effort, trees.filter((tree) => leftovers.includes(tree.branch) && !same(tree.path, where.main)).map((tree) => tree.path));
+  // Read while the branch is there to say what it committed.
+  const brought = broughtBy(aepIn(where.main, where), { effort, surfaces: trees.filter((tree) => leftovers.includes(tree.branch)).map((tree) => tree.path) });
   const removed = [];
   const deleted = [];
   const kept = [];
@@ -2317,12 +2320,14 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
     if (onBase && dirtyPaths(onBase.path).length === 0) git(onBase.path, ['merge', '--quiet', '--ff-only', upstream], { allowFail: true });
     else if (!onBase) git(where.repo, ['fetch', '--quiet', '.', `${upstream}:${local}`], { allowFail: true });
   }
+  const originals = clearCarried(aepIn(where.main, where), kept.length || pending.length ? [] : brought);
   const parts = [
     deleted.length ? `deleted ${deleted.join(', ')}` : null,
     removed.length ? `removed ${removed.length} worktree${removed.length > 1 ? 's' : ''}` : null,
     letters.length ? `released drive letter${letters.length > 1 ? 's' : ''} ${[...new Set(letters)].join(', ')}` : null,
     ...pending.map((item) => item.reason),
     ...kept.map((item) => `kept ${item.branch ?? item.surface}: ${item.reason}`),
+    clearedLine(originals),
     footprint.line || null,
   ].filter(Boolean);
   return {
@@ -2358,7 +2363,9 @@ function close(root, args, { keep = false } = {}) {
     const done = pickEffort(mergedEfforts(where, base), wanted);
     if (done) {
       const { line, ...footprint } = settled(where, done);
-      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${line || 'there is nothing to close'}` };
+      const main = aepIn(where.main, where);
+      const originals = clearedLine(clearCarried(main, broughtBy(main, { effort: done, surfaces: [surfaceFor(where, done)] })));
+      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${[originals, line].filter(Boolean).join('; ') || 'there is nothing to close'}` };
     }
     throw new Stop(`no branch holds an effort named ${wanted}`);
   }
@@ -4751,6 +4758,14 @@ function settled(where, effort, surfaces = []) {
     found.kept.length ? `it kept ${found.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}: where nobody needs that any more, aep footprint ${effort} --remove <id>` : null,
   ].filter(Boolean).join('; ');
   return { ...found, line };
+}
+
+/** What became of the originals an upgrade brought in from the main checkout, or null. */
+function clearedLine({ removed, kept }) {
+  return [
+    removed.length ? `removed from the main checkout, now in this release's structure: ${removed.join(', ')}` : null,
+    kept.length ? `left in the main checkout's .aep/: ${kept.join('; ')}` : null,
+  ].filter(Boolean).join('; ') || null;
 }
 
 const COMMANDS = {

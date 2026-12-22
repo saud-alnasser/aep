@@ -37,6 +37,13 @@ it once its checks pass, update the plugins.
 - [ ] 7. `aep fold` prints the section of a merged effort whose branch is deleted.
 - [ ] 8. The fresh start puts a 4.x effort's tickets, plan and logs in `notes/` beside a short spec.
 - [ ] The whole suite passes, and `specs.md` and `CHANGELOG.md` say what changed.
+- [ ] 1a. (added) The upgrade brings each file AEP never wrote out of `position/` and the other retired folders into `contexts/`, `rules/` or `references/`, whole; the main checkout's originals go only once their copies were committed and merged; run twice it changes nothing.
+- [ ] 1b. (added) `aep upgrade` names each page of the repository's under `.aep/` that has an older release's shape, and the manage pages have it written again with every requirement, reason and fact kept.
+
+# Decisions
+- 2026-12-22, the human, on check 1: "position should not be locked by v5.8.3 it should retrofit it's continue into new structure". So the installer moves what it found there, and the agent then fits it. This replaces the end of check 1 ("stays until it is moved there") and the constraint above.
+- 2026-12-22, the human: "also if files belong to aep even if not written by it ie rules there files content retrofit for tge new v format and content becomes aligend with new v without lossing original intent of it". So pages under `.aep/` are brought to the release in the upgrade's pull request without asking first; files outside `.aep/` still change only on their word, and a rule the release contradicts is asked about.
+- What only the main checkout has is copied, not moved: git has no copy, and an upgrade that is dropped must lose nothing.
 
 # Out of scope
 The improvements proposed on 2026-12-22 that the human has not answered.

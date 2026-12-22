@@ -5,9 +5,9 @@ use-when: "a repository on AEP 5 declares an older release, or the human asks wh
 # Upgrade: the release, then everything an older one left
 
 One effort (`[[skills/effort]]`), in its surface. `<aep>` is where
-`[[skills/install]]` says. AEP's own files are replaced without asking.
-The rest is the repository's or the human's: listed once,
-and changed only on their word.
+`[[skills/install]]` says. AEP's files are replaced and
+the repository's pages under `.aep/` brought to this release without asking. The
+rest changes only on the human's word.
 
 ## 1. Replace AEP's files
 
@@ -15,8 +15,8 @@ and changed only on their word.
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It never touches the repository's own files. It sweeps the worktrees
-finished efforts left, and prints what it did.
+It keeps the repository's files, moves those in a retired folder into this
+release's, and prints what it did.
 
 Open efforts carry on. Each worktree keeps the old `.aep/` until `aep land`
 merges the upgrade into its branch.
@@ -27,11 +27,11 @@ merges the upgrade into its branch.
 node .aep/scripts/aep.mjs upgrade --from <aep>
 ```
 
-It changes nothing, and finds what any earlier upgrade left:
+It changes nothing, and finds what any upgrade left:
 
 | Where | What it looks for |
 | --- | --- |
-| the repository | files in a retired folder; `AGENTS.md` and `CLAUDE.md`, settings in the old rules, no `gate:` or product page, the pull request template; each context, rule, reference and active vision that names a file, command or page that is gone; open efforts with no `title:` |
+| the repository | `AGENTS.md` and `CLAUDE.md`, settings in the old rules, no `gate:` or product page, the pull request template; each page under `.aep/` with an older shape, or that names what is gone; open efforts with no `title:` |
 | the forge | open pull requests and issues AEP wrote, with an older AEP section or in an older style; missing labels |
 | the human's machine | `~/.aep/profile.md`, the model roster, preferences about one project, global instructions files with an old name, or that do not lead to AEP; Claude Code settings that hold an agent back |
 
@@ -50,22 +50,24 @@ Then add what a script cannot judge:
 Show the human the list, numbered, in the report's shape
 (`[[skills/write/reports]]`, Needs you): what is old, what it becomes, and which
 you recommend. Show a new product page or roster in full, and each change to
-words that are not AEP's own (an `AGENTS.md`, a page, a body, a global file) as
+words outside `.aep/` (an `AGENTS.md`, a body, a global file) as
 a `diff` block, old to new; the list prints it for entrypoints and global files.
 A project needs `AGENTS.md` alone, so the same diff moves a `CLAUDE.md`'s words
 there and removes it. To change more, draft the whole text in
 `.aep/scratch/upgrade/<name>` (`home/` for `~/`) and run the list again: it
 shows your draft.
-They answer "all" or with numbers. Told not to ask, update the repository's own
-pages in the pull request, and leave the rest listed.
+They answer "all" or with numbers. Told not to ask, leave it listed.
 
-## 4. Update what they approved
+## 4. Update
 
 Each item says how. In this order:
 
 1. **The repository's files**, in the upgrade's one pull request. Settings with `aep settings --move --apply`; `AGENTS.md` with
-   the `--apply` line the list printed; pages by rewriting only the lines that are
-   wrong, read against the source.
+   the `--apply` line the list printed. **Each page under `.aep/`** the list names
+   is written again from its template and read against the source: every
+   requirement, reason and fact stays; its form and AEP's names change, and what AEP
+   now does itself goes. A rule this release contradicts is the human's to settle.
+   The pull request says what each page became.
 2. **Open efforts**, each in its own surface: `title:` in its spec, then its
    thread gets the name `aep status` prints (`[[skills/effort/runtimes]]`).
    Where another thread works there, send it the line instead of editing.
@@ -86,6 +88,3 @@ there for the next upgrade. Then `aep check`, and land it
 (`merge: auto` in its spec where the human asked for it merged). Report what
 was updated, what was declined, and what waits, then offer the audit
 (`[[skills/manage/audit]]`).
-
-AEP's own repository ships a release to every other one as its `AGENTS.md`
-says: merge, update the plugin, restart.
