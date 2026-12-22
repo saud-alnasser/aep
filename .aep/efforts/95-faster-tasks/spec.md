@@ -7,8 +7,8 @@ merge: human
 bypass: never
 allow: []
 time: "3h (git reading, a time report, long tests as a project setting and tracked waits, each with tests; two review rounds since landing is touched; 5.8.4 took about 1h 15m and this is about twice it)"
-reviewed: 44ab49a9aebd791f0a798939721685a8a0dd0a85
-rounds: 2
+reviewed: 84a81a6bf1a0cf8d7b56a4263035ddf6a9fdcd74
+rounds: 1
 took: 2h 10m
 ---
 
