@@ -1,0 +1,54 @@
+---
+status: accepted
+title: AEP 5.8.4, one yes that keeps the work going
+effort: high
+build: 1
+merge: human
+bypass: never
+allow: []
+---
+
+# Outcome
+A person answers once what an effort or a vision may do, and the work goes on to
+its merge without coming back for what that answer covers. It holds for a vision
+and all its efforts, and for a single effort alike. Agents judge; scripts only
+state facts and hold the few yes-or-no conditions that guard a merge.
+
+# Context
+The human: "find the best way to increase automation regarding permission pauses
+for both a vision and it's efforts or a single effort, not only that also
+approvals; i want to increase autonomy of agents in the best way and things that
+get's it stuck are checked and passed mechanically", and of the hook on ending a
+turn: "agents are better than scripts in working so be careful there".
+
+Counted by matching words in 111 sessions since 2026-12-12: about 100 turns ended
+on a yes-or-no question, 15 asked for a permission in a dialog, 12 calls were
+refused by auto mode, and 12 by the runtime's check on deletes. Efforts opened by
+a vision's own threads without `vision:` had none of its grants.
+
+# Constraints
+- The guard lets nothing through that it refuses today, and no agent writes its own grant.
+- A hook on the end of a turn states facts and asks; it never orders a step, sends
+  back at most once a turn, and only where the human's yes is on file.
+- A check that ran and failed is never passed over.
+- A question already printed by a 5.8.3 installation is still understood.
+- Nothing private from another repository in this one.
+
+# Checks
+- [ ] One question grants merging, passing a check that cannot run, and small product decisions, for a vision and for a single effort, and the hook writes all of it from the pick; the 5.8.3 wording is still recorded.
+- [ ] The same answer can be kept as the usual one for a project's new efforts, and for AEP upgrades in every project; `aep open` puts it into the spec, naming where it came from, and a spec's own answer wins.
+- [ ] An upgrade's standing yes merges nothing that changes files outside AEP's own.
+- [ ] An effort opened from a session that runs a vision, or that was started for one, gets `vision: <slug>` from the script; `--vision none` keeps it out; where a vision runs here and the effort has no link, open says so.
+- [ ] A session in an effort's worktree, and `aep open`, say what it may do without asking and where that came from.
+- [ ] A turn that ends on a question under the human's yes is sent back once with the facts and may still end; without a yes, or after being sent back, or with work in the background, it is left alone. This holds in a vision's own session too.
+- [ ] A check only the human can run does not hold up a merge under their yes for it, stays unticked, and is listed as waiting for them after the merge.
+- [ ] `aep land` passes a required check that never started for want of credit, only under `bypass: allowed`, only where the repository's own gate passed on that head, and records why; any other failing check still stops it.
+- [ ] A vision's heartbeat names its efforts that lack a yes they will need, in one place.
+- [ ] The pages say it: decide what can be undone and record it, ask once for what cannot; a fresh stronger agent tries once after three failures; edits and deletes are written so the runtime's check can read them.
+- [ ] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure.
+
+# Out of scope
+Switching off or steering the runtime's own safety check. Showing screens after a
+merge instead of before. Changing the other repositories.
+
+# Needs you
