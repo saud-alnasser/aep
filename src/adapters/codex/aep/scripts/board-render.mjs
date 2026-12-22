@@ -8,7 +8,7 @@
 // meaning the key gives it, and whatever can be pressed is marked. The material
 // is `glass.mjs`'s.
 
-import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, legend, partsFor, sky, track, withWords, wordsIn } from './glass.mjs';
+import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, partsFor, sky, track, withWords, wordsIn } from './glass.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -130,7 +130,6 @@ ${cells([['done', count('merged')], ['running', count('flight')]], total, `${esc
 <h1>${title}</h1>
 <p class="say">${[under, landed].filter(Boolean).join(', ')}.</p>
 ${strips}
-${legend(['g', 'b', 'y', 'void', ...(board.efforts.some((effort) => laneState(effort) === 'stopped') ? ['r'] : [])])}
 </header>`;
 }
 
@@ -183,7 +182,7 @@ function renderFlight(data) {
 </div>
 <div class="how">${track(state, at, stages, escape(label), key)}
 <p class="checks">${total ? `${meter(effort.checks.ticked, total, 'checks')}<span>${Number(effort.checks.ticked)} of ${plural(total, 'check')}</span>` : '<span>No checks yet</span>'}</p>
-${numbers.map((text) => `<p class="measure">${escape(text)}</p>`).join('')}<details id="${key}"><summary>More</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
+${numbers.map((text) => `<p class="measure">${escape(text)}</p>`).join('')}<details id="${key}"><summary>Branch and last commit</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
 </li>`;
   }).join('\n');
   if (!lanes) return section('flight', 'Nothing is under way', '', '<div class="sheet"><p class="empty">Open an effort and its lane appears here.</p></div>');
@@ -299,7 +298,7 @@ a{color:inherit}
 code{font-family:var(--mono);font-size:var(--code);overflow-wrap:anywhere}
 i{font-style:normal}
 :focus-visible{outline:3px solid var(--running);outline-offset:3px;border-radius:12px}
-${partsFor('<details><menu class="sift"><aside class="key">')}
+${partsFor('<details><menu class="sift">')}
 #board{position:relative;max-width:70rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
 .soft{color:var(--ink-2)}
 .bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
@@ -311,14 +310,13 @@ box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-d
 .bar a:hover{background:light-dark(#ffffffa6,#ffffff24);box-shadow:inset 0 1px 0 var(--rim)}
 #stamp{margin-left:var(--s3);padding-right:var(--s4);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
 h1{font:600 var(--t7)/1.1 var(--show);letter-spacing:-.025em;text-wrap:balance}
-h2{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);font:600 var(--t5)/1.25 var(--show);letter-spacing:-.012em}
+h2{font:600 var(--t5)/1.25 var(--show);letter-spacing:-.012em}
 h2 code{font:inherit}
 h3{font-size:var(--t4);font-weight:600;line-height:1.35;text-wrap:pretty}
 .says{margin:var(--s1) 0 var(--s5);color:var(--ink-2)}
 h2+div,h2+ol{margin-top:var(--s5)}
 .top{display:grid;gap:var(--s5);padding:var(--s7) 0}
 .say{margin-top:calc(var(--s3)*-1);font-size:var(--t4);color:var(--ink-2)}
-.key{border-radius:var(--round);padding:var(--s4) var(--s5)}header>.key{margin-top:0}
 .strip{display:block;text-decoration:none}
 .strip p{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s5);margin-bottom:var(--s3);color:var(--ink-2)}
 .strip p>b{font:600 var(--t4)/1.3 var(--show);color:var(--ink)}

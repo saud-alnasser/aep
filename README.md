@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/board-dark.png">
-  <img src=".github/assets/board-light.png" alt="The live board of an example project: how far the vision is, what each colour means, one question that needs the human, then the changes under way, each with its five stages and its checks" width="860">
+  <img src=".github/assets/board-light.png" alt="The live board of an example project: how far the vision is, one question that needs the human, then the changes under way, each with its five stages and its checks" width="860">
 </picture>
 
 <sub>The live board, here with an example project. No model draws it, so watching costs nothing.</sub>

@@ -62,8 +62,10 @@ for it. Different ideas on a page usually need different drawings.
   through.
 - **Before** stands first, on the left or on top, and the new way second. A
   verdict stands last, on the right.
-- **What can be pressed** has raised edges, and its heading says "Press".
-  Nothing the human must know is only behind a press.
+- **It needs no key.** A page that has to say what its colours mean, or what can
+  be pressed, is not clear yet: put the word beside the colour, and give a button
+  its raised edges and a name that says what it shows. Nothing the human must know
+  is only behind a press.
 - **Amounts** are to scale. Made-up numbers are called examples.
 - **Few words on a drawing**, about ten, and real names from their own project.
 - *Before* says what could go wrong, never that it always did.
@@ -71,8 +73,7 @@ for it. Different ideas on a page usually need different drawings.
 ## Make the page
 
 Where the runtime renders HTML in the chat (`[[skills/effort/runtimes]]`), write
-the body alone. The script adds the style, the key to the colours you used and
-the "Press" marks, and names what breaks the look:
+the body alone. The script adds the style, and names what breaks the look:
 
 ```
 node .aep/scripts/aep.mjs page explain --input - <<'EOF'

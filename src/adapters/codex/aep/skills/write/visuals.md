@@ -41,9 +41,10 @@ keep their style.
 - **The order** is the same everywhere: what needs the human, what changed or
   is under way, what comes next, the detail.
 
-A chat page ends with the key to the colours it used, and an explanation opens
-with it. **What can be pressed** has raised edges and, in a chat page alone, a dark "Press" mark on its
-heading, and nothing the human must know is only behind it. The scripts add both.
+**Nothing carries a key.** No page explains its colours or says "press here": a
+colour stands beside its word, the same thing stands in the same place, and a
+button has raised edges and a name that says what it shows. Where a reader would
+need a legend, change the look. Nothing they must know is only behind a press.
 
 ## Each part, in each place
 
@@ -54,7 +55,7 @@ heading, and nothing the human must know is only behind it. The scripts add both
 | card | a sheet | a two-column `<table>`; in a chat, a short section | a heading and its lines |
 | name, option | a chip | `code`, or `<kbd>` for a key | as it is |
 | needs the human | an amber card, first | `> [!IMPORTANT]` | a line that starts `Needs you:` |
-| detail | behind a press, and marked so | `<details>`, its summary says what is in it | left out, or a file named |
+| detail | behind a button that names it | `<details>`, its summary says what is in it | left out, or a file named |
 
 `aep status`, `aep catchup`, `aep page` and `aep board` draw all of this: show what
 they print rather than drawing it again. A page takes its colours, its eight spaces,

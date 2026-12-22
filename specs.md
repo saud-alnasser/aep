@@ -844,11 +844,11 @@ What AEP shows a person about the work looks the same in a report, on a page,
 on the board, in `aep` output, and in its pull request and issue text. The style
 is defined once, in `style.mjs`: five states, each a colour that always has its
 word beside it (green done, blue running, amber waiting, red stopped, grey not
-started). On a page a colour or a pattern has one meaning everywhere (`MEANINGS` in
-`glass.mjs`): green new, better or finished; blue an agent at work; amber the
+started). On a page a colour or a pattern has one meaning everywhere: green new, better or finished; blue an agent at work; amber the
 human's to give or decide, so what waits for anything else has no colour; red
-stopped, failed or lost; striped grey how it was before; empty not done yet. A page
-in a chat carries a key to those it uses, and marks whatever can be pressed (the board, a site, has no such mark); progress as a bar of cells that can be counted, one for each of the
+stopped, failed or lost; striped grey how it was before; empty not done yet. No
+page carries a key to them or says what can be pressed: the word beside a colour and
+the look of a button do, and where a legend would be needed the look is changed; progress as a bar of cells that can be counted, one for each of the
 five stages (`■■■◧□`) or for each thing there is (`■■■□` 3 of 4), a tenth each
 past ten; the same order everywhere, what needs the human first; local 24-hour
 times, with the day when it is not today; and one emoji for each kind of

@@ -5203,7 +5203,7 @@ section('catchup', async () => {
   ], 'a running, waiting, stopped, failed, asking and landed effort each get their state and words');
   const markdown = catchup.renderMarkdown(first);
   const html = catchup.renderHtml(first);
-  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 2 waiting · 2 stopped · 90 GB free\n\n`■□□□□□` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
+  ok(markdown.startsWith('## 👋 Catch-up · 13:30\n\n**Vision alpha · First playable** · 1 landed · 1 running · 1 needs you · 1 waiting · 2 stopped · 90 GB free\n\n`■□□□□□` 1 of 6 landed · 1 ready to start: sound, 1 waiting for others\n'), 'it opens with the time, the vision, a count of each state and how much landed', markdown);
   for (const text of ['### #2 · Run\n\n- `■◧□□□` Build · **running**\n- `■□□□` 1 of 4 checks\n- `■■■■■■■■■□` legality 95%, at least 90%, met · nightly 12-20\n- turn time 900 ms, at most 800 ms, not met · bench 12-20\n- **Done:** the parser\n- **Now:** the export\n- **Next:** review',
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
@@ -5223,7 +5223,7 @@ section('catchup', async () => {
   ok(/turn time<\/span><b>900 ms/.test(html) && /<div class="b"><p class="w"><span>turn time/.test(html), 'a measure not met yet is work still going on, in blue');
   const filters = [...effortsOf(html).matchAll(/<label(?: class="(\w)")?><input type="radio" name="f"( checked)?>([^<]*)</g)].map((m) => [m[1] ?? '', Boolean(m[2]), m[3]]);
   eq(filters, [['', true, 'All 5'], ['b', false, 'Running 1'], ['y', false, 'Needs you 1'], ['n', false, 'Waiting 1'], ['r', false, 'Stopped 2']], 'three efforts or more in two states can be filtered, all of them shown first');
-  ok(/<h2>Open efforts<\/h2><span class="press">[^\n]*Press to filter/.test(html) && /<details><summary>More<\/summary>/.test(cardOf(html, '#2 · Run')) && /<small>Now<\/small> the export/.test(cardOf(html, '#2 · Run').split('<details>')[0]), 'what can be pressed is marked, and what an effort does now is not behind it');
+  ok(/<h2>Open efforts<\/h2><div class="sift">/.test(html) && /<details><summary>Done and next<\/summary>/.test(cardOf(html, '#2 · Run')) && /<small>Now<\/small> the export/.test(cardOf(html, '#2 · Run').split('<details>')[0]), 'the efforts can be filtered, and what one does now is not behind a press');
   const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
   ok(!/<details|<menu|class="press"/.test(two), 'with one or two efforts nothing is folded and nothing is to press');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
@@ -5272,7 +5272,7 @@ section('catchup', async () => {
   const same = make({ beat: true, now: NOW + 60 * MIN, record: one.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'other words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
   ok(!same.quiet && same.changes.some((item) => item.text === 'stopped → running'), 'a thread that runs again is a change');
   const still = make({ beat: true, now: NOW + 120 * MIN, record: same.record, input: { efforts: { ...input.efforts, '2-run': { thread: 'running', now: 'newer words' }, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } });
-  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 3 running · 2 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
+  ok(still.quiet && catchup.renderMarkdown(still).split('\n')[0] === '🫀 15:30 · nothing changed since 14:30 · 3 running · 1 needs you · 1 waiting · 90 GB free', 'a beat where no fact changed is one line, whatever the agent\'s words', catchup.renderMarkdown(still));
   ok(!make({ beat: true, now: NOW + 120 * MIN, record: same.record, heartbeat: beatOf({ report: 'always' }), input: { efforts: { ...input.efforts, '4-stop': { thread: 'running' }, '5-fail': { thread: 'running' } } } }).quiet, 'report: always gives the whole report each time');
   const moved = make({ beat: true, now: NOW + 60 * MIN, record: one.record, merged: ['1-done', '3-wait'], efforts: [effort('2-run', { stage: 'review', stage_index: 3, stage_label: 'review 1/2', checks: { ticked: 4, total: 4 }, measures: [{ ...measures[0], value: '97%' }, measures[1]] }), ...five.slice(2)] });
   eq(moved.changes.slice(0, 2), [{ state: 'done', name: '3-wait', text: 'landed', title: '#3 · Wait' }, { state: 'running', name: '2-run', text: 'Build → Review 1/2, checks 1 → 4 of 4, legality 95% → 97%', title: '#2 · Run' }], 'a report names what landed, and each effort\'s stage, checks and measures from and to');
@@ -5459,6 +5459,10 @@ section('time', async () => {
   ok(/1h 30m of the 2h/.test(tick(5)), 'the new time has its own two words');
   const row = aep(repo, 'status', '--json').out.boards[0].efforts[0];
   eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000 }, 'the board and the reports read it');
+  aep(repo, 'board', '--out', path.join(repo, 'out'));
+  const page = read(path.join(repo, 'out', 'index.html'));
+  ok(page.includes('<p class="measure">Time: 1h 30m of 2h, first set at 1h</p>'), 'the board shows it on the lane');
+  ok(/menu label,summary\{[^}]*box-shadow/.test(page) && /\.sift:has/.test(page) && !/class="(?:key|press)"/.test(page), 'whose filter and folds look like buttons, with no legend beside them');
   const whole = read(spec);
   fs.writeFileSync(spec, whole.replace(/^time:.*$/m, 'time: 1h 40m   # as the human gave it'), 'utf8');
   ok(/1h 35m of the 1h 40m/.test(tick(5)), 'the hook reads a time of two words whole, without its comment');
@@ -7132,11 +7136,11 @@ section('page', async () => {
   }
   ok(/<h1>[^<]*Needs you[\s\S]*Which separator\?/.test(both.needs.html) && both.needs.html.indexOf('Every tool reads it.') < both.needs.html.indexOf('<details>') && both.needs.html.includes('No quotes.'), 'every option shows what it gives and costs without a press');
 
-  // The key names what the page uses, and nothing else.
-  const key = (html) => [...(/<aside class="key"[^>]*>([\s\S]*?)<\/aside>/.exec(html)?.[1] ?? '').matchAll(/<div class="(\w+)">/g)].map((m) => m[1]).join(' ');
-  eq(Object.values(both).map(({ html }) => key(html)), ['old g b void', 'b y', 'b y r', 'g b y'], 'a page\'s key has the colours it uses');
-  ok(/Press<\/span><br>something you can press/.test(both.plan.html) && !/class="press"/.test(both.blocked.html), 'and the mark for what can be pressed, only where something can');
-  eq(glass.MEANINGS.map(([, colour, says]) => new RegExp(`\\| ${colour} \\| ${says.split(/[ ,]/)[0]}`, 'i').test(read(path.join(SRC, 'skills', 'write', 'visuals.md'))) || says).filter((one) => one !== true), [], 'the style page gives each colour the meaning the key does');
+  // No page needs a legend: a tone stands beside its word, and nothing says what can be pressed.
+  ok(Object.values(both).every(({ html }) => !/class="(?:key|press)"|[Pp]ress (?:a step|for more|to filter)/.test(html)), 'no page has a key, or says that something can be pressed');
+  const silent = Object.entries(both).flatMap(([kind, { html }]) => [...html.matchAll(/<(?:div|header) class="(?:s|call) (?:old|g|b|y|r)">([\s\S]*?)<\/(?:div|header)>/g)].filter(([, inside]) => !/<b class="t">|<h1>|<u class=/.test(inside)).map(([whole]) => [kind, whole.slice(0, 80)]));
+  eq(silent, [], 'and every coloured card opens with its word');
+  ok(/summary\{[^}]*cursor:pointer[^}]*box-shadow|menu label,summary\{[^}]*cursor:pointer[^}]*box-shadow/.test(both.landed.html) && /menu label,summary\{/.test(both.plan.html), 'a button has raised edges');
   const steps = glass.chatPage({ title: 't', body: '<section><h2>a</h2><steps><step name="One">1</step><step class="g" name="Two" on>2</step></steps><steps><step name="Three">3</step></steps></section>' });
   eq([...steps.matchAll(/<input type="radio" name="(\w+)"( checked)?>([^<]*)/g)].map((m) => [m[1], Boolean(m[2]), m[3]]), [['s1', false, '1. One'], ['s1', true, '2. Two'], ['s2', true, '1. Three']], 'steps are numbered buttons, each group its own, the marked one shown first');
   ok(!/\.flow|table\{|\.lane|kbd/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
@@ -7166,7 +7170,6 @@ section('page', async () => {
   const classes = new Set(parts.join('').match(/class="[^"]*"/g).flatMap((one) => one.slice(7, -1).split(' ')));
   eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL)), [], 'each class a component uses is one the look has');
   const whole = glass.chatPage({ title: 'x', body, key: 'top' });
-  ok(whole.indexOf('</header>') < whole.indexOf('class="key"') && whole.indexOf('class="key"') < whole.indexOf('<section>'), 'an explanation opens with its key');
 
   // The command, in a repository.
   const repo = installedRepo('page');
@@ -7200,7 +7203,7 @@ section('board-live', async () => {
 
   // One scale: a page's spaces and sizes of text are the shared ones.
   const own = (css) => (css.match(/(?:^|[;{\s])(?:padding|margin|gap|row-gap|column-gap|font(?:-size)?)(?:-\w+)*:[^;}]*\d(?:rem|em)\b[^;}]*/g) ?? []).map((rule) => rule.trim());
-  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details><menu class="sift"><aside class="key">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
+  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details><menu class="sift">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
   ok(own('.a{padding:1.1rem}').length === 1, 'and one that had would be seen');
   ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
   ok(!/var\(--(?:s\d|t\d|ink|solid|done|running|waiting|stopped)/.test(glass.SLIM_ALL) && glass.SLIM_ALL.includes(`--g:${/--done:([^;]*)/.exec(glass.TOKENS)[1]};`) && !/undefined/.test(glass.SLIM_ALL) && !/<style>|const CSS/.test(read(path.join(SCRIPTS, 'catchup.mjs')) + read(path.join(SCRIPTS, 'page.mjs'))) && /prefers-reduced-transparency:reduce/.test(glass.SLIM_ALL), 'a page in a chat is made of the same colours, spaces and sizes, and of nothing else');

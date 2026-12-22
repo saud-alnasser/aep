@@ -81,8 +81,8 @@ touches no words of yours until you accept the diff.
 - **A clearer board.** Your questions stand open at the top, the work under way can be
   filtered by state, and what comes next is drawn as a path from what it waits for.
 - **A screen tells by how it looks.** Work on a UI now gives each colour, place, size
-  and mark one meaning and keeps it on every screen. A project's own design system
-  comes first.
+  and mark one meaning and keeps it on every screen, so that nothing needs a legend. A
+  project's own design system comes first.
 - **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
   `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
   upgrade by itself changes no `CLAUDE.md`.
@@ -91,7 +91,7 @@ touches no words of yours until you accept the diff.
 - **`/aep:explain`**: anything explained in words and drawn. Each idea is a few
   plain sentences and one drawing of the kind that fits it: cards, a flow, a table,
   steps you press, a timeline, bars, or something new. A colour means the same thing on
-  every page, a key says what, and a "Press" mark shows what you can press.
+  every page and stands beside its word, and a button looks like one, so no page needs a key.
 - **Every report has a ready page.** `aep page` draws a landed effort, a question, a
   block or a plan from a few words of the agent's and what the repository knows, as a
   page and as Markdown. The catch-up and the heartbeat share the look, and with three

@@ -242,7 +242,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
   let html;
   let markdown = null;
-  if (kind === 'explain') html = chatPage({ title: /<h1>([^<]+)<\/h1>/.exec(given)[1], body: given.trim(), key: 'top' });
+  if (kind === 'explain') html = chatPage({ title: /<h1>([^<]+)<\/h1>/.exec(given)[1], body: given.trim() });
   else {
     const facts = name || kind === 'landed' ? factsOf(path.dirname(root), root, name, kind) : {};
     if (facts.stop) return stop(facts.stop);

@@ -282,11 +282,16 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
 const TITLES = { heartbeat: 'Heartbeat', catchup: 'Catch-up' };
 
 const wordOf = (state) => (state === 'done' ? 'landed' : STATES[state].word);
-/** `2 running`, `1 waiting`: each state with any, as `[state, words]`. */
+/** `2 running`, `1 needs you`: each state with any, as `[state, words, tone, how many]`. */
 function tally(report) {
-  const parts = ['done', 'running', 'waiting', 'stopped'].filter((state) => report.counts[state]).map((state) => [state, `${report.counts[state]} ${wordOf(state)}`]);
-  if (report.unknown) parts.push(['todo', `${report.unknown} with the thread state unknown`]);
-  return parts.length ? parts : [['todo', 'nothing open']];
+  // What waits for the human is said as its card says it, apart from what waits for anything else.
+  const yours = report.efforts.filter((view) => view.state === 'waiting' && view.waits === 'you' && !view.unknown).length;
+  const parts = ['done', 'running', 'yours', 'waiting', 'stopped'].map((state) => {
+    const n = state === 'yours' ? yours : report.counts[state] - (state === 'waiting' ? yours : 0);
+    return n ? [state === 'yours' ? 'waiting' : state, state === 'yours' ? `${n} ${n === 1 ? 'needs' : 'need'} you` : `${n} ${wordOf(state)}`, state === 'yours' ? 'y' : state === 'waiting' ? 'n' : SHORT[state], n] : null;
+  }).filter(Boolean);
+  if (report.unknown) parts.push(['todo', `${report.unknown} with the thread state unknown`, 'n', report.unknown]);
+  return parts.length ? parts : [['todo', 'nothing open', 'n', 0]];
 }
 
 /** `builds take 404 GB, up 12 GB`: what the report's efforts take together, once it comes to anything. */
@@ -402,7 +407,7 @@ const toneOf = (view) => (view.state === 'waiting' && view.waits !== 'you' ? 'n'
  */
 export function renderHtml(report) {
   const words = tally(report);
-  const all = words.reduce((sum, [state]) => sum + (state === 'todo' ? report.unknown : report.counts[state]), 0);
+  const all = words.reduce((sum, [, , , n]) => sum + n, 0);
   const soft = (text) => `<small>${text}</small>`;
   const badge = (tone, text) => `<u class="${tone}">${escape(text)}</u>`;
   const line = (name, said) => `<p class="w"><span>${escape(name)}</span>${said}</p>`;
@@ -431,7 +436,7 @@ export function renderHtml(report) {
       `<div class="${state}">${line('Stage', `<b>${escape(view.label)}</b>`)}${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`,
       view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
       told('Now', view.now),
-      many && more ? `<details><summary>More</summary>${more}</details>` : more,
+      many && more ? `<details><summary>Done and next</summary>${more}</details>` : more,
     ].join('')}</div>`;
   };
   const cards = `<div class="k">${shown.map(effort).join('')}</div>`;
@@ -453,7 +458,7 @@ export function renderHtml(report) {
     body: [
       `<header class="s ${lead}"><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p>${escape(report.scope.title)}</p>`,
       ...report.visions.filter((vision) => vision.total).map((vision) => `<div>${amount(vision.title === report.scope.title ? 'Landed' : vision.title, vision.merged, vision.total)}${notStarted(vision) ? `<p>${soft(escape(notStarted(vision)))}</p>` : ''}</div>`),
-      single(report) || !all ? '' : `<p>${words.map(([state, said]) => badge(state === 'waiting' && !yours ? 'n' : SHORT[state], said)).join('')}${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
+      single(report) || !all ? '' : `<p>${words.map(([, said, tone]) => badge(tone, said)).join('')}${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
       '</header>',
       section(`${HEADINGS.needs} Needs you`, asked.length ? card('y', asked) : '<p>Nothing needs you.</p>'),
       ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, card('r', report.resume.map((item) => row('r', [['stopped', item.title]], `${item.why}; ${item.text}`))))] : []),

@@ -377,7 +377,7 @@ function waitingOf(board) {
 /** An open effort as the page draws it: what the board reads, and nothing else. */
 function effortView(effort) {
   if (!effort) return null;
-  const keep = ['effort', 'name', 'effort_level', 'cap', 'last', 'branch', 'status', 'waiting', 'vision', 'checks', 'stage', 'stage_index', 'stage_label', 'stage_round', 'measure', 'measures'];
+  const keep = ['effort', 'name', 'effort_level', 'cap', 'last', 'branch', 'status', 'waiting', 'vision', 'checks', 'stage', 'stage_index', 'stage_label', 'stage_round', 'measure', 'measures', 'time'];
   return Object.fromEntries(keep.filter((key) => effort[key] !== undefined).map((key) => [key, effort[key]]));
 }
 

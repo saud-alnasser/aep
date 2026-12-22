@@ -94,7 +94,7 @@ const SLIM = [
   [/./, `
 :root{color-scheme:light dark;--g:var(--done);--b:var(--running);--y:var(--waiting);--r:var(--stopped);--l:light-dark(#17202b1f,#ffffff24);--q:var(--muted-foreground,var(--ink-2));--k:var(--card,var(--solid));--c:var(--q)}
 *{box-sizing:border-box;margin:0}body{display:grid;gap:var(--s7);font:var(--t2)/1.55 var(--font-sans,system-ui);color:var(--foreground,var(--ink));font-variant-numeric:tabular-nums;overflow-wrap:anywhere}body>*{min-width:0}
-h1{font-size:var(--t5);line-height:1.2}h2{font-size:var(--t4);line-height:1.3}h3{font-size:var(--t3)}section>*+*{margin-top:var(--s4)}:is(h1,h2,.h)+p{margin-top:var(--s1);color:var(--q)}h1+p.on{margin-top:var(--s2);font-size:var(--t3);color:inherit}:is(h2,.h)+p+p{margin-top:var(--s3);max-width:72ch}
+h1{font-size:var(--t5);line-height:1.2}h2{font-size:var(--t4);line-height:1.3}h3{font-size:var(--t3)}section>*+*{margin-top:var(--s4)}:is(h1,h2)+p{margin-top:var(--s1);color:var(--q)}h1+p.on{margin-top:var(--s2);font-size:var(--t3);color:inherit}h2+p+p{margin-top:var(--s3);max-width:72ch}
 .g{--c:var(--g)}.b{--c:var(--b)}.y{--c:var(--y)}.r{--c:var(--r)}.n{--c:var(--q)}.t{color:var(--c);font-weight:600}section>b{display:block}section>*+b{margin-top:var(--s5)}section>b+*{margin-top:var(--s2)}
 small{font-size:var(--t1);color:var(--q)}
 `],
@@ -106,8 +106,7 @@ small{font-size:var(--t1);color:var(--q)}
   [/<em /, 'em{display:block;width:2px;height:var(--s5);margin:calc(-1*(var(--s6) + var(--s1))) 0 var(--s3) calc(var(--p)*1%);background:currentColor}'],
   [/class="k[ "]/, '.k{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}.k>*{min-width:0}'],
   [/class="w[ "]/, '.w{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--s3)}.w b{color:var(--c)}'],
-  [/class="press"/, '.h{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center}.press{display:inline-block;padding:var(--s1) var(--s3) var(--s1) var(--s2);border-radius:99px;font-size:var(--t1);font-weight:600;line-height:1.3;white-space:nowrap;color:var(--k);background:var(--foreground,var(--ink))}.press svg{display:inline;width:14px;height:14px;margin-right:6px;vertical-align:-2px;fill:currentColor}'],
-  [/class="press"/, 'menu{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0}menu label,summary{padding:var(--s2) var(--s4);border-radius:10px;font-size:var(--t1);font-weight:600;line-height:1.3;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 -3px var(--l)}:is(menu label,summary):hover{box-shadow:inset 0 0 0 1px var(--q),inset 0 -3px var(--l)}menu input{position:absolute;opacity:0}menu label:not([class]){--c:var(--foreground,var(--ink))}menu label:has(:checked){color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}menu label:has(:focus-visible),summary:focus-visible{outline:2px solid;outline-offset:2px}'],
+  [/<(?:menu|details)\b/, 'menu{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0}menu label,summary{padding:var(--s2) var(--s4);border-radius:10px;font-size:var(--t1);font-weight:600;line-height:1.3;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 -3px var(--l)}:is(menu label,summary):hover{box-shadow:inset 0 0 0 1px var(--q),inset 0 -3px var(--l)}menu input{position:absolute;opacity:0}menu label:not([class]){--c:var(--foreground,var(--ink))}menu label:has(:checked){color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}menu label:has(:focus-visible),summary:focus-visible{outline:2px solid;outline-offset:2px}'],
   [/<details/, 'summary{width:fit-content}details>*+*{margin-top:var(--s3)}details[open]>summary{color:var(--q)}'],
   [/class="steps"/, `.steps{display:grid;gap:var(--s4)}.steps>div{grid-area:2/1;min-width:0;visibility:hidden}${[1, 2, 3, 4, 5, 6, 7].map((n) => `.steps:has(label:nth-of-type(${n}) :checked)>div:nth-of-type(${n})`).join(',')}{visibility:visible}.steps>div>*+*{margin-top:var(--s3)}`],
   [/class="sift"/, `.sift>*+*{margin-top:var(--s4)}${['b', 'y', 'n', 'r', 'g'].map((c) => `.sift:has(.${c} :checked) .k>:not(.${c})`).join(',')}{display:none}`],
@@ -119,7 +118,6 @@ small{font-size:var(--t1);color:var(--q)}
   [/<kbd/, '.keys{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);align-items:center}kbd{padding:var(--s1) var(--s3);border-radius:9px;text-align:center;font:600 var(--t1) var(--font-sans,system-ui);box-shadow:inset 0 0 0 1px var(--l)}'],
   [/class="num/, '.num{font-size:var(--t5);font-weight:600;line-height:1.3}'],
   [/<svg (?!viewBox="0 0 14 14")/, 'svg{display:block;max-width:100%}svg text{font:var(--t1) var(--font-sans,system-ui);fill:currentColor}svg text[class]{fill:var(--c);font-weight:600}.line{fill:none;stroke:var(--q);stroke-width:2}.line[class*=" "]{stroke:var(--c)}.soft{fill:var(--l)}.full{fill:var(--c)}'],
-  [/class="key"/, 'header+.key{margin-top:calc(-1*var(--s5))}.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:var(--s3) var(--s4);padding:var(--s4) var(--s5);border-radius:var(--s4);box-shadow:inset 0 0 0 1px var(--l);font-size:var(--t1);line-height:1.4}.key div{display:grid;grid-template-columns:22px 1fr;gap:var(--s3);align-items:center}.key div::before{content:"";height:22px;border-radius:6px;background:var(--c)}.key .old::before{background:var(--z)}.key .void::before{background:none;box-shadow:inset 0 0 0 1.5px var(--q)}.key b{display:block;color:var(--c)}.key p{align-self:center}'],
 ].map(([where, css]) => [where, css.trim().replace(/var\(--(s\d|t\d|ink|ink-2|solid|done|running|waiting|stopped)\)/g, (_, name) => new RegExp(`--${name}:((?:light-dark\\([^)]*\\)|[^;}])+)`).exec(TOKENS)[1])]);
 
 /** The style of a chat page whose body is `body`: the parts it uses, and no other. */
@@ -131,55 +129,20 @@ export const partsFor = (body) => SLIM.slice(1).filter(([where]) => where.test(b
 /** Every part at once, for a check. */
 export const SLIM_ALL = SLIM.map(([, css]) => css).join('\n');
 
-/** What each colour and pattern says, on every page of AEP's: its class, its name, its meaning. */
-export const MEANINGS = [
-  ['old', 'Striped grey', 'how it was before'],
-  ['g', 'Green', 'new, better or finished'],
-  ['b', 'Blue', 'an agent at work'],
-  ['y', 'Amber', 'yours, or up to you'],
-  ['r', 'Red', 'stopped, failed or lost'],
-  ['void', 'Empty', 'not done yet'],
-];
-
-const POINTER = '<svg viewBox="0 0 14 14"><path d="M2 1l11 5.6-4.7 1.5L6.6 13z"/></svg>';
-/** The mark on a heading over something that can be pressed. */
-export const press = (text) => `<span class="press">${POINTER}${text}</span>`;
-
-/** The key to a page: the colours and patterns its body uses, and the mark of what can be pressed. */
-export function keyOf(body) {
-  const has = { void: /class="(?:[^"]* )?look\b/.test(body) || [...body.matchAll(/--n:(\d+);--d:(\d+)(?:;--h:(\d+))?/g)].some(([, n, d, h]) => Number(d) + Number(h ?? 0) < Number(n)) };
-  const uses = (name) => has[name] ?? (new RegExp(`class="(?:[^"]* )?${name}[ "]`).test(body) || (name === 'g' && /--d:[1-9]/.test(body.replace(/<i class="old"[^>]*>/g, ''))));
-  return legend(MEANINGS.map(([name]) => name).filter(uses), /<(?:details|menu)\b/.test(body));
-}
-
-/** The key itself, for the meanings named. */
-export function legend(names, pressable) {
-  const rows = MEANINGS.filter(([name]) => names.includes(name)).map(([name, colour, says]) => `<div class="${name}"><span><b>${colour}</b>${says}</span></div>`);
-  if (pressable) rows.push(`<p>${press('Press')}<br>something you can press</p>`);
-  return rows.length > 1 ? `<aside class="key" aria-label="What the colours mean">${rows.join('')}</aside>` : '';
-}
-
 /**
- * A page for a chat, whole: `body`, its key, and the style it uses. A
- * `<steps>` of `<step name="">` becomes buttons with one picture each, the first
- * shown, or the one marked `on`. A heading over anything that can be pressed says
- * so. The key stands under an explanation's first heading, and at the end of a
- * report, which is read more often than it is learned.
+ * A page for a chat, whole: `body` and the style it uses. A `<steps>` of
+ * `<step name="">` becomes buttons with one picture each, the first shown, or the
+ * one marked `on`. No page has a key to its colours or says what can be pressed:
+ * a colour stands beside its word, and a button looks like one.
  */
-export function chatPage({ title, body, key = 'end' }) {
+export function chatPage({ title, body }) {
   let group = 0;
-  let out = body.replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => {
+  const out = body.replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => {
     group += 1;
     const steps = [...inner.matchAll(/<step((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>([\s\S]*?)<\/step>/g)].map(([, attrs, html]) => ({ html: html.trim(), on: /\son(?=\s|$)/.test(attrs), name: /\sname="([^"]*)"/.exec(attrs)?.[1] ?? '', tone: /\sclass="([^"]*)"/.exec(attrs)?.[1] ?? '' }));
     const first = Math.max(0, steps.findIndex((step) => step.on));
     return `<div class="steps"><menu>${steps.map((step, i) => `<label${step.tone ? ` class="${step.tone}"` : ''}><input type="radio" name="s${group}"${i === first ? ' checked' : ''}>${i + 1}. ${step.name}</label>`).join('')}</menu>${steps.map((step) => `<div>${step.html}</div>`).join('')}</div>`;
   });
-  out = out.replace(/<section>\s*<h2>([\s\S]*?)<\/h2>([\s\S]*?)(?=<\/section>)/g, (whole, name, rest) => {
-    const what = /class="steps"/.test(rest) ? 'Press a step' : /class="sift"/.test(rest) ? 'Press to filter' : /<details/.test(rest) ? 'Press for more' : null;
-    return what ? `<section><div class="h"><h2>${name}</h2>${press(what)}</div>${rest}` : whole;
-  });
-  const its = keyOf(out);
-  if (its) out = key === 'top' && /<\/header>/.test(out) ? out.replace(/<\/header>/, (end) => `${end}\n${its}`) : `${out}\n${its}`;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>\n${slim(out)}\n</style>\n${out}\n</html>\n`;
 }
 

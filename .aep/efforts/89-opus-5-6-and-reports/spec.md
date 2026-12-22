@@ -1,11 +1,11 @@
 ---
-status: implemented
+status: accepted
 title: "AEP 5.8: live board, no model limits"
 effort: high
 merge: human
 bypass: never
 allow: []
-build: 3
+build: 4
 reviewed: df934c23156885dcb6c41e0598c1ab28daaaed04
 rounds: 2
 review: 6 rounds over 3 builds, every Important fixed; the last fixes tested, not reviewed again
@@ -29,6 +29,10 @@ output stays bounded while its effort still runs.
 
 Specs and the pages agents read stay true as the work moves, and AEP itself
 answers quickly.
+
+What AEP tells a person is explained and drawn so that it needs no legend, by
+`/aep:explain` and by ready pages a script fills. Every effort has a time to aim
+for, counted by a hook, and what it took stands beside it.
 
 A repository on any older release can be brought to 5.8 as if it had started
 there: `AGENTS.md` alone, no `CLAUDE.md`, and nothing in a person's own
@@ -86,6 +90,14 @@ entrypoint changed before they accepted the diff.
   effort ran: trimming skipped a profile written to in the last ten minutes, ran
   only from `status` and `close`, and missed 81 GB whose build record was gone.
   The human wants "a general solution by aep 5.8".
+- Anthropic's post on getting the most out of Opus 5.6: seven of its habits were
+  approved for this release.
+- "encode this way of explanation into aep", and "you premake them now so they are
+  mechanically updated", then "redo the board html and style to match". Of the key
+  to the colours: "no need to have what color is what press this should be intuitive
+  and encode this into the rule".
+- "the model should by default estimate time [...] if it needs more then it nudges the
+  time records in the specs how much it was set and how much is took".
 - After the merge the human wants the local plugins updated and every AEP
   repository beside this one upgraded. Those are their own efforts.
 
@@ -122,7 +134,14 @@ entrypoint changed before they accepted the diff.
 - [x] Nothing sends an agent to `max` by itself: only a spec, the roster or `--level max` does: `effort` passed (276)
 - [x] `aep status`, the board and the catch-up start git far less often, and take less time than 5.7.1 did, measured: `speed` passed (8); `aep status` with six open efforts 183 to 68 git starts, 8.0 to 4.6 s
 - [x] A heartbeat trims what no build can use from each open effort, also one that is building, runs a project's own `trim`, never takes what a running build or test may need, and says what each effort takes, how it grew, and which is over its limit: `disk` and `catchup` passed (229, 82); a run beside real Cargo 1.100 kept what its tests needed
-- [x] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes: `verify`, all 50 sections, passed (3,557)
+- [ ] `/aep:explain` explains anything in words and drawings of its own choice, in one look, with a reference of parts that is no limit
+- [ ] `aep page` draws a landed effort, a question, a block, a plan and an explanation from a few words and the repository's facts, as a page and as Markdown, and refuses what breaks the look
+- [ ] No page or board has a legend or says what can be pressed: every colour stands beside its word, and buttons look like buttons
+- [ ] The rules for any UI an agent builds say that the look carries the meaning, below a project's own design system
+- [ ] The seven habits from the Opus 5.6 post stand on the pages an agent reads when they apply
+- [ ] A spec's `time:` is estimated from what earlier efforts took, a hook counts the work, its owner is told at three quarters and at the end, a moved time keeps the first and why, and no check gives way to it
+- [ ] Ending a program ends what it started and nothing else, also where the system has given its number to another
+- [ ] `specs.md`, README, CHANGELOG and all four plugins describe 5.8.0 as built, and the whole suite passes
 
 # Out of scope
 
@@ -144,6 +163,12 @@ entrypoint changed before they accepted the diff.
   round showed that a quiet folder proves nothing either, so the running programs
   are looked at. The two review rounds were spent by then, and the human
   asked for one more look at this fix and the guard's.
+- **Build 4**: after the third pair of reviews the human asked for the explain skill,
+  the ready pages, a board in their look, and the time. They change the outcome.
+- **No legend on any page.** A key and a "Press" mark were built, seen by the human and
+  taken out: a page that needs one is not clear yet.
+- **A hook counts the time, not the model.** A model's own sense of time is a guess;
+  the time between its calls is there to be read. A pause of ten minutes is no work.
 - **A `#` two shells read differently is judged both ways**, and the stricter
   answer stands.
 - **A `trim` runs on a beat, not at the end of a turn**, since it can take minutes

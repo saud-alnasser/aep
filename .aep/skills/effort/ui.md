@@ -31,11 +31,10 @@ directions, sketch two or three that differ in substance and recommend one;
 otherwise commit to the one a strong designer would pick and say why in
 `# Decisions`. Name what you are deliberately avoiding: the generic patterns
 that make interfaces look machine-made (default card grids, gratuitous
-gradients, icon on every button, centred everything), not a vague "avoid AI
-look".
+gradients, icon on every button, centred everything).
 
-Use real data, or data shaped like it. A layout that works on invented short
-names often breaks on a real government ID or a long title.
+Use real data, or data shaped like it: a layout that suits invented short
+names often breaks on a long title.
 
 ## Let the look carry the meaning
 
@@ -51,6 +50,7 @@ the project's own design system says otherwise:
 - **Even spaces and edges**: less room inside a group than between two, so a gap
   or a break in the pattern means something.
 - **What can be pressed looks it**, and the next step stands out.
+- **No legend, no "click here".** Where one is needed, change the look.
 - **Decoration that says nothing goes.**
 
 Check it with someone's eyes, or yours after a pause: what is this, what

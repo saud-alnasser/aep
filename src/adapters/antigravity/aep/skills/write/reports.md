@@ -6,7 +6,7 @@ use-when: "reporting to the human: a heartbeat, a catch-up, a landed effort, a q
 
 Each kind of report keeps one shape, so the human knows at a glance which kind
 it is and where to look. A script draws them, as a page and as Markdown: you
-give the words, and it gives the look, the key to the colours, and every fact
+give the words, and it gives the look and every fact
 the repository already holds. The emoji in each heading is its signature, not
 decoration; add no others.
 
