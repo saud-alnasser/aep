@@ -12,7 +12,9 @@ rewritten at the close; between them only the fold changes.
 
 The order is a skeleton, not a form. Drop a section with nothing to say, and
 add one the change needs in the same style: an emoji, then a short heading,
-in its place in the reading order.
+in its place in the reading order. Each section reads as an idea of
+`[[skills/explain]]` does: a bold or soft line that says what they will notice, a few
+plain sentences, one drawing that fits, and a footnote in `<sub>`.
 
 ````markdown
 ## 🎯 Outcome
@@ -24,9 +26,18 @@ in its place in the reading order.
 ## ✋ Needs you
 
 > [!IMPORTANT]
-> <What a person must decide or do, and what happens meanwhile.>
+> <What a person must decide or do.>
+
+| | Option | You get | It costs |
+| --- | --- | --- | --- |
+| 1 | **<the one you recommend> (I recommend)** | <what it gives> | <what it takes> |
+| 2 | <the other> | <what it gives> | <what it takes> |
+
+<sub>Meanwhile: <what goes on without the answer>.</sub>
 
 ## 🔧 What changed
+
+<sub><What they will notice, in one line.></sub>
 
 <table>
 <tr><th width="50%" align="left">Before</th><th width="50%" align="left">After</th></tr>
@@ -34,9 +45,13 @@ in its place in the reading order.
 
 <What happened: a line or two, a screenshot, or a sketch.>
 
+<sub><What it could lead to.></sub>
+
 </td><td>
 
 <What happens now, shown the same way.>
+
+<sub><Its limit, or what happens next.></sub>
 
 </td></tr>
 </table>
@@ -49,9 +64,9 @@ in its place in the reading order.
 
 ## 🧪 Evidence
 
-| Shown by | Result |
-| --- | --- |
-| `<the command, or what was looked at>` | <what it gave: 142 passed> |
+| Shown by | Before | Now |
+| --- | --- | --- |
+| `<the command, or what was looked at>` | <what it gave, or `-`> | **<what it gives: 142 passed>** |
 
 <details><summary>🧾 <Run it again, and what it prints></summary>
 
@@ -98,6 +113,9 @@ links: <links>
 - **One screen, then folds.** A section is about five lines. What is longer, or
   read only by a few, goes in a `<details>` with a summary that says what is in
   it.
+- **Pick the drawing by the idea**: two cards for a before and after, a table with
+  its verdict last for a comparison, a `mermaid` flowchart for something handed on,
+  a bar for an amount. Before stands on the left, now on the right.
 - **Cards are tables.** GitHub removes styles, so a two-column `<table>` is its
   card: for a before and after, or two things side by side. Leave an empty line
   after `<td>` and before `</td>`, so Markdown works inside. Where a tracker

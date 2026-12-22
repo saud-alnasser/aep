@@ -44,13 +44,13 @@ prints the value to set. When your effort changes them, drive the features
 again. What the page says and the app no longer does is one of two things:
 drift, so fix the page; or a regression, so fix the product or report it,
 never paper over it in the page. Then commit, and set `verified:` to the value
-`aep check` prints. A fingerprint, unlike a commit, survives a squash merge.
+`aep check` prints.
 
 ## Each costly step once
 
 Run each costly step once, where it tells most: targeted tests between fixes,
 the full suite once on the final head, one rebless or export just before
-landing. A pass of the gate is remembered for the same files: write the spec's last
+landing. Never run a passing test again. A pass of the gate is remembered for the same files: write the spec's last
 words first, and closing and landing cost no second run. Tick from what that run showed; never paste output blocks into the
 spec. A check only the human can run (a live server, a device, a licence) goes
 to `# Needs you` as a step for them, not a blocker for you.
@@ -62,6 +62,10 @@ looks good. Name what limits it (CPU, I/O, network, a lock, the sample size),
 and rule out that it measured something else: a warm cache, a debug build, the
 setup instead of the work, one lucky run. Repeat it, and give the spread. Say
 both in the check's evidence.
+
+To make something faster, measure first and fix the biggest cause. Keep a
+change only where it is clearly faster and every test passes, with both times;
+take the rest out.
 
 ## When a fix does not hold
 

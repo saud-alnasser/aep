@@ -74,17 +74,34 @@ touches no words of yours until you accept the diff.
   right matters more than the cost. One model may be both `strong` and
   `frontier`.
 - **One look everywhere.** Progress is a row of cells you can count, a state is a
-  word in its colour, and an emoji only heads a section. The board and the HTML
-  report are drawn in glass, in light and dark, with solid sheets where your
-  system asks for less transparency. Pull requests, issues, the catch-up and the
-  heartbeat follow the same order: what needs you first, detail folded.
+  word in its colour, and an emoji only heads a section. The board and the reports
+  are drawn in glass, in light and dark, with solid sheets where your system asks
+  for less transparency. Pull requests, issues, the catch-up and the heartbeat
+  follow the same order: what needs you first, detail folded.
+- **A clearer board.** Your questions stand open at the top, the work under way can be
+  filtered by state, and what comes next is drawn as a path from what it waits for.
+- **A screen tells by how it looks.** Work on a UI now gives each colour, place, size
+  and mark one meaning and keeps it on every screen. A project's own design system
+  comes first.
 - **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
   `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
   upgrade by itself changes no `CLAUDE.md`.
 - A pull request body's checks are filled in from the spec by `aep fold`, where the
   body says `{{checks}}`.
+- **`/aep:explain`**: anything explained in words and drawn. Each idea is a few
+  plain sentences and one drawing of the kind that fits it: cards, a flow, a table,
+  steps you press, a timeline, bars, or something new. A colour means the same thing on
+  every page, a key says what, and a "Press" mark shows what you can press.
+- **Every report has a ready page.** `aep page` draws a landed effort, a question, a
+  block or a plan from a few words of the agent's and what the repository knows, as a
+  page and as Markdown. The catch-up and the heartbeat share the look, and with three
+  or more efforts you can filter them.
+- **Seven habits for the current models**, from Anthropic's advice on Opus 5.6: hand on
+  the picture itself, list where sources disagree, leave alone what was not marked,
+  get visual work rough first and then improve it, measure before making anything
+  faster, treat a time as a pace and not an end, and write an app's controls down.
 - The heartbeat's message is shorter and reads only the threads that moved. A beat
-  and a catch-up are each a page and Markdown. A script fills both in. The page
+  and a catch-up are each a page and Markdown, the page a third of its old length. A script fills both in. The page
   opens with the same words for an agent, which then skips the rest, and it is shown
   by its path, so it costs next to nothing.
 - The writing rules no longer steer tone. The controlled language, the list of
@@ -96,6 +113,11 @@ touches no words of yours until you accept the diff.
 
 ### Fixed
 
+- AEP ends a program with what it started and nothing else. On Windows it could take
+  an unrelated program along, whose own parent once had the same number.
+- The guard reads a PowerShell command as PowerShell does where a comment follows a
+  quote or a bracket, or a folder's name ends in `\`. A force push after one of
+  these got through.
 - The guard answers in about 0.12 seconds, from 0.5, and a second read of a
   large repository's work is cached.
 - The Codex probe asks about the model being routed and reports its real error

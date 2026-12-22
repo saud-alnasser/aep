@@ -69,7 +69,8 @@ anything larger.
 
 Progress is a bar and a state a coloured word. A report of status, a plan or a
 comparison leads with one small visual in the chat, its key points still in
-words; an answer needs none. `[[skills/write/visuals]]` has the balance.
+words; an answer needs none. `[[skills/write/visuals]]` has the balance, and
+`[[skills/explain]]` how an idea, a change or a plan is explained.
 
 ```
 request --> queue --> worker --> done

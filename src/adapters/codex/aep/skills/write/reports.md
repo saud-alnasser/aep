@@ -5,46 +5,36 @@ use-when: "reporting to the human: a heartbeat, a catch-up, a landed effort, a q
 # Report patterns
 
 Each kind of report keeps one shape, so the human knows at a glance which kind
-it is and where to look. Its heading names the kind, and its sections come in a
-fixed order. What goes in them is yours: fill them freely, and drop
-a section that would be empty. The emoji in each heading is its signature, not
+it is and where to look. A script draws them, as a page and as Markdown: you
+give the words, and it gives the look, the key to the colours, and every fact
+the repository already holds. The emoji in each heading is its signature, not
 decoration; add no others.
 
-| Report | Heading | Sections, in order |
+| Report | Drawn by | You give |
 | --- | --- | --- |
-| Catch-up | `## 👋 Catch-up · HH:MM` | drawn by `aep catchup` (`[[skills/catchup]]`): what needs you; what stopped; what changed; each open effort |
-| Heartbeat | `### 🫀 Heartbeat · HH:MM` | the same, on a timer; one line where nothing changed |
-| Landed | `### ✅ Landed · <effort>` | what a person can do now; how far the vision is; the pull request and its evidence; what it unblocks |
-| Needs you | `### ✋ Needs you · <topic>` | the question in a `> [!IMPORTANT]` callout; the options, with your recommendation; what happens meanwhile |
-| Blocked | `### ⛔ Blocked · <effort>` | the cause in a `> [!CAUTION]` callout; what was tried; the way out |
-| Plan or proposal | `## 🧭 Plan · <name>` | the goal; the steps or slices; costs and risks; the decision asked |
-| Explainer | `## 📖 <topic>` | the short answer first; the visual; the detail, folded |
+| 👋 Catch-up, 🫀 Heartbeat | `aep catchup` (`[[skills/catchup]]`) | how each thread stands, the decisions |
+| ✅ Landed | `aep page landed <effort>` | `can`, what a person can do now; `before` and `after`; `note` |
+| ✋ Needs you | `aep page needs [<effort>]` | `question`; `options`, each a `name`, what you `get`, its `cost`, and `more`; `recommend` and `why`; `meanwhile` |
+| ⛔ Blocked | `aep page blocked [<effort>]` | `cause`; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
+| 🧭 Plan or proposal | `aep page plan [<name>]` | `goal`; `steps`, each a `name`, what it `does` and what they `see` after it; `cost`; `risk`; `question` |
+| 📖 Explainer | `aep page explain` | the body: `[[skills/explain]]` |
 
-## Two of them, written out
-
-```markdown
-### ✅ Landed · #12 · CSV export
-
-**Any table can now be saved as CSV.** #61, all 7 checks passed.
-
-`■■■■□□` 4 of 6 landed in Vision alpha
-
-- **Unblocks:** #14 · Search, now launched
+```
+node .aep/scripts/aep.mjs page needs 12-csv --input - <<'EOF'
+{ "question": "Which separator should an export use?",
+  "options": [{ "name": "Comma", "get": "Every tool reads it.", "cost": "Decimals like `1,5` are quoted." },
+              { "name": "The system's", "get": "Excel opens it directly.", "cost": "A file from one country fails in another." }],
+  "recommend": "Comma", "meanwhile": "I build on the comma." }
+EOF
 ```
 
-```markdown
-### ✋ Needs you · Separator
+Leave out what you have nothing to say on, and its part is left out. `title`
+names a report on no effort. A landed effort's checks, how far its vision is and
+what waited for it come from the repository: never write them yourself.
 
-> [!IMPORTANT]
-> Which separator should an export use?
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **Comma (I recommend)** | every tool reads it | decimals written `1,5` are quoted |
-| The system's | Excel opens it directly | a file from one country fails in another |
-
-Meanwhile I build on the comma.
-```
+Show the page where your runtime can (`[[skills/effort/runtimes]]`), by its path and
+unread; else copy the Markdown line by line. After it, add only what it does
+not say.
 
 ## Light enough to read
 

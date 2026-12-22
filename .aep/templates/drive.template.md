@@ -32,7 +32,9 @@ our port, valid auth. Run it first, and again after anything surprising.
 How an agent works the app the way a user does: the interface this project
 prefers (its command line, an MCP server, a browser, the game's own script
 mode), headless unless a person watches, and real handles from this repository
-(labels, routes, prompts, commands), never coordinates. Which paths a script
+(labels, routes, prompts, commands), never coordinates. Where only the mouse and
+keys reach it, every control and what it does (a drag, a scroll step, a key),
+so nobody learns them from screenshots. Which paths a script
 already covers, so an agent drives only the rest.
 
 ## Evidence

@@ -9,9 +9,18 @@
 ## ✋ Needs you
 
 > [!IMPORTANT]
-> <What a person must decide or do, and what happens meanwhile.>
+> <What a person must decide or do.>
+
+| | Option | You get | It costs |
+| --- | --- | --- | --- |
+| 1 | **<the one you recommend> (I recommend)** | <what it gives> | <what it takes> |
+| 2 | <the other> | <what it gives> | <what it takes> |
+
+<sub>Meanwhile: <what goes on without the answer>.</sub>
 
 ## 🔧 What changed
+
+<sub><What they will notice, in one line.></sub>
 
 <table>
 <tr><th width="50%" align="left">Before</th><th width="50%" align="left">After</th></tr>
@@ -19,9 +28,13 @@
 
 <What happened: a line or two, a screenshot, or a sketch.>
 
+<sub><What it could lead to.></sub>
+
 </td><td>
 
 <What happens now, shown the same way.>
+
+<sub><Its limit, or what happens next.></sub>
 
 </td></tr>
 </table>
@@ -30,15 +43,13 @@
 
 ## ✅ Checks
 
-`■■■□` 3 of 4
-
-- [x] <each check, as the spec words it>
+{{checks}}
 
 ## 🧪 Evidence
 
-| Shown by | Result |
-| --- | --- |
-| `<the command, or what was looked at>` | <what it gave: 142 passed> |
+| Shown by | Before | Now |
+| --- | --- | --- |
+| `<the command, or what was looked at>` | <what it gave, or `-`> | **<what it gives: 142 passed>** |
 
 <details><summary>🧾 <Run it again, and what it prints></summary>
 

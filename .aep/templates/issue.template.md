@@ -45,7 +45,7 @@ repository.
 
 In the same known order as a pull request (`[[templates/pull-request.template]]`):
 each section headed by its emoji, a skeleton to drop from and add to in the
-same style, never a form.
+same style, never a form. Its cards, drawings and footnotes are the pull request's.
 
 ````markdown
 ## 🐞 What happens
@@ -61,6 +61,19 @@ same style, never a form.
 
 ## 🎯 Expected
 
+<table>
+<tr><th width="50%" align="left">Today</th><th width="50%" align="left">Expected</th></tr>
+<tr valign="top"><td>
+
+<What happens now: a line or two, a screenshot, or a sketch.>
+
+</td><td>
+
+<What should happen, shown the same way.>
+
+</td></tr>
+</table>
+
 - <Each outcome that would show it is done, as a plain bullet>
 
 ## 📍 Seen in
@@ -72,6 +85,8 @@ same style, never a form.
 ## 💡 Idea
 
 <A way to fix or build it, if there is one.>
+
+<sub><Its limit, or what it would cost.></sub>
 
 ## 📝 Notes
 

@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/board-dark.png">
-  <img src=".github/assets/board-light.png" alt="The live board of an example project: one question that needs the human, then three changes on their way to main, each with its five stages and its checks" width="860">
+  <img src=".github/assets/board-light.png" alt="The live board of an example project: how far the vision is, what each colour means, one question that needs the human, then the changes under way, each with its five stages and its checks" width="860">
 </picture>
 
 <sub>The live board, here with an example project. No model draws it, so watching costs nothing.</sub>
@@ -493,6 +493,7 @@ A project needs `AGENTS.md` alone, since every coding agent reads it.
 | `/aep:effort` | one change, from request to a branch ready to merge |
 | `/aep:catchup` | where things are, now or on a timer |
 | `/aep:review` | a fresh reviewer over a change |
+| `/aep:explain` | anything explained in a few words and drawn |
 | `/aep:install` | start a repository on AEP, new or existing |
 | `/aep:manage` | upgrade, explain, audit, prune, measure |
 

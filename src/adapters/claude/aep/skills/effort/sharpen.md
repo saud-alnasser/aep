@@ -24,6 +24,17 @@ Then write the spec to ask for exactly that. The fourth answer shapes the
 `# Checks`: a check another person or a script can run, against something that
 does not share your assumptions, beats one that restates the build.
 
+## What you were given
+
+- **A picture stays a picture.** Save a sketch, a photo or a screenshot under
+  `notes/`, name it in the spec, and hand on the file itself, to a helper
+  too: a description drops what its writer did not notice.
+- **Several sources** (an issue, a mock-up, the code): list where they do not
+  match up before you build, with what you go by, under `# Decisions`, or
+  `# Needs you` where it is the human's to say.
+- **A change to something that exists**: what the request does not mark stays
+  as it was, and the spec says so.
+
 ## The words
 
 The first question names the field: ask for the work in the words a top

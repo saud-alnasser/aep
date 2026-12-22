@@ -37,6 +37,32 @@ look".
 Use real data, or data shaped like it. A layout that works on invented short
 names often breaks on a real government ID or a long title.
 
+## Let the look carry the meaning
+
+A person should learn a screen once and read the next one without effort. Unless
+the project's own design system says otherwise:
+
+- **One meaning, one look**, on every screen: a colour, a shape, a pattern, a
+  weight. Never the same colour for two things, nor colour without a word or a sign.
+- **Position says what matters.** What they came for stands first and largest,
+  what goes together stands together, and the same thing is always in the same place.
+- **Type ranks.** Few sizes, each a level: what is read first, what explains,
+  what is only there if needed.
+- **Even spaces and edges**: less room inside a group than between two, so a gap
+  or a break in the pattern means something.
+- **What can be pressed looks it**, and the next step stands out.
+- **Decoration that says nothing goes.**
+
+Check it with someone's eyes, or yours after a pause: what is this, what
+matters, what do I do next, answered before a label is read.
+
+## Rough first, then look
+
+Get a rough version working end to end early, and spend most of the time
+looking at it and improving it. Each pass takes the weakest part first, and
+its new version stays only where it beats the old one beside it. Two passes at
+most, unless the human asks for more or a check is not met.
+
 ## Prove it in the running app
 
 Run the app. Look at every state you touched: empty, loading, full, error, the
@@ -54,6 +80,6 @@ they freeze today's look and turn every redesign into test churn.
 ## Feedback
 
 When the human reacts to a build, change that build. Their comment belongs to
-this effort. It becomes a rule only when they say it is a standing principle
+this effort, and what they did not mark stays as it was. It becomes a rule only when they say it is a standing principle
 ("always", "never again", "across the app"); then write it in `rules/` as the
 principle, not as the pixel fix.

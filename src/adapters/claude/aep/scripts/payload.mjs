@@ -40,6 +40,7 @@ export const PAYLOAD_SCRIPTS = [
   'board-render.mjs',
   'board-serve.mjs',
   'catchup.mjs',
+  'page.mjs',
   'glass.mjs',
   'style.mjs',
 ];

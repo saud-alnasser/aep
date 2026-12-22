@@ -21,6 +21,8 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
+- [[skills/explain]]: the human asks what something means, how it works or what a change does, or did not follow an answer; or a plan, a change they will notice or options go to them
+  - [[skills/explain/components]]: drawing an idea for `/aep:explain`: the parts a page can have, each written out, to start from and change
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
@@ -46,6 +48,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
+  - [[skills/write/explain]]: explaining to the human an idea, a change, a plan with several parts, how something works, or options that differ in kind
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
   - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, card, time or heading to use
 

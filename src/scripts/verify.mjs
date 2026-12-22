@@ -82,7 +82,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
@@ -5055,7 +5055,7 @@ section('practice', () => {
   }
 });
 
-section('woven', () => {
+section('woven', async () => {
   // The working habits are in the pages the loop reads, not in a page of their own.
   const src = (rel) => read(path.join(SRC, ...rel.split('/')));
   // AEP is its own text: it credits no other collection of prompts, because it takes none.
@@ -5065,7 +5065,7 @@ section('woven', () => {
   const verifyPage = src('skills/effort/verify.md');
   ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
   ok(/## Attack the premise/.test(verifyPage) && /two fixes have failed/.test(verifyPage), 'the verify page attacks the premise after two failed fixes');
-  ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage) && /survives a squash merge/.test(verifyPage), 'the verify page writes and keeps the drive page');
+  ok(/\[\[templates\/drive\.template\]\]/.test(verifyPage) && /set `verified:` to the value\s+`aep check` prints/.test(verifyPage), 'the verify page writes and keeps the drive page');
   const effortSkill = src('skills/effort.md');
   ok(effortSkill.includes('[[skills/effort/verify]]') && /`product\.md` if there is one/.test(effortSkill) && /`New word:`/.test(effortSkill), 'the effort skill verifies through the verify page, reads product.md, and reports new words');
   const drive = src('templates/drive.template.md');
@@ -5099,7 +5099,11 @@ section('woven', () => {
   ok(/## A new word/.test(write) && /one `New word: <term>/.test(write) && /never required/.test(write) && /`~\/\.aep\/words\.md`, which\s+nothing reads/.test(write), 'a report may carry one new word, never required, kept in a private file nothing reads');
   const visuals = src('skills/write/visuals.md');
   const patterns = src('skills/write/reports.md');
-  ok(['### 🫀 Heartbeat · HH:MM', '## 👋 Catch-up · HH:MM', '### ✅ Landed · <effort>', '### ✋ Needs you · <topic>', '### ⛔ Blocked · <effort>', '## 🧭 Plan · <name>', '## 📖 <topic>'].every((heading) => patterns.includes(`\`${heading}\``)) && /fixed order/.test(patterns) && /fill them freely, and drop\s+a section that would be empty/.test(patterns) && /`> \[!IMPORTANT\]` callout/.test(patterns), 'each kind of report has a signature heading and a fixed order, filled freely, empty sections dropped');
+  const { KINDS } = await load(path.join(SCRIPTS, 'page.mjs'));
+  const lineOf = (kind) => patterns.split('\n').find((line) => line.includes(`\`aep page ${kind}`)) ?? '';
+  eq(Object.entries(KINDS).flatMap(([kind, fields]) => Object.entries(fields).filter(([key]) => key !== 'title').flatMap(([key, rule]) => [key, ...(rule && typeof rule === 'object' && !Array.isArray(rule) ? Object.keys(rule) : [])]).filter((key) => !lineOf(kind).includes(`\`${key}\``)).map((key) => `${kind}: ${key}`)), [], 'the reports page names every field each kind of report takes');
+  ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', '📖 Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
+  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**What can be pressed looks it**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
@@ -5113,6 +5117,11 @@ section('woven', () => {
   ok(/Format a report as Markdown/.test(write) && /key words in bold/.test(write) && /a table for\s+a\s+comparison/.test(write) && /a fenced code block for a command, path or code/.test(write) && /marked in backticks: `product\.md`/.test(write) && /commit message stays plain text/.test(write), 'report text is Markdown: headings, bold key words, bullets, a table for a comparison; a commit message stays plain');
   ok(/`> \[!WARNING\]`/.test(write) && /`<details><summary>`/.test(write) && /renders neither, use plain bold/.test(write) && /secret is never shown, folded or not/.test(write) && /never its value/.test(write), 'a report calls out what matters, folds long or sensitive detail, falls back to bold, and never shows a secret');
   ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an\s+estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
+  const explain = flat('skills/explain.md');
+  ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
+  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', 'Nothing the human must know is only behind a press', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
+  ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
+  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /A time to aim for, where the human gave one: it sets the pace, and a check still open then stays open/.test(flat('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -5199,7 +5208,8 @@ section('catchup', async () => {
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
-  ok(!/--full|\.sky/.test(html) && html.length < 13000, 'it carries no style it does not use', html.length);
+  ok(!/--full|\.sky|class="cells"/.test(html) && html.length < 11500, 'it is short, since an agent may have to write it out', html.length);
+  ok(/<i role="img" aria-label="Checks: 1 of 4" style="--n:4;--d:1"><\/i>/.test(html) && /<div class="b">[^\n]*?<i role="img" aria-label="stage 2 of 5: Build" style="--n:5;--d:1;--h:1"><\/i>/.test(html) && /<div class="g">[^\n]*?aria-label="legality: 95 of 100" style="--n:10;--d:0;--h:9"><\/i><em style="--p:90"><\/em>/.test(html), 'a bar is one element, which says in words what it draws, with a line at a target', html);
   const { withWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
   const both = withWords(html, `${markdown}\n--> <script>x</script> --!>`);
   const top = /^<!doctype html>\n<!-- For an agent, all this page says:\n\n([\s\S]*?)-->\n([\s\S]*)$/.exec(both);
@@ -5207,6 +5217,15 @@ section('catchup', async () => {
   ok(!/<script|--!?>/.test(top[1]) && !/--/.test(top[1]), 'and nothing in those words ends the comment or is markup');
   ok(/color-scheme:light dark/.test(html) && /max-width:560px/.test(html) && /var\(--foreground,/.test(html) && /var\(--card,/.test(html) && !/body\{[^}]*background/.test(html), 'it has light, dark and narrow forms, takes the chat\'s own text and card colours where it gives them, and draws no background');
   eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], 'both are in the one style, an emoji only at the head of a section');
+  const effortsOf = (page) => page.slice(page.indexOf('<h2>Open efforts'));
+  const cardOf = (page, title) => effortsOf(page).split('<div class="s ').find((part) => part.includes(`<h3>${title}`)) ?? '';
+  eq(['#2 · Run', '#3 · Wait', '#4 · Stop', '#6 · Ask'].map((title) => cardOf(html, title)[0]), ['b', 'n', 'r', 'y'], 'amber is what waits for the human alone: a wait for anything else has no colour');
+  ok(/turn time<\/span><b>900 ms/.test(html) && /<div class="b"><p class="w"><span>turn time/.test(html), 'a measure not met yet is work still going on, in blue');
+  const filters = [...effortsOf(html).matchAll(/<label(?: class="(\w)")?><input type="radio" name="f"( checked)?>([^<]*)</g)].map((m) => [m[1] ?? '', Boolean(m[2]), m[3]]);
+  eq(filters, [['', true, 'All 5'], ['b', false, 'Running 1'], ['y', false, 'Needs you 1'], ['n', false, 'Waiting 1'], ['r', false, 'Stopped 2']], 'three efforts or more in two states can be filtered, all of them shown first');
+  ok(/<h2>Open efforts<\/h2><span class="press">[^\n]*Press to filter/.test(html) && /<details><summary>More<\/summary>/.test(cardOf(html, '#2 · Run')) && /<small>Now<\/small> the export/.test(cardOf(html, '#2 · Run').split('<details>')[0]), 'what can be pressed is marked, and what an effort does now is not behind it');
+  const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
+  ok(!/<details|<menu|class="press"/.test(two), 'with one or two efforts nothing is folded and nothing is to press');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
   ok(hostile.includes('&lt;img src=x') && !hostile.includes('<img'), 'what the agent writes is text on the page, never markup');
   const alone = catchup.renderMarkdown(make({ input: {}, efforts: [effort('2-run')], merged: [], visions: [] }));
@@ -5580,7 +5599,8 @@ section('footprint', async () => {
     [`# here's a note\nprintf x > ${T}/n20 # and it's done\ncat > ${T}/n21 <<EOF\nx\nEOF`, ['n20', 'n21']],
     [`mkdir "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n22", "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n23"`, ['n22', 'n23'], 'PowerShell'],
     [`pip install git+\${url}#egg=foo --target ${T}/n24`, ['n24']],
-    [`echo \${n}#1 > ${T}/n25; echo {#it's\ntouch ${T}/n26`, ['n25', 'n26']],
+    [`echo \${n}#1 > ${T}/n25`, ['n25']],
+    [`echo {#it's\ntouch ${T}/n26`, ['n26']],
     [`git commit -m "${'a/b c/d '.repeat(4000)}"`, [], 'Bash', made],
     [`echo ${'=/a'.repeat(20000)} ${T}/n13`, []],
   ]) {
@@ -7018,16 +7038,101 @@ section('board-hook', () => {
   ok(ticking.code === 0 && ticking.out?.hook === 'ok' && ticking.html.includes('<p id="ticking">on</p>') && ticking.seconds < 12, 'a hook that leaves an interval open still answers, and the build does not wait on it', { code: ticking.code, out: ticking.out, seconds: ticking.seconds });
 });
 
+section('page', async () => {
+  const page = await load(path.join(SCRIPTS, 'page.mjs'));
+  const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const given = {
+    landed: { can: 'A table is saved as `CSV`.', before: 'It was copied by hand.', after: 'One press saves it.', note: 'Only tables.' },
+    needs: { question: 'Which separator?', options: [{ name: 'Comma', get: 'Every tool reads it.', cost: 'Quotes', more: 'It can change later.' }, { name: 'Tab', get: 'No quotes.' }], recommend: 'Comma', why: 'It is common.', meanwhile: 'I build on it.' },
+    blocked: { cause: 'The key is refused.', tried: [{ what: 'Ran it again', result: 'the same' }], out: 'Accept the terms.', by: 'you', meanwhile: 'The rest goes on.' },
+    plan: { goal: 'It opens offline.', steps: [{ name: 'Keep it', does: 'Save it.', see: 'It opens.' }, { name: 'Try it', does: 'Open 20.' }], cost: 'One pull request.', risk: 'It gets old.', question: 'Start?' },
+  };
+  const facts = { title: '#3 · CSV', checks: [{ done: true, text: 'it opens: 12 tests' }, { done: true, text: 'it saves' }], vision: { title: 'Tables', merged: 3, total: 8 }, unblocks: [{ title: '#4 · Import', running: true, outcome: 'read it back' }, { title: 'Print', running: false }] };
+  const both = Object.fromEntries(Object.entries(given).map(([kind, input]) => [kind, page.reportPage(kind, input, facts)]));
+  // Every word the agent gave is in both forms.
+  const words = (value) => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(words) : Object.entries(value).filter(([key]) => key !== 'by').flatMap(([, item]) => words(item)));
+  const seen = (html) => glass.wordsIn(html.slice(html.indexOf('</style>'))) + [...html.matchAll(/<label[^>]*>(?:<input[^>]*>)?([^<]*)/g)].map((m) => m[1]).join('\n');
+  eq(Object.entries(given).flatMap(([kind, input]) => words(input).flatMap((text) => [both[kind].markdown.includes(text) ? null : `${kind}, Markdown: ${text}`, seen(both[kind].html).replace(/\s+/g, ' ').includes(text.replace(/`/g, '').slice(0, text.includes('`') ? 16 : 99)) ? null : `${kind}, page: ${text}`])).filter(Boolean), [], 'each kind says all it was given, on its page and in Markdown');
+  eq(Object.values(both).map(({ markdown }) => markdown.split('\n')[0]), ['### \u2705 Landed · #3 · CSV', '### \u270b Needs you · #3 · CSV', '### \u26d4 Blocked · #3 · CSV', '## \u{1F9ED} Plan · #3 · CSV'], 'and opens with its own heading');
+  ok(/`■■■□□□□□` 3 of 8 landed in Tables/.test(both.landed.markdown) && /`■■` 2 of 2 checks met/.test(both.landed.markdown) && /\*\*Unblocks:\*\* #4 · Import, running/.test(both.landed.markdown) && /it opens: 12 tests/.test(both.landed.html), 'a landed effort has its checks, its vision and what waited for it, from the repository', both.landed.markdown);
+  for (const [kind, { html, markdown }] of Object.entries(both)) {
+    ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html) && html.length < 9500, `${kind}: its page loads nothing, runs nothing and is short`, html.length);
+    eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], `${kind}: both are in the one style`);
+  }
+  ok(/<h1>[^<]*Needs you[\s\S]*Which separator\?/.test(both.needs.html) && both.needs.html.indexOf('Every tool reads it.') < both.needs.html.indexOf('<details>') && both.needs.html.includes('No quotes.'), 'every option shows what it gives and costs without a press');
+
+  // The key names what the page uses, and nothing else.
+  const key = (html) => [...(/<aside class="key"[^>]*>([\s\S]*?)<\/aside>/.exec(html)?.[1] ?? '').matchAll(/<div class="(\w+)">/g)].map((m) => m[1]).join(' ');
+  eq(Object.values(both).map(({ html }) => key(html)), ['old g b void', 'b y', 'b y r', 'g b y'], 'a page\'s key has the colours it uses');
+  ok(/Press<\/span><br>something you can press/.test(both.plan.html) && !/class="press"/.test(both.blocked.html), 'and the mark for what can be pressed, only where something can');
+  eq(glass.MEANINGS.map(([, colour, says]) => new RegExp(`\\| ${colour} \\| ${says.split(/[ ,]/)[0]}`, 'i').test(read(path.join(SRC, 'skills', 'write', 'visuals.md'))) || says).filter((one) => one !== true), [], 'the style page gives each colour the meaning the key does');
+  const steps = glass.chatPage({ title: 't', body: '<section><h2>a</h2><steps><step name="One">1</step><step class="g" name="Two" on>2</step></steps><steps><step name="Three">3</step></steps></section>' });
+  eq([...steps.matchAll(/<input type="radio" name="(\w+)"( checked)?>([^<]*)/g)].map((m) => [m[1], Boolean(m[2]), m[3]]), [['s1', false, '1. One'], ['s1', true, '2. Two'], ['s2', true, '1. Three']], 'steps are numbered buttons, each group its own, the marked one shown first');
+  ok(!/\.flow|table\{|\.lane|kbd/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
+
+  // What the agent gives is checked, each problem named, and never read as markup.
+  const problems = (kind, input) => page.inputProblems(kind, input).join('; ');
+  eq([problems('needs', { question: 'a', recommend: 'x', options: [{ name: 'b', get: 'c' }] }), problems('needs', { question: 'a', options: [{ name: 'b' }] }), problems('blocked', { cause: 'a', out: 'b', by: 'me' }), problems('plan', { goal: 'a', step: [] }), problems('landed', {}), problems('plan', { goal: 'a', steps: Array(8).fill({ name: 'a', does: 'b' }) })],
+    ['recommend is "x", which is no option\'s name', 'options, item 1: get is missing', 'by is "me", one of: you, agent', '"step" is not one of title, goal, steps, cost, risk, question', 'can is missing', 'steps is a list of 1 to 7'], 'what is wrong with the words is named');
+  const sharp = page.reportPage('plan', { goal: '<img src=x onerror=alert(1)>', steps: [{ name: '"><b onclick=x>', does: '<script>' }] }, { title: '</title><script>' }).html;
+  ok(!/<img|<script|<b onclick/.test(sharp.replace('onerror', '')), 'and what it says is text, never markup', sharp.slice(-900));
+
+  // An explanation is the agent's own HTML, held to the look.
+  const idea = '<section><h2>1. It stays</h2><p>You see less.</p><p>Why it does.</p><div class="k"><div class="s old">a</div><div class="s g">b</div></div><footer>One limit.</footer></section>';
+  const body = `<header><h1>What changes</h1><p>One line.</p></header>${idea}`;
+  eq(page.bodyProblems(body), [], 'a body in the order passes');
+  for (const [what, bad, says] of [
+    ['a script', `${body}<script>1</script>`, /loads or runs/], ['a handler', body.replace('<footer', '<footer onclick="x()"'), /loads or runs/], ['a picture from elsewhere', body.replace('<footer>', '<img src="https://x.y/a.png"><footer>'), /loads or runs/],
+    ['a colour of its own', body.replace('class="s g"', 'style="color:#ff0000"'), /colour of its own/], ['one in a style block', `${body}<style>.a{fill:rgb(1,2,3)}</style>`, /colour of its own/],
+    ['an idea with no words', body.replace('<p>Why it does.</p>', ''), /idea 1 starts/], ['no name', idea, /opens with <header>/], ['eight ideas', body + idea.repeat(7), /8 ideas/], ['a loose emoji', body.replace('One limit.', '\u{1F680} soon'), /emoji/], ['steps with nothing in them', body.replace('<footer>', '<steps></steps><footer>'), /<step name/],
+  ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
+  eq(page.bodyProblems(body.replace('<footer>', '<svg viewBox="0 0 9 9"><defs><g id="face"></g></defs><use href="#face"/></svg><style>.mine{display:flex;color:var(--c)}</style><footer>')), [], 'a drawing that reuses its own parts, and a layout of its own, pass');
+  // What the two pages of the skill show is what the command takes.
+  const shown = /EOF'\n(<header>[\s\S]*?)\nEOF/.exec(read(path.join(SRC, 'skills', 'explain.md')))[1];
+  eq(page.bodyProblems(shown), [], 'the example in the skill passes');
+  const parts = [...read(path.join(SRC, 'skills', 'explain', 'components.md')).matchAll(/```html\n([\s\S]*?)```/g)].map((m) => m[1]);
+  eq(parts.map((part) => page.bodyProblems(body.replace('<footer>', `${part}<footer>`)).join('; ')).filter(Boolean), [], 'and so does every component');
+  const classes = new Set(parts.join('').match(/class="[^"]*"/g).flatMap((one) => one.slice(7, -1).split(' ')));
+  eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL)), [], 'each class a component uses is one the look has');
+  const whole = glass.chatPage({ title: 'x', body, key: 'top' });
+  ok(whole.indexOf('</header>') < whole.indexOf('class="key"') && whole.indexOf('class="key"') < whole.indexOf('<section>'), 'an explanation opens with its key');
+
+  // The command, in a repository.
+  const repo = installedRepo('page');
+  const aep = aepIn(repo);
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\ntitle: Tables\n---\n\n# Vision\n\nTables.\n\n# Efforts\n\n| Effort | Depends on |\n| --- | --- |\n| csv-export: rows out | - |\n| csv-import: rows in | csv-export |\n| print: on paper | csv-import |\n');
+  draft(repo, 'csv-export', ['it exports', 'it opens'], 'title: CSV export\nvision: alpha\n');
+  const opened = aep(repo, 'open', 'csv-export').out;
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const run = (input, ...args) => node(script, ['page', ...args, '--input', '-'], { cwd: repo, input });
+  let r = run('{"can":"Saved."}', 'landed', 'csv-export');
+  ok(r.code === 0 && /^### \u2705 Landed · #1 · CSV export\n/.test(r.stdout) && /`■□□` 1 of 3 landed in Tables/.test(r.stdout) && /`□□` 0 of 2 checks met/.test(r.stdout) && /Unblocks:\*\* Csv import, ready to start/.test(r.stdout) && !/Print/.test(r.stdout), 'landed reads the effort\'s checks, its vision and what waited for it', r);
+  const file = /^page: (.*?) \(pass it by its path/m.exec(r.stdout)?.[1] ?? '';
+  const kept = read(file);
+  ok(/^<!doctype html>\n<!-- For an agent, all this page says:/.test(kept), 'its file opens with the words for an agent');
+  eq([run('{"can":"Saved."}', 'landed', 'csv-export').stdout, read(file)], [r.stdout, kept], 'run again it says and writes the same');
+  ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/pages/.test(line)), 'and it is never committed');
+  r = run('{"question":"Which?"}', 'needs', '--html');
+  ok(r.code === 0 && /^### \u270b Needs you\n/.test(r.stdout) && /--- the page ---\n<!doctype html>[\s\S]*Which\?[\s\S]*<\/html>/.test(r.stdout), 'a report on no effort needs no name, and --html prints the page', r);
+  r = run(body, 'explain');
+  ok(r.code === 0 && /pages[\\/]explain\.html/.test(r.stdout) && !/^#/.test(r.stdout), 'explain takes HTML', r);
+  for (const [args, input, says] of [[['other'], '{}', /kind is one of landed, needs, blocked, plan, explain/], [['landed'], '{"can":"x"}', /name it|one effort/], [['needs', 'nope'], '{"question":"x"}', /no vision or effort is named nope/], [['needs'], 'x', /could not be read as JSON/], [['explain'], '<p>x</p>', /opens with <header>/]]) {
+    r = run(input, ...args);
+    ok(r.code === 1 && says.test(r.stdout + r.stderr), `page ${args.join(' ')} is refused, with the reason`, r);
+  }
+});
+
 section('board-live', async () => {
   const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
   const { CSS } = await load(path.join(SCRIPTS, 'board-render.mjs'));
-  const reportCss = /const CSS = `([\s\S]*?)`;/.exec(read(path.join(SCRIPTS, 'catchup.mjs')))[1];
+  const reportCss = /const SLIM = \[([\s\S]*?)\n\]\.map/.exec(read(path.join(SCRIPTS, 'glass.mjs')))[1];
 
   // One scale: a page's spaces and sizes of text are the shared ones.
   const own = (css) => (css.match(/(?:^|[;{\s])(?:padding|margin|gap|row-gap|column-gap|font(?:-size)?)(?:-\w+)*:[^;}]*\d(?:rem|em)\b[^;}]*/g) ?? []).map((rule) => rule.trim());
-  eq([own(CSS.replace(glass.TOKENS, '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
+  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details class="press"><menu class="sift"><aside class="key">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
   ok(own('.a{padding:1.1rem}').length === 1, 'and one that had would be seen');
   ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
+  ok(!/var\(--(?:s\d|t\d|ink|solid|done|running|waiting|stopped)/.test(glass.SLIM_ALL) && glass.SLIM_ALL.includes(`--g:${/--done:([^;]*)/.exec(glass.TOKENS)[1]};`) && !/undefined/.test(glass.SLIM_ALL) && !/<style>|const CSS/.test(read(path.join(SCRIPTS, 'catchup.mjs')) + read(path.join(SCRIPTS, 'page.mjs'))) && /prefers-reduced-transparency:reduce/.test(glass.SLIM_ALL), 'a page in a chat is made of the same colours, spaces and sizes, and of nothing else');
   // A state's colour and the text read on a card at 4.5 to 1 or more, in light and in dark.
   const pair = (name) => new RegExp(`--${name}:light-dark\\((#[0-9a-f]{6})[0-9a-f]{0,2},(#[0-9a-f]{6})`).exec(glass.TOKENS).slice(1, 3);
   const said = glass.wordsIn('<h2 id="a">Under way</h2><ol><li><h3>#4 · Pay</h3><p>Reads <span>now</span></p><span class="cells" role="img" aria-label="3 of 4 checks"><i class="s-done"></i><i></i></span><svg><path/></svg></li></ol>');
@@ -7035,6 +7140,10 @@ section('board-live', async () => {
   const light = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const solid = pair('solid');
+  // On a card of its own state, and on a badge there, at the card's strongest tint.
+  const [tint, mark] = [100 - Number(/linear-gradient\(165deg,color-mix\(in oklab,var\(--c\),transparent (\d+)%/.exec(glass.SLIM_ALL)[1]), Number(/background:color-mix\(in oklab,var\(--c\) (\d+)%,var\(--k\)\)/.exec(glass.SLIM_ALL)[1])];
+  const over = (top, under, share) => `#${[1, 3, 5].map((at) => Math.round((parseInt(top.slice(at, at + 2), 16) * share + parseInt(under.slice(at, at + 2), 16) * (100 - share)) / 100).toString(16).padStart(2, '0')).join('')}`;
+  eq(['done', 'running', 'waiting', 'stopped'].flatMap((name) => pair(name).flatMap((hex, at) => [tint, mark].map((share) => [name, at ? 'dark' : 'light', share, contrast(hex, over(hex, solid[at], share))]))).filter(([, , , ratio]) => ratio < 4.5), [], 'and on a card and a badge tinted with that colour');
   eq(['ink', 'ink-2', 'done', 'running', 'waiting', 'stopped', 'todo'].flatMap((name) => pair(name).map((hex, at) => [name, at ? 'dark' : 'light', contrast(hex, solid[at])])).filter(([, , ratio]) => ratio < 4.5), [], 'every text and state colour reads on a card at 4.5 to 1 or more, in light and in dark');
   // Cells: one for each thing, never none for some, never full for less than all.
   const filled = (parts, of, most) => [...glass.cells(parts, of, 'x', most).matchAll(/<i(?: class="s-(\w+)")?/g)].map((m) => m[1]?.[0] ?? '.').join('');

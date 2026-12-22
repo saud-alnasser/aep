@@ -2,13 +2,13 @@
 // reads nothing. Every value it places is escaped or made a number, except a
 // project hook section's `html`, the project's own markup.
 //
-// The picture is the default branch, drawn as one tube of liquid down the right
-// of the page, and everything meets it: an open effort is a tube that fills as
-// it travels its five stages towards it, and a landed one is a bead in it. A
-// person reads down: what needs them, what is moving, what comes next, what
-// landed. Whatever they seldom need is folded. The material is `glass.mjs`'s.
+// A person reads down: what needs them, what is moving, what comes next, what
+// landed. It is drawn like every page of AEP's, as `/aep:explain` has it: each
+// part has a heading and one line that says what it shows, a colour has the one
+// meaning the key gives it, and whatever can be pressed is marked. The material
+// is `glass.mjs`'s.
 
-import { LENS, PARTS, SKY, TOKENS, badge, cells, sky, track, withWords, wordsIn } from './glass.mjs';
+import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, legend, partsFor, press, sky, track, withWords, wordsIn } from './glass.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -41,7 +41,7 @@ function safeHref(href) {
 }
 
 /** Text from a Markdown file, escaped, with its code spans, bold and links kept. */
-function inline(text) {
+export function inline(text) {
   let out = escape(text);
   out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
   out = out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -91,14 +91,6 @@ function laneState(effort) {
   return effort.status === 'implemented' ? 'done' : 'running';
 }
 
-/** A state as a badge: its colour, and always its word. */
-
-/** An effort another names, as a chip: its number where it has one, its whole name on hover. */
-function chip(effort) {
-  const name = nameOf({ effort: String(effort) });
-  return `<span class="chip" title="${escape(name)}">${escape(name.replace(/ \u00b7 .*$/, ''))}</span>`;
-}
-
 function meter(n, of, label) {
   return cells([['done', n]], of, `${Number(n) || 0} of ${Number(of) || 0} ${escape(label)}`, 12);
 }
@@ -124,11 +116,11 @@ function renderHeader(data) {
   const title = waiting ? `${plural(waiting, 'thing')} ${waiting === 1 ? 'needs' : 'need'} you` : open ? 'Nothing needs you' : 'All quiet';
   const strips = visions.map((vision, at) => {
     const total = vision.rows.length;
-    if (!total) return `<div class="strip"><p><b>${escape(visionTitle(vision))}</b><span>no map yet: add an <code># Efforts</code> table to <code>visions/${escape(vision.slug)}.md</code></span></p></div>`;
+    if (!total) return `<div class="strip sheet"><p><b>${escape(visionTitle(vision))}</b><span>no map yet: add an <code># Efforts</code> table to <code>visions/${escape(vision.slug)}.md</code></span></p></div>`;
     const count = (state) => vision.rows.filter((row) => row.state === state).length;
-    const tally = ['flight', 'ready', 'blocked'].filter(count).map((state) => `<span>${count(state)} ${MAP[state].word.toLowerCase()}</span>`).join('');
-    return `<a class="strip" href="#map-${at + 1}"><p><b>${escape(visionTitle(vision))}</b><span><b>${count('merged')}</b> of ${total} landed</span>${tally}</p>
-${cells([['done', count('merged')], ['running', count('flight')]], total, `${escape(visionTitle(vision))}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}</a>`;
+    const tally = ['flight', 'ready', 'blocked'].filter(count).map((state) => badge(MAP[state].state, `${count(state)} ${MAP[state].word.toLowerCase()}`)).join('');
+    return `<a class="strip sheet" href="#map-${at + 1}"><p><b>${escape(visionTitle(vision))}</b><span><b>${count('merged')}</b> of ${total} landed</span></p>
+${cells([['done', count('merged')], ['running', count('flight')]], total, `${escape(visionTitle(vision))}: ${count('merged')} landed, ${count('flight')} under way, ${count('ready')} ready to start, ${count('blocked')} held up`)}<p class="tally">${badge('done', `${count('merged')} landed`)}${tally}</p></a>`;
   }).join('\n');
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
   const tabs = [['waiting', 'Needs you', waiting], ['flight', 'Under way', open], ['next', 'Up next', next], ['merges', 'Landed', Number(win.count)]].filter(([, , n]) => n);
@@ -138,6 +130,7 @@ ${cells([['done', count('merged')], ['running', count('flight')]], total, `${esc
 <h1>${title}</h1>
 <p class="say">${[under, landed].filter(Boolean).join(', ')}.</p>
 ${strips}
+${legend(['g', 'b', 'y', 'void', ...(board.efforts.some((effort) => laneState(effort) === 'stopped') ? ['r'] : [])], Boolean(open || waiting || next))}
 </header>`;
 }
 
@@ -145,19 +138,23 @@ function renderWaiting(data) {
   const { groups } = data;
   const nameFor = (group) => data.board.efforts.find((effort) => effort.effort === group.name)?.name ?? nameOf({ effort: group.name });
   let n = 0;
-  const asks = groups.map((group) => `<article class="ask sheet"><header>${badge('waiting', plural(group.items.length, 'thing'))}<h3>${escape(group.code ? headed(nameFor(group)) : group.name)}</h3></header><ul>${group.items.map((item) => {
+  const asks = groups.map((group) => `<article class="ask sheet s-waiting"><header>${badge('waiting', plural(group.items.length, 'thing'))}<h3>${escape(group.code ? headed(nameFor(group)) : group.name)}</h3></header><ul>${group.items.map((item) => {
     const [point, rest] = pointOf(item);
     n += 1;
-    return `<li>${rest ? `<details id="ask-${n}"><summary>${inline(point)}</summary><p>${inline(rest)}</p></details>` : inline(point)}</li>`;
+    // What helps a person decide is in the open, and folded only where it is long.
+    return `<li>${rest ? `<b>${inline(point)}</b>${rest.length > 320 ? `<details id="ask-${n}"><summary>The rest of it</summary><p>${inline(rest)}</p></details>` : `<p>${inline(rest)}</p>`}` : inline(point)}</li>`;
   }).join('')}</ul></article>`).join('');
-  return asks ? section('waiting', 'Needs you', `<div class="asks">${asks}</div>`) : '';
+  return asks ? section('waiting', 'Needs you', 'Your answer moves these on.', `<div class="asks">${asks}</div>`) : '';
 }
 
-/** One section, the same everywhere: its heading, then what it holds. */
-const section = (id, title, body, kind = '') => `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h">${title}</h2>\n${body}\n</section>`;
-
-/** The last piece of a lane, bending into the main line. */
-const joins = (state) => `<svg class="join ${state}" width="88" height="56" viewBox="0 0 88 56" aria-hidden="true"><path d="M0 12H34C62 12 56 46 88 46"/></svg>`;
+/**
+ * One section, the same everywhere: its heading, marked where something in it
+ * can be pressed, one line that says what it shows, then what it holds.
+ */
+const section = (id, title, says, body, kind = '') => {
+  const what = /class="sift"/.test(body) ? 'Press to filter' : /<details/.test(body) ? 'Press for more' : null;
+  return `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h"><span>${title}</span>${what ? ` ${press(what)}` : ''}</h2>${says ? `<p class="says">${says}</p>` : ''}\n${body}\n</section>`;
+};
 
 function renderFlight(data) {
   const { board, times, outcomes, stages } = data;
@@ -181,13 +178,21 @@ function renderFlight(data) {
     ].filter(Boolean);
     const key = `e-${String(effort.effort).replace(/[^\w-]/g, '-')}`;
     const note = own(data.notes, effort.effort);
-    return `<li class="lane s-${state}">
-<div class="who2"><h3>${escape(headed(name))}</h3>${note ? `<p class="note">${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}
-<details id="${key}"><summary>${badge(state, `${capital(label)}, ${word}`)}${total ? `<span class="checks">${meter(effort.checks.ticked, total, 'checks')} ${Number(effort.checks.ticked)} of ${plural(total, 'check')}</span>` : '<span>no checks yet</span>'}${numbers.map((text) => `<span class="measure">${escape(text)}</span>`).join('')}</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
-${track(state, at, stages, escape(label), key)}${joins('open')}
+    return `<li class="lane sheet ${SHORT[state]} s-${state}">
+<div class="who2">${badge(state, `${capital(label)}, ${word}`)}<h3>${escape(headed(name))}</h3>${note ? `<p class="note">${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}
+</div>
+<div class="how">${track(state, at, stages, escape(label), key)}
+<p class="checks">${total ? `${meter(effort.checks.ticked, total, 'checks')}<span>${Number(effort.checks.ticked)} of ${plural(total, 'check')}</span>` : '<span>No checks yet</span>'}</p>
+${numbers.map((text) => `<p class="measure">${escape(text)}</p>`).join('')}<details id="${key}"><summary>More</summary><dl>${note && outcome ? `<div><dt>Outcome</dt><dd>${inline(capital(outcome))}</dd></div>` : ''}${more.map(([term, value]) => `<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl></details></div>
 </li>`;
   }).join('\n');
-  return section('flight', lanes ? 'Under way' : 'Nothing is under way', `<div class="sheet">${lanes ? `<ol class="lanes">${lanes}</ol>` : '<p class="empty">Open an effort and its lane appears here.</p>'}</div>`);
+  if (!lanes) return section('flight', 'Nothing is under way', '', '<div class="sheet"><p class="empty">Open an effort and its lane appears here.</p></div>');
+  const states = board.efforts.map(laneState);
+  const names = [['running', 'Running'], ['waiting', 'Needs you'], ['stopped', 'Stopped'], ['done', 'Landing']].filter(([state]) => states.includes(state));
+  const button = (id, name, tone = '') => `<label${tone ? ` class="${tone}"` : ''}><input type="radio" name="flight-by" id="by-${id}"${id === 'all' ? ' checked' : ''}>${name}</label>`;
+  const list = `<ol class="lanes k">${lanes}</ol>`;
+  return section('flight', 'Under way', 'Each one goes through five stages, from plan to land.', states.length > 2 && names.length > 1
+    ? `<div class="sift"><menu>${button('all', `All ${states.length}`)}${names.map(([state, name]) => button(state, `${name} ${states.filter((one) => one === state).length}`, SHORT[state])).join('')}</menu>${list}</div>` : list);
 }
 
 /** What a vision has not started: what can start now, then what waits, and on what. */
@@ -195,11 +200,24 @@ function renderNext(data) {
   const rows = data.visions.flatMap((vision) => vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').map((row) => ({ ...row, vision })));
   if (!rows.length) return '';
   const several = data.visions.length > 1;
-  const line = (row) => `<li class="next sheet r-${escape(row.state)}">${row.state === 'ready' ? badge('running', 'Ready to start') : badge('todo', 'Held up')}<h3>${escape(nameOf({ effort: row.slug ?? '?' }))}</h3><p>${inline(capital(row.outcome ?? ''))}</p><footer>${row.state === 'ready' ? '<span>Nothing in its way</span>' : `<span>After</span> ${row.waitsOn.map(chip).join(' ')}`}${several ? `<span>${escape(visionTitle(row.vision))}</span>` : ''}</footer></li>`;
+  const card = (row) => `<li class="next sheet r-${escape(row.state)}">${row.state === 'ready' ? badge('todo', 'Ready to start') : ''}<h3>${escape(nameOf({ effort: row.slug ?? '?' }))}</h3><p>${inline(capital(row.outcome ?? ''))}</p>${several ? `<p class="of">${escape(visionTitle(row.vision))}</p>` : ''}</li>`;
+  // What waits for the same thing stands behind it, so the way to it is seen at once.
+  const node = (vision, dep) => {
+    const row = vision.rows.find((item) => item.slug === dep || item.effort === dep);
+    const state = row?.open ? laneState(row.open) : 'todo';
+    return `<li class="node s-${state}"><b>${escape(row?.open?.name ?? nameOf({ effort: row?.effort ?? String(dep) }))}</b><span>${row?.open ? `${escape(capital(row.open.stage_label ?? ''))}${state === 'waiting' ? ', needs you' : ''}` : 'Not started'}</span></li>`;
+  };
+  const draw = (list) => {
+    const paths = new Map();
+    for (const row of list) {
+      const key = row.state === 'ready' ? '' : `${row.vision.slug}\n${row.waitsOn.join('\n')}`;
+      paths.set(key, [...(paths.get(key) ?? []), row]);
+    }
+    return [...paths].map(([key, rows]) => (key ? `<div class="path"><ul class="from" aria-label="After">${rows[0].waitsOn.map((dep) => node(rows[0].vision, dep)).join('')}</ul><span class="then" aria-hidden="true"></span><ol class="nexts">${rows.map(card).join('')}</ol></div>` : `<ol class="nexts">${rows.map(card).join('')}</ol>`)).join('');
+  };
   const ordered = [...rows.filter((row) => row.state === 'ready'), ...rows.filter((row) => row.state === 'blocked')];
-  const shown = ordered.slice(0, 6).map(line).join('');
-  const rest = ordered.slice(6).map(line).join('');
-  return section('next', 'Up next', `<ol class="nexts">${shown}</ol>${rest ? `<details id="next-rest"><summary>${plural(ordered.length - 6, 'more effort')} further on</summary><ol class="nexts">${rest}</ol></details>` : ''}`);
+  const rest = draw(ordered.slice(6));
+  return section('next', 'Up next', 'What starts once the one before it has landed.', `<div class="paths">${draw(ordered.slice(0, 6))}</div>${rest ? `<details id="next-rest"><summary>${plural(ordered.length - 6, 'more effort')} further on</summary><div class="paths">${rest}</div></details>` : ''}`);
 }
 
 /** Efforts landed a day, as columns. */
@@ -216,15 +234,15 @@ function renderChart(win) {
 
 function renderMerges(data) {
   const { window: win, commits, base } = data;
-  if (!base) return section('merges', 'Nothing has landed', '<div class="sheet"><p class="empty">No default branch resolves here, so there is nothing to land on.</p></div>');
+  if (!base) return section('merges', 'Nothing has landed', '', '<div class="sheet"><p class="empty">No default branch resolves here, so there is nothing to land on.</p></div>');
   const stops = commits.slice(0, 6).map((commit) => {
     const said = commit.subject.replace(/^\w+(?:\([^)]*\))?!?:\s*/, '');
     // The numbers a subject ends with, `(#143, #144) (#171)`, stand apart from its words.
     const [, subject, refs] = /^(.*?)((?:\s*\((?:#\d+(?:,\s*)?)+\))*)$/s.exec(said);
     const numbers = [...new Set([...(refs.match(/#\d+/g) ?? []), ...commit.efforts.map((effort) => /^(\d+)-/.exec(effort)?.[1]).filter(Boolean).map((n) => `#${n}`)])];
-    return `<li class="stop"><span class="day">${escape(dayLabel(dayOf(commit.at)))}</span><p><span>${inline(capital(subject || said))}</span>${numbers.length ? `<span class="chips">${numbers.slice(0, 3).map((n) => `<span class="chip">${escape(n)}</span>`).join('')}</span>` : ''}</p>${joins('landed')}</li>`;
+    return `<li class="stop"><span class="day">${escape(dayLabel(dayOf(commit.at)))}</span><p><span>${inline(capital(subject || said))}</span>${numbers.length ? `<span class="chips">${numbers.slice(0, 3).map((n) => `<span class="chip">${escape(n)}</span>`).join('')}</span>` : ''}</p></li>`;
   }).join('');
-  return section('merges', `Landed on <code>${escape(base.replace(/^origin\//, ''))}</code>`, `<div class="landed">${Number(win.count) ? `<div class="pace sheet"><p><b>${Number(win.count)}</b> landed in ${Number(data.windowDays)} days</p>${renderChart(win)}</div>` : ''}
+  return section('merges', `Landed on <code>${escape(base.replace(/^origin\//, ''))}</code>`, 'Finished work, the latest first.', `<div class="landed">${Number(win.count) ? `<div class="pace sheet"><p><b>${Number(win.count)}</b> landed in ${Number(data.windowDays)} days</p>${renderChart(win)}</div>` : ''}
 ${stops ? `<ol class="stops sheet">${stops}</ol>` : '<div class="sheet"><p class="empty">No effort has landed yet.</p></div>'}</div>`);
 }
 
@@ -251,14 +269,14 @@ function renderMaps(data) {
       return `<li class="row r-${escape(row.state)} s-${MAP[row.state].state}"><span class="word">${MAP[row.state].word}</span><span><b data-slug="${escape(row.slug ?? '?')}">${escape(nameOf({ effort: row.effort ?? row.slug ?? '?' }))}</b> ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
     }).join('');
     const lowered = vision.effort_cap && data.board.effort_cap && vision.effort_cap !== data.board.effort_cap.level ? `<p class="soft">Its efforts run at ${escape(vision.effort_cap)} reasoning effort at most.</p>` : '';
-    return section(`map-${at}`, escape(visionTitle(vision)), `<div class="sheet">${lowered}
+    return section(`map-${at}`, escape(visionTitle(vision)), 'The whole map, landed or not.', `<div class="sheet">${lowered}
 ${renderMilestones(vision)}
 <details id="map-${at}-all"><summary>All ${plural(vision.rows.length, 'effort')} on the map</summary><ol class="map">${rows}</ol></details></div>`, 'vision');
   }).join('\n');
 }
 
 function renderProject(hook) {
-  return hook.sections.map((item, i) => section(`project-${i + 1}`, escape(item.title), `<div class="sheet body">${item.html}</div>`, `project${item.failed ? ' failed' : ''}`)).join('\n');
+  return hook.sections.map((item, i) => section(`project-${i + 1}`, escape(item.title), '', `<div class="sheet body">${item.html}</div>`, `project${item.failed ? ' failed' : ''}`)).join('\n');
 }
 
 function renderFooter(data) {
@@ -271,7 +289,8 @@ ${notice ? `<details id="cap"><summary>Reasoning effort is capped${cap.level ? `
 }
 
 const CSS = `${TOKENS}${PARTS}${SKY}
-:root{--liquid:light-dark(#7a4bc4,#8b62d6);--liquid-2:light-dark(#b490ef,#b99af0);--liquid-3:light-dark(#54309a,#5f3fa6);--trunk:24px;--pad:clamp(var(--s4),4vw,var(--s7));--in:var(--s5);--gap:var(--s8)}
+:root{--pad:clamp(var(--s4),4vw,var(--s7));--k:var(--solid);--q:var(--ink-2);--l:var(--rule)}
+.g{--c:var(--done)}.b{--c:var(--running)}.y{--c:var(--waiting)}.r{--c:var(--stopped)}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--s8);scroll-behavior:smooth}
 body{margin:0;background:var(--base);color:var(--ink);font:400 var(--t3)/1.55 var(--type);font-variant-numeric:tabular-nums;overflow-x:clip}
 h1,h2,h3,h4,p,ol,ul,dl,dd,figure{margin:0;padding:0}
@@ -280,84 +299,74 @@ a{color:inherit}
 code{font-family:var(--mono);font-size:var(--code);overflow-wrap:anywhere}
 i{font-style:normal}
 :focus-visible{outline:3px solid var(--running);outline-offset:3px;border-radius:12px}
-#board{position:relative;max-width:78rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
+${partsFor('<details class="press"><menu class="sift"><aside class="key">')}
+#board{position:relative;max-width:70rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
 .soft{color:var(--ink-2)}
-.bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);margin-right:calc(-1*min(var(--s4),var(--pad)/2));margin-left:calc(-1*min(var(--s4),var(--pad)/2));padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
-box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-dark(#ffffffb0,#ffffff24),inset 0 0 0 1px light-dark(#ffffff73,#ffffff1c),inset 0 -8px 16px -10px light-dark(#4c6b8c38,#0006),0 1px 3px var(--shade),0 16px 36px -12px var(--shade)}
+.bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
+box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-dark(#ffffffb0,#ffffff24),inset 0 0 0 1px light-dark(#ffffff73,#ffffff1c),0 1px 3px var(--shade),0 16px 36px -12px var(--shade)}
 .bar>b{margin-right:auto;font:600 var(--t3)/1.2 var(--show)}
-.bar a{padding:var(--s2) var(--s4);border-radius:99px;font-size:var(--t2);font-weight:500;text-decoration:none;white-space:nowrap}
+.bar a{flex:none;padding:var(--s2) var(--s4);border-radius:99px;font-size:var(--t2);font-weight:500;text-decoration:none;white-space:nowrap}
 .bar a span{margin-left:var(--s1);color:var(--ink-2)}
 .bar a.hot,.bar a.hot span{color:var(--waiting)}
 .bar a:hover{background:light-dark(#ffffffa6,#ffffff24);box-shadow:inset 0 1px 0 var(--rim)}
-#stamp{margin-left:var(--s3);padding-right:var(--s8);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
-h1{font:600 var(--t7)/1.02 var(--show);letter-spacing:-.035em;text-wrap:balance}
-h2{font:600 var(--t5)/1.2 var(--show);letter-spacing:-.018em;margin-bottom:var(--s5);text-wrap:balance}
+#stamp{margin-left:var(--s3);padding-right:var(--s4);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
+h1{font:600 var(--t7)/1.1 var(--show);letter-spacing:-.025em;text-wrap:balance}
+h2{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);font:600 var(--t5)/1.25 var(--show);letter-spacing:-.012em}
+h2 .press{font-family:var(--type);letter-spacing:0}
 h2 code{font:inherit}
 h3{font-size:var(--t4);font-weight:600;line-height:1.35;text-wrap:pretty}
-summary{cursor:pointer;width:fit-content}
-.top{padding:clamp(var(--s7),7vw,var(--s8)) calc(var(--gap) + var(--trunk)) clamp(var(--s7),5vw,var(--s8)) 0}
-.say{margin-top:var(--s4);font-size:var(--t4);color:var(--ink-2)}
-.strip{display:block;margin-top:var(--s7);text-decoration:none}
-.strip p{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s5);margin-bottom:var(--s3);color:var(--ink-2)}
+.says{margin:var(--s1) 0 var(--s5);color:var(--ink-2)}
+h2+div,h2+ol{margin-top:var(--s5)}
+.top{display:grid;gap:var(--s5);padding:var(--s7) 0}
+.say{margin-top:calc(var(--s3)*-1);font-size:var(--t4);color:var(--ink-2)}
+.key{border-radius:var(--round);padding:var(--s4) var(--s5)}header>.key{margin-top:0}
+.strip{display:block;text-decoration:none}
+.strip p{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s5);margin-bottom:var(--s3);color:var(--ink-2)}
 .strip p>b{font:600 var(--t4)/1.3 var(--show);color:var(--ink)}
 .strip span b{color:var(--ink);font-weight:600}
-.strip .cells{height:var(--s5)}
-main{position:relative}
-main::before{content:"";position:absolute;z-index:-1;top:-200vh;bottom:0;right:0;width:var(--trunk);border-radius:99px;
-background:linear-gradient(90deg,#ffffff00 12%,#ffffffa6 24%,#ffffff1a 40%,#ffffff00 70%,#ffffff40 92%,#ffffff00),linear-gradient(90deg,var(--liquid-2),var(--liquid) 45%,var(--liquid-3));box-shadow:inset 0 0 0 2px light-dark(#ffffff8c,#ffffff33),0 8px 28px -6px var(--shade)}
-.line,.rest{display:grid;gap:var(--s7);padding-right:calc(var(--gap) + var(--trunk))}
-.rest:not(:empty){padding-top:var(--s7)}
-.sheet{position:relative;padding:var(--in)}
-.asks{display:grid;align-items:start;gap:var(--s5);grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
-.ask{padding-bottom:var(--s3);background:linear-gradient(180deg,color-mix(in oklab,var(--waiting-2),transparent 80%),transparent 7rem),var(--sheet)}
-.ask header{display:grid;justify-items:start;gap:var(--s3);margin-bottom:var(--s4)}
-.ask li{padding-block:var(--s3);border-top:1px solid var(--rule);line-height:1.45}
-.ask li p{margin-top:var(--s2);color:var(--ink-2);font-size:var(--t2)}
-.ask summary{width:auto;list-style:none;display:grid;grid-template-columns:1fr auto;gap:var(--s4)}
-.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:var(--s7)}
-.lane{position:relative;padding-block:var(--s5)}
-.lane+.lane{border-top:1px solid var(--rule)}
-.lane .track{margin-top:var(--s1)}.lane:first-child{padding-top:0}.lane:first-child .join{top:0}.lane:last-child{padding-bottom:0}
-.who2 p{color:var(--ink-2);font-size:var(--t2)}
-.who2 .note{color:var(--ink)}
-.who2 details{margin-top:var(--s2);font-size:var(--t2);color:var(--ink-2)}
-.who2 summary{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);list-style:none}
-.who2 summary::after,.ask summary::after{content:"+";font:400 var(--t5)/.8 var(--show);color:var(--ink-2)}
-.who2 [open] summary::after,.ask [open] summary::after{content:"\\2212"}
-summary::-webkit-details-marker{color:var(--ink-2)}
-.who2 summary::-webkit-details-marker,.ask summary::-webkit-details-marker{display:none}
-.checks,.count{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}
-.checks .cells,.count .cells{width:7rem;height:var(--s3)}
-.who2 dl{display:grid;gap:var(--s1);margin-top:var(--s2)}
-.who2 dl div{display:grid;grid-template-columns:8.5rem 1fr}
-.who2 dd{color:var(--ink)}
-.join{position:absolute;z-index:-1;right:calc(-88px);fill:none;overflow:visible;margin-right:calc(88px - var(--in) - var(--gap) - 1px)}
-.lane .join{top:var(--s5)}
-.join path{stroke-linecap:round}
-.join.open path{stroke:var(--todo-2);stroke-width:2;stroke-dasharray:1 6}
-.join.landed path{stroke:var(--liquid);stroke-width:4}
-.nexts{display:grid;gap:var(--s5);grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))}
-.next{display:grid;grid-template-rows:auto auto 1fr auto;justify-items:start;gap:var(--s1)}
-.next .badge{margin-bottom:var(--s2)}
-.next p{color:var(--ink-2);font-size:var(--t2)}
-.next footer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);width:100%;margin-top:var(--s3);padding:var(--s3) 0 0;border-top:1px solid var(--rule);color:var(--ink-2);font-size:var(--t1)}
-#next>details{margin-top:var(--s4)}#next>details .nexts{margin-top:var(--s3)}.vision .milestones+details{margin-top:var(--s5)}
-#next>details>summary,.vision details>summary{font-weight:600;padding-block:var(--s1)}
-.stop{position:relative;display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:var(--s4);min-height:3.75rem;padding-block:var(--s1)}
-.stop .day{color:var(--ink-2)}
-.stop p{display:flex;align-items:center;gap:var(--s2) var(--s5);height:1.55em}
-.stop p>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stop p::after{content:"";flex:1 1 1rem;height:4px;margin-right:calc(-1*var(--in));background:linear-gradient(90deg,#ffffff00,var(--liquid) 5rem)}
-.stop .join{top:calc(var(--s1) + .775em - 12px)}
-.stop::after{content:"";position:absolute;right:calc(-1*var(--in) - var(--gap) - var(--trunk)/2 - 7px);top:calc(var(--s1) + .775em + 27px);width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 20%,#e9defc 55%,#c9b2f2);box-shadow:0 1px 4px #2a10595e}
-.landed{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:var(--s5)}
+.strip .cells{height:var(--s5)}.strip .cells>i{border-radius:7px}
+.strip .tally{justify-content:start;gap:var(--s2);margin:var(--s4) 0 0}
+main,.line,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
+.sheet{position:relative;padding:var(--s5)}
+.sheet[class*=" s-"]{background:linear-gradient(165deg,color-mix(in oklab,var(--c),transparent 86%),transparent 55%),var(--sheet)}
+.asks{display:grid;align-items:start;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+.ask header{display:grid;justify-items:start;gap:var(--s2);margin-bottom:var(--s4)}
+.ask li{padding-block:var(--s3);border-top:1px solid var(--rule);line-height:1.5}.ask li:last-child{padding-bottom:0}
+.ask li>b{font-weight:600}.ask li p{margin-top:var(--s1);color:var(--ink-2);max-width:72ch}.ask details{margin-top:var(--s3)}
+.lanes{display:grid;gap:var(--s4)}
+.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--s4) var(--s7)}
+.who2{display:grid;align-content:start;justify-items:start;gap:var(--s2)}
+.who2 p{color:var(--ink-2)}.who2 .note{color:var(--ink)}
+.how{display:grid;align-content:start;gap:var(--s3)}
+.checks,.count{display:flex;align-items:center;gap:var(--s3);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
+.checks .cells{flex:1}.count .cells{width:7rem}
+.measure{color:var(--ink-2);font-size:var(--t1)}
+.how dl{display:grid;gap:var(--s1);font-size:var(--t2)}
+.how dl div{display:grid;grid-template-columns:9rem 1fr}
+.how dt{color:var(--ink-2)}
+.paths{display:grid;gap:var(--s5)}
+.path{display:grid;grid-template-columns:minmax(0,15rem) var(--s7) minmax(0,1fr);align-items:center;gap:var(--s4)}
+.from{display:grid;gap:var(--s2)}
+.node{padding:var(--s3) var(--s4);border-radius:var(--s4);background:color-mix(in oklab,var(--c) 10%,var(--solid));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c),transparent 60%)}
+.node b{display:block;font-weight:600}.node span{color:var(--c);font-size:var(--t1);font-weight:600}
+.then{position:relative;height:2px;background:var(--ink-2)}.then::after{content:"";position:absolute;right:1px;top:-4px;width:8px;height:8px;border:solid var(--ink-2);border-width:2px 2px 0 0;rotate:45deg}
+.nexts{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
+.next{display:grid;align-content:start;justify-items:start;gap:var(--s1)}
+.next .badge{margin-bottom:var(--s1)}.next p{color:var(--ink-2)}.next .of{font-size:var(--t1)}
+#next>details{margin-top:var(--s5)}#next>details .paths{margin-top:var(--s4)}.vision .milestones+details{margin-top:var(--s5)}
+.landed{display:grid;grid-template-columns:minmax(0,20rem) minmax(0,1fr);gap:var(--s4)}
 .landed>:only-child{grid-column:1/-1}
 .pace{display:grid;align-content:space-between;gap:var(--s5)}
 .pace p{color:var(--ink-2)}
-.pace p b{display:block;color:var(--ink);font:600 var(--t6)/1 var(--show);letter-spacing:-.03em}
-.chart div{display:flex;gap:4px;height:5rem;border-bottom:1px solid var(--rule)}
+.pace p b{color:var(--ink);font:600 var(--t5)/1.3 var(--show)}
+.stops{display:grid;align-content:start}
+.stop{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:var(--s4);padding-block:var(--s3);border-top:1px solid var(--rule)}
+.stop:first-child{padding-top:0;border:0}.stop:last-child{padding-bottom:0}
+.stop .day{color:var(--ink-2)}
+.stop p{display:flex;justify-content:space-between;gap:var(--s2) var(--s4)}
+.chart div{display:flex;gap:3px;height:5rem;border-bottom:1px solid var(--rule)}
 .chart i{flex:1;display:flex;align-items:end}
-.chart i b{width:100%;max-width:18px;margin-inline:auto;border-radius:6px 6px 2px 2px;background:linear-gradient(90deg,var(--liquid-2),var(--liquid) 55%,var(--liquid-3));box-shadow:inset 0 1.5px 0 #ffffff80}
+.chart i b{width:100%;max-width:18px;margin-inline:auto;border-radius:4px 4px 0 0;background:linear-gradient(180deg,color-mix(in oklab,var(--done-2),#fff 30%),var(--done-2) 50%)}
 .chart figcaption{display:flex;justify-content:space-between;margin-top:var(--s2);font-size:var(--t1);color:var(--ink-2)}
 .empty{color:var(--ink-2)}
 .milestones{display:grid;gap:var(--s6) var(--s7);grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
@@ -366,33 +375,29 @@ summary::-webkit-details-marker{color:var(--ink-2)}
 .milestones .count{margin-top:var(--s2)}
 .row{display:grid;grid-template-columns:8rem minmax(0,1fr) minmax(0,10rem);gap:var(--s1) var(--s5);padding-block:var(--s2);border-top:1px solid var(--rule);font-size:var(--t2);color:var(--ink-2)}
 .row b{color:var(--ink);font-weight:600}
-.row .word{color:var(--c)}
+.row .word{color:var(--c);font-weight:600}
 .row>:last-child{text-align:right}
-.map{margin-top:var(--s3)}
 .project .body{display:grid;gap:var(--s4);overflow-x:auto}
 .project table{border-collapse:collapse}.project th,.project td{text-align:left;padding:var(--s2) var(--s4) var(--s2) 0;vertical-align:top;border-bottom:1px solid var(--rule)}
 .failed .fail{color:var(--stopped);font-weight:600}
-footer{display:grid;gap:var(--s2);padding:var(--s7) calc(var(--gap) + var(--trunk)) 0 0;color:var(--ink-2);font-size:var(--t2)}
-footer details p{margin-top:var(--s2);max-width:48rem}
+footer{display:grid;gap:var(--s3);padding:var(--s7) 0 0;color:var(--ink-2);font-size:var(--t2)}
+footer details p{max-width:48rem}
 ::view-transition-group(*){animation-duration:.7s;animation-timing-function:cubic-bezier(.3,1.2,.4,1)}
-@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.bar{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.bar{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}.sheet[class*=" s-"]{background:var(--solid)}}
 @media(max-width:58rem){#stamp{display:none}}
 @media(max-width:52rem){
-:root{--trunk:12px;--gap:var(--s3);--in:var(--s5)}.sheet{border-radius:22px}
+main,.line,.rest{gap:var(--s7)}
 .bar{overflow-x:auto;scrollbar-width:none;padding-left:var(--s2)}.bar>b{display:none}
-.lane{grid-template-columns:1fr;gap:var(--s4)}
-.landed,.row{grid-template-columns:1fr}.row>:last-child{text-align:left}
-.join,.stop p::after{display:none}
-.stop{min-height:0;padding-block:var(--s2);grid-template-columns:3.75rem minmax(0,1fr)}.stop p{height:auto;flex-wrap:wrap}.stop p>span:first-child{white-space:normal}
-.stop::after{width:8px;height:8px;right:calc(-1*var(--in) - var(--gap) - var(--trunk)/2 - 4px);top:1.1rem}
-.chart div{gap:2px}.strip .cells{gap:2px}
+.lane,.landed,.row,.path{grid-template-columns:1fr}.row>:last-child{text-align:left}
+.then{justify-self:center;width:2px;height:var(--s5)}.then::after{right:-4px;top:auto;bottom:1px;rotate:135deg}
+.strip .cells{gap:2px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 `;
 
 // Rewrites each time to "N minutes ago" as the page is read. Where `aep board
 // --serve` serves the page it also listens for a new build and puts it in
-// place, whatever is folded open and the place on the page kept.
+// place, whatever is folded open, the filter chosen and the place on the page kept.
 const SCRIPT = `{
 const ago=()=>{for(const t of document.querySelectorAll('time[data-ago]')){const s=Math.max(0,(Date.now()-Date.parse(t.dateTime))/1e3);if(!isFinite(s))continue;const m=Math.round(s/60),h=Math.round(m/60),d=Math.round(h/24);const n=(v,w)=>v+' '+w+(v===1?'':'s')+' ago';t.textContent=s<90?'just now':m<90?n(m,'minute'):h<36?n(h,'hour'):d<21?n(d,'day'):n(Math.round(d/7),'week')}};
 ago();setInterval(ago,3e4);
@@ -402,9 +407,10 @@ const how=(text)=>{const at=document.getElementById('how');if(at)at.textContent=
 const swap=async()=>{
 const answer=await fetch('/',{cache:'no-store'});if(!answer.ok)return;
 const next=new DOMParser().parseFromString(await answer.text(),'text/html');
-const put=()=>{const open=[...document.querySelectorAll('details[open][id]')].map((d)=>d.id);
+const put=()=>{const open=[...document.querySelectorAll('details[open][id]')].map((d)=>d.id),by=document.querySelector('.sift :checked')?.id;
 document.getElementById('board').replaceWith(document.adoptNode(next.getElementById('board')));document.title=next.title;
 for(const id of open){const d=document.getElementById(id);if(d)d.open=true}
+const f=by&&document.getElementById(by);if(f)f.checked=true;
 how('Live, last change');ago();lens()};
 if(document.startViewTransition&&!document.hidden)document.startViewTransition(put);else put()};
 const feed=new EventSource('/events');

@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
-import { PARTS, TOKENS, badge, cells, track, withWords } from './glass.mjs';
+import { SHORT, bar, chatPage, withWords } from './glass.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
@@ -305,7 +305,7 @@ function sinceWords(report) {
   if (report.since === null) return 'The first report here, so there is nothing to compare with';
   return `${report.changes.length ? 'Since' : 'Nothing changed since'} ${clock(report.since, report.at)}`;
 }
-const measureState = (item) => (item.met === null ? 'todo' : item.met ? 'done' : 'waiting');
+const measureState = (item) => (item.met === null ? 'todo' : item.met ? 'done' : 'running');
 /** `95%, at least 90%, met · nightly 12-20`: the number, its target, the run it came from. */
 function measureWords(item) {
   const against = item.target ? `, ${item.kind} ${item.target}${item.met === null ? '' : item.met ? ', met' : ', not met'}` : ', no target';
@@ -388,70 +388,77 @@ export function renderMarkdown(report) {
   return out.join('\n');
 }
 
-/**
- * The report as a page, in the board's own look (`glass.mjs`) and order. It is
- * shown inside a chat, so it takes that theme's text, card and type where the
- * theme gives them, draws no background of its own, and runs no script.
- */
-const CSS = `${TOKENS}${PARTS}
-:root{--ink:var(--foreground,light-dark(#17202b,#eef3f8));--ink-2:var(--muted-foreground,light-dark(#4c5968,#aab8c7));--sheet:var(--card,light-dark(#ffffffc4,#1b2532d1));--edge:var(--rule);--type:var(--font-sans,system-ui,sans-serif);--show:var(--type);--round:var(--s5)}
-body{margin:0;font:var(--t2)/1.5 var(--type);color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}ul,ol{list-style:none}
-h1{font:600 var(--t5)/1.2 var(--show);letter-spacing:-.018em}h2{font:600 var(--t4)/1.3 var(--show);margin-bottom:var(--s3)}h3{font-size:var(--t3);font-weight:600;line-height:1.35}
-main,section,.sheet,.meters{display:grid}main{gap:var(--s6)}section{gap:0}.sheet{padding:var(--s5);gap:var(--s4);align-content:start}
-.soft,dt{color:var(--ink-2)}.words{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.hero{background:radial-gradient(30rem 16rem at 0% 0%,color-mix(in oklab,var(--waiting-2),transparent calc(100% - var(--w)*1%)),transparent 72%),radial-gradient(34rem 18rem at 100% 0%,color-mix(in oklab,var(--running-2),transparent calc(100% - var(--r)*1%)),transparent 72%),radial-gradient(34rem 14rem at 60% 110%,color-mix(in oklab,var(--done-2),transparent calc(100% - var(--d)*1%)),transparent 72%),var(--sheet)}
-.meter{display:grid;gap:var(--s2)}.meter>p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--s4)}.hero .cells{height:var(--s5)}
-.cards{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
-.effort header{display:grid;justify-items:start;gap:var(--s2)}.meters{gap:var(--s3)}
-dl{display:grid;gap:var(--s2)}dl div{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:var(--s2)}
-.goal{position:relative;display:block}.goal u{position:absolute;top:calc(-1*var(--s1));bottom:calc(-1*var(--s1));width:2px;border-radius:2px;background:var(--ink)}
-.state{color:var(--c);font-weight:600}
-.list{gap:0}.list>li{padding-block:var(--s2);border-top:1px solid var(--rule)}.list>li:first-child{padding-top:0;border-top:0}.list>li:last-child{padding-bottom:0}.list b{font-weight:600}
-.ask{background:linear-gradient(180deg,color-mix(in oklab,var(--waiting-2),transparent 80%),transparent 7rem),var(--sheet)}
-.halt{background:linear-gradient(180deg,color-mix(in oklab,var(--stopped-2),transparent 84%),transparent 7rem),var(--sheet)}
-.ask .chips{display:flex;flex-wrap:wrap;margin-block:var(--s2)}.ask .chip{white-space:normal}.ask .pick{color:var(--waiting);font-weight:600}
-@media(max-width:560px){main{gap:var(--s5)}.sheet{padding:var(--s4)}}
-@media print{.sheet{break-inside:avoid;box-shadow:none;border:1px solid var(--rule)}}`;
+/** The letter of what a report draws: amber is what waits for the human, so what waits for anything else has no colour. */
+const toneOf = (view) => (view.state === 'waiting' && view.waits !== 'you' ? 'n' : SHORT[view.state]);
 
+/**
+ * The report as a page, in the look of every chat page (`chatPage` in
+ * `glass.mjs`). It is shown inside a chat, whose agent may have to write it out
+ * whole, so it is short: it draws no background of its own, and runs no script.
+ * From three efforts in two states on, they can be filtered, and each keeps its
+ * measures and what is done and next behind a press.
+ */
 export function renderHtml(report) {
   const words = tally(report);
   const all = words.reduce((sum, [state]) => sum + (state === 'todo' ? report.unknown : report.counts[state]), 0);
-  const share = (value) => Math.max(0, Math.min(100, value));
+  const soft = (text) => `<small>${text}</small>`;
+  const badge = (tone, text) => `<u class="${tone}">${escape(text)}</u>`;
+  const line = (name, said) => `<p class="w"><span>${escape(name)}</span>${said}</p>`;
   const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
-  /** An amount: its name, what it comes to, and its cells, with a line at the target it has. */
-  const meter = (name, amount, said, goal = null) => `<div class="meter"><p><span>${escape(name)}</span><span>${said}</span></p>${amount ? `<span class="goal">${cells([[amount[0], amount[1]]], amount[2], `${escape(name)}: ${Number(amount[1])} of ${Number(amount[2])}`, 40)}${goal === null ? '' : `<u style="left:${share(goal).toFixed(0)}%"></u>`}</span>` : ''}</div>`;
+  const card = (tone, rows) => `<div class="s ${tone}">${rows.map((row) => `<div>${row}</div>`).join('')}</div>`;
+  const amount = (name, done, of) => `${line(name, soft(`${done} of ${of}`))}${bar(done, of, `${escape(name)}: ${Number(done)} of ${Number(of)}`, { most: 40 })}`;
+  const shown = drawn(report);
+  const tones = [...new Set(shown.map(toneOf))];
+  const many = shown.length > 2;
   const effort = (view) => {
+    const state = view.state === 'done' ? 'g' : ['todo', 'waiting'].includes(view.state) && toneOf(view) === 'n' ? 'b' : toneOf(view);
     const at = view.state === 'done' ? STAGES.length : view.index;
-    const said = [['Done', view.done], ['Now', view.now], ['Next', view.next]].filter(([, text]) => text).map(([label, text]) => `<div><dt>${label}</dt><dd>${escape(text)}</dd></div>`).join('');
-    const meters = [
-      view.checks.total ? meter('Checks', ['done', view.checks.ticked, view.checks.total], `<span class="soft">${view.checks.ticked} of ${view.checks.total}</span>`) : '',
-      ...view.measures.map((item) => meter(item.name, item.percent ? [measureState(item), share(item.number), 100] : null, `<span class="state s-${measureState(item)}">${escape(measureWords(item))}</span>`, item.percent ? item.goal : null)),
-      view.measure ? `<p class="soft">${escape(view.measure)}</p>` : '',
-      worthSaying(view.output) ? `<p class="${view.output.over ? 'state s-waiting' : 'soft'}">Takes ${escape(view.output.words)}</p>` : '',
+    const told = (label, text) => (text ? `<p>${soft(label)} ${escape(text)}</p>` : '');
+    const more = [
+      ...view.measures.map((item) => {
+        const own = Math.max(0, Math.min(100, item.number));
+        return `<div class="${SHORT[measureState(item)]}">${line(item.name, `<b>${escape(measureWords(item))}</b>`)}${item.percent ? bar(0, 100, `${escape(item.name)}: ${own} of 100`, { here: own, goal: item.goal, most: 40 }) : ''}</div>`;
+      }),
+      view.measure ? `<p>${soft(escape(view.measure))}</p>` : '',
+      worthSaying(view.output) ? `<p class="${view.output.over ? 'r' : 'n'}"><b class="t">Takes ${escape(view.output.words)}</b></p>` : '',
+      told('Done', view.done), told('Next', view.next),
     ].join('');
-    return `<li class="effort sheet"><header>${badge(view.state, view.state === 'done' ? view.word : `${view.label}, ${view.word}`)}<h3>${escape(view.title)}</h3></header>${track(view.state === 'todo' ? 'running' : view.state, at, STAGES, escape(view.label))}${said ? `<dl>${said}</dl>` : ''}${meters ? `<div class="meters">${meters}</div>` : ''}</li>`;
+    return `<div class="s ${toneOf(view)}">${[
+      `${badge(toneOf(view), view.word)}<h3>${escape(view.title)}</h3>`,
+      `<div class="${state}">${line('Stage', `<b>${escape(view.label)}</b>`)}${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`,
+      view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
+      told('Now', view.now),
+      many && more ? `<details><summary>More</summary>${more}</details>` : more,
+    ].join('')}</div>`;
   };
-  const row = (state, titles, text) => `<li>${titles.length ? `${titles.map(([own, title]) => `<b class="state s-${own}">${escape(title)}</b>`).join(', ')} ${escape(text)}` : `<span class="state s-${state}">${escape(text)}</span>`}</li>`;
-  const asked = report.decisions.map((item) => {
-    const recommended = (option) => option === item.recommend;
-    return `<li><b>${escape(item.question)}</b>${named(report, item) ? ` <span class="soft">${escape(item.title)}</span>` : ''}${item.options.length ? `<p class="chips">${item.options.map((option) => `<span class="chip${recommended(option) ? ' pick' : ''}">${escape(option)}</span>`).join('')}</p>` : ''}${item.recommend ? `<p><span class="soft">I recommend:</span> ${escape(item.recommend)}</p>` : ''}</li>`;
-  }).join('');
+  const cards = `<div class="k">${shown.map(effort).join('')}</div>`;
+  const names = { b: 'Running', y: 'Needs you', n: 'Waiting', r: 'Stopped', g: 'Landed' };
+  const label = (tone, name, on) => `<label${tone ? ` class="${tone}"` : ''}><input type="radio" name="f"${on ? ' checked' : ''}>${name}</label>`;
+  const efforts = many && tones.length > 1
+    ? `<div class="sift"><menu>${label('', `All ${shown.length}`, true)}${Object.keys(names).filter((tone) => tones.includes(tone)).map((tone) => label(tone, `${names[tone]} ${shown.filter((view) => toneOf(view) === tone).length}`)).join('')}</menu>${cards}</div>` : cards;
+  const row = (tone, titles, text) => (titles.length ? `${titles.map(([own, title]) => `<b class="t ${SHORT[own]}">${escape(title)}</b>`).join(', ')} ${escape(text)}` : `<span class="t ${tone}">${escape(text)}</span>`);
+  const asked = report.decisions.map((item) => [
+    `<p><b>${escape(item.question)}</b>${named(report, item) ? ` ${soft(escape(item.title))}` : ''}</p>`,
+    item.options.length ? `<p>${item.options.map((option) => badge(option === item.recommend ? 'y' : 'n', option)).join('')}</p>` : '',
+    item.recommend ? `<p>${soft('I recommend')} ${escape(item.recommend)}</p>` : '',
+  ].join(''));
   const timer = timerWords(report);
-  const light = `--w:${report.counts.waiting || report.decisions.length ? 40 : 0};--r:${report.counts.running ? 36 : 10};--d:${report.counts.done ? 30 : 8}`;
-  return [
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${TITLES[report.kind]}</title><style>${CSS}</style><main>`,
-    `<header class="hero sheet" style="${light}"><div><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p class="soft">${escape(report.scope.title)}</p></div>`,
-    ...report.visions.filter((vision) => vision.total).map((vision) => `<div class="meter">${meter(vision.title === report.scope.title ? 'Landed' : vision.title, ['done', vision.merged, vision.total], `${vision.merged} of ${vision.total}`)}${notStarted(vision) ? `<p class="soft">${escape(notStarted(vision))}</p>` : ''}</div>`),
-    single(report) || !all ? '' : `<p class="words">${words.map(([state, said]) => badge(state, said)).join('')}${diskWords(report).map((said) => `<span class="soft">${said}</span>`).join('')}</p>`,
-    '</header>',
-    section(`${HEADINGS.needs} Needs you`, asked ? `<ol class="ask sheet list">${asked}</ol>` : '<p class="soft">Nothing needs you.</p>'),
-    ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, `<ul class="halt sheet list">${report.resume.map((item) => row('stopped', [['stopped', item.title]], `${item.why}; ${item.text}`)).join('')}</ul>`)] : []),
-    report.since === null ? `<p class="soft">${sinceWords(report)}.</p>` : section(sinceWords(report), report.changes.length ? `<ul class="sheet list">${grouped(report).map(({ state, titles, text }) => row(state, titles, text)).join('')}</ul>` : ''),
-    ...(drawn(report).length ? [section(single(report) ? 'The effort' : 'Open efforts', `<ul class="cards">${drawn(report).map(effort).join('')}</ul>`)] : []),
-    ...(timer ? [`<p class="soft">${escape(timer)}</p>`] : []),
-    '</main></html>', '',
-  ].join('\n');
+  const yours = report.efforts.some((view) => toneOf(view) === 'y');
+  const lead = report.counts.stopped ? 'r' : report.decisions.length || yours ? 'y' : report.counts.running ? 'b' : 'g';
+  return chatPage({
+    title: TITLES[report.kind],
+    body: [
+      `<header class="s ${lead}"><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p>${escape(report.scope.title)}</p>`,
+      ...report.visions.filter((vision) => vision.total).map((vision) => `<div>${amount(vision.title === report.scope.title ? 'Landed' : vision.title, vision.merged, vision.total)}${notStarted(vision) ? `<p>${soft(escape(notStarted(vision)))}</p>` : ''}</div>`),
+      single(report) || !all ? '' : `<p>${words.map(([state, said]) => badge(state === 'waiting' && !yours ? 'n' : SHORT[state], said)).join('')}${diskWords(report).map((said) => soft(escape(said))).join(' \u00b7 ')}</p>`,
+      '</header>',
+      section(`${HEADINGS.needs} Needs you`, asked.length ? card('y', asked) : '<p>Nothing needs you.</p>'),
+      ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, card('r', report.resume.map((item) => row('r', [['stopped', item.title]], `${item.why}; ${item.text}`))))] : []),
+      report.since === null ? `<p>${soft(`${sinceWords(report)}.`)}</p>` : section(sinceWords(report), report.changes.length ? card('n', grouped(report).map(({ state, titles, text }) => row(SHORT[state], titles, text))) : ''),
+      ...(shown.length ? [section(single(report) ? 'The effort' : 'Open efforts', efforts)] : []),
+      ...(timer ? [`<p>${soft(escape(timer))}</p>`] : []),
+    ].join('\n'),
+  });
 }
 
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
@@ -514,7 +521,7 @@ function git(cwd, args) {
 }
 
 /** The vision, the effort or the whole project `name` means; without one, what this checkout is on. */
-function scopeOf(board, landed, name, surface) {
+export function scopeOf(board, landed, name, surface) {
   const everything = { type: 'all', name: 'all', title: path.basename(board.repo) };
   const visionScope = (vision) => ({ type: 'vision', name: vision.slug, title: vision.name, vision });
   const effortScope = (effort) => ({ type: 'effort', name: effort, title: board.efforts.find((item) => item.effort === effort)?.name ?? nameOf({ effort }) });

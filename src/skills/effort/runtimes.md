@@ -92,7 +92,7 @@ differs, rename it.
 
 | Runtime | Show it |
 | --- | --- |
-| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. Your own: `html_preview` first |
+| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. An explanation: `html_preview` first |
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 

@@ -38,6 +38,7 @@ Why now, what exists, what the human said. Links rather than copies.
 
 # Constraints
 Hard limits only: compatibility, performance budgets, things that must not change.
+A time to aim for, where the human gave one: it sets the pace, and a check still open then stays open.
 
 # Checks
 - [ ] Each one runnable or observable by someone else.

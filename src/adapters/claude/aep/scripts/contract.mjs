@@ -71,6 +71,7 @@ export const PROTOCOL_FILES = [
   'scripts/gate.mjs',
   'scripts/glass.mjs',
   'scripts/index.mjs',
+  'scripts/page.mjs',
   'scripts/reconcile.mjs',
   'scripts/settings.mjs',
   'scripts/style.mjs',
@@ -92,6 +93,8 @@ export const PROTOCOL_FILES = [
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
   'skills/effort/verify.md',
+  'skills/explain.md',
+  'skills/explain/components.md',
   'skills/handoff.md',
   'skills/install.md',
   'skills/labels.md',
@@ -169,8 +172,8 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The thirteen skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe'];
+/** The fourteen skills, and the pages each loads when they apply. */
+export const SKILLS = ['vision', 'effort', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
@@ -185,6 +188,7 @@ export const SKILL_PAGES = {
   ci: [],
   repo: [],
   reframe: [],
+  explain: ['components'],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */

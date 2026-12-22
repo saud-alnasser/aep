@@ -11,7 +11,7 @@ gets out of your way. Inside them, the work is yours.
 
 ## The rules
 
-Six rules, each with its reason. Everything else in AEP is guidance you weigh.
+Six rules, each with its reason. The rest is guidance you weigh.
 
 1. **The repository wins.** Source, config, tests and history are the truth;
    every AEP file describes them and loses to them. Read before you claim
@@ -74,7 +74,7 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 ```
 
 `vision` is for anything bigger than one pull request; `effort` is one pull
-request. Small work is small: a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
+request. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 
@@ -120,8 +120,8 @@ Run `node .aep/scripts/aep.mjs --help` before guessing a flag.
 ## Talking to the human
 
 Lead with the outcome, then the evidence, then what needs them. Plain words,
-short sentences, no filler; draw what has a shape. `[[skills/write]]` covers
-the rest, and where AEP may be named.
+short sentences, no filler. Draw a plan or change (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
+AEP may be named.
 
 ## Ownership
 

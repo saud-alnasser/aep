@@ -4532,9 +4532,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
   }
   if (command === 'usage') return usage(rest);
   if (command === 'word') return word(rest);
-  if (command === 'board' || command === 'catchup') return pageCommand(`${command}.mjs`, rest, cwdRoot);
+  if (['board', 'catchup', 'page'].includes(command)) return pageCommand(`${command}.mjs`, rest, cwdRoot);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   removals.clear();
   try {
@@ -4575,8 +4575,8 @@ function withRemovals(output) {
 }
 
 /**
- * `board` is `board.mjs`'s and `catchup` is `catchup.mjs`'s, each imported only
- * when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
+ * `board`, `catchup` and `page` are each the script of their name, imported
+ * only when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
  */
 async function pageCommand(file, argv, cwdRoot) {
   let args;
@@ -4605,6 +4605,8 @@ const USAGE = [
   '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
   '                                                        page and Markdown. --beat: a heartbeat\'s',
   '          --timer                                       a heartbeat\'s timer: title, interval, message',
+  '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
+  '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it',
   '       [--on <effort>] [--issue]',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
@@ -4664,7 +4666,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'catchup', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

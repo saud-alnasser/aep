@@ -10,13 +10,14 @@ keep their style.
 
 ## The signs
 
-| State | Colour on a page and in a terminal | Its word |
+| Colour | It means | Its word |
 | --- | --- | --- |
-| done | success, green | done, landed, met |
-| running | info, blue | running |
-| waiting | warning, amber | waiting, needs you, not met |
-| stopped | destructive, red | stopped, failed |
-| not started | border, grey | not started, unknown |
+| green | new, better or finished | done, landed, met, now |
+| blue | an agent at work | running, not met yet |
+| amber | yours: the human gave it or decides it | needs you, waiting |
+| red | stopped, failed or lost | stopped, failed, over |
+| striped grey | how it was before | before |
+| empty | not done yet | not started, unknown |
 
 - **A bar is cells you can count**, one for each thing, in a code span in
   Markdown and first on its line: `■` done, `◧` under way, `□` ahead. Never a
@@ -40,6 +41,10 @@ keep their style.
 - **The order** is the same everywhere: what needs the human, what changed or
   is under way, what comes next, the detail.
 
+A chat page ends with the key to the colours it used, and an explanation opens
+with it. **What can be pressed** has raised edges and a dark "Press" mark on its
+heading, and nothing the human must know is only behind it. The scripts add both.
+
 ## Each part, in each place
 
 | Part | On a page | In a pull request, an issue or a chat | In plain text |
@@ -49,10 +54,10 @@ keep their style.
 | card | a sheet | a two-column `<table>`; in a chat, a short section | a heading and its lines |
 | name, option | a chip | `code`, or `<kbd>` for a key | as it is |
 | needs the human | an amber card, first | `> [!IMPORTANT]` | a line that starts `Needs you:` |
-| detail | behind a click | `<details>` | left out, or a file named |
+| detail | behind a press, and marked so | `<details>`, its summary says what is in it | left out, or a file named |
 
-`aep status`, `aep catchup` and `aep board` draw all of this: show what they
-print rather than drawing it again. A page takes its colours, its eight spaces,
+`aep status`, `aep catchup`, `aep page` and `aep board` draw all of this: show what
+they print rather than drawing it again. A page takes its colours, its eight spaces,
 its seven text sizes and its one corner from `.aep/scripts/glass.mjs`, and adds
 none of its own.
 
@@ -63,8 +68,9 @@ Words first, with a picture where it saves reading. In a reply:
 | It says | Show |
 | --- | --- |
 | how far something is | its bar |
-| how things stand, a plan, a comparison | one small visual, first |
-| how something works or is laid out | a small diagram or a before and after |
+| how things stand, a comparison | one small visual, first |
+| how something works or what changes | each idea drawn: `[[skills/explain]]` |
+| a landed effort, a question, a block, a plan | its page: `[[skills/write/reports]]` |
 | an answer, a decision, a reason | words alone |
 
 One visual a reply is the usual most, with the key points in words beside it.
