@@ -5084,7 +5084,7 @@ section('woven', async () => {
   ok(/The kit belongs to the project,\s+not to a vision/.test(src('skills/vision/iteration.md')) && /start no new kit/.test(src('skills/vision/iteration.md')) && /one for the\s+whole project/.test(src('skills/vision/iteration.md')), 'one iteration kit and one drive page per project, grown by efforts');
   ok(/\[the product\]\(\.\.\/product\.md\)/.test(src('templates/vision.template.md')), 'a vision links the product page');
   ok(/Draft `\.aep\/product\.md`/.test(src('skills/install.md')) && /Distill a design document's core and link it for the\s+detail; do not copy it/.test(src('skills/install.md')) && /only on\s+their yes/.test(src('skills/install.md')), 'install drafts the product page for the human to confirm');
-  ok(/Show a new product page or roster in full, and each change to\s+words that are not AEP's own [^)]*\) as\s+a `diff` block, old to new/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page in full, and a change to anyone else\'s words as a diff, before either is written');
+  ok(/Show a new product page or roster in full, and each change to\s+words outside `\.aep\/` [^)]*\) as\s+a `diff` block, old to new/.test(src('skills/manage/upgrade.md')), 'the upgrade shows a product page in full, and a change to anyone else\'s words as a diff, before either is written');
   const iteration = src('skills/vision/iteration.md');
   for (const kind of ['| game |', '| web |', '| CLI |']) ok(iteration.includes(kind), `the iteration kit has a row for ${kind}`);
   ok(/time forward and rewind/.test(iteration) && /tune values live/.test(iteration) && /viewer for AI decisions and the log/.test(iteration) && /seed data/.test(iteration) && /replays/.test(iteration), 'the iteration kit names the game, web and CLI tools');
@@ -5563,6 +5563,99 @@ section('grants', async () => {
   ok(/model: sonnet/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one kept for other work reads none');
   rows(small('\n      - lookup\n      - scout'), big);
   eq(helper({ subagent_type: 'Explore' }).decision, null, 'and one that scouts explores');
+});
+
+section('kept', async () => {
+  // What was put in stays in, and nothing says to remove what is in use.
+  const repo = installedRepo('kept');
+  const aep = aepIn(repo);
+  draft(repo, 'one', ['it works'], 'time: "1h (one file)"\n');
+  const { surface } = aep(repo, 'open', 'one').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-one', 'spec.md');
+
+  // The same time with a new reason.
+  const same = aep(surface, 'time', '1-one', '1h', '--why', 'and its test');
+  ok(/^time: "1h \(one file; and its test\)"$/m.test(read(spec)) && /the reason added/.test(same.out.summary), 'a reason given with the same time joins the one it has', [read(spec), same.out]);
+  const once = read(spec);
+  aep(surface, 'time', '1-one', '1h', '--why', 'and its test');
+  aep(surface, 'time', '1-one', '1h');
+  eq(read(spec), once, 'and given twice, or not at all, it changes nothing');
+  eq(contract.timesOf('1h (one file; and its test)').length, 1, 'which reads as one time');
+  aep(surface, 'time', '1-one', '1h', '--why', 'a page; its picture');
+  aep(surface, 'time', '1-one', '1h', '--why', 'a page; its picture');
+  ok(/^time: "1h \(one file; and its test; a page; its picture\)"$/m.test(read(spec)), 'a reason of two parts is added once too', read(spec));
+  fs.writeFileSync(spec, once.replace(/^time: .*$/m, 'time: "1h ()"'), 'utf8');
+  aep(surface, 'time', '1-one', '1h', '--why', 'one file');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'and takes the place of an empty one');
+  fs.writeFileSync(spec, once.replace(/^time: .*$/m, 'time: 1h'), 'utf8');
+  aep(surface, 'time', '1-one', '1h', '--why', 'one file');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'a time that had none gets it');
+
+  // A folder with worktrees further in.
+  const trees = path.join(repo, '.aep', 'worktrees');
+  git(repo, 'worktree', 'add', '-q', '-b', 'run/a', path.join(trees, '46-old', 'deep', 'a'));
+  write(trees, '46-old/notes.txt/x', 'x');
+  write(trees, 'litter/x', 'x');
+  const disk = aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason));
+  eq(disk.map((item) => path.relative(trees, item.path).split(path.sep).join('/')).sort(), ['46-old/notes.txt', 'litter'], 'a folder that holds a live worktree is no leftover, and what stands beside it is');
+  ok(disk.every((item) => /remove it only where nothing in it is somebody's/.test(item.reason)), 'and nothing is told to be removed unread', disk);
+
+  // The log of a gate that failed.
+  const gate = await import(pathToFileURL(path.join(SCRIPTS, 'gate.mjs')).href);
+  const dir = tempDir('kept-gate');
+  const log = path.join(dir, 'gate.log');
+  const fail = (word) => gate.runGate(`echo ${word}&& exit 1`, dir, { limit: 30, log });
+  const first = fail('first');
+  const second = fail('second');
+  const passed = gate.runGate('echo fine', dir, { limit: 30, log });
+  ok(!first.ok && first.log !== second.log && /first/.test(read(first.log)) && /second/.test(read(second.log)) && passed.ok && passed.log === log && /fine/.test(read(log)), 'each failed run keeps its log, whatever ran after it', [first, second, passed]);
+  for (let n = 0; n < 5; n += 1) fail(`more${n}`);
+  const logs = listFiles(dir).filter((name) => /^gate-failed-/.test(name));
+  ok(logs.length === 5 && !fs.existsSync(first.log), 'the last five stay', logs);
+  const { settle } = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const scratch = path.join(repo, '.aep', 'scratch');
+  fs.mkdirSync(path.join(scratch, '9-x'), { recursive: true });
+  fs.copyFileSync(log, path.join(scratch, '9-x', logs[0]));
+  settle(scratch, '9-x', []);
+  ok(!fs.existsSync(path.join(scratch, '9-x')), 'and go once the effort merged');
+
+  // The section of an effort whose branch is gone.
+  const open = aep(repo, 'fold', '1-one').out.values;
+  tick(spec);
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'done');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', '1-one');
+  git(repo, 'worktree', 'remove', '--force', surface);
+  git(repo, 'branch', '-D', '1-one');
+  const merged = aep(repo, 'fold', 'one');
+  ok(merged.code === 0 && open.checks === '0/1' && merged.out.values.effort === '1-one' && merged.out.values.checks === '1/1', 'fold reads a merged effort from the base', [open, merged]);
+  ok(/none of that name has merged/.test(aep(repo, 'fold', 'nobody').out.stop), 'and stops on a name nobody had');
+
+  // Git Bash's own word on who started a program, where Windows shows no parent.
+  const foot = await import(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href);
+  const bin = 'C:\\Program Files\\Git\\usr\\bin\\';
+  const at = (s) => `2026-12-22T10:00:0${s}.0000000Z`;
+  const typed = `"${bin}bash.exe" -c "cd ${surface} && timeout 600 node aep.mjs land"`;
+  const list = [
+    { pid: 5, parent: 1, started: at(0), command: typed, exe: `${bin}bash.exe` },
+    { pid: 6, parent: 77, started: at(1), command: `"${bin}timeout.exe" 600 node aep.mjs land`, exe: `${bin}timeout.exe` },
+    { pid: 7, parent: 6, started: at(2), command: 'node aep.mjs land', exe: 'C:\\node.exe' },
+    { pid: 8, parent: 5, started: at(1), command: typed, exe: `${bin}bash.exe` },
+    { pid: 9, parent: 1, started: at(0), command: `node ${surface}/server.js`, exe: 'C:\\node.exe' },
+  ];
+  const ps = '      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND\n     1040       1    1040          5  ?         197610 17:10:52 /usr/bin/bash\n     1041    1040    1040          6  ?         197610 17:10:52 /usr/bin/timeout\n';
+  eq(foot.programsIn([surface], list, { self: 7 }).map((one) => one.id), ['5', '9'], 'without it the shell above timeout looks left running');
+  const whole = foot.joined(list, () => ps);
+  eq([whole.find((one) => one.pid === 6).parent, whole.filter((one, i) => one !== list[i]).length], [5, 1], 'its parent is found, and no other changes');
+  eq(foot.programsIn([surface], whole, { self: 7 }).map((one) => one.id), ['9'], 'and then only the server is, not the command line that asks');
+  eq(foot.joined(list, () => null), list, 'where nothing answers, the list is as it was');
+  // `timeout 600 env nice node`: env and nice became node, so ps has only node's number, under timeout.
+  const deep = [list[0], list[1],
+    { pid: 20, parent: 78, started: at(2), command: `"${bin}env.exe" nice node aep.mjs land`, exe: `${bin}env.exe` },
+    { pid: 21, parent: 20, started: at(3), command: `"${bin}nice.exe" node aep.mjs land`, exe: `${bin}nice.exe` },
+    { pid: 22, parent: 21, started: at(4), command: 'node aep.mjs land', exe: 'C:\\node.exe' }, list[4]];
+  const known = foot.joined(deep, () => `${ps}     1042    1041    1040         22  ?         197610 17:10:53 /c/node\n`);
+  eq([known.find((one) => one.pid === 20).parent, foot.programsIn([surface], known, { self: 22 }).map((one) => one.id)], [6, ['9']], 'a wrapper that became its command is found through it');
 });
 
 section('time', async () => {
@@ -6552,13 +6645,34 @@ section('upgrade', () => {
   write(aep, 'efforts/12-old-thing/plan.md', '---\nuse-when: "building it"\n---\n\n# Plan\n');
   write(aep, 'efforts/12-old-thing/tickets/01-a.md', '---\nstatus: resolved\nblocked-by: []\n---\n\n# 01\n\n## Acceptance Criteria\n\n- [x] requirement 1\n');
   write(aep, 'position/marker.json', '{}');
+  write(aep, 'position/book/design.md', '# How it looks\n');
+  write(aep, 'policies/ours.md', '# Ours\n');
   write(repo, '.claude/skills/mine/SKILL.md', '---\nname: mine\ndescription: mine\n---\n\nMy own skill.\n');
   const rulesBefore = read(path.join(aep, 'rules', 'house.md'));
 
   const up = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
   ok(up.code === 0, 'the 5.0 update exits 0', up.stderr);
-  ok(!fs.existsSync(path.join(aep, 'policies')), 'policies/ is removed');
-  ok(!fs.existsSync(path.join(aep, 'position')), 'position/ is removed');
+  // What AEP wrote goes. What the repository kept in those folders moves, whole, into this release's.
+  ok(!fs.existsSync(path.join(aep, 'position')) && !fs.existsSync(path.join(aep, 'policies')), 'policies/ and position/ are gone');
+  const brought = [read(path.join(aep, 'contexts', 'book-design.md')), read(path.join(aep, 'rules', 'ours.md'))];
+  ok(/^---\nuse-when: "working on what How it looks covers, kept by an older AEP"\n---\n\n<!-- An older AEP kept this in `position\/book\/design\.md`\. Fit it to templates\/context\.template\.md: [^\n]*-->\n\n# How it looks\n$/.test(brought[0]) && /policies\/ours\.md[^\n]*rule\.template\.md[\s\S]*# Ours\n$/.test(brought[1]), 'and what AEP never wrote is in this release\'s folders, its words whole under a line that says what is left', brought);
+  ok(/position\/book\/design\.md -> contexts\/book-design\.md \(git never had it: read it before you commit it\)/.test(up.stdout) && /policies\/ours\.md -> rules\/ours\.md\n/.test(up.stdout) && /Fit each to its template/.test(up.stdout), 'the upgrade says where each went', up.stdout);
+  {
+    const said = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout;
+    ok(/contexts\/book-design\.md: came from position\/book\/design\.md of an older AEP[^\n]*context\.template\.md/.test(said) && /rules\/ours\.md: came from policies/.test(said), 'check asks for each to be fit to its template', said);
+    write(aep, 'position/marker.json', '{}');
+    ok(/AEP wrote all of it: delete it/.test(node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout), 'with only the marker in it, it can go');
+    // A link is somebody's way to something else: named, never moved, and never called AEP's.
+    const far = tempDir('linked');
+    write(far, 'book.md', 'x');
+    fs.symlinkSync(far, path.join(aep, 'position', 'book'), 'junction');
+    const linked = node(path.join(aep, 'scripts', 'aep.mjs'), ['check'], { cwd: repo }).stdout;
+    ok(/position\/: holds position\/book, a link/.test(linked) && !/AEP wrote all of it/.test(linked), 'a link in it is named, and nothing says to delete the folder', linked);
+    const over = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--update', '--adapters', 'claude']);
+    ok(/position\/book \(it is a link\)/.test(over.stdout) && fs.existsSync(path.join(far, 'book.md')) && fs.existsSync(path.join(aep, 'position', 'book')), 'and the upgrade leaves it and what it leads to', over.stdout);
+    fs.unlinkSync(path.join(aep, 'position', 'book'));
+    fs.rmSync(path.join(aep, 'position'), { recursive: true });
+  }
   for (const retired of ['skills/specify.md', 'skills/implement.md', 'agents/implementer.md', 'templates/ticket.template.md', 'scripts/frontier.mjs']) {
     ok(!fs.existsSync(path.join(aep, ...retired.split('/'))), `retired ${retired} is removed`);
   }
@@ -6602,6 +6716,169 @@ section('upgrade', () => {
   ok(again.code === 0 && git(repo, 'status', '--porcelain') === '', 'a second update changes nothing', git(repo, 'status', '--porcelain'));
 });
 
+// What an older release's folders held: brought over whole from the tree and from
+// the main checkout, and the originals gone only once their copies have merged.
+section('carry', async () => {
+  const { carryRetired, carriedNotes, clearCarried, homeOf, missing } = await import(pathToFileURL(path.join(SCRIPTS, 'carry.mjs')).href);
+  eq([homeOf('position/a/b c.md'), homeOf('modes/x.md'), homeOf('tools/gh.md'), homeOf('position/gh.md', { version: '1', source: '--help' }), homeOf('position/shot.png')], ['contexts/a-b c.md', 'rules/x.md', 'references/gh.md', 'references/gh.md', 'contexts/shot.png'], 'each has a place in this release');
+
+  const repo = installedRepo('carry');
+  const aep = aepIn(repo);
+  const main = path.join(repo, '.aep');
+  // As 4.x left it: position/ out of git.
+  const ignore = read(path.join(main, '.gitignore'));
+  write(main, '.gitignore', `position/\n${ignore}`);
+  write(main, 'policies/house.md', '# House\n\nTabs.\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'as 4.x');
+  const png = Buffer.from([137, 80, 78, 71, 0, 255]);
+  write(main, 'position/marker.json', '{}');
+  write(main, 'position/book/design.md', '# How "it" looks\r\n\r\nBlue, since red is an error.\r\n');
+  write(main, 'position/own.md', '---\nuse-when: "drawing the map of the product"\npaths: [src/**]\n---\n\n# Map\n');
+  write(main, 'position/plain.md', '---\npaths: [src/**]\n---\n# Plain\n');
+  write(main, 'position/repository.md', '# Another repository page\n');
+  write(main, 'position/private.md', '# A password\n');
+  write(main, 'position/mine.local.md', '# Mine\n');
+  write(main, 'position/draft[1].md', '# A draft\n');
+  write(main, 'position/costs.md', '---\npaths: [src/**]\n---\n\n# Costs $\' now $& x\n');
+  fs.writeFileSync(path.join(main, 'position', 'old.md'), Buffer.from([35, 32, 233, 10]));
+  fs.writeFileSync(path.join(main, 'position', 'shot.png'), png);
+  write(main, 'contexts/repository.md', '---\nuse-when: "working anywhere in this repository"\n---\n\n# Repository\n');
+  git(repo, 'add', '-A');
+  // Pages of the same name, there once and there still: neither is a copy that merged.
+  write(main, 'contexts/private.md', '---\nuse-when: "working on what was here before"\n---\n\n# Before\n');
+  write(main, 'contexts/draft1.md', '---\nuse-when: "working on the first draft"\n---\n\n# Draft\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'a page');
+  git(repo, 'rm', '-q', '.aep/contexts/private.md');
+  git(repo, 'commit', '-q', '-m', 'and gone');
+  draft(repo, 'up', ['it works'], 'time: "1h (one file)"\n');
+  const { surface } = aep(repo, 'open', 'up').out;
+  const there = path.join(surface, '.aep');
+  const before = listFiles(path.join(main, 'position'));
+  const update = (...more) => node(path.join(SCRIPTS, 'install.mjs'), ['--into', surface, '--update', ...more]);
+
+  const dry = update('--dry-run');
+  ok(dry.code === 0 && /position\/book\/design\.md -> contexts\/book-design\.md/.test(dry.stdout) && !fs.existsSync(path.join(there, 'contexts', 'book-design.md')) && !carriedNotes(main).length, 'a dry run says it and writes nothing', dry.stdout);
+  const up = update();
+  eq([up.code, listFiles(path.join(main, 'position')), fs.existsSync(path.join(there, 'policies'))], [0, before, false], 'the main checkout\'s originals stay until the merge, and the tree\'s own file moves', up.stderr);
+  const page = (rel) => read(path.join(there, ...rel.split('/')));
+  ok(page('contexts/book-design.md').endsWith('# How "it" looks\r\n\r\nBlue, since red is an error.\r\n') && /^---\r\nuse-when: "working on what How it looks covers[^\n]*"\r\n---\r\n/.test(page('contexts/book-design.md')), 'its words and line endings are whole', page('contexts/book-design.md'));
+  ok(/^---\nuse-when: "drawing the map of the product"\npaths: \[src\/\*\*\]\n---\n\n<!-- An older/.test(page('contexts/own.md')) && /^---\nuse-when: "working on what Plain covers[^\n]*"\npaths: \[src\/\*\*\]\n---\n/.test(page('contexts/plain.md')), 'a page keeps the frontmatter it had, and gets a use-when only where it had none', [page('contexts/own.md'), page('contexts/plain.md')]);
+  ok(/# Repository\n$/.test(page('contexts/repository.md')) && /# Another repository page\n$/.test(page('contexts/repository-2.md')), 'a name that is taken is never written over');
+  ok(fs.readFileSync(path.join(there, 'contexts', 'shot.png')).equals(png), 'a file that is no page comes byte for byte');
+  ok(/mine\.local\.md \(git ignores contexts\/mine\.local\.md\)/.test(up.stdout) && !fs.existsSync(path.join(there, 'contexts', 'mine.local.md')), 'what git would ignore there is named and left', up.stdout);
+  node(path.join(there, 'scripts', 'index.mjs'), [], { cwd: surface });
+  const check = node(path.join(there, 'scripts', 'aep.mjs'), ['check'], { cwd: surface });
+  ok(/failures \(1\):\n  contexts\/old\.md: no frontmatter/.test(check.stdout) && /old\.md -> contexts\/old\.md[^\n]*not UTF-8 text/.test(up.stdout), 'check fails on none but the one that is not UTF-8, which the upgrade named', [check.stdout, up.stdout]);
+  ok(/^---\nuse-when: "working on what Costs \$' now \$& x covers, kept by an older AEP"\npaths: \[src\/\*\*\]\n---\n/.test(page('contexts/costs.md')), 'a heading with any sign in it stands in the use-when as it is', page('contexts/costs.md'));
+
+  // Fit to its template and moved on: a second run brings nothing back. Two are held back from the commit.
+  const held = ['contexts/private.md', 'contexts/draft[1].md'];
+  const tidy = () => { node(path.join(there, 'scripts', 'index.mjs'), [], { cwd: surface }); git(surface, 'add', '-A', '--', '.', ...held.map((rel) => `:(exclude,literal).aep/${rel}`)); git(surface, 'commit', '-q', '-m', 'work'); };
+  tidy();
+  fs.writeFileSync(path.join(there, 'contexts', 'book-design.md'), '---\nuse-when: "drawing anything a person sees"\n---\n\n# Design\n\nBlue, since red is an error.\n');
+  fs.rmSync(path.join(there, 'contexts', 'plain.md'));
+  tick(path.join(there, 'efforts', '1-up', 'spec.md'));
+  tidy();
+  const state = () => [git(surface, 'status', '--porcelain'), carriedNotes(main)];
+  const was = state();
+  eq([update().code, state()], [0, was], 'run again it changes nothing');
+  for (const rel of held) fs.rmSync(path.join(there, ...rel.split('/')));
+  const late = aep(surface, 'upgrade', '--json').out;
+  ok(late.items.some((item) => /3 files of yours are in a folder/.test(item.what) && ['draft[1]', 'mine.local', 'private'].every((name) => item.files.some((file) => file.endsWith(`${name}.md`)))), 'a copy thrown away before its commit is on the list again', late.items);
+
+  // Merged: what was committed goes, what was held back or changed stays.
+  write(main, 'position/own.md', '# Map, drawn again\n');
+  git(repo, 'merge', '-q', '--squash', '1-up');
+  git(repo, 'commit', '-q', '-m', 'upgrade (#1)');
+  const closed = aep(repo, 'close', '1-up');
+  eq(listFiles(path.join(main, 'position')), ['draft[1].md', 'marker.json', 'mine.local.md', 'own.md', 'plain.md', 'private.md'], 'the originals whose pages merged are gone, and no other', closed);
+  ok(/now in this release's structure: position\/book\/design\.md, position\/costs\.md, position\/old\.md, position\/repository\.md, position\/shot\.png/.test(closed.out.summary) && /position\/own\.md \(it changed since it was copied\)/.test(closed.out.summary) && ['plain', 'private', 'draft\\[1\\]'].every((name) => new RegExp(`position/${name}\\.md \\(its words are not in contexts/${name}\\.md as it merged: remove it by hand where another page has them`).test(closed.out.summary)), 'and close says which stayed and why', closed);
+  ok(!carriedNotes(main).length && !fs.existsSync(path.join(main, 'scratch', 'carried.json')), 'nothing waits any more');
+  for (const name of ['draft[1].md', 'mine.local.md', 'own.md', 'plain.md', 'private.md']) fs.rmSync(path.join(main, 'position', name));
+  const last = aep(repo, 'close', '1-up');
+  ok(!fs.existsSync(path.join(main, 'position')), 'and with only AEP\'s marker in it the folder goes', [last, read(path.join(main, '.gitignore'))]);
+
+  // Dropped before its merge, an upgrade has lost nothing, and the next one brings it again.
+  write(main, 'position/late.md', '# Late\n');
+  draft(repo, 'again', ['it works'], 'time: "1h (one file)"\n');
+  const second = aep(repo, 'open', 'again').out.surface;
+  const bring = (into) => carryRetired(path.join(into, '.aep'), { main });
+  eq([bring(second).carried.length, bring(second).carried.length], [1, 0], 'one surface takes it once');
+  aep(repo, 'close', 'again', '--stop', 'not now');
+  ok(fs.existsSync(path.join(main, 'position', 'late.md')), 'a stopped effort takes no original');
+  draft(repo, 'third', ['it works'], 'time: "1h (one file)"\n');
+  const third = aep(repo, 'open', 'third').out.surface;
+  eq([bring(third).carried.map((one) => one.to), carriedNotes(main).length], [['contexts/late.md'], 2], 'and another surface takes it anew');
+  eq([bring(second).carried.length, bring(third).carried.length], [0, 0], 'neither undoes the other');
+
+  // Started again under the same name, it brings it again: what the first copied is gone with it.
+  git(repo, 'worktree', 'remove', '--force', second);
+  git(repo, 'branch', '-D', '2-again');
+  git(repo, 'worktree', 'add', '-q', '-b', '2-again', second);
+  eq(bring(second).carried.map((one) => one.to), ['contexts/late.md'], 'a branch made anew in the same place has none of it');
+
+  // Another effort merged from the worktree that carried it takes nothing.
+  git(third, 'add', '-A');
+  git(third, 'commit', '-q', '-m', 'carried');
+  git(third, 'switch', '-q', '-c', '9-other', 'main');
+  write(third, '.aep/efforts/9-other/spec.md', '---\nstatus: implemented\ntitle: Other\n---\n\n# Checks\n\n- [x] it works: yes\n');
+  git(third, 'add', '-A');
+  git(third, 'commit', '-q', '-m', 'other');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'other', '9-other');
+  const other = aep(repo, 'close', '9-other');
+  ok(other.out.closed === 'merged' && fs.existsSync(path.join(main, 'position', 'late.md')) && carriedNotes(main).length === 2, 'a merge takes only what its own branch carried', other);
+
+  // A page of the same name about something else is never taken for the copy.
+  const merge = (branch) => { git(repo, 'merge', '-q', '--squash', branch); git(repo, 'commit', '-q', '-m', branch); };
+  const stranger = (at) => write(at, '.aep/contexts/late.md', '---\nuse-when: "working on the screens people see"\n---\n\n# Screens\n\nEvery screen has one heading, since readers scan.\n');
+  const effort = (name, build) => {
+    const at = path.join(repo, '.aep', 'worktrees', name);
+    git(repo, 'worktree', 'add', '-q', '-b', name, at, 'main');
+    write(at, `.aep/efforts/${name}/spec.md`, '---\nstatus: implemented\ntitle: One\n---\n\n# Checks\n\n- [x] it works: yes\n');
+    git(at, 'add', '-A');
+    git(at, 'commit', '-q', '-m', name);
+    build(at);
+    git(at, 'add', '-A');
+    git(at, 'commit', '-q', '--allow-empty', '-m', 'work');
+    return at;
+  };
+  fs.rmSync(path.join(main, 'scratch', 'carried.json'));
+  effort('20-gone', bring);
+  git(repo, 'worktree', 'remove', '--force', path.join(repo, '.aep', 'worktrees', '20-gone'));
+  git(repo, 'branch', '-D', '20-gone');
+  const back = effort('21-held', (at) => { bring(at); fs.rmSync(path.join(at, '.aep', 'contexts', 'late.md')); });
+  effort('22-screens', stranger);
+  merge('22-screens');
+  aep(repo, 'close', '22-screens');
+  ok(fs.existsSync(path.join(main, 'position', 'late.md')), 'not once the branch that copied it is gone');
+  git(back, 'merge', '-q', '--no-edit', 'main');
+  merge('21-held');
+  const kept = aep(repo, 'close', '21-held');
+  ok(fs.existsSync(path.join(main, 'position', 'late.md')) && /position\/late\.md \(its words are not in/.test(kept.out.summary), 'nor where the base brought it into the branch that held the copy back', kept);
+  const text = (words) => Buffer.from(words, 'utf8');
+  const plan = 'Ship every release on Friday morning, because support is staffed then and customers answer quickly.';
+  const lines = (page, original) => missing(text(page), text(original));
+  eq([lines('Releases ship on Friday morning: support is staffed then, and customers answer.', plan), lines('Every screen has one heading, because readers scan.', plan), lines('# A', '# B')], [[], [1], [1]], 'a page rewritten still says it, and another does not');
+  eq([missing(Buffer.from([0, 1]), Buffer.from([0, 1])), missing(Buffer.from([0, 1]), Buffer.from([0, 2]))], [[], null], 'what is not text is compared byte for byte');
+  const deploy = `---\npaths: [src/**]\n---\n\n# Deploying\n\n${plan}\n\nA release that fails is rolled back first and studied after, since customers wait.\n\n## Staging\n\nSign in as deployer with passphrase maple-orbit-4417. The vendor contact is on extension 2290.\n`;
+  const open = deploy.split('\n## Staging')[0];
+  eq([lines(deploy.replace('# Deploying', '# How we deploy'), deploy), lines(open, deploy), lines(`${open}\nSign in as deployer with the passphrase; the vendor contact is on extension 2290.\n`, deploy)], [[], [13], [13]], 'a section left out as private is missing, however much of the page is there, and so is one secret in it');
+
+  // A folder that is a link itself leads to somebody's files.
+  const far = tempDir('far');
+  write(far, 'notes.md', '# Far\n');
+  write(far, 'marker.json', '{}');
+  write(far, 'execution.md', 'theirs\n');
+  const linked = installedRepo('carry-linked');
+  for (const dir of ['position', 'policies']) fs.symlinkSync(far, path.join(linked, '.aep', dir), 'junction');
+  const over = node(path.join(SCRIPTS, 'install.mjs'), ['--into', linked, '--update']);
+  clearCarried(path.join(linked, '.aep'));
+  eq([over.code, listFiles(far), /position \(it is a link\)/.test(over.stdout)], [0, ['execution.md', 'marker.json', 'notes.md'], true], 'it is named, and nothing behind it is touched');
+  ok(/position\/: holds position, a link/.test(node(path.join(linked, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: linked }).stdout), 'and check names it too');
+});
+
 // A 5.3 repository with efforts in flight, upgraded to this release: what an
 // open effort holds (its spec, worktree, branch and committed work) survives,
 // and the upgraded scripts carry on with it.
@@ -6626,6 +6903,37 @@ section('leftovers', async () => {
     const base = left.survey(aepDir);
     eq(base.items.map((item) => item.what), [], 'a repository in this release\'s shape has nothing on the list');
     ok(/^nothing is left from an older release$/.test(base.summary), 'and the run says so', base.summary);
+
+    // A file of the repository's in a folder of 4.x, which only the main checkout has.
+    const elsewhere = tempDir('leftovers-main');
+    write(elsewhere, '.aep/position/book.md', 'x');
+    write(elsewhere, '.aep/position/marker.json', '{}');
+    const theirs = () => left.survey(aepDir, { at: elsewhere }).items.filter((item) => /ha(?:s|ve) no use for/.test(item.what));
+    const [found1] = theirs();
+    ok(theirs().length === 1 && /1 file of yours is in a folder/.test(found1.what) && found1.files.join() === path.join(elsewhere, '.aep', 'position', 'book.md') && /install\.mjs --update brings each/.test(found1.how), 'a file of theirs in a retired folder is on the list, with what brings it over', found1);
+    write(elsewhere, '.aep/scratch/carried.json', JSON.stringify([{ from: 'position/book.md', sha256: 'x', to: 'product.md', head: git(repo, 'rev-parse', 'HEAD'), branch: 'b', surface: repo }]));
+    eq(theirs(), [], 'and is not once an upgrade copied it');
+    // A page with the shape of a 4.x template, whatever it says.
+    write(repo, '.aep/rules/house.md', '---\nuse-when: "writing code in this repository"\n---\n\n# Rule \u2014 house\n\nTabs, since the linter counts them.\n');
+    write(repo, '.aep/contexts/area.md', '---\nuse-when: "working on the area"\nowner: x\n---\n\n# Area\n\n## What this area is\n\nOne.\n');
+    write(repo, '.aep/references/tool.md', '---\nuse-when: "running the tool here"\nversion: 1.0.0\nsource: --help\n---\n\n# Tool\n\n## Purpose\n\n## Commands\n\n```\n## Never run\n```\n');
+    commit('older shapes');
+    const shapes = left.survey(aepDir).items;
+    eq(shapes.map((item) => item.what), ['.aep/contexts/area.md has an older release\'s shape: the section What this area is, the field owner', '.aep/rules/house.md has an older release\'s shape: the title "# Rule \u2014 house"'], 'a page of theirs in an older shape is on the list, and two of a template\'s sections are not enough to say so');
+    ok(/templates\/rule\.template\.md, with everything it asks for or says, and why/.test(shapes[1].how), 'to be written again with its intent kept', shapes[1].how);
+    for (const rel of ['rules/house.md', 'contexts/area.md', 'references/tool.md']) fs.rmSync(path.join(aepDir, ...rel.split('/')));
+    commit('and written again');
+    // A path written from a subfolder is there while a file by it is.
+    fs.mkdirSync(path.join(repo, 'src', 'lib'), { recursive: true });
+    write(repo, 'app/src/old.ts', 'a\n');
+    write(repo, '.aep/contexts/app.md', '---\nuse-when: "working on the app"\n---\n\n# App\n\nIt starts at `src/old.ts`.\n');
+    commit('a part of its own');
+    eq(left.survey(aepDir).items.map((item) => item.what), [], 'a path a page writes from a subfolder is not called gone');
+    fs.rmSync(path.join(repo, 'app'), { recursive: true });
+    commit('and gone');
+    ok(left.survey(aepDir).items.some((item) => /app\.md names src\/old\.ts, which is gone/.test(item.what)), 'and is once no file by it is there');
+    fs.rmSync(path.join(repo, '.aep', 'contexts', 'app.md'));
+    commit('settle again');
 
     // One of each kind, as an older release or a busy year would leave them.
     write(repo, '.aep/settings.md', '---\ntracker: none\n---\n\n# Settings\n');
@@ -6871,7 +7179,7 @@ section('leftovers', async () => {
     for (const [key, value] of Object.entries(saved)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
   const page = read(path.join(SRC, 'skills', 'manage', 'upgrade.md')).replace(/\s+/g, ' ');
-  ok(/They answer "all" or with numbers/.test(page) && /changes only on their word/.test(page) && /what was declined still is/.test(page), 'the skill asks once, updates what is approved, and keeps the rest on the list');
+  ok(/They answer "all" or with numbers/.test(page) && /The rest changes only on the human's word/.test(page) && /every requirement, reason and fact stays/.test(page) && /what was declined still is/.test(page), 'the skill asks once, updates what is approved, and keeps the rest on the list');
   ok(/aep bodies --apply <numbers>/.test(page) && /Never a pull request or issue AEP did not write/.test(page), 'and covers open pull requests and issues, never a person\'s');
 });
 

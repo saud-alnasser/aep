@@ -1,5 +1,34 @@
 # Changelog
 
+## 5.8.3
+
+What you put in stays in. Found while six projects moved to 5.8.2.
+
+### Fixed
+
+- **An upgrade from AEP 4 brings your files along.** It removed `.aep/position/` whole, with
+  any file of yours in it. Every file you put in a folder that is gone now moves, whole, into
+  `contexts/`, `rules/` or `references/`. A line on top has the agent fit it to that page's
+  template, and `aep check` warns until it has. What only your main checkout had is copied,
+  and its original goes once every line of it is in what merged. Where one is missing the
+  original stays, and `aep close` says which.
+- **Your own pages come up to the release too.** Rules, contexts and references kept an older
+  release's shape for good. `aep upgrade` now names each one, and the agent writes it again
+  from today's template with every requirement, reason and fact kept. Where a rule of yours
+  and the release disagree, you decide. Files outside `.aep/` still change only on your word.
+- **AEP never advises removing a folder with live work in it.** One that held worktrees
+  further in was called a leftover to remove. AEP now looks inside, and says to remove
+  only what is nobody's.
+- **A failed gate's log is kept.** The next run wrote over it, so why it failed was lost. The
+  last five stay until the effort merges.
+- **A reason given to `aep time` is kept** when the time stays the same.
+- **`aep land` runs under `timeout`.** In Git Bash it took its own command line for a program
+  left running, and stopped.
+- **A path a page writes from a subfolder is not called gone** while the file is there.
+- **`aep fold` works for a merged effort** whose branch is deleted.
+- **A fresh start keeps specs short.** An old effort's tickets, plan and logs go to `notes/`
+  beside its spec. One spec had reached 464 KB.
+
 ## 5.8.2
 
 Pages in the chat cost a third of what they did, look the same, and are used where they

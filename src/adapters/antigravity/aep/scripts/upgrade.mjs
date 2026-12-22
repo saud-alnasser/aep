@@ -2,7 +2,7 @@
 // list for the human to approve from.
 //
 // `install.mjs --update` replaces AEP's own files. What is left is never its to
-// change: the repository's pages, the bodies on the forge, the person's own
+// change by itself: the repository's pages, the bodies on the forge, the person's own
 // files. This reads all of them and changes none, so it says the same thing
 // however often it runs, and an item is gone once it is settled. What an
 // earlier upgrade left behind is found the same way, since nothing here asks
@@ -22,9 +22,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, SETTINGS_FILE, SKILLS,
-  aepHome, carriedLines, homeSettings, importEntry, isLocalFile, modelRoster, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
+  CANONICAL_ENTRYPOINT, GLOBAL_INSTRUCTIONS, OLD_HOME_SETTINGS, RETIRED, RETIRED_PER_CLONE, SETTINGS_FILE, SKILLS,
+  aepHome, carriedLines, homeSettings, importEntry, isLocalFile, leftInRetired, modelRoster, olderShape, outsideFences, parseFold, readArtifact, settingsOf, toPosix, walk,
 } from './contract.mjs';
+import { carriedNotes, stillThere } from './carry.mjs';
 import { runChecks } from './check.mjs';
 import { insideLink, linkTarget } from './disk.mjs';
 import { movable, moveHome } from './settings.mjs';
@@ -95,9 +96,10 @@ function named(text) {
 }
 
 /** What is out of date in one of the repository's pages, each as a few words. */
-function pageProblems(page, text, gone, checks) {
+function pageProblems(page, text, { have, gone }, checks) {
   const prose = outsideFences(text);
-  const lost = named(prose).filter((value) => gone.has(value) && !value.startsWith('.aep/'));
+  // A page about one part of the repository may write its paths from there.
+  const lost = named(prose).filter((value) => gone.has(value) && !value.startsWith('.aep/') && ![...have].some((there) => there.endsWith(`/${value}`)));
   const commands = [...new Set([...prose.matchAll(COMMAND)].map((match) => match[1]))].filter((name) => !SKILLS.includes(name));
   return [
     ...(lost.length ? [`names ${some(lost)}, which ${lost.length > 1 ? 'are' : 'is'} gone`] : []),
@@ -646,6 +648,14 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const unseen = [];
   const add = (where, what, how, extra = {}) => items.push({ where, what, how, ...extra });
 
+  // What an older release's folders still hold that is not AEP's: git may have no copy, so the main checkout's count too.
+  // One an upgrade copied from there goes by itself once that has merged.
+  const main = path.join(at, path.basename(root));
+  const waits = new Set(carriedNotes(main).filter((one) => (path.relative(one.surface, repo) === '' || path.relative(at, repo) === '') && stillThere(one)).map((one) => one.from));
+  const kept = new Map((path.relative(main, root) === '' ? [] : leftInRetired(main, Object.keys(RETIRED_PER_CLONE)).filter((rel) => !waits.has(rel))).map((rel) => [rel, path.join(main, ...rel.split('/'))]));
+  for (const rel of leftInRetired(root)) kept.set(rel, path.join(root, ...rel.split('/')));
+  if (kept.size) add('repository', `${plural(kept.size, 'file')} of yours ${kept.size > 1 ? 'are' : 'is'} in a folder of .aep/ this release has no use for: ${some([...kept.values()])}`, 'install.mjs --update brings each into this release\'s structure, then fit it to its template', { files: [...kept.values()] });
+
   // The repository's files.
   const { out: texts, skipped, yours } = rewrites(repo, at);
   // Where something else would hide AGENTS.md still, the entry file stays, and imports it.
@@ -670,8 +680,10 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
     return { ...page, text, fields: readArtifact(page.file).fields };
   });
   for (const page of pages) {
-    const why = pageProblems(page, page.text, gone, checks.get(page.rel) ?? []);
-    if (why.length) add('repository', `${page.top ? '' : '.aep/'}${page.rel} ${why.join('; ')}`, 'rewrite those lines against the source', { file: page.rel });
+    const why = pageProblems(page, page.text, { have, gone }, checks.get(page.rel) ?? []);
+    const shape = page.top ? null : olderShape(page.rel, readArtifact(page.file));
+    if (shape) why.push(`has an older release's shape: ${shape}`);
+    if (why.length) add('repository', `${page.top ? '' : '.aep/'}${page.rel} ${why.join('; ')}`, shape ? `write it again from templates/${page.rel.split('/')[0].replace(/s$/, '')}.template.md, with everything it asks for or says, and why` : 'rewrite those lines against the source', { file: page.rel });
   }
   const untitled = [...visions.filter((item) => !item.title).map((item) => `vision ${item.slug}`), ...efforts.filter((item) => !item.title).map((item) => item.effort)];
   if (untitled.length) add('repository', `${some(untitled)} ha${untitled.length > 1 ? 've' : 's'} no title:, so threads, boards and reports show the words of the directory's name`, 'add title: to each, then give each open thread the name aep status prints');

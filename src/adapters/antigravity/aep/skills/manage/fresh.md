@@ -32,7 +32,8 @@ Take each page in turn, and read the code it speaks of before writing:
 | settings | every choice in `.aep/settings.md`, with `gate:` as the command CI runs |
 | visions | an unfinished one in this release's shape, its map and answers kept |
 
-A fact that is still true is kept, in fewer words. A decision keeps its reason.
+The form changes, never the intent: a fact still true is kept, in fewer words, and a
+requirement or decision with its reason.
 Where the page and the code disagree and the code does not say which is right,
 ask.
 
@@ -45,8 +46,9 @@ ask.
 - Its outcome, decisions with their reasons, checks, evidence and dates stay as recorded.
 - Add a `title:`. Leave out a field or section the old effort has nothing for: never
   invent a check, a level or a time.
-- A 4.x effort's tickets, plans and logs come into that one spec. Such a file goes only
-  once all it records that is worth keeping stands there.
+- A 4.x effort's tickets, plans and logs move as they are into `notes/` beside the spec,
+  which holds its outcome, checks and decisions alone: an agent reads the whole spec, and
+  one with everything in it reached 464 KB. Lose no line on the way.
 
 Copy each decision that still binds into the context or rule it belongs to. An
 accepted effort nobody finished is the human's to keep or drop: list it.

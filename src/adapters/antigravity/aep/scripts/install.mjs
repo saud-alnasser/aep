@@ -9,10 +9,11 @@
 //
 // The 5.0 upgrade removes more than earlier ones did, and each removal is
 // bounded by proof that the file is AEP's: a path a 4.x release shipped
-// (`RETIRED`), per-clone state nobody authors (`position/`), or a reference
+// (`RETIRED`), the one file it kept in `position/`, or a reference
 // byte-identical to a seed some release wrote (`SEEDED_REFERENCE_HASHES`).
-// Everything else under `.aep/` stays, and what looks out of date in it is
-// reported for a person to decide.
+// What the repository itself put in a folder that is gone moves, whole, into the
+// one this release has for it (`carry.mjs`). Everything else under `.aep/` stays,
+// and what looks out of date in it is reported.
 //
 //   node install.mjs --into <repo> [--update] [--adapters claude,opencode]
 //                     [--automation github] [--claude-md] [--dry-run]
@@ -23,11 +24,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isRetiredFile, outsideFences, readArtifact,
+  CANONICAL_ENTRYPOINT, RETIRED, carriedGlobals, effortCap, effortCapNotice, importEntry, modelRoster, projectAgents, isProtocolPath, isRepositoryNote, isLink, isRetiredFile, mainAep, outsideFences, readArtifact,
   SETTINGS_FILE, retiredSuccessor, toPosix, walk,
 } from './contract.mjs';
 import { mergeGuardrails, pruneAdapter, renderAdapter, writeAdapter, TARGETS } from './adapters.mjs';
 import { writeIndex } from './index.mjs';
+import { carryRetired } from './carry.mjs';
 import { movable } from './settings.mjs';
 import { LONG_PATHS_COMMAND, insideLink, linkTarget, longPathsEnabled, windowsLike } from './disk.mjs';
 import {
@@ -47,7 +49,7 @@ import {
 
 const report = {
   written: [], preserved: [], seeded: [], skipped: [], created: [], edited: [], strays: [],
-  removed: [], seededReferences: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
+  removed: [], seededReferences: [], carried: [], keptInRetired: [], orphanNotes: [], retiredLinks: [],
   notices: [], warnings: [], adapters: [], pruned: [], pointed: [], automation: [],
   unimported: null, oldSettings: null,
 };
@@ -184,29 +186,33 @@ function same(a, b) {
  * Removes what earlier releases shipped and AEP has retired. Every path removed is
  * one a release put there, so nothing here is anybody's work: beside a skill
  * that still ships, where a repository may keep a note under the same name, the
- * content has to be one AEP shipped (`isRetiredFile`). A retired
- * directory still holding something else is left and reported.
+ * content has to be one AEP shipped (`isRetiredFile`). What a retired
+ * directory holds beside that is the repository's, and moves (`carryRetired`).
  */
 function retirePayload(aep, dryRun) {
   for (const rel of Object.keys(RETIRED).sort()) {
     const file = path.join(aep, ...rel.split('/'));
-    if (!fs.existsSync(file) || !isRetiredFile(aep, rel)) continue;
+    if (!fs.existsSync(file) || !isRetiredFile(aep, rel) || isLink(path.join(aep, rel.split('/')[0]))) continue;
     if (!dryRun) fs.rmSync(file);
     report.removed.push(`${rel}${RETIRED[rel] ? ` (now ${RETIRED[rel]})` : ' (retired, no successor)'}`);
     removeEmptyUp(path.dirname(file), aep, dryRun);
   }
-  for (const { dir, since, was, perClone } of RETIRED_DIRS) {
+  for (const { dir, since, was, shipped } of RETIRED_DIRS) {
     const full = path.join(aep, dir);
-    if (!fs.existsSync(full)) continue;
-    if (perClone) {
-      if (!dryRun) fs.rmSync(full, { recursive: true, force: true });
-      report.removed.push(`${dir}/ (per-clone state, retired in ${since}: ${was})`);
-      continue;
+    // What a link leads to is not this repository's to clear.
+    if (!fs.existsSync(full) || isLink(full)) continue;
+    for (const name of shipped ?? []) {
+      const file = path.join(full, name);
+      if (!fs.existsSync(file)) continue;
+      if (!dryRun) fs.rmSync(file);
+      report.removed.push(`${dir}/${name} (retired in ${since}: ${was})`);
     }
-    for (const file of walk(full).filter((entry) => !Object.hasOwn(RETIRED, toPosix(aep, entry)))) report.keptInRetired.push(`${toPosix(aep, file)} (${dir}/ retired in ${since}: ${was}; this file is not one AEP shipped)`);
     if (!dryRun) removeEmptyDirs(full);
     removeEmptyUp(full, aep, dryRun);
   }
+  const { carried, kept } = carryRetired(aep, { main: mainAep(aep), dryRun });
+  for (const one of carried) report.carried.push(`${one.from} -> ${one.to}${one.ignored ? ' (git never had it: read it before you commit it)' : ''}${one.raw ? ' (not UTF-8 text: save it as UTF-8 and give it a use-when)' : ''}`);
+  for (const one of kept) report.keptInRetired.push(`${one.rel} (${one.why})`);
   // A note the repository wrote beside a skill that is gone is reached by
   // nothing now. It is the repository's, so it moves only by a person's hand.
   const skills = path.join(aep, 'skills');
@@ -825,6 +831,8 @@ function main() {
   list('repository-owned files preserved', report.preserved);
   list('retired protocol files removed', report.removed, asIs);
   list('seeded references removed, never edited', report.seededReferences, asIs);
+  list('files of yours brought out of a retired directory, whole', report.carried, asIs);
+  if (report.carried.length) wrapped('Fit each to its template: keep what it says and why, check it against the code, and delete the line on top that says so. Move it where another place suits it better. What a file says that is private stays out of the commit.', '     ');
   list('files left in a retired directory, yours to move', report.keptInRetired, asIs);
   list('notes beside a retired skill, yours to move', report.orphanNotes, asIs);
   list('links into retired paths in files you own, yours to repair', report.retiredLinks, asIs);

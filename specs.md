@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.2
+**Version:** 5.8.3
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1181,6 +1181,7 @@ change cannot choose the command that judges it; a script that command calls is
 the branch's own copy, which is why CODEOWNERS names it (19.1). A command only
 the branch proposes is run by `aep gate`, which says so, and by nothing else. It runs in the effort's
 surface, with its output in the surface's `.aep/scratch/<effort>/gate.log`,
+a failed run's kept beside it (`gate-failed-<time>.log`, the last five),
 for nine minutes at most: past the limit its whole process tree is stopped and
 the gate has failed. A pass is recorded in the main checkout's
 `.aep/scratch/<effort>/gate.json` under a key made from the command and the
@@ -1676,11 +1677,28 @@ hard rule that stays, the tool that should hold it, a gate, a deny rule, a hook
 or a required check. It changes only what the human agrees to.
 
 From 4.x, an upgrade also removes the retired payload (`policies/`, retired
-skills, agents, templates and scripts) and `position/`; removes
+skills, agents, templates and scripts) and its own marker in `position/`; removes
 `references/*.md` files byte-identical to a 4.x seed, listing them; keeps every
 other repository file, with old efforts as valid history; and reports each link
 into a retired path with its successor. The manage skill's `upgrade-4` page
 guides the agent through the rest.
+
+A file AEP never wrote in a retired folder moves, whole, into this release's:
+from `policies/` and `modes/` to `rules/`, from `tools/` or with a `version:` and
+a `source:` to `references/`, else to `contexts/`, its folders in its name, with
+a number where another file has that name. A page gets a `use-when` where it had
+none, and a line on top that names where it came from and the template to fit it
+to; `aep check` warns until that line is gone. 4.x kept `position/` out of git,
+so an upgrade in a worktree copies the main checkout's files and notes them in
+its `.aep/scratch/carried.json`. An original goes when the merge of the
+branch that copied it is tidied, only where that branch committed the page itself since
+the copy, the page that merged has every line of the original (half its words, three in
+four of a short one, and each word with a digit), and the original is unchanged; else it stays and the
+summary says why, with the numbers of the lines it lacks, never their words. A file git would ignore in its new place, and a link, a retired
+folder that is one included, is not moved, and named. Run twice, it changes nothing.
+
+A 4.x effort's tickets, plan and logs go to `notes/` beside its
+spec on a fresh start, never into the spec.
 
 A 1.x, 2.x or 3.x layout is upgraded through 4.x's path first.
 
@@ -1736,7 +1754,8 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   `.aep/protocol.md`; settings still in the old rules; no `gate:`; no `product.md`; a context, rule, reference, unfinished
   vision, product page or entrypoint that names a file git once tracked and no
   longer has, a command AEP no longer has, or `~/.aep/profile.md`, or that
-  `aep check` has something to say about; open efforts without a `title:`; a
+  `aep check` has something to say about; a context, rule or reference with the
+  title, sections or fields of a 4.x template; open efforts without a `title:`; a
   pull request template AEP wrote with an older release's sections;
 - **the forge**, with `tracker: github`: open pull requests and issues AEP
   wrote whose AEP section is not the fold, or whose part for people lacks the
@@ -1750,6 +1769,11 @@ it finds what an earlier upgrade left behind, and an item is gone once settled:
   Claude Code's own settings, an auto mode list without `"$defaults"`, model
   settings for a model the roster does not name, `CLAUDE_CODE_EFFORT_LEVEL`,
   AEP's old repository name, or a file that is not JSON.
+
+A page under `.aep/` is part of the structure the release defines, so the upgrade's
+pull request brings it to its template without asking: every requirement, reason
+and fact stays, its form and what AEP renamed change, and what AEP does itself
+goes. A rule the release contradicts is the human's to settle.
 
 An `AGENTS.md`, a `CLAUDE.md` or a global file is a person's, so its item comes
 with the change as a diff, old to new: only an older template's words are

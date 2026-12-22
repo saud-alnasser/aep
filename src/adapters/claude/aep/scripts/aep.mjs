@@ -55,6 +55,7 @@ import { effortOfBody } from './reconcile.mjs';
 import { pagesOn, runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
+import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
 import { NO_EFFORT, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -1905,7 +1906,7 @@ function reenter(where, settings, effort, branch) {
     if (fs.readdirSync(surface).length > 0) {
       const record = readRemoving(where).find((item) => same(item.path, surface));
       if (record) throw new Stop(`${surface} is still being removed: ${record.first ?? 'a file'} is held by a process. Close what holds it, then open again`, { surface });
-      throw new Stop(`${surface} exists and is not a worktree of this repository. Inspect it, then remove it`, { surface });
+      throw new Stop(`${surface} exists and is not a worktree of this repository. Look inside: move what is somebody's, and remove it only then`, { surface });
     }
     fs.rmdirSync(surface);
   }
@@ -2256,6 +2257,8 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
 
   const trees = worktreeList(where.repo);
   const footprint = settled(where, effort, trees.filter((tree) => leftovers.includes(tree.branch) && !same(tree.path, where.main)).map((tree) => tree.path));
+  // Read while the branch is there to say what it committed.
+  const brought = broughtBy(aepIn(where.main, where), { branches: leftovers, base: upstream });
   const removed = [];
   const deleted = [];
   const kept = [];
@@ -2317,12 +2320,14 @@ function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward 
     if (onBase && dirtyPaths(onBase.path).length === 0) git(onBase.path, ['merge', '--quiet', '--ff-only', upstream], { allowFail: true });
     else if (!onBase) git(where.repo, ['fetch', '--quiet', '.', `${upstream}:${local}`], { allowFail: true });
   }
+  const originals = clearCarried(aepIn(where.main, where), kept.length || pending.length ? [] : brought);
   const parts = [
     deleted.length ? `deleted ${deleted.join(', ')}` : null,
     removed.length ? `removed ${removed.length} worktree${removed.length > 1 ? 's' : ''}` : null,
     letters.length ? `released drive letter${letters.length > 1 ? 's' : ''} ${[...new Set(letters)].join(', ')}` : null,
     ...pending.map((item) => item.reason),
     ...kept.map((item) => `kept ${item.branch ?? item.surface}: ${item.reason}`),
+    clearedLine(originals),
     footprint.line || null,
   ].filter(Boolean);
   return {
@@ -2358,7 +2363,9 @@ function close(root, args, { keep = false } = {}) {
     const done = pickEffort(mergedEfforts(where, base), wanted);
     if (done) {
       const { line, ...footprint } = settled(where, done);
-      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${line || 'there is nothing to close'}` };
+      const main = aepIn(where.main, where);
+      const originals = clearedLine(clearCarried(main, broughtBy(main, { branches: [done], base: fetchedBase(where) ?? base })));
+      return { effort: done, closed: 'merged', already: true, footprint, tracker: [], summary: `${done} has merged into ${base}; ${[originals, line].filter(Boolean).join('; ') || 'there is nothing to close'}` };
     }
     throw new Stop(`no branch holds an effort named ${wanted}`);
   }
@@ -2570,7 +2577,7 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   const log = path.join(aepIn(surface, where), 'scratch', effort, 'gate.log');
   const before = new Set(dirtyPaths(surface));
   const result = runGate(about.command, surface, { limit, log });
-  const ran = { in_force: inForce, remembered: false, seconds: result.seconds, log, ...about };
+  const ran = { in_force: inForce, remembered: false, seconds: result.seconds, log: result.log, ...about };
   if (!result.ok) return { state: 'failed', ...ran, timed_out: result.timedOut, limit, status: result.status, tail: result.tail };
   const wrote = dirtyPaths(surface).filter((file) => !before.has(file));
   if (wrote.length) return { state: 'failed', ...ran, wrote, tail: result.tail };
@@ -3528,6 +3535,30 @@ function culprits(efforts, leftovers) {
 }
 
 /**
+ * The folders under `dir` with something in them that are no worktree. One that
+ * holds worktrees further in is where somebody put them, so what stands beside
+ * them in it is looked at instead.
+ */
+function strays(dir, trees) {
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    // It cannot be read, so nothing is said of it.
+  }
+  return names.filter((name) => !name.startsWith('.')).flatMap((name) => {
+    const at = path.join(dir, name);
+    if (trees.some((tree) => same(tree.path, at))) return [];
+    if (trees.some((tree) => inside(tree.path, at))) return strays(at, trees);
+    try {
+      return fs.readdirSync(at).length ? [at] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
  * The disk part of the board. With `sizes`, it also finds the build output
  * closed efforts left outside their worktrees, and below the warning mark
  * names what uses the most.
@@ -3560,17 +3591,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
   }
   if (fs.existsSync(dir)) {
-    for (const name of fs.readdirSync(dir)) {
-      const at = path.join(dir, name);
-      if (name.startsWith('.') || seen.has(norm(at)) || trees.some((tree) => same(tree.path, at))) continue;
-      let entries = [];
-      try {
-        entries = fs.readdirSync(at);
-      } catch {
-        continue;
-      }
-      if (entries.length > 0) add(at, 'not a worktree of this repository: inspect it, then remove it');
-    }
+    for (const at of strays(dir, trees)) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
   }
   const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));
@@ -3918,7 +3939,7 @@ function decisionCount(body) {
 
 /** The fold's values for an effort, read from its spec and branch: layout 1. */
 function foldValues(where, effort, { bypass = null, index = effortIndex(where) } = {}) {
-  const branch = branchFrom(index, effort);
+  const branch = branchFrom(index, effort) ?? knownBase(where);
   const text = specText(where, effort, branch);
   if (!text) throw new Stop(`no spec for ${effort} on ${branch}`);
   const fields = frontmatterOf(text);
@@ -3972,8 +3993,9 @@ function fold(root, args) {
   }
   let values;
   if (first) {
-    const effort = pickEffort([...effortIndex(where).keys()], first);
-    if (!effort) throw new Stop(`no branch holds an effort named ${first}`);
+    // A merged effort's branch is gone, and its spec stands on the base.
+    const effort = pickEffort([...effortIndex(where).keys()], first) ?? pickEffort(mergedEfforts(where, knownBase(where)), first);
+    if (!effort) throw new Stop(`no branch holds an effort named ${first}, and none of that name has merged`);
     values = foldValues(where, effort, { bypass: typeof args.flags.bypass === 'string' ? args.flags.bypass : null });
   } else if (typeof args.flags.vision === 'string' && VISION_SLUG.test(args.flags.vision)) {
     if (!visionSlugs(where).has(args.flags.vision)) throw new Stop(`no vision named ${args.flags.vision} in ${where.aepRel}/visions/ of the main checkout`);
@@ -3987,7 +4009,7 @@ function fold(root, args) {
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
     let own = fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '';
-    if (values.effort && CHECKS_SLOT.test(own)) own = own.replace(CHECKS_SLOT, () => checksText(specText(where, values.effort, branchFrom(effortIndex(where), values.effort))));
+    if (values.effort && CHECKS_SLOT.test(own)) own = own.replace(CHECKS_SLOT, () => checksText(specText(where, values.effort, branchFrom(effortIndex(where), values.effort) ?? knownBase(where))));
     fs.writeFileSync(written, rewrittenBody(own, text, visionSlugs(where)), 'utf8');
   }
   return {
@@ -4478,8 +4500,16 @@ function time(root, args) {
   const ms = spanOf(rest.join(' '));
   if (!ms) throw new Stop(`"${rest.join(' ')}" is no working time: write 2h, 90m or 1h 30m`);
   if (fields.status === 'implemented') throw new Stop(`${effort} is closed, so its time stays as it was`);
-  if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
   const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (set.at(-1)?.ms === ms) {
+    // The same time with a new reason: the reason joins the one it has.
+    const had = set.at(-1).why;
+    if (!why || `; ${had ?? ''}; `.includes(`; ${why}; `)) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
+    const said = String(fields.time).trim();
+    const same = had ? `${said.replace(/\)$/, '')}; ${why})` : `${said.replace(/ \(\)$/, '')} (${why})`;
+    fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', `"${same}"`), 'utf8');
+    return { effort, set: same, worked, summary: `${effort}: ${words(same)}, the time as it was and the reason added. It goes in with your next commit` };
+  }
   if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
   // An estimate is what the work needs, with nothing added to be safe: it says what it counts on, and is told where such efforts took far less.
   const like = tookHere(root)[fields.effort ?? 'medium'] ?? [];
@@ -4729,6 +4759,14 @@ function settled(where, effort, surfaces = []) {
     found.kept.length ? `it kept ${found.kept.map((item) => `${leftLine(item)} (${item.why})`).join('; ')}: where nobody needs that any more, aep footprint ${effort} --remove <id>` : null,
   ].filter(Boolean).join('; ');
   return { ...found, line };
+}
+
+/** What became of the originals an upgrade brought in from the main checkout, or null. */
+function clearedLine({ removed, kept }) {
+  return [
+    removed.length ? `removed from the main checkout, now in this release's structure: ${removed.join(', ')}` : null,
+    kept.length ? `left in the main checkout's .aep/: ${kept.join('; ')}` : null,
+  ].filter(Boolean).join('; ') || null;
 }
 
 const COMMANDS = {

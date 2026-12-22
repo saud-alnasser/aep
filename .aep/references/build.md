@@ -1,5 +1,5 @@
 ---
-version: 5.8.2
+version: 5.8.3
 tool: aep
 source: src/scripts/, this repository
 use-when: "checking, regenerating, releasing, or installing this repository's own output"
@@ -10,11 +10,9 @@ use-when: "checking, regenerating, releasing, or installing this repository's ow
 There is **no package manager, no manifest, and no dependency**. Every command is
 a bare Node invocation from the repository root.
 
-## Prerequisites
+## How this repository runs it
 
 Node with ESM support, and `git` on the path. Nothing else.
-
-## Commands
 
 ```sh
 node src/scripts/verify.mjs                    # the whole suite: run before every commit
@@ -36,8 +34,6 @@ node .aep/scripts/reconcile.mjs --observed -   # which efforts tracker labels di
 fetched, on stdin or from a file, and exits 1 where anything disagrees. With no
 observation it reports every effort `unobserved` and exits 0.
 `[[references/github]]` carries the fetch that produces the observation.
-
-## Expected output
 
 `verify.mjs` prints one line per section (`PASS` or `FAIL`, passed over total,
 seconds), each failing assertion under its section, and a `N passed, M failed`
@@ -65,7 +61,7 @@ Repository-owned files (this one, `[[contexts/repository]]`,
 `[[rules/authoring]]`, the rules and references) survive the reinstall;
 protocol-owned ones are replaced.
 
-## Failure handling
+## Traps
 
 - A `links` failure names the file and the exact unresolved target. Search for
   where the concept moved; **never create a file to satisfy a link**.

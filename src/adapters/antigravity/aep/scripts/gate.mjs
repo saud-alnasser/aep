@@ -1,7 +1,7 @@
 // Runs the repository's own check command, its `gate:`, for `aep gate`, `close`
 // and `land`, and remembers which tree it passed on.
 //
-//   runGate(command, cwd, { limit, log })   -> { ok, timedOut, status, seconds, tail }
+//   runGate(command, cwd, { limit, log })   -> { ok, timedOut, status, seconds, tail, log }
 //   treeKey(tree, command, { ref, except }) -> a hash of the command and the tree it judges
 //   readPass(file), writePass(file, pass)   the record of the last pass
 //
@@ -9,7 +9,8 @@
 // a timeout there stops the shell and leaves what the shell started, such as a
 // test runner holding a port. The child stops the whole tree. `cwd` is the
 // effort's worktree, and its output goes to `log` whole, because the tail that
-// fits a message is often not the line that explains the failure.
+// fits a message is often not the line that explains the failure. A failed run's
+// log is kept beside it under its own name, since the next run writes `log` again.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -24,6 +25,25 @@ const SELF = fileURLToPath(import.meta.url);
 const TIMED_OUT = 124;
 const TAIL_LINES = 40;
 const TAIL_CHARS = 4000;
+/** How many failed runs' logs stay. */
+const FAILURES = 5;
+
+/** Keeps the log of a run that failed, the newest few of them, and returns its path; the log itself where a full disk takes no copy. */
+function keepLog(log) {
+  const dir = path.dirname(log);
+  const stem = path.basename(log, '.log');
+  const at = new Date().toISOString().replace(/[-:]/g, '').replace(/T(\d+)\.(\d+)Z/, '-$1-$2');
+  const kept = path.join(dir, `${stem}-failed-${at}.log`);
+  try {
+    fs.copyFileSync(log, kept);
+  } catch {
+    fs.rmSync(kept, { force: true });
+    return log;
+  }
+  const all = fs.readdirSync(dir).filter((name) => name.startsWith(`${stem}-failed-`) && name.endsWith('.log')).sort();
+  for (const name of all.slice(0, -FAILURES)) fs.rmSync(path.join(dir, name), { force: true });
+  return kept;
+}
 
 /** Runs the command through the shell in `cwd`, for at most `limit` seconds. */
 export function runGate(command, cwd, { limit, log }) {
@@ -43,6 +63,7 @@ export function runGate(command, cwd, { limit, log }) {
     ok: result.status === 0,
     timedOut: result.status === TIMED_OUT && /\(stopped at the limit of \d+ s\)$/.test(text),
     status: result.status,
+    log: result.status === 0 ? log : keepLog(log),
     seconds: Math.round((Date.now() - started) / 1000),
     tail: text.split(/\r?\n/).slice(-TAIL_LINES).join('\n').slice(-TAIL_CHARS),
   };

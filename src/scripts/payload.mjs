@@ -33,6 +33,7 @@ export const PAYLOAD_SCRIPTS = [
   'disk.mjs',
   'gate.mjs',
   'footprint.mjs',
+  'carry.mjs',
   'settings.mjs',
   'upgrade.mjs',
   'usage.mjs',
@@ -78,12 +79,13 @@ export const LABEL_SEED = 'seed/labels.json';
  * still holding a file AEP never shipped is left and reported, because that
  * file is somebody's work.
  *
- * `perClone` marks state nothing but a working tree ever held: deleted whole.
+ * `shipped` names what AEP itself wrote in one that held a working tree's state
+ * and was never committed: no copy of anything else there exists in git.
  */
 export const RETIRED_DIRS = [
   { dir: 'modes', since: '3.0.0', was: 'the working posture, now stated in each skill' },
   { dir: 'policies', since: '5.0.0', was: 'the policies, now in protocol.md and the skills' },
-  { dir: 'position', since: '5.0.0', was: 'the drift marker, which nothing reads any more', perClone: true },
+  { dir: 'position', since: '5.0.0', was: 'the drift marker, which nothing reads any more', shipped: ['marker.json'] },
 ];
 
 /**

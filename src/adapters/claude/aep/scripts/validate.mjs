@@ -29,7 +29,7 @@ import {
   SETTINGS_FILE,
   RETIRED,
   RETIRED_FIELDS,
-  RETIRED_PER_CLONE_DIRS,
+  RETIRED_PER_CLONE, carriedFrom, leftInRetired, linksInRetired,
   SPEC_STATUSES,
   MERGE_MODES,
   ALLOW_KINDS,
@@ -152,6 +152,9 @@ function checkArtifact(root, file, out) {
     }
   }
 
+  const came = ['contexts', 'rules', 'references'].includes(top) ? carriedFrom(artifact.body) : null;
+  if (came) out.warn(rel, `came from ${came.from} of an older AEP and is not yet in this release's shape: fit it to ${came.template}, keep what it says and why, check it against the code, then delete the line on top`);
+
   if (top === 'contexts' && rel.split('/').length > 3) {
     out.fail(rel, 'a context sits at contexts/<area>.md or contexts/<project>/<area>.md, no deeper');
   }
@@ -258,13 +261,16 @@ function checkStructure(root, out) {
   for (const forbidden of FORBIDDEN_DIRS) {
     if (fs.existsSync(path.join(root, forbidden))) {
       out.fail(`${forbidden}/`, 'this directory was retired and must not exist. Run the AEP update; ' +
-        'it removes what AEP shipped there. Move anything of yours to rules/ or contexts/');
+        'it removes what AEP shipped there and moves anything of yours into rules/, references/ or contexts/');
     }
   }
-  for (const dir of RETIRED_PER_CLONE_DIRS) {
-    if (fs.existsSync(path.join(root, dir))) {
-      out.warn(`${dir}/`, '4.x per-clone state that 5.0 no longer uses. Delete it; nothing in it is anybody\'s work');
-    }
+  for (const dir of Object.keys(RETIRED_PER_CLONE)) {
+    if (!fs.existsSync(path.join(root, dir))) continue;
+    const own = leftInRetired(root, [dir]);
+    const links = linksInRetired(root, [dir]);
+    if (links.length) out.warn(`${dir}/`, `holds ${links.join(', ')}, a link the update leaves alone: move what it is for, then remove the link itself`);
+    if (links.length && !own.length) continue;
+    out.warn(`${dir}/`, own.length ? `4.x's, and it holds ${own.length} file${own.length > 1 ? 's' : ''} AEP never wrote, which git may have no copy of: ${own.slice(0, 5).join(', ')}${own.length > 5 ? ` and ${own.length - 5} more` : ''}. Run the AEP update, which brings ${own.length > 1 ? 'them' : 'it'} into this release's structure` : '4.x per-clone state that 5.0 no longer uses, and AEP wrote all of it: delete it');
   }
   if (!fs.existsSync(path.join(root, 'protocol.md'))) {
     out.fail('protocol.md', 'missing. It is the bootstrap and everything starts there');
@@ -390,7 +396,7 @@ export function validateTree(root) {
     checkStructure(root, out);
     checkStrays(root, out);
   }
-  const skip = [...PER_CLONE_DIRS, ...RETIRED_PER_CLONE_DIRS, ...(distribution ? ['adapters', 'seed', 'kit'] : [])];
+  const skip = [...PER_CLONE_DIRS, ...Object.keys(RETIRED_PER_CLONE), ...(distribution ? ['adapters', 'seed', 'kit'] : [])];
   for (const file of walk(root, { skip })) {
     const rel = toPosix(root, file);
     // Markdown is what an artifact is; a retired 4.x script is read only to say so.
