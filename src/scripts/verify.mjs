@@ -5425,6 +5425,8 @@ section('speed', () => {
   ok(stop(surface).length > 0, 'and looks once every check is ticked');
   const push = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push origin 1-one' }, cwd: surface }));
   ok(push.length > 0 && push.length <= 14, `the guard starts git ${push.length} times for a push`, push);
+  const many = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo }#a }#b }#c }#d }#e # it\'s\ngit push origin 1-one' }, cwd: surface }));
+  ok(many.length > 0 && many.length <= push.length, 'and no more often where a command is read several ways', many);
   eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
 });
 

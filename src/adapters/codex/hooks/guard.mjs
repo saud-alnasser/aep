@@ -90,7 +90,7 @@ function git(cwd, args) {
   return answers.get(key);
 }
 
-/** Set where this file is the hook itself, a process for one call. The suite and the bridge judge many. */
+/** Set while one call is judged. The suite and the bridge judge many, one after another. */
 let oneCall = false;
 
 function json(text) {
@@ -1953,11 +1953,23 @@ function reasonFor(found) {
  * null means no opinion, and the normal permission flow runs.
  */
 export function decide(toolName, toolInput = {}, context = {}) {
-  const said = judge(toolName, toolInput, context);
-  if (said.decision === 'deny' || !SHELL_TOOLS.has(toolName)) return said;
-  const weight = { deny: 2, ask: 1 };
-  return readingsOf(String(toolInput?.command ?? '')).map((command) => judge(toolName, { ...toolInput, command }, context))
-    .reduce((strictest, one) => ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0) ? one : strictest), said);
+  // Every reading of one command asks git the same questions.
+  const alone = oneCall;
+  if (!alone) answers.clear();
+  oneCall = true;
+  try {
+    let strictest = judge(toolName, toolInput, context);
+    if (!SHELL_TOOLS.has(toolName)) return strictest;
+    const weight = { deny: 2, ask: 1 };
+    for (const command of new Set(readingsOf(String(toolInput?.command ?? '')))) {
+      if (strictest.decision === 'deny') break;
+      const one = judge(toolName, { ...toolInput, command }, context);
+      if ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0)) strictest = one;
+    }
+    return strictest;
+  } finally {
+    oneCall = alone;
+  }
 }
 
 function judge(toolName, toolInput = {}, context = {}) {
