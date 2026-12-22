@@ -2,7 +2,7 @@
 status: accepted
 title: "AEP 5.8: live board, no model limits"
 effort: high
-merge: human
+merge: auto
 bypass: never
 allow: []
 build: 5
@@ -175,6 +175,10 @@ entrypoint changed before they accepted the diff.
 - **Build 5**: the human saw build 4 whole and asked for less to press, more sketches
   and better labels. It redraws every page, so it is a build; it also holds the fixes
   for what the first review of build 4 found.
+- **`merge: auto`** on the human's word on 2026-12-22, after the reviews and the green
+  checks: "make sure this project uses v5.8 by it's self then merge". So this
+  repository also got its own fresh start here: a product page, the decisions that
+  still bind in one context, and no finished efforts.
 - **The road is the header**: the stages as sketches with each effort standing at its
   own say in one look what the counts and pills said in five.
   Efforts in one state stand together, the state said once: the human found a line for
