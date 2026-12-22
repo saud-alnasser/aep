@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP 5.8.5, status with a thread limit
 effort: medium
 merge: human
@@ -7,6 +7,7 @@ bypass: never
 allow: []
 review: "one round: 1 Important and 3 smaller, all fixed; none open"
 time: "40m (two small fixes with tests, one review, the suite once at nine minutes)"
+took: 34m
 ---
 
 # Outcome

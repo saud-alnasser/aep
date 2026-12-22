@@ -93,5 +93,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/94-thread-limit-status/spec]] (accepted)
-- 18 implemented, under efforts/
+- 19 implemented, under efforts/
