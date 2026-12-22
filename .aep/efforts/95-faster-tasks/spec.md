@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP 5.9, faster tasks
 build: 2
 effort: high
@@ -9,6 +9,7 @@ allow: []
 time: "3h (git reading, a time report, long tests as a project setting and tracked waits, each with tests; two review rounds since landing is touched; 5.8.4 took about 1h 15m and this is about twice it)"
 reviewed: 44ab49a9aebd791f0a798939721685a8a0dd0a85
 rounds: 2
+took: 2h 10m
 ---
 
 # Outcome
