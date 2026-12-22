@@ -56,9 +56,9 @@ Without a cross-provider launch, run the tier on your own provider and report
 which model ran.
 
 To propose a roster, ask each runtime: T3 Code's
-`orchestrator_capabilities` lists its providers and their models; Claude Code
+`orchestrator_capabilities` lists providers and models; Claude Code
 takes a family name (`opus`) or a full model id, and `/model` lists them; for
-Codex, `codex --help` says how it lists its models.
+Codex, `codex --help` says how.
 
 ### Claude Code sub-agents
 
@@ -78,8 +78,9 @@ agents on the model and level `aep route` picks.
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the `title:`. Set it at the start and when that changes, not per step. `aep review`, `close` and `land` print it as `thread`: where yours differs,
-rename it.
+is the `title:`. Set it at the start and when that changes, never for a step or a
+state. `aep review`, `close` and `land` print it as `thread`: where yours
+differs, rename it.
 
 | Tool | Set it |
 | --- | --- |
