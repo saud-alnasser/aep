@@ -32,6 +32,7 @@ export const PAYLOAD_SCRIPTS = [
   'aep.mjs',
   'disk.mjs',
   'gate.mjs',
+  'shown.mjs',
   'waits.mjs',
   'footprint.mjs',
   'carry.mjs',

@@ -287,9 +287,8 @@ trying can settle something, it offers a prototype first (11.16). It
 writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts, the first of
 them the thinnest whole the human can try. Once that works, and then every three or four
-merges, the vision gives the human the product as it is to use, with the one question
-whether it is still right, while the work goes on; how to start the latest merged version
-stands in the vision file, for any time between. It
+merges, the vision shows the human the latest version, with the one question whether it is
+still right, while the work goes on (11.17). It
 states the map and asks one launch question: what its efforts may do by themselves
 (the vision file's grants, which hold for every effort naming it), and whether to start
 all that are ready now, later, or one by one. Later, it stops, and
@@ -955,9 +954,10 @@ one page. An explanation is written once, straight into the chat where that take
 no draft, no preview. Without a page to draw on, the same in a table.
 
 `aep page` makes the pages an agent would otherwise write by hand. `landed`,
-`needs`, `blocked` and `plan` take the agent's words as JSON and are drawn whole, as
+`needs`, `blocked`, `plan` and `version` take the agent's words as JSON and are drawn whole, as
 a page and as Markdown, with every fact the repository holds filled in: a landed
-effort's checks, how far its vision is, and what waited for it. `explain` takes the
+effort's checks, how far its vision is, and what waited for it; a version's commit and what
+landed since the human last saw one (11.17). `explain` takes the
 body of a page as HTML and adds the style, the sketches it names and the numbers of
 its steps. It refuses what would load or run something, a tag not written plainly
 or not closed, a colour of its own, an idea
@@ -1028,6 +1028,24 @@ for how it looks and behaves. A part of its code is taken only where it already 
 effort's standard, as files in a commit of the effort's own, and `# Decisions` lists each,
 or says nothing was; the rest is written anew.
 
+### 11.17 Showing a version
+
+One skill, `show`, puts a version in front of the human, the same way each time: what is new,
+with pictures from that version running or what it prints; one way to start it; what is not
+real yet; and one question. A prototype waits for the answer. An effort whose visible part first
+works, a vision when its first whole works and then every three or four merges, and a request
+to see the latest never do: the work goes on, and what they say changes what comes next.
+
+`aep page version [<name>]` says which commit that is and where to run it: a prototype's or an
+open effort's own branch, else the default branch as last fetched. It names what landed since
+they last saw it and how it was started then, kept in `.aep/scratch/shown.json`. With
+`--input` it draws the page, refuses one where nothing is seen or a picture is not there,
+names a picture older than the version, and keeps what was shown. The same version again is
+compared with the one before it, so a page made twice says the same. Its pictures are named by
+their files. Where an agent has to write the page out (`--html`), it is printed without them, and
+they are printed apart as Markdown for the message, since a picture written as text costs more than all the rest. A catch-up and a beat say
+when three merges of a running vision were not shown.
+
 ## 12. Knowledge
 
 | What | Where |
@@ -1090,6 +1108,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
 | `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here |
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
+| `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <7d or date>] [--session <id>] [--json]` | measures runs |
@@ -1589,8 +1608,8 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; fifteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`) with their pages; four agents (`reviewer`,
+The payload: `protocol.md`; sixteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; four agents (`reviewer`,
 `scout`, `lookup`, `builder`); thirteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an

@@ -15,9 +15,13 @@ commands, which took close to half a minute there.
   turns it into one effort or a vision, with the prototype beside it as the reference. The real
   one gets a design of its own and takes only the parts that already meet the standard. A
   prototype itself never merges: AEP refuses work that carries its commits.
+- **`/aep:show`: the latest version, the same way every time.** Pictures of what is new taken
+  from it running, one way to start it, what is not real yet, and one question: screens of an
+  app, moments of a game, what a command prints. A prototype waits for your answer; a vision
+  and a single change go on while you look. Ask for it at any time.
 - **A vision shows you the whole early.** Its first effort is the thinnest version that works from
-  start to end, and every three or four merges you get the product to try, with one question.
-  The latest merged version is yours to start at any time, and the work never waits for you to.
+  start to end, and every three or four merges you are shown the latest version. The work never waits for you to
+  try it.
 - **Three speeds of tests, set by the project.** `quick:` after each fix, `gate:` once on the
   finished change, `long:` for what takes hours. `long-when:` says when the long ones run:
   `landing`, before each change lands, for a project where a merge is production; or

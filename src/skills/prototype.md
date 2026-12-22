@@ -63,8 +63,8 @@ Use it once yourself, that way, from a clean start. Commit, then:
 node .aep/scripts/aep.mjs prototype <slug> --ready "<how to try it: a command, an address>"
 ```
 
-Give them that, a picture of it, what is faked, and ask three things: what they liked,
-what they did not, and whether to change it, drop it or build it.
+Show it per `[[skills/show]]`: pictures of it, how to try it, what is faked, and the three
+questions: what they liked, what they did not, and whether to change it, drop it or build it.
 
 ## 4. Change it
 

@@ -17,7 +17,7 @@ Start a new session, open a repository and run `/aep:install`. It writes to that
 
 ## What is in it
 
-- 15 skills: `/aep:catchup`, `/aep:ci`, `/aep:effort`, `/aep:explain`, `/aep:handoff`, `/aep:install`, `/aep:labels`, `/aep:learn`, `/aep:manage`, `/aep:prototype`, `/aep:reframe`, `/aep:repo`, `/aep:review`, `/aep:vision`, `/aep:write`.
+- 16 skills: `/aep:catchup`, `/aep:ci`, `/aep:effort`, `/aep:explain`, `/aep:handoff`, `/aep:install`, `/aep:labels`, `/aep:learn`, `/aep:manage`, `/aep:prototype`, `/aep:reframe`, `/aep:repo`, `/aep:review`, `/aep:show`, `/aep:vision`, `/aep:write`.
 - Four agents: a builder, a reviewer, a scout and a lookup.
 - Hooks that tell each session where the repository's work stands, stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done. One reminds the agent, beside a question of yours, to draw an answer that teaches something. One writes down what you let an effort do, from the option you pick, so no agent writes its own permission.
 - A copy of AEP, in `aep/`, which the install reads. Nothing is downloaded later.

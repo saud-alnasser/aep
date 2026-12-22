@@ -78,6 +78,7 @@ export const PROTOCOL_FILES = [
   'scripts/page.mjs',
   'scripts/reconcile.mjs',
   'scripts/settings.mjs',
+  'scripts/shown.mjs',
   'scripts/sketches.mjs',
   'scripts/style.mjs',
   'scripts/tests.mjs',
@@ -123,6 +124,7 @@ export const PROTOCOL_FILES = [
   'skills/repo.md',
   'skills/review.md',
   'skills/review/survey.md',
+  'skills/show.md',
   'skills/vision.md',
   'skills/vision/claude-code.md',
   'skills/vision/iteration.md',
@@ -184,7 +186,7 @@ export function topDirOf(relative) {
 }
 
 /** The skills. Each is `skills/<name>.md`, and its pages are in the folder beside it. */
-export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
+export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain', 'show'];
 
 /** The four agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];

@@ -55,8 +55,7 @@ whenever it changes (`[[skills/effort/runtimes]]`). Where `tracker:` is on, foll
 
 You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
-write that test first (`[[skills/effort/verify]]`). Subtract before
-you add: remove the dead code and stale references the change touches. Fix root causes. Keep
+write that test first (`[[skills/effort/verify]]`). First remove the dead code and stale references the change touches. Fix root causes. Keep
 the diff on this effort: an unrelated problem goes under `# Needs you`,
 unless their settings say fix it now.
 
@@ -65,6 +64,7 @@ Load a page when it applies:
 | When | Page |
 | --- | --- |
 | the work has UI | `[[skills/effort/ui]]` |
+| its visible part works | `[[skills/show]]`, and go on |
 | a choice will not settle on paper, or the design is novel | `[[skills/effort/sharpen]]` |
 | a fix did not hold | `[[skills/effort/verify]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
@@ -78,7 +78,7 @@ Load a page when it applies:
 | a question comes up, or a check never ran | `[[skills/effort/grants]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is
-proven ticked, choices noted, with the edit tool. The next agent and board read nothing else.
+proven ticked, choices noted. The next agent and board read nothing else.
 Keep what you learned with `[[skills/learn]]`. When the step changes:
 `aep note <effort> "<what you do now>"`.
 

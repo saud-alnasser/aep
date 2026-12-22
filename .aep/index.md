@@ -44,6 +44,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
+- [[skills/show]]: a version is ready to be seen or tried: a prototype, a vision's product every three or four merges, an effort whose visible part first works; or the human asks to see or try the latest version
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
   - [[skills/vision/iteration]]: starting or growing the project's kit of debug and test tools, choosing between a unit test, an automated run and an agent driving the app, or making tools that several agents use at once

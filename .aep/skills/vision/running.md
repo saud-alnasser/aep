@@ -57,12 +57,10 @@ never writes that file.
 
 ## Something to try
 
-As soon as the first whole works, and then every three or four merges, give the human
-the product as it is now to use: how to start it, what is new, and one question, whether
-this is still right. Keep how to start the latest merged version in the vision file, so they
-can try it at any time. Work goes on meanwhile: their silence holds nothing up, and what they say
-changes what comes next. An idea they are not sure of becomes a
-prototype beside it (`[[skills/prototype]]`), never an effort built to find out.
+As soon as the first whole works, and then every three or four merges, show the human
+the latest version, with pictures of what is new, how to start it and one question:
+`[[skills/show]]`. A beat says when it is due. Work goes on meanwhile: their silence holds
+nothing up, and what they say changes what comes next. An idea they are not sure of becomes a prototype beside it (`[[skills/prototype]]`), never an effort built to find out.
 
 ## New direction
 

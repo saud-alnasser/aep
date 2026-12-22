@@ -118,6 +118,7 @@ that reads `AGENTS.md`.
 | `/aep:effort #42` | the same, from an open issue |
 | `/aep:prototype a ring menu for the inventory` | a rough version to try first, then built properly if you like it |
 | `/aep:vision a page where tenants pay their rent` | something bigger: an interview, a map of changes, then each one built |
+| `/aep:show` | the latest version, in pictures, and how to start it |
 | `/aep:catchup` | where everything is, and what needs you |
 
 Codex writes these as `$aep:effort`, and Antigravity as `/aep-effort`.
@@ -172,8 +173,10 @@ flowchart TD
 ```
 
 The dotted lines never hold the work up. A vision's first change is the smallest version that
-works from start to end. After that, every three or four merges, you get the product as it is
-to try, with one question: is this still right? The work goes on while you do.
+works from start to end. After that, every three or four merges, you get pictures of what is
+new, the product as it is to try, and one question: is this still right? The work goes on
+while you do. A single change shows you its visible part the same way, and `/aep:show` gives you
+the latest at any time.
 
 A prototype is only for deciding. When you like it, a second interview turns it into a change
 or a vision, with the prototype beside it as the reference. The real one gets a design of its
@@ -561,6 +564,7 @@ A project needs `AGENTS.md` alone, since every coding agent reads it.
 | `/aep:vision` | something bigger than one pull request, and running its efforts |
 | `/aep:effort` | one change, from request to a branch ready to merge |
 | `/aep:prototype` | a rough version you try before anything is built for real |
+| `/aep:show` | the latest version: pictures of what is new, and how to try it |
 | `/aep:catchup` | where things are, now or on a timer |
 | `/aep:review` | a fresh reviewer over a change |
 | `/aep:explain` | anything explained in a few words and drawn |

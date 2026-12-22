@@ -24,7 +24,7 @@ export const STATES = {
 
 /** The mark of each kind of heading AEP writes, in a report, a pull request or an issue; nothing else carries one. */
 export const HEADINGS = {
-  heartbeat: '\u{1FAC0}', catchup: '\u{1F44B}', landed: '\u2705', needs: '\u270B', blocked: '\u26D4', plan: '\u{1F9ED}', explainer: '\u{1F4D6}',
+  heartbeat: '\u{1FAC0}', catchup: '\u{1F44B}', landed: '\u2705', needs: '\u270B', blocked: '\u26D4', plan: '\u{1F9ED}', explainer: '\u{1F4D6}', version: '\u{1F3AC}',
   outcome: '\u{1F3AF}', changed: '\u{1F527}', checks: '\u2705', evidence: '\u{1F9EA}', risks: '\u26A0\uFE0F', links: '\u{1F517}', fold: '\u{1F9FE}',
   happens: '\u{1F41E}', wanted: '\u2728', expected: '\u{1F3AF}', seen: '\u{1F4CD}', idea: '\u{1F4A1}', notes: '\u{1F4DD}',
   resume: '\u{1F501}',

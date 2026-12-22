@@ -17,6 +17,7 @@ decoration; add no others.
 | `### ✋ Needs you` | `aep page needs [<effort>]` | `question`; `drawn`; `options`, each a `name`, what you `get`, its `cost`, `more` and a `draw`; `recommend` and `why`; `meanwhile` |
 | `### ⛔ Blocked` | `aep page blocked [<effort>]` | `cause`; `drawn`, where it stops; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
 | `## 🧭 Plan` | `aep page plan [<name>]` | `goal`; `drawn`, how it will work; `steps`, each a `name`, what it `does`, what they `see` after it and a `draw`; `cost`; `risk`; `question` |
+| `### 🎬 Try it` | `aep page version [<name>]` | `new`, each a `name`, what it `does`, and its `picture` (with the one `before`) or what it `prints`; `start`; `faked`; `question`: `[[skills/show]]` |
 | Explainer | `aep page explain` | the body: `[[skills/explain]]` |
 
 ```

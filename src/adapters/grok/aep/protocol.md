@@ -73,7 +73,8 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
 /aep:effort  spec -> build -> verify -> review -> close
-/aep:prototype  rough version the human tries -> effort or vision
+/aep:prototype  rough version -> effort or vision
+/aep:show  latest version, to try
 ```
 
 `effort` is one pull request, `vision` anything bigger. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).

@@ -2023,7 +2023,7 @@ section('readme', () => {
     return faults.map((fault) => `drawing ${index + 1}: ${fault}`);
   });
   ok(drawings.length >= 6, 'the README draws its workflows', drawings.length);
-  ok(['prototype', 'effort', 'vision'].every((way) => drawings[0].includes(`<b>/aep:${way}</b>`)) && /three ways in/.test(readme) && /The work goes on while you do/.test(readme), 'the README opens its workflow with the three ways in, and says that trying it holds nothing up');
+  ok(['prototype', 'effort', 'vision'].every((way) => drawings[0].includes(`<b>/aep:${way}</b>`)) && /three ways in/.test(readme) && /The work goes on\s+while you do/.test(readme), 'the README opens its workflow with the three ways in, and says that trying it holds nothing up');
   ok(['quick', 'gate', 'long', 'long-when'].every((key) => readme.includes(`\`${key}:`)), 'and names each speed of tests');
   eq(broken, [], 'every drawing in the README and CONTRIBUTING is well formed');
   // The trees: what they show is what is there.
@@ -7587,6 +7587,91 @@ section('waits', async () => {
 });
 
 // Where a project's hours went, from what its threads wrote.
+// The latest version, shown the same way each time: which one it is, what is new in it, and what it looks like.
+section('show', async () => {
+  const page = await load(path.join(SCRIPTS, 'page.mjs'));
+  const glass = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const style = await load(path.join(SCRIPTS, 'style.mjs'));
+  const repo = installedRepo('show', { 'app.txt': 'app\n' });
+  const aep = aepIn(repo);
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const run = (input, ...args) => node(script, ['page', 'version', ...args, ...(input ? ['--input', '-'] : [])], { cwd: repo, input: input ? JSON.stringify(input) : undefined });
+  const shot = write(repo, '.aep/scratch/shots/now.png', 'a picture');
+  const past = write(repo, '.aep/scratch/shots/before.png', 'a picture');
+  const land = (...slugs) => {
+    for (const slug of slugs) write(repo, `.aep/efforts/${slug}/spec.md`, `---\nstatus: implemented\nvision: alpha\n---\n\n# Outcome\n\n${slug}\n`);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', `feat: ${slugs.join(' and ')}`);
+  };
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\ntitle: First fight\n---\n\n# Vision\n\nA fight.\n\n# Efforts\n\n| Effort | Depends on |\n| --- | --- |\n| fight: a fight | - |\n');
+  land('1-fight', '2-log');
+  const due = () => /^to show: .*$/m.exec(aep(repo, 'catchup', 'alpha').out)?.[0] ?? '';
+  eq(due(), '', 'two merges are too few to show');
+  land('3-wolf');
+  ok(/alpha: 3 landed and they were never shown it\. .*go on \(skills\/show\)/.test(due()), 'three are due, and the work goes on', due());
+
+  const head = () => git(repo, 'rev-parse', '--short', 'HEAD').trim();
+  let r = run(null, 'alpha');
+  ok(r.code === 0 && r.stdout.includes(head()) && /the main checkout, .* has it/.test(r.stdout) && /none of it shown to them yet: .*1-fight.*3-wolf/.test(r.stdout), 'which version is the latest, where to run it and what is new in it', r);
+  ok(/never shown/.test(due()), 'asking which it is shows nothing');
+  const words = { new: [{ name: 'Heavier hits', does: 'A hit stops both.', before: past, picture: shot }, { name: 'A log', does: 'Each blow is kept.', prints: 'Ada <hits> the wolf' }], start: '`npm start`' };
+  r = run(words, 'alpha');
+  ok(r.code === 0 && /^### \u{1F3AC} Try it · Vision alpha · First fight\n/u.test(r.stdout) && r.stdout.includes(`Version ${head()}`) && /\*\*Landed so far:\*\* 1-fight; 2-log; 3-wolf/.test(r.stdout) && /Is this still right\?[\s\S]*The work goes on while you try it/.test(r.stdout) && /then: go on with the work/.test(r.stdout), 'its page has the pictures, how to start it and one question, and the work goes on', r);
+  const made = fs.readFileSync(/^show: (.*?) by its path/m.exec(r.stdout)[1], 'utf8');
+  const sources = [...made.matchAll(/<img src="([^"]*)"/g)].map((m) => m[1]);
+  ok(sources.length === 2 && sources.every((one) => path.isAbsolute(one) && !one.includes('\\') && fs.existsSync(one)) && made.includes('Ada &lt;hits&gt; the wolf') && !/<script|https?:/.test(made.slice(made.indexOf('</style>'))), 'each picture is named by its whole path, what was printed is text, and nothing is loaded from elsewhere', sources);
+  eq([style.straysOf(r.stdout.split('--- for you')[0]), style.strangeMarks(made)], [[], []], 'it is in the one style');
+  eq(run(words, 'alpha').stdout, r.stdout, 'made again, it says the same');
+  eq(due(), '', 'what was shown is not due');
+  land('4-bow');
+  r = run(null, 'alpha');
+  ok(/landed since they last saw it: 4-bow$/m.test(r.stdout) && /started last time with: `npm start`/.test(r.stdout), 'the next time says what came since, and how it was started', r);
+  ok(run({ new: words.new }, 'alpha').code === 0, 'which stands for how to start it');
+  land('5-map', '6-sound', '7-menu');
+  ok(/alpha: 3 landed since they last saw it/.test(due()), 'three more are due again', due());
+  git(repo, 'checkout', '-q', '--detach', 'HEAD~1');
+  ok(/is 1 commit behind it: bring that up to date/.test(run(null, 'alpha').stdout), 'a main checkout that is behind says so', run(null, 'alpha').stdout);
+  git(repo, 'checkout', '-q', 'main');
+
+  // Written out, a page holds no picture: they are printed apart, for the message.
+  r = node(script, ['page', 'version', 'alpha', '--html', '--input', '-'], { cwd: repo, input: JSON.stringify(words) });
+  const [, sheet, apart] = r.stdout.split(/^--- (?:the page|its pictures, for your message) ---$/m);
+  ok(r.code === 0 && !/<img/.test(sheet) && /Its picture is below/.test(sheet) && (apart.match(/!\[[^\]]*\]\(<[^>]+\.png>\)/g) ?? []).length === 2 && !/A log/.test(apart), 'a page to write out has its pictures apart', r.stdout);
+
+  // What was not taken from it running, or shows nothing, is no showing.
+  fs.utimesSync(shot, new Date('2020-01-01'), new Date('2020-01-01'));
+  ok(/older than this version, so take it again from it running: .*now\.png/.test(run(words, 'alpha').stdout), 'a picture older than the version is named');
+  for (const [input, says] of [[{ new: [{ name: 'a', does: 'b' }], start: 'x' }, /nothing here is seen/], [{ start: 'x' }, /new is missing/], [{ new: [{ name: 'a', does: 'b', picture: 'none.png' }], start: 'x' }, /no picture there/], [{ new: [{ name: 'a', does: 'b', picture: path.join(repo, 'app.txt') }], start: 'x' }, /no picture there/], [{ new: [{ name: 'a', does: 'b', prints: 'c', before: past }], start: 'x' }, /before needs picture/]]) {
+    r = run(input, 'alpha');
+    ok(r.code === 1 && says.test(r.stdout + r.stderr), `refused: ${says}`, r);
+  }
+  r = run({ new: [{ name: 'a', does: 'b', prints: 'c' }] });
+  ok(r.code === 0 && /^### \u{1F3AC} Try it/u.test(r.stdout), 'with no name it is the project, or the one vision here', r);
+  ok(/no vision, effort or prototype is named nope/.test(run(null, 'nope').stdout), 'a name that is none is said, with those there are');
+
+  // A prototype waits for them, and an open effort does not; each is its own branch.
+  write(repo, '.aep/scratch/dodge/prototype.md', '---\nuse-when: "building what it showed"\ntitle: Dodge\nstatus: building\ntime: "1h (small)"\n---\n\n# Question\n\nIs it fun?\n\n# Faked\n\n- the wolf\n');
+  const rough = aep(repo, 'prototype', 'dodge').out;
+  aep(repo, 'prototype', 'dodge', '--ready', 'npm run dodge');
+  r = run({ new: [{ name: 'Dodge', does: 'You roll.', prints: 'rolled' }], faked: 'The wolf.' }, 'dodge');
+  ok(r.code === 0 && /never merged/.test(r.stdout) && /Start it:\*\* npm run dodge/.test(r.stdout) && /change it, drop it, or build it for real\?[\s\S]*It waits for you/.test(r.stdout) && /then: wait for what they say/.test(r.stdout) && /Not real yet:\*\* The wolf/.test(r.stdout), 'a prototype asks the three things, says what is faked and waits', r);
+  ok(run(null, 'dodge').stdout.includes(`run it in ${rough.surface}`), 'and runs in its own folder', run(null, 'dodge').stdout);
+  draft(repo, 'potions', ['a potion heals']);
+  const surface = aep(repo, 'open', 'potions').out.surface;
+  r = run({ new: [{ name: 'Potions', does: 'They heal.', prints: 'healed' }], start: 'npm start' }, 'potions');
+  ok(r.code === 0 && /not merged yet/.test(r.stdout) && /then: go on with the work/.test(r.stdout) && run(null, 'potions').stdout.includes(`run it in ${surface}`), 'an effort shows what it has so far, and goes on', r);
+  fs.writeFileSync(path.join(repo, '.aep', 'scratch', 'shown.json'), '{ not json');
+  ok(run(null, 'alpha').code === 0, 'a record that cannot be read is none');
+  ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/shown|pages/.test(line)), 'and nothing of it is committed');
+
+  // The skill's example is what the command takes, and each place that shows a version leads to it.
+  const skill = read(path.join(SRC, 'skills', 'show.md'));
+  const example = JSON.parse(/<<'JSON'\n([\s\S]*?)\nJSON/.exec(skill)[1]);
+  eq(page.inputProblems('version', example).filter((line) => !/no picture there/.test(line)), [], 'the example in the skill is one the command takes');
+  eq(['skills/prototype.md', 'skills/effort.md', 'skills/vision/running.md', 'skills/write/reports.md'].filter((name) => !read(path.join(SRC, name)).includes('[[skills/show]]')), [], 'a prototype, an effort and a vision all show it one way');
+  ok(glass.wordsIn(page.reportPage('version', { new: [{ name: 'a', does: 'b', prints: 'c' }], start: 'x' }, {}).html).length > 20, 'its words can be read off it');
+});
+
 section('prototype', () => {
   const repo = installedRepo('prototype', { 'app.txt': 'app\n' });
   const aep = aepIn(repo);
@@ -7756,7 +7841,7 @@ section('prototype', () => {
   ok(/A part is taken only where it already meets an effort's standard/.test(page) && /Never merge, squash, copy the commits of, or continue/.test(page), 'and takes only parts that meet the standard');
   ok(['a game or an app', 'a language', 'a library or an API', 'a command-line tool', 'a server or a pipeline'].every((kind) => page.includes(`| ${kind} |`)), 'for any kind of software');
   const vision = read(path.join(SRC, 'skills', 'vision.md')).replace(/\s+/g, ' ');
-  ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges.*latest merged version in the vision file.*their silence holds nothing up/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, again as it grows and at any time, and waits for nobody to try it');
+  ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges.*latest version, with pictures of what is new.*their silence holds nothing up/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, again as it grows, with pictures of it, and at any time, and waits for nobody to try it');
 });
 
 section('hours', async () => {
@@ -9099,7 +9184,7 @@ section('page', async () => {
   fs.rmSync(local);
   r = run(body, 'explain');
   ok(r.code === 0 && /pages[\\/]explain\.html/.test(r.stdout) && !/^#/.test(r.stdout), 'explain takes HTML', r);
-  for (const [args, input, says] of [[['other'], '{}', /kind is one of landed, needs, blocked, plan, explain/], [['landed'], '{"can":"x"}', /name it|one effort/], [['needs', 'nope'], '{"question":"x"}', /no vision or effort is named nope/], [['needs'], 'x', /could not be read as JSON/], [['explain'], '<p>x</p>', /opens with <header>/]]) {
+  for (const [args, input, says] of [[['other'], '{}', /kind is one of landed, needs, blocked, plan, version, explain/], [['landed'], '{"can":"x"}', /name it|one effort/], [['needs', 'nope'], '{"question":"x"}', /no vision or effort is named nope/], [['needs'], 'x', /could not be read as JSON/], [['explain'], '<p>x</p>', /opens with <header>/]]) {
     r = run(input, ...args);
     ok(r.code === 1 && says.test(r.stdout + r.stderr), `page ${args.join(' ')} is refused, with the reason`, r);
   }

@@ -42,6 +42,7 @@ import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
 import { howToShow, writtenPage } from './look.mjs';
+import { dueToShow } from './shown.mjs';
 import { draw } from './sketches.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
@@ -713,6 +714,8 @@ export function run(root, args = { positional: [], flags: {} }) {
   const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written));
   const ready = scope.type === 'effort' ? [] : (board.prototypes ?? []).filter((item) => item.status === 'ready');
   if (ready.length) steps.push(`to try: ${ready.map((item) => `${item.name}: ${item.try}`).join('. ')}. Where you have not asked yet: what they liked, what they did not, and whether to change it, drop it or build it (skills/prototype)`);
+  const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);
+  if (unseen) steps.push(unseen);
   if (report.kind === 'heartbeat') steps.push(...permissionsOf(scope, board, efforts, aep));
   return {
     code: 0,

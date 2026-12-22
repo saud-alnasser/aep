@@ -1,7 +1,7 @@
 ---
-status: implemented
+status: in-progress
 title: AEP 5.9, faster tasks
-build: 2
+build: 3
 effort: high
 merge: human
 bypass: never
@@ -59,6 +59,7 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 - [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 47/47.
 - [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
 - [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
+- [x] `/aep:show` puts a version in front of the human one way each time: pictures from that version running or what it prints, how to start it, what is not real, one question. A prototype waits; a vision and an effort go on; the latest is there on request. `skills/show.md`, `aep page version`; section show 30/30, and drawn here with two real pictures.
 - [x] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure. 4,354 passed, 0 failed; check 0 failures; two review rounds a build, every finding fixed with a test; the speed sweep after them is checked by tests alone.
 
 # Out of scope
@@ -72,6 +73,8 @@ Evals of AEP's rules, which come after with this report. Changing any other proj
 - **No setting for alpha or production.** Review already follows what a mistake costs, and `long-when` what a merge does; prototypes and an early whole bring the speed.
 - **A prototype's record lives on its own branch only**, so its path in an effort's history, or a commit with the author and time of one of the prototype's, is the proof that it was carried over, which `close` reads. A squash leaves none, so the spec's own line tells of it.
 - **Long tests run apart from the command that asked**, and write down how they ended: a runtime stops long commands, and a failure nobody heard would otherwise be skipped past.
+- **Build 3: the human added one skill for how a version is shown.** It joins this release because the prototype and the vision both hand one over. Its review also reads the last speed sweep, which came after build 2's rounds.
+- **A page an agent writes out holds no picture**: as text one costs more than the rest of the page, so the pictures go in the message by their files.
 - **A conflict in `.aep/index.md` alone is settled by writing it again**: it is made from the files.
 
 # Needs you

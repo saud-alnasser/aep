@@ -6343,6 +6343,8 @@ const USAGE = [
   '          --timer                                       a heartbeat\'s timer: title, interval, message',
   '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
+  '  page version [<prototype|effort|vision>]              the latest version to try, with its pictures;',
+  '        [--input <file|->]                              without --input, which it is and what is new in it',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it; without --vision',
   '       [--on <effort>] [--issue] [--ask]                it is the session\'s vision\'s, --vision none: nobody\'s;',
   '                                                        --ask: the human wants to be asked, whatever',
