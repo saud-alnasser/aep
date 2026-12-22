@@ -343,6 +343,9 @@ Progress is a row of cells you can count, and a state is a word in its colour:
 | `aep board --share <dir>` | the board as it is now, in one file to publish or send, with no path or name of your machine in it |
 | `aep board --end` | the live board stopped |
 
+An effort's time stands beside its checks: what was worked, of what was set. `aep time`
+says what finished efforts took, and moves a time with the reason.
+
 The board reads your repository and git, so **it costs no tokens**. An agent may
 add one short line when its step changes (`aep note`): 140 characters at most, once
 in ten minutes. A hook refuses its other writes to the board.

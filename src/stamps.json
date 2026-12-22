@@ -17,7 +17,7 @@
   "skills/effort/levels.md": "6f520ca956117150c23dd1861ee35fb2bfcb193a71b5ff9141fe11430564cb3e",
   "skills/effort/runtimes.md": "509a542edc1adc6ebca2542876065e718676c3d572c09077e1bb004ba0c144c2",
   "skills/effort/services.md": "6318d0dd07b2594c081740c498b61c3d4e81f5ace9e3ce0b5c04e68d7e6557bb",
-  "skills/effort/sharpen.md": "ae6a614b7ac9b025fd83ac9cfc012c1d46fab54566247bb48adbfdcb3f1d6126",
+  "skills/effort/sharpen.md": "60d7c98df61025c79f89fae6d208a5392c090f528afe61586db7cab80a4ee1b6",
   "skills/effort/start.md": "20c243f8e8a054c051cd52a73a5957af2eda30f751466da65302e3e86d367cfb",
   "skills/effort/tracker.md": "75ba9378b1e718eccf1487bc2a1e5068a67b1bb49ed0d42f61c13a8ad16d30e1",
   "skills/effort/ui.md": "593be079018ee2cb50869fec3728e73ef40e5f9b74cdc5572203bc0225d038dc",
@@ -49,8 +49,8 @@
   "skills/vision/running.md": "87a38d244fb4162d5a3772b81d90a8e98cf5a5eb9b023f3294a38a93f02473e2",
   "skills/vision/t3code.md": "10bafe90e8bc02fcfdcb8cc9df5449dcd3aadbb3a60a6498663e529d90c9e9cb",
   "skills/write.md": "5d0b037672593c87457cba2c598a2c581cbf335b888af1441723005535c89b74",
-  "skills/write/reports.md": "e4f9f653011f8aa5e2133d4b9e378b28f1f57c8cd7a6b1b0e18b5c37a78c3d4a",
-  "skills/write/visuals.md": "705fe35df6dcb22777f8ab7bf8d3cea91a11071bf38b65577e64523087862461",
+  "skills/write/reports.md": "92eed68064aacfbd4b53faa0d773722f674ad0ec44a21f0d938e056be1d7e5a6",
+  "skills/write/visuals.md": "6de053e7ef7c2e3960bd9d39f672898ef506d48e8f8ee9a658fbb1198d044190",
   "templates/agents.template.md": "e3d554583c65b99f145e0c99eac454b237083c9a693c5d782742f9409f697ecd",
   "templates/context.template.md": "b45776e9cb10cb7eb3e39dc21dacd3bb3f97157d77291ea60a4cd7dcb825470a",
   "templates/drive.template.md": "6982debac2875c18a328fb389349df0098baaba9e3363ea392b162293f4a694f",
@@ -61,6 +61,6 @@
   "templates/reference.template.md": "4cf43266e640e3ecc78e5d15a7c338143a1673f77e8dbcedb59bd11db3ce296c",
   "templates/rule.template.md": "12c20b88f637004c18a658770050bdec2410d2dc9d2ac130dda20c149764032f",
   "templates/service.template.md": "85591538b4155d11b0f5850bacb256b49f66dd7a4d029b9b91576555c14f68f8",
-  "templates/spec.template.md": "e018dea582ae48ec9e04f6b447847710a3a3745818acc8abbfbfb6cd734b7677",
+  "templates/spec.template.md": "a036c8659259d1c8bd73b179ec7f6c6a7a023931cd4b37c11a6dbaac974a8c51",
   "templates/vision.template.md": "5d24c81e188c22d10020f55b1eedac2439cf989bf9f9926484afb81ffc346784"
 }

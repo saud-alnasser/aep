@@ -484,7 +484,7 @@ export function deleteFiles(items) {
 }
 
 /** AEP's own files on an effort, which mean nothing once it merged. By name: anything else there is somebody's. */
-const OWN = ['now.md', 'gate.json', 'gate.log', 'stop.json', 'log.md'];
+const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'stop.json', 'log.md'];
 
 /**
  * What a merged effort still has, kept or without an answer, once AEP's own

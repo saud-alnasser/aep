@@ -12,12 +12,12 @@ decoration; add no others.
 
 | Report | Drawn by | You give |
 | --- | --- | --- |
-| 👋 Catch-up, 🫀 Heartbeat | `aep catchup` (`[[skills/catchup]]`) | how each thread stands, the decisions |
-| ✅ Landed | `aep page landed <effort>` | `can`, what a person can do now; `before` and `after`; `note` |
-| ✋ Needs you | `aep page needs [<effort>]` | `question`; `options`, each a `name`, what you `get`, its `cost`, and `more`; `recommend` and `why`; `meanwhile` |
-| ⛔ Blocked | `aep page blocked [<effort>]` | `cause`; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
-| 🧭 Plan or proposal | `aep page plan [<name>]` | `goal`; `steps`, each a `name`, what it `does` and what they `see` after it; `cost`; `risk`; `question` |
-| 📖 Explainer | `aep page explain` | the body: `[[skills/explain]]` |
+| `## 👋 Catch-up`, `### 🫀 Heartbeat` | `aep catchup` (`[[skills/catchup]]`) | how each thread stands, the decisions |
+| `### ✅ Landed` | `aep page landed <effort>` | `can`, what a person can do now; `before` and `after`; `note` |
+| `### ✋ Needs you` | `aep page needs [<effort>]` | `question`; `options`, each a `name`, what you `get`, its `cost`, and `more`; `recommend` and `why`; `meanwhile` |
+| `### ⛔ Blocked` | `aep page blocked [<effort>]` | `cause`; `tried`, each a `what` and its `result`; the way `out`, and `by`: you or agent; `meanwhile` |
+| `## 🧭 Plan` | `aep page plan [<name>]` | `goal`; `steps`, each a `name`, what it `does` and what they `see` after it; `cost`; `risk`; `question` |
+| Explainer | `aep page explain` | the body: `[[skills/explain]]` |
 
 ```
 node .aep/scripts/aep.mjs page needs 12-csv --input - <<'EOF'

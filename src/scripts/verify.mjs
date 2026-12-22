@@ -5102,7 +5102,7 @@ section('woven', async () => {
   const { KINDS } = await load(path.join(SCRIPTS, 'page.mjs'));
   const lineOf = (kind) => patterns.split('\n').find((line) => line.includes(`\`aep page ${kind}`)) ?? '';
   eq(Object.entries(KINDS).flatMap(([kind, fields]) => Object.entries(fields).filter(([key]) => key !== 'title').flatMap(([key, rule]) => [key, ...(rule && typeof rule === 'object' && !Array.isArray(rule) ? Object.keys(rule) : [])]).filter((key) => !lineOf(kind).includes(`\`${key}\``)).map((key) => `${kind}: ${key}`)), [], 'the reports page names every field each kind of report takes');
-  ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', '📖 Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
+  ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', 'Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
   ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**What can be pressed looks it**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
@@ -5121,7 +5121,7 @@ section('woven', async () => {
   ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
   ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', 'Nothing the human must know is only behind a press', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
   ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
-  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /A time to aim for, where the human gave one: it sets the pace, and a check still open then stays open/.test(flat('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
+  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /It sets the pace and closes nothing: no check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: 2h /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -5170,7 +5170,7 @@ section('style', async () => {
   const prose = shipped.filter(([f]) => f.endsWith('.md')).map(([f, text]) => [f, style.straysOf(text.replace(/`#{2,3} [^`\n]*`/g, ''))]);
   eq(prose.filter(([, lines]) => lines.length), [], 'no skill, agent or template puts an emoji anywhere but at the head of a section');
   const page = read(path.join(SRC, 'skills', 'write', 'visuals.md'));
-  for (const state of Object.values(STATES)) ok(page.includes(`| ${state.word} | ${state.color}, `), `the style page gives ${state.word} its colour`);
+  for (const [state, colour] of Object.entries({ done: 'green', running: 'blue', waiting: 'amber', stopped: 'red', todo: 'empty' })) ok(new RegExp(`^\\| ${colour} \\|.*\\b${STATES[state].word}\\b`, 'm').test(page), `the style page gives ${STATES[state].word} its colour`);
   const heads = [...listFiles(path.join(SRC, 'templates')).map((f) => read(path.join(SRC, 'templates', f))), read(path.join(SRC, 'skills', 'write', 'reports.md'))].join('\n');
   for (const [kind, mark] of Object.entries({ needs: '✋ Needs you', outcome: '🎯 Outcome', changed: '🔧 What changed', checks: '✅ Checks', evidence: '🧪 Evidence', catchup: '👋 Catch-up', heartbeat: '🫀 Heartbeat', landed: '✅ Landed', blocked: '⛔ Blocked', plan: '🧭 Plan' })) {
     ok(mark.startsWith(HEADINGS[kind]) && heads.includes(mark), `${mark} is one heading, in code and on the page`);
@@ -5407,6 +5407,77 @@ section('spec-behind', () => {
   eq(hook('git commit -am "feat: with its spec"'), null, 'a commit that brings the spec with it is left alone');
   git(surface, 'checkout', '-q', '--', spec);
   ok(/commit 6 in a row/.test(hook(`git -C "${surface.replace(/\\/g, '/')}" commit -m x`, repo)?.additionalContext ?? ''), 'and git -C from the main checkout is read too');
+});
+
+section('time', async () => {
+  const contract = await import(pathToFileURL(path.join(SCRIPTS, 'contract.mjs')).href);
+  const { clock } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const H = 3600000;
+  eq(['2h', '90m', '1h 30m', '1h30m', '2 hours', '0m', ''].map(contract.spanOf), [2 * H, 1.5 * H, 1.5 * H, 1.5 * H, null, null, null], 'a working time is hours and minutes');
+  eq([0, 45, 60, 100].map((m) => contract.spanWords(m * 60000)), ['0m', '45m', '1h', '1h 40m'], 'and is written the same way');
+  eq(contract.timesOf('2h, then 4h (the provider, then its API), then 5h (more)'), [{ ms: 2 * H, why: null }, { ms: 4 * H, why: 'the provider, then its API' }, { ms: 5 * H, why: 'more' }], 'a time that moved keeps each one and why');
+  eq([contract.timesOf('soon'), contract.timesOf('2h or so'), contract.timesOf(undefined)], [null, null, []], 'anything else is not a time');
+  eq([contract.timeWords({ time: '2h' }), contract.timeWords({ time: '2h', worked: 80 * 60000 }), contract.timeWords({ time: '2h, then 4h (x)', took: '3h 40m' }), contract.timeWords({ worked: H }), contract.timeWords({})],
+    ['2h set', '1h 20m of 2h', 'took 3h 40m of 4h, first set at 2h', '1h so far', null], 'and reads the same everywhere');
+
+  const repo = installedRepo('time');
+  const aep = aepIn(repo);
+  draft(repo, 'timed');
+  const opened = aep(repo, 'open', 'timed').out;
+  const { surface } = opened;
+  ok(/no time to aim for: set one with aep time 1-timed/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
+  const spec = path.join(surface, '.aep', 'efforts', '1-timed', 'spec.md');
+  const kept = path.join(repo, '.aep', 'scratch', '1-timed', 'time.json');
+  const count = () => json(read(kept))?.ms;
+  aep(surface, 'time', '1-timed', '1h');
+  ok(/^time: 1h$/m.test(read(spec)), 'aep time writes the first time into the spec');
+  const once = read(spec);
+  aep(surface, 'time', '1-timed', '1h');
+  eq(read(spec), once, 'and run twice it changes nothing');
+  ok(/say why it moves/.test(aep(surface, 'time', '1-timed', '2h').out.stop) && /no working time/.test(aep(surface, 'time', '1-timed', 'soon', '--why', 'x').out.stop) && read(spec) === once, 'a time moves only with why, and only to a time');
+
+  // The hook's count: a tick a minute, a pause left out, the owner told twice.
+  const start = Date.now() - 5 * H;
+  let at = start;
+  const tick = (minutes, more = {}) => { at += minutes * 60000; const said = clock({}, { cwd: surface, now: at, ...more }); if (fs.existsSync(kept)) fs.utimesSync(kept, new Date(json(read(kept)).at), new Date(json(read(kept)).at)); return said; };
+  eq([tick(0), count()], [null, 0], 'the first call starts the count');
+  tick(5);
+  tick(0.5);
+  eq(count(), 5 * 60000, 'a call half a minute later writes nothing');
+  tick(4.5);
+  eq(count(), 10 * 60000, 'and the next one counts it');
+  tick(60);
+  eq(count(), 10 * 60000, 'an hour with no call is no work');
+  const heard = [];
+  for (let n = 0; n < 14; n += 1) heard.push(tick(5));
+  eq(heard.map((said, n) => (said ? (n + 1) * 5 + 10 : null)).filter(Boolean), [45, 60], 'the owner is told at three quarters and when it is used, once each');
+  ok(/45m of the 1h set for 1-timed are used/.test(heard[6]) && /The 1h set for 1-timed is used \(1h worked\)/.test(heard[9]) && /No check is dropped, weakened or skipped/.test(heard[9]), 'in words that keep every check', [heard[6], heard[9]]);
+  const moved = aep(surface, 'time', '1-timed', '2h', '--why', 'the "API": (it) changed').out;
+  ok(/^time: "1h, then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
+  eq(aep(surface, 'check').code, 0, 'and the check passes it');
+  eq([tick(5, { by: 'aep:builder' }), Math.round(count() / 60000)], [null, 85], 'a helper\'s call counts, and the helper is told nothing');
+  ok(/1h 30m of the 2h/.test(tick(5)), 'the new time has its own two words');
+  const row = aep(repo, 'status', '--json').out.boards[0].efforts[0];
+  eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000 }, 'the board and the reports read it');
+  const whole = read(spec);
+  fs.writeFileSync(spec, whole.replace(/^time:.*$/m, 'time: 1h 40m   # as the human gave it'), 'utf8');
+  ok(/1h 35m of the 1h 40m/.test(tick(5)), 'the hook reads a time of two words whole, without its comment');
+  fs.writeFileSync(spec, whole, 'utf8');
+  fs.writeFileSync(kept, 'broken', 'utf8');
+  fs.utimesSync(kept, new Date(start), new Date(start));
+  eq([tick(5), count()], [null, 0], 'a count that cannot be read starts again');
+  fs.writeFileSync(kept, JSON.stringify({ ms: 100 * 60000, at }), 'utf8');
+
+  fs.writeFileSync(spec, read(spec).replace(/^- \[ \] (.*)$/gm, '- [x] $1: seen'), 'utf8');
+  fs.utimesSync(kept, new Date(at), new Date(at));
+  eq(tick(9.9), null, 'with every check ticked nothing is said');
+  git(surface, 'add', '-A');
+  git(surface, 'commit', '-q', '-m', 'feat: timed');
+  const closed = aep(surface, 'close', '1-timed');
+  const last = read(fs.existsSync(spec) ? spec : path.join(repo, 'none')) ;
+  ok(/^took: 1h 50m$/m.test(last), 'closing writes what was counted', [closed.out, last.slice(0, 400)]);
+  eq(clock({}, { cwd: surface, now: at + 5 * 60000 }), null, 'and a closed effort is counted no more');
+  ok(/medium 1h 50m \(the middle of 1\)|high 1h 50m|low 1h 50m/.test(aep(surface, 'time').out.summary), 'the next estimate starts from it', aep(surface, 'time').out.summary);
 });
 
 section('knowledge', async () => {
@@ -7129,7 +7200,7 @@ section('board-live', async () => {
 
   // One scale: a page's spaces and sizes of text are the shared ones.
   const own = (css) => (css.match(/(?:^|[;{\s])(?:padding|margin|gap|row-gap|column-gap|font(?:-size)?)(?:-\w+)*:[^;}]*\d(?:rem|em)\b[^;}]*/g) ?? []).map((rule) => rule.trim());
-  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details class="press"><menu class="sift"><aside class="key">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
+  eq([own(CSS.replace(glass.TOKENS, '').replace(glass.partsFor('<details><menu class="sift"><aside class="key">'), '')), own(reportCss)], [[], []], 'no page has a space or a text size of its own: they are the eight and the seven of glass.mjs');
   ok(own('.a{padding:1.1rem}').length === 1, 'and one that had would be seen');
   ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
   ok(!/var\(--(?:s\d|t\d|ink|solid|done|running|waiting|stopped)/.test(glass.SLIM_ALL) && glass.SLIM_ALL.includes(`--g:${/--done:([^;]*)/.exec(glass.TOKENS)[1]};`) && !/undefined/.test(glass.SLIM_ALL) && !/<style>|const CSS/.test(read(path.join(SCRIPTS, 'catchup.mjs')) + read(path.join(SCRIPTS, 'page.mjs'))) && /prefers-reduced-transparency:reduce/.test(glass.SLIM_ALL), 'a page in a chat is made of the same colours, spaces and sizes, and of nothing else');

@@ -8,7 +8,7 @@
 // meaning the key gives it, and whatever can be pressed is marked. The material
 // is `glass.mjs`'s.
 
-import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, legend, partsFor, press, sky, track, withWords, wordsIn } from './glass.mjs';
+import { LENS, PARTS, SHORT, SKY, TOKENS, badge, cells, legend, partsFor, sky, track, withWords, wordsIn } from './glass.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -130,7 +130,7 @@ ${cells([['done', count('merged')], ['running', count('flight')]], total, `${esc
 <h1>${title}</h1>
 <p class="say">${[under, landed].filter(Boolean).join(', ')}.</p>
 ${strips}
-${legend(['g', 'b', 'y', 'void', ...(board.efforts.some((effort) => laneState(effort) === 'stopped') ? ['r'] : [])], Boolean(open || waiting || next))}
+${legend(['g', 'b', 'y', 'void', ...(board.efforts.some((effort) => laneState(effort) === 'stopped') ? ['r'] : [])])}
 </header>`;
 }
 
@@ -148,12 +148,12 @@ function renderWaiting(data) {
 }
 
 /**
- * One section, the same everywhere: its heading, marked where something in it
- * can be pressed, one line that says what it shows, then what it holds.
+ * One section, the same everywhere: its heading, one line that says what it
+ * shows, then what it holds. Nothing says that it can be pressed: this is a site,
+ * not a page in a chat, and its buttons look like buttons.
  */
 const section = (id, title, says, body, kind = '') => {
-  const what = /class="sift"/.test(body) ? 'Press to filter' : /<details/.test(body) ? 'Press for more' : null;
-  return `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h"><span>${title}</span>${what ? ` ${press(what)}` : ''}</h2>${says ? `<p class="says">${says}</p>` : ''}\n${body}\n</section>`;
+  return `<section${kind ? ` class="${kind}"` : ''} id="${id}" aria-labelledby="${id}-h"><h2 id="${id}-h">${title}</h2>${says ? `<p class="says">${says}</p>` : ''}\n${body}\n</section>`;
 };
 
 function renderFlight(data) {
@@ -167,7 +167,7 @@ function renderFlight(data) {
     const waits = (effort.waiting ?? []).length;
     const word = effort.status === 'implemented' ? 'ready to merge' : effort.status === 'held twice' ? 'held by two branches' : waits ? 'needs you' : STATES[state].word;
     const total = Number(effort.checks?.total ?? 0);
-    const numbers = [effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? `, ${item.kind} ${item.target}` : ''}`)].filter(Boolean);
+    const numbers = [effort.time ? `Time: ${effort.time.words}` : null, effort.measure, ...(effort.measures ?? []).map((item) => `${item.name} ${item.value}${item.target ? `, ${item.kind} ${item.target}` : ''}`)].filter(Boolean);
     const above = effort.effort_level && effort.cap && data.levels.indexOf(effort.effort_level) > data.levels.indexOf(effort.cap);
     const last = own(times, effort.branch);
     const more = [
@@ -299,7 +299,7 @@ a{color:inherit}
 code{font-family:var(--mono);font-size:var(--code);overflow-wrap:anywhere}
 i{font-style:normal}
 :focus-visible{outline:3px solid var(--running);outline-offset:3px;border-radius:12px}
-${partsFor('<details class="press"><menu class="sift"><aside class="key">')}
+${partsFor('<details><menu class="sift"><aside class="key">')}
 #board{position:relative;max-width:70rem;margin-inline:auto;padding:var(--s4) var(--pad) var(--s7)}
 .soft{color:var(--ink-2)}
 .bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
@@ -312,7 +312,6 @@ box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-d
 #stamp{margin-left:var(--s3);padding-right:var(--s4);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
 h1{font:600 var(--t7)/1.1 var(--show);letter-spacing:-.025em;text-wrap:balance}
 h2{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);font:600 var(--t5)/1.25 var(--show);letter-spacing:-.012em}
-h2 .press{font-family:var(--type);letter-spacing:0}
 h2 code{font:inherit}
 h3{font-size:var(--t4);font-weight:600;line-height:1.35;text-wrap:pretty}
 .says{margin:var(--s1) 0 var(--s5);color:var(--ink-2)}

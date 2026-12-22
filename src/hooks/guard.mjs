@@ -1788,7 +1788,7 @@ function projectOf(cwd) {
         // In a worktree `.git` is a file that names the folder git keeps for it.
         const kept = /^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(top, '.git'), 'utf8'))?.[1].trim();
         const main = kept && /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(path.resolve(top, kept))?.[1];
-        return { main: main || top, top };
+        return { main: main || top, top, kept: main ? path.resolve(top, kept) : null };
       } catch {
         return { main: top, top };
       }
@@ -1878,10 +1878,17 @@ function leavesRunning(toolName, toolInput, cwd) {
 }
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
-function effortOf({ main, top }, cwd, command) {
+function effortOf({ main, top, kept }, cwd, command) {
   const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
   if (named || canonical(main) === canonical(top)) return named ?? null;
-  const branch = git(top, ['symbolic-ref', '--short', '-q', 'HEAD'])?.split('/').pop();
+  // Read from git's own file: this runs before every call, and starting git costs more than the rest of it.
+  let head = null;
+  try {
+    head = kept && fs.readFileSync(path.join(kept, 'HEAD'), 'utf8');
+  } catch {
+    // Asked of git below.
+  }
+  const branch = (head ? /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1].trim() : git(top, ['symbolic-ref', '--short', '-q', 'HEAD']))?.split('/').pop();
   return branch && fs.existsSync(path.join(top, '.aep', 'efforts', branch)) ? branch : null;
 }
 
@@ -1929,6 +1936,63 @@ export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = 
   } catch {
     // The call matters more than its record.
   }
+}
+
+// --- the working time -----------------------------------------------------------------
+
+/** The longest pause between two calls that is still work: past it, nobody was at it. As `aep usage` counts. */
+const PAUSE_MS = 10 * 60 * 1000;
+/** The count is written once a minute at most, so nearly every call only looks at a file's date. */
+const COUNT_EVERY_MS = 60 * 1000;
+
+const minutesOf = (span) => Number(/(\d+)h/.exec(span)?.[1] ?? 0) * 60 + Number(/(\d+)m/.exec(span)?.[1] ?? 0);
+const inHours = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)}h` : '', minutes % 60 || minutes < 60 ? `${minutes % 60}m` : ''].filter(Boolean).join(' ');
+
+/**
+ * Counts the time an effort is worked on, in the main checkout's
+ * `.aep/scratch/<effort>/time.json`: the time between one call and the next,
+ * where it is under ten minutes, however many agents make them. Returns what to
+ * tell its owner, once at three quarters of the spec's `time:` and once past
+ * it, or null. The model times nothing and is asked nothing until then.
+ */
+export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.now() } = {}) {
+  const project = projectOf(cwd);
+  const effort = project && effortOf(project, cwd, String(toolInput?.command ?? toolInput?.file_path ?? ''));
+  if (!effort) return null;
+  const spec = [project.top, path.join(project.main, '.aep', 'worktrees', effort)].map((top) => path.join(top, '.aep', 'efforts', effort, 'spec.md')).find((file) => fs.existsSync(file));
+  if (!spec) return null;
+  const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (stat && now - stat.mtimeMs < COUNT_EVERY_MS && now >= stat.mtimeMs) return null;
+  const text = fs.readFileSync(spec, 'utf8');
+  if (fieldIn(text, 'status') !== 'accepted') return null;
+  const before = (stat && json(fs.readFileSync(file, 'utf8'))) || { ms: 0, at: now };
+  const gap = now - before.at;
+  const next = { ...before, ms: before.ms + (gap > 0 && gap < PAUSE_MS ? gap : 0), at: now };
+  // The whole line: a time is more than its first word.
+  const set = (/^time:[ \t]*(.*)$/m.exec(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')?.[1] ?? '').replace(/\s#.*$/, '').replace(/\([^()]*\)/g, '').split(', then ').pop().replace(/["']/g, '').trim();
+  const [goal, worked] = [minutesOf(set), Math.round(next.ms / 60000)];
+  const mark = !goal || by ? 0 : worked >= goal ? 100 : worked >= goal * 0.75 ? 75 : 0;
+  const boxes = mark ? text.match(/^- \[[ x]\]/gim) ?? [] : [];
+  const open = boxes.filter((box) => !/x/i.test(box)).length;
+  const old = before.told?.of === goal ? before.told.at : 0;
+  const says = open > 0 && mark > old;
+  if (says) next.told = { of: goal, at: mark };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const part = `${file}.${process.pid}`;
+  fs.writeFileSync(part, JSON.stringify(next), 'utf8');
+  try {
+    fs.renameSync(part, file);
+  } catch {
+    fs.rmSync(part, { force: true });
+    return null;
+  }
+  if (!says) return null;
+  const left = `${open} of ${boxes.length} checks ${open === 1 ? 'is' : 'are'} open`;
+  const move = `aep time ${effort} <new time> --why "<what took longer>"`;
+  return mark === 100
+    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Set the time it now needs, with why: ${move}. A time the human gave is theirs: say in your next report that it is passed, and what you need. No check is dropped, weakened or skipped to fit a time.`
+    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
 }
 
 // --- a spec left behind -----------------------------------------------------------
@@ -2086,13 +2150,15 @@ function main() {
   const cwd = event.cwd || process.cwd();
   const result = decide(event.tool_name, event.tool_input, { cwd });
   if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
-  let behind = null;
-  try {
-    if (result.decision !== 'deny') behind = specBehind(event.tool_name, event.tool_input, cwd);
-  } catch {
-    // A word of advice never stops a call.
+  const said = [];
+  for (const advice of result.decision === 'deny' ? [] : [() => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
+    try {
+      said.push(advice());
+    } catch {
+      // A word of advice never stops a call.
+    }
   }
-  const output = hookOutput(result, behind);
+  const output = hookOutput(result, said.filter(Boolean).join('\n\n') || null);
   if (output) process.stdout.write(JSON.stringify(output));
 }
 

@@ -518,6 +518,63 @@ export function stageLabel({ stage, round = null, build = null }) {
   return `${stage}${round ? ` ${round}/${REVIEW_ROUNDS}` : ''}${build > 1 ? ` (build ${build})` : ''}`;
 }
 
+/** `2h`, `90m` or `1h 30m` in milliseconds, or null. */
+export function spanOf(value) {
+  const match = /^(?:(\d{1,3})h)?\s?(?:(\d{1,4})m)?$/.exec(String(value ?? '').trim());
+  const ms = match ? (Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0)) * 60000 : 0;
+  return ms || null;
+}
+
+/** Milliseconds as `1h 20m`, to the minute. */
+export function spanWords(ms) {
+  const minutes = Math.round(ms / 60000);
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+  return [h ? `${h}h` : '', m || !h ? `${m}m` : ''].filter(Boolean).join(' ');
+}
+
+export const TIME_SAYS = 'a working time (2h, 90m, 1h 30m), and what aep time adds when it moves: "2h, then 4h (why)"';
+
+/**
+ * A spec's `time:`: each working time that was set, the first one first, with
+ * why it moved: `[{ ms, why }]`. Null when it is anything else; empty when unset.
+ */
+export function timesOf(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return [];
+  const out = [];
+  let rest = text;
+  while (rest) {
+    const match = /^(\d[\dhm ]*?)(?: \(([^()]*)\))?(?:, then |$)/.exec(rest);
+    const ms = match && spanOf(match[1]);
+    if (!ms) return null;
+    out.push({ ms, why: match[2] ?? null });
+    rest = rest.slice(match[0].length);
+  }
+  return out;
+}
+
+/** The working time the hooks counted for an effort, from the main checkout's scratch, or null. */
+export function workedOn(aepDir, effort) {
+  try {
+    const { ms } = JSON.parse(fs.readFileSync(path.join(aepDir, 'scratch', effort, 'time.json'), 'utf8'));
+    return Number.isFinite(ms) && ms >= 60000 ? ms : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An effort's time in words, the same everywhere: what was worked against what was set, and where it first stood. */
+export function timeWords({ time = null, took = null, worked = null } = {}) {
+  const set = timesOf(time) ?? [];
+  const done = spanOf(took);
+  const [first, last] = [set[0], set.at(-1)];
+  const spent = done ?? worked;
+  if (!last) return done ? `took ${spanWords(done)}` : worked ? `${spanWords(worked)} so far` : null;
+  const moved = first !== last ? `, first set at ${spanWords(first.ms)}` : '';
+  if (!spent) return `${spanWords(last.ms)} set${moved}`;
+  return `${done ? 'took ' : ''}${spanWords(spent)} of ${spanWords(last.ms)}${moved}`;
+}
+
 export function heartbeatMinutes(value) {
   if (value === 'off') return 0;
   const match = /^(\d+)(m|h)$/.exec(String(value ?? ''));

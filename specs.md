@@ -417,7 +417,7 @@ anything is built. What a request to change something does not mark stays as it 
 work gets a rough version early and at most two passes over it, each kept
 only where it beats the last. Speed work is measured, fixes the biggest cause,
 and keeps only what is clearly faster. A time to aim for sets the pace and
-closes no check. A drive page lists the controls of an app that only a mouse
+closes no check (11.3). A drive page lists the controls of an app that only a mouse
 and keys can reach.
 
 ### 11.3 The effort spec
@@ -433,7 +433,7 @@ check` rejects any other value), optional `vision:` and `builds-on:`,
 optional `reviewed:` and `rounds:`, the review record `aep review` writes
 (11.5), and optional `stage:` (`plan`, `build`, `prove`, `review`, with an optional round
 as `review 2`, or `land`; `aep check` rejects any other value), `title:` (its name, 11.15),
-`heartbeat:` (11.14) and `measures:`, a measured effort's numbers, each
+`heartbeat:` (11.14), `time:` and `took:` (below) and `measures:`, a measured effort's numbers, each
 `{ name: legality, value: 95%, at-least: 90%, run: nightly 12-20 }`, with
 `at-most:` for one to keep down and the run it came from. `aep check` rejects a
 measure whose value and target are in two units or start with no number. The
@@ -444,6 +444,19 @@ owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run goes under `# Needs you` as a step for them. 4.x specs
 remain valid history.
+
+**Time.** A spec sets the working time it aims for in `time:`, estimated from what
+finished efforts of its level took (`aep time`), or as the human gave it. No model
+keeps the time: the guard hook, which runs on an agent's calls anyway, counts the
+time between them where it is under ten minutes, however many agents work, and
+writes once a minute at most to `.aep/scratch/<effort>/time.json`. The owner is told
+twice, at three quarters and once it is used, and only while a check is open.
+`aep time <effort> <new time> --why "<why>"` moves it, and the spec keeps every time
+that was set: `"2h, then 4h (the provider changed its API)"`. `aep close` writes what
+was counted to `took:`, which the next estimate starts from. The board, the catch-up
+and the landed report show it. It closes no check, and drops none; one the human gave
+is the human's to move. Where a runtime runs no hook, nothing is counted, and the
+spec has its `time:` alone.
 
 ### 11.4 Helpers
 
@@ -835,7 +848,7 @@ started). On a page a colour or a pattern has one meaning everywhere (`MEANINGS`
 `glass.mjs`): green new, better or finished; blue an agent at work; amber the
 human's to give or decide, so what waits for anything else has no colour; red
 stopped, failed or lost; striped grey how it was before; empty not done yet. A page
-in a chat carries a key to those it uses, and marks whatever can be pressed; progress as a bar of cells that can be counted, one for each of the
+in a chat carries a key to those it uses, and marks whatever can be pressed (the board, a site, has no such mark); progress as a bar of cells that can be counted, one for each of the
 five stages (`■■■◧□`) or for each thing there is (`■■■□` 3 of 4), a tenth each
 past ten; the same order everywhere, what needs the human first; local 24-hour
 times, with the day when it is not today; and one emoji for each kind of
@@ -1365,6 +1378,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
+| explain | `components` |
 | manage | `upgrade`, `upgrade-4`, `fresh`, `audit` |
 
 ## 17. Plugins and adapters

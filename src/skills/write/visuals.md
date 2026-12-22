@@ -42,7 +42,7 @@ keep their style.
   is under way, what comes next, the detail.
 
 A chat page ends with the key to the colours it used, and an explanation opens
-with it. **What can be pressed** has raised edges and a dark "Press" mark on its
+with it. **What can be pressed** has raised edges and, in a chat page alone, a dark "Press" mark on its
 heading, and nothing the human must know is only behind it. The scripts add both.
 
 ## Each part, in each place

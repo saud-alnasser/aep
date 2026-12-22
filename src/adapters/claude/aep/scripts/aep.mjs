@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -2125,7 +2125,7 @@ function open(root, args) {
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
-      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
+      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for: set one with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
   };
 }
 
@@ -2425,7 +2425,11 @@ function close(root, args, { keep = false } = {}) {
   }
 
   if (stopReason) appendToSection(spec.file, 'Needs you', `- stopped: ${stopReason}`);
-  else if (spec.status !== 'implemented') fs.writeFileSync(spec.file, setField(fs.readFileSync(spec.file, 'utf8'), 'status', 'implemented'), 'utf8');
+  else if (spec.status !== 'implemented') {
+    const worked = workedOn(aepIn(where.main, where), effort);
+    const text = setField(fs.readFileSync(spec.file, 'utf8'), 'status', 'implemented');
+    fs.writeFileSync(spec.file, worked ? setField(text, 'took', spanWords(worked)) : text, 'utf8');
+  }
   if (friction.length > 0) {
     const file = path.join(aepIn(surface, where), 'friction.md');
     if (!fs.existsSync(file)) {
@@ -3368,6 +3372,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
     const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, on: false });
     const { measures } = measuresOf(fields);
+    const timed = { time: fields.time, took: fields.took, worked: workedOn(aepIn(where.main, where), effort) };
     efforts.push({
       effort,
       name: nameOf({ effort, title: fields.title }),
@@ -3394,6 +3399,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
       stage_index: stage.index,
       ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       ...(measures.length ? { measures } : {}),
+      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked } } : {}),
       ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
@@ -4379,6 +4385,58 @@ function note(root, args) {
   return { effort, kept: true, note: text, summary: `noted on ${effort}'s lane of the board` };
 }
 
+/** What finished efforts took here, by level, from the `took:` that closing wrote: `{ high: [ms, …] }`. */
+function tookHere(root) {
+  const took = {};
+  const dir = path.join(root, 'efforts');
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
+    const { fields } = readSpec(path.join(dir, name));
+    const ms = fields.status === 'implemented' ? spanOf(fields.took) : null;
+    if (ms) (took[fields.effort ?? 'medium'] ??= []).push(ms);
+  }
+  return took;
+}
+const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) / 2)];
+/** Those in words, for `level` alone or for each: what an estimate starts from. */
+function tookWords(root, level = null) {
+  const took = tookHere(root);
+  const said = EFFORT_CAPS.filter((one) => took[one] && (!level || one === level)).map((one) => `${one} ${spanWords(middle(took[one]))} (the middle of ${took[one].length})`);
+  return said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+}
+
+/**
+ * `aep time [<effort>] [<2h>] [--why "<…>"]`: the working time an effort aims
+ * for. Without an effort, what finished ones took, to estimate from. With a
+ * time it is written to the spec's `time:`, after the ones before it and with
+ * why it moved, so the spec keeps what was first set. What was worked is the
+ * hooks' count, never a guess.
+ */
+function time(root, args) {
+  const [name, ...rest] = args.positional;
+  if (!name) return { took: tookHere(root), summary: tookWords(root) };
+  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
+  const effort = pickEffort(known, name);
+  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
+  const file = path.join(root, 'efforts', effort, 'spec.md');
+  const { fields } = readSpec(path.dirname(file));
+  const typical = tookWords(root, fields.effort ?? 'medium');
+  const worked = workedOn(mainAep(root), effort);
+  const set = timesOf(fields.time);
+  if (set === null) throw new Stop(`${effort}: time: is "${fields.time}", and takes ${TIME_SAYS}`);
+  const words = (value) => timeWords({ time: value, took: fields.took, worked });
+  if (!rest.length) return { effort, set: fields.time ?? null, worked, summary: `${effort}: ${words(fields.time) ?? 'no time is set'}. ${typical.charAt(0).toUpperCase()}${typical.slice(1)}` };
+  const ms = spanOf(rest.join(' '));
+  if (!ms) throw new Stop(`"${rest.join(' ')}" is no working time: write 2h, 90m or 1h 30m`);
+  if (fields.status === 'implemented') throw new Stop(`${effort} is closed, so its time stays as it was`);
+  if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
+  const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
+  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : spanWords(ms);
+  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length ? `"${next}"` : next), 'utf8');
+  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit` };
+}
+
 // --- footprint --------------------------------------------------------------------------
 
 const scratchOf = (where) => path.join(aepIn(where.main, where), 'scratch');
@@ -4506,6 +4564,7 @@ const COMMANDS = {
   bodies,
   settings,
   note,
+  time,
   upgrade,
 };
 
@@ -4633,6 +4692,8 @@ const USAGE = [
   '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
   '        --share <dir>                                   the page as it is now, to publish, nothing local',
   '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
+  '  time [<effort>] [<2h>] [--why <why>]                 the working time an effort aims for, with what is',
+  '                                                        worked of it; alone: what finished ones took',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',

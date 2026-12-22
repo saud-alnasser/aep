@@ -20,6 +20,7 @@ import { boardFor, knownBase } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
+import { timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, withWords, wordsIn } from './glass.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
 
@@ -86,7 +87,7 @@ const header = (tone, kind, title, line) => `<header class="s ${tone}"><h1>${HEA
 
 /** Each kind drawn from what the agent gave and what the repository says: `{ title, body, markdown }`. */
 export const DRAW = {
-  landed(input, { title, checks = [], vision = null, unblocks = [] }) {
+  landed(input, { title, checks = [], time = null, vision = null, unblocks = [] }) {
     const name = `Landed \u00b7 ${title}`;
     const compared = input.before && input.after;
     const done = checks.filter((check) => check.done).length;
@@ -95,7 +96,7 @@ export const DRAW = {
       body: [
         header('g', 'landed', inline(name), `<p class="on">${inline(input.can)}</p>${vision ? `<div>${amount(`Landed in ${vision.title}`, vision.merged, vision.total)}</div>` : ''}`),
         ...(compared ? [section('What changed', `<div class="k">${card('old', 'Before', input.before)}${card('g', 'Now', input.after)}</div>`)] : []),
-        ...(checks.length ? [section('How it was checked', `<div class="s n"><div>${amount('Checks', done, checks.length)}</div><details><summary>The ${plural(checks.length, 'check')}</summary>${checks.map((check) => `<p>${badge(check.done ? 'g' : 'n', check.done ? 'met' : 'open')}${inline(check.text)}</p>`).join('')}</details></div>`)] : []),
+        ...(checks.length ? [section('How it was checked', `<div class="s n"><div>${amount('Checks', done, checks.length)}</div><details><summary>The ${plural(checks.length, 'check')}</summary>${checks.map((check) => `<p>${badge(check.done ? 'g' : 'n', check.done ? 'met' : 'open')}${inline(check.text)}</p>`).join('')}</details>${time ? `<p><small>Time</small> ${inline(time)}</p>` : ''}</div>`)] : []),
         ...(unblocks.length ? [section('What waited for it', `<div class="s n">${unblocks.map((item) => `<p>${badge(item.running ? 'b' : 'n', item.running ? 'running' : 'ready to start')}<b>${inline(item.title)}</b> ${inline(item.outcome ?? '')}</p>`).join('')}</div>`)] : []),
         ...(input.note ? [`<p>${inline(input.note)}</p>`] : []),
       ],
@@ -104,6 +105,7 @@ export const DRAW = {
         ...(vision ? [`${inMarkdown(amountBar(vision.merged, vision.total))} ${vision.merged} of ${vision.total} landed in ${vision.title}`, ''] : []),
         ...(compared ? ['| Before | Now |', '| --- | --- |', `| ${cell(input.before)} | ${cell(input.after)} |`, ''] : []),
         ...(checks.length ? [`${inMarkdown(amountBar(done, checks.length))} ${done} of ${plural(checks.length, 'check')} met`, ''] : []),
+        ...(time ? [`- **Time:** ${time}`, ''] : []),
         ...unblocks.map((item) => `- **Unblocks:** ${item.title}, ${item.running ? 'running' : 'ready to start'}`), ...(unblocks.length ? [''] : []),
         ...(input.note ? [input.note] : []),
       ],
@@ -207,8 +209,9 @@ function factsOf(top, root, name, kind) {
   const file = `${rel}/efforts/${scope.name}/spec.md`;
   const at = here?.surface && path.join(here.surface, ...file.split('/'));
   const spec = at && fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : git(board.repo, ['show', `${here?.branch ?? base}:${file}`]);
-  const own = /^title:[ \t]*(\S.*)$/m.exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(spec)?.[1] ?? '')?.[1];
-  const facts = { title: here ? scope.title : nameOf({ effort: scope.name, title: own?.replace(/^(["'])(.*)\1\s*$/, '$2') ?? null }), checks: checksIn(spec), unblocks: [] };
+  const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(spec)?.[1] ?? '';
+  const field = (name) => new RegExp(`^${name}:[ \\t]*(\\S.*)$`, 'm').exec(head)?.[1].replace(/^(["'])(.*)\1\s*$/, '$2').trim() ?? null;
+  const facts = { title: here ? scope.title : nameOf({ effort: scope.name, title: field('title') }), checks: checksIn(spec), time: timeWords({ time: field('time'), took: field('took'), worked: workedOn(path.join(board.repo, ...rel.split('/')), scope.name) }), unblocks: [] };
   for (const vision of board.visions) {
     const rows = mapOf(vision, board.efforts, landed);
     const row = rows.find((item) => item.effort === scope.name);

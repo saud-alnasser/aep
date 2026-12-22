@@ -38,7 +38,7 @@ import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, withWords } from './glass.mjs';
-import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
+import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
 const THREADS = ['running', 'waiting', 'ended', 'stopped', 'failed'];
@@ -148,7 +148,7 @@ function factsOf(views, merged, decisions) {
     efforts: Object.fromEntries(views.filter((view) => view.state !== 'done').map((view) => [view.name, {
       stage: view.label, ticked: view.checks.ticked, total: view.checks.total,
       measures: Object.fromEntries(view.measures.map((item) => [item.name, item.value])),
-      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.output?.over ? { over: true } : {}),
+      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.time?.set ? { time: view.time.set } : {}), ...(view.output?.over ? { over: true } : {}),
     }])),
   };
 }
@@ -190,6 +190,7 @@ function changesOf(before, after, sizes = {}) {
       if (was.measures[key] !== value) parts.push(was.measures[key] === undefined ? `${key} ${value}` : `${key} ${was.measures[key]} \u2192 ${value}`);
     }
     if (was.measure !== now.measure && now.measure) parts.push(now.measure);
+    if (was.time && now.time && was.time !== now.time) parts.push(`time ${spanWords(was.time)} \u2192 ${spanWords(now.time)}`);
     if (now.over && !was.over) parts.push(`takes ${sizes[name]}`);
     const asked = now.asks.filter((item) => !was.asks.includes(item)).length;
     if (asked) parts.push(`asks ${plural(asked, 'new thing')} of you`);
@@ -240,7 +241,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
       name: effort.effort, title: effort.name ?? nameOf({ effort: effort.effort }), ...standing(effort, said, now),
       index: effort.landed ? STAGES.length - 1 : effort.stage_index ?? 0, label: effort.landed ? 'Landed' : capital(effort.stage_label ?? effort.stage ?? STAGES[0]),
       checks: effort.checks ?? { ticked: 0, total: 0 }, measures: effort.measures ?? [], measure: effort.measure ?? null,
-      output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || effort.told?.now || null, next: said?.next?.trim() || effort.told?.next || null,
+      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || effort.told?.now || null, next: said?.next?.trim() || effort.told?.next || null,
     };
   });
   // A report on everything has no thread of its own to wake another from.
@@ -379,6 +380,7 @@ export function renderMarkdown(report) {
     if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
     for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
     if (view.measure) out.push(`- ${view.measure}`);
+    if (view.time) out.push(`- **Time:** ${view.time.words}`);
     if (worthSaying(view.output)) out.push(`- Takes ${view.output.words}`);
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
     out.push('');
@@ -420,6 +422,7 @@ export function renderHtml(report) {
         return `<div class="${SHORT[measureState(item)]}">${line(item.name, `<b>${escape(measureWords(item))}</b>`)}${item.percent ? bar(0, 100, `${escape(item.name)}: ${own} of 100`, { here: own, goal: item.goal, most: 40 }) : ''}</div>`;
       }),
       view.measure ? `<p>${soft(escape(view.measure))}</p>` : '',
+      view.time ? told('Time', view.time.words) : '',
       worthSaying(view.output) ? `<p class="${view.output.over ? 'r' : 'n'}"><b class="t">Takes ${escape(view.output.words)}</b></p>` : '',
       told('Done', view.done), told('Next', view.next),
     ].join('');

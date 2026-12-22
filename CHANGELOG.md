@@ -96,6 +96,10 @@ touches no words of yours until you accept the diff.
   block or a plan from a few words of the agent's and what the repository knows, as a
   page and as Markdown. The catch-up and the heartbeat share the look, and with three
   or more efforts you can filter them.
+- **A time to aim for, and what it really took.** Every spec sets a working time, estimated
+  from what earlier efforts took. A hook counts it, so no model does, and tells the
+  agent at three quarters and when it is used. If more is needed, `aep time` moves it
+  and the spec keeps the first time, the new one and why. No check is dropped to fit.
 - **Seven habits for the current models**, from Anthropic's advice on Opus 5.6: hand on
   the picture itself, list where sources disagree, leave alone what was not marked,
   get visual work rough first and then improve it, measure before making anything
