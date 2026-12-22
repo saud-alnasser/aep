@@ -5,6 +5,7 @@ effort: medium
 merge: human
 bypass: never
 allow: []
+review: "one round: 1 Important and 3 smaller, all fixed; none open"
 time: "40m (two small fixes with tests, one review, the suite once at nine minutes)"
 ---
 
@@ -23,14 +24,15 @@ not in the index; an effort's `vision:` line, its status and a page's line are.
 - Nothing else changes.
 
 # Checks
-- [ ] `aep status` prints a vision's thread limit, one or several, and a test runs it there.
-- [ ] No other script or hook uses a name it does not have.
-- [ ] `aep close` and `aep land` write the index before they run the gate.
-- [ ] The changelog says both, and the whole suite passes.
+- [x] `aep status` prints a vision's thread limit, one or several, and a test runs it there: `catchup` section, with 1 and 10 threads
+- [x] No other script or hook uses a name it does not have: TypeScript's undefined-name check over all scripts and hooks finds none
+- [x] `aep close` and `aep land` write the index before they run the gate: `gate` section: a stale index stops neither, the close commits it, a failed one puts it back
+- [x] The changelog says both, and the whole suite passes: 60 of 60 sections, `aep check` 0 failures
 
 # Out of scope
 Anything else in the 5.8.4 report.
 
 # Decisions
+- `aep gate` puts the index back as it was: the review showed a changed one stops the next command.
 
 # Needs you
