@@ -5270,7 +5270,7 @@ section('catchup', async () => {
   const timeless = (text) => text.replace(/\d\d:\d\d|\d+ GB free/g, '');
   eq(timeless(again.stdout), timeless(r.stdout), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
-  ok(/^show: the report above, copied line by line/m.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+  ok(/^show: the report above, copied line by line; what/m.test(r.stdout) && !/show it where your runtime can/.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
 
   // What is done, under way and next comes from files, so no thread is read for it.
   const past = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');

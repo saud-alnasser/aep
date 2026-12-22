@@ -1775,7 +1775,8 @@ function namedBy(toolName, toolInput, cwd) {
   let targets = [];
   if (WRITE_TOOLS.has(toolName)) targets = [toolInput.file_path ?? toolInput.notebook_path ?? toolInput.path].filter((target) => typeof target === 'string' && target).map((target) => path.resolve(cwd, target));
   else if (SHELL_TOOLS.has(toolName)) {
-    const command = String(toolInput.command ?? '');
+    // PowerShell takes `\` between folders on every system, and escapes nothing with it.
+    const command = toolName === 'PowerShell' && path.sep === '/' ? String(toolInput.command ?? '').replace(/\\/g, '/') : String(toolInput.command ?? '');
     const lower = spellOut(command).replace(/\\/g, '/').toLowerCase();
     if (!/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase())) && !isTemp(cwd)) return out;
     targets = commandsIn(command, cwd).flatMap(({ dir, words, targets: written, command: run }) => {

@@ -142,8 +142,8 @@ entrypoint changed before they accepted the diff.
   review showed that two newer copies of the same settings prove nothing: Cargo
   keeps copies apart by their dependencies too, and may start the oldest. Its second
   round showed that a quiet folder proves nothing either, so the running programs
-  are looked at. The two review rounds were spent by then, so this fix and the
-  guard's have tests and a run against real Cargo, and no reviewer's eyes.
+  are looked at. The two review rounds were spent by then, and the human
+  asked for one more look at this fix and the guard's.
 - **A `#` two shells read differently is judged both ways**, and the stricter
   answer stands.
 - **A `trim` runs on a beat, not at the end of a turn**, since it can take minutes

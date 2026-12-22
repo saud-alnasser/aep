@@ -194,10 +194,11 @@ export function programs() {
       return null;
     }
   }
-  const out = run('ps', ['-axww', '-o', 'pid=,ppid=,lstart=,command=']);
+  const out = run('ps', ['-axww', '-o', 'pid=,ppid=,stat=,lstart=,command=']);
   if (out === null) return null;
   return out.split('\n').flatMap((line) => {
-    const said = /^\s*(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)$/.exec(line);
+    const said = /^\s*(\d+)\s+(\d+)\s+([^Z\s]\S*)\s+(\S+\s+\S+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)$/.exec(line);
+    // One that ended, and only waits for its parent to take note (`Z`), runs no more.
     if (!said) return [];
     let cwd = null;
     try {
@@ -205,7 +206,7 @@ export function programs() {
     } catch {
       // Not Linux, or another person's program.
     }
-    return [{ pid: Number(said[1]), parent: Number(said[2]), started: said[3], command: said[4], cwd }];
+    return [{ pid: Number(said[1]), parent: Number(said[2]), started: said[4], command: said[5], cwd }];
   });
 }
 
@@ -378,9 +379,14 @@ export function endOne(item) {
 function alive(pid) {
   try {
     process.kill(pid, 0);
-    return true;
   } catch {
     return false;
+  }
+  try {
+    // Ended, and its parent has not taken note yet.
+    return !/^ Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(')').pop());
+  } catch {
+    return true;
   }
 }
 

@@ -457,8 +457,10 @@ export function renderHtml(report) {
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
 function stepsOf(report, page, added = []) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = ['show: the report above, copied line by line or as its page; what you did comes after it'];
-  if (page) lines.push(`page: ${page} (show it where your runtime can; --html prints it)`);
+  // A page an agent writes out costs about ten times the Markdown, and a beat comes every hour.
+  const beat = report.kind === 'heartbeat';
+  const lines = [`show: the report above, copied line by line${beat ? '' : ' or as its page'}; what you did comes after it`];
+  if (page) lines.push(`page: ${page} (${beat ? 'only where the human asks for it' : 'show it where your runtime can; --html prints it'})`);
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   if (report.kind === 'heartbeat' && report.scope.type === 'vision' && landed.length) lines.push(`relay: ${landed.join(', ')} landed; tell the open efforts it touches to take the default branch in`);
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);

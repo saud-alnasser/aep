@@ -77,7 +77,8 @@ at once, so a beat that never comes is noticed.
 
 1. List the threads once. Read the last message only of one that stopped,
    failed, ended or asks something since the last beat.
-2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
+2. `aep catchup <name> --beat --input -`, with the same JSON; copy the
+   Markdown as printed. Its page costs far more, so only on request.
 3. Do what its last lines say, and nothing more: what landed to relay, whom to
    wake, what to launch, what this project adds
    (`[[templates/heartbeat.template]]`), and the timer.

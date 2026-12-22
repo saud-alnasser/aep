@@ -81,7 +81,8 @@ touches no words of yours until you accept the diff.
 - **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
   `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
   upgrade by itself changes no `CLAUDE.md`.
-- The heartbeat's message is shorter and reads only the threads that moved.
+- The heartbeat's message is shorter and reads only the threads that moved. A beat
+  is Markdown; its page is there for when you ask.
 - The writing rules no longer steer tone. The controlled language, the list of
   words to avoid and the advice on voice are gone; what stays is for the reader:
   the answer first, plain short sentences, exact names.
