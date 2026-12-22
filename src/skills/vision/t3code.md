@@ -38,8 +38,8 @@ Fill in every `<...>`:
 
 ```
 /goal Effort <effort> is closed by `aep land` or `aep close`, every check in
-its spec.md ticked with evidence or closed with --stop naming what only the
-human can settle, and its report is sent to the vision thread.
+its spec.md that is not marked human: ticked with evidence or closed with --stop
+naming what only the human can settle, and its report is sent to the vision thread.
 
 Run /aep:effort on <effort> in this worktree. Read the vision first:
 <main checkout>/.aep/visions/<vision>.md. You own the design and the build.

@@ -65,7 +65,7 @@ to their settings.
 ## The heartbeat
 
 While efforts run, the vision keeps a heartbeat: the catch-up report on a
-timer, every 30 minutes or as the vision file's `heartbeat:` says.
+timer, every 30 minutes or as `heartbeat:` in `.aep/settings.local.md` says.
 `[[skills/catchup]]` is the whole of it: the report, arming the timer, and who
 may be woken. What a vision adds, on each beat and on every wake between them,
 before the report:
@@ -75,7 +75,8 @@ before the report:
    (`[[skills/effort/runtimes]]`).
 2. Relay what landed: read new reports, and bring the efforts a merge touches
    up to date.
-3. Launch what became ready; the report names it.
+3. Launch what became ready; the report names it, and what to hold back where
+   the human set `vision-threads`.
 
 When the human comes back, or asks where things are, run the same report
 without `--beat`, and point at the board for the rest.

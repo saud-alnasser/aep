@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { STANDING, sessionVision, usualWord, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STANDING, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -81,7 +81,7 @@ function asksOnly([command, ...rest]) {
   if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
   if (command === 'worktree') return rest[0] === 'list' && answers.trees;
   if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)); // two commits; the working tree is asked again
-  return ['rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
+  return ['grep', 'rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
 }
 
 /**
@@ -1920,20 +1920,30 @@ function reenter(where, settings, effort, branch) {
   return out(surface, 'recreated', { setup }, warnings);
 }
 
-/** Gives an open effort the vision `--vision` names, committed in its own checkout; a second run finds it there. */
+/** The human's own no to this effort, as a hook or an agent wrote it from their words: a `merge: human` that says more than the template's. */
+const saidNo = (text) => { const [, note] = /^merge:[ \t]*(?:human|ask)[ \t]+#[ \t]*(.+)$/m.exec(text) ?? []; return Boolean(note) && !/^human \(or ask/.test(note); };
+
+/** A spec given to a vision: its line, and where the human said no to this effort alone, that their no still holds under the vision's yes. */
+function givenTo(text, slug) {
+  const linked = setField(text, 'vision', slug);
+  return saidNo(text) && !/^grants:/m.test(text) ? setField(linked, 'grants', `${'own'.padEnd(16)} # the human answered for this one before it was ${slug}'s`) : linked;
+}
+
+/** Gives an open effort the vision `--vision` names, or takes it out with `none`, committed in its own checkout; a second run finds it done. */
 function linkVision(where, settings, effort, branch, slug) {
-  if (!slug || slug === 'none') return {};
-  if (!fs.existsSync(path.join(aepIn(where.main, where), 'visions', `${slug}.md`))) throw new Stop(`no vision named ${slug} in ${where.aepRel}/visions/ of the main checkout`);
+  if (!slug) return {};
+  if (slug !== 'none' && !fs.existsSync(path.join(aepIn(where.main, where), 'visions', `${slug}.md`))) throw new Stop(`no vision named ${slug} in ${where.aepRel}/visions/ of the main checkout`);
   const { surface } = reenter(where, settings, effort, branch);
   const rel = `${where.aepRel}/efforts/${effort}/spec.md`;
   const file = path.join(surface, ...rel.split('/'));
   const text = fs.readFileSync(file, 'utf8');
-  if (frontmatterOf(text).vision === slug) return {};
+  const now = frontmatterOf(text).vision;
+  if (slug === 'none' ? !now : now === slug) return {};
   const clean = !dirtyPaths(surface).includes(rel);
-  fs.writeFileSync(file, setField(text, 'vision', slug), 'utf8');
+  fs.writeFileSync(file, slug === 'none' ? text.replace(/^(?:vision|grants):[^\n]*\n/gm, '') : givenTo(text, slug), 'utf8');
   // Words not yet committed are their writer's: the line waits for their commit.
-  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): belongs to ${slug}`, '--', rel]);
-  return { vision: slug, linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
+  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${slug === 'none' ? `leaves ${now}` : `belongs to ${slug}`}`, '--', rel]);
+  return { ...(slug === 'none' ? { left: now } : { vision: slug }), linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
 }
 
 function open(root, args) {
@@ -1952,9 +1962,10 @@ function open(root, args) {
     if (linked.vision) {
       const may = mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields);
       out.may = may;
-      out.summary = `${out.summary}. It is ${linked.vision}'s now, and without asking the human it may ${may ?? 'do nothing more: that vision has no yes either'}`;
+      out.summary = `${out.summary}. It is ${linked.vision}'s now, and without asking the human it may ${may ?? 'do nothing more'}${saidNo(fs.readFileSync(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md'), 'utf8')) ? `; the human said no for this one before, and that still holds: aep grants ${existing} --own asks again` : ''}`;
       out.next = `fit it to its vision: read ${path.join(aepIn(where.main, where), 'visions', `${linked.vision}.md`)}, give it a row in that file's # Efforts, bring its spec in line with the vision's taste and non-negotiables, then push its branch, since a merge reads the spec there`;
     }
+    if (linked.left) out.summary = `${out.summary}. It is not ${linked.left}'s any more, nor has it that vision's yes: it ${mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields) ? 'has only its own' : 'asks the human before it merges'}; push its branch, since a merge reads the spec there`;
     // An answer kept before anyone here knew it was open may be older than its spec, so it is asked for again.
     const stray = path.join(aepIn(where.main, where), 'scratch', existing.replace(/^\d+-/, ''), 'grants.json');
     if (!fs.existsSync(stray)) return out;
@@ -2151,10 +2162,10 @@ function open(root, args) {
   // Opening is the acceptance: the spec leaves scratch and building starts. A
   // spec already further along keeps its status.
   if (typeof draftFields.status !== 'string' || ['', 'draft'].includes(draftFields.status)) text = setField(text, 'status', 'accepted');
-  if (visionSlug) text = setField(text, 'vision', visionSlug);
+  if (visionSlug) text = givenTo(text, visionSlug);
   else if (named === 'none') text = text.replace(/^vision:[^\n]*\n/m, '');
   // Where nobody answered for this one, the human's usual answer is their word.
-  const answered = args.flags.ask === true || Boolean(kept) || draftFields.merge === 'auto' || /^merge:[^\n]*# the human's answer/m.test(text);
+  const answered = args.flags.ask === true || Boolean(kept) || draftFields.merge === 'auto' || saidNo(text);
   const usual = answered ? null : visionSlug ? null : STANDING[usualWord(aepIn(where.main, where))];
   if (usual) text = Object.entries(usual).reduce((all, [field, value]) => setField(all, field, `${value.padEnd(16)} # the human's usual answer for this project, written by aep open`), text);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
@@ -2461,6 +2472,7 @@ function close(root, args, { keep = false } = {}) {
     }
     if (!checks.found || checks.total === 0) throw new Stop(`${effort}'s spec has no # Checks to verify. Add them, verify each, and tick it with its evidence`);
     const later = checks.theirs.length > 0 && Boolean(grantsFor(where, spec.fields).product);
+    if (later && checks.ticked === 0 && checks.mine.length === 0) throw new Stop(`every check of ${effort} is marked human:, so nothing shows that it works: add one you can run yourself, and tick it with its evidence`, { unticked: checks.open });
     if (later ? checks.mine.length > 0 : checks.open.length > 0) {
       throw new Stop(`${checks.open.length} of ${checks.total} checks are not ticked: ${checks.open.join('; ')}. Verify each and tick it as "- [x] <check>: <evidence>", or close with --stop <reason>${checks.theirs.length && !later ? '. One that starts human: may wait until after the merge only where the human let it go on by itself: aep grants asks' : ''}`, { unticked: checks.open });
     }
@@ -2516,7 +2528,7 @@ function close(root, args, { keep = false } = {}) {
   // friction lines, so the pass stands for the closed branch too.
   if (gatePassed) rememberGate(where, effort, gateKeys(where, effort, gatePassed.command, { tree: where.repo, ref: branch }), gatePassed);
 
-  const outcome = { effort, thread: nameOf({ effort, title: spec.fields.title }), branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total } };
+  const outcome = { effort, thread: nameOf({ effort, title: spec.fields.title }), branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total }, ...(!stopReason && checks.theirs.length ? { for_human: checks.theirs } : {}) };
   if (stopReason) outcome.reason = stopReason;
   if (gatePassed) outcome.gate = { command: gatePassed.command, remembered: gatePassed.remembered };
   // Building is done: builder worktrees holding no work go, and so do the
@@ -2557,6 +2569,7 @@ function close(root, args, { keep = false } = {}) {
     builders.removed.length ? `removed ${builders.removed.length} builder worktree${builders.removed.length > 1 ? 's' : ''}` : null,
     ...builders.kept.map((item) => `kept builder worktree ${item.surface}: ${item.reason}`),
   ].filter(Boolean);
+  if (outcome.for_human) extra.push(`not checked, and left for the human to try: ${outcome.for_human.map((check) => check.replace(/^human:\s*/i, '')).join('; ')}`);
   if (extra.length) outcome.summary += `; ${extra.join('; ')}`;
   return outcome;
 }
@@ -2679,7 +2692,9 @@ function effortHere(where, wanted, { soft = false, usage }) {
 function unfinishedWork(where, { effort, surface }, states) {
   const spec = readSpec(path.join(aepIn(surface, where), 'efforts', effort));
   const checks = checksOf(spec.body);
-  return states.includes(spec.status) && checks.found && checks.total > 0 && checks.open.length === 0 ? null
+  // As close counts them: one only the human can run holds nothing up under their yes for it.
+  const open = checks.ticked > 0 && grantsFor(where, spec.fields).product ? checks.mine : checks.open;
+  return states.includes(spec.status) && checks.found && checks.total > 0 && open.length === 0 ? null
     : `${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`;
 }
 
@@ -2714,7 +2729,7 @@ function gate(root, args) {
 
 // --- land --------------------------------------------------------------------------------
 
-const PR_FIELDS = 'number,url,state,isDraft,baseRefOid,headRefOid,mergeable,mergeStateStatus,body';
+const PR_FIELDS = 'number,url,state,isDraft,reviewDecision,baseRefName,baseRefOid,headRefOid,mergeable,mergeStateStatus,body';
 const WAIT_FOR_CHECKS = 'wait for the checks (T3: watch_pull_request and end the turn; elsewhere gh pr checks --watch), then land again';
 
 function parseJson(text) {
@@ -2870,6 +2885,31 @@ function neverStarted(where, pr, failing) {
     const notes = ask(`check-runs/${job}/annotations`);
     return Array.isArray(notes) && notes.some((note) => /was not started because/i.test(note?.message ?? '') && /payments have failed|spending limit/i.test(note.message));
   });
+}
+
+/** The rules a squash merge of a green pull request meets by itself. */
+const MET = ['required_status_checks', 'pull_request', 'deletion', 'non_fast_forward', 'required_linear_history', 'creation'];
+
+/**
+ * What else stands between a pull request and its merge beside the checks that
+ * were never started, or null. A bypass passes every rule at once, so where
+ * anything else asks for a person, or cannot be read, a script does not use it.
+ */
+function alsoInTheWay(where, pr, list) {
+  if (['REVIEW_REQUIRED', 'CHANGES_REQUESTED'].includes(pr.reviewDecision)) return 'a person\'s review is still wanted';
+  const [, host, slug] = /^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/pull\//.exec(pr.url ?? '') ?? [];
+  const ask = (what) => {
+    const answer = forge(where.repo, ['api', '--hostname', host, `repos/${slug}/${what}`]);
+    return answer.ok ? parseJson(answer.stdout) : null;
+  };
+  const rules = ask(`rules/branches/${pr.baseRefName}?per_page=100`);
+  const branch = ask(`branches/${pr.baseRefName}`);
+  if (!Array.isArray(rules) || !branch) return `the rules of ${pr.baseRefName} could not be read`;
+  if (branch.protection?.enabled) return `${pr.baseRefName} has branch protection, which says less than a ruleset of what it wants`;
+  const odd = rules.filter((rule) => !MET.includes(rule?.type) || rule.parameters?.required_review_thread_resolution);
+  if (odd.length) return `${pr.baseRefName} has another rule: ${odd.map((rule) => rule?.type).join(', ')}`;
+  const silent = rules.flatMap((rule) => rule.parameters?.required_status_checks ?? []).map((check) => check.context).filter((name) => !list.some((check) => check.name === name));
+  return silent.length ? `${silent.join(', ')} ${silent.length === 1 ? 'has' : 'have'} not reported yet` : null;
 }
 
 /**
@@ -3253,9 +3293,12 @@ function land(root, args) {
   // repository's own gate, which passed above on this head, answers instead.
   if (!why && checks.failing.length > 0 && neverStarted(where, pr, read.list.filter((check) => ['fail', 'cancel'].includes(check.bucket)))) {
     checks.never_started = checks.failing;
-    if (grant.bypass && asked) why = `GitHub never started ${checks.failing.join(', ')}, being out of credit; the repository's own gate passed here on what lands`;
+    const also = grant.bypass && asked ? alsoInTheWay(where, pr, read.list) : null;
+    if (grant.bypass && asked && !also) why = `GitHub never started ${checks.failing.join(', ')}, being out of credit; the repository's own gate passed here on what lands`;
     else {
-      return out('failing', about({ grant, checks, summary: `GitHub never started ${checks.failing.join(', ')}: this account is out of credit`, next: grant.bypass
+      return out('failing', about({ grant, checks, summary: `GitHub never started ${checks.failing.join(', ')}: this account is out of credit${also ? `; beside that, ${also}` : ''}`, next: also
+        ? 'a bypass passes every rule at once, so look at that one first: wait for it, or leave the pull request ready and ask where it wants a person; where nothing else holds it, land --bypass "<why>"'
+        : grant.bypass
         ? 'this repository sets no gate:, so nothing shows the work passes: run its checks here, then land --bypass "<why>"'
         : `the work itself did not fail: ask the human once whether it may pass a check that cannot run, with aep grants ${effort}` }));
     }
@@ -3405,14 +3448,14 @@ function bodyOf(text) {
 /** A vision's subject: its `title:`, else its first heading. */
 const visionTitle = ({ fields, body }) => (typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : /^#\s+(.+)$/m.exec(body)?.[1]?.trim() ?? null);
 
-/** Active visions, from the main checkout's `visions/`; `heartbeat` is what the settings files say of it. */
-function visionsOf(aepDir, { heartbeat } = {}) {
+/** Active visions, from the main checkout's `visions/`; `heartbeat` is what the settings files say of it, `mine` the human's own file for the project. */
+function visionsOf(aepDir, { heartbeat, mine } = {}) {
   const dir = path.join(aepDir, 'visions');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().map((name) => {
     const artifact = readArtifact(path.join(dir, name));
     const slug = name.replace(/\.md$/, '');
-    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat });
+    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat, mine });
     return {
       slug,
       status: artifact.fields.status ?? null,
@@ -3464,8 +3507,8 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   // The cap in force for each effort: the profile's, or the default, lowered
   // by the vision it names. A vision marked done no longer lowers it.
   const aepDir = aepIn(where.main, where);
-  const { heartbeat } = settingsOf(aepDir, { shared }).fields;
-  const visions = visionsOf(aepDir, { heartbeat });
+  const { fields: { heartbeat, 'vision-threads': threads }, ownHeartbeat: mine } = settingsOf(aepDir, { shared });
+  const visions = visionsOf(aepDir, { heartbeat, mine });
   const project = projectAgents(aepDir, { shared });
   const home = effortCap({ project });
   const capFor = (slug) => {
@@ -3503,8 +3546,8 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     const built = stageBase
       ? Number(git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
       : 0;
-    const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
-    const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, on: false });
+    const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, mine: checks.mine.length, commits: built, stage: fields.stage, build: fields.build });
+    const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, mine, on: false });
     const { measures } = measuresOf(fields);
     const timed = { time: fields.time, took: fields.took, worked: workedOn(aepIn(where.main, where), effort) };
     efforts.push({
@@ -3551,6 +3594,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     for (const vision of visions) {
       vision.merged = merged.get(vision.slug) ?? [];
       vision.open = efforts.filter((effort) => effort.vision === vision.slug).map((effort) => effort.effort);
+      vision.threads = visionThreads({ 'vision-threads': threads });
     }
   }
   const effort_cap = { level: home.level, from: home.from, notice: effortCapNotice(home), problems: home.problems };
@@ -3857,7 +3901,7 @@ function renderBoard(boards, colour = colours()) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${beatWords(vision.beat)})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${plural(vision.threads, 'thread')} at once` : ''}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
@@ -4097,11 +4141,12 @@ function foldValues(where, effort, { bypass = null, index = effortIndex(where) }
   const built = base
     ? Number(git(where.repo, ['rev-list', '--count', `${base}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
     : 0;
-  const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, commits: built, stage: fields.stage, build: fields.build });
+  const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, mine: checks.mine.length, commits: built, stage: fields.stage, build: fields.build });
   const grant = grantsFor(where, fields);
   const grants = [
     grant.merge ? `merge: auto (${grant.merge})` : null,
     grant.bypass ? `bypass: allowed (${grant.bypass})` : null,
+    grant.product ? `product: ${grant.product === 'spec' ? 'effort' : 'vision'} (${grant.product})` : null,
     ...[].concat(fields.allow ?? []).map((kind) => `allow: ${kind}`),
   ].filter(Boolean).join(', ');
   const links = [`spec ${where.aepRel}/efforts/${effort}/spec.md`, ...[].concat(fields['builds-on'] ?? []).map((on) => `builds on ${on}`)].join(', ');
@@ -4800,8 +4845,8 @@ function grants(root, args) {
     : null;
   const words = [has.merge ? `merges itself (${has.merge})` : 'does not merge itself', has.bypass ? `past a stuck check too (${has.bypass})` : null, has.product ? `makes the small decisions (${has.product})` : null, allow.length ? `allow: ${allow.join(', ')}` : null].filter(Boolean).join(', ');
   return {
-    for: vision ?? effort, merge: has.merge, bypass: has.bypass, product: has.product, allow, refused, into, still, ask: { questions: [ask] },
-    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}${still ? `; ${still}` : ''}. To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass: and allow: from their answer`,
+    for: vision ?? effort, merge: has.merge, bypass: has.bypass, product: has.product, allow, refused, into, still, ...(from ? { under: from } : {}), ask: { questions: [ask] },
+    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}${still ? `; ${still}` : ''}. To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass:, product: and allow: from their answer${from ? ', with grants: own, or grants: vision where it is the same as its vision' : ''}`,
   };
 }
 
@@ -5123,9 +5168,10 @@ const USAGE = [
   '                                                        counts on, with what is worked of it; alone: what',
   '                                                        finished ones took',
   '  grants <effort|vision> [--for <act>,<act>] [--own]   what the human lets it do without them, and the',
-  '       | --new-efforts                                  question that asks, which a hook records; --own: one',
-  '                                                        effort of a vision, by itself; --new-efforts: their',
-  '                                                        usual answer for this project\'s new efforts',
+  '       [--elsewhere] | --new-efforts                    question that asks, which a hook records; --own: one',
+  '                                                        effort of a vision, by itself; --elsewhere: asked in',
+  '                                                        a session of another repository; --new-efforts:',
+  '                                                        their usual answer for this project\'s new efforts',
   '  may [--session <id>]                                  what the work here may do without asking, and where',
   '                                                        it stands: what the hook at a turn\'s end shows',
   '  tried [<effort>]                                      what merged work left for the human to try; with a',

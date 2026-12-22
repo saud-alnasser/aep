@@ -29,7 +29,8 @@ An effort that ran by itself becomes a vision's when the human says so:
 node .aep/scripts/aep.mjs open <effort> --vision <vision>
 ```
 
-It keeps its number, branch, work and pull request, and gains the vision's yes. Then fit
+It keeps its number, branch, work and pull request, and gains the vision's yes, unless
+the human said no to this one; `--vision none` takes one out. Then fit
 it, as `next` says: give it a row in the map, with what it depends on; bring its
 outcome, constraints and checks in line with the vision, raising `build:` where
 the work changes; make its issue a sub-issue; and tell its thread to

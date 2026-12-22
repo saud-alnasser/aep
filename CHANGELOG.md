@@ -30,6 +30,9 @@ you comes in one message at the end.
   service says. A check that ran and failed is never passed.
 - **A check only you can do** can wait for you after the merge: `human:` in the spec, listed
   until `aep tried`.
+- **How often a vision wakes, and how many threads it runs, are yours.** `heartbeat:` and the
+  new `vision-threads:` go in `.aep/settings.local.md`, which git never sees. Your heartbeat
+  wins over the vision's file; the report says what waits for a free place.
 - **A stuck check gets one stronger try** after three failures, before it is called stuck.
 
 ### Fixed

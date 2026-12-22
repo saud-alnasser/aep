@@ -31,7 +31,7 @@ merge: human             # human (or ask, the same); auto: the human let it merg
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
 product: human           # human; effort: the human let it make the small product decisions inside its goal, recorded and easy to undo
 allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside, stack
-# grants: own            # in a vision's effort with its own answer: the vision's is left out; written by the hook
+# grants: own            # in a vision's effort with its own answer: the vision's is left out
 ---
 
 # Outcome

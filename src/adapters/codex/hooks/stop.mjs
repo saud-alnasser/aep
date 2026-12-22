@@ -77,7 +77,8 @@ function stillOpen(cwd) {
     const branch = /^ref: refs\/heads\/(.+)$/m.exec(fs.readFileSync(path.join(kept, 'HEAD'), 'utf8'))?.[1].trim();
     const spec = fs.readFileSync(path.join(top, '.aep', 'efforts', branch.split('/').pop(), 'spec.md'), 'utf8');
     const checks = /^# Checks[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(spec)?.[1] ?? '';
-    return /^[-*] \[ \]/m.test(checks);
+    // One only the human can run may be left open: whether it is, aep says.
+    return /^[-*] \[ \](?!\s*human:)/im.test(checks);
   } catch {
     return false;
   }
@@ -132,6 +133,9 @@ function main() {
   });
 }
 
+/** How long after it spoke it stays silent, for a runtime that does not say it was sent back. */
+const QUIET_MS = 3 * 60000;
+
 /** Shows the facts where the turn ends on a question, and never twice in a turn. */
 function ask(input, cwd) {
   if (input.stop_hook_active || !endsOnQuestion(input.last_assistant_message)) return;
@@ -145,7 +149,14 @@ function ask(input, cwd) {
   const session = /^[\w-]+$/.test(input.session_id ?? '') ? ['--session', input.session_id] : [];
   const run = spawnSync(process.execPath, [script, 'may', ...session], { cwd: top, encoding: 'utf8', windowsHide: true, timeout: 20000 });
   const reason = thinkAgain(readJson(() => run.stdout), input.last_assistant_message);
-  if (reason) say({ decision: 'block', reason });
+  if (!reason) return;
+  // Not every runtime says that it was sent back already, so that is kept here too.
+  const file = path.join(top, '.aep', 'scratch', 'asked.json');
+  const last = readJson(() => fs.readFileSync(file, 'utf8'));
+  if (last?.session === (input.session_id ?? null) && Date.now() - last.at < QUIET_MS) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ session: input.session_id ?? null, at: Date.now() })}\n`, 'utf8');
+  say({ decision: 'block', reason });
 }
 
 function say(answer) {

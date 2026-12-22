@@ -49,6 +49,7 @@ a vision's own threads without `vision:` had none of its grants.
 - [ ] A turn that ends on a question under the human's yes is sent back once with the facts and may still end; without a yes, or after being sent back, or with work in the background, it is left alone. This holds in a vision's own session too.
 - [ ] A check only the human can run does not hold up a merge under their yes for it, stays unticked, and is listed as waiting for them after the merge.
 - [ ] `aep land` passes a required check that never started for want of credit, only under `bypass: allowed`, only where the repository's own gate passed on that head, and records why; any other failing check comes back in its service's own words, for the agent to judge.
+- [ ] `heartbeat:` in the human's `.aep/settings.local.md` wins over the vision's, and `vision-threads:` there limits what a beat launches, naming what it holds back.
 - [ ] A vision's heartbeat names its efforts that lack a yes they will need, in one place.
 - [ ] The pages say it: decide what can be undone and record it, ask once for what cannot; a fresh stronger agent tries once after three failures; edits and deletes are written so the runtime's check can read them.
 - [ ] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure.
@@ -62,6 +63,9 @@ merge instead of before. Changing the other repositories.
 - A script proves only GitHub's own unpaid check; for any other service the agent reads it, since each words it differently ("billing is not just github").
 - An effort that joins a vision keeps a yes it already had and gains the vision's; `--own` changes that.
 - Another repository's question names its main checkout's path, so the human sees where the answer goes.
+- The human's "Ask me each time" for one effort holds when it joins a vision that says yes; the review showed it lost.
+- `aep land` passes an unpaid check by itself only where nothing else holds the merge, since `--admin` passes every rule at once.
+- Heartbeat and thread limit are the human's: "in the local settings of aep that is gitignored". No limit by default, as before.
 - The two faults found by the thread that upgraded the other projects are fixed here, as the human prefers.
 
 # Needs you

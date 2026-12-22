@@ -25,7 +25,7 @@ it: launch the app, run its doctor check, drive the feature the way a user
 would, capture the evidence, clean up. Prove the user's path, not an internal
 setter or a test-only endpoint; capture the action and the state it left, and
 the side effects (files, rows, messages) as well as the screen. Evidence goes
-under the effort's `evidence/`. Run journeys that
+in `evidence/`. Run journeys that
 share no state at the same time, each on its own instance; which kind of test
 a check needs is `[[skills/vision/iteration]]`. Before one calls a service that
 costs or has a quota, read `[[skills/effort/services]]`.
@@ -53,7 +53,7 @@ landing. Never run a passing test again. A pass of the gate is remembered for th
 write the spec's last words first. Tick from what that run showed, without its output. A check only the human can run (a live server, a device, their taste) is
 written `- [ ] human: <check>`. Under their yes for small decisions it holds nothing
 up, and `aep tried <effort>` clears it once they tried it; else it goes to
-`# Needs you`. Never mark one you could run.
+`# Needs you`. Never mark one you could run; one at least is yours.
 
 ## Explain the number
 

@@ -1995,7 +1995,7 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
   const next = { ...before, ms: before.ms + (gap > 0 && gap < PAUSE_MS ? gap : 0), at: now };
   const [goal, worked] = [goalOf(text), Math.round(next.ms / 60000)];
   const mark = !goal || by ? 0 : worked >= goal ? 100 : worked >= goal * 0.75 ? 75 : 0;
-  const boxes = mark ? text.match(/^- \[[ x]\]/gim) ?? [] : [];
+  const boxes = mark ? text.match(/^- \[[ x]\](?!\s*human:)/gim) ?? [] : [];
   const open = boxes.filter((box) => !/x/i.test(box)).length;
   const old = before.told?.of === goal ? before.told.at : 0;
   const says = open > 0 && mark > old;
@@ -2044,7 +2044,8 @@ export function timeDue(toolName, toolInput, cwd = process.cwd()) {
     return `${effort} has no working time to aim for, so this commit waits for your estimate. ${set} says what finished efforts took here; ${set} <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe. Then commit again.`;
   }
   const goal = goalOf(text);
-  const boxes = text.match(/^- \[[ x]\]/gim) ?? [];
+  // One only the human can run takes no time of the agent's.
+  const boxes = text.match(/^- \[[ x]\](?!\s*human:)/gim) ?? [];
   const open = boxes.filter((box) => !/x/i.test(box)).length;
   const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
   if (!goal || !open || !fs.existsSync(file)) return null;

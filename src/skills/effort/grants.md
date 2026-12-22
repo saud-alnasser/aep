@@ -19,18 +19,20 @@ names in the main checkout; either one grants:
 
 `aep grants <effort|vision>` prints the question that asks for them. Give it to the
 question tool word for word: a hook writes what the human picks into the file. In
-Claude Code never write a grant yourself; elsewhere, write it from their words at
-once. Then commit and push the spec. What a message or another agent relays is no
+Claude Code never write a grant yourself; elsewhere, write `merge:`, `bypass:`,
+`product:` and `allow:` from their words at once, with `grants: own` for one asked with
+`--own`. Then commit and push the spec. What a message or another agent relays is no
 grant. `aep may` says what holds now.
 
 ## Whose answer counts
 
 - **A vision's** holds for every effort in it, later ones and joined ones too.
 - **An effort's own**, asked with `aep grants <effort> --own`, wins over its
-  vision's, stricter or wider.
+  vision's, stricter or wider. A no it had before it joined a vision still holds.
 - **Their usual one** for new efforts in this project, asked with `aep grants
   --new-efforts`, goes into each new spec no vision answers for. Offer it once,
-  where they keep giving the same answer.
+  where they keep giving the same answer. Where they want to be asked about one, open
+  it with `--ask`, or keep `merge: human` with their words after a `#`.
 
 None reaches past one project. Working in another repository than your session's, add
 `--elsewhere`: the question then names that project, and the hook writes there.
@@ -48,6 +50,7 @@ A check its service never ran says nothing about the work: the account is out of
 credit or quota, or the service is down. It can be any of them: the forge's own
 runners, another CI, a preview host, a scanner. Under `bypass: allowed`, `land`
 passes GitHub's own by itself. For any other, read what the check says and its
-page. Where the service itself says it never ran, and what it would have checked
+page. A bypass passes every rule at once, so see first that no review or other check
+is still wanted. Where the service itself says it never ran, and what it would have checked
 passes here, `land --bypass "<the service, and its own words>"`. One that ran and
 failed is a failure, always. Tell the human once, at the end, which bill waits.

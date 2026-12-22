@@ -41,7 +41,7 @@ export const LINE = 'If your answer teaches them something (how, why, options, a
 export function visionStarted(prompt) {
   const run = /^\s*(?:[/$]aep:|\/aep-)vision\s+([a-z0-9][a-z0-9-]*)(?=$|[\s:])/.exec(prompt)?.[1];
   if (run) return run;
-  const named = [...prompt.matchAll(/\bRead the vision first:\s*\S*?[\\/]?\.aep[\\/]visions[\\/]([a-z0-9][a-z0-9-]*)\.md/g)].map((found) => found[1]);
+  const named = [...prompt.matchAll(/\bRead the vision first:\s*(?:[^\n]*?[\\/])?\.aep[\\/]visions[\\/]([a-z0-9][a-z0-9-]*)\.md/g)].map((found) => found[1]);
   return new Set(named).size === 1 ? named[0] : null;
 }
 

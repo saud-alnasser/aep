@@ -177,7 +177,7 @@ function placeOf(names, project) {
   } catch {
     // Said below.
   }
-  return said?.into ? { ...said.into, for: said.for, still: said.still } : { stop: said?.stop ?? 'aep grants gave no answer' };
+  return said?.into ? { ...said.into, for: said.for, still: said.still, under: said.under ?? null } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
 /** Records the answers of one call; returns what to tell the agent, or null where AEP asked nothing. */
@@ -190,10 +190,10 @@ export function record(event) {
       said.push('Nothing was recorded: the question was not the one node .aep/scripts/aep.mjs grants <effort|vision> (or --new-efforts) prints. Ask that one as it stands.');
       continue;
     }
-    const fields = fieldsFor(event.tool_response?.answers?.[asked.question], wanted);
+    let fields = fieldsFor(event.tool_response?.answers?.[asked.question], wanted);
     const name = wanted.vision ?? wanted.effort ?? 'new efforts';
     if (!fields) {
-      said.push(`They answered in their own words, so no permission was recorded for ${name}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down.`);
+      said.push(`They answered in their own words, so no permission was recorded for ${name}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down; where it is a no, write merge: human in its spec with their words after a #, so that no usual answer or vision's yes goes over it.`);
       continue;
     }
     const project = projectOf(wanted.project ?? event.cwd ?? process.cwd());
@@ -206,6 +206,12 @@ export function record(event) {
       continue;
     }
     const vision = place.kind === 'vision';
+    if (wanted.under && !place.stop && place.under !== wanted.under) {
+      said.push(`Nothing was recorded for ${name}: it is ${place.under ? `${place.under}'s` : 'no vision\'s'}, and the question named ${wanted.under}. Ask again with what aep grants ${name} --own prints.`);
+      continue;
+    }
+    // Answered about the effort alone, before it joined its vision or since: it is its own answer.
+    if (wanted.effort && !wanted.under && place.under) fields = { grants: 'own', ...fields };
     if (place.stop || vision !== Boolean(wanted.vision)) {
       said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `its vision, ${place.for}, decides for it, so ask for that one` : 'there is no such vision')}.${wanted.project ? '' : ' Where it is another repository\'s, ask with what aep grants <name> --elsewhere prints there.'}`);
       continue;

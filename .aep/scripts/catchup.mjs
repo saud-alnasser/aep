@@ -230,7 +230,7 @@ function timerFor({ views, scope, visions, heartbeat, resume, ready, now }) {
 /**
  * One report as data, both forms drawn from it. `efforts` are the board's;
  * `merged` is every effort in scope on the base; `visions` are `{ slug, title,
- * merged, total, ready, later }`; `output` is what `tendOutput` measured;
+ * merged, total, ready, later, threads }`; `output` is what `tendOutput` measured;
  * `record` is what the last reports left.
  */
 export function reportOf({ scope, efforts, merged = [], visions = [], free = null, output = null, input = {}, beat = false, heartbeat, record = null, now = Date.now() }) {
@@ -266,6 +266,10 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   const called = new Map(views.map((view) => [view.name, view.title]));
   for (const item of [...changes, ...decisions]) item.title = called.get(item.name ?? item.effort) ?? (item.name || item.effort ? nameOf({ effort: item.name ?? item.effort }) : null);
   const ready = visions.flatMap((vision) => vision.ready);
+  // What waits for the human runs nothing, so it holds no place; one whose state is not known does.
+  const threads = scope.type === 'vision' ? visions[0]?.threads ?? null : null;
+  const busy = views.filter((view) => view.state !== 'done' && view.waits !== 'you').length;
+  const room = threads === null ? ready.length : Math.max(0, threads - busy);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
   let timer = beat ? timerFor({ views, scope, visions, heartbeat, resume, ready, now }) : null;
   // A timer that was paused, or held one wake-up, has no interval to keep.
@@ -276,7 +280,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
     quiet: beat && Boolean(before) && !changes.length && heartbeat.report !== 'always' && !resume.some((item) => item.act === 'wake'),
     scope, free, output, counts, unknown: views.filter((view) => view.unknown).length,
     large: views.filter((view) => view.output?.over && !before?.facts.efforts[view.name]?.over).map((view) => view.name),
-    changes, efforts: views, visions, decisions, resume, ready, timer,
+    changes, efforts: views, visions, decisions, resume, ready, room, threads, busy, timer,
     record: { ...(record ?? {}), [kind]: { at: now, facts, before, ...(timer ? { every: heartbeat.every, timer: timer.act === 'set' ? 'keep' : timer.act, was, ...(timer.at ? { until: new Date(timer.at).toISOString() } : {}) } : {}) } },
   };
 }
@@ -506,7 +510,11 @@ function stepsOf(report, page, added = [], written = false) {
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
   if (of('self').length) lines.push('carry on: this effort is yours');
   if ([...of('offer'), ...of('leave')].length) lines.push(`wake only on the human's word: ${[...of('offer'), ...of('leave')].join(', ')}`);
-  if (report.kind === 'heartbeat' && report.scope.type !== 'all' && report.ready.length) lines.push(`launch: ${report.ready.join(', ')}`);
+  if (report.kind === 'heartbeat' && report.scope.type !== 'all' && report.ready.length) {
+    const [now, held] = [report.ready.slice(0, report.room), report.ready.slice(report.room)];
+    if (now.length) lines.push(`launch: ${now.join(', ')}`);
+    if (held.length) lines.push(`hold until a thread ends: ${held.join(', ')} (vision-threads allows ${report.threads} at once, and ${report.busy + now.length} will be running)`);
+  }
   if (report.large.length) lines.push(`disk: tell ${report.large.join(', ')} to remove the build output it no longer needs`);
   if (report.output?.failed.length) lines.push(`a trim failed: ${report.output.failed.join('; ')}`);
   if (report.kind === 'heartbeat' && added.length) lines.push(`also, as they say: ${added.join(', ')}`);
@@ -619,10 +627,10 @@ export function run(root, args = { positional: [], flags: {} }) {
   const problems = inputProblems(input, [...efforts.map((effort) => effort.effort), ...merged]);
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
   const all = settingsOf(aep);
-  const heartbeat = (scope.type === 'vision' ? scope.vision.beat : efforts[0]?.beat) ?? heartbeatOf(undefined, { settings: all.fields.heartbeat, on: scope.type !== 'effort' });
+  const heartbeat = (scope.type === 'vision' ? scope.vision.beat : efforts[0]?.beat) ?? heartbeatOf(undefined, { settings: all.fields.heartbeat, mine: all.ownHeartbeat, on: scope.type !== 'effort' });
   if (flags.timer === true) {
     if (scope.type === 'all') return stop('a timer beats for one vision or one effort: name it');
-    if (!heartbeat?.minutes) return stop(`the heartbeat of ${scope.title} is off: set heartbeat: in its file first`);
+    if (!heartbeat?.minutes) return stop(`the heartbeat of ${scope.title} is off: set heartbeat: in .aep/settings.local.md for a vision, in its spec for an effort`);
     const timer = timerOf(scope, heartbeat);
     return { code: 0, output: { ...timer, text: `title: ${timer.title}\nevery: ${timer.every} (${timer.everyMs} ms)\nmessage, word for word:\n\n${timer.message}\n`, summary: `the timer of ${scope.title}` } };
   }
@@ -632,7 +640,7 @@ export function run(root, args = { positional: [], flags: {} }) {
     return {
       slug: vision.slug, title: vision.name, total: rows.length + beside.length,
       merged: rows.filter((row) => row.state === 'merged').length + beside.filter((effort) => merged.includes(effort)).length,
-      ready: rows.filter((row) => row.state === 'ready' && row.slug).map((row) => row.slug), later: rows.filter((row) => row.state === 'blocked').length,
+      ready: rows.filter((row) => row.state === 'ready' && row.slug).map((row) => row.slug), later: rows.filter((row) => row.state === 'blocked').length, threads: vision.threads ?? null,
     };
   });
   const key = scope.type === 'all' ? 'all' : `${scope.type}.${scope.name}`;

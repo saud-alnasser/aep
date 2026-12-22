@@ -115,11 +115,11 @@ function boardLines(board, top) {
       parts.push(`effort ${effort.effort_level}${above ? `, above its cap, ${effort.cap}: it runs at ${effort.cap} until the human raises the cap` : ''}`);
     }
     if (effort.vision) parts.push(`vision ${effort.vision}`);
-    if (surface && same(surface, top)) parts.push(typeof effort.may === 'string' ? `without asking the human you may ${effort.may}` : 'the human merges it');
+    if (surface && same(surface, top)) parts.push(typeof effort.may === 'string' ? `without asking the human you may ${effort.may}` : effort.may === null ? 'the human merges it' : null);
     if (effort.name && effort.effort) parts.push(surface && same(surface, top) ? `this thread's name: "${effort.name}"; where it has another, rename it now (skills/effort/runtimes)` : `its thread's name: "${effort.name}"`);
     parts.push(...overdue(effort.beat));
     if (effort.next) parts.push(`next: ${effort.next}`);
-    lines.push(`- ${parts.join('; ')}`);
+    lines.push(`- ${parts.filter(Boolean).join('; ')}`);
   }
   const left = Array.isArray(board?.to_try) ? board.to_try.filter((item) => item?.effort && Array.isArray(item.checks)) : [];
   if (left.length) lines.push(`- merged, and waiting for the human to try: ${left.map((item) => `${item.effort}: ${item.checks.join('; ')}`).join('. ')} (aep tried <effort> once they have)`);

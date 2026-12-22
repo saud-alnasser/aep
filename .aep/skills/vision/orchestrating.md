@@ -37,7 +37,7 @@ checkout, where a hook writes the pick, and AEP reads them there for
 every effort of the vision, so no effort trusts a relayed message. What this
 session opens is the vision's by itself; `--vision none` keeps an unrelated one out.
 Any other thread you start gets "Read the vision first: <the vision file's full
-path>" in its first message, which does the same for what it opens.
+path>" in its first message, for the same.
 
 ## Starting or resuming
 
@@ -71,11 +71,11 @@ An effort is ready to launch when:
   its sub-issue (`gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`).
   Only the vision file's `allow: [stack]` lets it stack on a closed, unmerged
   one (`--on`).
-- Nobody else has claimed it (its sub-issue assigned to someone else, or a pull
+- Nobody claimed it (its sub-issue assigned to someone else, or a pull
   request open that is not yours). One of yours whose thread died is relaunched.
 - It shares no files with a running effort.
 
-Launch every ready effort at once, assigning each sub-issue to the human
+Launch every ready one at once, up to `vision-threads` where it is set, assigning each sub-issue to the human
 running the vision. Tell the human what waits.
 
 ## Parallel efforts stay mergeable

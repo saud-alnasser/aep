@@ -148,7 +148,9 @@ the session hook shows in the same order (18). What each file may set:
   team's file wins over the human's home.
 - `model`, the default tier, in the project's two.
 - `cap` in any: the home sets it either way, the others only lower it (11.9).
-- `heartbeat` in any, under what a vision or spec says itself (11.14).
+- `heartbeat` in any (11.14), and `vision-threads`, how many threads one vision runs at
+  once (none set: every ready effort): the human's usage, so theirs to set. Their
+  `settings.local.md` wins over a vision's own `heartbeat:`.
 - `default` and `models`, the roster, only at home.
 
 - `new-efforts` only in the human's own `.aep/settings.local.md`: their usual answer
@@ -285,7 +287,8 @@ resumes one in any session. One by one, the human starts each with `/aep:effort
 <slug>`: the interview was the vision's, so it asks nothing, has the vision's grants,
 works, and reports to the human. An effort that ran by itself joins a vision with `aep
 open <effort> --vision <slug>`: it keeps its number, branch and pull request, gains the
-vision's grants, and its agent fits it: a row in the map, and its outcome, constraints
+vision's grants, unless the human had said no to it alone, which `grants: own` then keeps;
+`--vision none` takes one out. Its agent fits it: a row in the map, and its outcome, constraints
 and checks in line with the vision. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, where the vision file grants
 `allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
@@ -464,7 +467,7 @@ that names it, and may carry `product:` (`human`, the default, or `vision`) `cap
 owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
 only the human can run is written `- [ ] human: <check>`: with `product:` granted it
-stays open and holds up no close or merge, and once merged it is kept as waiting for them
+stays open and holds up no close or merge (one check at least is the agent's, and ticked), and once merged it is kept as waiting for them
 until `aep tried <effort>`; without, it goes under `# Needs you` as a step for them. A
 reviewer flags one an agent could have run. 4.x specs
 remain valid history.
@@ -852,8 +855,10 @@ it, short (`1h`) or whole:
 | `wake` | `on`, `off` | `on` |
 | `report` | `changes`, `always` | `changes`: a beat where nothing changed is one line |
 
-The vision file or the spec wins, then `.aep/settings.local.md`,
-`.aep/settings.md` and `~/.aep/settings.md`, choice by choice. Arming it changes
+The human's `.aep/settings.local.md` wins, then the vision file or the spec, then
+`.aep/settings.md` and `~/.aep/settings.md`, choice by choice. A single effort has one
+only where its spec says so. A beat's last lines name what to launch up to
+`vision-threads`, and what to hold; an effort that waits for the human holds no place. Arming it changes
 the thread's timer where one stands, never adds a second, and runs the first
 beat at once. "Nothing changed" compares facts (stages, checks, measures, states,
 what landed, which questions wait), never the agent's words. The record of the last report
@@ -1298,7 +1303,9 @@ it (`waiting`), failing ones too (`failing`, each in its service's own words in
 `bypass: allowed`, whose reason is committed under `# Decisions` first. It writes that
 reason itself in one case: every failing check is a GitHub Actions job of this repository
 that ran no step and carries GitHub's own annotation that payments failed or the spending
-limit was reached, and the repository's `gate:` passed on this head. After a push it waits up
+limit was reached, the repository's `gate:` passed on this head, and nothing else stands
+in the way, since `--admin` passes every rule at once: no review is wanted, every required
+check has reported, and the branch's rules can be read and hold no other kind. After a push it waits up
 to six seconds for the forge to show it. Then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
