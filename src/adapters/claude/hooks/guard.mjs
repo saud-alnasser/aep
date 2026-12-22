@@ -36,7 +36,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board', 'nameless']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board', 'nameless', 'answer', 'model']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -63,6 +63,8 @@ export const REASONS = {
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
   board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
   nameless: 'Name the temporary file yourself, so it is on the list of what this effort made: a path under this worktree\'s .aep/scratch/, or, where it must be in the OS temp folder, a folder you name there.',
+  answer: 'Refused: only the human answers what an effort may do without them. Ask it with no answer filled in, exactly as node .aep/scripts/aep.mjs grants <effort|vision> prints it, in the thread where they are.',
+  model: ({ helper, word, id }) => `${helper} picks a small model by itself, not the one the human's roster gives this job. Start it again with model: ${word} (${id}).`,
   unattended: 'This effort runs unattended, so nobody can approve this: record it under # Needs you, report it to the vision, and carry on.',
   later: 'A grant the human gives lands in this spec or the vision file, and a granted merge then goes through.',
 };
@@ -1781,7 +1783,7 @@ function spellOut(text) {
 }
 
 /** The AEP project `cwd` is in, from its files alone: `{ main, top }`, its main checkout and this one, or null. */
-function projectOf(cwd) {
+export function projectOf(cwd) {
   for (let top = path.resolve(cwd); ; top = path.dirname(top)) {
     if (fs.existsSync(path.join(top, '.aep', 'protocol.md'))) {
       try {
@@ -1878,7 +1880,7 @@ function leavesRunning(toolName, toolInput, cwd) {
 }
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
-function effortOf({ main, top, kept }, cwd, command) {
+export function effortOf({ main, top, kept }, cwd, command) {
   const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
   if (named || canonical(main) === canonical(top)) return named ?? null;
   // Read from git's own file: this runs before every call, and starting git costs more than the rest of it.
@@ -1971,7 +1973,7 @@ const inHours = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)}h` : '
  * where it is under ten minutes, however many agents make them in its folder.
  * `by` is the helper that made the call, which is told nothing. Returns what to
  * tell its owner, once at three quarters of the spec's `time:` and once past
- * it, or null. The model times nothing and is asked nothing until then.
+ * it (the next commit then waits for a new one, `timeDue`), or null. The model times nothing and is asked nothing until then.
  */
 export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.now() } = {}) {
   const project = projectOf(cwd);
@@ -2009,11 +2011,68 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
   const left = `${open} of ${boxes.length} checks ${open === 1 ? 'is' : 'are'} open`;
   const move = `aep time ${effort} <new time> --why "<what took longer>"`;
   return mark === 100
-    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Set the time it now needs, with why: ${move}. A time the human gave is theirs: say in your next report that it is passed, and what you need. No check is dropped, weakened or skipped to fit a time.`
-    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
+    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Give it a new estimate and what happened, then carry on: ${move}. Your next commit waits for it, and your next report says it passed. No check is dropped, weakened or skipped to fit a time.`
+    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Aim to finish within it: do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
+}
+
+/** Whether the AEP a repository runs is 5.8.2 or later, which has `aep time` with its why and asks every effort for one. */
+function hasTime(project) {
+  const [major, minor, patch] = (frontmatterField(path.join(project.top, '.aep', 'protocol.md'), 'version') ?? '').split('.').map(Number);
+  return major > 5 || (major === 5 && (minor > 8 || (minor === 8 && patch >= 2)));
+}
+
+/**
+ * Why a commit to an open effort waits, or null: its spec has no estimate, or the
+ * one it has is used while a check is open. Either way one command settles it, an
+ * estimate and why, and the work goes on: a wrong estimate is no fault, but an
+ * agent that says what happened knows it, and so does the next one. A commit
+ * comes early and often, and nothing is lost while it waits.
+ */
+export function timeDue(toolName, toolInput, cwd = process.cwd()) {
+  // One command that sets the time and then commits has done what is asked.
+  if (/\baep(?:\.mjs)?["']?\s+time\s/.test(String(toolInput?.command ?? ''))) return null;
+  const { project, effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
+  // A builder's own worktree has the spec as it was when it started: the time is the owner's.
+  if (!effort || /\.b\d+$/.test(project.top)) return null;
+  // The plugin reaches a repository before its upgrade does, and there the command to run is not yet.
+  if (!hasTime(project)) return null;
+  const text = fs.readFileSync(spec, 'utf8');
+  const set = `node .aep/scripts/aep.mjs time ${effort}`;
+  if (!/^time:[ \t]*[^\s#]/m.test(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')) {
+    return `${effort} has no working time to aim for, so this commit waits for your estimate. ${set} says what finished efforts took here; ${set} <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe. Then commit again.`;
+  }
+  const goal = goalOf(text);
+  const boxes = text.match(/^- \[[ x]\]/gim) ?? [];
+  const open = boxes.filter((box) => !/x/i.test(box)).length;
+  const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
+  if (!goal || !open || !fs.existsSync(file)) return null;
+  const worked = Math.round((json(fs.readFileSync(file, 'utf8'))?.ms ?? 0) / 60000);
+  if (worked < goal) return null;
+  return `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${open} of ${boxes.length} checks ${open === 1 ? 'is' : 'are'} open, so this commit waits for a new estimate and what happened: ${set} <new time> --why "<what took longer>". Then commit again and carry on. The first stays in the spec beside it. No check is dropped, weakened or skipped to fit a time.`;
 }
 
 // --- a spec left behind -----------------------------------------------------------
+
+/** What a git command does: its first word that is no global option, nor the value of one. */
+function gitAct(words) {
+  let at = 1;
+  while (words[at]?.startsWith('-')) at += /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/.test(words[at]) ? 2 : 1;
+  return words[at];
+}
+
+/** The open effort a command commits to, in its own worktree: `{ project, effort, spec }`, or null. An amended commit is none. */
+function commitTo(toolName, toolInput, cwd) {
+  const command = String(toolInput?.command ?? '');
+  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
+  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && gitAct(words) === 'commit' && !words.includes('--amend') && !words.includes('--dry-run'));
+  if (!call) return null;
+  const at = call.command.indexOf('-C');
+  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
+  if (!project || canonical(project.main) === canonical(project.top)) return null;
+  const effort = effortOf(project, project.top, '');
+  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
+  return spec && fs.existsSync(spec) && frontmatterField(spec, 'status') === 'accepted' ? { project, effort, spec } : null;
+}
 
 /** Every how many commits that leave the spec alone it is spoken of. */
 const COMMITS_BEHIND = 3;
@@ -2025,16 +2084,8 @@ const COMMITS_BEHIND = 3;
  * anyway, so it costs one line and no turn.
  */
 export function specBehind(toolName, toolInput, cwd = process.cwd()) {
-  const command = String(toolInput?.command ?? '');
-  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
-  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
-  if (!call) return null;
-  const at = call.command.indexOf('-C');
-  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
-  if (!project || canonical(project.main) === canonical(project.top)) return null;
-  const effort = effortOf(project, project.top, '');
-  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
-  if (!spec || !fs.existsSync(spec) || frontmatterField(spec, 'status') !== 'accepted') return null;
+  const { project, effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
+  if (!effort) return null;
   if (git(project.top, ['status', '--porcelain', '--', spec]) !== '') return null;
   const last = git(project.top, ['log', '-1', '--format=%H', '--', spec]);
   const behind = last ? Number(git(project.top, ['rev-list', '--count', '--first-parent', '--no-merges', `${last}..HEAD`])) + 1 : 0;
@@ -2075,7 +2126,69 @@ function reasonFor(found) {
   if (typeof found === 'string') return REASONS[found];
   if (found.kind === 'base') return REASONS.base(found.base);
   if (found.kind === 'write') return REASONS.write(found.target);
+  if (found.kind === 'model') return REASONS.model(found);
   return null;
+}
+
+/** Claude Code's own helpers that run on a model of their own choosing where the call names none, and the roles their job is, nearest first. */
+const PICKS_ITS_OWN = { 'web-fetch': ['lookup', 'scout'], Explore: ['scout'] };
+
+/**
+ * A helper about to run on a model the human's roster does not give its job: the
+ * model the roster does give it, in the word the call takes, or null where there
+ * is no roster, the call names a model, or the job is the small one's there too.
+ */
+function ownModel(input, context) {
+  if (input.model || !Object.hasOwn(PICKS_ITS_OWN, input.subagent_type ?? '')) return null;
+  let text;
+  try {
+    text = fs.readFileSync(path.join(context.aepHome, 'settings.md'), 'utf8');
+  } catch {
+    return null;
+  }
+  const block = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  const roster = block.slice(Math.max(0, block.search(/^models:/m))).split(/^[ \t]*-[ \t]+(?=id:)/m).slice(1)
+    .map((entry) => ({ id: /^id:[ \t]*["']?([^\s"'#]+)/.exec(entry)?.[1] ?? '', roles: /^[ \t]*roles:([^\n]*(?:\n[ \t]*- [^\n]*)*)/m.exec(entry)?.[1].replace(/#[^\n]*/g, '').match(/[a-z0-9][a-z0-9-]*/g) ?? null }))
+    .map((entry) => ({ ...entry, word: /(?:^|-)(haiku|sonnet|opus|fable)(?:-|$)/.exec(entry.id)?.[1] }))
+    .filter((entry) => entry.word);
+  if (!roster.length) return null;
+  // Who names the job has it; then the small one, where it is kept for no other; then the nearest role; then the first.
+  const [first, next] = PICKS_ITS_OWN[input.subagent_type].map((role) => roster.find((entry) => entry.roles?.includes(role)));
+  const pick = first ?? roster.find((entry) => entry.word === 'haiku' && !entry.roles) ?? next ?? roster[0];
+  return pick.word === 'haiku' ? null : { kind: 'model', helper: input.subagent_type, word: pick.word, id: pick.id };
+}
+
+/** The question `aep grants` prints, which only a person answers. */
+const GRANTS_QUESTION = /What may (?:every effort of the vision|effort) \S+ do without asking you again\?/;
+
+/** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
+function answersForThem(toolName, input, cwd) {
+  if (toolName === 'AskUserQuestion') return GRANTS_QUESTION.test(Object.keys(input.answers ?? {}).join('\n'));
+  if (/(^|_)pending_request$/.test(toolName ?? '')) return input.action === 'respond' && GRANTS_QUESTION.test(JSON.stringify(input.answers ?? {}));
+  if (!SHELL_TOOLS.has(toolName) || !/\bgrants\.mjs\b/.test(String(input.command ?? ''))) return false;
+  return commandsIn(String(input.command), cwd ?? process.cwd()).some(({ dir, command }) => {
+    if (!/^(?:node|bun|deno)$/.test(programName(command[0] ?? '')) || command.some((word) => /^(?:-c|--check|--test)$/.test(word))) return false;
+    // Named as the script, or loaded by code given on the line.
+    return command.slice(1).some((word) => /[\\/]hooks[\\/]grants\.mjs$/.test(path.resolve(dir, word)) || /\bhooks[\\/]+grants\.mjs\b/.test(word));
+  });
+}
+
+/**
+ * One line at the first call after the runtime's own check refused some, kept by
+ * `grants.mjs`: what to do with the step, so that one refusal does not stop the
+ * work, or null. It is said once, to the session that met it.
+ */
+export function afterRefusal(cwd = process.cwd(), session = null) {
+  const project = projectOf(cwd);
+  const file = project && path.join(project.main, '.aep', 'scratch', 'refused.jsonl');
+  if (!file || !fs.existsSync(file)) return null;
+  const rows = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(json).filter(Boolean);
+  // Only ever added to: another session may be writing a refusal of its own.
+  const last = rows.findLastIndex((row) => row.told && row.session === session);
+  const fresh = rows.filter((row, at) => at > last && !row.told && row.session === session);
+  if (!fresh.length) return null;
+  fs.appendFileSync(file, `${JSON.stringify({ at: Date.now(), session, told: true })}\n`, 'utf8');
+  return `The runtime's own check refused ${fresh.length === 1 ? 'a call' : `${fresh.length} calls`} (${[...new Set(fresh.map((row) => row.reason).filter(Boolean))].join(', ') || 'no reason given'}). Do not look for another way to the same act. If it was bundled with harmless steps, run those alone. Put what you still need from the human under # Needs you, and go on with every check that does not wait on it: they answer all of them at once, and node .aep/scripts/aep.mjs grants <effort> has the question where it is a permission.`;
 }
 
 /**
@@ -2098,7 +2211,14 @@ export function decide(toolName, toolInput = {}, context = {}) {
       const one = judge(toolName, { ...toolInput, command }, context);
       if ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0)) strictest = one;
     }
-    return strictest;
+    if (strictest.decision === 'deny') return strictest;
+    let due = null;
+    try {
+      due = timeDue(toolName, toolInput, context.cwd);
+    } catch {
+      // What cannot be read holds no commit up.
+    }
+    return due ? { decision: 'deny', reason: due } : strictest;
   } finally {
     oneCall = alone;
   }
@@ -2131,6 +2251,11 @@ function judge(toolName, toolInput = {}, context = {}) {
     ctx = resolveContext(context);
     found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;
   }
+  if (!found && AGENT_TOOLS.has(toolName)) {
+    ctx ??= resolveContext(context);
+    found = ownModel(input, ctx);
+  }
+  if (!found && answersForThem(toolName, input, (ctx ?? context).cwd)) found = 'answer';
   if (!found) return { decision: null, reason: null };
   if (found === 'allow') return { decision: 'allow', reason: REASONS.allow };
   if (refused(found)) return { decision: 'deny', reason: reasonFor(found) };
@@ -2169,7 +2294,7 @@ function main() {
   const result = decide(event.tool_name, event.tool_input, { cwd });
   if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
   const said = [];
-  for (const advice of result.decision === 'deny' ? [] : [() => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
+  for (const advice of result.decision === 'deny' ? [] : [() => afterRefusal(cwd, event.session_id ?? null), () => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
     try {
       said.push(advice());
     } catch {

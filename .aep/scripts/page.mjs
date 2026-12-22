@@ -20,9 +20,10 @@ import { boardFor, knownBase } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
-import { timeWords, workedOn } from './contract.mjs';
+import { settingsOf, timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
-import { SKETCHES, flow, sketch } from './sketches.mjs';
+import { howToShow, writtenPage } from './look.mjs';
+import { SKETCHES, draw, flow } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
 
 /**
@@ -106,12 +107,14 @@ export function bodyProblems(body) {
   if (strange || loaded.length || styles.some((css) => LOADS.test(css))) problems.push(`it loads or runs something${strange ? ` (<${strange.name}>)` : loaded.length ? ` (${loaded[0]})` : ''}: a page here is HTML and SVG alone, with links only to its own parts`);
   if (tags.some(({ name }) => ['html', 'head', 'body'].includes(name))) problems.push('give the body alone: <header>, then a <section> for each idea');
   if (styles.some((css) => COLOUR.test(css)) || tags.some(({ attrs }) => attrs.some(([key, value]) => (key === 'style' && COLOUR.test(value)) || (['fill', 'stroke', 'stop-color', 'color', 'bgcolor'].includes(key) && !OWN_PAINT.test(value))))) problems.push('it has a colour of its own: give an element the class of what it means (old, g, b, y, r, n), and var(--c) is that colour');
-  if (!/<header>\s*<h1>[^<]+<\/h1>/.test(body)) problems.push('it opens with <header><h1>the name</h1><p>one line</p></header>');
+  // One idea alone is a small drawing beside words: it needs no page's name around it.
+  const alone = sections.length === 1 && !/<h1\b/.test(body);
+  if (!alone && !/<header(?: class="s[^"]*")?>\s*<h1>[^<]+<\/h1>/.test(body)) problems.push('it opens with <header>, its <h1> the name and its <p> one line');
   if (!sections.length || sections.length > MOST) problems.push(`it has ${plural(sections.length, 'idea')}: 1 to ${MOST}, each a <section>`);
   for (const [at, inner] of sections.entries()) {
-    if (!/^\s*<h2>[\s\S]*?<\/h2>\s*<p>[\s\S]*?<\/p>\s*<p>[\s\S]*?<\/p>/.test(inner)) problems.push(`idea ${at + 1} starts with its <h2>, one <p> for what they notice, and one <p> that explains it`);
+    if (!(alone ? /^\s*<h2>[\s\S]*?<\/h2>\s*<p>/ : /^\s*<h2>[\s\S]*?<\/h2>\s*<p>[\s\S]*?<\/p>\s*<p>[\s\S]*?<\/p>/).test(inner)) problems.push(`idea ${at + 1} starts with its <h2>, one <p> for what they notice, and one <p> that explains it`);
   }
-  if ((body.match(/<steps>/g) ?? []).length !== (body.match(/<\/steps>/g) ?? []).length || /<steps>(?:(?!<step\b)[\s\S])*?<\/steps>/.test(body)) problems.push('a <steps> holds a <step name=""> for each step, and is closed');
+  if ((body.match(/<steps>/g) ?? []).length !== (body.match(/<\/steps>/g) ?? []).length || /<steps>(?:(?!<step\b)[\s\S])*?<\/steps>/.test(body) || tags.filter(({ name }) => name === 'step').length !== (body.match(/<step\b(?:[^>"']|"[^"]*"|'[^']*')*>\s*<b>[^<]+<\/b>/g) ?? []).length) problems.push('a <steps> holds a <step> for each step, opened by its name, <step><b>Build it</b>, and is closed');
   if (tags.some(({ name }) => ['input', 'menu'].includes(name))) problems.push('nothing here is pressed: lay each state out, as a <step> of a <steps> or a card');
   if ([...body.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)].some(([, inner]) => !/<pre\b/.test(inner))) problems.push('a <details> folds only a long log, in a <pre>: say the rest in the open');
   const undrawn = tags.filter(({ name }) => name === 'draw').map(({ attrs }) => Object.fromEntries(attrs).is ?? '').find((name) => !SKETCHES.includes(name));
@@ -175,7 +178,7 @@ export const DRAW = {
       body: [
         header('y', 'needs', inline(name), `<p class="on"><b>${inline(input.question)}</b></p>`),
         ...(input.drawn ? [row(input.drawn, 'y')] : []),
-        ...(options.length ? [section('Your options', `<div class="k">${options.map((option, at) => `<div class="s ${chosen(option) ? 'y' : 'n'}">${option.draw ? sketch(option.draw) : ''}<h3><b class="no">${at + 1}</b>${inline(option.name)}</h3>${chosen(option) ? badge('y', 'I recommend') : ''}<p><small>You get</small> ${inline(option.get)}</p>${option.cost ? `<p><small>It costs</small> ${inline(option.cost)}</p>` : ''}${option.more ? `<p><small>Then</small> ${inline(option.more)}</p>` : ''}${chosen(option) && input.why ? `<p><small>Why this one</small> ${inline(input.why)}</p>` : ''}</div>`).join('')}</div><footer>Answer with the number, or in your own words.</footer>`)] : []),
+        ...(options.length ? [section('Your options', `<div class="k">${options.map((option, at) => `<div class="s ${chosen(option) ? 'y' : 'n'}">${draw(option.draw)}<h3><b class="no">${at + 1}</b>${inline(option.name)}</h3>${chosen(option) ? badge('y', 'I recommend') : ''}<p><small>You get</small> ${inline(option.get)}</p>${option.cost ? `<p><small>It costs</small> ${inline(option.cost)}</p>` : ''}${option.more ? `<p><small>Then</small> ${inline(option.more)}</p>` : ''}${chosen(option) && input.why ? `<p><small>Why this one</small> ${inline(input.why)}</p>` : ''}</div>`).join('')}</div><footer>Answer with the number, or in your own words.</footer>`)] : []),
         ...(input.why && !options.some(chosen) ? [`<p>${inline(input.why)}</p>`] : []),
         ...(input.meanwhile ? [`<div class="call b"><b class="t">Meanwhile</b><p>${inline(input.meanwhile)}</p></div>`] : []),
       ],
@@ -218,7 +221,7 @@ export const DRAW = {
       body: [
         header('y', 'plan', inline(name), `<p class="on">${inline(input.goal)}</p>`),
         ...(input.drawn ? [section('How it will work', row(input.drawn, 'g'))] : []),
-        ...(steps.length ? [section(`${plural(steps.length, 'step')}, in this order`, `<steps>${steps.map((step) => `<step class="b" name="${inline(step.name).replace(/<[^>]*>/g, '')}">${step.draw ? sketch(step.draw) : ''}<p>${inline(step.does)}</p>${step.see ? `<p><b class="t g">Then you see</b> ${inline(step.see)}</p>` : ''}</step>`).join('')}</steps>`)] : []),
+        ...(steps.length ? [section(`${plural(steps.length, 'step')}, in this order`, `<steps>${steps.map((step) => `<step class="b"><b>${inline(step.name).replace(/<[^>]*>/g, '')}</b>${draw(step.draw)}<p>${inline(step.does)}</p>${step.see ? `<p><b class="t g">Then you see</b> ${inline(step.see)}</p>` : ''}</step>`).join('')}</steps>`)] : []),
         ...(input.cost || input.risk ? [`<div class="k">${input.cost ? card('n', 'What it costs', input.cost) : ''}${input.risk ? card('n', 'What could go wrong', input.risk) : ''}</div>`] : []),
         ...(input.question ? [`<div class="call y"><b class="t">Yours to decide</b><p>${inline(input.question)}</p></div>`] : []),
       ],
@@ -233,10 +236,11 @@ export const DRAW = {
   },
 };
 
-/** One of the four kinds whole: its page, and the same in Markdown. */
+/** One of the four kinds whole: its page, what that is made of, and the same in Markdown. */
 export function reportPage(kind, input, facts = {}) {
   const { title, body, markdown } = DRAW[kind](input, facts);
-  return { html: chatPage({ title: inline(title).replace(/<[^>]*>/g, ''), body: body.join('\n') }), markdown: markdown.join('\n').trim() };
+  const parts = { title: inline(title).replace(/<[^>]*>/g, ''), body: body.join('\n') };
+  return { html: chatPage(parts), parts, markdown: markdown.join('\n').trim() };
 }
 
 // --- the command ---------------------------------------------------------------------------
@@ -303,26 +307,29 @@ export function run(root, args = { positional: [], flags: {} }) {
   const problems = kind === 'explain' ? bodyProblems(given) : inputProblems(kind, given);
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
   let html;
+  let parts;
   let markdown = null;
-  if (kind === 'explain') html = chatPage({ title: /<h1>([^<]+)<\/h1>/.exec(given)[1], body: given.trim() });
-  else {
+  if (kind === 'explain') {
+    parts = { title: /<h([12])>([\s\S]*?)<\/h\1>/.exec(given)[2].replace(/<[^>]*>/g, ''), body: given.trim() };
+    html = chatPage(parts);
+  } else {
     const facts = name || kind === 'landed' ? factsOf(path.dirname(root), root, name, kind) : {};
     if (facts.stop) return stop(facts.stop);
     if (kind === 'landed' && !facts.title) return stop('landed is about one effort: name it');
-    ({ html, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
+    ({ html, parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
   }
   const page = path.join(root, 'scratch', 'pages', `${kind}.html`);
   fs.mkdirSync(path.dirname(page), { recursive: true });
   fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
-  const steps = [
-    `show: the page below where your runtime can show one${markdown ? ', else the Markdown above, copied line by line' : '; else write the same blocks in Markdown'}`,
-    `page: ${page} (pass it by its path, unread; only where that is refused, print it with --html and pass the text)`,
-  ];
+  const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages) : null;
+  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown) })];
+  const said = `--- for you, not for the report ---\n${steps.join('\n')}\n`;
   return {
     code: 0,
     output: {
       page, markdown, steps, summary: `the page is ${page}`,
-      text: `${markdown ? `${markdown}\n\n` : ''}--- for you, not for the report ---\n${steps.join('\n')}\n${flags.html === true ? `\n--- the page ---\n${html}` : ''}`,
+      // The page and the Markdown say the same, so only the one asked for is printed.
+      text: written ? `${said}\n--- the page ---\n${written}` : `${markdown ? `${markdown}\n\n` : ''}${said}`,
     },
   };
 }

@@ -281,6 +281,9 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
+You grant it by picking an option, once, for a change or for a whole vision. In Claude
+Code a hook writes down what you picked, so no agent writes its own permission.
+
 The latest default branch is merged in, never a rebase. With a grant, the agent
 merges only once the repository's required checks pass, and never around its
 protection. Name your check command as `gate:` in `.aep/settings.md`: no change
@@ -532,7 +535,7 @@ your-project/
 └── .aep/
     ├── protocol.md         🧭 the six rules and the loop: every agent starts here
     ├── skills/             🧭 how each kind of work is done
-    ├── agents/             🧭 the reviewer, the builder and the scout
+    ├── agents/             🧭 the reviewer, the builder, the scout and the lookup
     ├── templates/          🧭 what a spec, a vision and the rest start from
     ├── scripts/            🧭 the aep commands and what they use
     ├── .gitignore          🧭 keeps the local files below out of git

@@ -6,8 +6,7 @@ use-when: "drafting an effort's spec, from a request, an issue or a vision's map
 
 A spec written straight from the request asks for what the requester already
 pictured. Before you write the outcome and the checks, make the task deeper,
-keeping its scope. Answer four questions, a line or two each, in your head or
-in `notes/` when they take more:
+keeping its scope. Answer four questions, a line or two each:
 
 1. **What would a top professional in this field do here** that the request
    does not ask for? The care they would take, the case they would not skip.
@@ -56,16 +55,18 @@ thread.
 
 ## The time to aim for
 
-Every spec sets one, in `time:`. Do not guess it from nothing: `aep time` says
-what finished efforts took here, by level, and yours is that, moved for what is
-different. One the human gave is used as given.
+Every spec sets one, to finish within: `aep time <effort> 2h --why "<what it counts
+on>"`, before the first commit, which waits for it. `aep time` says what finished
+efforts took here and what made some longer: yours is that, moved for what is
+different. Be honest: your own working time, not a person's, with nothing added to be
+safe. One the human gave is used as given.
 
-A hook counts it. At three quarters, and once it is used, you are told (in
-Antigravity and Grok Build, ask `aep time`). Then do first what the open checks
-need, and move the time as soon as you see it is wrong: `aep time <effort> 4h
---why "<what took longer>"`. The spec keeps the first beside it. One the human
-gave is theirs to move: say so in your report. It sets the pace and closes nothing: no check is dropped, weakened or
-skipped to fit it.
+A hook tells you at three quarters and once it is used (in Antigravity and Grok
+Build, ask `aep time`). Do first what the open checks need. A wrong estimate is no
+fault: once it is used, set a new one with what happened, `--why "<what took
+longer>"`, which the next commit waits for, and carry on. The spec keeps the first
+beside it; where the human gave it, your report says it passed. No check is dropped,
+weakened or skipped to fit it.
 
 ## The design arena
 
@@ -78,6 +79,5 @@ comparison under `# Needs you`.
 
 ## Deeper, not bigger
 
-Sharpening never widens what the effort delivers; scope is the human's. What a
-top professional would add beyond the brief is the one extra the spec may
-propose, built so it can be dropped, and shown in a demo.
+Scope is the human's, and sharpening never widens it. The spec may propose one
+extra, built so it can be dropped, and shown in a demo.

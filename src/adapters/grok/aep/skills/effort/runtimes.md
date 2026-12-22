@@ -4,10 +4,8 @@ use-when: "setting a level or a model, naming a thread, showing a visual, waitin
 
 # Runtimes: one set of rules, each tool's controls
 
-The skills say what to do in words any runtime can follow. This page and the
-vision's runtime pages (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
-are, with `[[skills/catchup/timers]]` for timers and usage limits, the only
-places that name one runtime's tools. Where your runtime lacks a
+Only this page, the vision's (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
+and `[[skills/catchup/timers]]` name one runtime's tools. Where yours lacks a
 control, take the fallback and say so in your report; never stop for it.
 
 ## A skill's command, and the roles
@@ -46,7 +44,7 @@ Pass the model `aep route` picked from the human's roster
 | Tool | Set it |
 | --- | --- |
 | Claude Code, a session | `claude --model <model>` at launch; `/model` in a session |
-| Claude Code, a sub-agent | the Agent tool's `model` parameter |
+| Claude Code, a sub-agent | the Agent tool's `model` parameter; its `web-fetch` and `Explore` need one too |
 | T3 Code, a thread | `model` in the same `modelSelection` |
 | T3 Code, another provider | `delegate_task`, after `orchestrator_capabilities` lists the providers and models |
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
@@ -66,8 +64,8 @@ Claude Code's Agent tool sets a sub-agent's effort only when instructions
 explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
-none runs at those of the agent that spawned it, unless its definition sets
-one: the plugin's reviewer and scout carry high and medium, and only the
+none runs at its parent's, unless its definition sets
+one: the plugin's reviewer carries high, its scout and lookup medium, and only the
 parameter can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
 
@@ -92,11 +90,12 @@ differs, rename it.
 
 | Runtime | Show it |
 | --- | --- |
-| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. An explanation: `html_preview` first |
+| T3 Code | `html_render`, `height` 1000: a script's page by its `path` in a full-access thread, else as `html`, from `--html`; an explanation straight into `html`, with no `html_preview` |
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without one, the text bars carry it (`[[skills/write/visuals]]`).
+A written-out page is short: never swap it for text to save usage. Without any
+render, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

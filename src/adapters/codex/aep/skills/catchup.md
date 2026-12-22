@@ -41,8 +41,9 @@ options and your recommendation, so one reply settles it. Never state a
 percentage nobody measured.
 
 Show its page where your runtime can (`[[skills/effort/runtimes]]`), by its path
-and unread: its top comment only repeats the Markdown. Else copy the Markdown line
-by line: no summary, no new bullets, no word changed. With no page named, show the
+and unread: its top comment only repeats the Markdown. Refused a path, run it again
+with `--html` and pass the short page it prints. Only a runtime that shows no page
+gets the Markdown, line by line: no summary, no new bullets, no word changed. With no page named, show the
 one line as text. Never write your own HTML.
 After it, say in two or three sentences what matters most, or what you did; add
 no second list. The lines after `--- for you` are yours, not the report's.

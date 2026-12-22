@@ -138,7 +138,7 @@ small{font-size:var(--t1);color:var(--q)}
   [/class="call/, '.call{padding:var(--s4) var(--s5);border-radius:var(--s4);background:color-mix(in oklab,var(--c) 10%,var(--k));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c),transparent 60%)}.call>*+*{margin-top:var(--s2)}'],
   [/<kbd/, '.keys{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);align-items:center}kbd{padding:var(--s1) var(--s3);border-radius:9px;text-align:center;font:600 var(--t1) var(--font-sans,system-ui);box-shadow:inset 0 0 0 1px var(--l)}'],
   [/class="num/, '.num{font-size:var(--t5);font-weight:600;line-height:1.3}'],
-  [/<svg (?!viewBox="0 0 14 14")/, 'svg{display:block;max-width:100%}svg text{font:var(--t1) var(--font-sans,system-ui);fill:currentColor}svg text[class]{fill:var(--c);font-weight:600}'],
+  [/<svg (?!viewBox="0 0 14 14")/, 'svg{display:block;max-width:100%}:where(svg[viewBox="0 0 84 72"]){height:72px}svg text{font:var(--t1) var(--font-sans,system-ui);fill:currentColor}svg text[class]{fill:var(--c);font-weight:600}'],
   [/<svg (?!viewBox="0 0 14 14")/, LINES],
 ].map(([where, css]) => [where, css.trim().replace(/var\(--(s\d|t\d|ink|ink-2|solid|done|running|waiting|stopped)\)/g, (_, name) => new RegExp(`--${name}:((?:light-dark\\([^)]*\\)|[^;}])+)`).exec(TOKENS)[1])]);
 
@@ -148,11 +148,10 @@ export const slim = (body) => SLIM.filter(([where]) => where.test(body)).map(([,
 /** Every part at once, for a check. */
 export const SLIM_ALL = SLIM.map(([, css]) => css).join('\n');
 
-/** The ways a body names a part of its own: `<steps>` of `<step>`, and `<draw is="phone">`. */
+/** The ways a body names a part of its own: `<steps>` of `<step>`, each opened by its name, and `<draw is="phone">`. */
 const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name, a, b]) => [name, a ?? b]));
 
-/** A name or a class as it may stand on the page: never markup, and never the end of its own quotes. */
-const safely = (text) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** A class as it may stand on the page: never the end of its own quotes. */
 const toned = (tone) => (tone && /^[\w -]+$/.test(tone) ? ` class="${tone}"` : '');
 const ATTRS = `((?:[^>"']|"[^"]*"|'[^']*')*)`;
 const DRAW = new RegExp(`<draw\\b${ATTRS}>([\\s\\S]*?)</draw>`, 'g');
@@ -162,16 +161,15 @@ const STEP = new RegExp(`<step\\b${ATTRS}>([\\s\\S]*?)</step>`, 'g');
 export const laidOut = (body) => body
   .replace(DRAW, (_, attrs, words) => {
     const { is, class: tone } = attrsOf(attrs);
-    return `<div${toned(tone)}>${sketch(is)}${words.trim()}</div>`;
+    return tone || words.trim() ? `<div${toned(tone)}>${sketch(is)}${words.trim()}</div>` : sketch(is);
   })
   .replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => `<ol class="steps">${[...inner.matchAll(STEP)].map(([, attrs, html], i) => {
-    const { name = '', class: tone } = attrsOf(attrs);
-    return `<li${toned(tone)}><b class="no">${i + 1}</b><b class="name">${safely(name)}</b>${html.trim()}</li>`;
+    return `<li${toned(attrsOf(attrs).class)}><b class="no">${i + 1}</b>${html.trim().replace(/^<b>/, '<b class="name">')}</li>`;
   }).join('')}</ol>`);
 
 /**
  * A page for a chat, whole: `body` and the style it uses. A `<steps>` of
- * `<step name="">` becomes numbered steps side by side, all of them in the open,
+ * `<step><b>Its name</b>` becomes numbered steps side by side, all of them in the open,
  * and a `<draw is="phone">` its sketch with the words in it. No page has a key to
  * its colours, and none hides what it says behind something to press.
  */
@@ -185,10 +183,10 @@ export function chatPage({ title, body }) {
  * from 0, their words already safe. Those at one stage in one state stand together,
  * with the state said once: one of them by its name, several by their numbers, and
  * past `most` the rest are counted. An end with nothing in it is left out; `since`
- * says how far back `landed` counts, where that is not all.
+ * says how far back `landed` counts, where that is not all. `picture` draws a sketch.
  */
-export function road({ stages, efforts, next = 0, landed = 0, since = '', most = 6 }) {
-  const end = (key, name, n, tone, note = '') => (n ? `<li class="${tone}">${sketch(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}${note ? ` <small>${note}</small>` : ''}</strong></li>` : '');
+export function road({ stages, efforts, next = 0, landed = 0, since = '', most = 6, picture = sketch }) {
+  const end = (key, name, n, tone, note = '') => (n ? `<li class="${tone}">${picture(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}${note ? ` <small>${note}</small>` : ''}</strong></li>` : '');
   const urgent = ['y', 'r', 'b', 'n', 'g'];
   const stops = stages.map((stage, at) => {
     const here = efforts.filter((effort) => effort.at === at).sort((a, b) => urgent.indexOf(a.tone) - urgent.indexOf(b.tone));
@@ -199,7 +197,7 @@ export function road({ stages, efforts, next = 0, landed = 0, since = '', most =
       const who = all.length === 1 ? `${all[0].id}${all[0].name ? ` ${all[0].name}` : ''}` : shown.map((one) => `<span>${one.id || one.name}</span>`).join(', ');
       return `<p class="${all[0].tone}"><u>${all[0].word}</u> <b>${who}${all.length > shown.length ? ` and ${all.length - shown.length} more` : ''}</b></p>`;
     }).join('');
-    return `<li class="${here[0]?.tone ?? 'off'}">${sketch(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${stand}</li>`;
+    return `<li class="${here[0]?.tone ?? 'off'}">${picture(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${stand}</li>`;
   }).join('');
   return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g', since)}</ol>`;
 }

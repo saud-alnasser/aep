@@ -1,5 +1,5 @@
 ---
-version: 5.8.1
+version: 5.8.2
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -120,7 +120,7 @@ Run `node .aep/scripts/aep.mjs --help` before guessing a flag.
 ## Talking to the human
 
 Lead with the outcome, then the evidence, then what needs them. Plain words,
-short sentences, no filler. Draw a plan or change (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
+short sentences, no filler. Draw what teaches them something (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
 AEP may be named.
 
 ## Ownership

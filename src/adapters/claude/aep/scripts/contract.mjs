@@ -56,6 +56,7 @@ export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', '
 export const PROTOCOL_FILES = [
   '.gitignore',
   'agents/builder.md',
+  'agents/lookup.md',
   'agents/reviewer.md',
   'agents/scout.md',
   'protocol.md',
@@ -71,6 +72,7 @@ export const PROTOCOL_FILES = [
   'scripts/gate.mjs',
   'scripts/glass.mjs',
   'scripts/index.mjs',
+  'scripts/look.mjs',
   'scripts/page.mjs',
   'scripts/reconcile.mjs',
   'scripts/settings.mjs',
@@ -95,7 +97,6 @@ export const PROTOCOL_FILES = [
   'skills/effort/ui.md',
   'skills/effort/verify.md',
   'skills/explain.md',
-  'skills/explain/components.md',
   'skills/handoff.md',
   'skills/install.md',
   'skills/labels.md',
@@ -189,11 +190,11 @@ export const SKILL_PAGES = {
   ci: [],
   repo: [],
   reframe: [],
-  explain: ['components'],
+  explain: [],
 };
 
-/** The three agents. A helper is the exception, so there are few kinds of one. */
-export const AGENTS = ['reviewer', 'scout', 'builder'];
+/** The four agents. A helper is the exception, so there are few kinds of one. */
+export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
 export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
@@ -225,6 +226,7 @@ export const RETIRED = {
   'skills/effort/domain.md': 'skills/effort/sharpen.md',
   'skills/effort/prototype.md': 'skills/effort/sharpen.md',
   'skills/effort/tdd.md': 'skills/effort/verify.md',
+  'skills/explain/components.md': 'skills/explain.md',
   'skills/help.md': 'skills/manage.md',
   'skills/implement.md': 'skills/effort.md',
   'skills/implement/conflicts.md': 'skills/effort/landing.md',
@@ -288,6 +290,7 @@ const RETIRED_PAGE_HASHES = new Set([
   'ef432da779fcf68a3abf2eeb1d9cc86e8a6f02ea98e8dc34623e596d917594a0',
   '125a15f0e0e71464e440e16eec58a574b159ec1890547803a87138302e0ca9ff', // effort/tdd
   'd8a4553dd2144bf4c1629f40cc8dc39bc0c9b5e7df92ff7b01a71dc151d916c6',
+  'd859cba0c27cee1f4d35ae64a07991d5b4a3bf586d4a23828feb9491a6a63daa', // explain/components
   'e135092200aedef511d519391c74fedd2ead15f89f287e6a2eb10806d2ea51e9', // review/findings
   '13e1dbbbed298e47bec71bb5ee9673ffa3c77d29a76195e4687c130aa0ee6594', // review/smells
   '1f59e2f964df5254a934a85ec1e14a1c235de14fbc54122e14b27db06bff66d4',
@@ -701,7 +704,7 @@ export function effortRank(value) {
 /**
  * Model tiers and roles. The repository speaks in general terms only: a level
  * (`effort:`), a tier (`model:`, `fast`, `balanced`, `strong` or `frontier`,
- * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, or a
+ * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, `lookup`, or a
  * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
  * is named in a shared file: each person's profile masks the terms onto the
  * models they can reach, so two people on one repository run their own
@@ -714,7 +717,7 @@ export const REVIEW_ROUNDS = 2;
 /**
  * A role is a blueprint: its default tier and level, and its minimum tier.
  * `effort` means the effort's own; a reviewer is never weaker than the builder
- * it reviews. Only read-only scouting and mechanical edits a check verifies may
+ * it reviews. Only read-only scouting, looking up and mechanical edits a check verifies may
  * run on `fast`; a builder may run on `balanced` where its spec asks for it;
  * whatever designs, debugs, reviews or judges runs on `strong` or above, since
  * a model choice must never be what fails. A role not listed is a specialist:
@@ -724,6 +727,7 @@ export const ROLES = {
   builder: { tier: 'effort', level: 'effort', min: 'balanced' },
   reviewer: { tier: 'strong', level: 'high', atLeast: 'builder', min: 'strong' },
   scout: { tier: 'fast', level: 'medium', min: 'fast' },
+  lookup: { tier: 'fast', level: 'medium', min: 'fast' },
   mechanical: { tier: 'fast', level: 'medium', min: 'fast' },
   vision: { tier: 'strong', level: 'medium', min: 'strong' },
 };
@@ -773,8 +777,10 @@ export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
 
 /** What only the team sets: how work lands, what judges it, and what a build here needs. */
 export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
+/** How a page that is written out has its look: linked to the public one, the default, or carried whole. */
+export const PAGES = ['linked', 'whole'];
 /** What fits a machine, so the home may set it for every project. */
-export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat'];
+export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat', 'pages'];
 export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
 /** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
 const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };
@@ -971,7 +977,7 @@ export function projectAgents(aepRoot, { shared = false } = {}) {
     problems.push(`model "${model}" in ${named('model')} is not a tier (${MODEL_TIERS.join(', ')}), so it is ignored`);
     model = undefined;
   } else if (model !== undefined && tierRank(model) < tierRank(ROLES.builder.min)) {
-    problems.push(`model "${model}" in ${named('model')} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts and mechanical work`);
+    problems.push(`model "${model}" in ${named('model')} is below a builder's minimum, ${ROLES.builder.min}: a builder builds logic, so it is ignored; fast is only for scouts, lookups and mechanical work`);
     model = undefined;
   }
   const file = [settings.from.cap, settings.ownCap === undefined ? undefined : LOCAL_SETTINGS_FILE, settings.from.model].filter(Boolean);
@@ -1426,7 +1432,7 @@ export function triggerFires(entry, said) {
  * The model for one job, by the profile's mask. A model choice must never be
  * the cause of a failure, so cost comes second: a role never runs below its
  * minimum (`strong` for most, `balanced` for a builder whose spec asks, `fast`
- * for `scout` and `mechanical`), never below the floor, and a gated model
+ * for `scout`, `lookup` and `mechanical`), never below the floor, and a gated model
  * (`only-when:`, or an older `use: rare`) runs only when one of its lines
  * matches the ask, when frontier is asked for with a reason, or as the last
  * model that serves. Otherwise the cheapest entry, in tier order then roster
@@ -1606,7 +1612,7 @@ function routeAmong(roster, entries, { role, tier, trigger, avoid, filtered }) {
   const lift = start > asked
     ? (floorLift >= least && floorLift > asked
       ? { said: `the floor, ${roster.floor},`, to: MODEL_TIERS[start], floor: true }
-      : { said: `the ${role}'s minimum (fast is only for scouts and mechanical work)`, to: MODEL_TIERS[start] })
+      : { said: `the ${role}'s minimum (fast is only for scouts, lookups and mechanical work)`, to: MODEL_TIERS[start] })
     : null;
   // What the asked tier had that the pick passed over, so a message never says
   // nothing serves where a rare use or a second round set it aside.

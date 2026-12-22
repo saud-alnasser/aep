@@ -19,7 +19,7 @@ Start a new session, open a repository and run `/aep:install`. It writes to that
 ## What is in it
 
 - 14 skills: `/aep:catchup`, `/aep:ci`, `/aep:effort`, `/aep:explain`, `/aep:handoff`, `/aep:install`, `/aep:labels`, `/aep:learn`, `/aep:manage`, `/aep:reframe`, `/aep:repo`, `/aep:review`, `/aep:vision`, `/aep:write`.
-- Three agents: a builder, a reviewer and a scout.
+- Four agents: a builder, a reviewer, a scout and a lookup.
 - Hooks that stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.
 - A copy of AEP, in `aep/`, which the install reads. Nothing is downloaded later.
 

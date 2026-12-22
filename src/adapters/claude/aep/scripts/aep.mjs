@@ -1925,7 +1925,14 @@ function open(root, args) {
 
   const index = effortIndex(where);
   const existing = pickEffort([...index.keys()], wanted);
-  if (existing) return reenter(where, settings, existing, branchFrom(index, existing));
+  if (existing) {
+    const out = reenter(where, settings, existing, branchFrom(index, existing));
+    // An answer kept before anyone here knew it was open may be older than its spec, so it is asked for again.
+    const stray = path.join(aepIn(where.main, where), 'scratch', existing.replace(/^\d+-/, ''), 'grants.json');
+    if (!fs.existsSync(stray)) return out;
+    fs.rmSync(stray);
+    return { ...out, summary: `${out.summary}. The human answered what it may do before it was open here, and that is not in its spec: ask once more, aep grants ${existing}` };
+  }
 
   if (/^\d+$/.test(wanted)) throw new Stop(`no branch holds an effort numbered ${wanted}. To open a new one, name its slug`);
   const slug = wanted.replace(/^\d+-/, '');
@@ -1962,6 +1969,15 @@ function open(root, args) {
   const draft = candidates.find((dir) => fs.existsSync(path.join(dir, 'spec.md')));
   if (!draft) {
     throw new Stop(`no draft spec at ${path.join(candidates[0], 'spec.md')}. Write it there first, from ${where.aepRel}/templates/spec.template.md`);
+  }
+  // What the human answered before there was a draft goes into it here.
+  const kept = keptGrants(where, slug);
+  if (kept) {
+    const file = path.join(draft, 'spec.md');
+    // A list of lines goes with the field it stood under.
+    const plain = fs.readFileSync(file, 'utf8').replace(/^(allow:)[^\n]*\n(?:(?:[ \t]*(?:#[^\n]*)?\r?\n)*[ \t]*- [^\n]*\n)+/m, '$1 []\n');
+    fs.writeFileSync(file, Object.entries(kept).reduce((text, [field, value]) => setField(text, field, value), plain), 'utf8');
+    fs.rmSync(path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json'));
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
 
@@ -2125,7 +2141,7 @@ function open(root, args) {
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
-      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for: set one with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
+      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for, and its commits wait for one: set it with aep time ${effort} <2h> --why "<what it counts on>"; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
   };
 }
 
@@ -3399,7 +3415,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
       stage_index: stage.index,
       ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       ...(measures.length ? { measures } : {}),
-      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked } } : {}),
+      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked, ...(timesOf(timed.time)?.length > 1 ? { why: timesOf(timed.time).at(-1).why } : {}) } } : {}),
       ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
@@ -3443,6 +3459,7 @@ function modelsFor(efforts, project) {
   }
   want('reviewer', roleTier('reviewer', { project: project.model }));
   want('scout', roleTier('scout'));
+  want('lookup', roleTier('lookup'));
   want('vision', roleTier('vision'));
   const mapping = [...wanted.values()].map(({ role, tier }) => {
     const pick = routeModel(roster, { role, tier, reach });
@@ -4006,7 +4023,7 @@ function route(root, args) {
   const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
   const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
   const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
-  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, vision, or a specialist such as 3d or ui`);
+  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, lookup, vision, or a specialist such as 3d or ui`);
   const project = projectAgents(aepIn(where.main, where));
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === fields.vision);
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
@@ -4060,7 +4077,7 @@ function route(root, args) {
     if (raised !== level) notes.push(`it runs a level higher, ${raised}, in place of ${pick.unreachable}`);
     level = raised;
   }
-  if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is only for scouts and mechanical work`);
+  if (lowered) notes.push(`a ${role} runs on ${tier} or above, so --tier ${lowered} is not used: fast is only for scouts, lookups and mechanical work`);
   if (escalate) {
     const next = `If this fails too, escalate with --tier ${pick.tier} --level ${level}`;
     notes.push({
@@ -4402,14 +4419,46 @@ const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor((list.length
 function tookWords(root, level = null) {
   const took = tookHere(root);
   const said = EFFORT_CAPS.filter((one) => took[one] && (!level || one === level)).map((one) => `${one} ${spanWords(middle(took[one]))} (the middle of ${took[one].length})`);
-  return said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+  const base = said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+  const moved = movedHere(root);
+  return [base, aimHere(root), moved.length ? `What moved their times: ${moved.join('; ')}` : null].filter(Boolean).join('. ');
+}
+
+/** How few finished efforts say nothing yet about the next one. */
+const FEW = 3;
+/** How far over the middle of its level a first estimate goes before it is told so. */
+const WELL_OVER = 1.5;
+
+/** Whether estimates here run high or low, from what each finished effort first set and then took, or null where they hold. */
+function aimHere(root) {
+  const dir = path.join(root, 'efforts');
+  const shares = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((name) => fs.existsSync(path.join(dir, name, 'spec.md'))).map((name) => {
+    const { fields } = readSpec(path.join(dir, name));
+    const [first] = timesOf(fields.time) ?? [];
+    const took = fields.status === 'implemented' ? spanOf(fields.took) : null;
+    return first && took ? took / first.ms : null;
+  }).filter(Boolean);
+  const share = shares.length >= FEW ? middle(shares) : 1;
+  return share > 0.7 && share < 1.3 ? null : `Estimates here run ${share < 1 ? 'high' : 'low'}: the middle one took ${Math.round(share * 100)}% of the time it first set, so set ${share < 1 ? 'less' : 'more'}`;
+}
+
+/** What made the last few finished efforts pass their first time, so the next estimate counts on it: `#12 2h to 4h (the provider changed)`. */
+function movedHere(root, most = 3) {
+  const dir = path.join(root, 'efforts');
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => fs.existsSync(path.join(dir, name, 'spec.md'))) : [];
+  const number = (name) => Number(/^\d+/.exec(name)?.[0] ?? 0);
+  return names.sort((a, b) => number(b) - number(a)).map((name) => {
+    const { fields } = readSpec(path.join(dir, name));
+    const set = fields.status === 'implemented' ? timesOf(fields.time) ?? [] : [];
+    return set.length > 1 && set.at(-1).ms > set[0].ms ? `${number(name) ? `#${number(name)}` : name} ${spanWords(set[0].ms)} to ${spanWords(set.at(-1).ms)} (${set.slice(1).map((one) => one.why).join(', then ')})` : null;
+  }).filter(Boolean).slice(0, most);
 }
 
 /**
  * `aep time [<effort>] [<2h>] [--why "<…>"]`: the working time an effort aims
  * for. Without an effort, what finished ones took, to estimate from. With a
- * time it is written to the spec's `time:`, after the ones before it and with
- * why it moved, so the spec keeps what was first set. What was worked is the
+ * time it is written to the spec's `time:`, after the ones before it, with what it
+ * counts on or why it moved, so the spec keeps what was first set. What was worked is the
  * hooks' count, never a guess.
  */
 function time(root, args) {
@@ -4432,9 +4481,142 @@ function time(root, args) {
   if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
   const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
   if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
-  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : spanWords(ms);
-  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length ? `"${next}"` : next), 'utf8');
-  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit` };
+  // An estimate is what the work needs, with nothing added to be safe: it says what it counts on, and is told where such efforts took far less.
+  const like = tookHere(root)[fields.effort ?? 'medium'] ?? [];
+  if (!set.length && !why) throw new Stop(`say what ${spanWords(ms)} counts on: --why "<the parts of it, or that the human gave it>". ${typical.charAt(0).toUpperCase()}${typical.slice(1)}`);
+  const high = !set.length && like.length >= FEW && ms > middle(like) * WELL_OVER ? `. That is well over the ${spanWords(middle(like))} finished efforts at this level took (the middle of ${like.length}): set less unless the reason holds` : '';
+  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : `${spanWords(ms)} (${why})`;
+  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', `"${next}"`), 'utf8');
+  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit${high}` };
+}
+
+// --- grants -----------------------------------------------------------------------------
+
+/** The acts `allow:` names, in words a person decides on, as `grants.mjs`, the hook that writes the answer down, has them. */
+const ACTS = {
+  'force-push': 'replace a branch it already pushed',
+  'push-base': 'push straight to the main branch',
+  'push-tags': 'push version tags',
+  publish: 'publish packages',
+  release: 'create releases',
+  'write-outside': 'write files outside the project',
+  stack: 'start on top of work that has not merged',
+};
+
+/**
+ * `aep grants <effort|vision> [--for <act>,<act>]`: what the human lets it do
+ * without them, the question that asks, and what the runtime's own check
+ * refused it. The question goes to them word for word: a hook writes the option
+ * they pick into the spec or the vision file, and knows it by its words.
+ */
+function grants(root, args) {
+  const where = locate(root);
+  const [name] = args.positional;
+  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish]');
+  const aepDir = aepIn(where.main, where);
+  const visionFile = path.join(aepDir, 'visions', `${name}.md`);
+  const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
+  // A vision needs no look at the branches, which is most of the time this takes.
+  const index = vision ? new Map() : effortIndex(where);
+  const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
+  if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
+  const open = index.has(effort);
+  if (effort && !open && /^\d+-/.test(effort) && [root, aepDir].some((dir) => fs.existsSync(path.join(dir, 'efforts', effort)))) throw new Stop(`${effort} is finished, so there is nothing left to let it do`);
+  const slug = effort?.replace(/^\d+-/, '');
+  const draft = effort && !open ? [root, aepDir].map((dir) => path.join(dir, 'scratch', slug, 'spec.md')).find((file) => fs.existsSync(file)) : null;
+  const fields = vision ? readArtifact(visionFile).fields
+    : open ? frontmatterOf(specText(where, effort, branchFrom(index, effort)) ?? '')
+      : draft ? readArtifact(draft).fields : {};
+  const has = grantsFor(where, fields);
+  const allow = [].concat(fields.allow ?? []).map(String).filter((act) => Object.hasOwn(ACTS, act));
+  // An effort of a vision has what the vision has, so the vision is what is asked about, unless the effort has a yes of its own to take back.
+  const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) && fs.existsSync(path.join(aepDir, 'visions', `${fields.vision}.md`)) ? fields.vision : null;
+  const under = from ? readArtifact(path.join(aepDir, 'visions', `${from}.md`)).fields : {};
+  if (from && !saysYes(fields)) {
+    const its = grants(root, { ...args, positional: [from] });
+    return { ...its, effort, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread. ${its.summary}` };
+  }
+  // Kept is for work that has no name but its slug yet: an answer for anything else would lie where nobody reads it.
+  if (effort && !open && !draft) {
+    if (/^\d+-/.test(effort)) throw new Stop(`no open effort is called ${effort} in this clone: fetch its branch and open it, aep open ${effort}, then ask`);
+    const taken = pickEffort([...new Set([...mergedEfforts(where, knownBase(where)), ...remoteNames(where)])], effort);
+    if (taken) throw new Stop(`${effort} is ${taken}, which is finished, or open on the remote alone. Open that one first, or give new work another slug`);
+  }
+  // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
+  const surface = open ? holderOf(where, branchFrom(index, effort))?.path : null;
+  if (open && (!surface || !fs.existsSync(surface))) throw new Stop(`${effort} has no checkout to write an answer in: open it first, aep open ${effort}`);
+  const into = vision ? { kind: 'vision', file: visionFile }
+    : open ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
+      : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
+  const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
+  const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
+  if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
+  // An answer sets all three fields, so what was given already is offered again.
+  const acts = Object.keys(ACTS).filter((act) => asked.includes(act) || allow.includes(act));
+  const ask = {
+    question: vision ? `What may every effort of the vision ${vision} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
+    header: 'Permissions',
+    multiSelect: false,
+    options: [
+      { label: 'Merge when checks pass', description: 'It merges its own pull request once the required checks pass, and asks for anything else.' },
+      { label: 'Also past a stuck check', description: 'The same, and it may merge past a check that cannot run, such as one that is out of credit, saying why each time.' },
+      ...(acts.length ? [{ label: `All of that, and ${acts.join(', ')}`, description: `Both of those, and it may ${acts.map((act) => ACTS[act]).join('; ')}.` }] : []),
+      { label: 'Ask me each time', description: 'It stops when it is ready, and you merge.' },
+    ],
+  };
+  const refused = effort ? refusedOf(aepDir, effort) : [];
+  // What this answer does not reach, so nobody takes a yes back and believes it gone.
+  const alone = vision ? ownYes(where, vision) : [];
+  const still = alone.length ? `${alone.join(', ')} ${alone.length === 1 ? 'has a yes of its own in its spec' : 'have a yes of their own in their specs'}, which this answer does not change: ask for each with aep grants`
+    : from && saysYes(under) ? `its vision, ${from}, has a yes for all of its efforts, which this answer does not change: ask with aep grants ${from}` : null;
+  const words = [has.merge ? `merges itself (${has.merge})` : 'does not merge itself', has.bypass ? `past a stuck check too (${has.bypass})` : null, allow.length ? `allow: ${allow.join(', ')}` : null].filter(Boolean).join(', ');
+  return {
+    for: vision ?? effort, merge: has.merge, bypass: has.bypass, allow, refused, into, still, ask: { questions: [ask] },
+    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}${still ? `; ${still}` : ''}. To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass: and allow: from their answer`,
+  };
+}
+
+/** Whether a spec's or a vision's own fields let it do anything without the human. */
+const saysYes = (fields) => fields.merge === 'auto' || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
+
+/** The open efforts of a vision whose own spec lets them do something, read in their checkouts. */
+function ownYes(where, vision) {
+  const found = new Set();
+  for (const tree of worktreeList(where.repo)) {
+    const dir = path.join(aepIn(tree.path, where), 'efforts');
+    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
+      const { fields } = readSpec(path.join(dir, name));
+      if (fields.vision === vision && fields.status !== 'implemented' && saysYes(fields)) found.add(name);
+    }
+  }
+  return [...found].sort();
+}
+
+/** The last part of every branch the remotes have, as far as the last fetch saw. */
+const remoteNames = (where) => (git(where.repo, ['for-each-ref', '--format=%(refname)', 'refs/remotes'], { allowFail: true }) ?? '')
+  .split(/\r?\n/).filter(Boolean).map((ref) => ref.split('/').pop());
+
+/** What the runtime's own check refused an effort in the last week, as the hook kept it. */
+function refusedOf(aepDir, effort) {
+  const file = path.join(aepDir, 'scratch', 'refused.jsonl');
+  if (!fs.existsSync(file)) return [];
+  const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(parseJson)
+    .filter((row) => row?.effort === effort && row.what && row.at > week).map(({ what, reason }) => ({ what, reason }));
+}
+
+/** The answer a hook kept for an effort that had no spec yet, or null. */
+function keptGrants(where, slug) {
+  const file = path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json');
+  const said = fs.existsSync(file) ? parseJson(fs.readFileSync(file, 'utf8')) : null;
+  if (!said) return null;
+  const theirs = (value) => `${value.padEnd(16)} # the human's answer, written by a hook`;
+  return {
+    merge: theirs(said.merge === 'auto' ? 'auto' : 'human'),
+    bypass: theirs(said.bypass === 'allowed' ? 'allowed' : 'never'),
+    allow: theirs(`[${[].concat(said.allow ?? []).filter((act) => Object.hasOwn(ACTS, act)).join(', ')}]`),
+  };
 }
 
 // --- footprint --------------------------------------------------------------------------
@@ -4565,6 +4747,7 @@ const COMMANDS = {
   settings,
   note,
   time,
+  grants,
   upgrade,
 };
 
@@ -4662,7 +4845,8 @@ const USAGE = [
   '                                                        also removes build output only likely theirs',
   '  catchup [<vision|effort>|all] [--input <file|->]      where things are, as one short report: what changed',
   '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
-  '                                                        page and Markdown. --beat: a heartbeat\'s',
+  '                                                        page and Markdown. --beat: a heartbeat\'s.',
+  '                                                        --html: the page alone, short, to write out',
   '          --timer                                       a heartbeat\'s timer: title, interval, message',
   '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
@@ -4692,8 +4876,11 @@ const USAGE = [
   '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
   '        --share <dir>                                   the page as it is now, to publish, nothing local',
   '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
-  '  time [<effort>] [<2h>] [--why <why>]                 the working time an effort aims for, with what is',
-  '                                                        worked of it; alone: what finished ones took',
+  '  time [<effort>] [<2h> --why <why>]                   the working time an effort aims for and what it',
+  '                                                        counts on, with what is worked of it; alone: what',
+  '                                                        finished ones took',
+  '  grants <effort|vision> [--for <act>,<act>]           what the human lets it do without them, and the',
+  '                                                        question that asks, which a hook records',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',

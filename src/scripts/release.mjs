@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMain, toPosix, walk } from './contract.mjs';
+import { LINKED } from './look.mjs';
 import { PAYLOAD_DIRS, PAYLOAD_FILES, SEEDS } from './payload.mjs';
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -93,6 +94,13 @@ function main() {
     process.stderr.write('usage: node src/scripts/release.mjs <version> [--dry-run]\n');
     process.exit(2);
   }
+
+  // The explain skill shows the one line that links a page to its look, whose file
+  // is named by what is in it: a look that changed changes the line.
+  const explain = path.join(SRC, 'skills', 'explain.md');
+  const shown = fs.readFileSync(explain, 'utf8');
+  const linked = shown.replace(/^<!doctype html>.*look\/[0-9a-f]{8}\.css">$/m, () => LINKED);
+  if (!dryRun && linked !== shown) fs.writeFileSync(explain, linked, 'utf8');
 
   const today = new Date().toISOString().slice(0, 10);
   const stamps = readStamps();

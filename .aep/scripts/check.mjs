@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, rosterLimits, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
+import { PAGES, SETTINGS_FILE, effortCap, isLocalFile, isMain, isRepositoryNote, modelRoster, rosterLimits, parseFold, projectAgents, outsideCode, outsideFences, readArtifact, resolveAepRoot, toPosix, topLevel, walk } from './contract.mjs';
 import { validateTree } from './validate.mjs';
 
 /**
@@ -584,7 +584,8 @@ function holdsHome(dir) {
  * an earlier release kept them, each a folder outside the checkout the project
  * writes: an absolute `path`, the `owner` that writes it, and the `cleanup`
  * that frees it after worktrees go. One missing any of them fails, and so does
- * a `trim-after` that is not a number of hours, or an `output-warn` that is not one of GB.
+ * a `trim-after` that is not a number of hours, an `output-warn` that is not one of GB,
+ * or a `pages` that is neither `linked` nor `whole`.
  */
 export function checkOutsideDeclared(root) {
   return [SETTINGS_FILE, 'rules/version-control.md'].flatMap((rel) => outsideDeclaredIn(root, rel));
@@ -615,6 +616,7 @@ function outsideDeclaredIn(root, rel) {
   }
   if (fields['trim-after'] !== undefined && !(Number(fields['trim-after']) >= 0)) hits.push(`${rel}: trim-after is ${fields['trim-after']}: give the hours before superseded build output is trimmed, or 0 for never`);
   if (fields['output-warn'] !== undefined && !(Number(fields['output-warn']) >= 0)) hits.push(`${rel}: output-warn is ${fields['output-warn']}: give the GB one effort may take before it is named, or 0 for never`);
+  if (fields.pages !== undefined && !PAGES.includes(fields.pages)) hits.push(`${rel}: pages is ${fields.pages}: one of ${PAGES.join(', ')}`);
   return hits;
 }
 

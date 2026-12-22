@@ -12,6 +12,7 @@ consumers, and almost every mistake made here comes from confusing the two.
 | Path | Is | Change it? |
 | --- | --- | --- |
 | `src/` | **source**: everything that ships | yes; this is the product |
+| `look/` | **output**: the style that written-out pages link to, served from `main` as soon as it merges, with no plugin update | no; `plugins.mjs` writes it, and a released file stays |
 | `.aep/` | **output**: this repository's own installation, produced by running the installer on `src/` | no; reinstall instead |
 
 Editing `.aep/` directly changes nothing that ships, and the next install

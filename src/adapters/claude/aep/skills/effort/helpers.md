@@ -16,6 +16,7 @@ the work yourself.
 | Helper | Use it when | Agent |
 | --- | --- | --- |
 | scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
+| lookup | a fact stands written somewhere you can name, and fetching it would fill your context: a page, a long log | `[[agents/lookup]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
@@ -43,8 +44,8 @@ leaves nothing the next run cannot recognize as stale (write to a temporary
 path, then rename). Ask what happens if it runs twice.
 
 Each runs at its own reasoning effort, never above the cap: a builder at the
-effort's level and tier, a reviewer at high on strong, a scout at medium on
-fast (`[[skills/effort/levels]]`). Pass both on every dispatch
+effort's level and tier, a reviewer at high on strong, a scout or a
+lookup at medium on fast (`[[skills/effort/levels]]`). Pass both on every dispatch
 (`[[skills/effort/runtimes]]`) and log each.
 
 ## Briefing
@@ -59,7 +60,7 @@ A helper knows only its brief. Give it, in plain words:
 - **what to return**: what it built or found, what it verified and how,
   decisions it made, and anything left open, in a few hundred words.
 
-Point at files; say what you already ruled out.
+Point at files; say what is ruled out.
 
 ## Where builders work
 
@@ -78,11 +79,11 @@ a path: turn on Windows long paths.
 
 ## Running them
 
-Start independent helpers together, in one message, in the background where the
+Start independent helpers in one message, in the background where the
 runtime allows, and keep working. Do not poll. A helper stopped by a usage limit is resumed with its context (in
 Claude Code, a message to the same agent), not started again from scratch.
 
 ## Taking the result
 
-Read what came back critically. Check the claims that matter against the files.
-A helper's confident summary is not evidence; the diff and the checks are.
+Check the claims that matter against the files.
+Its summary is not evidence; the diff and the checks are.

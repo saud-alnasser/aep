@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -355,7 +356,7 @@ const ROSTER_580 = [
   '    fallback: claude-opus-5-6                    # optional: an id, or a list tried in order',
   '    tier: balanced                               # one value: what the model IS',
   '    fills: [fast, balanced]                      # the tiers it SERVES; defaults to [tier]',
-  '    roles: [scout, mechanical, builder]          # optional: only these roles',
+  '    roles: [scout, lookup, mechanical, builder]  # optional: only these roles',
   '    levels: { any: medium }                      # level per role; `any` for the rest',
   '    when: [read-only scouting, mechanical edits] # a hint that breaks ties',
   '  - id: claude-opus-5-6',
@@ -572,7 +573,7 @@ section('adapters', async () => {
   const bent = { ...renderPackage('codex', '9.9.9') };
   delete bent['hooks/bridge.mjs'];
   bent['skills/install/SKILL.md'] = Buffer.from('Read `../../../../skills/install.md` instead.');
-  eq(strays(bent).length, 5, 'a plugin that names a file it lacks, or one outside itself, is caught');
+  eq(strays(bent).length, 6, 'a plugin that names a file it lacks, or one outside itself, is caught');
 
   // What a role may not do is a tool it does not have, and a setup skill is the human's to start.
   const pluginRoot = path.join(SRC, 'adapters', 'claude');
@@ -766,6 +767,11 @@ section('plugins', async () => {
   const env = { ...ENV, AEP_HOME: tempDir('plugin-home') };
   const codexStart = fire('codex', 'SessionStart', { cwd: repo, hook_event_name: 'SessionStart', source: 'startup' }, env).said?.hookSpecificOutput;
   ok(codexStart?.hookEventName === 'SessionStart' && /Offer \$aep:install once/.test(codexStart.additionalContext) && !codexStart.additionalContext.includes('/aep:'), 'codex: a session starts with what AEP says, in Codex\'s spelling of a command', codexStart);
+  const bare = fire('codex', 'UserPromptSubmit', { cwd: repo, prompt: 'why?' }, env).said;
+  write(repo, '.aep/skills/explain.md', 'x');
+  const reminded = fire('codex', 'UserPromptSubmit', { cwd: repo, prompt: 'why?' }, env).said?.hookSpecificOutput;
+  fs.rmSync(path.join(repo, '.aep'), { recursive: true });
+  ok(!bare && reminded?.hookEventName === 'UserPromptSubmit' && /draw it with \$aep:explain/.test(reminded.additionalContext), 'codex: a question gets the line on drawing its answer, only where the skill is', reminded);
   const agyStart = fire('antigravity', 'SessionStart', { conversationId: 'c', workspacePaths: [repo], cwd: repo }, env).said;
   const agyText = agyStart?.injectSteps?.[0]?.systemMessage?.systemMessage ?? '';
   ok(Object.keys(agyStart ?? {}).join() === 'injectSteps' && /Offer \/aep-install once/.test(agyText) && !agyText.includes('/aep:'), 'antigravity: and so does its session, in its own', agyStart);
@@ -798,7 +804,7 @@ section('plugins', async () => {
 
   // plugins.mjs itself, in a copy of the repository: it catches what drifted, and converges.
   const copy = tempDir('plugins-build');
-  for (const name of ['LICENSE', 'INSTALL.md', '.claude-plugin', '.agents', '.grok-plugin', 'src']) fs.cpSync(path.join(REPO, name), path.join(copy, name), { recursive: true });
+  for (const name of ['LICENSE', 'INSTALL.md', '.claude-plugin', '.agents', '.grok-plugin', 'look', 'src']) fs.cpSync(path.join(REPO, name), path.join(copy, name), { recursive: true });
   const build = (...more) => node(path.join(copy, 'src', 'scripts', 'plugins.mjs'), more, { cwd: copy });
   ok(build('--check').code === 0, 'plugins.mjs --check passes on what it wrote', build('--check'));
   write(copy, 'src/adapters/codex/skills/effort/SKILL.md', 'edited by hand\n');
@@ -1054,7 +1060,7 @@ section('launch', () => {
   ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat\s+\(`\[\[skills\/catchup\]\]`\) checks every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
-  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
+  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/landing\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
   const landing = read(path.join(SRC, 'skills', 'effort', 'landing.md'));
   ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(landing) && /never arms an auto-merge/.test(landing),
@@ -3225,6 +3231,7 @@ section('remotes', async () => {
  * remote, pushed to main.
  */
 const FAKE_GH = `import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 const file = process.env.FAKE_GH_STATE;
@@ -4473,7 +4480,7 @@ section('effort', async () => {
   eq([contract.routeModel(kept, { role: 'builder', tier: 'strong' }).model.id, contract.routeModel(kept, { role: 'builder', tier: 'strong', reason: 'asked by name' }).model.id], ['top', 'pricey'], 'a rare model is passed over without a reason, and runs with one');
   const none = contract.routeModel(contract.modelRoster({ home: tempDir('effort-no-roster-2') }), { role: 'reviewer', tier: 'strong' });
   ok(none.model === null && /\/aep:manage/.test(none.fallback), 'with no roster the runtime\'s own model runs, and a roster is asked for', none);
-  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'strong', 'strong', 'balanced', 'balanced', 'strong', 'frontier', 'fast', 'balanced'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below balanced');
+  eq([contract.roleTier('reviewer', { builder: 'fast' }), contract.roleTier('reviewer', { builder: 'frontier' }), contract.roleTier('scout'), contract.roleTier('lookup'), contract.roleTier('vision'), contract.roleTier('builder'), contract.roleTier('builder', { spec: 'fast' }), contract.roleTier('builder', { project: 'fast' }), contract.roleTier('3d'), contract.roleTier('3d', { spec: 'frontier' }), contract.roleTier('mechanical'), contract.roleTier('3d', { spec: 'fast' })], ['strong', 'frontier', 'fast', 'fast', 'strong', 'strong', 'balanced', 'balanced', 'strong', 'frontier', 'fast', 'balanced'], 'each role\'s tier follows its blueprint, a reviewer is never below its builder, and nothing that builds is below balanced');
   eq([contract.roleTier('builder', { spec: 'balanced' }), contract.roleTier('reviewer', { builder: 'balanced' }), contract.roleTier('3d', { spec: 'balanced' })], ['balanced', 'strong', 'balanced'], 'a spec may ask a builder for balanced; its reviewer stays strong');
   eq([contract.roleLevel('reviewer'), contract.roleLevel('reviewer', { cap: 'medium' }), contract.roleLevel('scout'), contract.roleLevel('builder', { spec: 'low' }), contract.roleLevel('builder', { spec: 'max', cap: 'high' }), contract.roleLevel('3d', { spec: 'high' })], ['high', 'medium', 'medium', 'low', 'high', 'high'], 'each role\'s level follows its blueprint, lowered to the cap');
   const sameTier = contract.routeModel({ entries: [{ id: 'claude-sonnet', provider: 'claude', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'gpt-5', provider: 'openai', tiers: ['strong'], roles: [], rare: false, good_for: '' }, { id: 'claude-opus', provider: 'claude', tiers: ['strong'], roles: ['3d'], rare: false, good_for: '' }], floor: 'claude-sonnet', floorRank: 2, problems: [] }, { role: 'reviewer', tier: 'strong', avoid: { id: 'claude-sonnet', provider: 'claude' } });
@@ -4858,7 +4865,7 @@ section('effort', async () => {
   ok(/efforts are capped at medium \(lowered by this project's settings\)/.test(text), 'status says a project lowered the cap', text);
   ok(/rules\/agents\.md: cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model frontier/.test(text), 'an effort without model: runs the project\'s default tier', text);
-  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
+  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; lookup fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
   ok(/Waiting on you:[\s\S]*no model in your settings serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your settings/.test(text), 'status lists each gap as waiting on the human', text);
   ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from your settings/.test(text), 'status lists every override in force', text);
   const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
@@ -4974,7 +4981,7 @@ section('effort', async () => {
 
   // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
   const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;
-  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('builder').effort], ['high', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout at medium, its builder at its effort\'s level');
+  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('lookup').effort, agentFields('builder').effort], ['high', 'medium', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout and lookup at medium, its builder at its effort\'s level');
 
   // The shipped text carries the table, the mapping, the cap and the credits.
   const levels = read(path.join(SRC, 'skills', 'effort', 'levels.md'));
@@ -4982,9 +4989,9 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /Without one, the text bars carry it/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` for timers and usage limits/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /never swap it for text to save usage\. Without any\s+render, the text bars carry it/.test(runtimes) && /`path` in a full-access thread, else as `html`, from `--html`/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` name one runtime's tools/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout at medium on fast, the\s+vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout or a lookup at medium on\s+fast, the vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
@@ -5109,7 +5116,7 @@ section('woven', async () => {
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`, unless the human's settings say to fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /an unrelated problem goes under `# Needs you`, unless their settings say fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
@@ -5119,9 +5126,9 @@ section('woven', async () => {
   ok(/# One style for everything AEP shows/.test(visuals) && /plan, build, prove, review and land/.test(visuals) && /never an\s+estimate/.test(visuals) && /A colour always has its word/.test(visuals), 'the style page gives stages, amounts and colours their signs, and no bar to an estimate');
   const explain = flat('skills/explain.md');
   ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
-  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '[[skills/explain/components]]', 'Words alone do for an answer', 'Never tell again in words what the page says', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
+  ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '| yes or no, one fact, a status, "done" | words alone |', '| one idea they did not know | one small drawing', 'A page is written once too: no draft, no preview, and nothing told again in words after it', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
   ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
-  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /It sets the pace and closes nothing: no check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: 2h /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
+  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /No check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: "2h \(<why>\)" /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -5208,7 +5215,9 @@ section('catchup', async () => {
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'The parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
-  ok(!/--full|\.sky|class="cells"/.test(html) && html.length < 11500, 'it is short, since an agent may have to write it out', html.length);
+  const { writtenPage } = await load(path.join(SCRIPTS, 'look.mjs'));
+  const written = writtenPage(catchup.pageOf(first));
+  ok(!/--full|\.sky|class="cells"/.test(html) && html.length < 12000 && written.length < 4000 && written.length < html.length * 0.4, 'its file is short, and what an agent may have to write out is a third of it', [html.length, written.length]);
   ok(/<i role="img" aria-label="Checks: 1 of 4" style="--n:4;--d:1"><\/i>/.test(html) && /<div class="b">[^\n]*?<i role="img" aria-label="stage 2 of 5: Build" style="--n:5;--d:1;--h:1"><\/i>/.test(html) && /<div class="g">[^\n]*?aria-label="legality: 95 of 100" style="--n:10;--d:0;--h:9"><\/i><em style="--p:90"><\/em>/.test(html), 'a bar is one element, which says in words what it draws, with a line at a target', html);
   const { withWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
   const both = withWords(html, `${markdown}\n--> <script>x</script> --!>`);
@@ -5329,7 +5338,7 @@ section('catchup', async () => {
   const timeless = (text) => text.replace(/\d\d:\d\d|\d+ GB free/g, '');
   eq(timeless(again.stdout), timeless(r.stdout), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
-  ok(/^show: the page below where your runtime can show one, else the report above, copied line by line;/m.test(r.stdout) && /^<!doctype html>\n<!-- For an agent, all this page says:\n\n[\s\S]*Heartbeat[\s\S]*Skip the rest/.test(read(/^page: (.*?) \(pass it by its path, unread/m.exec(r.stdout)?.[1] ?? '')) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+  ok(/^show: .*vision\.alpha\.html by its path, unread\. Where a path is refused, run this again with --html [^\n]*never swap it for text to save usage/m.test(r.stdout) && /^<!doctype html>\n<!-- For an agent, all this page says:\n\n[\s\S]*Heartbeat[\s\S]*Skip the rest/.test(read(/^show: (.*?) by its path, unread/m.exec(r.stdout)?.[1] ?? '')) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
 
   // What is done, under way and next comes from files, so no thread is read for it.
   const past = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');
@@ -5364,7 +5373,8 @@ section('catchup', async () => {
   r = run(repo, 'nothing-here');
   ok(r.code === 1 && /no open vision or effort is named nothing-here\. Open here: alpha, 1-csv-export/.test(r.stdout + r.stderr), 'an unknown name is refused, with what is open', r);
   r = node(script, ['catchup', '1-csv-export', '--html', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"now":"writing"}}}' });
-  ok(r.code === 0 && /--- the page ---\n<!doctype html>[\s\S]*[Ww]riting[\s\S]*<\/html>/.test(r.stdout), '--input - reads standard input, and --html prints the page', r);
+  ok(r.code === 0 && r.stdout.startsWith('--- for you') && /--- the page ---\n<!doctype html><meta charset="utf-8"><link rel="stylesheet"[\s\S]*Writing/.test(r.stdout) && !/<style|<svg/.test(r.stdout), '--input - reads standard input, and --html prints the page alone, linked to the look', r);
+  ok(/^show: the page below, passed whole as the html, not as a path\./m.test(r.stdout), 'and says to show it', r);
   const asJson = json(run(repo, 'alpha', '--json').stdout);
   eq([asJson?.efforts?.[0]?.title, asJson?.scope?.title], ['#1 · CSV export', 'Vision alpha · First playable'], '--json gives the report as data');
 
@@ -5402,7 +5412,7 @@ section('catchup', async () => {
 
 section('spec-behind', () => {
   const repo = installedRepo('spec-behind');
-  draft(repo, 'told');
+  draft(repo, 'told', ['it works'], 'time: 2h\n');
   const { surface } = aepIn(repo)(repo, 'open', 'told').out;
   const spec = path.join(surface, '.aep', 'efforts', '1-told', 'spec.md');
   const hook = (command, cwd = surface, more = {}) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd, ...more }) }).stdout)?.hookSpecificOutput ?? null;
@@ -5425,6 +5435,136 @@ section('spec-behind', () => {
   ok(/commit 6 in a row/.test(hook(`git -C "${surface.replace(/\\/g, '/')}" commit -m x`, repo)?.additionalContext ?? ''), 'and git -C from the main checkout is read too');
 });
 
+section('grants', async () => {
+  const hook = await import(pathToFileURL(path.join(HOOKS, 'grants.mjs')).href);
+  const { afterRefusal, decide } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const repo = installedRepo('grants');
+  const aep = aepIn(repo);
+  const run = (event, cwd = repo) => json(node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', cwd, ...event }) }).stdout)?.hookSpecificOutput?.additionalContext ?? null;
+  const pick = (questions, label, cwd) => run({ tool_input: { questions }, tool_response: { questions, answers: { [questions[0].question]: label } } }, cwd);
+  const fieldsOf = (file) => ['merge', 'bypass', 'allow'].map((field) => new RegExp(`^${field}: (.*?) +#`, 'm').exec(read(file))?.[1] ?? null);
+
+  // Asked before there is a spec: kept, and the effort opens with it.
+  const early = aep(repo, 'grants', 'export').out;
+  eq(early.ask.questions, [hook.questionFor({ effort: 'export' })], 'the script asks what the hook knows, word for word');
+  ok(/aep open puts it in the spec/.test(pick(early.ask.questions, 'Merge when checks pass')), 'an answer given before the spec is kept');
+  draft(repo, 'export', ['it works'], 'merge: human   # the template\n');
+  const { surface, merge } = aep(repo, 'open', 'export').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-export', 'spec.md');
+  ok(merge === 'auto' && /^merge: auto +# the human's answer/m.test(git(surface, 'show', 'HEAD:.aep/efforts/1-export/spec.md')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'export')), 'and the effort opens with it, committed', [merge, read(spec)]);
+
+  // Asked again, with more: the answer goes in the open spec, from any checkout.
+  const wide = aep(repo, 'grants', '1-export', '--for', 'release,publish').out;
+  eq(wide.ask.questions, [hook.questionFor({ effort: '1-export', acts: ['publish', 'release'] })], 'other acts are offered by name');
+  ok(/Recorded by a hook from the human's answer, in .*1-export.*merge: auto, bypass: allowed, allow: \[publish, release\]/.test(pick(wide.ask.questions, 'All of that, and publish, release')), 'the answer is recorded and said');
+  eq(fieldsOf(spec), ['auto', 'allowed', '[publish, release]'], 'in the spec, whose lines say whose they are');
+  const once = read(spec);
+  pick(wide.ask.questions, 'All of that, and publish, release', surface);
+  eq(read(spec), once, 'and recorded twice it changes nothing');
+  eq(aep(surface, 'check').code, 0, 'the check reads it');
+  ok(/allow: publish, release/.test(aep(repo, 'grants', '1-export').out.summary) && aep(repo, 'grants', '1-export').out.ask.questions[0].options.length === 4, 'what was given is offered again');
+  pick(wide.ask.questions, 'Ask me each time');
+  eq(fieldsOf(spec), ['human', 'never', '[]'], 'and taking it back is one answer too');
+  ok(/no act to grant/.test(aep(repo, 'grants', '1-export', '--for', 'everything').out.stop), 'an act nobody knows is not offered');
+
+  // A later answer is the last word, wherever the first one was kept.
+  pick(aep(repo, 'grants', 'late').out.ask.questions, 'Merge when checks pass');
+  draft(repo, 'late');
+  ok(/aep open carries it/.test(pick(aep(repo, 'grants', 'late').out.ask.questions, 'Ask me each time')), 'an answer goes in the draft once there is one');
+  const late = aep(repo, 'open', 'late').out;
+  eq([late.merge, fs.existsSync(path.join(repo, '.aep', 'scratch', 'late'))], ['human', false], 'and an earlier yes does not come back when it opens');
+  const slug = aep(repo, 'grants', 'late').out;
+  ok(/Recorded .*2-late/.test(pick(slug.ask.questions, 'Merge when checks pass')) && /^merge: auto/m.test(read(path.join(late.surface, '.aep', 'efforts', '2-late', 'spec.md'))), 'an open effort is found by its slug');
+  // A block list under allow: goes with its field, and a draft with one opens whole.
+  pick(aep(repo, 'grants', 'listed').out.ask.questions, 'Merge when checks pass');
+  draft(repo, 'listed', ['a'], 'allow:\n  - release\n');
+  const listed = aep(repo, 'open', 'listed').out;
+  const lines = read(path.join(listed.surface, '.aep', 'efforts', '3-listed', 'spec.md'));
+  ok(/^allow: \[\] +# the human's answer/m.test(lines) && !/- release/.test(lines) && aep(listed.surface, 'check').code === 0, 'a list of lines in a draft goes with it', lines.slice(0, 300));
+
+  // The checkout with the effort's branch gets it, whatever its folder is called, and not one stacked on it.
+  const odd = path.join(repo, '.aep', 'worktrees', 'zz-rt');
+  git(repo, 'worktree', 'move', late.surface, odd);
+  git(repo, 'worktree', 'add', '-q', '-b', '6-six', path.join(repo, '.aep', 'worktrees', '6-six'), '2-late');
+  pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Also past a stuck check');
+  const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
+  ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
+  // A finished one takes no answer.
+  write(repo, '.aep/efforts/8-eight/spec.md', '---\nstatus: implemented\n---\n\n# Checks\n\n- [x] a: b\n');
+  ok(/8-eight is finished/.test(aep(repo, 'grants', '8-eight').out.stop) && /Nothing was recorded for 8-eight: 8-eight is finished/.test(pick([hook.questionFor({ effort: '8-eight' })], 'Merge when checks pass')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'eight')), 'a finished effort takes no answer');
+
+  // A vision's answer is for all of its efforts, and there an effort sends the question.
+  write(repo, '.aep/visions/alpha.md', '---\r\nstatus: active\r\nallow:\r\n  - stack\r\ntitle: Alpha\r\n---\r\n\r\n# Vision\r\n');
+  const vision = aep(repo, 'grants', 'alpha').out;
+  ok(vision.ask.questions[0].question === 'What may every effort of the vision alpha do without asking you again?' && /tell any that waits to go on/.test(pick(vision.ask.questions, 'Also past a stuck check')), 'a vision is asked once for every effort');
+  const file = path.join(repo, '.aep', 'visions', 'alpha.md');
+  eq([fieldsOf(file), /- stack/.test(read(file)), /title: Alpha\r\n/.test(read(file)), /[^\r]\n/.test(read(file))], [['auto', 'allowed', '[]'], false, true, false], 'a list of lines is replaced whole, and the rest is as it was');
+
+  draft(repo, 'under', ['a'], 'vision: alpha\n');
+  const under = aep(repo, 'open', 'under').out;
+  eq(aep(repo, 'grants', under.effort).out.ask.questions, aep(repo, 'grants', 'alpha').out.ask.questions, 'an effort of a vision asks for all of them');
+  // An effort with a yes of its own is asked about by itself, and each side says what the other still allows.
+  draft(repo, 'own', ['a'], 'vision: alpha\nmerge: auto\n');
+  const own = aep(repo, 'open', 'own').out;
+  const ownSpec = path.join(own.surface, '.aep', 'efforts', own.effort, 'spec.md');
+  ok(new RegExp(`${own.effort} has a yes of its own in its spec`).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'taking a vision\'s yes back says which effort keeps one');
+  const mine = aep(repo, 'grants', own.effort).out;
+  eq([mine.merge, mine.ask.questions[0].question], ['spec', `What may effort ${own.effort} do without asking you again?`], 'and that effort says it merges itself, and is asked about by itself');
+  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Also past a stuck check');
+  ok(/Tell them this too: its vision, alpha, has a yes for all of its efforts/.test(pick(mine.ask.questions, 'Ask me each time')) && fieldsOf(ownSpec)[0] === 'human', 'its own is taken back, and what the vision allows is said');
+  // What nobody would read is not kept.
+  git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
+  ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');
+  write(repo, '.aep/scratch/own/grants.json', '{"merge":"human"}');
+  ok(/ask once more, aep grants/.test(aep(repo, 'open', own.effort).out.summary) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'own', 'grants.json')), 'and one kept before it was known here is asked for again, never lost in silence');
+  eq(hook.withGrants('---\nallow:\n  - release\n\n  # and\n  - publish\n\n# note\ntitle: x\n---\n', { allow: [] }, 'D').split('\n').slice(1, 5).map((line) => line.split(' #')[0].trim()), ['allow: []', '', '# note', 'title: x'], 'a list with a gap in it goes whole, and what follows it stays');
+  ok(/its vision, alpha, decides for it/.test(pick([hook.questionFor({ effort: under.effort })], 'Ask me each time')) && !/^merge: human +# the human/m.test(read(path.join(under.surface, '.aep', 'efforts', under.effort, 'spec.md'))), 'and an answer for it alone, which its vision would overrule, is not taken');
+
+  // Only that question, only a picked option, only from a person.
+  const [asked] = vision.ask.questions;
+  const before = read(file);
+  const reworded = { ...asked, options: asked.options.map((option, i) => (i ? option : { ...option, description: 'It only asks.' })) };
+  ok(/Nothing was recorded: the question was not the one/.test(pick([reworded], 'Merge when checks pass')) && /in their own words/.test(pick([asked], 'yes but not on Fridays')) && read(file) === before, 'another wording, or an answer in their own words, records nothing');
+  eq(pick([{ ...asked, header: 'Launch', question: 'Launch now?' }], 'Yes'), null, 'and any other question is not AEP\'s');
+  const guard = (tool, input) => decide(tool, input, { cwd: repo }).decision;
+  eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Also past a stuck check' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
+  const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
+  eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
+  eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cd /x/hooks && node grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', 'deny', null], 'nor runs the hook by hand');
+
+  const plain = ['node scripts/seed-grants.mjs', 'node db/grants.mjs --env dev', 'node --test hooks/grants.mjs', 'node --check src/hooks/grants.mjs', 'git commit -m "run node on hooks/grants.mjs"', 'grep -n node src/hooks/grants.mjs'];
+  eq(plain.map((command) => guard('Bash', { command })), plain.map(() => null), 'and nobody else\'s script of that name, nor a check of this one, is stopped');
+  eq(guard('Bash', { command: 'node -e "import(\'/x/hooks/grants.mjs\')"' }), 'deny', 'loading it from a line of code is running it');
+
+  // What the runtime refused is said once, and the work goes on.
+  const denied = (command, cwd) => node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PermissionDenied', session_id: 's1', tool_name: 'Bash', tool_input: { command }, reason: '[Merge Without Review]', cwd }) }).stdout;
+  eq(afterRefusal(surface, 's1'), null, 'with nothing refused, nothing is said');
+  eq([denied('gh pr merge 1', surface), denied('gh pr merge 2', surface)], ['', ''], 'a refusal is kept in silence');
+  eq(afterRefusal(surface, 's2'), null, 'another session is not told');
+  const told = json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd: surface, input: JSON.stringify({ session_id: 's1', tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: surface }) }).stdout)?.hookSpecificOutput;
+  ok(/refused 2 calls \(\[Merge Without Review\]\)\. Do not look for another way/.test(told?.additionalContext) && told.permissionDecision === undefined && afterRefusal(surface, 's1') === null, 'the next call gets one line, once, and goes through', told);
+  eq(aep(repo, 'grants', '1-export').out.refused.map((row) => row.what), ['gh pr merge 1', 'gh pr merge 2'], 'and what was refused is listed beside the question');
+
+  // A helper that picks its own model runs on the roster's.
+  const home = path.join(repo, 'home');
+  const roster = (...ids) => write(repo, 'home/settings.md', `---\nmodels:\n${ids.map((id, i) => `  - id: ${id}\n    tier: fast\n${i ? '    roles: [scout]\n' : ''}`).join('')}---\n`);
+  const helper = (input) => decide('Agent', input, { cwd: repo, aepHome: home });
+  eq(helper({ subagent_type: 'web-fetch' }).decision, null, 'with no roster a helper runs as it comes');
+  roster('claude-opus-5-6', 'claude-sonnet-5-6');
+  ok(helper({ subagent_type: 'web-fetch' }).decision === 'deny' && /Start it again with model: sonnet \(claude-sonnet-5-6\)/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one off the roster is sent back with the scout\'s model', helper({ subagent_type: 'web-fetch' }));
+  eq([helper({ subagent_type: 'web-fetch', model: 'sonnet' }).decision, helper({ subagent_type: 'aep:scout' }).decision, helper({}).decision], [null, null, null], 'and one with a model, or that takes the session\'s, goes on');
+  roster('claude-haiku-5-5', 'claude-sonnet-5-6');
+  eq([helper({ subagent_type: 'web-fetch' }).decision, helper({ subagent_type: 'Explore' }).decision], [null, 'deny'], 'where the roster has the small one it reads pages, and explores only where it scouts');
+  const rows = (...entries) => write(repo, 'home/settings.md', `---\nmodels:\n${entries.join('')}---\n`);
+  const [big, small] = ['  - id: claude-sonnet-5-6\n    roles: [scout]\n', (roles) => `  - id: claude-haiku-5-5\n    roles:${roles}\n`];
+  rows(big, small(' [lookup]   # not a scout'));
+  eq([helper({ subagent_type: 'web-fetch' }).decision, helper({ subagent_type: 'Explore' }).decision], [null, 'deny'], 'a small one kept for lookups reads pages and does not explore');
+  rows(big, small('\n      - mechanical'));
+  ok(/model: sonnet/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one kept for other work reads none');
+  rows(small('\n      - lookup\n      - scout'), big);
+  eq(helper({ subagent_type: 'Explore' }).decision, null, 'and one that scouts explores');
+});
+
 section('time', async () => {
   const contract = await import(pathToFileURL(path.join(SCRIPTS, 'contract.mjs')).href);
   const { clock } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
@@ -5441,12 +5581,27 @@ section('time', async () => {
   draft(repo, 'timed');
   const opened = aep(repo, 'open', 'timed').out;
   const { surface } = opened;
-  ok(/no time to aim for: set one with aep time 1-timed/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
+  ok(/no time to aim for, and its commits wait for one: set it with aep time 1-timed <2h> --why/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
   const spec = path.join(surface, '.aep', 'efforts', '1-timed', 'spec.md');
   const kept = path.join(repo, '.aep', 'scratch', '1-timed', 'time.json');
   const count = () => json(read(kept))?.ms;
-  aep(surface, 'time', '1-timed', '1h');
-  ok(/^time: 1h$/m.test(read(spec)), 'aep time writes the first time into the spec');
+  // No commit without an estimate, and one with it in the same command goes through.
+  const { decide } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const commit = (command = 'git commit -m x', cwd = surface) => decide('Bash', { command }, { cwd });
+  ok(commit().decision === 'deny' && /1-timed has no working time to aim for, so this commit waits for your estimate\. .*aep\.mjs time 1-timed <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe/.test(commit().reason), 'a commit waits for the first estimate', commit());
+  eq([commit('node .aep/scripts/aep.mjs time 1-timed 1h && git commit -am x').decision, commit('git status').decision, commit('git commit --amend --no-edit').decision, commit('git commit -m x', repo).decision], [null, null, null, null], 'and nothing else does');
+  const reads = ['git log --grep commit', 'git grep -n commit src', 'git diff -- commit', 'git help commit', 'git add commit', 'git commit --dry-run'];
+  eq(reads.filter((command) => commit(command).decision), [], 'a command that only says the word is no commit');
+  eq(commit('git -c core.editor=true commit -m x').decision, 'deny', 'and one with options before it is');
+  const protocol = path.join(surface, '.aep', 'protocol.md');
+  const release = read(protocol);
+  fs.writeFileSync(protocol, release.replace(/^version: .*$/m, 'version: 5.7.1'), 'utf8');
+  eq(commit().decision, null, 'a repository not yet upgraded, whose scripts have no such command, is left alone');
+  fs.writeFileSync(protocol, release, 'utf8');
+  ok(/say what 1h counts on: --why/.test(aep(surface, 'time', '1-timed', '1h').out.stop) && !/^time:/m.test(read(spec)), 'an estimate says what it counts on');
+  aep(surface, 'time', '1-timed', '1h', '--why', 'one file');
+  eq(commit().decision, null, 'with one it goes through');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'aep time writes the first time into the spec');
   const once = read(spec);
   aep(surface, 'time', '1-timed', '1h');
   eq(read(spec), once, 'and run twice it changes nothing');
@@ -5468,13 +5623,19 @@ section('time', async () => {
   for (let n = 0; n < 14; n += 1) heard.push(tick(5));
   eq(heard.map((said, n) => (said ? (n + 1) * 5 + 10 : null)).filter(Boolean), [45, 60], 'the owner is told at three quarters and when it is used, once each');
   ok(/45m of the 1h set for 1-timed are used/.test(heard[6]) && /The 1h set for 1-timed is used \(1h worked\)/.test(heard[9]) && /No check is dropped, weakened or skipped/.test(heard[9]), 'in words that keep every check', [heard[6], heard[9]]);
+  ok(commit().decision === 'deny' && /The 1h set for 1-timed is used \(1h 20m worked\) and 1 of 1 checks is open, so this commit waits for a new estimate and what happened: .* --why .*Then commit again and carry on/.test(commit().reason), 'past its time a commit waits for a new one, and why', commit());
+  const helper = path.join(repo, '.aep', 'worktrees', '1-timed.b1');
+  git(repo, 'worktree', 'add', '-q', '--detach', helper, '1-timed');
+  fs.writeFileSync(path.join(helper, '.aep', 'efforts', '1-timed', 'spec.md'), read(spec), 'utf8');
+  eq(commit('git commit -m x', helper).decision, null, 'a builder in a worktree of its own is not held for the owner\'s time');
+  git(repo, 'worktree', 'remove', '--force', helper);
   const moved = aep(surface, 'time', '1-timed', '2h', '--why', 'the "API": (it) changed').out;
-  ok(/^time: "1h, then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
-  eq(aep(surface, 'check').code, 0, 'and the check passes it');
+  ok(/^time: "1h \(one file\), then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
+  eq([aep(surface, 'check').code, commit().decision], [0, null], 'and the check passes it, and the work goes on');
   eq([tick(5, { by: 'aep:builder' }), Math.round(count() / 60000)], [null, 85], 'a helper\'s call counts, and the helper is told nothing');
   ok(/1h 30m of the 2h/.test(tick(5)), 'the new time has its own two words');
   const row = aep(repo, 'status', '--json').out.boards[0].efforts[0];
-  eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000 }, 'the board and the reports read it');
+  eq(row.time, { words: '1h 30m of 2h, first set at 1h', set: 2 * H, worked: 90 * 60000, why: 'the API : it changed' }, 'the board and the reports read it');
   aep(repo, 'board', '--out', path.join(repo, 'out'));
   const page = read(path.join(repo, 'out', 'index.html'));
   ok(page.includes('<dt>Time</dt><dd>1h 30m of 2h, first set at 1h</dd>'), 'the board shows it on the lane');
@@ -5498,6 +5659,16 @@ section('time', async () => {
   const last = read(fs.existsSync(spec) ? spec : path.join(repo, 'none')) ;
   ok(/^took: 1h 50m$/m.test(last), 'closing writes what was counted', [closed.out, last.slice(0, 400)]);
   eq(clock({}, { cwd: surface, now: at + 5 * 60000 }), null, 'and a closed effort is counted no more');
+
+  // An estimate with room added to be safe is asked for its reason, once there is something to measure it by.
+  const past = (n, set, took) => write(surface, `.aep/efforts/${n}-past/spec.md`, `---\nstatus: implemented\neffort: high\ntime: ${set}\ntook: ${took}\n---\n\n# Checks\n\n- [x] a: b\n`);
+  [[91, '4h', '1h'], [92, '3h', '1h'], [93, '2h', '40m']].forEach((one) => past(...one));
+  write(surface, '.aep/efforts/94-next/spec.md', '---\nstatus: accepted\neffort: high\n---\n\n# Checks\n\n- [ ] a\n');
+  ok(/Estimates here run high: the middle one took 33% of the time it first set, so set less/.test(aep(surface, 'time').out.summary), 'and what estimates here come to is said');
+  ok(/well over the 1h finished efforts at this level took \(the middle of 3\): set less unless the reason holds/.test(aep(surface, 'time', '94-next', '3h', '--why', 'a new format').out.summary), 'a first estimate well over what such efforts took is told so');
+  const padded = read(path.join(surface, '.aep', 'efforts', '94-next', 'spec.md'));
+  ok(/^time: "3h \(a new format\)"$/m.test(padded) && contract.timesOf('3h (a new format)').length === 1, 'with a reason it is kept', padded.slice(0, 200));
+  for (const name of ['91-past', '92-past', '93-past', '94-next']) fs.rmSync(path.join(surface, '.aep', 'efforts', name), { recursive: true });
 
   // The hook reads a time as the rest of AEP does, whatever its reasons hold.
   draft(repo, 'told');
@@ -5539,7 +5710,7 @@ section('time', async () => {
   // A reason is written as it was given, signs that a pattern would read included.
   aep(other, 'time', '2-told', '2h', '--why', "it costs $1, $& and $'");
   ok(read(theirs).includes("(it costs $1, $& and $") && (read(theirs).match(/^status:/gm) ?? []).length === 1, 'and a $ in it copies nothing', read(theirs).slice(0, 500));
-  ok(/medium 1h 50m \(the middle of 1\)|high 1h 50m|low 1h 50m/.test(aep(surface, 'time').out.summary), 'the next estimate starts from it', aep(surface, 'time').out.summary);
+  ok(/medium 1h 50m \(the middle of 1\)|high 1h 50m|low 1h 50m/.test(aep(surface, 'time').out.summary) && /What moved their times: #1 1h to 2h \(the API : it changed\)/.test(aep(surface, 'time').out.summary), 'the next estimate starts from it, and from what moved it', aep(surface, 'time').out.summary);
 });
 
 section('knowledge', async () => {
@@ -5607,10 +5778,10 @@ section('speed', () => {
   eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
 });
 
-section('hooks', () => {
+section('hooks', async () => {
   const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
-  eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop'], 'hooks.json registers SessionStart, PreToolUse and Stop only (no SessionEnd)');
-  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
+  eq(Object.keys(hooks).sort(), ['PermissionDenied', 'PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit'], 'hooks.json registers the events AEP uses, and no other');
+  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
   ok(start.some((c) => c.endsWith('/hooks/check-version.mjs')) && start.some((c) => c.endsWith('/hooks/session.mjs')), 'SessionStart runs check-version and session', start);
@@ -5618,11 +5789,14 @@ section('hooks', () => {
   ok(pre.length > 0 && pre.every((entry) => (entry.hooks ?? []).every((h) => (h.args ?? []).join(' ').endsWith('/hooks/guard.mjs'))), 'PreToolUse runs the guard', pre);
   const stop = (hooks.Stop ?? []).flatMap((entry) => entry.hooks ?? []);
   ok(stop.length === 1 && (stop[0].args ?? []).join(' ').endsWith('/hooks/stop.mjs') && stop[0].timeout > Number(/const LIMIT = (\d+)/.exec(read(path.join(HOOKS, 'stop.mjs')))?.[1]), 'Stop runs the gate hook, with more time than the gate it starts', stop);
+  ok(pre.filter((entry) => entry.hooks[0].onFailure === 'block').every((entry) => ['mcp__x__pull_request_merge', 'mcp__github__merge_pull_request'].every((tool) => new RegExp(entry.matcher).test(tool))), 'and the one that stops is the merge\'s');
+  eq([commands('PostToolUse'), commands('PermissionDenied')].map((run) => run.map((line) => line.split('/').pop())), [['grants.mjs'], ['grants.mjs']], 'an answer and a refusal go to the hook that writes them down');
+  eq((hooks.PostToolUse ?? []).map((entry) => entry.matcher), ['AskUserQuestion'], 'and of the answers only a person\'s');
   const matched = pre.map((entry) => entry.matcher).join('|');
   for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
   for (const file of listFiles(HOOKS)) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    ok(imports.every((spec) => spec.startsWith('node:') || (file === 'bridge.mjs' && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
+    ok(imports.every((spec) => spec.startsWith('node:') || (['bridge.mjs', 'grants.mjs'].includes(file) && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
   }
 
   const home = path.join(TMP, 'hook-home');
@@ -5659,6 +5833,14 @@ section('hooks', () => {
   aepIn(repo)(repo, 'open', 'oriented');
   const visions = aepIn(repo)(repo, 'status', '--json').out?.boards?.[0]?.visions ?? [];
   eq(visions.map((v) => v.slug), ['launch'], 'status lists the active vision and not the done one');
+  // A question gets one line on drawing the answer; anything else, and what no person typed, gets none.
+  const { asksToLearn, LINE } = await load(path.join(HOOKS, 'prompt.mjs'));
+  const asks = ['explain the cache', 'why did it stop?', 'what is a worktree?', 'How does the gate work', 'and which one is better for us?', 'compare both ways', 'do it. what changes for me?', 'i want to understand this', 'visually show me'];
+  const none = ['do it', 'yes', 'merge it and tell the threads', 'fix the bug that shows what is wrong.', '/aep:effort how it works', '<task-notification>why it failed</task-notification>', '/aep:vision x: heartbeat\n\nA timer sent this, not the human. why', `why ${'x '.repeat(1200)}`, '# Brief\n\nA timer sent this, not the human. How?'];
+  eq([asks.filter((text) => !asksToLearn(text)), none.filter(asksToLearn)], [[], []], 'the prompt hook knows a question from an order, a command and a timer');
+  ok(LINE.length < 300 && /just answer/.test(LINE), 'its line is short, and leaves the choice to the agent', LINE);
+  const prompted = (cwd, prompt) => node(path.join(HOOKS, 'prompt.mjs'), [], { cwd, env, input: JSON.stringify({ cwd, prompt }) }).stdout;
+  eq([json(prompted(repo, 'why?'))?.hookSpecificOutput, prompted(repo, 'do it'), prompted(TMP, 'why?')], [{ hookEventName: 'UserPromptSubmit', additionalContext: LINE }, '', ''], 'it says it beside a question, and nothing for an order or outside AEP');
   const said = node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env, input: JSON.stringify({ cwd: repo }) });
   const context = json(said.stdout)?.hookSpecificOutput?.additionalContext ?? '';
   eq(json(said.stdout)?.hookSpecificOutput?.hookEventName, 'SessionStart', 'session.mjs answers as SessionStart');
@@ -7248,8 +7430,9 @@ section('page', async () => {
   // One set of sketches, each named on the page that tells of them.
   const frames = SKETCHES.map((name) => sketch(name));
   ok(SKETCHES.length === new Set(frames).size && frames.every((svg) => svg.startsWith('<svg viewBox="0 0 84 72" aria-hidden="true">') && !/#[0-9a-f]{3}|rgb|style=|fill=|stroke=|<text/.test(svg) && /class="(?:line|line c|full|soft)"/.test(svg)), 'every sketch has the one frame and line, and no colour of its own');
-  eq(SKETCHES.filter((name) => !read(path.join(SRC, 'skills', 'explain', 'components.md')).includes(`\`${name}\``)), [], 'and is named where an agent looks for one');
-  ok(read(path.join(SRC, 'skills', 'explain.md')).includes(`one of ${SKETCHES.length} by its name`) && read(path.join(REPO, 'CHANGELOG.md')).includes(`${SKETCHES.length} small drawings`), 'as many as the pages say');
+  const explainPage = read(path.join(SRC, 'skills', 'explain.md'));
+  eq(SKETCHES.filter((name) => !explainPage.includes(`\`${name}\``)), [], 'and is named where an agent looks for one');
+  ok(explainPage.includes(`The ${SKETCHES.length} sketches`) && read(path.join(REPO, 'CHANGELOG.md')).includes(`${SKETCHES.length} small drawings`), 'as many as the pages say');
   eq(sketch('constructor'), '', 'a name that is none draws nothing');
   eq([...both.blocked.html.matchAll(/<div(?: class="([\w ]+)")?><svg/g)].map((m) => m[1] ?? ''), ['', 'r', 'n off'], 'a row shows where it breaks, in red, and what is never reached after it');
   ok(/Every tool reads it\.[\s\S]*Why this one<\/small> It is common\./.test(both.needs.html), 'why one is recommended stands with it');
@@ -7267,7 +7450,7 @@ section('page', async () => {
   ok(Object.values(both).every(({ html }) => !/class="(?:key|press)"|[Pp]ress (?:a step|for more|to filter)/.test(html)), 'no page has a key, or says that something can be pressed');
   const silent = Object.entries(both).flatMap(([kind, { html }]) => [...html.matchAll(/<(?:div|header) class="(?:s|call) (?:old|g|b|y|r)">([\s\S]*?)<\/(?:div|header)>/g)].filter(([, inside]) => !/<b class="t">|<h1>|<u class=/.test(inside)).map(([whole]) => [kind, whole.slice(0, 80)]));
   eq(silent, [], 'and every coloured card opens with its word');
-  const steps = glass.chatPage({ title: 't', body: `<section><h2>a</h2><steps><step name="Turn on > off">1</step><step class='g' name='Two' on>2</step></steps><steps>${'<step name="x">y</step>'.repeat(8)}</steps><div class="flow"><draw is="phone">You book</draw><draw class="r" is='key'>The key</draw></div></section>` });
+  const steps = glass.chatPage({ title: 't', body: `<section><h2>a</h2><steps><step><b>Turn on &gt; off</b>1</step><step class='g' on><b>Two</b>2</step></steps><steps>${'<step><b>x</b>y</step>'.repeat(8)}</steps><div class="flow"><draw is="phone">You book</draw><draw class="r" is='key'>The key</draw></div></section>` });
   eq([...steps.slice(steps.indexOf('</style>')).matchAll(/<li(?: class="(\w)")?><b class="no">(\d)<\/b><b class="name">([^<]*)<\/b>/g)].slice(0, 3).map((m) => [m[1] ?? '', m[2], m[3]]), [['', '1', 'Turn on &gt; off'], ['g', '2', 'Two'], ['', '1', 'x']], 'steps are numbered, side by side, whatever their names hold');
   ok((steps.match(/<b class="no">/g) ?? []).length === 10 && !/<steps?\b|<draw/.test(steps), 'none of them is lost');
   ok(steps.includes(`<div>${sketch('phone')}You book</div>`) && steps.includes(`<div class="r">${sketch('key')}The key</div>`), 'a sketch is drawn by its name, its words under it');
@@ -7289,27 +7472,49 @@ section('page', async () => {
   for (const [what, bad, says] of [
     ['a script', `${body}<script>1</script>`, /loads or runs/], ['a handler', body.replace('<footer', '<footer onclick="x()"'), /loads or runs/], ['a picture from elsewhere', body.replace('<footer>', '<img src="https://x.y/a.png"><footer>'), /loads or runs/],
     ['a colour of its own', body.replace('class="s g"', 'style="color:#ff0000"'), /colour of its own/], ['one in a style block', `${body}<style>.a{fill:rgb(1,2,3)}</style>`, /colour of its own/],
-    ['an idea with no words', body.replace('<p>Why it does.</p>', ''), /idea 1 starts/], ['no name', idea, /opens with <header>/], ['eight ideas', body + idea.repeat(7), /8 ideas/], ['a loose emoji', body.replace('One limit.', '\u{1F680} soon'), /emoji/], ['steps with nothing in them', body.replace('<footer>', '<steps></steps><footer>'), /<step name/],
+    ['an idea with no words', body.replace('<p>Why it does.</p>', ''), /idea 1 starts/], ['no name', idea + idea, /opens with <header>/], ['eight ideas', body + idea.repeat(7), /8 ideas/], ['a loose emoji', body.replace('One limit.', '\u{1F680} soon'), /emoji/], ['steps with nothing in them', body.replace('<footer>', '<steps></steps><footer>'), /opened by its name/], ['a step with no name', body.replace('<footer>', '<steps><step><p>a</p></step></steps><footer>'), /opened by its name/],
     ['a handler behind a >', body.replace('<footer>', '<p title=">" onclick="x()">a</p><footer>'), /loads or runs/], ['a handler with no space before it', body.replace('<footer>', '<svg/onload=x()></svg><footer>'), /loads or runs/],
     ['a set of pictures', body.replace('<footer>', '<p srcset="https://x.y/a.png 1x">a</p><footer>'), /loads or runs/], ['a poster', body.replace('<footer>', '<p poster="a.png">a</p><footer>'), /loads or runs/], ['a picture in a style', `${body}<STYLE>.a{background:image-set("a.png" 1x)}</STYLE>`, /loads or runs/],
     ['a link out', body.replace('<footer>', '<svg><use href="https://x.y/a.svg#b"/></svg><footer>'), /loads or runs/], ['a tag that is none of a page\'s', body.replace('<footer>', '<iframe></iframe><footer>'), /loads or runs something \(<iframe>\)/],
     ['a button', body.replace('<footer>', '<input type="radio"><footer>'), /nothing here is pressed/], ['a fold', body.replace('<footer>', '<details><summary>More</summary><p>x</p></details><footer>'), /folds only a long log/], ['a sketch there is not', body.replace('<footer>', '<draw is="fone">x</draw><footer>'), /<draw is="fone"> is no sketch: agent/],
-    ['markup in a step\'s name', body.replace('<footer>', '<steps><step name="<img src=x onerror=alert(1)>">a</step></steps><footer>'), /not written plainly/], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /not written plainly/],
+    ['markup in a step\'s name', body.replace('<footer>', '<steps><step><b><img src=x onerror=alert(1)></b>a</step></steps><footer>'), /loads or runs/], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /not written plainly/],
     ['a script behind a comment', body.replace('<footer>', '<!-- <p x=" --><script>1</script><p x="><footer>'), /not written plainly/], ['one behind a style', body.replace('<footer>', '<style>/* <p x=" */</style><script>1</script><p x="><footer>'), /not written plainly/], ['a tag left open', `${body}<img src=x onerror=alert(1) `, /not closed/],
     ...['<p x=a"b=" onclick=alert(1) c="">x</p>', "<svg x=a'b=' onload=alert(1) c=''></svg>", '<a x=a"b=" href=https://evil.example c="">x</a>'].map((part) => ['an attribute behind a stray quote', body.replace('<footer>', `${part}<footer>`), /not written plainly/]),
     ...['<p style="background:u&#x72;l(//e.example/a.png)">x</p>', '<p style="background:url&lpar;//e.example/a.png)">x</p>', '<svg><path mask="u&#114;l(//e.example/a.svg)"/></svg>', '<svg><path cursor="url(//e.example/a.cur), auto"/></svg>', '<a href="#x" ping="https://e.example">x</a>', '<svg><style>.a{background:u&#x72;l(//e.example/a.png)}</style></svg>', '<style>.a{background:image("//e.example/a.png")}</style>'].map((part) => [`${part.slice(0, 40)} loading from elsewhere`, body.replace('<footer>', `${part}<footer>`), /loads or runs/]),
   ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
-  const raw = glass.chatPage({ title: 't', body: `<steps><step name="<img src=x>" class='r"><script>1</script>'>a</step></steps><draw is="phone" class='g"><script>1</script>'>b</draw>` });
+  const raw = glass.chatPage({ title: 't', body: `<steps><step class='r"><script>1</script>'><b>x</b>a</step></steps><draw is="phone" class='g"><script>1</script>'>b</draw>` });
   ok(!/<img|<script/.test(raw), 'and what a step or a sketch is given is never markup on the page', raw.slice(raw.indexOf('</style>')));
   eq(page.bodyProblems(body.replace('<footer>', '<svg viewBox="0 0 9 9"><defs><g id="face"></g></defs><use href="#face"/></svg><style>.mine{display:flex;color:var(--c)}</style><footer>')), [], 'a drawing that reuses its own parts, and a layout of its own, pass');
   eq(page.bodyProblems(body.replace('What changes', 'What #143 changes').replace('<footer>', '<svg viewBox="0 0 9 9"><defs><marker id="arrow"></marker></defs><path class="line" fill="none" marker-end="url(#arrow)" d="M1 1h7"/></svg><details><summary>What it printed</summary><pre>x</pre></details><draw is="phone">You #abc</draw><footer>')), [], 'so do a number in a name, a part of its own used by name, a long log and a sketch');
-  // What the two pages of the skill show is what the command takes.
-  const shown = /EOF'\n(<header>[\s\S]*?)\nEOF/.exec(read(path.join(SRC, 'skills', 'explain.md')))[1];
-  eq(page.bodyProblems(shown), [], 'the example in the skill passes');
-  const parts = [...read(path.join(SRC, 'skills', 'explain', 'components.md')).matchAll(/```html\n([\s\S]*?)```/g)].map((m) => m[1]);
+  eq([page.bodyProblems('<section><h2>One idea</h2><p>What it is.</p><div class="flow"><draw is="phone">You book</draw></div></section>'), page.bodyProblems('<section><h2>One idea</h2></section>').length], [[], 1], 'one idea alone needs no header, and still its line');
+  // What the skill shows is what the command takes, and its first line is the look of this release.
+  const look = await load(path.join(SCRIPTS, 'look.mjs'));
+  const [example, listed] = [...explainPage.matchAll(/```html\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+  const [line, ...rest] = example.split('\n');
+  eq(line, look.LINKED, 'the skill links to the look this release serves: copy the line into src/skills/explain.md');
+  eq(page.bodyProblems(rest.join('\n')), [], 'the example in the skill passes');
+  const parts = listed.split(/<!--[^\n]*-->\n/).filter(Boolean);
+  ok(parts.length === 8, 'and it has each part written out', parts.length);
   eq(parts.map((part) => page.bodyProblems(body.replace('<footer>', `${part}<footer>`)).join('; ')).filter(Boolean), [], 'and so does every component');
   const classes = new Set(parts.join('').match(/class="[^"]*"/g).flatMap((one) => one.slice(7, -1).split(' ')));
-  eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL)), [], 'each class a component uses is one the look has');
+  eq([...classes].filter((name) => !new RegExp(`\\.${name}\\b`).test(glass.SLIM_ALL) || !new RegExp(`\\.${name}\\b`).test(look.LOOK)), [], 'each class a component uses is one the look has');
+
+  // Written out, a page is its words and one link; the look it links to is a style alone, in a file named by what is in it.
+  for (const [kind, { html, parts: made }] of Object.entries(both)) {
+    const written = look.writtenPage(made);
+    ok(written.startsWith(`${look.LINKED}\n`) && !/<style|<svg|aria-|<script|<img|\b(?:src|href)=(?!"https:\/\/cdn\.jsdelivr\.net\/gh\/saud-alnasser\/aep@main\/look\/[0-9a-f]{8}\.css")/.test(written) && (written.match(/https?:/g) ?? []).length === 1, `${kind}: written out it links to the look and loads nothing else`, written);
+    ok(written.length < 2000 && written.length < html.length * 0.4, `${kind}: and is a third of the file`, [html.length, written.length]);
+    const said = (text) => glass.wordsIn(glass.laidOut(text)).replace(/\s+/g, '');
+    eq(said(written), said(look.lean(made.body)), `${kind}: and says all of it`);
+    eq(look.writtenPage(made, 'whole'), html, `${kind}: whole, where the settings say so`);
+  }
+  eq(Object.entries(given).flatMap(([kind, input]) => words(input).filter((text) => !glass.wordsIn(look.writtenPage(both[kind].parts)).replace(/\s+/g, ' ').includes(text.replace(/`/g, '').slice(0, text.includes('`') ? 16 : 99))).map((text) => `${kind}: ${text}`)), [], 'a written page has every word it was given');
+  const served = listFiles(path.join(REPO, 'look'));
+  ok(served.includes(look.LOOK_FILE), 'the look is where the link leads', served);
+  eq(served.filter((name) => name !== `${crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, 'look', name))).digest('hex').slice(0, 8)}.css`), [], 'and no look, this one or an older one, was changed after it was named');
+  ok(!/@import|https?:(?!\/\/www\.w3\.org\/2000\/svg)|url\((?!"data:image\/svg\+xml,)|<script|javascript/i.test(look.LOOK), 'a look loads nothing itself');
+  eq(SKETCHES.filter((name) => !look.LOOK.includes(`draw[is=${name}]{--a:`)), [], 'and draws every sketch');
+  eq([look.LOOK, glass.SLIM_ALL].map((css) => (css.match(/\{/g) ?? []).length === (css.match(/\}/g) ?? []).length), [true, true], 'each rule of it is closed');
 
   // The command, in a repository.
   const repo = installedRepo('page');
@@ -7321,13 +7526,17 @@ section('page', async () => {
   const run = (input, ...args) => node(script, ['page', ...args, '--input', '-'], { cwd: repo, input });
   let r = run('{"can":"Saved."}', 'landed', 'csv-export');
   ok(r.code === 0 && /^### \u2705 Landed · #1 · CSV export\n/.test(r.stdout) && /`■□□` 1 of 3 landed in Tables/.test(r.stdout) && /`□□` 0 of 2 checks met/.test(r.stdout) && /Unblocks:\*\* Csv import, ready to start/.test(r.stdout) && !/Print/.test(r.stdout), 'landed reads the effort\'s checks, its vision and what waited for it', r);
-  const file = /^page: (.*?) \(pass it by its path/m.exec(r.stdout)?.[1] ?? '';
+  const file = /^show: (.*?) by its path, unread/m.exec(r.stdout)?.[1] ?? '';
   const kept = read(file);
   ok(/^<!doctype html>\n<!-- For an agent, all this page says:/.test(kept), 'its file opens with the words for an agent');
   eq([run('{"can":"Saved."}', 'landed', 'csv-export').stdout, read(file)], [r.stdout, kept], 'run again it says and writes the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/pages/.test(line)), 'and it is never committed');
   r = run('{"question":"Which?"}', 'needs', '--html');
-  ok(r.code === 0 && /^### \u270b Needs you\n/.test(r.stdout) && /--- the page ---\n<!doctype html>[\s\S]*Which\?[\s\S]*<\/html>/.test(r.stdout), 'a report on no effort needs no name, and --html prints the page', r);
+  ok(r.code === 0 && r.stdout.startsWith('--- for you') && !/^### /m.test(r.stdout) && r.stdout.includes(`--- the page ---\n${look.LINKED}\n`) && /Which\?/.test(r.stdout), 'a report on no effort needs no name, and --html prints the page alone', r);
+  eq(run('{"question":"Which?"}', 'needs', '--html').stdout, r.stdout, 'the same when run again');
+  const local = write(repo, '.aep/settings.local.md', '---\npages: whole\n---\n');
+  ok(/--- the page ---\n<!doctype html><html[\s\S]*<style>[\s\S]*<\/html>/.test(run('{"question":"Which?"}', 'needs', '--html').stdout), 'pages: whole keeps the style in the page');
+  fs.rmSync(local);
   r = run(body, 'explain');
   ok(r.code === 0 && /pages[\\/]explain\.html/.test(r.stdout) && !/^#/.test(r.stdout), 'explain takes HTML', r);
   for (const [args, input, says] of [[['other'], '{}', /kind is one of landed, needs, blocked, plan, explain/], [['landed'], '{"can":"x"}', /name it|one effort/], [['needs', 'nope'], '{"question":"x"}', /no vision or effort is named nope/], [['needs'], 'x', /could not be read as JSON/], [['explain'], '<p>x</p>', /opens with <header>/]]) {

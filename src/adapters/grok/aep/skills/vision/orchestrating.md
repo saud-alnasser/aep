@@ -13,10 +13,11 @@ Ask it once, when the map is written or a later session starts the vision,
 each part with your recommended answer:
 
 - **Launch the ready efforts now?** Recommend yes.
-- **May each effort merge itself once the required checks pass?** Recommend
-  yes where a ruleset requires a check on the default branch, else no.
+- **What may its efforts do without asking again?** The question `aep grants
+  <slug>` prints, as it stands, `--for` whatever the map will need. Recommend the
+  merge where a ruleset requires a check on the default branch, else none.
 
-Record it as `merge: auto` or `merge: human` in the vision file. On no
+Here the human steers: no thread comes back for what they grant. On no
 to launching, stop, and say how to start later: `/aep:vision #<parent issue>`
 or `/aep:vision <slug>`. If the human said not to ask, launch with
 `merge: human` unless they granted more.
@@ -28,13 +29,10 @@ dead thread, then given `vision: <slug>` and the report-back), reaches the
 human only through the vision. A refused permission, its guard's or its runtime's,
 goes to the vision; the effort carries on meanwhile. Check the grants in the vision
 file: granted, tell it to go on; otherwise ask the human once, here, gathering
-what several efforts need, and record the answer.
+what several efforts need, with `aep grants <slug> --for <acts>`.
 
-Grants live in the vision file's frontmatter, in the main checkout, written
-the moment the human gives or withdraws one: `merge: auto`, `bypass: allowed`
-for merging past the repository's rules ("skip CI when needed"), and the other
-reserved acts by name in `allow:` (`force-push`, `push-base`, `push-tags`,
-`publish`, `release`, `write-outside`, `stack`). AEP reads them there for
+Grants (`[[skills/effort/landing]]`) live in the vision file's frontmatter, in the main
+checkout, where a hook writes the pick, and AEP reads them there for
 every effort of the vision, so no effort trusts a relayed message. `product: vision`
 grants the product calls inside it. Then tell the threads to go on.
 

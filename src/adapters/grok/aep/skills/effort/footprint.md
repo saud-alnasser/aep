@@ -53,5 +53,5 @@ test clean up even when it fails. So a list with nothing on it is not proof.
 
 ## Helpers
 
-A builder, a reviewer or a scout clears its own before it returns, and says what
+A helper clears its own before it returns, and says what
 it left for others. What it leaves is on your list.

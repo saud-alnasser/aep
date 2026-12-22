@@ -1,6 +1,6 @@
 ---
 name: aep-explain
-description: Anything, in words and drawn. Use when the human asks what something means, how it works or what a change does, or did not follow an answer; or a plan, a change they will notice or options go to them.
+description: "Anything, in words and drawn. Use when an answer teaches the human something: how or why a thing works, what a change does, options, a plan; always when they say explain or did not follow. Not for a yes or no, a fact, a status, or done."
 metadata:
   aep: adapter
   canonical: .aep/skills/explain.md

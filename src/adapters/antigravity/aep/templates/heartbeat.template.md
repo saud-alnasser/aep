@@ -18,7 +18,7 @@ A timer sent this, not the human. One beat of the heartbeat of {{title}}: say wh
 1. List the threads once, for their states. Read the last message only of one that stopped, failed, ended or asks something since the last beat.
 2. Pass those states, as JSON on stdin, to `node .aep/scripts/aep.mjs catchup {{name}} --beat --input -`. It reads what is done, under way and next from the files itself:
    {"efforts":{"<effort>":{"thread":"running|waiting|ended|stopped|failed","by":"limit|human|error","resets":"<ISO time>","why":""}},"decisions":[{"effort":"<effort>","question":"","options":[],"recommend":""}]}
-3. Show the report as its last lines say: its page, by its path and unread where your runtime takes one; without a page, the Markdown as printed. One line means nothing changed: show that line alone.
+3. Show the report as its `show:` line says: its page, by its path, unread. If a path is refused, or you know it will be, run step 2 with `--html` added and pass the short page it prints; never show text instead to save usage. One line means nothing changed: show that line alone.
 4. Do what the lines after `--- for you` say, and nothing more.
 5. Go back to your own unfinished work. With none, end the turn.
 

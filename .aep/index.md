@@ -21,8 +21,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
-- [[skills/explain]]: the human asks what something means, how it works or what a change does, or did not follow an answer; or a plan, a change they will notice or options go to them
-  - [[skills/explain/components]]: drawing an idea for `/aep:explain`: the parts a page can have, each written out, to start from and change
+- [[skills/explain]]: an answer teaches the human something: how or why a thing works, what a change does, options, a plan; always when they say explain or did not follow. Not for a yes or no, a fact, a status, or done
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set
@@ -55,6 +54,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 ## Agents
 
 - [[agents/builder]]: a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel
+- [[agents/lookup]]: a fact stands written in a place you can name, and fetching it would fill your context: a line on a web page, the errors in a long log, the files that mention a word
 - [[agents/reviewer]]: a finished change needs judging by someone who did not write it, against what was asked
 - [[agents/scout]]: a wide read-only question can be answered beside the work: searching a large codebase, reading many documents, or comparing libraries
 
@@ -87,9 +87,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.8.1): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.8.2): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-- 15 implemented, under efforts/
+- 16 implemented, under efforts/

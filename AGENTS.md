@@ -24,7 +24,7 @@ This repository is both AEP's source and one of its users.
 | `specs.md` | the specification. A change to behaviour updates it in the same pull request |
 | `src/` | what ships: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
 | `.aep/` | this repository's own installation, produced from `src/` |
-| `INSTALL.md`, `.claude-plugin/`, `.agents/`, `.grok-plugin/` | how each plugin is installed, and the marketplaces for Claude Code, Codex and Grok Build: generated, with the plugins, by `plugins.mjs` |
+| `INSTALL.md`, `.claude-plugin/`, `.agents/`, `.grok-plugin/`, `look/` | how each plugin is installed, the marketplaces for Claude Code, Codex and Grok Build, and the style that written-out pages link to, live from `main`: generated, with the plugins, by `plugins.mjs` |
 | `.github/` | this repository's own checks, templates and owners |
 
 **`src/` is the source; `.aep/` is output.** Change AEP in `src/`, then
