@@ -17,14 +17,13 @@ lives.
 ## Product calls
 
 `product: vision` in the vision file's frontmatter is the human's grant of the
-product calls inside the vision: what an effort shows, says or lets a user do,
+small product decisions inside the vision: what an effort shows, says or lets a user do,
 within `# Vision` and `# Done when`. Without it (`product: human`, the
 default), those go to the human with your recommendation.
 
-Under the grant, when an effort asks for a product call, decide it as the
-human would from the vision's taste, have the effort record it with its reason
-under `# Decisions`, and list it in your next report so the human can reverse
-it. Scope outside the vision, `# Done when` itself, and every grant stay the
+Under the grant, an effort decides them itself, as the human would from the vision's
+taste; you decide one that touches several efforts. Each is recorded with its reason
+under `# Decisions`, and listed in your report so the human can reverse it. Scope outside the vision, `# Done when` itself, and every grant stay the
 human's.
 
 ## Creative freedom, and each costly step once

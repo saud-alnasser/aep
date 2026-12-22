@@ -281,8 +281,12 @@ flowchart TD
   classDef stop fill:#fecaca,stroke:#b91c1c,color:#450a0a
 ```
 
-You grant it by picking an option, once, for a change or for a whole vision. In Claude
-Code a hook writes down what you picked, so no agent writes its own permission.
+You grant it by picking an option, once, for a change or for a whole vision, whose
+changes all inherit it; one change can have its own answer. *Go on by itself* covers the
+merge, a check that never ran because a bill is unpaid, and small decisions you can undo.
+In Claude Code a hook writes down what you picked, so no agent writes its own permission,
+and no answer reaches past one project. What is left for you comes in one message at the
+end: each thing asked as a question, and each small decision with how to undo it.
 
 The latest default branch is merged in, never a rebase. With a grant, the agent
 merges only once the repository's required checks pass, and never around its

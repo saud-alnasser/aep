@@ -77,6 +77,6 @@ fold that `aep fold <effort> --body <file>` writes from the spec, never by
 hand), push, and mark it ready. After a stop, write the fold again and leave it
 a draft. Read another's fold with `aep fold read`. Abandoning closes every object with
 `flag: wontfix`. A vision's parent issue closes when its done-checks pass.
-Merging is the human's, except under a grant (`[[skills/effort/landing]]`).
+Merging is the human's, except under a grant (`[[skills/effort/grants]]`).
 
 `node .aep/scripts/reconcile.mjs` reports labels that drifted from the files.

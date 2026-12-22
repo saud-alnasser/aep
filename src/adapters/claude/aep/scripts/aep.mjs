@@ -5,7 +5,7 @@
 // main checkout's `.aep/worktrees/`.
 //
 //   node .aep/scripts/aep.mjs status [--json] [--repos <dir>] [--clear]
-//   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>|none] [--on <effort>] [--issue] [--upgrade] [--ask]
+//   node .aep/scripts/aep.mjs open <slug|effort> [--number <n>] [--vision <v>|none] [--on <effort>] [--issue] [--ask]
 //   node .aep/scripts/aep.mjs close <effort> [--stop <reason>] [--friction <line>]...
 //   node .aep/scripts/aep.mjs land <effort> [--bypass <why>]
 //   node .aep/scripts/aep.mjs gate [<effort>] [--when-ticked] [--limit <seconds>]
@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { STANDING, UPGRADE_FILES, homeSettings, sessionVision, standingAnswers, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STANDING, sessionVision, usualWord, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -1940,7 +1940,7 @@ function open(root, args) {
   const where = locate(root);
   const settings = readSettings(root);
   const wanted = args.positional[0];
-  if (!wanted) throw new Stop('usage: aep open <slug|effort> [--number <n>] [--vision <v>|none] [--on <effort>] [--issue] [--upgrade] [--ask]');
+  if (!wanted) throw new Stop('usage: aep open <slug|effort> [--number <n>] [--vision <v>|none] [--on <effort>] [--issue] [--ask]');
 
   const index = effortIndex(where);
   const existing = pickEffort([...index.keys()], wanted);
@@ -1949,7 +1949,12 @@ function open(root, args) {
   if (existing) {
     const linked = linkVision(where, settings, existing, branchFrom(index, existing), named);
     const out = { ...reenter(where, settings, existing, branchFrom(index, existing)), ...linked };
-    if (linked.vision) out.summary = `${out.summary}. It is ${linked.vision}'s now, with that vision's yes; push its branch, since a merge reads the spec there`;
+    if (linked.vision) {
+      const may = mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields);
+      out.may = may;
+      out.summary = `${out.summary}. It is ${linked.vision}'s now, and without asking the human it may ${may ?? 'do nothing more: that vision has no yes either'}`;
+      out.next = `fit it to its vision: read ${path.join(aepIn(where.main, where), 'visions', `${linked.vision}.md`)}, give it a row in that file's # Efforts, bring its spec in line with the vision's taste and non-negotiables, then push its branch, since a merge reads the spec there`;
+    }
     // An answer kept before anyone here knew it was open may be older than its spec, so it is asked for again.
     const stray = path.join(aepIn(where.main, where), 'scratch', existing.replace(/^\d+-/, ''), 'grants.json');
     if (!fs.existsSync(stray)) return out;
@@ -2150,8 +2155,8 @@ function open(root, args) {
   else if (named === 'none') text = text.replace(/^vision:[^\n]*\n/m, '');
   // Where nobody answered for this one, the human's usual answer is their word.
   const answered = args.flags.ask === true || Boolean(kept) || draftFields.merge === 'auto' || /^merge:[^\n]*# the human's answer/m.test(text);
-  const usual = answered ? null : usualAnswer(where, { upgrade: args.flags.upgrade === true, vision: visionSlug });
-  if (usual) text = Object.entries(usual.fields).reduce((all, [field, value]) => setField(all, field, `${value.padEnd(16)} # ${usual.from}, written by aep open`), text);
+  const usual = answered ? null : visionSlug ? null : STANDING[usualWord(aepIn(where.main, where))];
+  if (usual) text = Object.entries(usual).reduce((all, [field, value]) => setField(all, field, `${value.padEnd(16)} # the human's usual answer for this project, written by aep open`), text);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
   fs.writeFileSync(specFile, text, 'utf8');
   writeIndex(aepIn(surface, where));
@@ -2735,10 +2740,10 @@ const EFFORT_SPEC = /(^|\/)\.aep\/efforts\/[^/]+\/spec\.md$/;
  * [stack]`, in the spec itself or in the vision file it names, read on disk in
  * the main checkout. Each answer names where it came from, or is null.
  */
-function grantsFor(where, fields, { onlyAep = true } = {}) {
+function grantsFor(where, fields) {
   const allows = (own) => [].concat(own.allow ?? []).map(String).includes('stack');
   const grant = {
-    merge: fields.merge === 'auto' ? 'spec' : fields.merge === 'upgrade' && onlyAep ? 'your yes for AEP upgrades' : null,
+    merge: fields.merge === 'auto' ? 'spec' : null,
     bypass: fields.bypass === 'allowed' ? 'spec' : null,
     product: fields.product === 'effort' ? 'spec' : null,
     stack: allows(fields) ? 'spec' : null,
@@ -2771,7 +2776,7 @@ function mayWords(where, fields) {
   const allowed = [fields, above && fs.existsSync(above) ? readArtifact(above).fields : {}].flatMap((own) => [].concat(own.allow ?? []).map(String));
   const from = [...new Set([grant.merge, grant.bypass, grant.product].filter(Boolean))].map((one) => (one === 'spec' ? 'its spec' : one));
   const can = [
-    grant.merge ? `merge once the required checks pass${fields.merge === 'upgrade' && !String(grant.merge).startsWith('vision') ? ', while it changes only AEP\'s own files' : ''}` : null,
+    grant.merge ? 'merge once the required checks pass' : null,
     grant.merge && grant.bypass ? 'merge past a check that cannot run' : null,
     grant.product ? 'make the small product decisions inside its goal, each recorded' : null,
     ...Object.keys(ACTS).filter((act) => allowed.includes(act)).map((act) => ACTS[act]),
@@ -2801,10 +2806,8 @@ function pullRequestGrants(where, remote, baseOid, headOid) {
   if (out === null) return none('git could not compare the base and head of the pull request');
   const parts = out.split('\0').filter(Boolean);
   const added = [];
-  const outside = [];
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const [status, file] = [parts[i], parts[i + 1]];
-    if (!UPGRADE_FILES.test(file)) outside.push(file);
     if (!EFFORT_SPEC.test(file)) continue;
     if (status !== 'A') return none(`it ${status === 'D' ? 'deletes' : 'changes'} the effort spec ${file}, so no spec in it grants`);
     added.push(file);
@@ -2813,9 +2816,7 @@ function pullRequestGrants(where, remote, baseOid, headOid) {
   const sources = { merge: new Set(), bypass: new Set() };
   const missing = { merge: [], bypass: [] };
   for (const file of added) {
-    const own = frontmatterOf(showAt(where.repo, headOid, file));
-    const grant = grantsFor(where, own, { onlyAep: outside.length === 0 });
-    if (own.merge === 'upgrade' && !grant.merge) return none(`the yes for AEP upgrades covers AEP's own files, and this also changes ${outside.slice(0, 3).join(', ')}${outside.length > 3 ? ` and ${outside.length - 3} more` : ''}`);
+    const grant = grantsFor(where, frontmatterOf(showAt(where.repo, headOid, file)));
     for (const kind of ['merge', 'bypass']) {
       if (grant[kind]) sources[kind].add(grant[kind]);
       else missing[kind].push(file);
@@ -2841,7 +2842,7 @@ function pullRequest(where, which) {
 /** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
 function requiredChecks(where, number) {
   // gh exits 8 while checks are pending and 1 when one failed, printing the JSON either way.
-  const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket,link']);
+  const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket,link,description']);
   const list = parseJson(answer.stdout);
   if (Array.isArray(list)) return { list };
   if (/no (required )?checks reported/i.test(`${answer.stderr} ${answer.stdout}`)) return { list: [] };
@@ -3206,8 +3207,12 @@ function land(root, args) {
     pr.isDraft = false;
   }
 
-  // What was pushed is what the forge must be judging.
+  // What was pushed is what the forge must be judging; it takes a moment to see a push.
   let tip = git(where.repo, ['rev-parse', branch]);
+  for (let tries = 0; remote && pr.headRefOid !== tip && tries < 4; tries += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    pr.headRefOid = pullRequest(where, pr.number).pr?.headRefOid ?? pr.headRefOid;
+  }
   if (remote && pr.headRefOid !== tip) {
     return out('waiting', about({ summary: `the forge still shows ${String(pr.headRefOid).slice(0, 7)} as the head of #${pr.number}, not the pushed ${tip.slice(0, 7)}`, next: 'land again in a moment' }));
   }
@@ -3238,6 +3243,9 @@ function land(root, args) {
   if (read.error) return stopped(read.error, 'fix what gh names, then land again', about({ grant }));
   const named = (buckets) => read.list.filter((check) => buckets.includes(check.bucket)).map((check) => check.name);
   const checks = { required: read.list.length, pending: named(['pending']), failing: named(['fail', 'cancel']) };
+  // Each failing check in its own service's words, and where to read more: which service it is, and what it meant, is the agent's to judge.
+  const said = read.list.filter((check) => checks.failing.includes(check.name)).map((check) => ({ name: check.name, says: String(check.description ?? '').slice(0, 200), at: check.link ?? '' }));
+  if (said.length > 0) checks.said = said;
   if (!why && checks.pending.length > 0) {
     return out('waiting', about({ grant, checks, summary: `#${pr.number} waits on ${checks.pending.length} required check${checks.pending.length > 1 ? 's' : ''}: ${checks.pending.join(', ')}`, next: WAIT_FOR_CHECKS }));
   }
@@ -3253,7 +3261,9 @@ function land(root, args) {
     }
   }
   if (!why && checks.failing.length > 0) {
-    return out('failing', about({ grant, checks, summary: `#${pr.number} has failing required checks: ${checks.failing.join(', ')}`, next: 'fix, push, land again; or land --bypass "<why>" where bypass: allowed' }));
+    return out('failing', about({ grant, checks, summary: `#${pr.number} has failing required checks: ${checks.failing.join(', ')}`, next: grant.bypass
+      ? 'read what each check says (checks.said): work that failed is fixed, pushed and landed again. Where its service never ran it (out of credit or quota, an outage) and the checks pass here, land --bypass "<the service, and its own words>"'
+      : `read what each check says (checks.said): fix, push, land again. Where its service never ran it (out of credit or quota, an outage), ask the human once, with aep grants ${effort}` }));
   }
 
   // A bypass is recorded in the spec before it is used, and the record lands with it.
@@ -3993,7 +4003,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'upgrades', 'upgrade', 'ask', 'own'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -4680,38 +4690,14 @@ const LET = (acts = []) => [
   { label: 'Ask me each time', description: 'It stops when it is ready, and you merge.' },
 ];
 
-/** The question for a usual answer: this project's new efforts, or AEP upgrades in every project. */
-function usualQuestion(aepDir, every) {
-  const now = standingAnswers(aepDir)[every === 'upgrades' ? 'upgrades' : 'efforts'];
-  const ask = every === 'upgrades'
-    ? {
-      question: 'What may an AEP upgrade do in any of your projects without asking you again?', header: 'Permissions', multiSelect: false,
-      options: [
-        { label: 'Merge when checks pass', description: 'It merges once the required checks pass, as long as it changes only AEP\'s own files, and asks for anything else.' },
-        { label: 'Also past a stuck check', description: 'The same, and it may merge past a check that cannot run, such as one that is out of credit, saying why each time.' },
-        { label: 'Ask me each time', description: 'It stops when it is ready, and you merge.' },
-      ],
-    }
-    : { question: 'What may each new effort in this project do without asking you again?', header: 'Permissions', multiSelect: false, options: LET() };
-  const into = { kind: every, file: every === 'upgrades' ? homeSettings() : path.join(aepDir, 'settings.local.md') };
+/** The question for the human's usual answer for this project's new efforts. */
+function usualQuestion(aepDir) {
+  const now = usualWord(aepDir);
+  const ask = { question: 'What may each new effort in this project do without asking you again?', header: 'Permissions', multiSelect: false, options: LET() };
   return {
-    for: every, now, into, ask: { questions: [ask] },
-    summary: `${every === 'upgrades' ? 'AEP upgrades in any project' : 'new efforts in this project'}: ${now ? `their usual answer is ${now}` : 'no usual answer yet'}. To ask, give \`ask\` to the question tool as it stands, no answer filled in; the hook writes the option they pick`,
+    for: 'new-efforts', now, into: { kind: 'new-efforts', file: path.join(aepDir, 'settings.local.md') }, ask: { questions: [ask] },
+    summary: `new efforts in this project: ${now ? `their usual answer is ${now}` : 'no usual answer yet'}. To ask, give \`ask\` to the question tool as it stands, no answer filled in; the hook writes the option they pick`,
   };
-}
-
-/**
- * The human's usual answer for a new effort nobody was asked about: `{ fields,
- * from }`, or null. A vision answers for its own efforts, save that a yes for
- * AEP upgrades holds in every project.
- */
-function usualAnswer(where, { upgrade, vision }) {
-  const said = standingAnswers(aepIn(where.main, where));
-  const underVision = vision ? grantsFor(where, { vision }).merge : null;
-  if (upgrade && !underVision && STANDING[said.upgrades]) {
-    return { from: "the human's usual answer for AEP upgrades", fields: { merge: 'upgrade', bypass: STANDING[said.upgrades].bypass } };
-  }
-  return !vision && STANDING[said.efforts] ? { from: "the human's usual answer for this project", fields: STANDING[said.efforts] } : null;
 }
 
 /**
@@ -4759,9 +4745,8 @@ function grants(root, args) {
   const where = locate(root);
   const [name] = args.positional;
   const aepDir = aepIn(where.main, where);
-  const every = args.flags['new-efforts'] ? 'new-efforts' : args.flags.upgrades ? 'upgrades' : null;
-  if (every) return usualQuestion(aepDir, every);
-  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] | --new-efforts | --upgrades');
+  if (args.flags['new-efforts']) return usualQuestion(aepDir);
+  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts');
   const visionFile = path.join(aepDir, 'visions', `${name}.md`);
   const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
   // A vision needs no look at the branches, which is most of the time this takes.
@@ -4806,6 +4791,8 @@ function grants(root, args) {
     multiSelect: false,
     options: [...(from ? [{ label: 'The same as its vision', description: `It may do what ${from} lets all of its efforts do.` }] : []), ...LET(acts)],
   };
+  // Asked from a session in another repository, whose hook would look there: the question says where.
+  if (args.flags.elsewhere) ask.question = ask.question.replace(' do without', ` in the project ${where.main.replace(/\\/g, '/')} do without`);
   const refused = effort ? refusedOf(aepDir, effort) : [];
   // What this answer does not reach, so nobody takes a yes back and believes it gone.
   const alone = vision ? ownYes(where, vision) : [];
@@ -4819,7 +4806,7 @@ function grants(root, args) {
 }
 
 /** Whether a spec's or a vision's own fields let it do anything without the human. */
-const saysYes = (fields) => ['auto', 'upgrade'].includes(fields.merge) || ['effort', 'vision'].includes(fields.product) || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
+const saysYes = (fields) => fields.merge === 'auto' || ['effort', 'vision'].includes(fields.product) || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
 
 /** The open efforts of a vision whose own spec lets them do something, read in their checkouts. */
 function ownYes(where, vision) {
@@ -5105,9 +5092,9 @@ const USAGE = [
   '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it; without --vision',
-  '       [--on <effort>] [--issue] [--upgrade] [--ask]    it is the session\'s vision\'s, --vision none: nobody\'s;',
-  '                                                        --upgrade: it upgrades AEP; --ask: the human wants',
-  '                                                        to be asked, whatever their usual answer',
+  '       [--on <effort>] [--issue] [--ask]                it is the session\'s vision\'s, --vision none: nobody\'s;',
+  '                                                        --ask: the human wants to be asked, whatever',
+  '                                                        their usual answer',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
   '                                                        once merged, delete its branch too',
   '  land <effort> [--bypass <why>]                        up to date, closed, pushed, ready, checks read,',
@@ -5136,10 +5123,9 @@ const USAGE = [
   '                                                        counts on, with what is worked of it; alone: what',
   '                                                        finished ones took',
   '  grants <effort|vision> [--for <act>,<act>] [--own]   what the human lets it do without them, and the',
-  '       | --new-efforts | --upgrades                     question that asks, which a hook records; or their',
-  '                                                        usual answer: this project\'s new efforts, or AEP',
-  '                                                        upgrades in every project; --own: one effort of a',
-  '                                                        vision, by itself',
+  '       | --new-efforts                                  question that asks, which a hook records; --own: one',
+  '                                                        effort of a vision, by itself; --new-efforts: their',
+  '                                                        usual answer for this project\'s new efforts',
   '  may [--session <id>]                                  what the work here may do without asking, and where',
   '                                                        it stands: what the hook at a turn\'s end shows',
   '  tried [<effort>]                                      what merged work left for the human to try; with a',

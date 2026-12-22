@@ -178,9 +178,8 @@ function checkArtifact(root, file, out) {
   } else if (fields.status !== undefined && !history) {
     out.fail(rel, 'status is legal only on an effort spec.md or a vision');
   }
-  const modes = isVision ? MERGE_MODES.filter((mode) => mode !== 'upgrade') : MERGE_MODES;
-  if ((isSpec || isVision) && fields.merge !== undefined && !modes.includes(fields.merge)) {
-    out.fail(rel, `merge is "${fields.merge}", one of: ${modes.join(', ')}`);
+  if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
+    out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
   }
   // A grant names its act exactly: a misspelt one would grant nothing and say so nowhere.
   // One bare act (`allow: stack`) reads as a list of one, as the guard and

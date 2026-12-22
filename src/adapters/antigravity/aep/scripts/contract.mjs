@@ -87,6 +87,7 @@ export const PROTOCOL_FILES = [
   'skills/ci.md',
   'skills/effort.md',
   'skills/effort/footprint.md',
+  'skills/effort/grants.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
@@ -457,14 +458,9 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
 /**
  * Who merges an effort: the human (`ask` is the same, in the human's own word:
- * the effort asks, the human merges), or the effort itself once its checks pass;
- * `upgrade`, which `aep open` writes from the usual answer for upgrades, only
- * while the pull request changes nothing but AEP's own files.
+ * the effort asks, the human merges), or the effort itself once its checks pass.
  */
-export const MERGE_MODES = ['human', 'ask', 'auto', 'upgrade'];
-
-/** The files an AEP upgrade may change under `merge: upgrade`: the guard has the same rule. */
-export const UPGRADE_FILES = /^(?:(?:.*\/)?\.aep\/.+|(?:.*\/)?(?:AGENTS|CLAUDE|GEMINI)\.md|\.gitignore|\.gitattributes)$/;
+export const MERGE_MODES = ['human', 'ask', 'auto'];
 
 /**
  * The acts an `allow:` list grants by name: those the guard reserves for the
@@ -475,13 +471,13 @@ export const VISION_STATUSES = ['active', 'done'];
 /** Who makes the small product decisions inside the goal: the human, or the vision's or the effort's own agent, recorded and reversible. */
 export const PRODUCT_MODES = { vision: ['human', 'vision'], effort: ['human', 'effort'] };
 /**
- * The human's usual answers, one word each, kept in their own settings by the
- * hook that hears them: `new-efforts:` in the project's settings.local.md and
- * `upgrades:` at home. `aep open` turns the word into a new spec's fields.
+ * The human's usual answer for a project's new efforts, one word, kept as
+ * `new-efforts:` in their own settings.local.md for it by the hook that hears
+ * it. `aep open` turns the word into a new spec's fields. No answer reaches past
+ * one project: AEP runs in some that are not theirs.
  */
 export const STANDING = {
   'go-on': { merge: 'auto', bypass: 'allowed', product: 'effort' },
-  past: { merge: 'auto', bypass: 'allowed', product: 'human' },
   merge: { merge: 'auto', bypass: 'never', product: 'human' },
   ask: null,
 };
@@ -804,8 +800,8 @@ const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 
 /** The cap's names: the one written now, and the older two, still read. */
 export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
 /** What else each file's frontmatter may hold without a word about it. */
-const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'upgrades', 'use-when']);
-const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'upgrades', 'model', 'floor', 'use-when']);
+const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'use-when']);
+const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'model', 'floor', 'use-when']);
 /** The roster-wide settings in the home's `default:` block. */
 const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
 
@@ -835,20 +831,15 @@ function unknownKeys(fields, known, where) {
 
 /** A usual answer in a file that cannot give it, or one no question offers. */
 function strayAnswers(fields, where, here) {
-  const homes = { 'new-efforts': `.aep/${LOCAL_SETTINGS_FILE}`, upgrades: `~/.aep/${SETTINGS_FILE}` };
-  return Object.keys(homes).filter((key) => fields[key] !== undefined).map((key) => {
-    if (key !== here) return `${key} in ${where} is ignored: it is one person's answer, kept in ${homes[key]}`;
-    const words = Object.keys(STANDING).filter((word) => key !== 'upgrades' || word !== 'go-on');
-    return words.includes(fields[key]) ? null : `${key} in ${where} is ignored: it is ${words.join(', ')}, written by the hook that hears the answer (aep grants --${key})`;
-  }).filter(Boolean);
+  if (fields['new-efforts'] === undefined) return [];
+  if (!here) return [`new-efforts in ${where} is ignored: it is one person's answer for one project, kept in its .aep/${LOCAL_SETTINGS_FILE}`];
+  return Object.hasOwn(STANDING, fields['new-efforts']) ? [] : [`new-efforts in ${where} is ignored: it is ${Object.keys(STANDING).join(', ')}, written by the hook that hears the answer (aep grants --new-efforts)`];
 }
 
-/** The human's usual answers in force here: `{ efforts, upgrades }`, each a word of `STANDING` or null. */
-export function standingAnswers(aepRoot, { home = aepHome() } = {}) {
-  const own = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE)).fields['new-efforts'];
-  const wide = readArtifactIf(homeSettings(home)).fields.upgrades;
-  const word = (said) => (typeof said === 'string' && Object.hasOwn(STANDING, said) ? said : null);
-  return { efforts: word(own), upgrades: word(wide) === 'go-on' ? null : word(wide) };
+/** The human's usual answer for new efforts in this project, a word of `STANDING`, or null. */
+export function usualWord(aepRoot) {
+  const said = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE)).fields['new-efforts'];
+  return typeof said === 'string' && Object.hasOwn(STANDING, said) ? said : null;
 }
 
 /**
@@ -915,7 +906,7 @@ export function committedSettings(read) {
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
-    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`), ...strayAnswers(artifact.fields, `.aep/${rel}`, null));
+    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`), ...strayAnswers(artifact.fields, `.aep/${rel}`, false));
   }
   return { fields, from, problems: problems.filter(Boolean) };
 }
@@ -964,13 +955,13 @@ export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
   const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
   for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
   for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
-  problems.push(...strayAnswers(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`, 'new-efforts'));
+  problems.push(...strayAnswers(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`, true));
   problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badHeartbeat(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
   const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
   for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
   for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
   const wide = general.default && typeof general.default === 'object' && !Array.isArray(general.default) ? general.default : {};
-  problems.push(...strayAnswers(general, atHome, 'upgrades'));
+  problems.push(...strayAnswers(general, atHome, false));
   problems.push(...unknownKeys(general, HOME_KNOWN, atHome), ...unknownKeys(wide, DEFAULT_KNOWN, `default: of ${atHome}`));
   problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`), badHeartbeat(general, atHome));
   // Two files under the two names would leave one unread and nobody told.

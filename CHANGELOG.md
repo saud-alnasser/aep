@@ -1,5 +1,48 @@
 # Changelog
 
+## 5.8.4
+
+You answer once at the start, the agents carry the work to its merge, and what is left for
+you comes in one message at the end.
+
+### Added
+
+- **One yes that covers the whole way.** *Go on by itself* lets a change or a whole vision
+  merge once its checks pass, pass a check that never ran, and make small decisions you can
+  undo. Before, small decisions were asked about each time.
+- **A vision's changes always have its yes.** What a vision's thread opens is joined to it by
+  a script. Before, an agent had to remember, and one that forgot came back to ask.
+- **One change can have its own answer**, stricter or freer than its vision's.
+- **Your usual answer for new changes in a project**, asked once and kept in your own file
+  there. No answer reaches past one project.
+- **Start a vision's changes all now, later, or one by one.** One you start by itself goes
+  straight to work, since the vision's interview covered it.
+- **A change that ran by itself can join a vision.** `aep open <effort> --vision <vision>`
+  keeps its work and pull request, gives it the vision's yes, and has the agent fit it to
+  the vision's plan.
+- **One last message.** What needs you, each asked as a question with what it is for and a
+  recommendation; then the small decisions made, each with how to undo it.
+- **A question is thought over before it reaches you.** An agent that ends its turn on one
+  while your yes is on file is shown once what you allowed, and judges for itself.
+- **An unpaid bill holds up nothing it does not have to.** Where GitHub itself says a check
+  never started for want of payment, and the project's own check passed here, `aep land`
+  goes on under your yes and records why. For any other service the agent reads what the
+  service says. A check that ran and failed is never passed.
+- **A check only you can do** can wait for you after the merge: `human:` in the spec, listed
+  until `aep tried`.
+- **A stuck check gets one stronger try** after three failures, before it is called stuck.
+
+### Fixed
+
+- **An answer given in one project's thread for work in another is recorded.** It was lost.
+  `aep grants <effort> --elsewhere` names the project in the question.
+- **`aep land` waits a moment for the forge to see its push**, where it had to be run twice.
+
+### Upgrading from 5.8.3
+
+Nothing to do. A yes already given still holds; it says nothing about small decisions until
+you are asked again.
+
 ## 5.8.3
 
 What you put in stays in. Found while six projects moved to 5.8.2.

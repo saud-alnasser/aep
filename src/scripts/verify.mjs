@@ -5459,6 +5459,18 @@ section('grants', async () => {
   const spec = path.join(surface, '.aep', 'efforts', '1-export', 'spec.md');
   ok(merge === 'auto' && /^merge: auto +# the human's answer/m.test(git(surface, 'show', 'HEAD:.aep/efforts/1-export/spec.md')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'export')), 'and the effort opens with it, committed', [merge, read(spec)]);
 
+  // Asked in a session that sits in another repository: the question says where, and the answer goes there.
+  const apart = installedRepo('grants-apart');
+  draft(apart, 'export');
+  const apartSpec = path.join(aepIn(apart)(apart, 'open', 'export').out.surface, '.aep', 'efforts', '1-export', 'spec.md');
+  const elsewhere = aepIn(apart)(apart, 'grants', 'export', '--elsewhere').out.ask.questions;
+  eq(elsewhere, [hook.questionFor({ effort: '1-export', project: elsewhere[0].question.split(' in the project ')[1]?.replace(/ do without.*/, '') })], 'the script names the other project as the hook reads it');
+  const untouched = read(spec);
+  ok(/Recorded by a hook/.test(pick(elsewhere, 'Go on by itself')) && /^merge: auto/m.test(read(apartSpec)) && read(spec) === untouched, 'an answer about another project\'s effort is written there, and not in one here of the same name');
+  ok(/is not the main checkout/.test(pick([{ ...elsewhere[0], question: elsewhere[0].question.replace('grants-apart', 'grants-gone') }], 'Go on by itself')), 'a project that is not there records nothing');
+  ok(/--elsewhere prints there/.test(pick([hook.questionFor({ effort: '9-far' })], 'Go on by itself')), 'and where an effort is not here, the agent hears how to ask');
+  eq(decide('AskUserQuestion', { questions: elsewhere, answers: { [elsewhere[0].question]: 'Go on by itself' } }, { cwd: repo }).decision, 'deny', 'no agent answers that one either');
+
   // Asked again, with more: the answer goes in the open spec, from any checkout.
   const wide = aep(repo, 'grants', '1-export', '--for', 'release,publish').out;
   eq(wide.ask.questions, [hook.questionFor({ effort: '1-export', acts: ['publish', 'release'] })], 'other acts are offered by name');
@@ -5653,6 +5665,10 @@ section('no-credit', () => {
     r = twice();
     ok(['failing', 'waiting'].includes(r.state) && merges().length === 0, `${label}: not passed`, r);
   }
+  // Any other service's check is judged by the agent, from that service's own words.
+  forge([check(5, { name: 'deploy', link: 'https://ci.example/1', description: 'Build blocked: the plan is out of credits' })], {});
+  r = twice();
+  ok(r.state === 'failing' && r.checks.said?.[0].says === 'Build blocked: the plan is out of credits' && r.checks.said[0].at === 'https://ci.example/1' && /its service never ran it/.test(r.next) && merges().length === 0, 'another service\'s check comes back in its own words, and the script passes nothing by them', r);
   // The gate that fails here is a verdict, whatever GitHub's account says.
   write(surface, 'gate.mjs', 'process.exit(1);\n');
   git(surface, 'commit', '-q', '-am', 'break it');
@@ -5675,13 +5691,12 @@ section('standing', async () => {
   const guard = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
   const repo = installedRepo('standing');
   const aep = aepIn(repo);
-  const home = ENV.AEP_HOME ?? process.env.AEP_HOME;
   const pick = (questions, label) => json(node(path.join(HOOKS, 'grants.mjs'), [], { cwd: repo, input: JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', cwd: repo, tool_input: { questions }, tool_response: { questions, answers: { [questions[0].question]: label } } }) }).stdout)?.hookSpecificOutput?.additionalContext ?? null;
   const specOf = (opened) => read(path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md'));
   const field = (text, name) => new RegExp(`^${name}: (\\S+)`, 'm').exec(text)?.[1] ?? null;
 
   const project = aep(repo, 'grants', '--new-efforts').out;
-  eq(project.ask.questions, [hook.questionFor({ every: 'project' })], 'the project\'s usual answer is asked for in the hook\'s words');
+  eq(project.ask.questions, [hook.questionFor({ every: true })], 'the project\'s usual answer is asked for in the hook\'s words');
   ok(/new-efforts: go-on/.test(pick(project.ask.questions, 'Go on by itself')) && /^new-efforts: go-on +# the human's answer/m.test(read(path.join(repo, '.aep', 'settings.local.md'))), 'and the hook keeps it in the person\'s own file for the project');
   ok(git(repo, 'status', '--porcelain') === '' && aep(repo, 'check').code === 0, 'which git never sees, and the check reads');
   draft(repo, 'one', ['a'], 'merge: human            # the template\nbypass: never\nallow: []\n');
@@ -5709,46 +5724,19 @@ section('standing', async () => {
   ok(/new-efforts in \.aep\/settings\.md is ignored/.test(JSON.stringify(contract.settingsOf(path.join(repo, '.aep')).problems)), 'the team\'s file gives no one\'s yes');
   fs.writeFileSync(team, before, 'utf8');
 
-  // AEP upgrades, in every project, and nothing else under that yes.
-  const wide = aep(repo, 'grants', '--upgrades').out;
-  eq(wide.ask.questions, [hook.questionFor({ every: 'upgrades' })], 'and the one for upgrades too');
-  ok(path.resolve(wide.into.file) === path.resolve(path.join(home, 'settings.md')), 'kept at home, for every project', wide.into);
-  const mine = fs.existsSync(wide.into.file) ? read(wide.into.file) : null;
-  try {
-    pick(wide.ask.questions, 'Also past a stuck check');
-    ok(/^upgrades: past +# the human's answer/m.test(read(wide.into.file)) && (mine === null || mine.split('\n').filter((line) => line.trim() && line !== '---').every((line) => read(wide.into.file).includes(line))), 'the hook adds one line and keeps every other');
-    draft(repo, 'aep-next');
-    const up = aep(repo, 'open', 'aep-next', '--upgrade').out;
-    eq([field(specOf(up), 'merge'), field(specOf(up), 'bypass'), up.merge], ['upgrade', 'allowed', 'auto'], 'an upgrade opens with it');
-    ok(/while it changes only AEP's own files/.test(up.summary) && aep(up.surface, 'check').code === 0, 'and says its limit', up.summary);
-    draft(repo, 'not-one');
-    eq(aep(repo, 'open', 'not-one').out.merge, 'human', 'any other effort does not');
-    draft(repo, 'up-two', ['a'], 'vision: alpha\n');
-    eq(field(specOf(aep(repo, 'open', 'up-two', '--upgrade').out), 'merge'), 'upgrade', 'it holds in a vision that gave no yes');
-    // The guard and land read the same limit, from the commits.
-    const grant = () => guard.grantAt(git(up.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), up.surface);
-    write(up.surface, 'AGENTS.md', '# x\n');
-    write(up.surface, 'packages/a/CLAUDE.md', '# x\n');
-    git(up.surface, 'add', '-A');
-    git(up.surface, 'commit', '-q', '-m', 'aep');
-    eq(grant(), { merge: true, bypass: true }, 'the guard lets an upgrade of AEP\'s own files merge');
-    write(up.surface, 'src/app.js', '1\n');
-    git(up.surface, 'add', '-A');
-    git(up.surface, 'commit', '-q', '-m', 'and code');
-    eq(grant().merge, false, 'and one that changes anything else, not');
-    eq(['src/a.md', '.github/workflows/x.yml', '.claude/settings.json', 'docs/AGENTS.md.txt', 'x.aep/a', '.aep', 'sub/.gitignore'].filter((file) => guard.UPGRADE_FILES.test(file)), [], 'workflows, runtime settings and code are never AEP\'s own');
-    eq(String(guard.UPGRADE_FILES), String(contract.UPGRADE_FILES), 'the guard and the scripts have one list');
-  } finally {
-    if (mine === null) fs.rmSync(wide.into.file, { force: true });
-    else fs.writeFileSync(wide.into.file, mine, 'utf8');
-  }
+  // No yes reaches past one project: one at home is ignored and named, for an AEP upgrade as for anything else.
+  const home = tempDir('standing-home');
+  write(home, 'settings.md', '---\nnew-efforts: go-on\nupgrades: merge\n---\n');
+  const problems = JSON.stringify(contract.settingsOf(path.join(repo, '.aep'), { home }).problems);
+  ok(/new-efforts in ~\/\.aep\/settings\.md is ignored: it is one person's answer for one project/.test(problems) && /upgrades in ~\/\.aep\/settings\.md is ignored/.test(problems), 'a yes at home, for every project, is none', problems);
 
   // A plugin newer than the repository's scripts still hears the older question.
   const older = hook.olderQuestion({ effort: 'one' });
   ok(/merge: auto, bypass: allowed, allow: \[\]/.test(pick([older], 'Also past a stuck check')), 'the older question is recorded as it was meant');
-  eq([hook.fieldsFor('Go on by itself', { older: true }), hook.fieldsFor('Also past a stuck check', {}), hook.fieldsFor('Go on by itself', { every: 'upgrades' })], [null, null, null], 'and no option is taken from a question that did not offer it');
+  eq([hook.fieldsFor('Go on by itself', { older: true }), hook.fieldsFor('Also past a stuck check', {}), hook.fieldsFor('Also past a stuck check', { every: true })], [null, null, null], 'and no option is taken from a question that did not offer it');
   const { decide } = guard;
-  eq([hook.questionFor({ every: 'project' }), hook.questionFor({ every: 'upgrades' })].map((asked) => decide('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Merge when checks pass' } }, { cwd: repo }).decision), ['deny', 'deny'], 'an agent never fills these in either');
+  const usual = hook.questionFor({ every: true });
+  eq(decide('AskUserQuestion', { questions: [usual], answers: { [usual.question]: 'Merge when checks pass' } }, { cwd: repo }).decision, 'deny', 'an agent never fills this in either');
 });
 
 section('belongs', async () => {
@@ -5786,6 +5774,7 @@ section('belongs', async () => {
   // Linked later, once, in its own checkout, and never over someone's unsaved words.
   const spec = path.join(r.surface, '.aep', 'efforts', r.effort, 'spec.md');
   const linked = as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');
+  ok(/without asking the human it may merge once the required checks pass/.test(linked.summary) && /give it a row in that file's # Efforts/.test(linked.next), 'an effort that joins a vision hears what it may do now, and what is left to fit', linked);
   ok(linked.vision === 'alpha' && linked.linked === 'committed' && git(r.surface, 'log', '-1', '--format=%s') === 'docs(4-stranger): belongs to alpha', 'an open effort is given to a vision by the same flag', linked);
   const head = git(r.surface, 'rev-parse', 'HEAD');
   as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');

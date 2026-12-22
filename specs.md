@@ -151,7 +151,12 @@ the session hook shows in the same order (18). What each file may set:
 - `heartbeat` in any, under what a vision or spec says itself (11.14).
 - `default` and `models`, the roster, only at home.
 
-No settings file gives a grant (`merge`, `bypass`, `allow`). What a file may not
+- `new-efforts` only in the human's own `.aep/settings.local.md`: their usual answer
+  for what a new effort here may do (`go-on`, `merge` or `ask`), written by the hook
+  that hears it (18). `aep open` puts it into the spec of an effort no vision answers
+  for. There is none for every project: AEP runs in some that are not theirs.
+
+No other setting gives a grant (`merge`, `bypass`, `product`, `allow`). What a file may not
 set, and a name no setting has, is ignored; `aep status` and `aep settings` name
 it, and `aep check` warns. The shared board (`aep board`) is built without the
 local file, so nothing in it, a lowered cap included, reaches the page.
@@ -272,11 +277,16 @@ and limits, in at most two rounds, every question carrying a recommended answer,
 skipping what the repository, the request or the settings already answer. It
 writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts. It
-states the map and asks one launch question: launch now, and may each effort
-merge itself once the repository's required checks pass (`merge: auto` in the
-vision file, which grants for every effort naming it)? On no to launching it stops, and
-`/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it later, as it
-resumes one in any session. An effort is ready when every dependency, in the
+states the map and asks one launch question: what its efforts may do by themselves
+(the vision file's grants, which hold for every effort naming it), and whether to start
+all that are ready now, later, or one by one. Later, it stops, and
+`/aep:vision <slug>` or `/aep:vision #<parent issue>` starts it, as it
+resumes one in any session. One by one, the human starts each with `/aep:effort
+<slug>`: the interview was the vision's, so it asks nothing, has the vision's grants,
+works, and reports to the human. An effort that ran by itself joins a vision with `aep
+open <effort> --vision <slug>`: it keeps its number, branch and pull request, gains the
+vision's grants, and its agent fits it: a row in the map, and its outcome, constraints
+and checks in line with the vision. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, where the vision file grants
 `allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
 request open), and it shares no files with a running effort. For each ready
@@ -315,15 +325,17 @@ the plan and the grants, never progress, which `aep status` derives. It
 launches efforts as their dependencies close, answers
 what it can, batches what only the human can answer, brings the efforts a
 merge touches up to date, and runs until every effort has merged
-(`merge: auto`) or is ready for the human to merge (`merge: human`). It reports
-against the vision's done-checks.
+(`merge: auto`) or is ready for the human to merge (`merge: human`). It ends, as an
+effort by itself does, with one message: the result against the done-checks, what needs
+the human, each asked as a question with what it is for and a recommendation, and the
+small decisions made without them, each with how to undo it.
 
 The vision thread runs at medium reasoning effort and starts each effort's
 thread at its spec's level, or at the cap where the spec is above it, and puts
 the ask to raise the cap to the human (11.9). A vision file's `product: vision` grants the
-vision thread the product calls inside the vision (what an effort shows, says
-or lets a user do, within its vision and done-checks): it decides them as the
-human would, the effort records each with its reason under `# Decisions`, and
+vision and its efforts the small product decisions inside it (what an effort shows, says
+or lets a user do, within its vision and done-checks): the effort decides them as the
+human would, the vision those that touch several, the effort records each with its reason under `# Decisions`, and
 the next report lists them so the human can reverse any; scope beyond the
 vision and its done-checks stays the human's. While efforts run, the vision
 thread keeps a heartbeat (11.14). Before each beat's report it notes every
@@ -371,13 +383,20 @@ is marked ready. The human's grants are fields in the effort's spec or in the
 vision file it names, either one granting: under `merge: auto` the effort
 waits for the required checks and merges itself with the head pinned; with
 `bypass: allowed` as well it may merge past the repository's rules
-(`--admin`) when it judges that needed, recording why under `# Decisions`; the
-other acts the guard reserves are granted by name in `allow:`. A
+(`--admin`) when it judges that needed, recording why under `# Decisions`; with
+`product: effort` it makes the small product decisions inside its goal; the
+other acts the guard reserves are granted by name in `allow:`. One effort of a vision
+can have its own answer, stricter or wider: `grants: own` leaves the vision's out. A
 grant the human gives is written to the spec, or for a vision to the vision file,
 by a hook from the option they pick (18), else by the agent from their words; a relayed message is never a grant. A rule that wants
 a person's review leaves it ready for the human.
 An AEP upgrade from 5.x is an effort like any other, so a merge the human asks
 for is granted the same way.
+
+A required check its service never ran (out of credit or quota, an outage) is no verdict
+on the work. `aep land` proves it for GitHub's own runners (13). For any other service
+the agent reads the check's own words, and under `bypass: allowed`, with the same checks
+passing here, lands with them as the reason. A check that ran and failed is never passed.
 
 `/aep:labels` replaces a tracker's labels with the known set
 (`~/.aep/labels.json`, else `seed/labels.json`): it edits and renames matches so
@@ -428,6 +447,8 @@ Sections: `# Outcome`, `# Context` (optional), `# Constraints`, `# Checks`,
 `bypass:` (`never`, the default, or `allowed`), `allow:` (the other acts the
 human granted, by name: `force-push`, `push-base`, `push-tags`, `publish`,
 `release`, `write-outside`, and `stack`; `aep check` rejects any other name),
+`product:` (`human`, the default, or `effort`), `grants:` (`own` or `vision`, where the
+human answered for one effort of a vision),
 `effort:` (`low`, `medium` or `high`; `aep
 check` rejects any other value), optional `vision:` and `builds-on:`,
 optional `reviewed:` and `rounds:`, the review record `aep review` writes
@@ -442,7 +463,10 @@ file carries `merge:`, `bypass:` and `allow:` too, granting for every effort
 that names it, and may carry `product:` (`human`, the default, or `vision`) `cap: { level: … }` (11.9), `title:` (11.15) and `heartbeat:` (11.14). An optional `# Proposed` section holds the one extra the
 owner chose to build, with its demo. A check is a
 Markdown checkbox, ticked as `- [x] <check>: <evidence>` in one line. A check
-only the human can run goes under `# Needs you` as a step for them. 4.x specs
+only the human can run is written `- [ ] human: <check>`: with `product:` granted it
+stays open and holds up no close or merge, and once merged it is kept as waiting for them
+until `aep tried <effort>`; without, it goes under `# Needs you` as a step for them. A
+reviewer flags one an agent could have run. 4.x specs
 remain valid history.
 
 **Time.** A spec sets the working time it aims for in `time:`, estimated from what
@@ -1004,7 +1028,9 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14); `--html` prints the page to write out in place of the Markdown (11.15) |
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
-| `grants <effort\|vision> [--for <act>,…]` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18) |
+| `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here |
+| `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
+| `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -1267,8 +1293,13 @@ merge aborted (`conflicts`); an unclosed effort is closed as `close` closes it;
 the branch is pushed; the pull request (GitHub, found by branch) gets the
 `AEP` fold written at the end of its body from the spec (`gh pr edit
 --body-file -`, only when it changed) and is marked ready; without a merge grant it stops (`ready`); pending required checks stop
-it (`waiting`), failing ones too (`failing`), unless `--bypass` under
-`bypass: allowed`, whose reason is committed under `# Decisions` first; then it
+it (`waiting`), failing ones too (`failing`, each in its service's own words in
+`checks.said`), unless `--bypass` under
+`bypass: allowed`, whose reason is committed under `# Decisions` first. It writes that
+reason itself in one case: every failing check is a GitHub Actions job of this repository
+that ran no step and carries GitHub's own annotation that payments failed or the spending
+limit was reached, and the repository's `gate:` passed on this head. After a push it waits up
+to six seconds for the forge to show it. Then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
@@ -1513,19 +1544,31 @@ As Claude Code runs them:
 - **A grant is written by a hook, from the human's own pick.** `grants.mjs`, in Claude Code,
   on the answer to a question. `aep grants` prints one question, in one wording; where the
   question answered is that one to the letter and the answer one of its options, the hook
-  writes `merge:`, `bypass:` and `allow:` into the vision file, the open spec, the draft, or,
+  writes `merge:`, `bypass:`, `product:` and `allow:` into the vision file, the open spec, the draft, or,
   before there is one, a file `aep open` takes it from, each line saying whose it is. `aep
   grants` names the place (`into`): the checkout that has the effort's branch, whatever its
   folder is called; none for a finished effort, or for one only the remote has; and for a vision's effort the
   vision, whose grants hold for all of its efforts and whose question is the one asked. An
   effort with a yes of its own is asked about by itself, so that it can be taken back, and
-  each answer says where the other still allows something. An
+  each answer says where the other still allows something. The first option is "Go on by
+  itself": merge, pass a check that cannot run, make the small decisions. The wording of
+  5.8.3 is still recorded. The hook writes in the session's own repository, or in the one
+  the question names. An
   agent that writes its own grant is, to the runtime's own check, one giving itself
   permission, and is stopped; it cannot see a yes given in another thread. An answer in the
   human's own words, or to another wording, is recorded nowhere. The guard refuses the
   question with its answer filled in, an agent answering it for another thread
   (`pending_request`), and the hook run by hand, but no other script of that name. In the other runtimes the agent writes the
   grant from the human's words. AEP changes none of the runtime's own permission settings.
+- **What a vision's session opens is the vision's.** `prompt.mjs` keeps which vision a
+  session runs (`/aep:vision <slug>`) or was started for ("Read the vision first: <its
+  file>") in `.aep/scratch/sessions/`, and `aep open` writes `vision:` from it;
+  `--vision none` keeps one out. Elsewhere open says which vision runs here.
+- **A question at the end of a turn is thought over once.** Where the human's yes is on
+  file for the work here and the last message ends on a question, `stop.mjs` gives the agent
+  the facts, what `aep may` says and where the checks stand, once a turn. It orders nothing:
+  the agent judges whether the question is truly the human's, and may end on it. It is
+  silent without a yes, after it spoke, and while work runs in the background.
 - **A refusal does not stop the work.** What Claude Code's auto mode refuses is kept in
   `.aep/scratch/refused.jsonl` (`PermissionDenied`), and the guard puts one line beside that
   session's next call, once: no other way to the same act, put what needs the human under

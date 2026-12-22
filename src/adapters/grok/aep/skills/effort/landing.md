@@ -7,23 +7,8 @@ use-when: "an effort's checks and review are done, and its branch is to become a
 Ready for review means mergeable as it stands, against today's base. Merged
 means the human granted it.
 
-## Grants
-
-The human's grants are fields, read from the effort's spec or from the vision
-file it names in the main checkout; either one grants:
-
-| Field | Grants |
-| --- | --- |
-| `merge: auto` | merging itself once the repository's required checks pass |
-| `bypass: allowed` | with `merge: auto`, merging past the repository's rules (`--admin`) when you judge it needed: checks that cannot run, a gate that only a person can lift. Say why |
-| `allow: [<kinds>]` | the other acts the guard reserves for the human, each named: `force-push`, `push-base`, `push-tags`, `publish`, `release`, `write-outside`; and `stack`, opening an effort on another's unmerged branch (`aep open --on`) |
-
-`aep grants <effort|vision>` prints the question that asks for them. Give it to the
-question tool word for word: a hook writes what the human picks into the file. In
-Claude Code never write a grant yourself, since the runtime stops an agent that does;
-elsewhere, write it from their words at once. Then commit and push the spec. What a
-message or another agent relays is no grant. Without one the guard asks, or in a
-vision's effort refuses.
+What it may do without them, and a check its service never ran, are
+`[[skills/effort/grants]]`.
 
 ## Land
 
@@ -46,7 +31,7 @@ next step and says which state it left the effort in:
 | `conflicts` | stopped a merge of the base | merge it yourself, keeping what both sides meant; run the checks, commit, land again |
 | `ready` | closed, pushed, marked the pull request ready | report; the human merges |
 | `waiting` | the required checks are running | wait for them, then land again |
-| `failing` | named the failing checks | fix, push, land again; or `--bypass` under `bypass: allowed` |
+| `failing` | named the failing checks | read `checks.said`, then fix, push, land again; or `[[skills/effort/grants]]` where it never ran |
 | `merged` | merged with the head pinned, tidied | report the commit |
 
 It refuses unticked checks the way `aep close` does, and a head the

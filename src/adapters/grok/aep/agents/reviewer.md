@@ -34,7 +34,8 @@ that matter most. Do not invent findings to have something to say.
 
 A test weakened, skipped or deleted so that the change passes is Important,
 whatever else it does. So is a change that loosens the repository's own gate,
-hooks or CI without the spec asking for it.
+hooks or CI without the spec asking for it, and a check marked `human:` that an
+agent could have run.
 
 ## The blast radius
 

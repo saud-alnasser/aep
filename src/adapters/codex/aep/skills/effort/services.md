@@ -42,3 +42,8 @@ Before a run, say what it will cost at most. After it, put the calls made and th
 cost in the check's evidence. A limit reached stops that test, not the effort:
 carry on with the stand-in and ask. Never raise the limit yourself, make a second
 account, or retry a failing paid call in a loop.
+
+The same holds when a service says the account is out of credit, or blocked over a
+bill: hosting, a registry, a model, a database, the forge. Finish what does not
+need it, prove the rest against the stand-in, and ask once, in your last message:
+which service, what it said, and what waits on it.

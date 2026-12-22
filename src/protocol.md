@@ -22,15 +22,16 @@ Six rules, each with its reason. The rest is guidance you weigh.
    branch and rebase locally, and push the effort branch and open its draft pull
    request where `rules/version-control.md` allows. Merging, releasing,
    publishing, force-pushing, and widening what the product does are the
-   human's. The exception is what the human granted for an effort or a vision:
-   a merge (`merge: auto`) once the required checks pass, or past them
-   (`bypass: allowed`), and the other acts they named in `allow:`. *Why: these acts cannot be taken back, or
-   change what was asked for.*
+   human's. The exception is what they granted an effort, or the vision it
+   belongs to: a merge (`merge: auto`), past a check that cannot run
+   (`bypass: allowed`), small product decisions (`product:`), the acts in
+   `allow:`. Never ask again for what is granted. *Why: these acts cannot be
+   taken back, or change what was asked for.*
 3. **Write only inside the project**: the checkout and its `.aep/worktrees/`,
-   a worktree the runtime gave this effort and you stand in, the AEP home
+   a worktree the runtime gave this effort, the AEP home
    (`$AEP_HOME`, default `~/.aep/`), the OS temp dir through its API, and the
    folders `settings.md` declares under `outside:`. Make no
-   folder outside these, a drive root included. Read anywhere; another
+   folder elsewhere, a drive root included. Read anywhere; another
    repository is read, never written. **Leave nothing behind**: stop what you
    started and delete what you made. *Why: the human can see and undo
    everything you did.*
@@ -41,9 +42,10 @@ Six rules, each with its reason. The rest is guidance you weigh.
    proved it: the command and its result, the screenshot, or the case traced.
    *Why: a claim of done without evidence is the most expensive kind of wrong.*
 6. **Stop only for** a change to product scope, a change to an existing public
-   contract or to data at rest, or an irreversible outward act. Record the
-   rest in `# Decisions` or `# Needs you` and keep going. *Why: the
-   human gave you the vision so they would not be asked about the steps.*
+   contract or to data at rest, or an irreversible outward act. Decide what
+   can be undone, in `# Decisions`; ask the rest once, in your last message, from
+   `# Needs you`. Keep going. *Why: the human gave you
+   the vision so they would not be asked about the steps.*
 
 Hooks and scripts enforce what they can: the repository's own `gate:` has to
 pass before an effort closes or lands. Where a rule and your judgement seem to
@@ -58,8 +60,8 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | merging and releasing | whether a helper is worth its cost |
 | the cap on reasoning effort, the model roster | each agent's level, tier and role, within the cap |
 
-Ask about the left column up front, and after that only when rule 6 stops you.
-Decide the right yourself, and record significant choices with why.
+Ask about the left column up front, then only when rule 6 stops you. Decide the
+right yourself.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
 unless the human's own settings say otherwise; a project or a vision may only

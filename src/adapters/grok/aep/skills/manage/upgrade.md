@@ -4,7 +4,8 @@ use-when: "a repository on AEP 5 declares an older release, or the human asks wh
 
 # Upgrade: the release, then everything an older one left
 
-One effort (`[[skills/effort]]`), in its surface. `<aep>` is where
+An effort like any other (`[[skills/effort]]`), in its surface: the project may not
+be the human's alone. `<aep>` is where
 `[[skills/install]]` says. AEP's files are replaced and
 the repository's pages under `.aep/` brought to this release without asking. The
 rest changes only on the human's word.
@@ -43,7 +44,7 @@ Then add what a script cannot judge:
   where they say nothing more;
 - heartbeat timers whose title or message is not what `aep catchup <name>
   --timer` prints, and threads without the name `aep status` gives;
-- the folders outside the checkout that `aep status` names, for `outside:`.
+- the folders outside the checkout `aep status` names, for `outside:`.
 
 ## 3. Ask once
 
@@ -56,7 +57,7 @@ A project needs `AGENTS.md` alone, so the same diff moves a `CLAUDE.md`'s words
 there and removes it. To change more, draft the whole text in
 `.aep/scratch/upgrade/<name>` (`home/` for `~/`) and run the list again: it
 shows your draft.
-They answer "all" or with numbers. Told not to ask, leave it listed.
+They answer "all" or with numbers.
 
 ## 4. Update
 
@@ -66,7 +67,7 @@ Each item says how. In this order:
    the `--apply` line the list printed. **Each page under `.aep/`** the list names
    is written again from its template and read against the source: every
    requirement, reason and fact stays; its form and AEP's names change, and what AEP
-   now does itself goes. A rule this release contradicts is the human's to settle.
+   now does itself goes. Search the code for a heading before you rename it. A rule this release contradicts is the human's to settle.
    The pull request says what each page became.
 2. **Open efforts**, each in its own surface: `title:` in its spec, then its
    thread gets the name `aep status` prints (`[[skills/effort/runtimes]]`).
@@ -84,7 +85,6 @@ Each item says how. In this order:
 ## 5. Check and land
 
 Run `aep upgrade` again: what was approved is gone, and what was declined still is
-there for the next upgrade. Then `aep check`, and land it
-(`merge: auto` in its spec where the human asked for it merged). Report what
+there for the next upgrade. Then `aep check`, and land it. Report what
 was updated, what was declined, and what waits, then offer the audit
 (`[[skills/manage/audit]]`).

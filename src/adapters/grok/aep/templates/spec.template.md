@@ -29,7 +29,9 @@ time: "2h (<why>)"       # the working time to finish within and what it counts 
 # review: 2 rounds, 3 Important and 7 Nit, all fixed   # once reviewed: the outcome, which the AEP fold carries
 merge: human             # human (or ask, the same); auto: the human let it merge itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, it may merge past the repository's rules, saying why
+product: human           # human; effort: the human let it make the small product decisions inside its goal, recorded and easy to undo
 allow: []                # acts the human granted: force-push, push-base, push-tags, publish, release, write-outside, stack
+# grants: own            # in a vision's effort with its own answer: the vision's is left out; written by the hook
 ---
 
 # Outcome
@@ -44,6 +46,7 @@ Hard limits only: compatibility, performance budgets, things that must not chang
 # Checks
 - [ ] Each one runnable or observable by someone else.
 - [ ] Ticked as `- [x] <check>: <evidence>`, the evidence in one line.
+- [ ] human: one only the human can try, such as how it feels on their device.
 
 # Out of scope
 What this effort deliberately does not do.

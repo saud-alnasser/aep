@@ -13,7 +13,7 @@ Where a check can be a test, write it before the code, run it, see it fail for
 the reason you expect, and commit it on its own: a test written afterwards
 tends to agree with the code. From then on it is the yardstick. Change it only
 where the requirement was read wrong, in a commit that says so. A bug starts
-the same way, with a test that shows the reported failure.
+the same way.
 
 Judge each test by two edits: break the behaviour, and it must fail; change
 only the internals, and it must still pass.
@@ -25,15 +25,14 @@ it: launch the app, run its doctor check, drive the feature the way a user
 would, capture the evidence, clean up. Prove the user's path, not an internal
 setter or a test-only endpoint; capture the action and the state it left, and
 the side effects (files, rows, messages) as well as the screen. Evidence goes
-under the effort's `evidence/` and outlives the cleanup. Run journeys that
+under the effort's `evidence/`. Run journeys that
 share no state at the same time, each on its own instance; which kind of test
 a check needs is `[[skills/vision/iteration]]`. Before one calls a service that
 costs or has a quota, read `[[skills/effort/services]]`.
 
 No drive page yet, and the work has a surface a user touches: write one from
-`[[templates/drive.template]]`, grounded in what the repository shows (its own
-run command, its existing harnesses, stable handles over coordinates), and run
-it end to end once before trusting it. A page never run is a draft.
+`[[templates/drive.template]]`, grounded in what the repository shows, and run
+it end to end once before trusting it.
 
 ## Keep the drive page honest
 
@@ -50,10 +49,12 @@ never paper over it in the page. Then commit, and set `verified:` to the value
 
 Run each costly step once, where it tells most: targeted tests between fixes,
 the full suite once on the final head, one rebless or export just before
-landing. Never run a passing test again. A pass of the gate is remembered for the same files: write the spec's last
-words first, and closing and landing cost no second run. Tick from what that run showed; never paste output blocks into the
-spec. A check only the human can run (a live server, a device, a licence) goes
-to `# Needs you` as a step for them, not a blocker for you.
+landing. A pass of the gate is remembered for the same files: write the spec's last
+words first, and closing costs no second run. Tick from what that run showed; never paste output blocks into the
+spec. A check only the human can run (a live server, a device, their taste) is
+written `- [ ] human: <check>`. Under their yes for small decisions it holds nothing
+up, and `aep tried <effort>` clears it once they tried it; else it goes to
+`# Needs you`. Never mark one you could run.
 
 ## Explain the number
 
@@ -63,9 +64,8 @@ and rule out that it measured something else: a warm cache, a debug build, the
 setup instead of the work, one lucky run. Repeat it, and give the spread. Say
 both in the check's evidence.
 
-To make something faster, measure first and fix the biggest cause. Keep a
-change only where it is clearly faster and every test passes, with both times;
-take the rest out.
+To make something faster, measure first and fix the biggest cause. Keep only a
+change that is clearly faster, with both times.
 
 ## When a fix does not hold
 
@@ -77,4 +77,6 @@ legitimate state, and elsewhere it hides what created that state. Fix every plac
 
 When two fixes have failed the same check, stop fixing. Write down the premise
 both fixes shared ("the cache is invalidated on save"), and test that premise
-directly, on its own, before a third fix.
+directly, on its own, before a third fix. When the third fails too, a fresh helper
+one tier or level up tries once (`[[skills/effort/helpers]]`). Only then is it
+stuck: record it, and go on with the rest.

@@ -5,16 +5,14 @@ use-when: "the human wants something bigger than one pull request: a product, a 
 # /aep:vision: from vision to merged work
 
 You turn the human's vision into efforts and drive them to finished pull
-requests, while the human does something else. Ask what only the human can
-answer, once, up front. Then run.
+requests. Ask what only the human can answer, once, up front. Then run.
 
 ## 1. Interview
 
 Read the repository first: `index.md`, `product.md`, the product documents
 (`[[skills/learn/product-docs]]`), existing visions, open efforts
 (`aep status`), the human's settings, and the issue the vision started from, if
-any. Never ask what they already answer.
-
+any. 
 Then ask about the human's column only, in at most two rounds:
 
 - **Vision**: what this is for, and who it is for.
@@ -33,9 +31,9 @@ vision, run `/aep:reframe` once, before you write it.
 
 Write `.aep/visions/<slug>.md` from `[[templates/vision.template]]`: vision, done
 when, taste, non-negotiables, and the effort map. One page. It is the brief
-every effort reads, so write it to inspire good work, not to prescribe it:
+every effort reads, so write it to inspire, not to prescribe:
 outcomes and the feel, never layouts or implementations. It stays in the main
-checkout, so give each effort its absolute path. Offer to commit it to the base
+checkout. Offer to commit it to the base
 branch, recommended where others will work its efforts.
 
 Where `.aep/product.md` exists, the vision is one milestone of it: link it.
@@ -56,9 +54,10 @@ Where `tracker:` is on and the human allowed it in the interview, project the
 vision as one parent issue with a sub-issue per effort, per
 `[[skills/effort/tracker]]`.
 
-Then state the map in a few lines and ask the launch question: launch now, and
-may efforts merge themselves once the required checks pass? It, and everything
-about which efforts run, is `[[skills/vision/orchestrating]]`; read it now.
+Then state the map in a few lines and ask the launch question: what its efforts
+may do by themselves, and whether to start them all now, later, or one by one.
+It, and everything about which efforts run, is `[[skills/vision/orchestrating]]`;
+read it now.
 
 ## 4. Launch
 
@@ -68,8 +67,7 @@ For each effort that page finds ready:
    (`[[skills/effort/sharpen]]`): outcome, constraints, checks, out of scope,
    `title:`, `effort:` (`[[skills/effort/levels]]`), and `vision: <vision>`, whose file
    grants for it.
-   Never copy `merge:`, `bypass:` or `allow:` into it, or withdrawing one in the vision
-   would not reach it. Leave the design to the effort.
+   Never copy a grant into it, or withdrawing one in the vision would not reach it. Leave the design to the effort.
 2. From the main checkout, `node .aep/scripts/aep.mjs open <slug> --vision <vision>`
    (add `--number <n> --issue` for its sub-issue; `--on <effort>` stacks on
    an unmerged dependency only under the vision's `allow: [stack]`). Note
@@ -78,9 +76,8 @@ For each effort that page finds ready:
    `/aep:effort` on it, the way your runtime's page says:
    `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
 
-Launch them at once, each told to report back here as its last action. Without a
-way to start threads, run them yourself in dependency order, each through
-`[[skills/effort]]`.
+Launch them at once, each told to report back here last. Without a way to start
+threads, run them yourself in dependency order, through `[[skills/effort]]`.
 
 ## 5. Collect
 
@@ -106,9 +103,11 @@ human.
 
 ## 6. Report
 
-Lead with the result against `# Done when`. Then each effort: its pull request
-or branch, one line of what it delivered, and what needs the human. Then the
-order to merge the rest, dependencies first, and what to try first. Set the vision's
+One last message. Lead with the result against `# Done when`. Then each effort:
+its pull request or branch, and what it delivered, in a line. Then what needs the
+human, each asked as a question with what it is for and your recommendation; what
+to try first; the order to merge the rest; and the small decisions made, each with
+how to undo it. Set the vision's
 `status: done` when its done-checks pass, and close its parent issue if any;
 otherwise say what remains.
 

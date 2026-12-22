@@ -37,13 +37,16 @@ a vision's own threads without `vision:` had none of its grants.
 
 # Checks
 - [ ] One question grants merging, passing a check that cannot run, and small product decisions, for a vision and for a single effort, and the hook writes all of it from the pick; the 5.8.3 wording is still recorded.
-- [ ] The same answer can be kept as the usual one for a project's new efforts, and for AEP upgrades in every project; `aep open` puts it into the spec, naming where it came from, and a spec's own answer wins.
-- [ ] An upgrade's standing yes merges nothing that changes files outside AEP's own.
+- [ ] The same answer can be kept as the usual one for a project's new efforts, never for more than one project; `aep open` puts it into the spec, naming where it came from, and a spec's own answer wins.
+- [ ] One effort of a vision can have its own answer, stricter or wider, which wins over the vision's in the guard and in `aep`.
+- [ ] A vision's efforts can be started all now, later or one by one; one started by itself asks nothing; an effort that ran by itself joins a vision, gains its yes, and is told how to fit it.
+- [ ] The last message of a vision or an effort asks what needs the human, each with what it is for, and lists the small decisions made.
+- [ ] An answer given in one repository's session for an effort in another is written there; `aep land` waits for the forge to see its own push.
 - [ ] An effort opened from a session that runs a vision, or that was started for one, gets `vision: <slug>` from the script; `--vision none` keeps it out; where a vision runs here and the effort has no link, open says so.
 - [ ] A session in an effort's worktree, and `aep open`, say what it may do without asking and where that came from.
 - [ ] A turn that ends on a question under the human's yes is sent back once with the facts and may still end; without a yes, or after being sent back, or with work in the background, it is left alone. This holds in a vision's own session too.
 - [ ] A check only the human can run does not hold up a merge under their yes for it, stays unticked, and is listed as waiting for them after the merge.
-- [ ] `aep land` passes a required check that never started for want of credit, only under `bypass: allowed`, only where the repository's own gate passed on that head, and records why; any other failing check still stops it.
+- [ ] `aep land` passes a required check that never started for want of credit, only under `bypass: allowed`, only where the repository's own gate passed on that head, and records why; any other failing check comes back in its service's own words, for the agent to judge.
 - [ ] A vision's heartbeat names its efforts that lack a yes they will need, in one place.
 - [ ] The pages say it: decide what can be undone and record it, ask once for what cannot; a fresh stronger agent tries once after three failures; edits and deletes are written so the runtime's check can read them.
 - [ ] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure.
@@ -51,5 +54,12 @@ a vision's own threads without `vision:` had none of its grants.
 # Out of scope
 Switching off or steering the runtime's own safety check. Showing screens after a
 merge instead of before. Changing the other repositories.
+
+# Decisions
+- No yes for AEP upgrades in every project, though it was built: the human said "aep is general and can be in many projects i don't own".
+- A script proves only GitHub's own unpaid check; for any other service the agent reads it, since each words it differently ("billing is not just github").
+- An effort that joins a vision keeps a yes it already had and gains the vision's; `--own` changes that.
+- Another repository's question names its main checkout's path, so the human sees where the answer goes.
+- The two faults found by the thread that upgraded the other projects are fixed here, as the human prefers.
 
 # Needs you

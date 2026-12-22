@@ -12,29 +12,32 @@ turn.
 Ask it once, when the map is written or a later session starts the vision,
 each part with your recommended answer:
 
-- **Launch the ready efforts now?** Recommend yes.
 - **What may its efforts do without asking again?** The question `aep grants
-  <slug>` prints, as it stands, `--for` whatever the map will need. Recommend the
-  merge where a ruleset requires a check on the default branch, else none.
+  <slug>` prints, as it stands, `--for` whatever the map will need. Recommend
+  "Go on by itself" where a ruleset requires a check on the default branch or the
+  repository has a `gate:`, else "Ask me each time".
+- **Start them?** All that are ready now (recommend it); later; or one by one.
 
-Here the human steers: no thread comes back for what they grant. On no
-to launching, stop, and say how to start later: `/aep:vision #<parent issue>`
-or `/aep:vision <slug>`. If the human said not to ask, launch with
-`merge: human` unless they granted more.
+Every effort inherits what they grant. Later: stop, and say how to start: `/aep:vision #<parent issue>` or
+`/aep:vision <slug>`. One by one: each starts with `/aep:effort <slug>`, straight
+to work (`[[skills/effort/start]]`). If the human said not to ask,
+launch with `merge: human` unless they granted more.
 
 ## The vision commands its efforts
 
-An effort the vision launched, or took over (started alone, or orphaned by a
-dead thread, then given `vision: <slug>` and the report-back), reaches the
-human only through the vision. A refused permission, its guard's or its runtime's,
-goes to the vision; the effort carries on meanwhile. Check the grants in the vision
+An effort the vision launched, or took in (one that ran alone, joined with `aep
+open <effort> --vision <slug>` and fitted per `[[skills/effort/start]]`, or one whose
+thread died), reaches the human only through the vision. A refused permission, its guard's or its runtime's,
+goes to the vision. Check the grants in the vision
 file: granted, tell it to go on; otherwise ask the human once, here, gathering
 what several efforts need, with `aep grants <slug> --for <acts>`.
 
-Grants (`[[skills/effort/landing]]`) live in the vision file's frontmatter, in the main
+Grants (`[[skills/effort/grants]]`) live in the vision file's frontmatter, in the main
 checkout, where a hook writes the pick, and AEP reads them there for
-every effort of the vision, so no effort trusts a relayed message. `product: vision`
-grants the product calls inside it. Then tell the threads to go on.
+every effort of the vision, so no effort trusts a relayed message. What this
+session opens is the vision's by itself; `--vision none` keeps an unrelated one out.
+Any other thread you start gets "Read the vision first: <the vision file's full
+path>" in its first message, which does the same for what it opens.
 
 ## Starting or resuming
 
@@ -55,10 +58,10 @@ takes the first case that fits (the `AEP` fold, or a bare HTML comment from
   and its open sub-issues are the map's first efforts.
 - **Otherwise**: a new vision, the issue its brief.
 
-Adopted or new, the issue becomes the vision's parent issue: once the human
-agrees, rewrite its body to the parent shape (`[[templates/issue.template]]`),
+Adopted or new, the issue becomes the vision's parent: once the human
+agrees, rewrite its body to that shape (`[[templates/issue.template]]`),
 keeping the author's text under `## 📝 Notes`, and create the map's other efforts
-as its sub-issues. Never open a second issue for the same vision.
+as its sub-issues.
 
 ## Which efforts run
 
@@ -73,8 +76,7 @@ An effort is ready to launch when:
 - It shares no files with a running effort.
 
 Launch every ready effort at once, assigning each sub-issue to the human
-running the vision (`gh issue edit <n> --add-assignee @me`). Tell the human
-what waits, and on what.
+running the vision. Tell the human what waits.
 
 ## Parallel efforts stay mergeable
 
@@ -86,8 +88,7 @@ dependency merged, so nothing merges out of order.
 ## Progress is derived
 
 `aep status` lists each vision's merged and open efforts. The vision file holds
-the plan and the grants, never progress: an edit left uncommitted in the main
-checkout gets in every effort's way.
+the plan and the grants, never progress.
 
 ## Until done
 

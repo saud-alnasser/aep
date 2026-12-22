@@ -35,6 +35,13 @@ AEP does; this says why the obvious other choice was turned down.
 
 - **A hook writes a grant, from the option the human picked.** An agent that wrote its own
   was stopped by the runtime as one giving itself permission.
+- **On ending a turn a script states facts, and the agent decides.** The human: "agents are
+  better than scripts in working". It speaks once a turn, and only where a yes is on file.
+- **No yes for every project.** One for AEP upgrades everywhere was built and dropped: AEP
+  runs in projects that are not the human's.
+- **One effort's own answer wins over its vision's, both ways.** Before, it could only add.
+- **A script passes an unpaid check only on GitHub's own proof.** Other services word it
+  each their own way, so there an agent reads it and its words are recorded.
 - **A commit waits for an estimate, not a tool call or the close.** It comes early and
   often, and nothing is lost while it waits.
 
