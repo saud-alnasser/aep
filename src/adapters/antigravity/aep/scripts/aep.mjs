@@ -1963,6 +1963,13 @@ function open(root, args) {
   if (!draft) {
     throw new Stop(`no draft spec at ${path.join(candidates[0], 'spec.md')}. Write it there first, from ${where.aepRel}/templates/spec.template.md`);
   }
+  // What the human answered before there was a draft goes into it here.
+  const kept = keptGrants(where, slug);
+  if (kept) {
+    const file = path.join(draft, 'spec.md');
+    fs.writeFileSync(file, Object.entries(kept).reduce((text, [field, value]) => setField(text, field, value), fs.readFileSync(file, 'utf8')), 'utf8');
+    fs.rmSync(path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json'));
+  }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
 
   // A spec above the cap in force still starts, at the cap: raising the cap is
@@ -2125,7 +2132,7 @@ function open(root, args) {
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
-      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for, and its commits wait for one: set it with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
+      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for, and its commits wait for one: set it with aep time ${effort} <2h> --why "<what it counts on>"; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
   };
 }
 
@@ -4409,7 +4416,7 @@ function tookWords(root, level = null) {
 
 /** How few finished efforts say nothing yet about the next one. */
 const FEW = 3;
-/** How far over the middle of its level a first estimate goes before it says what is different. */
+/** How far over the middle of its level a first estimate goes before it is told so. */
 const WELL_OVER = 1.5;
 
 /** Whether estimates here run high or low, from what each finished effort first set and then took, or null where they hold. */
@@ -4440,8 +4447,8 @@ function movedHere(root, most = 3) {
 /**
  * `aep time [<effort>] [<2h>] [--why "<…>"]`: the working time an effort aims
  * for. Without an effort, what finished ones took, to estimate from. With a
- * time it is written to the spec's `time:`, after the ones before it and with
- * why it moved, so the spec keeps what was first set. What was worked is the
+ * time it is written to the spec's `time:`, after the ones before it, with what it
+ * counts on or why it moved, so the spec keeps what was first set. What was worked is the
  * hooks' count, never a guess.
  */
 function time(root, args) {
@@ -4464,12 +4471,83 @@ function time(root, args) {
   if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
   const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
   if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
-  // An estimate is what the work needs, with nothing added to be safe: well over what such efforts took, it says why.
+  // An estimate is what the work needs, with nothing added to be safe: it says what it counts on, and is told where such efforts took far less.
   const like = tookHere(root)[fields.effort ?? 'medium'] ?? [];
-  if (!set.length && !why && like.length >= FEW && ms > middle(like) * WELL_OVER) throw new Stop(`${spanWords(ms)} is well over the ${spanWords(middle(like))} that finished efforts at this level took (the middle of ${like.length}). Set what the work needs, with nothing added to be safe, or say what is different: --why "<what makes it longer>"`);
-  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : why ? `${spanWords(ms)} (${why})` : spanWords(ms);
-  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length || why ? `"${next}"` : next), 'utf8');
-  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit` };
+  if (!set.length && !why) throw new Stop(`say what ${spanWords(ms)} counts on: --why "<the parts of it, or that the human gave it>". ${typical.charAt(0).toUpperCase()}${typical.slice(1)}`);
+  const high = !set.length && like.length >= FEW && ms > middle(like) * WELL_OVER ? `. That is well over the ${spanWords(middle(like))} finished efforts at this level took (the middle of ${like.length}): set less unless the reason holds` : '';
+  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : `${spanWords(ms)} (${why})`;
+  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', `"${next}"`), 'utf8');
+  return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit${high}` };
+}
+
+// --- grants -----------------------------------------------------------------------------
+
+/** The acts `allow:` names, in words a person decides on, as `grants.mjs`, the hook that writes the answer down, has them. */
+const ACTS = {
+  'force-push': 'replace a branch it already pushed',
+  'push-base': 'push straight to the main branch',
+  'push-tags': 'push version tags',
+  publish: 'publish packages',
+  release: 'create releases',
+  'write-outside': 'write files outside the project',
+  stack: 'start on top of work that has not merged',
+};
+
+/**
+ * `aep grants <effort|vision> [--for <act>,<act>]`: what the human lets it do
+ * without them, the question that asks, and what the runtime's own check
+ * refused it. The question goes to them word for word: a hook writes the option
+ * they pick into the spec or the vision file, and knows it by its words.
+ */
+function grants(root, args) {
+  const where = locate(root);
+  const [name] = args.positional;
+  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish]');
+  const aepDir = aepIn(where.main, where);
+  const visionFile = path.join(aepDir, 'visions', `${name}.md`);
+  const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
+  const index = effortIndex(where);
+  const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
+  if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
+  const draft = effort && [root, aepDir].map((dir) => path.join(dir, 'scratch', effort, 'spec.md')).find((file) => fs.existsSync(file));
+  const fields = vision ? readArtifact(visionFile).fields
+    : index.has(effort) ? frontmatterOf(specText(where, effort, branchFrom(index, effort)) ?? '')
+      : draft ? readArtifact(draft).fields : {};
+  const has = grantsFor(where, fields);
+  const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
+  const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
+  const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
+  if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
+  const allow = [].concat(fields.allow ?? []).map(String).filter((act) => Object.hasOwn(ACTS, act));
+  // An answer sets all three fields, so what was given already is offered again.
+  const acts = Object.keys(ACTS).filter((act) => asked.includes(act) || allow.includes(act));
+  const ask = {
+    question: vision ? `What may every effort of the vision ${vision} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
+    header: 'Permissions',
+    multiSelect: false,
+    options: [
+      { label: 'Merge when checks pass', description: 'It merges its own pull request once the required checks pass, and asks for anything else.' },
+      { label: 'Also past a stuck check', description: 'The same, and it may merge past a check that cannot run, such as one that is out of credit, saying why each time.' },
+      ...(acts.length ? [{ label: `All of that, and ${acts.join(', ')}`, description: `Both of those, and it may ${acts.map((act) => ACTS[act]).join('; ')}.` }] : []),
+      { label: 'Ask me each time', description: 'It stops when it is ready, and you merge.' },
+    ],
+  };
+  const file = path.join(aepDir, 'scratch', 'refused.jsonl');
+  const refused = effort && fs.existsSync(file)
+    ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(parseJson).filter((row) => row?.effort === effort).map(({ what, reason }) => ({ what, reason })) : [];
+  const words = [has.merge ? `merges itself (${has.merge})` : 'does not merge itself', has.bypass ? `past a stuck check too (${has.bypass})` : null, allow.length ? `allow: ${allow.join(', ')}` : null].filter(Boolean).join(', ');
+  return {
+    for: vision ?? effort, merge: has.merge, bypass: has.bypass, allow, refused, ask: { questions: [ask] },
+    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}. ${from ? `Its vision decides: ask for ${from}, in the vision's thread. ` : ''}To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass: and allow: from their answer`,
+  };
+}
+
+/** The answer a hook kept for an effort that had no spec yet, or null. */
+function keptGrants(where, slug) {
+  const file = path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json');
+  const said = fs.existsSync(file) ? parseJson(fs.readFileSync(file, 'utf8')) : null;
+  if (!said) return null;
+  return { merge: said.merge === 'auto' ? 'auto' : 'human', bypass: said.bypass === 'allowed' ? 'allowed' : 'never', allow: `[${[].concat(said.allow ?? []).filter((act) => Object.hasOwn(ACTS, act)).join(', ')}]` };
 }
 
 // --- footprint --------------------------------------------------------------------------
@@ -4600,6 +4678,7 @@ const COMMANDS = {
   settings,
   note,
   time,
+  grants,
   upgrade,
 };
 
@@ -4728,8 +4807,11 @@ const USAGE = [
   '        --serve [--port <n>] | --end                    --serve: live on this machine, no model; --end it',
   '        --share <dir>                                   the page as it is now, to publish, nothing local',
   '  note <effort> <what it is doing now>                 one line on the effort\'s lane of the board',
-  '  time [<effort>] [<2h>] [--why <why>]                 the working time an effort aims for, with what is',
-  '                                                        worked of it; alone: what finished ones took',
+  '  time [<effort>] [<2h> --why <why>]                   the working time an effort aims for and what it',
+  '                                                        counts on, with what is worked of it; alone: what',
+  '                                                        finished ones took',
+  '  grants <effort|vision> [--for <act>,<act>]           what the human lets it do without them, and the',
+  '                                                        question that asks, which a hook records',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',

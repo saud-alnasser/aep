@@ -5435,6 +5435,78 @@ section('spec-behind', () => {
   ok(/commit 6 in a row/.test(hook(`git -C "${surface.replace(/\\/g, '/')}" commit -m x`, repo)?.additionalContext ?? ''), 'and git -C from the main checkout is read too');
 });
 
+section('grants', async () => {
+  const hook = await import(pathToFileURL(path.join(HOOKS, 'grants.mjs')).href);
+  const { afterRefusal, decide } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const repo = installedRepo('grants');
+  const aep = aepIn(repo);
+  const run = (event, cwd = repo) => json(node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', cwd, ...event }) }).stdout)?.hookSpecificOutput?.additionalContext ?? null;
+  const pick = (questions, label, cwd) => run({ tool_input: { questions }, tool_response: { questions, answers: { [questions[0].question]: label } } }, cwd);
+  const fieldsOf = (file) => ['merge', 'bypass', 'allow'].map((field) => new RegExp(`^${field}: (.*?) +#`, 'm').exec(read(file))?.[1] ?? null);
+
+  // Asked before there is a spec: kept, and the effort opens with it.
+  const early = aep(repo, 'grants', 'export').out;
+  eq(early.ask.questions, [hook.questionFor({ effort: 'export' })], 'the script asks what the hook knows, word for word');
+  ok(/aep open puts it in the spec/.test(pick(early.ask.questions, 'Merge when checks pass')), 'an answer given before the spec is kept');
+  draft(repo, 'export', ['it works'], 'merge: human   # the template\n');
+  const { surface, merge } = aep(repo, 'open', 'export').out;
+  const spec = path.join(surface, '.aep', 'efforts', '1-export', 'spec.md');
+  ok(merge === 'auto' && /^merge: auto$/m.test(git(surface, 'show', 'HEAD:.aep/efforts/1-export/spec.md')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'export')), 'and the effort opens with it, committed', [merge, read(spec)]);
+
+  // Asked again, with more: the answer goes in the open spec, from any checkout.
+  const wide = aep(repo, 'grants', '1-export', '--for', 'release,publish').out;
+  eq(wide.ask.questions, [hook.questionFor({ effort: '1-export', acts: ['publish', 'release'] })], 'other acts are offered by name');
+  ok(/Recorded by a hook from the human's answer, in .*1-export.*merge: auto, bypass: allowed, allow: \[publish, release\]/.test(pick(wide.ask.questions, 'All of that, and publish, release')), 'the answer is recorded and said');
+  eq(fieldsOf(spec), ['auto', 'allowed', '[publish, release]'], 'in the spec, whose lines say whose they are');
+  const once = read(spec);
+  pick(wide.ask.questions, 'All of that, and publish, release', surface);
+  eq(read(spec), once, 'and recorded twice it changes nothing');
+  eq(aep(surface, 'check').code, 0, 'the check reads it');
+  ok(/allow: publish, release/.test(aep(repo, 'grants', '1-export').out.summary) && aep(repo, 'grants', '1-export').out.ask.questions[0].options.length === 4, 'what was given is offered again');
+  pick(wide.ask.questions, 'Ask me each time');
+  eq(fieldsOf(spec), ['human', 'never', '[]'], 'and taking it back is one answer too');
+  ok(/no act to grant/.test(aep(repo, 'grants', '1-export', '--for', 'everything').out.stop), 'an act nobody knows is not offered');
+
+  // A vision's answer is for all of its efforts, and there an effort sends the question.
+  write(repo, '.aep/visions/alpha.md', '---\r\nstatus: active\r\nallow:\r\n  - stack\r\ntitle: Alpha\r\n---\r\n\r\n# Vision\r\n');
+  const vision = aep(repo, 'grants', 'alpha').out;
+  ok(vision.ask.questions[0].question === 'What may every effort of the vision alpha do without asking you again?' && /tell any that waits to go on/.test(pick(vision.ask.questions, 'Also past a stuck check')), 'a vision is asked once for every effort');
+  const file = path.join(repo, '.aep', 'visions', 'alpha.md');
+  eq([fieldsOf(file), /- stack/.test(read(file)), /title: Alpha\r\n/.test(read(file)), /[^\r]\n/.test(read(file))], [['auto', 'allowed', '[]'], false, true, false], 'a list of lines is replaced whole, and the rest is as it was');
+
+  // Only that question, only a picked option, only from a person.
+  const [asked] = vision.ask.questions;
+  const before = read(file);
+  const reworded = { ...asked, options: asked.options.map((option, i) => (i ? option : { ...option, description: 'It only asks.' })) };
+  ok(/Nothing was recorded: the question was not the one/.test(pick([reworded], 'Merge when checks pass')) && /in their own words/.test(pick([asked], 'yes but not on Fridays')) && read(file) === before, 'another wording, or an answer in their own words, records nothing');
+  eq(pick([{ ...asked, header: 'Launch', question: 'Launch now?' }], 'Yes'), null, 'and any other question is not AEP\'s');
+  const guard = (tool, input) => decide(tool, input, { cwd: repo }).decision;
+  eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Also past a stuck check' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
+  const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
+  eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
+  eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', null], 'nor runs the hook by hand');
+
+  // What the runtime refused is said once, and the work goes on.
+  const denied = (command, cwd) => node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PermissionDenied', session_id: 's1', tool_name: 'Bash', tool_input: { command }, reason: '[Merge Without Review]', cwd }) }).stdout;
+  eq(afterRefusal(surface, 's1'), null, 'with nothing refused, nothing is said');
+  eq([denied('gh pr merge 1', surface), denied('gh pr merge 2', surface)], ['', ''], 'a refusal is kept in silence');
+  eq(afterRefusal(surface, 's2'), null, 'another session is not told');
+  const told = json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd: surface, input: JSON.stringify({ session_id: 's1', tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: surface }) }).stdout)?.hookSpecificOutput;
+  ok(/refused 2 calls \(\[Merge Without Review\]\)\. Do not look for another way/.test(told?.additionalContext) && told.permissionDecision === undefined && afterRefusal(surface, 's1') === null, 'the next call gets one line, once, and goes through', told);
+  eq(aep(repo, 'grants', '1-export').out.refused.map((row) => row.what), ['gh pr merge 1', 'gh pr merge 2'], 'and what was refused is listed beside the question');
+
+  // A helper that picks its own model runs on the roster's.
+  const home = path.join(repo, 'home');
+  const roster = (...ids) => write(repo, 'home/settings.md', `---\nmodels:\n${ids.map((id, i) => `  - id: ${id}\n    tier: fast\n${i ? '    roles: [scout]\n' : ''}`).join('')}---\n`);
+  const helper = (input) => decide('Agent', input, { cwd: repo, aepHome: home });
+  eq(helper({ subagent_type: 'web-fetch' }).decision, null, 'with no roster a helper runs as it comes');
+  roster('claude-opus-5-6', 'claude-sonnet-5-6');
+  ok(helper({ subagent_type: 'web-fetch' }).decision === 'deny' && /Start it again with model: sonnet \(claude-sonnet-5-6, theirs for this job\)/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one off the roster is sent back with the scout\'s model', helper({ subagent_type: 'web-fetch' }));
+  eq([helper({ subagent_type: 'web-fetch', model: 'sonnet' }).decision, helper({ subagent_type: 'aep:scout' }).decision, helper({}).decision], [null, null, null], 'and one with a model, or that takes the session\'s, goes on');
+  roster('claude-haiku-5-5', 'claude-sonnet-5-6');
+  eq(helper({ subagent_type: 'web-fetch' }).decision, null, 'as it does where the roster has the small one');
+});
+
 section('time', async () => {
   const contract = await import(pathToFileURL(path.join(SCRIPTS, 'contract.mjs')).href);
   const { clock } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
@@ -5451,18 +5523,19 @@ section('time', async () => {
   draft(repo, 'timed');
   const opened = aep(repo, 'open', 'timed').out;
   const { surface } = opened;
-  ok(/no time to aim for, and its commits wait for one: set it with aep time 1-timed/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
+  ok(/no time to aim for, and its commits wait for one: set it with aep time 1-timed <2h> --why/.test(opened.summary) && /your own estimate is the first/.test(opened.summary), 'an effort opened without a time is told how to set one', opened.summary);
   const spec = path.join(surface, '.aep', 'efforts', '1-timed', 'spec.md');
   const kept = path.join(repo, '.aep', 'scratch', '1-timed', 'time.json');
   const count = () => json(read(kept))?.ms;
   // No commit without an estimate, and one with it in the same command goes through.
-  const { decide, timeWord } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const { decide } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
   const commit = (command = 'git commit -m x', cwd = surface) => decide('Bash', { command }, { cwd });
-  ok(commit().decision === 'deny' && /1-timed has no working time to aim for, so this commit waits for your estimate\. .*aep\.mjs time 1-timed <2h> sets yours: what the work needs, with nothing added to be safe/.test(commit().reason), 'a commit waits for the first estimate', commit());
+  ok(commit().decision === 'deny' && /1-timed has no working time to aim for, so this commit waits for your estimate\. .*aep\.mjs time 1-timed <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe/.test(commit().reason), 'a commit waits for the first estimate', commit());
   eq([commit('node .aep/scripts/aep.mjs time 1-timed 1h && git commit -am x').decision, commit('git status').decision, commit('git commit --amend --no-edit').decision, commit('git commit -m x', repo).decision], [null, null, null, null], 'and nothing else does');
-  aep(surface, 'time', '1-timed', '1h');
+  ok(/say what 1h counts on: --why/.test(aep(surface, 'time', '1-timed', '1h').out.stop) && !/^time:/m.test(read(spec)), 'an estimate says what it counts on');
+  aep(surface, 'time', '1-timed', '1h', '--why', 'one file');
   eq(commit().decision, null, 'with one it goes through');
-  ok(/^time: 1h$/m.test(read(spec)), 'aep time writes the first time into the spec');
+  ok(/^time: "1h \(one file\)"$/m.test(read(spec)), 'aep time writes the first time into the spec');
   const once = read(spec);
   aep(surface, 'time', '1-timed', '1h');
   eq(read(spec), once, 'and run twice it changes nothing');
@@ -5484,12 +5557,10 @@ section('time', async () => {
   for (let n = 0; n < 14; n += 1) heard.push(tick(5));
   eq(heard.map((said, n) => (said ? (n + 1) * 5 + 10 : null)).filter(Boolean), [45, 60], 'the owner is told at three quarters and when it is used, once each');
   ok(/45m of the 1h set for 1-timed are used/.test(heard[6]) && /The 1h set for 1-timed is used \(1h worked\)/.test(heard[9]) && /No check is dropped, weakened or skipped/.test(heard[9]), 'in words that keep every check', [heard[6], heard[9]]);
-  const word = (more = {}, command = 'git commit -m x') => { fs.utimesSync(kept, new Date(), new Date()); return timeWord('Bash', { command }, { cwd: surface, ...more }); };
-  ok(commit().decision === null && /1-timed is at 1h 20m of the 1h it set, and the spec does not say why yet\. Carry on, and give it a new estimate with what happened: .* --why/.test(word() ?? '') && word() === word(), 'past its time a commit goes through, and asks for a new one and why until it is given', [commit(), word()]);
-  eq([word({ by: 'aep:builder' }), word({}, 'npm test'), word({}, 'node .aep/scripts/aep.mjs time 1-timed 2h --why x && git commit -am x')], [null, null, null], 'said to its owner alone, beside a commit alone');
+  ok(commit().decision === 'deny' && /The 1h set for 1-timed is used \(1h 20m worked\) and 1 of 1 checks is open, so this commit waits for a new estimate and what happened: .* --why .*Then commit again and carry on/.test(commit().reason), 'past its time a commit waits for a new one, and why', commit());
   const moved = aep(surface, 'time', '1-timed', '2h', '--why', 'the "API": (it) changed').out;
-  ok(/^time: "1h, then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
-  eq([aep(surface, 'check').code, word()], [0, null], 'and the check passes it, and nothing more is asked');
+  ok(/^time: "1h \(one file\), then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
+  eq([aep(surface, 'check').code, commit().decision], [0, null], 'and the check passes it, and the work goes on');
   eq([tick(5, { by: 'aep:builder' }), Math.round(count() / 60000)], [null, 85], 'a helper\'s call counts, and the helper is told nothing');
   ok(/1h 30m of the 2h/.test(tick(5)), 'the new time has its own two words');
   const row = aep(repo, 'status', '--json').out.boards[0].efforts[0];
@@ -5522,9 +5593,8 @@ section('time', async () => {
   const past = (n, set, took) => write(surface, `.aep/efforts/${n}-past/spec.md`, `---\nstatus: implemented\neffort: high\ntime: ${set}\ntook: ${took}\n---\n\n# Checks\n\n- [x] a: b\n`);
   [[91, '4h', '1h'], [92, '3h', '1h'], [93, '2h', '40m']].forEach((one) => past(...one));
   write(surface, '.aep/efforts/94-next/spec.md', '---\nstatus: accepted\neffort: high\n---\n\n# Checks\n\n- [ ] a\n');
-  ok(/3h is well over the 1h that finished efforts at this level took \(the middle of 3\)/.test(aep(surface, 'time', '94-next', '3h').out.stop), 'a first estimate well over what such efforts took is asked why');
   ok(/Estimates here run high: the middle one took 33% of the time it first set, so set less/.test(aep(surface, 'time').out.summary), 'and what estimates here come to is said');
-  aep(surface, 'time', '94-next', '3h', '--why', 'a new format');
+  ok(/well over the 1h finished efforts at this level took \(the middle of 3\): set less unless the reason holds/.test(aep(surface, 'time', '94-next', '3h', '--why', 'a new format').out.summary), 'a first estimate well over what such efforts took is told so');
   const padded = read(path.join(surface, '.aep', 'efforts', '94-next', 'spec.md'));
   ok(/^time: "3h \(a new format\)"$/m.test(padded) && contract.timesOf('3h (a new format)').length === 1, 'with a reason it is kept', padded.slice(0, 200));
   for (const name of ['91-past', '92-past', '93-past', '94-next']) fs.rmSync(path.join(surface, '.aep', 'efforts', name), { recursive: true });

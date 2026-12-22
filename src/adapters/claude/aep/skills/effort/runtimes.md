@@ -44,7 +44,7 @@ Pass the model `aep route` picked from the human's roster
 | Tool | Set it |
 | --- | --- |
 | Claude Code, a session | `claude --model <model>` at launch; `/model` in a session |
-| Claude Code, a sub-agent | the Agent tool's `model` parameter |
+| Claude Code, a sub-agent | the Agent tool's `model` parameter; its `web-fetch` and `Explore` need one too |
 | T3 Code, a thread | `model` in the same `modelSelection` |
 | T3 Code, another provider | `delegate_task`, after `orchestrator_capabilities` lists the providers and models |
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
@@ -64,7 +64,7 @@ Claude Code's Agent tool sets a sub-agent's effort only when instructions
 explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
-none runs at those of the agent that spawned it, unless its definition sets
+none runs at its parent's, unless its definition sets
 one: the plugin's reviewer and scout carry high and medium, and only the
 parameter can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.

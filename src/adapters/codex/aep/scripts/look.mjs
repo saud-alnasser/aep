@@ -27,11 +27,11 @@ function mask(shapes, frame = '0 0 84 72') {
   return `url("data:image/svg+xml,${svg.replace(/[<>#%]/g, (letter) => encodeURIComponent(letter))}")`;
 }
 
-/** Each sketch in two masks: `--a` the thing, `--b` the part to look at. */
+/** Each sketch in two masks: `--a` the thing, `--v` the part to look at. */
 const drawn = SKETCHES.map((name) => {
   const shapes = sketch(name).replace(/^<svg[^>]*>|<\/svg>$/g, '').match(/<[^>]*\/>/g);
   const looked = (shape) => /class="(?:line c|full)"/.test(shape);
-  return `draw[is=${name}]{--a:${mask(shapes.filter((shape) => !looked(shape)))};--b:${mask(shapes.filter(looked))}}`;
+  return `draw[is=${name}]{--a:${mask(shapes.filter((shape) => !looked(shape)))};--v:${mask(shapes.filter(looked))}}`;
 });
 
 /** The look, whole. */
@@ -42,10 +42,10 @@ export const LOOK = `${[
     .replace(/\.steps>li/g, 'steps>step').replace(/\.steps\{/g, 'steps{counter-reset:n;').replace(/\.steps svg/g, 'steps svg'),
   'steps>step{counter-increment:n}steps>step::before{content:counter(n);display:grid;place-items:center;width:2rem;height:2rem;margin-bottom:.5rem;border-radius:50%;font-weight:600;font-size:1rem;color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}',
   'i{--n:5}',
-  'draw{display:block;position:relative}draw::before,draw::after{content:"";display:block;width:84px;max-width:100%;height:72px;forced-color-adjust:none;-webkit-mask:var(--a) 50%/contain no-repeat;mask:var(--a) 50%/contain no-repeat;background:var(--q)}draw::after{position:absolute;inset:0 auto auto 0;-webkit-mask-image:var(--b);mask-image:var(--b);background:var(--c)}',
+  'draw{display:block;position:relative}draw::before,draw::after{content:"";display:block;width:84px;max-width:100%;height:72px;forced-color-adjust:none;-webkit-mask:var(--a) 50%/contain no-repeat;mask:var(--a) 50%/contain no-repeat;background:var(--q)}draw::after{position:absolute;inset:0 auto auto 0;-webkit-mask-image:var(--v);mask-image:var(--v);background:var(--c)}',
   '.road draw::before,.road draw::after{width:65px;height:56px;margin:0 auto .5rem}.road draw::after{inset:0 0 auto}.road>.off draw{opacity:.5}@media(max-width:560px){.road draw{grid-row:1}.road draw::before,.road draw::after{width:47px;height:40px;margin:0}.road draw::after{inset:0 auto auto 0}}',
   // In a flow what joins a sketch to the one before it is its mark too, so it is drawn by the same two as the sketch.
-  `.flow>draw::before,.flow>draw::after{margin:0 auto .25rem}.flow>draw::after{inset:0 0 auto}.flow>draw+draw::before{position:static;width:84px;height:72px;background:var(--q)}.flow>draw+draw::after{inset:0 0 auto -21px;width:auto;height:72px;max-width:none;margin:0;padding-left:21px;border:0;rotate:none;--j:${mask(['<path d="M1 37h16M13.5 33l4 4-4 4"/>'], '0 0 21 72')};-webkit-mask:var(--j) 0/21px 72px no-repeat border-box,var(--b) 50%/contain no-repeat content-box;mask:var(--j) 0/21px 72px no-repeat border-box,var(--b) 50%/contain no-repeat content-box}.flow>draw.r::after{--j:${mask(['<path stroke-dasharray="3 4" d="M1 37h12"/>', '<path d="M13.5 33l4 4-4 4"/>'], '0 0 21 72')}}.flow>draw.r::before{background:var(--q)}.flow>.off::before,.flow>.off::after{opacity:.5}`,
+  `.flow>draw::before,.flow>draw::after{margin:0 auto .25rem}.flow>draw::after{inset:0 0 auto}.flow>draw+draw::before{position:static;width:84px;height:72px;background:var(--q)}.flow>draw+draw::after{inset:0 0 auto -21px;width:auto;height:72px;max-width:none;margin:0;padding-left:21px;border:0;rotate:none;--j:${mask(['<path d="M1 37h16M13.5 33l4 4-4 4"/>'], '0 0 21 72')};-webkit-mask:var(--j) 0/21px 72px no-repeat border-box,var(--v) 50%/contain no-repeat content-box;mask:var(--j) 0/21px 72px no-repeat border-box,var(--v) 50%/contain no-repeat content-box}.flow>draw.r::after{--j:${mask(['<path stroke-dasharray="3 4" d="M1 37h12"/>', '<path d="M13.5 33l4 4-4 4"/>'], '0 0 21 72')}}.flow>draw.r::before{background:var(--q)}.flow>.off::before,.flow>.off::after{opacity:.5}`,
   ...drawn,
 ].join('\n')}\n`;
 

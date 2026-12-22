@@ -86,6 +86,7 @@ export const GROK_WRITING_TOOLS = ['search_replace', 'hashline_edit', 'edit', 'w
  *   agentPath  where an agent goes
  *   bridge     whether the hooks go through `bridge.mjs`
  *   prompts    whether a message can have a word put beside it, by `prompt.mjs`
+ *   grants     whether a person's answer in a question's dialog reaches a hook, `grants.mjs`
  *   files      the manifest and the hooks, by path, for one release
  *   market     the marketplace file at the repository's root, or null
  *   install    what to run; `from` is the checkout or GitHub
@@ -105,6 +106,7 @@ export const PACKAGES = {
     agentPath: (wrapped) => `agents/${wrapped}.md`,
     bridge: false,
     prompts: true,
+    grants: true,
     files: (version) => {
       const run = (script, timeout) => ({ type: 'command', command: 'node', args: [`\${CLAUDE_PLUGIN_ROOT}/hooks/${script}.mjs`], timeout });
       return {
@@ -115,10 +117,13 @@ export const PACKAGES = {
             SessionStart: [group([run('check-version', 15), run('session', 30)])],
             UserPromptSubmit: [group([run('prompt', TIMEOUT.prompt)])],
             PreToolUse: [
-              group([run('guard', TIMEOUT.tool)], 'Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree'),
+              group([run('guard', TIMEOUT.tool)], 'Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree|AskUserQuestion'),
+              group([run('guard', TIMEOUT.tool)], '^mcp__.*pending_request$'),
               // A merge cannot be taken back, so a guard that crashed or ran out of time stops it.
               group([{ ...run('guard', TIMEOUT.tool), onFailure: 'block' }], `^mcp__.*${MERGES}$`),
             ],
+            PostToolUse: [group([run('grants', TIMEOUT.prompt)], 'AskUserQuestion')],
+            PermissionDenied: [group([run('grants', TIMEOUT.prompt)])],
             Stop: [group([run('stop', TIMEOUT.stop)])],
           },
         }),
@@ -337,7 +342,7 @@ export function renderPackage(id, version) {
   const row = PACKAGES[id];
   const files = {};
   for (const { relativePath, contents } of renderAdapter(SRC, targetOf(row))) files[relativePath] = contents;
-  for (const hook of ['check-version', 'guard', 'session', 'stop', ...(row.prompts ? ['prompt'] : []), ...(row.bridge ? ['bridge'] : [])]) {
+  for (const hook of ['check-version', 'guard', 'session', 'stop', ...(row.prompts ? ['prompt'] : []), ...(row.grants ? ['grants'] : []), ...(row.bridge ? ['bridge'] : [])]) {
     files[`hooks/${hook}.mjs`] = read(`hooks/${hook}.mjs`);
   }
   Object.assign(files, row.files(version), distribution());
@@ -386,7 +391,7 @@ function packageReadme(id) {
     '',
     `- ${skillNames().length} skills: ${skillNames().map((name) => `\`${row.command}${name}\``).join(', ')}.`,
     ...(row.agent ? ['- Three agents: a builder, a reviewer and a scout.'] : []),
-    `- Hooks that ${row.orients === false ? '' : 'tell each session where the repository\'s work stands, '}stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.${row.prompts ? ' One reminds the agent, beside a question of yours, to draw an answer that teaches something.' : ''}`,
+    `- Hooks that ${row.orients === false ? '' : 'tell each session where the repository\'s work stands, '}stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.${row.prompts ? ' One reminds the agent, beside a question of yours, to draw an answer that teaches something.' : ''}${row.grants ? ' One writes down what you let an effort do, from the option you pick, so no agent writes its own permission.' : ''}`,
     '- A copy of AEP, in `aep/`, which the install reads. Nothing is downloaded later.',
     '',
     ...(row.notes.length ? ['## Good to know', '', ...row.notes.map((note) => `- ${note}`), ''] : []),

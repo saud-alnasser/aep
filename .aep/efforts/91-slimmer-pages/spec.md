@@ -43,6 +43,9 @@ we change about it and when it's triggered? and how to optimize".
 - [ ] Added 2026-12-22: a hook puts one line on drawing beside a question in Claude Code and Codex, and none beside an order, a command, a timer's message or outside AEP.
 - [ ] Added 2026-12-22: a commit waits for a missing estimate; past its time every commit goes through and asks for a new one and why; an estimate well over what such efforts took is asked why.
 - [ ] Added 2026-12-22: the real pages show in a T3 Code thread without full access.
+- [ ] Added 2026-12-22: in Claude Code the option the human picks is written into the spec or vision file by a hook; an agent cannot answer that question, reword it, or answer it for another thread.
+- [ ] Added 2026-12-22: after the runtime's own check refuses a call, the agent is told once to set it aside and go on; no permission setting of the runtime is changed.
+- [ ] Added 2026-12-22: a built-in helper that picks a model outside the human's roster is sent back with the roster's.
 
 # Out of scope
 Asking T3 Code for a change, the live board, and the other improvements proposed
@@ -56,3 +59,16 @@ the same day.
   estimate their time and forced to do so", "wrong estimate don't block the work give new
   estimated and tells why", "it should not over estimate to give it's self a time it
   should be honest". So a missing estimate holds a commit, and a wrong one holds nothing.
+- Changed the same day, in the human's later words: "it should be required to give
+  estimation on overdue or first time and why so it knows and goes through that process
+  ... can re-estimate if overdue and continue". So a commit past its time waits for a new
+  estimate and why, then the work goes on; the added check on time is read that way, and
+  an estimate well over such efforts is told so, since every first one now says why.
+- Permissions were added in the human's words: "find a better way for permissions managing
+  and hooks so automation is not blocked when permissions are granted make it in this v
+  too", "just steer the wheel at first ... and they continue working non-blocked", and to
+  the plan drawn for it: "i like what you explained do it in this v5.8.2". Of 34 commands
+  Claude Code's auto mode stopped in two weeks, about 15 were an agent recording a grant,
+  using one or rewriting a spec by script. So a hook records the grant, and nothing in AEP
+  loosens that check or adds a rule to it.
+- Helpers and models: "why also haiku is used even in my roaster it's not specified".

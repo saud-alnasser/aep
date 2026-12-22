@@ -13,12 +13,21 @@ should be.
   come from one public file on `cdn.jsdelivr.net`, which runs nothing and learns nothing of
   the page. `pages: whole` in your settings keeps the style inside. A page's file is still
   whole and loads nothing.
-- **A working time every effort has, and keeps to.** A commit waits until the spec has an
-  estimate, and the agent is told to finish within it. A wrong estimate stops nothing: the
-  work goes on, and each commit asks for a new one and what happened until it is given. An estimate well over what
-  such efforts took says why, and `aep time` tells where estimates run high. The spec keeps each time with its reason, the
-  reports show it, and `aep time` gives the next estimate the last three reasons. No check is
-  dropped to fit a time.
+- **A working time every effort has, and aims for.** An agent estimates before its first
+  commit, says what the estimate counts on, and works to finish within it. When the time is
+  used with a check still open, the next commit waits for a new estimate and what happened,
+  and the work goes on. Estimates are honest: `aep time` says when one is well over what such
+  efforts took, where estimates run high or low, and what made the last ones longer. No check
+  is dropped to fit a time.
+- **You say yes once, and a hook writes it down.** Agents wrote your permission into the spec
+  themselves, and Claude Code's own check stopped them as if they had made it up. Now `aep
+  grants` prints one question, for an effort or a whole vision; you pick what it may do
+  without you, and the hook records that pick. Agents cannot answer it for you. In Claude
+  Code; elsewhere as before.
+- **A refusal does not stop the work.** The agent is told once to set that step aside, not to
+  look for another way in, and to go on with the rest. What needs you comes as one question.
+- **Helpers stay on your models.** Claude Code's web reader picks Haiku by itself. Where your
+  roster has none, such a call is sent back with the model you gave scouts.
 - **A reminder to draw.** Beside a question of yours, a hook tells the agent to draw an
   answer that teaches something, and to just answer the rest. In Claude Code and Codex;
   Codex asks you to trust the new hook once.
@@ -36,6 +45,7 @@ should be.
 - **A heartbeat is never text to save usage.** The timer's message, the scripts and the
   runtime page now say the same: the page by its path, and where that is refused, the short
   page. A timer set on an earlier release keeps its old message until it is set again.
+- A sketch coloured blue in a flow lost the part it was meant to show.
 - A sketch alone in a card, as beside each option of a question, filled the whole card.
 
 ## 5.8.1

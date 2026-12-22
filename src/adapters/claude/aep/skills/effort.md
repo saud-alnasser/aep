@@ -23,10 +23,9 @@ settings files if not already shown.
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
 with your recommended answer, and only where the answer would change what you
-build. Ask too whether this effort may merge itself once the required checks
-pass (`merge: auto` in the spec), unless its vision answered that. If the human
-said not to ask, write your assumptions in the spec, keep `merge: human`, and
-go.
+build. Beside them, unless its vision answered it, put the question `aep grants
+<slug>` prints: what it may do without them. If the human said not to ask, write your assumptions in the spec, keep
+`merge: human`, and go.
 
 ## 2. Spec and open
 
@@ -62,8 +61,8 @@ vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Subtract before
 you add: first remove the dead code, redundant checks and stale references the
 change touches. Fix root causes. Keep
-the diff on this effort: note an unrelated problem under `# Needs you`,
-unless the human's settings say to fix it now.
+the diff on this effort: an unrelated problem goes under `# Needs you`,
+unless their settings say fix it now.
 
 Load a page when it applies:
 
@@ -80,7 +79,7 @@ Load a page when it applies:
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is
-proven ticked, choices noted. The next agent and the board read nothing else.
+proven ticked, choices noted, with the edit tool, not a script. The next agent and board read nothing else.
 Keep what you learned with `[[skills/learn]]`. When the step changes, tell the board:
 `aep note <effort> "<what you do now>"`.
 
@@ -134,5 +133,5 @@ unticked check.
 ## When the work grows
 
 If the effort turns out to be several pull requests, finish the coherent
-part, propose the rest as new efforts, or hand it to
+part and propose the rest as new efforts, or a
 `[[skills/vision]]`. Only the human grows the scope.

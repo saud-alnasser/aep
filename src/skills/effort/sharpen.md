@@ -55,18 +55,18 @@ thread.
 
 ## The time to aim for
 
-Every spec sets one, in `time:`; the first commit waits for it. `aep time` says
-what finished efforts took here, by level, and what made some longer: yours is that,
-moved for what is different. Be honest: your own working time, not a person's, with
-nothing added to be safe. One the human gave is used as given.
+Every spec sets one, to finish within: `aep time <effort> 2h --why "<what it counts
+on>"`, before the first commit, which waits for it. `aep time` says what finished
+efforts took here and what made some longer: yours is that, moved for what is
+different. Be honest: your own working time, not a person's, with nothing added to be
+safe. One the human gave is used as given.
 
-A hook counts it and tells you at three quarters and once it is used (in
-Antigravity and Grok Build, ask `aep time`). Finish within it, doing first what the
-open checks need. A wrong estimate stops nothing: carry on, and set a new one with
-what happened, `aep time <effort> 4h --why "<what took longer>"`. The spec keeps the
-first beside it; where the human gave it, say in your report that it passed. It
-sets the pace and closes nothing: no check is dropped, weakened or
-skipped to fit it.
+A hook tells you at three quarters and once it is used (in Antigravity and Grok
+Build, ask `aep time`). Do first what the open checks need. A wrong estimate is no
+fault: once it is used, set a new one with what happened, `--why "<what took
+longer>"`, which the next commit waits for, and carry on. The spec keeps the first
+beside it; where the human gave it, your report says it passed. No check is dropped,
+weakened or skipped to fit it.
 
 ## The design arena
 

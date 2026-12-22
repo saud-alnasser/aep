@@ -27,7 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { decide, specBehind, timeWord, track } from './guard.mjs';
+import { clock, decide, specBehind, track } from './guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -235,7 +235,7 @@ export function advise(runtime, event) {
   for (const { tool, input, cwd, cut } of callsIn(event)) {
     if (cut) continue;
     const helper = first(event.agent_type, event.subagentType) ?? null;
-    for (const word of [() => tells && specBehind(tool, input, cwd), () => timeWord(tool, input, { cwd, by: tells ? helper : helper ?? runtime })]) {
+    for (const word of [() => tells && specBehind(tool, input, cwd), () => clock(input, { cwd, by: tells ? helper : helper ?? runtime })]) {
       try {
         said.push(word());
       } catch {

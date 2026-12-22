@@ -373,8 +373,8 @@ waits for the required checks and merges itself with the head pinned; with
 `bypass: allowed` as well it may merge past the repository's rules
 (`--admin`) when it judges that needed, recording why under `# Decisions`; the
 other acts the guard reserves are granted by name in `allow:`. A
-grant the human gives in a session is written to the spec, or for a vision to
-the vision file, at once; a relayed message is never a grant. A rule that wants
+grant the human gives is written to the spec, or for a vision to the vision file,
+by a hook from the option they pick (18), else by the agent from their words; a relayed message is never a grant. A rule that wants
 a person's review leaves it ready for the human.
 An AEP upgrade from 5.x is an effort like any other, so a merge the human asks
 for is granted the same way.
@@ -453,14 +453,15 @@ many agents work, and writes once a minute at most to `.aep/scratch/<effort>/tim
 The owner is told twice, at three quarters and once it is used, and only while a check
 is open. Codex, Antigravity and Grok Build count the same through the bridge; the last
 two take no word beside a call that goes on, so there the count is only read.
-An estimate is honest: the agent's own working time with nothing added to be safe. A
-first one more than half over the middle of three or more finished efforts at its level is
-refused until it says what is different, and `aep time` says where estimates here run
-high or low, by what each effort first set and then took. An estimate is not optional: the guard refuses a commit to an open effort whose spec
-has no `time:`, with the one command that settles it, and a command that sets the time
-and then commits goes through. A wrong one stops nothing: past it, each commit made
-while a check is open goes through with one line that asks for a new estimate and what
-happened, until the spec has it.
+The estimate is there to be met, and giving one is required both times it matters. The
+guard refuses a commit to an open effort whose spec has no `time:`, and one made once the
+time is used while a check is open, with the one command that settles it: an estimate and
+why. A command that sets the time and then commits goes through, and the work goes on; a
+commit is where it is asked since one comes early and nothing is lost while it waits. An
+estimate is honest: the agent's own working time, with nothing added to be safe. A first
+one more than half over the middle of three or more finished efforts at its level is told
+so, and `aep time` says where estimates here run high or low, by what each effort first
+set and then took.
 `aep time <effort> <new time> --why "<why>"` moves it, and the spec keeps every time
 that was set: `"2h, then 4h (the provider changed its API)"`. `aep close` writes what
 was counted to `took:`, which the next estimate starts from, with what moved the last
@@ -998,6 +999,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14); `--html` prints the page to write out in place of the Markdown (11.15) |
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
+| `grants <effort\|vision> [--for <act>,…]` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18) |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
 | `--help` | lists the commands and flags |
@@ -1502,6 +1504,24 @@ As Claude Code runs them:
   how, why, what or which, or to explain or compare, it puts one line: draw the answer if it
   teaches something, else just answer (11.15). It is silent on an order, a command, a
   timer's message, a notification and a long brief, and in a repository without the skill.
+- **A grant is written by a hook, from the human's own pick.** `grants.mjs`, in Claude Code,
+  on the answer to a question. `aep grants` prints one question, in one wording; where the
+  question answered is that one to the letter and the answer one of its options, the hook
+  writes `merge:`, `bypass:` and `allow:` into the vision file, the open spec, the draft, or,
+  before there is one, a file `aep open` takes it from, each line saying whose it is. An
+  agent that writes its own grant is, to the runtime's own check, one giving itself
+  permission, and is stopped; it cannot see a yes given in another thread. An answer in the
+  human's own words, or to another wording, is recorded nowhere. The guard refuses the
+  question with its answer filled in, an agent answering it for another thread
+  (`pending_request`), and the hook run by hand. In the other runtimes the agent writes the
+  grant from the human's words. AEP changes none of the runtime's own permission settings.
+- **A refusal does not stop the work.** What Claude Code's auto mode refuses is kept in
+  `.aep/scratch/refused.jsonl` (`PermissionDenied`), and the guard puts one line beside that
+  session's next call, once: no other way to the same act, put what needs the human under
+  `# Needs you`, go on with what does not wait on it.
+- **Helpers run on the human's models.** Claude Code's `web-fetch` and `Explore` choose a
+  small model themselves. Where the roster has none of its family and the call names no
+  model, the guard sends it back with the one the roster gives a scout.
 - **A spec left behind.** Under Claude Code the guard also puts one line beside
   every third commit in a row that leaves the effort's spec as it was, with how
   many checks are ticked and what to bring up to date, since the next agent, the

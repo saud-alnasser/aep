@@ -15,7 +15,7 @@ title: <CSV export>      # the subject in a few general words: names its thread 
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
 effort: medium           # low, medium or high (xhigh, max under a raised cap): how hard the work is, from the effort skill's levels page
-time: 2h                 # the working time to aim for, from aep time, which says what finished efforts took; aep time moves it, with why
+time: "2h (<why>)"       # the working time to finish within and what it counts on, from aep time, which says what finished efforts took and moves it, with why
 # took: 2h 20m           # written by aep close: what the hooks counted
 # model: strong          # optional: balanced, strong or frontier, a tier and never a model; without it, the project's default, else strong
 # role: 3d               # optional: a specialist's kind of work (3d, ui, systems, writing); without it, builder
