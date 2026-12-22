@@ -348,10 +348,10 @@ function grouped(report) {
 /** What a report draws one by one: the efforts still open, or the one it is about. What landed is in the bar and under what changed. */
 const drawn = (report) => (single(report) ? report.efforts : report.efforts.filter((view) => view.state !== 'done'));
 
-/** Past this many open efforts, those that need nothing from the human say only their stage and what they do now, after the others. */
+/** Past this many open efforts, those that need nothing from the human say only their stage and what they do now, after the others. One that runs may still have asked. */
 const MANY = 6;
 const HEAD_BRIEF = 'Need nothing from you';
-const inBrief = (report, view) => drawn(report).length > MANY && ['b', 'n'].includes(toneOf(view)) && !view.output?.over;
+const inBrief = (report, view) => drawn(report).length > MANY && ['b', 'n'].includes(toneOf(view)) && !view.output?.over && !report.decisions.some((item) => item.effort === view.name);
 
 /** A callout Markdown colours, around lines: amber for what needs the human, red for what stopped. */
 const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];

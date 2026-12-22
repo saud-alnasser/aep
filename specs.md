@@ -864,7 +864,7 @@ these, so it is told without its colour too. The work as a whole is one picture,
 road: a named sketch for each stage, joined, with every effort standing at its own.
 Those in one state stand together, their numbers in a row and the state said once,
 and only the two ends are a count. Past six open efforts, a report draws whole only
-those that need the human, stopped or take too much disk; the rest follow in one
+those that asked something, need the human, stopped or take too much disk; the rest follow in one
 sheet, the state said once, each its stage and what it does now. What an effort did, does and does next stand one
 under another on a rail. No page carries a key, and none hides what it says: a
 report has nothing to press, and the board only the links of its bar.
@@ -887,7 +887,8 @@ reason stays in words.
 a page and as Markdown, with every fact the repository holds filled in: a landed
 effort's checks, how far its vision is, and what waited for it. `explain` takes the
 body of a page as HTML and adds the style, the sketches it names and the numbers of
-its steps. It refuses what would load or run something, a colour of its own, an idea
+its steps. It refuses what would load or run something, a tag that holds a `<` or
+is not closed, a colour of its own, an idea
 without its words, something to press, and an unknown field or sketch, each named; the
 one fold it takes is a long log. It writes one file a kind, over the last one, in
 `.aep/scratch/pages/`.
@@ -1189,7 +1190,10 @@ need a thing. Nothing here deletes or ends anything on its own.
   it and goes to no other folder is on the list, marked as known by its words. Agents, editors, what these start themselves, terminals, and the
   asking command with its parents and its pipe are left out. One is ended with
   what it started and nothing else: a program older than its seeming parent was
-  never its child, since Windows gives an ended program's number to a new one.
+  never its child, since Windows gives an ended program's number to a new one, and
+  what starts while it ends is its own only where that can be shown. An editor, an
+  agent or a browser it opened stays, with what that started; a browser a test
+  drives goes.
 
 Three answers: `--remove <id>,...` deletes a file, or ends a program with all it
 started once its start time still matches, and `--remove all` is every file without

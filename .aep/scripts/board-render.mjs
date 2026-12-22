@@ -145,11 +145,16 @@ function renderHeader(data) {
   const waiting = Number(data.waitingCount);
   const open = board.efforts.length;
   // It names what needs the human; how many is never the news.
-  const asking = [...new Set(groups.map((group) => (group.code ? partsOf(nameIn(board, group.name))[1] : group.name)))];
-  const title = !waiting ? (open ? 'Nothing needs you' : 'All quiet') : asking.length > 2 ? `${asking.length} efforts need you` : `${namesOf(asking)} ${asking.length === 1 ? 'needs' : 'need'} you`;
+  const efforts = groups.filter((group) => group.code).map((group) => partsOf(nameIn(board, group.name)));
+  const named = efforts.map(([id, words]) => (efforts.filter((one) => one[1] === words).length > 1 && id ? id : words));
+  const asking = [...(efforts.length > 2 ? [`${efforts.length} efforts`] : named), ...groups.filter((group) => !group.code).map((group) => `the ${group.name.toLowerCase()}`)];
+  const title = !waiting ? (open ? 'Nothing needs you' : 'All quiet') : `${capital(namesOf(asking))} ${asking.length === 1 && efforts.length < 3 ? 'needs' : 'need'} you`;
+  // The strips under the picture count all of a vision; without one, only the window is known.
+  const mapped = visions.filter((vision) => vision.rows.length);
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
   const picture = road({
-    stages, next, landed: Number(win.count),
+    stages, next, landed: mapped.length ? mapped.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'merged').length, 0) : Number(win.count),
+    since: mapped.length ? '' : `in ${Number(data.windowDays)} days`,
     efforts: board.efforts.map((effort) => {
       const [id, words] = partsOf(effort.name ?? nameOf({ effort: effort.effort }));
       return { at: stageOf(effort, stages), tone: SHORT[laneState(effort)], id: escape(id), name: escape(words), word: escape(wordOf(effort)) };
@@ -247,7 +252,7 @@ function renderNext(data) {
     return [...paths].map(([key, rows]) => (key ? `<div class="path"><ul class="from" aria-label="After">${rows[0].waitsOn.map((dep) => node(rows[0].vision, dep)).join('')}</ul><span class="then" aria-hidden="true"></span><ol class="nexts">${rows.map(card).join('')}</ol></div>` : `<ol class="nexts">${rows.map(card).join('')}</ol>`)).join('');
   };
   const ordered = [...rows.filter((row) => row.state === 'ready'), ...rows.filter((row) => row.state === 'blocked')];
-  return section('next', 'Up next', 'What starts once the one before it has landed.', `<div class="paths">${draw(ordered.slice(0, 6))}</div>${ordered.length > 6 ? `<p class="says">And ${plural(ordered.length - 6, 'more effort')} further on, all in the map below.</p>` : ''}`);
+  return section('next', 'Up next', 'Ready to start now, or once the one before it has landed.', `<div class="paths">${draw(ordered.slice(0, 6))}</div>${ordered.length > 6 ? `<p class="says">And ${plural(ordered.length - 6, 'more effort')} further on, all in the map below.</p>` : ''}`);
 }
 
 /** Efforts landed a day, as columns. */
@@ -362,7 +367,7 @@ h2+div,h2+ol{margin-top:var(--s5)}
 .strip{padding-top:var(--s5);border-top:1px solid var(--rule)}
 .strip h2{margin-bottom:var(--s3);font-size:var(--t4)}
 .strip .cells{height:var(--s5)}.strip .cells>i{border-radius:7px}
-.runs{display:flex;gap:3px;margin-top:var(--s2);color:var(--ink-2);font-size:var(--t2)}.runs span{flex:var(--n) 1 0;min-width:max-content}
+.runs{display:flex;gap:3px;margin-top:var(--s2);color:var(--ink-2);font-size:var(--t2)}.runs span{flex:var(--n) 1 0;min-width:max-content}@media(max-width:560px){.runs{flex-wrap:wrap;gap:0 var(--s4)}.runs span{flex:none}}
 .runs b,.how b,.road strong{font-weight:600}.runs b{color:var(--c);font-size:var(--t4)}
 main,.lead,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
 .sheet{position:relative;padding:var(--s5)}
@@ -473,7 +478,7 @@ ${renderFooter(data)}
 /** The whole page `aep board` writes: one file that loads nothing. */
 function renderPage(data, { shared = false } = {}) {
   const name = escape(data.repoName);
-  const parts = [renderHeader(data), renderWaiting(data), renderFlight(data), renderNext(data), renderMerges(data)].filter(Boolean);
+  const parts = [renderHeader(data), renderWaiting(data), renderFlight(data), renderNext(data), renderMerges(data), renderMaps(data), renderProject(data.hook)].filter(Boolean);
   return withWords(`<!DOCTYPE html>
 <html lang="en">
 <head>

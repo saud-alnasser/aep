@@ -97,7 +97,7 @@ export const LINES = '.line{fill:none;stroke:var(--q);stroke-width:2;stroke-line
  * what has landed, a sketch each, joined as one road, with every effort standing
  * at the stage it has reached. A count stands only at the two ends.
  */
-export const ROAD = '.road{--c:var(--q);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin:0;padding:0;list-style:none;text-align:center;font-size:var(--t1);line-height:1.3}.road>li{position:relative}.road svg{display:block;height:56px;max-width:100%;margin:0 auto var(--s2)}.road>.off svg{opacity:.5}.road>.off>b{color:var(--q);font-weight:400}.road>li+li::before{content:"";position:absolute;right:calc(50% + 34px);top:27px;width:calc(100% - 60px);height:2px;background:var(--l)}.road strong{display:block;font-size:var(--t5);line-height:1.2;color:var(--c)}.road p{margin:var(--s2) calc(-1*var(--s1)) 0}.road p b{display:block;text-wrap:balance;color:var(--foreground,var(--ink))}.road p b span{white-space:nowrap}.road u{display:inline;margin:0;font-size:var(--t1);font-weight:600;line-height:1.3;text-decoration:none;color:var(--c)}' + shapes('.road u', ['', '.road p.b u', '.road p.y u', '.road p.r u', '.road p.n u'], '.6em') + '.road u::before{display:inline-block;margin-right:var(--s1)}@media(max-width:560px){.road{grid-auto-flow:row;gap:var(--s3)}.road>li{display:grid;grid-template-columns:var(--s7) 5rem 1fr;gap:0 var(--s3);align-items:center;text-align:left}.road svg{height:40px;margin:0}.road svg,.road>li>b{grid-row:1}.road p,.road strong{grid-column:3;margin:0}.road p b{display:inline;margin-left:var(--s2)}.road>.off,.road>li+li::before{display:none}}';
+export const ROAD = '.road{--c:var(--q);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin:0;padding:0;list-style:none;text-align:center;font-size:var(--t1);line-height:1.3}.road>li{position:relative}.road svg{display:block;height:56px;max-width:100%;margin:0 auto var(--s2)}.road>.off svg{opacity:.5}.road>.off>b{color:var(--q);font-weight:400}.road>li+li::before{content:"";position:absolute;right:calc(50% + 34px);top:27px;width:calc(100% - 60px);height:2px;background:var(--l)}.road strong{display:block;font-size:var(--t5);line-height:1.2;color:var(--c)}.road small{display:block;font-size:var(--t1);font-weight:400;color:var(--q)}.road p{margin:var(--s2) calc(-1*var(--s1)) 0}.road p b{display:block;text-wrap:balance;color:var(--foreground,var(--ink))}.road p b span{white-space:nowrap}.road u{display:inline;margin:0;font-size:var(--t1);font-weight:600;line-height:1.3;text-decoration:none;color:var(--c)}' + shapes('.road u', ['', '.road p.b u', '.road p.y u', '.road p.r u', '.road p.n u'], '.6em') + '.road u::before{display:inline-block;margin-right:var(--s1)}@media(max-width:560px){.road{grid-auto-flow:row;gap:var(--s3)}.road>li{display:grid;grid-template-columns:var(--s7) 5rem 1fr;gap:0 var(--s3);align-items:center;text-align:left}.road svg{height:40px;margin:0}.road svg,.road>li>b{grid-row:1}.road p,.road strong{grid-column:3;margin:0}.road small{display:inline}.road p b{display:inline;margin-left:var(--s2)}.road>.off,.road>li+li::before{display:none}}';
 
 /**
  * The same look for a page that is written out inside a chat, where each letter
@@ -151,6 +151,24 @@ export const SLIM_ALL = SLIM.map(([, css]) => css).join('\n');
 /** The ways a body names a part of its own: `<steps>` of `<step>`, and `<draw is="phone">`. */
 const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(([, name, a, b]) => [name, a ?? b]));
 
+/** A name or a class as it may stand on the page: never markup, and never the end of its own quotes. */
+const safely = (text) => text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const toned = (tone) => (tone && /^[\w -]+$/.test(tone) ? ` class="${tone}"` : '');
+const ATTRS = `((?:[^>"']|"[^"]*"|'[^']*')*)`;
+const DRAW = new RegExp(`<draw\\b${ATTRS}>([\\s\\S]*?)</draw>`, 'g');
+const STEP = new RegExp(`<step\\b${ATTRS}>([\\s\\S]*?)</step>`, 'g');
+
+/** A body with each `<draw>` and `<steps>` as what it draws. */
+export const laidOut = (body) => body
+  .replace(DRAW, (_, attrs, words) => {
+    const { is, class: tone } = attrsOf(attrs);
+    return `<div${toned(tone)}>${sketch(is)}${words.trim()}</div>`;
+  })
+  .replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => `<ol class="steps">${[...inner.matchAll(STEP)].map(([, attrs, html], i) => {
+    const { name = '', class: tone } = attrsOf(attrs);
+    return `<li${toned(tone)}><b class="no">${i + 1}</b><b class="name">${safely(name)}</b>${html.trim()}</li>`;
+  }).join('')}</ol>`);
+
 /**
  * A page for a chat, whole: `body` and the style it uses. A `<steps>` of
  * `<step name="">` becomes numbered steps side by side, all of them in the open,
@@ -158,15 +176,7 @@ const attrsOf = (text) => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(
  * its colours, and none hides what it says behind something to press.
  */
 export function chatPage({ title, body }) {
-  const out = body
-    .replace(/<draw\b([^>]*)>([\s\S]*?)<\/draw>/g, (_, attrs, words) => {
-      const { is, class: tone } = attrsOf(attrs);
-      return `<div${tone ? ` class="${tone}"` : ''}>${sketch(is)}${words.trim()}</div>`;
-    })
-    .replace(/<steps>([\s\S]*?)<\/steps>/g, (_, inner) => `<ol class="steps">${[...inner.matchAll(/<step\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/step>/g)].map(([, attrs, html], i) => {
-      const { name = '', class: tone } = attrsOf(attrs);
-      return `<li${tone ? ` class="${tone}"` : ''}><b class="no">${i + 1}</b><b class="name">${name}</b>${html.trim()}</li>`;
-    }).join('')}</ol>`);
+  const out = laidOut(body);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>\n${slim(out)}\n</style>\n${out}\n</html>\n`;
 }
 
@@ -174,10 +184,11 @@ export function chatPage({ title, body }) {
  * The road (`ROAD`): `efforts` are `{ at, tone, id, name, word }`, `at` the stage
  * from 0, their words already safe. Those at one stage in one state stand together,
  * with the state said once: one of them by its name, several by their numbers, and
- * past `most` the rest are counted. An end with nothing in it is left out.
+ * past `most` the rest are counted. An end with nothing in it is left out; `since`
+ * says how far back `landed` counts, where that is not all.
  */
-export function road({ stages, efforts, next = 0, landed = 0, most = 6 }) {
-  const end = (key, name, n, tone) => (n ? `<li class="${tone}">${sketch(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}</strong></li>` : '');
+export function road({ stages, efforts, next = 0, landed = 0, since = '', most = 6 }) {
+  const end = (key, name, n, tone, note = '') => (n ? `<li class="${tone}">${sketch(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}${note ? ` <small>${note}</small>` : ''}</strong></li>` : '');
   const urgent = ['y', 'r', 'b', 'n', 'g'];
   const stops = stages.map((stage, at) => {
     const here = efforts.filter((effort) => effort.at === at).sort((a, b) => urgent.indexOf(a.tone) - urgent.indexOf(b.tone));
@@ -190,7 +201,7 @@ export function road({ stages, efforts, next = 0, landed = 0, most = 6 }) {
     }).join('');
     return `<li class="${here[0]?.tone ?? 'off'}">${sketch(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${stand}</li>`;
   }).join('');
-  return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g')}</ol>`;
+  return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g', since)}</ol>`;
 }
 
 /** The letter a chat page has for a state. */

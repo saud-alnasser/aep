@@ -21,7 +21,7 @@ import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
 import { timeWords, workedOn } from './contract.mjs';
-import { bar, chatPage, withWords, wordsIn } from './glass.mjs';
+import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
 import { SKETCHES, flow, sketch } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
 
@@ -78,7 +78,8 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
 }
 
 /** Every tag of a body, its quoted values whole, so a `>` in one never ends it early: `{ name, attrs }`. */
-const tagsOf = (body) => [...body.matchAll(/<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi)].map(([, name, rest]) => ({
+const TAG = /<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+const tagsOf = (body) => [...body.matchAll(TAG)].map(([, name, rest]) => ({
   name: name.toLowerCase(),
   attrs: [...rest.matchAll(/([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)].map(([, key, a, b, c]) => [key.toLowerCase(), a ?? b ?? c ?? '']),
 }));
@@ -93,6 +94,9 @@ const OWN_PAINT = /^(?:none|currentcolor|inherit|var\(--[\w-]+\)|url\(#[\w-]+\))
 export function bodyProblems(body) {
   const problems = [];
   const tags = tagsOf(body);
+  // A browser and this reading part ways only where a tag holds another, or never ends: neither passes.
+  if ([...body.matchAll(TAG)].some(([, , rest]) => rest.includes('<'))) problems.push('a tag holds a < of its own: write it as &lt;');
+  if (/<[a-z]/i.test(body.replace(TAG, ''))) problems.push('a tag is not closed');
   const styles = [...body.matchAll(/<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi)].map(([, css]) => css);
   const strange = tags.find(({ name }) => !TAGS.has(name) && !['html', 'head', 'body', 'input', 'menu'].includes(name));
   const loaded = tags.flatMap(({ name, attrs }) => attrs.filter(([key, value]) => /^on./.test(key) && key !== 'on' || ['src', 'srcset', 'poster', 'data', 'action', 'formaction', 'background'].includes(key) || (/^(?:xlink:)?href$/.test(key) && !/^#/.test(value)) || LOADS.test(value.replace(/^#/, '')) && (key === 'style' || OWN_PAINT.test(value) === false && ['fill', 'stroke', 'mask', 'filter', 'clip-path', 'marker-end', 'marker-start'].includes(key))).map(([key]) => `${name} ${key}`));
@@ -307,7 +311,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   }
   const page = path.join(root, 'scratch', 'pages', `${kind}.html`);
   fs.mkdirSync(path.dirname(page), { recursive: true });
-  fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(given)), 'utf8');
+  fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
   const steps = [
     `show: the page below where your runtime can show one${markdown ? ', else the Markdown above, copied line by line' : '; else write the same blocks in Markdown'}`,
     `page: ${page} (pass it by its path, unread; only where that is refused, print it with --html and pass the text)`,

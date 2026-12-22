@@ -5235,6 +5235,11 @@ section('catchup', async () => {
   const [calls, quietly] = seven[0].slice(seven[0].indexOf('<h2>Open efforts')).split('<h2>Need nothing from you');
   eq([calls, quietly].map((part) => [...part.matchAll(/<h3>#(\d+)/g)].map((m) => m[1]).sort().join(' ')), ['4 6', '11 12 13 14 15'], 'what needs the human or stopped keeps its whole card, and every other effort is still there');
   ok(/The import/.test(quietly) && !/Checks|class="rail"/.test(quietly) && /\*\*#11 · Run\*\* running: the import/.test(seven[1]) && (seven[1].match(/1 of 4 checks/g) ?? []).length === 2, 'a brief one says its stage and what it does now, in both forms', seven[1]);
+  const curious = make({ input: { efforts: { '11-run': { thread: 'running' }, '12-run': { thread: 'running' } }, decisions: [{ effort: '12-run', question: 'Blue or red?' }] }, efforts: Array.from({ length: 7 }, (_, i) => effort(`${11 + i}-run`, i ? {} : { waiting: ['Which database?'] })), merged: [] });
+  for (const text of [catchup.renderHtml(curious), catchup.renderMarkdown(curious)]) {
+    const after = text.slice(text.indexOf('Need nothing from you'));
+    ok(!/#1[12] /.test(after) && /#13 /.test(after), 'one that asked something keeps its whole card while it runs, whoever worded it', after);
+  }
   const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
   ok(!/<details|<menu|<input/.test(two), 'and the same with two efforts');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
@@ -5860,7 +5865,16 @@ section('footprint', async () => {
   // Ending: 6 is still there, 7 was started by it meanwhile; 5's number went to a browser, which started 21.
   const [five, six] = reused;
   const after = [{ pid: 5, parent: 1, started: day('13'), command: 'browser' }, six, { pid: 7, parent: 6, started: day('14'), command: 'link' }, { pid: 21, parent: 5, started: day('14'), command: 'browser tab' }];
-  eq(foot.stillOf([five, six], [five, six], after).map((one) => one.pid), [6, 7], 'what is ended next leaves out a program that got the number of one already ended, and what that one starts');
+  const told = Date.parse(day('12'));
+  eq(foot.stillOf([five, six], [five, six], after, told).map((one) => one.pid), [6, 7], 'what is ended next leaves out a program that got the number of one already ended, and what that one starts');
+  // The browser that got 5's number may be on no list: it ended too, or shows no command line.
+  eq(foot.stillOf([five, six], [five, six], after.slice(1), told).map((one) => one.pid), [6, 7], 'also where that program is not on the list');
+  eq(foot.stillOf([five, six], [five, six], [{ pid: 22, parent: 5, started: '2026-12-22T11:30:00.0000000Z', command: 'link' }], told).map((one) => one.pid), [22], 'one started before the ending began is still ended, its parent gone or not');
+  // A server opened an editor and the browser; a test drives a browser of its own.
+  const launched = [{ pid: 50, parent: 1, started: day('10'), command: 'node server.js' }, { pid: 51, parent: 50, started: day('11'), command: '"C:\\Program Files\\Microsoft VS Code\\Code.exe" .' }, { pid: 52, parent: 51, started: day('11'), command: 'node language-server.js' },
+    { pid: 53, parent: 50, started: day('11'), command: '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" http://localhost:3000' }, { pid: 54, parent: 50, started: day('11'), command: 'chrome.exe --headless=new --remote-debugging-port=0' }, { pid: 55, parent: 50, started: day('11'), command: 'esbuild --service' }, { pid: 56, parent: 50, started: day('11'), command: 'claude' }];
+  eq(foot.familyOf(launched[0], launched, foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'ending a server leaves the editor, the agent and the browser it opened, and what those started; a browser a test drives goes');
+  eq(foot.stillOf([launched[0]], [launched[0]], launched, Date.parse(day('12')), foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'in every round');
   {
     const gone = node('--input-type=module', ['-e', `const { endOne } = await import(${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href)}); console.log(endOne({ kind: 'program', id: '999999', started: 'x' }));`], { env: { ...ENV, AEP_PROGRAMS: '', PATH: '', Path: '' } });
     eq(gone.stdout.trim(), 'false', 'nothing is said to have ended where the machine lists no programs');
@@ -7136,6 +7150,22 @@ section('board', async () => {
   r = aepIn(empty)(empty, 'board');
   const emptyPage = path.join(empty, '.aep', 'scratch', 'board', 'index.html');
   ok(r.code === 0 && fs.existsSync(emptyPage) && /<h1>All quiet<\/h1>/.test(read(emptyPage)) && /Nothing has landed|No effort has landed yet/.test(read(emptyPage)), 'a repository with no commit yet gets a page', r);
+  // The head of the page, from boards made up here: whom it names, and what its counts count.
+  const { renderPage } = await load(path.join(SCRIPTS, 'board-render.mjs'));
+  const laneOf = (name, asks = true) => ({ effort: name, name: `#${name.split('-')[0]} \u00b7 ${name.split('-')[1]}`, status: 'accepted', stage: 'build', stage_index: 1, waiting: asks ? ['which?'] : [], checks: { ticked: 0, total: 1 } });
+  const drawnOf = ({ efforts = [], others = [], visions = [] }) => {
+    const groups = [...efforts.filter((one) => one.waiting.length).map((one) => ({ name: one.effort, code: true, items: one.waiting })), ...others.map((name) => ({ name, items: ['x'] }))];
+    return renderPage({ repoName: 'r', now: Date.now(), base: null, commits: [], window: { count: 2, days: [], from: 0, to: 0 }, windowDays: 30, stages: ['plan', 'build', 'prove', 'review', 'land'], levels: [], board: { efforts, effort_cap: null }, visions, groups, waitingCount: groups.length, outcomes: {}, mergedAt: {}, notes: {}, hook: { sections: [] } });
+  };
+  const headline = (given) => /<h1>([^<]*)/.exec(drawnOf(given))[1];
+  eq([headline({ efforts: [laneOf('1-a'), laneOf('2-b')], others: ['Disk'] }), headline({ efforts: ['1-a', '2-b', '3-c'].map((name) => laneOf(name)), others: ['Effort cap'] }), headline({ others: ['Disk'] }), headline({ efforts: [laneOf('1-a'), laneOf('2-a')] }), headline({ efforts: [laneOf('1-a'), laneOf('2-b', false)] })],
+    ['A, B and the disk need you', '3 efforts and the effort cap need you', 'The disk needs you', '#1 and #2 need you', 'A needs you'], 'the headline counts only efforts as efforts, and tells two of one name apart');
+  const mapRow = (slug, state, more = {}) => ({ slug, outcome: 'o', deps: [], state, effort: slug, ...more });
+  const mapped = { visions: [{ slug: 'v', title: 'V', milestones: null, rows: [...Array.from({ length: 12 }, (_, i) => mapRow(`${i + 1}-m`, 'merged')), ...Array.from({ length: 9 }, (_, i) => mapRow(`later${i}`, 'blocked', { waitsOn: ['1-m'] }))] }] };
+  const landedIn = (given) => /<b>Landed<\/b><strong>([\s\S]*?)<\/strong>/.exec(drawnOf(given))[1].replace(/<[^>]*>/g, '');
+  eq([landedIn(mapped), landedIn({})], ['12', '2 in 30 days'], 'the road counts what landed as the strip under it does, and says how far back where it counts days');
+  const inWords = drawnOf(mapped).split('-->')[0];
+  eq(Array.from({ length: 9 }, (_, i) => `later${i}`).filter((slug) => !inWords.toLowerCase().includes(slug)), [], 'the words for an agent hold the map too, so nothing on the page is missing from them');
 });
 
 section('board-hook', () => {
@@ -7225,7 +7255,7 @@ section('page', async () => {
   const silent = Object.entries(both).flatMap(([kind, { html }]) => [...html.matchAll(/<(?:div|header) class="(?:s|call) (?:old|g|b|y|r)">([\s\S]*?)<\/(?:div|header)>/g)].filter(([, inside]) => !/<b class="t">|<h1>|<u class=/.test(inside)).map(([whole]) => [kind, whole.slice(0, 80)]));
   eq(silent, [], 'and every coloured card opens with its word');
   const steps = glass.chatPage({ title: 't', body: `<section><h2>a</h2><steps><step name="Turn on > off">1</step><step class='g' name='Two' on>2</step></steps><steps>${'<step name="x">y</step>'.repeat(8)}</steps><div class="flow"><draw is="phone">You book</draw><draw class="r" is='key'>The key</draw></div></section>` });
-  eq([...steps.slice(steps.indexOf('</style>')).matchAll(/<li(?: class="(\w)")?><b class="no">(\d)<\/b><b class="name">([^<]*)<\/b>/g)].slice(0, 3).map((m) => [m[1] ?? '', m[2], m[3]]), [['', '1', 'Turn on > off'], ['g', '2', 'Two'], ['', '1', 'x']], 'steps are numbered, side by side, whatever their names hold');
+  eq([...steps.slice(steps.indexOf('</style>')).matchAll(/<li(?: class="(\w)")?><b class="no">(\d)<\/b><b class="name">([^<]*)<\/b>/g)].slice(0, 3).map((m) => [m[1] ?? '', m[2], m[3]]), [['', '1', 'Turn on &gt; off'], ['g', '2', 'Two'], ['', '1', 'x']], 'steps are numbered, side by side, whatever their names hold');
   ok((steps.match(/<b class="no">/g) ?? []).length === 10 && !/<steps?\b|<draw/.test(steps), 'none of them is lost');
   ok(steps.includes(`<div>${sketch('phone')}You book</div>`) && steps.includes(`<div class="r">${sketch('key')}The key</div>`), 'a sketch is drawn by its name, its words under it');
   ok(!/table\{|\.lane|kbd|\.rail|\.road/.test(both.needs.html) && /\.flow/.test(glass.slim('<div class="flow">')), 'a page has the style of the parts it uses, and no other');
@@ -7251,7 +7281,11 @@ section('page', async () => {
     ['a set of pictures', body.replace('<footer>', '<p srcset="https://x.y/a.png 1x">a</p><footer>'), /loads or runs/], ['a poster', body.replace('<footer>', '<p poster="a.png">a</p><footer>'), /loads or runs/], ['a picture in a style', `${body}<STYLE>.a{background:image-set("a.png" 1x)}</STYLE>`, /loads or runs/],
     ['a link out', body.replace('<footer>', '<svg><use href="https://x.y/a.svg#b"/></svg><footer>'), /loads or runs/], ['a tag that is none of a page\'s', body.replace('<footer>', '<iframe></iframe><footer>'), /loads or runs something \(<iframe>\)/],
     ['a button', body.replace('<footer>', '<input type="radio"><footer>'), /nothing here is pressed/], ['a fold', body.replace('<footer>', '<details><summary>More</summary><p>x</p></details><footer>'), /folds only a long log/], ['a sketch there is not', body.replace('<footer>', '<draw is="fone">x</draw><footer>'), /<draw is="fone"> is no sketch: agent/],
+    ['markup in a step\'s name', body.replace('<footer>', '<steps><step name="<img src=x onerror=alert(1)>">a</step></steps><footer>'), /holds a </], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /holds a </],
+    ['a script behind a comment', body.replace('<footer>', '<!-- <p x=" --><script>1</script><p x="><footer>'), /holds a </], ['one behind a style', body.replace('<footer>', '<style>/* <p x=" */</style><script>1</script><p x="><footer>'), /holds a </], ['a tag left open', `${body}<img src=x onerror=alert(1) `, /not closed/],
   ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
+  const raw = glass.chatPage({ title: 't', body: `<steps><step name="<img src=x>" class='r"><script>1</script>'>a</step></steps><draw is="phone" class='g"><script>1</script>'>b</draw>` });
+  ok(!/<img|<script/.test(raw), 'and what a step or a sketch is given is never markup on the page', raw.slice(raw.indexOf('</style>')));
   eq(page.bodyProblems(body.replace('<footer>', '<svg viewBox="0 0 9 9"><defs><g id="face"></g></defs><use href="#face"/></svg><style>.mine{display:flex;color:var(--c)}</style><footer>')), [], 'a drawing that reuses its own parts, and a layout of its own, pass');
   eq(page.bodyProblems(body.replace('What changes', 'What #143 changes').replace('<footer>', '<svg viewBox="0 0 9 9"><defs><marker id="arrow"></marker></defs><path class="line" fill="none" marker-end="url(#arrow)" d="M1 1h7"/></svg><details><summary>What it printed</summary><pre>x</pre></details><draw is="phone">You #abc</draw><footer>')), [], 'so do a number in a name, a part of its own used by name, a long log and a sketch');
   // What the two pages of the skill show is what the command takes.

@@ -411,8 +411,8 @@ function viewOf({ board, repo, now, base, baseSha, commits, win, visions, times,
       effort_cap: board.effort_cap ? { level: board.effort_cap.level ?? null, notice: homeless(board.effort_cap.notice ?? '') } : null,
       efforts: board.efforts.map(effortView),
     },
-    // The page lists the eight latest merges; the window counts the rest.
-    commits: commits.slice(0, 8),
+    // The page lists the six latest merges; the window counts the rest.
+    commits: commits.slice(0, 6),
     window: win,
     visions: visions.map((vision) => ({
       slug: vision.slug, title: vision.title ?? null, effort_cap: vision.effort_cap ?? null,

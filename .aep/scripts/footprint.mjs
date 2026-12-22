@@ -227,15 +227,15 @@ function onMachine(patience = 15000) {
  */
 const startedBy = (child, parent) => child.parent === parent.pid && child.pid !== parent.pid && !(Date.parse(child.started) < Date.parse(parent.started));
 
-/** `one` and every program it started, and those started, in that order. */
-export function familyOf(one, list) {
+/** `one` and every program it started, and those started, in that order. One that `spare` names is left out, with what it started. */
+export function familyOf(one, list, spare = () => false) {
   const under = new Map();
   for (const item of list) {
     if (!under.has(item.parent)) under.set(item.parent, []);
     under.get(item.parent).push(item);
   }
   const family = new Set([one]);
-  for (const up of family) for (const item of under.get(up.pid) ?? []) if (startedBy(item, up)) family.add(item);
+  for (const up of family) for (const item of under.get(up.pid) ?? []) if (startedBy(item, up) && !spare(item)) family.add(item);
   return [...family];
 }
 
@@ -255,6 +255,14 @@ const SHELL = /^-?(?:bash|sh|zsh|dash|ksh|fish|nu|pwsh|powershell|cmd)$/i;
 const TYPED_IN = /^\s*(?:"[^"]*"|\S+)(?:\s+(?:-[il]+|--login|--interactive|-NoLogo))*\s*$/i;
 /** What reads the end of a pipe, and is gone when the command asking is. */
 const READERS = /^(?:tail|head|tee|cat|less|more|grep|egrep|rg|sed|awk|jq|sort|uniq|wc|cut|tr)$/i;
+
+/** A browser a server opened is where the person reads; one a test drives says so on its command line. */
+const BROWSERS = /^(?:chrome|google chrome|google-chrome|google-chrome-stable|chromium|chromium-browser|msedge|microsoft edge|microsoft-edge|firefox|brave|brave browser|brave-browser|opera|vivaldi|arc|safari)$/i;
+const DRIVEN = /\s--?(?:headless|remote-debugging-(?:port|pipe)|enable-automation|marionette)\b/i;
+const MAC_BROWSER = /^\/[^"]*\/(?:Google Chrome|Chromium|Microsoft Edge|Firefox|Brave Browser|Opera|Vivaldi|Arc|Safari)[^/]*\.app\/Contents\//i;
+/** What a person or a session works in, whoever started it: never ended along with the program that opened it. */
+export const isTheirs = ({ command }) => Boolean(command) && (isHost(command) || (TERMINALS.test(programOf(command)) && !/^(?:openconsole|conhost)$/i.test(programOf(command)))
+  || ((BROWSERS.test(programOf(command)) || MAC_BROWSER.test(command)) && !DRIVEN.test(command)));
 
 const isHost = (command) => HOSTS.test(programOf(command)) || AGENT_SCRIPT.test(flat(command)) || MAC_APP.test(command);
 
@@ -385,7 +393,7 @@ export function runningIn(folders, { starts = [], effort = null } = {}) {
   return { items: [...programsIn(roots, list ?? [], { starts, effort }), ...containers], unread: list === null };
 }
 
-/** Ends one program with all it started, or one container. True once it is gone, and false where the machine will not say. */
+/** Ends one program with all it started but an editor, an agent or a browser it opened, or one container. True once it is gone, and false where the machine will not say. */
 export function endOne(item) {
   if (item.kind === 'container') return run('docker', ['stop', item.id], 60000) !== null;
   const list = programs();
@@ -393,14 +401,15 @@ export function endOne(item) {
   const there = list.find((one) => String(one.pid) === item.id);
   // The number may be another program's by now.
   if (!there || there.started !== item.started) return true;
-  if (windowsLike()) endFamily(there.pid, list);
+  if (windowsLike()) endFamily(there.pid, list, isTheirs);
   else {
-    const family = familyOf(there, list).map((one) => one.pid);
-    const send = (signal) => [...family].reverse().forEach((pid) => { try { process.kill(pid, signal); } catch { /* gone */ } });
-    send('SIGTERM');
+    const family = familyOf(there, list, isTheirs);
+    const send = (signal, whom) => [...whom].reverse().forEach((one) => { try { process.kill(one.pid, signal); } catch { /* gone */ } });
+    send('SIGTERM', family);
     const until = Date.now() + 3000;
-    while (Date.now() < until && family.some(alive)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    if (family.some(alive)) send('SIGKILL');
+    while (Date.now() < until && family.some((one) => alive(one.pid))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    // By its start too: a number can be another program's by now.
+    if (family.some((one) => alive(one.pid))) send('SIGKILL', (programs() ?? []).filter((one) => family.some((old) => same(old, one))));
   }
   return !(programs() ?? [item]).some((one) => String(one.pid ?? one.id) === item.id && one.started === item.started);
 }
@@ -408,14 +417,19 @@ export function endOne(item) {
 const same = (one, two) => one.pid === two.pid && one.started === two.started;
 
 /**
- * What to end next, once `family` was told to end: those of it that still run, and
- * what it started meanwhile. A number of the family's that another program has by
- * now is that program's, and so is what it starts.
+ * What to end next, once `family` was told to end at `told`: those of it that still
+ * run, and what it started meanwhile. Another program can have a number of the
+ * family's by now, and need not be on the list: it may have ended too, or show no
+ * command line. So what is new is the family's only where the one that started it
+ * still runs, or where it is older than `told`, when the number was still theirs.
+ * What neither shows is left running.
  */
-export function stillOf(family, before, now) {
-  const fresh = now.filter((one) => !before.some((old) => same(old, one)));
+export function stillOf(family, before, now, told, spare = () => false) {
+  const runs = family.filter((old) => now.some((one) => same(old, one)));
   const others = now.filter((one) => family.some((old) => old.pid === one.pid && !same(old, one)));
-  return now.filter((one) => family.some((old) => same(old, one)) || (fresh.includes(one) && family.some((up) => startedBy(one, up)) && !others.some((other) => startedBy(one, other))));
+  const theirs = (one) => runs.some((up) => startedBy(one, up))
+    || (Date.parse(one.started) < told && family.some((up) => startedBy(one, up)) && !others.some((other) => startedBy(one, other)));
+  return now.filter((one) => runs.some((old) => same(old, one)) || (!before.some((old) => same(old, one)) && !spare(one) && theirs(one)));
 }
 
 /**
@@ -424,12 +438,13 @@ export function stillOf(family, before, now) {
  * family starts as it ends goes in the next round. A machine too busy to list its
  * programs is asked once more, with a minute to answer.
  */
-export function endFamily(pid, list = onMachine() ?? onMachine(60000) ?? []) {
+export function endFamily(pid, list = onMachine() ?? onMachine(60000) ?? [], spare = () => false) {
   const first = list.find((one) => one.pid === pid);
-  let family = first ? familyOf(first, list) : [{ pid }];
+  let family = first ? familyOf(first, list, spare) : [{ pid }];
   for (let round = 0; family.length && round < 3; round += 1) {
+    const told = Date.now();
     run('taskkill.exe', ['/F', ...family.flatMap((one) => ['/PID', String(one.pid)])]);
-    family = stillOf(family, list, first ? onMachine() ?? [] : []);
+    family = stillOf(family, list, first ? onMachine() ?? [] : [], told, spare);
   }
 }
 
