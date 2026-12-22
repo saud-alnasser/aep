@@ -4,10 +4,8 @@ use-when: "setting a level or a model, naming a thread, showing a visual, waitin
 
 # Runtimes: one set of rules, each tool's controls
 
-The skills say what to do in words any runtime can follow. This page and the
-vision's runtime pages (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
-are, with `[[skills/catchup/timers]]` for timers and usage limits, the only
-places that name one runtime's tools. Where your runtime lacks a
+Only this page, the vision's (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
+and `[[skills/catchup/timers]]` name one runtime's tools. Where yours lacks a
 control, take the fallback and say so in your report; never stop for it.
 
 ## A skill's command, and the roles
@@ -92,11 +90,12 @@ differs, rename it.
 
 | Runtime | Show it |
 | --- | --- |
-| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. An explanation: `html_preview` first |
+| T3 Code | `html_render`, `height` 1000: a script's page by its `path` in a full-access thread, else as `html`, from `--html`; an explanation straight into `html`, with no `html_preview` |
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 
-Without one, the text bars carry it (`[[skills/write/visuals]]`).
+A written-out page is short: never swap it for text to save usage. Without any
+render, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
 

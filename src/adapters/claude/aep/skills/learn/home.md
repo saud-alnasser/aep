@@ -37,7 +37,7 @@ hooks. A rule longer than a line goes in `rules/`, whose files hold no values.
 | Setting | Where |
 | --- | --- |
 | `tracker`, `base`, `setup`, `gate`, `stack`, `outside`, `long-paths` | `.aep/settings.md` alone: the team's, since they decide what may land and where |
-| `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`, `trim-after`, `output-warn` | any of the three |
+| `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`, `trim-after`, `output-warn`, `pages` | any of the three |
 | `model`, the default tier | a project's two files; a spec's own wins |
 | `cap: { level: … }` | any: `~/.aep/settings.md` sets it either way; a project's files and a vision only lower it, and the lowest wins |
 | `default:`, `models:` | `~/.aep/settings.md` alone: the model roster (`[[skills/learn/roster]]`) |

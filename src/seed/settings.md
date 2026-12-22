@@ -58,6 +58,9 @@ long-paths: warn
 # trim-after: 6
 # GB one effort may take before the heartbeat and aep status name it. 0 never.
 # output-warn: 100
+# How a page is written out where a runtime takes no file: linked to AEP's public
+# style on cdn.jsdelivr.net, a third of the text; or whole, which loads nothing.
+# pages: linked
 ---
 
 # Settings

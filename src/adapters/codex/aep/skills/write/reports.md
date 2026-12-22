@@ -32,7 +32,7 @@ EOF
 **Draw it.** `drawn` is a row of up to five sketches, each `"<sketch>: its words"`,
 with `!` first where it breaks; `draw` is one sketch's name. Give one wherever
 something passes from one place to the next: it is the part people understand
-first. The names are in `[[skills/explain/components]]`.
+first. The names are in `[[skills/explain]]`.
 
 Leave out what you have nothing to say on, and its part is left out. `title`
 names a report on no effort. A landed effort's checks, how far its vision is and

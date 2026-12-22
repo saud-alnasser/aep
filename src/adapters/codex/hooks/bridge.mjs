@@ -4,13 +4,13 @@
 //                                          prints an answer that runtime obeys
 //
 // The hooks have one implementation each (`check-version.mjs`, `session.mjs`,
-// `guard.mjs`, `stop.mjs`), written in Claude Code's terms. Runtimes differ in
+// `guard.mjs`, `prompt.mjs`, `stop.mjs`), written in Claude Code's terms. Runtimes differ in
 // what they call a tool, where an event keeps its command, and how a hook says
 // no, and in nothing else that matters here. So an event is put in the one
 // shape the hooks read, and their answer in the one the runtime reads.
 //
-// The events are `session`, `tool` (a call about to run), and `stop` (a turn
-// about to end).
+// The events are `session`, `prompt` (the human sent a message), `tool` (a call
+// about to run), and `stop` (a turn about to end).
 //
 // Where a runtime cannot ask the human from a hook, or would answer for them,
 // what the guard would ask it refuses, and says that the human runs it or
@@ -27,7 +27,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { clock, decide, specBehind, track } from './guard.mjs';
+import { decide, specBehind, timeWord, track } from './guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -45,6 +45,7 @@ function within(folder, file) {
  * One row per runtime: how it spells a skill's command, whether a hook can ask
  * the human, when the runtime answers in the human's place, and its answers.
  * `session` is null where a session cannot be told anything as it starts,
+ * `prompt` is there where a message can have a word put beside it,
  * `note`, a message for the human alone, where the runtime has none, and
  * `advise`, a word to the agent beside a call that goes on, where it takes none. `own` says
  * whether a file is one the runtime keeps its own plan in, outside the project,
@@ -56,6 +57,7 @@ export const RUNTIMES = {
     command: '$aep:',
     asks: false,
     session: claudeSession,
+    prompt: (text) => ({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }),
     tool: claudeRefusal,
     stop: claudeStop,
     note: (text) => ({ systemMessage: text }),
@@ -233,7 +235,7 @@ export function advise(runtime, event) {
   for (const { tool, input, cwd, cut } of callsIn(event)) {
     if (cut) continue;
     const helper = first(event.agent_type, event.subagentType) ?? null;
-    for (const word of [() => tells && specBehind(tool, input, cwd), () => clock(input, { cwd, by: tells ? helper : helper ?? runtime })]) {
+    for (const word of [() => tells && specBehind(tool, input, cwd), () => timeWord(tool, input, { cwd, by: tells ? helper : helper ?? runtime })]) {
       try {
         said.push(word());
       } catch {
@@ -274,6 +276,10 @@ async function main(runtime, kind) {
   if (kind === 'session' && row.session) {
     const text = await orient(runtime, event);
     if (text) answer = row.session(text);
+  } else if (kind === 'prompt' && row.prompt) {
+    const cwd = folderOf(event);
+    const text = (await run('prompt.mjs', { cwd, prompt: event.prompt }, cwd))?.hookSpecificOutput?.additionalContext;
+    if (text) answer = row.prompt(spelled(runtime, text));
   } else if (kind === 'stop') {
     const said = await finish(runtime, event);
     if (said?.reason) answer = row.stop(said.reason);

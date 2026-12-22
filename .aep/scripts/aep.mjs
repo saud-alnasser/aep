@@ -2125,7 +2125,7 @@ function open(root, args) {
     tracker: trackerSteps(where, settings, { effort, branch, number, issue: Boolean(args.flags.issue), needs }),
     summary: `${adopted
       ? `opened ${effort} in the worktree the runtime supplied at ${surface}, ${basis}`
-      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for: set one with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
+      : `opened ${effort} at ${surface} on branch ${branch}, ${basis}`}${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}${timesOf(draftFields.time)?.length ? '' : `. It has no time to aim for, and its commits wait for one: set it with aep time ${effort} <2h>; ${tookWords(aepIn(surface, where), draftFields.effort ?? 'medium')}`}`,
   };
 }
 
@@ -3399,7 +3399,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
       stage_index: stage.index,
       ...(typeof fields.measure === 'string' && fields.measure.trim() ? { measure: fields.measure.trim() } : {}),
       ...(measures.length ? { measures } : {}),
-      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked } } : {}),
+      ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked, ...(timesOf(timed.time)?.length > 1 ? { why: timesOf(timed.time).at(-1).why } : {}) } } : {}),
       ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
       last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
@@ -4402,7 +4402,39 @@ const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor((list.length
 function tookWords(root, level = null) {
   const took = tookHere(root);
   const said = EFFORT_CAPS.filter((one) => took[one] && (!level || one === level)).map((one) => `${one} ${spanWords(middle(took[one]))} (the middle of ${took[one].length})`);
-  return said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+  const base = said.length ? `finished efforts took, by level: ${said.join(', ')}` : `no finished effort${level ? ` at ${level}` : ''} has a time here yet, so your own estimate is the first`;
+  const moved = movedHere(root);
+  return [base, aimHere(root), moved.length ? `What moved their times: ${moved.join('; ')}` : null].filter(Boolean).join('. ');
+}
+
+/** How few finished efforts say nothing yet about the next one. */
+const FEW = 3;
+/** How far over the middle of its level a first estimate goes before it says what is different. */
+const WELL_OVER = 1.5;
+
+/** Whether estimates here run high or low, from what each finished effort first set and then took, or null where they hold. */
+function aimHere(root) {
+  const dir = path.join(root, 'efforts');
+  const shares = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((name) => fs.existsSync(path.join(dir, name, 'spec.md'))).map((name) => {
+    const { fields } = readSpec(path.join(dir, name));
+    const [first] = timesOf(fields.time) ?? [];
+    const took = fields.status === 'implemented' ? spanOf(fields.took) : null;
+    return first && took ? took / first.ms : null;
+  }).filter(Boolean);
+  const share = shares.length >= FEW ? middle(shares) : 1;
+  return share > 0.7 && share < 1.3 ? null : `Estimates here run ${share < 1 ? 'high' : 'low'}: the middle one took ${Math.round(share * 100)}% of the time it first set, so set ${share < 1 ? 'less' : 'more'}`;
+}
+
+/** What made the last few finished efforts pass their first time, so the next estimate counts on it: `#12 2h to 4h (the provider changed)`. */
+function movedHere(root, most = 3) {
+  const dir = path.join(root, 'efforts');
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => fs.existsSync(path.join(dir, name, 'spec.md'))) : [];
+  const number = (name) => Number(/^\d+/.exec(name)?.[0] ?? 0);
+  return names.sort((a, b) => number(b) - number(a)).map((name) => {
+    const { fields } = readSpec(path.join(dir, name));
+    const set = fields.status === 'implemented' ? timesOf(fields.time) ?? [] : [];
+    return set.length > 1 && set.at(-1).ms > set[0].ms ? `${number(name) ? `#${number(name)}` : name} ${spanWords(set[0].ms)} to ${spanWords(set.at(-1).ms)} (${set.slice(1).map((one) => one.why).join(', then ')})` : null;
+  }).filter(Boolean).slice(0, most);
 }
 
 /**
@@ -4432,8 +4464,11 @@ function time(root, args) {
   if (set.at(-1)?.ms === ms) return { effort, set: fields.time, worked, summary: `${effort}: ${words(fields.time)}, as it was` };
   const why = typeof args.flags.why === 'string' ? args.flags.why.replace(/[()"\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
   if (set.length && !why) throw new Stop(`${effort} has a time already (${fields.time}): say why it moves, --why "<what took longer, or less>"`);
-  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : spanWords(ms);
-  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length ? `"${next}"` : next), 'utf8');
+  // An estimate is what the work needs, with nothing added to be safe: well over what such efforts took, it says why.
+  const like = tookHere(root)[fields.effort ?? 'medium'] ?? [];
+  if (!set.length && !why && like.length >= FEW && ms > middle(like) * WELL_OVER) throw new Stop(`${spanWords(ms)} is well over the ${spanWords(middle(like))} that finished efforts at this level took (the middle of ${like.length}). Set what the work needs, with nothing added to be safe, or say what is different: --why "<what makes it longer>"`);
+  const next = set.length ? `${fields.time}, then ${spanWords(ms)} (${why})` : why ? `${spanWords(ms)} (${why})` : spanWords(ms);
+  fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'time', set.length || why ? `"${next}"` : next), 'utf8');
   return { effort, set: next, worked, summary: `${effort}: ${words(next)}. It goes in with your next commit` };
 }
 
@@ -4662,7 +4697,8 @@ const USAGE = [
   '                                                        also removes build output only likely theirs',
   '  catchup [<vision|effort>|all] [--input <file|->]      where things are, as one short report: what changed',
   '        [--beat] [--html] [--json]                      since the last one, each effort, what needs you; a',
-  '                                                        page and Markdown. --beat: a heartbeat\'s',
+  '                                                        page and Markdown. --beat: a heartbeat\'s.',
+  '                                                        --html: the page alone, short, to write out',
   '          --timer                                       a heartbeat\'s timer: title, interval, message',
   '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',

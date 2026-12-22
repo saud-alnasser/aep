@@ -54,5 +54,8 @@ export const STAGE_SKETCH = { next: 'stack', plan: 'plan', build: 'build', prove
 /** One sketch. The words beside it say what it is, so a reader aloud skips it. */
 export const sketch = (name) => (Object.hasOwn(DRAWN, name) ? `<svg viewBox="0 0 84 72" aria-hidden="true">${DRAWN[name]}</svg>` : '');
 
+/** The tag a chat page's body has for one; `laidOut` and the linked look (`look.mjs`) draw it. */
+export const draw = (name, words = '', tone = '') => (name ? `<draw is="${name}"${tone ? ` class="${tone}"` : ''}>${words}</draw>` : '');
+
 /** Sketches in a row, each handed to the next: `steps` are `{ draw, label, tone }`, their words already safe. */
-export const flow = (steps, tone = 'n') => `<div class="flow ${tone}">${steps.map((step) => `<div${step.tone ? ` class="${step.tone}"` : ''}>${sketch(step.draw)}${step.label}</div>`).join('')}</div>`;
+export const flow = (steps, tone = 'n') => `<div class="flow ${tone}">${steps.map((step) => draw(step.draw, step.label, step.tone)).join('')}</div>`;

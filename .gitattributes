@@ -12,3 +12,4 @@
 # statistics.
 src/adapters/** linguist-generated
 INSTALL.md linguist-generated
+look/** linguist-generated

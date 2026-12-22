@@ -11,7 +11,9 @@
 // repository's adapters (`adapters.mjs`), the hooks from `src/hooks/`, the
 // version from `protocol.md`. The marketplaces at the repository's root and
 // INSTALL.md are built from the same rows, so a runtime cannot be published
-// and left out of the instructions.
+// and left out of the instructions. `look/` is the public style a page that an
+// agent writes out links to (`look.mjs`): one file for each look there has been,
+// and an older one stays, since pages already shown still use it.
 //
 // Nothing here is published by running it. These are the files a publish needs.
 //
@@ -23,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain, readArtifact, topLevel, walk } from './contract.mjs';
 import { CLAUDE_WRITING_TOOLS, READ_ONLY_AGENTS, TARGETS, missing, renderAdapter, skillFrontmatter } from './adapters.mjs';
+import { LOOK, LOOK_FILE } from './look.mjs';
 import { GITIGNORE_SOURCE, PAYLOAD_DIRS, PAYLOAD_FILES, PLUGIN_SCRIPTS } from './payload.mjs';
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -37,6 +40,7 @@ const SUMMARY = 'Take a vision to merged pull requests with agents, with the pla
 const MARKET_SAYS = 'Publishes the Agentic Engineering Protocol from the repository that builds it.';
 const GUARD_SAYS = 'asks the human before merging, publishing, releasing, force-pushing, pushing the base branch or tags, and before writing outside the project; it refuses mapping a drive letter and making a worktree under .aep/worktrees/ that AEP did not make; it lets a merge the human granted through, and in an effort a vision runs unattended it refuses what it would ask; before a turn ends on an effort whose checks are all ticked, it runs the repository\'s own gate.';
 const HOOKS_SAY = `AEP: orients each session, and ${GUARD_SAYS}`;
+const PROMPTS_SAY = `${HOOKS_SAY.slice(0, -1)}; and beside a question it reminds the agent to draw an answer that teaches something.`;
 
 /** The manifest every runtime's own one starts from. */
 const manifest = (version) => ({
@@ -55,7 +59,7 @@ const standardManifest = (version, extensions) => {
 };
 
 /** How long each hook may take, in seconds. The gate is the repository's own check, which takes as long as it takes. */
-const TIMEOUT = { session: 45, tool: 15, stop: 600 };
+const TIMEOUT = { session: 45, prompt: 10, tool: 15, stop: 600 };
 
 /** The tools a merge can arrive through, when a runtime reaches a forge by MCP. */
 const MERGES = '(merge_pull_request|pull_request_merge|merge_merge_request)';
@@ -81,6 +85,7 @@ export const GROK_WRITING_TOOLS = ['search_replace', 'hashline_edit', 'edit', 'w
  *   agent      an agent's, or null where a plugin cannot carry agents
  *   agentPath  where an agent goes
  *   bridge     whether the hooks go through `bridge.mjs`
+ *   prompts    whether a message can have a word put beside it, by `prompt.mjs`
  *   files      the manifest and the hooks, by path, for one release
  *   market     the marketplace file at the repository's root, or null
  *   install    what to run; `from` is the checkout or GitHub
@@ -99,14 +104,16 @@ export const PACKAGES = {
     agent: (...about) => TARGETS.claude.frontmatter('agent', ...about),
     agentPath: (wrapped) => `agents/${wrapped}.md`,
     bridge: false,
+    prompts: true,
     files: (version) => {
       const run = (script, timeout) => ({ type: 'command', command: 'node', args: [`\${CLAUDE_PLUGIN_ROOT}/hooks/${script}.mjs`], timeout });
       return {
         '.claude-plugin/plugin.json': json(manifest(version)),
         'hooks/hooks.json': json({
-          description: HOOKS_SAY,
+          description: PROMPTS_SAY,
           hooks: {
             SessionStart: [group([run('check-version', 15), run('session', 30)])],
+            UserPromptSubmit: [group([run('prompt', TIMEOUT.prompt)])],
             PreToolUse: [
               group([run('guard', TIMEOUT.tool)], 'Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Agent|Task|EnterWorktree'),
               // A merge cannot be taken back, so a guard that crashed or ran out of time stops it.
@@ -140,6 +147,7 @@ export const PACKAGES = {
     skill: skillFrontmatter,
     agent: null,
     bridge: true,
+    prompts: true,
     files: (version) => {
       const run = (event) => ({ type: 'command', command: `node "\${PLUGIN_ROOT}/hooks/bridge.mjs" codex ${event}`, timeout: TIMEOUT[event] });
       return {
@@ -163,9 +171,10 @@ export const PACKAGES = {
           },
         })),
         'hooks/hooks.json': json({
-          description: HOOKS_SAY,
+          description: PROMPTS_SAY,
           hooks: {
             SessionStart: [group([run('session')], 'startup|resume|clear|compact')],
+            UserPromptSubmit: [group([run('prompt')])],
             PreToolUse: [group([run('tool')], '^(Bash|apply_patch|Edit|Write)$'), group([run('tool')], `^mcp__.*${MERGES}$`)],
             Stop: [group([run('stop')])],
           },
@@ -328,7 +337,7 @@ export function renderPackage(id, version) {
   const row = PACKAGES[id];
   const files = {};
   for (const { relativePath, contents } of renderAdapter(SRC, targetOf(row))) files[relativePath] = contents;
-  for (const hook of ['check-version', 'guard', 'session', 'stop', ...(row.bridge ? ['bridge'] : [])]) {
+  for (const hook of ['check-version', 'guard', 'session', 'stop', ...(row.prompts ? ['prompt'] : []), ...(row.bridge ? ['bridge'] : [])]) {
     files[`hooks/${hook}.mjs`] = read(`hooks/${hook}.mjs`);
   }
   Object.assign(files, row.files(version), distribution());
@@ -377,7 +386,7 @@ function packageReadme(id) {
     '',
     `- ${skillNames().length} skills: ${skillNames().map((name) => `\`${row.command}${name}\``).join(', ')}.`,
     ...(row.agent ? ['- Three agents: a builder, a reviewer and a scout.'] : []),
-    `- Hooks that ${row.orients === false ? '' : 'tell each session where the repository\'s work stands, '}stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.`,
+    `- Hooks that ${row.orients === false ? '' : 'tell each session where the repository\'s work stands, '}stop a merge, a release, a force-push or a push to the base branch that you did not grant, and run the repository's own check before a finished change is called done.${row.prompts ? ' One reminds the agent, beside a question of yours, to draw an answer that teaches something.' : ''}`,
     '- A copy of AEP, in `aep/`, which the install reads. Nothing is downloaded later.',
     '',
     ...(row.notes.length ? ['## Good to know', '', ...row.notes.map((note) => `- ${note}`), ''] : []),
@@ -458,6 +467,7 @@ export function renderAll(version = release()) {
     if (row.market) files[row.market.path] = Buffer.from(json(row.market.contents(folder(id), version)));
   }
   files['INSTALL.md'] = Buffer.from(installPage());
+  files[`look/${LOOK_FILE}`] = Buffer.from(LOOK);
   return files;
 }
 

@@ -1971,7 +1971,7 @@ const inHours = (minutes) => [minutes >= 60 ? `${Math.floor(minutes / 60)}h` : '
  * where it is under ten minutes, however many agents make them in its folder.
  * `by` is the helper that made the call, which is told nothing. Returns what to
  * tell its owner, once at three quarters of the spec's `time:` and once past
- * it, or null. The model times nothing and is asked nothing until then.
+ * it (`timeWord` says it again beside a commit), or null. The model times nothing and is asked nothing until then.
  */
 export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.now() } = {}) {
   const project = projectOf(cwd);
@@ -2009,11 +2009,59 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
   const left = `${open} of ${boxes.length} checks ${open === 1 ? 'is' : 'are'} open`;
   const move = `aep time ${effort} <new time> --why "<what took longer>"`;
   return mark === 100
-    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Set the time it now needs, with why: ${move}. A time the human gave is theirs: say in your next report that it is passed, and what you need. No check is dropped, weakened or skipped to fit a time.`
-    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
+    ? `The ${inHours(goal)} set for ${effort} ${goal === 60 ? 'is' : 'are'} used (${inHours(worked)} worked) and ${left}. Carry on: a wrong estimate stops nothing. Set the time it now needs, with what happened: ${move}, and say in your next report that it passed. No check is dropped, weakened or skipped to fit a time.`
+    : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Aim to finish within it: do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
+}
+
+/**
+ * Why a commit to an open effort waits, or null: its spec has no working time to
+ * aim for. A commit comes early, and nothing is lost while it waits for one
+ * command. It is the only thing about a time that holds anything up.
+ */
+export function timeDue(toolName, toolInput, cwd = process.cwd()) {
+  // One command that sets the time and then commits has done what is asked.
+  if (/\baep(?:\.mjs)?["']?\s+time\s/.test(String(toolInput?.command ?? ''))) return null;
+  const { effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
+  if (!effort || /^time:[ \t]*[^\s#]/m.test(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(spec, 'utf8'))?.[1] ?? '')) return null;
+  const set = `node .aep/scripts/aep.mjs time ${effort}`;
+  return `${effort} has no working time to aim for, so this commit waits for your estimate. ${set} says what finished efforts took here; ${set} <2h> sets yours: what the work needs, with nothing added to be safe. Then commit again.`;
+}
+
+/**
+ * The word on time beside a call: `clock`'s, else, beside each commit made past
+ * the time while a check is open, that a new estimate is due, and why. A wrong
+ * estimate is no fault and stops nothing; it is asked for until it is given, so
+ * the spec keeps what happened. Null where there is nothing to say.
+ */
+export function timeWord(toolName, toolInput, { cwd = process.cwd(), by = null } = {}) {
+  const said = clock(toolInput, { cwd, by });
+  if (said || by) return said;
+  const { project, effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
+  if (!effort || /\baep(?:\.mjs)?["']?\s+time\s/.test(String(toolInput?.command ?? ''))) return null;
+  const text = fs.readFileSync(spec, 'utf8');
+  const goal = goalOf(text);
+  const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
+  if (!goal || !/^- \[ \]/m.test(text) || !fs.existsSync(file)) return null;
+  const worked = Math.round((json(fs.readFileSync(file, 'utf8'))?.ms ?? 0) / 60000);
+  if (worked < goal) return null;
+  return `${effort} is at ${inHours(worked)} of the ${inHours(goal)} it set, and the spec does not say why yet. Carry on, and give it a new estimate with what happened: node .aep/scripts/aep.mjs time ${effort} <new time> --why "<what took longer>".`;
 }
 
 // --- a spec left behind -----------------------------------------------------------
+
+/** The open effort a command commits to, in its own worktree: `{ project, effort, spec }`, or null. An amended commit is none. */
+function commitTo(toolName, toolInput, cwd) {
+  const command = String(toolInput?.command ?? '');
+  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
+  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
+  if (!call) return null;
+  const at = call.command.indexOf('-C');
+  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
+  if (!project || canonical(project.main) === canonical(project.top)) return null;
+  const effort = effortOf(project, project.top, '');
+  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
+  return spec && fs.existsSync(spec) && frontmatterField(spec, 'status') === 'accepted' ? { project, effort, spec } : null;
+}
 
 /** Every how many commits that leave the spec alone it is spoken of. */
 const COMMITS_BEHIND = 3;
@@ -2025,16 +2073,8 @@ const COMMITS_BEHIND = 3;
  * anyway, so it costs one line and no turn.
  */
 export function specBehind(toolName, toolInput, cwd = process.cwd()) {
-  const command = String(toolInput?.command ?? '');
-  if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
-  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
-  if (!call) return null;
-  const at = call.command.indexOf('-C');
-  const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
-  if (!project || canonical(project.main) === canonical(project.top)) return null;
-  const effort = effortOf(project, project.top, '');
-  const spec = effort && path.join(project.top, '.aep', 'efforts', effort, 'spec.md');
-  if (!spec || !fs.existsSync(spec) || frontmatterField(spec, 'status') !== 'accepted') return null;
+  const { project, effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
+  if (!effort) return null;
   if (git(project.top, ['status', '--porcelain', '--', spec]) !== '') return null;
   const last = git(project.top, ['log', '-1', '--format=%H', '--', spec]);
   const behind = last ? Number(git(project.top, ['rev-list', '--count', '--first-parent', '--no-merges', `${last}..HEAD`])) + 1 : 0;
@@ -2098,7 +2138,14 @@ export function decide(toolName, toolInput = {}, context = {}) {
       const one = judge(toolName, { ...toolInput, command }, context);
       if ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0)) strictest = one;
     }
-    return strictest;
+    if (strictest.decision === 'deny') return strictest;
+    let due = null;
+    try {
+      due = timeDue(toolName, toolInput, context.cwd);
+    } catch {
+      // What cannot be read holds no commit up.
+    }
+    return due ? { decision: 'deny', reason: due } : strictest;
   } finally {
     oneCall = alone;
   }
@@ -2169,7 +2216,7 @@ function main() {
   const result = decide(event.tool_name, event.tool_input, { cwd });
   if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
   const said = [];
-  for (const advice of result.decision === 'deny' ? [] : [() => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
+  for (const advice of result.decision === 'deny' ? [] : [() => specBehind(event.tool_name, event.tool_input, cwd), () => timeWord(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null })]) {
     try {
       said.push(advice());
     } catch {

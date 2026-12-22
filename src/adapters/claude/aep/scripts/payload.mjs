@@ -42,6 +42,7 @@ export const PAYLOAD_SCRIPTS = [
   'catchup.mjs',
   'page.mjs',
   'glass.mjs',
+  'look.mjs',
   'sketches.mjs',
   'style.mjs',
 ];

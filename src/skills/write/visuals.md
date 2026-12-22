@@ -32,7 +32,7 @@ the same, so the human learns them once. A project's own screens keep their styl
   running, a diamond yours, a square stopped. In Markdown its word in bold does.
 - **Name a few things, count many**: *Storm notice needs you*, not *1 thing needs
   you*. A number stands with what it is out of.
-- **A sketch** has a name: `phone`, `key` (`[[skills/explain/components]]`).
+- **A sketch** has a name: `phone`, `key` (`[[skills/explain]]`).
   A row shows how something works, or where it breaks.
 - **A colour always has its word.** Markdown has
   none, so there the callouts carry it: `[!IMPORTANT]` for what needs the human,

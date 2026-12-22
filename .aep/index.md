@@ -21,8 +21,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
-- [[skills/explain]]: the human asks what something means, how it works or what a change does, or did not follow an answer; or a plan, a change they will notice or options go to them
-  - [[skills/explain/components]]: drawing an idea for `/aep:explain`: the parts a page can have, each written out, to start from and change
+- [[skills/explain]]: an answer teaches the human something: how or why a thing works, what a change does, options, a plan; always when they say explain or did not follow. Not for a yes or no, a fact, a status, or done
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
 - [[skills/labels]]: a repository's tracker should carry AEP's label set: a new repository, or one whose labels should be replaced by the set

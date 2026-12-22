@@ -71,6 +71,7 @@ export const PROTOCOL_FILES = [
   'scripts/gate.mjs',
   'scripts/glass.mjs',
   'scripts/index.mjs',
+  'scripts/look.mjs',
   'scripts/page.mjs',
   'scripts/reconcile.mjs',
   'scripts/settings.mjs',
@@ -95,7 +96,6 @@ export const PROTOCOL_FILES = [
   'skills/effort/ui.md',
   'skills/effort/verify.md',
   'skills/explain.md',
-  'skills/explain/components.md',
   'skills/handoff.md',
   'skills/install.md',
   'skills/labels.md',
@@ -225,6 +225,7 @@ export const RETIRED = {
   'skills/effort/domain.md': 'skills/effort/sharpen.md',
   'skills/effort/prototype.md': 'skills/effort/sharpen.md',
   'skills/effort/tdd.md': 'skills/effort/verify.md',
+  'skills/explain/components.md': 'skills/explain.md',
   'skills/help.md': 'skills/manage.md',
   'skills/implement.md': 'skills/effort.md',
   'skills/implement/conflicts.md': 'skills/effort/landing.md',
@@ -288,6 +289,7 @@ const RETIRED_PAGE_HASHES = new Set([
   'ef432da779fcf68a3abf2eeb1d9cc86e8a6f02ea98e8dc34623e596d917594a0',
   '125a15f0e0e71464e440e16eec58a574b159ec1890547803a87138302e0ca9ff', // effort/tdd
   'd8a4553dd2144bf4c1629f40cc8dc39bc0c9b5e7df92ff7b01a71dc151d916c6',
+  'd859cba0c27cee1f4d35ae64a07991d5b4a3bf586d4a23828feb9491a6a63daa', // explain/components
   'e135092200aedef511d519391c74fedd2ead15f89f287e6a2eb10806d2ea51e9', // review/findings
   '13e1dbbbed298e47bec71bb5ee9673ffa3c77d29a76195e4687c130aa0ee6594', // review/smells
   '1f59e2f964df5254a934a85ec1e14a1c235de14fbc54122e14b27db06bff66d4',
@@ -773,8 +775,10 @@ export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
 
 /** What only the team sets: how work lands, what judges it, and what a build here needs. */
 export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
+/** How a page that is written out has its look: linked to the public one, the default, or carried whole. */
+export const PAGES = ['linked', 'whole'];
 /** What fits a machine, so the home may set it for every project. */
-export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat'];
+export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat', 'pages'];
 export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
 /** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
 const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };

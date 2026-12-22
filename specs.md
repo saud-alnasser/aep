@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.1
+**Version:** 5.8.2
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -144,7 +144,7 @@ the session hook shows in the same order (18). What each file may set:
   the base branch's copy. The guard takes `base` as committed there, and asks
   before a push to that one and to any the working copy names.
 - `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`,
-  `trim-after` and `output-warn` in any. The seed leaves these as comments, since a value in the
+  `trim-after`, `output-warn` and `pages` in any. The seed leaves these as comments, since a value in the
   team's file wins over the human's home.
 - `model`, the default tier, in the project's two.
 - `cap` in any: the home sets it either way, the others only lower it (11.9).
@@ -453,11 +453,20 @@ many agents work, and writes once a minute at most to `.aep/scratch/<effort>/tim
 The owner is told twice, at three quarters and once it is used, and only while a check
 is open. Codex, Antigravity and Grok Build count the same through the bridge; the last
 two take no word beside a call that goes on, so there the count is only read.
+An estimate is honest: the agent's own working time with nothing added to be safe. A
+first one more than half over the middle of three or more finished efforts at its level is
+refused until it says what is different, and `aep time` says where estimates here run
+high or low, by what each effort first set and then took. An estimate is not optional: the guard refuses a commit to an open effort whose spec
+has no `time:`, with the one command that settles it, and a command that sets the time
+and then commits goes through. A wrong one stops nothing: past it, each commit made
+while a check is open goes through with one line that asks for a new estimate and what
+happened, until the spec has it.
 `aep time <effort> <new time> --why "<why>"` moves it, and the spec keeps every time
 that was set: `"2h, then 4h (the provider changed its API)"`. `aep close` writes what
-was counted to `took:`, which the next estimate starts from. The board, the catch-up
+was counted to `took:`, which the next estimate starts from, with what moved the last
+three that passed their first time. The board, the catch-up
 and the landed report show it. It closes no check, and drops none; one the human gave
-is the human's to move. Where a runtime runs no hook, nothing is counted, and the
+stays first in the spec, and the report says it was passed. Where a runtime runs no hook, nothing is counted, and the
 spec has its `time:` alone.
 
 ### 11.4 Helpers
@@ -873,14 +882,17 @@ The sketches are one set, `sketches.mjs`, each with a plain name, in one frame a
 line, so an agent names one and never draws it, and a thing looks the same on every
 page. A row of them says how something is handed on, or where it breaks.
 
-What an agent explains to the human, an idea, a change, a plan or a choice, it draws, as
-`/aep:explain` says: for each idea a heading, one line, a short explanation in
+An answer that teaches the human something is drawn: how or why a thing works, options,
+a plan, a change, and always where they say explain. One idea is one small drawing,
+several are a page; a yes or no, a single fact, a status or "done" is words alone. A hook
+says so beside a question (18), since the choice is the agent's and a long session
+forgets it. `/aep:explain` says how: for each idea a heading, one line, a short explanation in
 words, one drawing of the kind that fits it (cards, a flow of sketches, a table, steps
-side by side, a lane, bars, a callout, or one of its own), and a footnote for what
-neither says. What is explained and how it is drawn is the agent's; the look is
-not. The skill's `components` page has each kind written out, to start from and
-never as a limit. Without a page to draw on, the same in a table. An answer or a
-reason stays in words.
+side by side, a lane, bars, a callout, or one of its own), and a footnote where something
+is left to say. What is explained and how it is drawn is the agent's; the look is
+not. The skill has each kind written out, to start from and never as a limit, on its
+one page. An explanation is written once, straight into the chat where that takes text:
+no draft, no preview. Without a page to draw on, the same in a table.
 
 `aep page` makes the pages an agent would otherwise write by hand. `landed`,
 `needs`, `blocked` and `plan` take the agent's words as JSON and are drawn whole, as
@@ -899,8 +911,19 @@ alone, one scale of eight spaces, seven text sizes and one corner. Text stands o
 a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A page's file opens
 with a comment that holds all it says in words, for an agent, whose last line says
 to skip the rest, and why. A page in a chat uses the short form of the look (`chatPage`), with only the parts
-of the style it uses, since an agent whose chat takes no path has to write it
-out. It runs no script. A browser that
+of the style it uses. It runs no script, and its file loads nothing.
+
+Some chats take a page as text alone, so an agent writes the whole of it out and pays
+for each letter. With `--html`, `catchup` and `page` print that page in place of the
+Markdown it repeats: its words, `<draw is="phone">` for a sketch, and one link to the
+look (`look.mjs`), a public style file on `cdn.jsdelivr.net` served from this
+repository's `look/`. It is about a third of the file and looks the same. The file is
+named by its content, and one a release shipped is never changed or removed, so an older
+page keeps its look. It is the one thing such a page loads: a style, which runs nothing
+and is told nothing of the page. `pages: whole` keeps the style inside instead. The
+timer's message, the scripts' last lines and the `runtimes` page say one thing: by its
+path where the runtime takes one, written out where it does not, and never swapped for
+text to save usage. A browser that
 cannot bend light blurs it, and a person who asks for less transparency, more
 contrast or less motion gets solid surfaces and none. Where a tracker removes
 styles, a card is a two-column table and a long part a fold; plain text keeps
@@ -973,7 +996,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
 | `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
-| `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14) |
+| `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14); `--html` prints the page to write out in place of the Markdown (11.15) |
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
@@ -1405,7 +1428,6 @@ earlier release's rules still hold settings; the run says how to move them),
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
-| explain | `components` |
 | manage | `upgrade`, `upgrade-4`, `fresh`, `audit` |
 
 ## 17. Plugins and adapters
@@ -1476,6 +1498,10 @@ As Claude Code runs them:
   layout or an `.aep/` without its protocol; no automated path for Tenure;
   with the same preferences, references and memory rule, so no global instructions
   file has to carry AEP's rules. Outside any repository it offers nothing.
+- **UserPromptSubmit**: `prompt.mjs`, in Claude Code and Codex. Beside a message that asks
+  how, why, what or which, or to explain or compare, it puts one line: draw the answer if it
+  teaches something, else just answer (11.15). It is silent on an order, a command, a
+  timer's message, a notification and a long brief, and in a repository without the skill.
 - **A spec left behind.** Under Claude Code the guard also puts one line beside
   every third commit in a row that leaves the effort's spec as it was, with how
   many checks are ticked and what to bring up to date, since the next agent, the
@@ -1806,7 +1832,8 @@ upgrade notes.
   an agent's write to the board's own files, and `aep note` keeps to its limits;
 - `catchup` reports a running, waiting, stopped, failed and landed effort, an
   at-least and an at-most measure, none, and a beat where nothing changed, the
-  same data drawn as Markdown and as a page that loads nothing; an input with
+  same data drawn as Markdown and as a page that loads nothing, and written out as one
+  under two fifths of its size that says as much and links to the look alone; an input with
   an unknown name or key is refused; who is woken, and what becomes of the timer,
   follow 11.14; a second run in the same minutes says the same;
 - `heartbeat:` reads short and long, from a vision, a spec and each settings

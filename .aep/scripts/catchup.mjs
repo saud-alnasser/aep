@@ -24,7 +24,9 @@
 //   }
 //
 // One set of data draws both forms: Markdown, printed, and a small page that
-// loads nothing, written to `.aep/scratch/catchup/` in the main checkout.
+// loads nothing, written to `.aep/scratch/catchup/` in the main checkout. With
+// `--html` that page is printed in place of the Markdown, short enough to write
+// out where a runtime takes no path.
 // `--beat` is a heartbeat's: it has its own "since", says in one line that
 // nothing changed, and ends with what its thread does next: whom to wake, and
 // what becomes of the timer. This script wakes nobody. Run again within five
@@ -38,6 +40,8 @@ import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
+import { howToShow, writtenPage } from './look.mjs';
+import { draw } from './sketches.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
@@ -148,7 +152,7 @@ function factsOf(views, merged, decisions) {
     efforts: Object.fromEntries(views.filter((view) => view.state !== 'done').map((view) => [view.name, {
       stage: view.label, ticked: view.checks.ticked, total: view.checks.total,
       measures: Object.fromEntries(view.measures.map((item) => [item.name, item.value])),
-      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.time?.set ? { time: view.time.set } : {}), ...(view.output?.over ? { over: true } : {}),
+      measure: view.measure, state: view.unknown ? null : view.state, asks: view.asks, ...(view.time?.set ? { time: view.time.set, ...(view.time.why ? { why: view.time.why } : {}) } : {}), ...(view.output?.over ? { over: true } : {}),
     }])),
   };
 }
@@ -190,7 +194,7 @@ function changesOf(before, after, sizes = {}) {
       if (was.measures[key] !== value) parts.push(was.measures[key] === undefined ? `${key} ${value}` : `${key} ${was.measures[key]} \u2192 ${value}`);
     }
     if (was.measure !== now.measure && now.measure) parts.push(now.measure);
-    if (was.time && now.time && was.time !== now.time) parts.push(`time ${spanWords(was.time)} \u2192 ${spanWords(now.time)}`);
+    if (was.time && now.time && was.time !== now.time) parts.push(`time ${spanWords(was.time)} \u2192 ${spanWords(now.time)}${now.why ? ` (${now.why})` : ''}`);
     if (now.over && !was.over) parts.push(`takes ${sizes[name]}`);
     const asked = now.asks.filter((item) => !was.asks.includes(item)).length;
     if (asked) parts.push(`asks ${plural(asked, 'new thing')} of you`);
@@ -409,11 +413,14 @@ const toneOf = (view) => (view.state === 'waiting' && view.waits !== 'you' ? 'n'
 /**
  * The report as a page, in the look of every chat page (`chatPage` in
  * `glass.mjs`). It is shown inside a chat, whose agent may have to write it out
- * whole, so it is short: it draws no background of its own, and runs no script.
+ * (`writtenPage` in `look.mjs`), so it is short: it draws no background of its own, and runs no script.
  * All of it is in the open: what needs the human stands first, and each effort
  * says what is done, what it is at and what comes next, one under the other.
  */
-export function renderHtml(report) {
+export const renderHtml = (report) => chatPage(pageOf(report));
+
+/** What that page is made of: `{ title, body }`. */
+export function pageOf(report) {
   const soft = (text) => `<small>${text}</small>`;
   const mark = (tone, text) => `<u class="${tone}">${escape(capital(text))}</u>`;
   const line = (name, said) => `<p class="w"><span>${escape(name)}</span>${said}</p>`;
@@ -457,7 +464,7 @@ export function renderHtml(report) {
   const visions = report.visions.filter((vision) => vision.total);
   const sum = (count) => visions.reduce((total, vision) => total + count(vision), 0);
   const picture = single(report) || !shown.length ? '' : road({
-    stages: STAGES, next: sum((vision) => vision.ready.length + vision.later), landed: visions.length ? sum((vision) => vision.merged) : report.counts.done,
+    picture: draw, stages: STAGES, next: sum((vision) => vision.ready.length + vision.later), landed: visions.length ? sum((vision) => vision.merged) : report.counts.done,
     efforts: shown.map((view) => {
       const [, id, name] = /^(#\d+)? ?(?:\u00b7 )?(.*)$/s.exec(view.title);
       return { at: view.index, tone: toneOf(view), id: escape(id ?? name), name: '', word: escape(view.word.split(':')[0]) };
@@ -472,7 +479,7 @@ export function renderHtml(report) {
   const timer = timerWords(report);
   const yours = report.efforts.some((view) => toneOf(view) === 'y');
   const lead = report.counts.stopped ? 'r' : report.decisions.length || yours ? 'y' : report.counts.running ? 'b' : 'g';
-  return chatPage({
+  return {
     title: TITLES[report.kind],
     body: [
       `<header class="s ${lead}"><h1>${HEADINGS[report.kind]} ${TITLES[report.kind]} \u00b7 ${clock(report.at, report.at)}</h1><p>${escape(report.scope.title)}</p>`,
@@ -487,15 +494,13 @@ export function renderHtml(report) {
       ...(brief.length ? [section(HEAD_BRIEF, rest)] : []),
       ...(timer ? [`<p>${soft(escape(timer))}</p>`] : []),
     ].join('\n'),
-  });
+  };
 }
 
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
-function stepsOf(report, page, added = []) {
+function stepsOf(report, page, added = [], written = false) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = [`show: ${page ? 'the page below where your runtime can show one, else ' : ''}the report above, copied line by line; what you did comes after it`];
-  // By its path a page costs nothing; read and written out again, it costs its whole length twice.
-  if (page) lines.push(`page: ${page} (pass it by its path, unread; only where that is refused, print it with --html and pass the text)`);
+  const lines = [`${page ? howToShow(page, { written }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   if (report.kind === 'heartbeat' && report.scope.type === 'vision' && landed.length) lines.push(`relay: ${landed.join(', ')} landed; tell the open efforts it touches to take the default branch in`);
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
@@ -594,8 +599,8 @@ export function run(root, args = { positional: [], flags: {} }) {
   const merged = scope.type === 'vision' ? (scope.vision.merged ?? []).filter((effort) => !open.includes(effort)) : scope.type === 'effort' ? landed.filter((effort) => effort === scope.name) : landed;
   const problems = inputProblems(input, [...efforts.map((effort) => effort.effort), ...merged]);
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
-  const settings = settingsOf(aep).fields.heartbeat;
-  const heartbeat = (scope.type === 'vision' ? scope.vision.beat : efforts[0]?.beat) ?? heartbeatOf(undefined, { settings, on: scope.type !== 'effort' });
+  const all = settingsOf(aep);
+  const heartbeat = (scope.type === 'vision' ? scope.vision.beat : efforts[0]?.beat) ?? heartbeatOf(undefined, { settings: all.fields.heartbeat, on: scope.type !== 'effort' });
   if (flags.timer === true) {
     if (scope.type === 'all') return stop('a timer beats for one vision or one effort: name it');
     if (!heartbeat?.minutes) return stop(`the heartbeat of ${scope.title} is off: set heartbeat: in its file first`);
@@ -626,15 +631,17 @@ export function run(root, args = { positional: [], flags: {} }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`, 'utf8');
   const page = report.quiet ? null : file.replace(/\.json$/, '.html');
-  const html = page ? renderHtml(report) : '';
+  const parts = page ? pageOf(report) : null;
+  const written = page && flags.html === true ? writtenPage(parts, all.fields.pages) : null;
   const markdown = renderMarkdown(report);
-  if (page) fs.writeFileSync(page, withWords(html, markdown), 'utf8');
-  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')));
+  if (page) fs.writeFileSync(page, withWords(chatPage(parts), markdown), 'utf8');
+  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written));
   return {
     code: 0,
     output: {
       ...report, page, markdown, steps,
-      text: `${markdown}\n${steps.length ? `\n--- for you, not for the report ---\n${steps.join('\n')}\n` : ''}${flags.html === true && page ? `\n--- the page ---\n${html}` : ''}`,
+      // The page and the Markdown say the same, so only the one asked for is printed.
+      text: `${written ? '' : `${markdown}\n\n`}--- for you, not for the report ---\n${steps.join('\n')}\n${written ? `\n--- the page ---\n${written}` : ''}`,
       summary: report.quiet ? 'nothing changed' : `${TITLES[report.kind].toLowerCase()} on ${scope.title}`,
     },
   };

@@ -1,5 +1,43 @@
 # Changelog
 
+## 5.8.2
+
+Pages in the chat cost a third of what they did, look the same, and are used where they
+should be.
+
+### Added
+
+- **A page an agent writes out is short.** T3 Code takes a page's file in a full-access
+  thread only; in any other the agent writes the page itself. It now writes the words and
+  one link: a heartbeat of 11 KB is 3, a question of 4 is 1. The style and the 35 sketches
+  come from one public file on `cdn.jsdelivr.net`, which runs nothing and learns nothing of
+  the page. `pages: whole` in your settings keeps the style inside. A page's file is still
+  whole and loads nothing.
+- **A working time every effort has, and keeps to.** A commit waits until the spec has an
+  estimate, and the agent is told to finish within it. A wrong estimate stops nothing: the
+  work goes on, and each commit asks for a new one and what happened until it is given. An estimate well over what
+  such efforts took says why, and `aep time` tells where estimates run high. The spec keeps each time with its reason, the
+  reports show it, and `aep time` gives the next estimate the last three reasons. No check is
+  dropped to fit a time.
+- **A reminder to draw.** Beside a question of yours, a hook tells the agent to draw an
+  answer that teaches something, and to just answer the rest. In Claude Code and Codex;
+  Codex asks you to trust the new hook once.
+
+### Changed
+
+- **The explain skill says when to draw**: one idea, one small drawing; several, a page; a
+  yes or no, a fact or a status, words. It is one page instead of two, and an explanation is
+  written once, with no draft and no preview.
+- **`--html` prints the page alone**, not the Markdown it repeats.
+- A step of a page is `<step><b>Its name</b>…`, not `<step name="">`.
+
+### Fixed
+
+- **A heartbeat is never text to save usage.** The timer's message, the scripts and the
+  runtime page now say the same: the page by its path, and where that is refused, the short
+  page. A timer set on an earlier release keeps its old message until it is set again.
+- A sketch alone in a card, as beside each option of a question, filled the whole card.
+
 ## 5.8.1
 
 ### Fixed
