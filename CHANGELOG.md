@@ -30,8 +30,8 @@ touches no words of yours until you accept the diff.
   nothing at all while a check is open.
 - **Build output that stays bounded while an effort runs.** Each heartbeat removes
   what Cargo can no longer use. In an effort that builds all day it takes outputs whose
-  build record is gone and stale caches; older copies wait until nothing builds, since
-  a test run may be about to start one. It reads Cargo's folders before and after 1.100. A project with another build tool names its
+  build record is gone and stale caches; older copies wait until no running Cargo
+  or test program may work in that target, since it may be about to start one. It reads Cargo's folders before and after 1.100. A project with another build tool names its
   own `trim` command. The heartbeat and `aep status` say how much each effort takes
   and how fast it grows, and name one over `output-warn` (100 GB). Measuring reads
   only what changed, so `aep status` is quicker where targets are large.

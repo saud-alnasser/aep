@@ -2767,6 +2767,9 @@ section('disk', async () => {
       const when = new Date(Date.now() - hours * hour);
       fs.utimesSync(at, when, when);
     };
+    // This machine's own builds are not the suite's.
+    const machine = process.env.AEP_PROGRAMS;
+    process.env.AEP_PROGRAMS = ENV.AEP_PROGRAMS;
     const cargoTarget = (name) => {
       const target = tempDir(name);
       const profile = path.join(target, 'debug');
@@ -2792,7 +2795,7 @@ section('disk', async () => {
         write(profile, info, `${path.join(profile, rel)}: ${root}\n`);
         age(path.join(profile, info), hours);
       }
-      write(profile, '.fingerprint/app-0123456789abcdef/dep-lib-app', 'f');
+      write(profile, '.fingerprint/other-0000000000000000/dep-lib-app', 'f');
       age(path.join(profile, 'incremental', 'app-1x2y', 's-old'), 9);
       age(path.join(profile, 'incremental', 'app-1x2y'), 9);
       age(path.join(profile, 'incremental', 'app-3z4w'), 1);
@@ -2873,6 +2876,8 @@ section('disk', async () => {
       unit('aaaaaaaaaaaaaaa2', 'bin-app', main, 9, 'src/main.rs');
       unit('aaaaaaaaaaaaaaa3', 'test-bin-app', ['app-aaaaaaaaaaaaaaa3.exe', 'app-aaaaaaaaaaaaaaa3.d'], 9, 'src/main.rs');
       unit('aaaaaaaaaaaaaaa4', 'lib-app', ['libapp-aaaaaaaaaaaaaaa4.rlib', 'app-aaaaaaaaaaaaaaa4.d'], 9, 'src/lib.rs');
+      unit('aaaaaaaaaaaaaaa6', 'build-script-build', ['build_script_build.exe', 'build_script_build.d'], 7, 'build.rs');
+      unit('aaaaaaaaaaaaaaa7', 'build-script-build', ['build_script_build.exe', 'build_script_build.d'], 9, 'build.rs');
       unit('aaaaaaaaaaaaaaa5', 'run-build-script', ['made.exe'], 9, '');
       write(profile, 'incremental/app-1x/s-1/a.o', 'b'.repeat(2048));
       age(path.join(profile, 'incremental', 'app-1x'), 9);
@@ -2883,7 +2888,40 @@ section('disk', async () => {
     eq(cargoProfiles(newer.target).map((dir) => path.basename(dir)), ['debug'], 'a profile in the layout of Cargo 1.100 is found');
     const freed = trimCargo(newer.target, { hours: 6 });
     ok(freed.files === 3 && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.exe')) && !fs.existsSync(newer.at('aaaaaaaaaaaaaaa2', 'app.pdb')) && !fs.existsSync(path.join(newer.profile, 'incremental', 'app-1x')), 'there too the older copy of a program goes, with its debug file and the stale cache', { freed, files: listFiles(newer.profile) });
-    ok(fs.existsSync(newer.at('aaaaaaaaaaaaaaa1', 'app.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa3', 'app-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa4', 'libapp-aaaaaaaaaaaaaaa4.rlib')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa5', 'made.exe')), 'and the newest, a program\'s own tests, a library and what a build script made stay', listFiles(newer.profile));
+    ok(fs.existsSync(newer.at('aaaaaaaaaaaaaaa1', 'app.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa3', 'app-aaaaaaaaaaaaaaa3.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa4', 'libapp-aaaaaaaaaaaaaaa4.rlib')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa5', 'made.exe')) && fs.existsSync(newer.at('aaaaaaaaaaaaaaa7', 'build_script_build.exe')), 'and the newest, a program\'s own tests, a library, a build script and what one made stay', listFiles(newer.profile));
+    // A test run of what is already built writes nothing, so the machine's programs are looked at too.
+    const programs = process.env.AEP_PROGRAMS;
+    const listing = path.join(tempDir('trim-programs'), 'list.json');
+    process.env.AEP_PROGRAMS = listing;
+    const cargo = { pid: 1, parent: 0, command: 'C:\\rust\\bin\\cargo.exe test' };
+    const away = path.join(tempDir('trim-away'), 'debug');
+    for (const [name, list, stays] of [
+      ['a Cargo that does not show where', () => [cargo], true],
+      ['a test program of this target', (dir) => [{ pid: 2, parent: 0, command: `"${dir}\\debug\\deps\\app.exe" --nocapture` }], true],
+      ['a Cargo whose compiler writes here', (dir) => [cargo, { pid: 2, parent: 1, command: `rustc.exe --crate-name x --out-dir ${dir}\\debug\\deps -C y` }], true],
+      ['one Cargo elsewhere and one that does not show', () => [cargo, { pid: 2, parent: 1, command: `rustc --out-dir ${away}` }, { pid: 3, parent: 0, command: '/usr/bin/cargo nextest run' }], true],
+      ['a machine that will not say', null, true],
+      ['a Cargo whose compiler writes elsewhere', () => [cargo, { pid: 2, parent: 1, command: 'C:\\rust\\toolchain\\cargo.exe test' }, { pid: 3, parent: 2, command: `rustc --out-dir ${away} -C y` }], false],
+      ['a Cargo whose test program is elsewhere', () => [cargo, { pid: 2, parent: 1, command: `"${path.join(away, 'deps', 'it-0123456789abcdef.exe')}"` }], false],
+      ['a program `cargo run` started, and a watcher', () => [{ pid: 1, parent: 0, command: '"C:\\rust bin\\cargo.exe" run --release' }, { pid: 2, parent: 1, command: 'target\\release\\app.exe' }, { pid: 3, parent: 0, command: 'cargo-watch -x test' }], false],
+    ]) {
+      const held = unified('trim-held');
+      if (list) fs.writeFileSync(listing, JSON.stringify(list(held.target)), 'utf8');
+      else fs.rmSync(listing);
+      const kept = trimCargo(held.target, { hours: 6 });
+      ok(kept.busy.length === Number(stays) && fs.existsSync(held.at('aaaaaaaaaaaaaaa2', 'app.exe')) === stays, `an older copy ${stays ? 'stays' : 'goes'} while this runs: ${name}`, kept);
+    }
+    if (programs === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = programs;
+    // Two projects' tests of one name are two programs.
+    const pair = tempDir('trim-pair');
+    for (const [pkg, hash, hours] of [['one', 'cccccccccccccc01', 9], ['two', 'cccccccccccccc02', 7]]) {
+      for (const [file, text] of [[`deps/integration-${hash}.exe`, 'b'], [`deps/integration-${hash}.d`, 'x: tests/integration.rs\n'], [`.fingerprint/${pkg}-${hash}/test-integration-test-integration.json`, '{}']]) { write(pair, `debug/${file}`, text); age(path.join(pair, 'debug', file), hours); }
+    }
+    for (const dir of ['deps', '.fingerprint', '.']) age(path.join(pair, 'debug', dir), 7);
+    eq(trimCargo(pair, { hours: 6 }).files, 0, 'two packages whose tests share a name and a relative root both keep theirs');
+    const { cargoTargetDirs } = await load(path.join(SCRIPTS, 'disk.mjs'));
+    eq(cargoTargetDirs('[build]\ntarget-dir = "../t"\nbuild-dir = \'{workspace-root}/../b\'\n[x]\nbuild-dir = "no"\n'), ['../t', './../b'], 'a build folder kept apart from the target counts too');
+    eq(cargoTargetDirs('[build]\nbuild-dir = "{cargo-cache-home}/b"\n'), [], 'and one every project shares does not');
     const building = unified('trim-unified-busy');
     fs.utimesSync(path.join(building.profile, 'build', 'app', 'aaaaaaaaaaaaaaa1', 'fingerprint', 'invoked.timestamp'), new Date(), new Date());
     const during = trimCargo(building.target, { hours: 6 });
@@ -2950,6 +2988,8 @@ section('disk', async () => {
       ok(/takes .*over the 0\.001 GB of output-warn/.test(listed), 'and aep status names it too', listed);
       ok(aep(repo, 'catchup', opened.effort, '--json').out?.output === null, 'a catch-up asked for by the human trims and measures nothing');
     }
+
+    if (machine === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = machine;
 
     // Status trims each open effort's target, inside its worktree or reached from it.
     const repo = installedRepo('disk-trim');
@@ -3528,7 +3568,7 @@ section('guard', async () => {
   for (const command of ['cat .aep/scratch/board/index.html > copy.html', 'node .aep/scripts/aep.mjs board', 'node .aep/scripts/aep.mjs note 3-x "Writing the parser"']) eq(shell(command), null, `reading it, building it and aep note are not: ${command}`);
   eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
 
-  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html', 'echo a\\ #b; echo x > .aep/scratch/board/index.html', 'n=${#f[@]}; echo x > .aep/scratch/board/index.html', 'echo a` #b; echo x > .aep/scratch/board/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
+  for (const command of ['# here\'s the board\necho x > .aep/scratch/board/index.html', 'if true; then echo x > .aep/scratch/board/index.html; fi', 'echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html', 'echo a\\ #b; echo x > .aep/scratch/board/index.html', 'n=${#f[@]}; echo x > .aep/scratch/board/index.html', 'echo a` #b; echo x > .aep/scratch/board/index.html', 'echo `date` # it\'s fine\necho x > .aep/scratch/board/index.html', 'if ($true) { ls }# it\'s done\necho x > .aep/scratch/board/index.html', 'if ($true) {# it\'s done\necho x > .aep/scratch/board/index.html\n}', 'echo `date` # it\'s\necho a\\ #b; echo x > .aep/scratch/board/index.html', 'cd C:/x\\ # it\'s\necho x > .aep/scratch/board/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
   for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'grep -c ">" .aep/scratch/board/index.html', 'grep "=>" .aep/scratch/board/index.html | head', '(cd .aep/scratch/board && ls); echo hi > out.txt', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
 
   // Only git, the runtime or the session's own folder says what is the project's.
@@ -3718,6 +3758,7 @@ section('guard', async () => {
       [sh('flock /tmp/l -c "gh pr merge 12"'), 'ask', 'flock -c after its lock file'],
       [sh('setsid gh pr merge 12'), 'allow', 'setsid, a granted merge'],
       [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
+      ...['echo `date` # it\'s fine', 'v=`git rev-parse HEAD` # don\'t touch', 'if ($true) { ls }# it\'s done', 'if ($true) {# it\'s done'].map((line) => [sh(`${line}\ngit push --force`), 'ask', `a force push after a comment one shell reads there: ${line}`]),
       [sh('n=${#files[@]}; git push --force'), 'ask', 'a force push after ${#name}, which opens no comment'],
       [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
       [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],

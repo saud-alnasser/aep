@@ -1024,14 +1024,18 @@ where provably its own: in each profile (a folder holding
 (`.exe`, `.pdb`, `.dwp`, or no extension), last written more than `trim-after`
 hours ago (default 6; 0 never): each whose build record
 (`.fingerprint/<package>-<hash>`) is gone, which Cargo can never use again, and
-each copy but the newest of its name, with the 16-hex-digit hash taken out, and
-its crate root, which its dep-info (`.d`) names first (one with none is kept);
+each copy but the newest of its name, with the 16-hex-digit hash taken out, its
+package and kind, which its record names, and its crate root, which its dep-info
+(`.d`) names first (one with none is kept);
 and every `incremental` cache as old. A missing record counts only where the
 newest output has its own. Libraries are never trimmed: two sharing a name are often
 both current. In a profile where anything in `deps` or `incremental`, or one of
-its folders, was written in the last ten minutes, a build or a test may be
-running: there every copy with a record stays, since Cargo leaves a fresh one's
-time alone and a test run may be about to start it. From Cargo 1.100 a profile is
+its folders, was written in the last ten minutes, every copy with a record stays,
+and so it does while a running program names the target, a Cargo runs that shows
+no other place it works in, or the machine will not say: Cargo leaves a fresh
+copy's time alone and writes nothing before a test run starts it. A copy built
+with other features may be the one that goes, and costs its own rebuild. A build
+script's program always stays. From Cargo 1.100 a profile is
 a folder with a `.cargo-build-lock`, and each unit keeps its outputs and its
 record in `build/<package>/<hash>/`: the same rules hold there, by the kind its
 record names, and no output is without a record. A cache is renamed before it is

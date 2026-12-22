@@ -701,14 +701,37 @@ function splitPlain(src, marks) {
   return commands;
 }
 
+/** Whether a `#` at a word's start may open a comment: not in `${#name}`. */
+const opensComment = (src, at) => !(src[at - 1] === '{' && src[at - 2] === '$');
+
+/** A `#` that opens a comment in one shell and is part of a word in another: after an escaped space, a closing backtick's space, or a brace. */
+const EITHER = /(?:[\\`][ \t]|(?<!\$)\{|\})#/g;
+
 /**
- * Whether a `#` at a word's start opens a comment: not after a brace, where it
- * is `${#name}`, nor after a space PowerShell's backtick escapes. What is read
- * as a comment is read by nothing else, so in doubt it is none.
+ * The readings of a command whose `#` may be either, as texts that are plain
+ * about it: the comment cut out, or the `#` made a letter. A quote in it hides
+ * what follows in one reading and not in the other, so the guard judges each.
+ * The first four are taken every way, and the rest all one way or the other.
  */
-function opensComment(src, at) {
-  const before = src[at - 1] ?? '';
-  return !/[{}]/.test(before) && !(/\s/.test(before) && before !== '\n' && src[at - 2] === '`');
+function readingsOf(command) {
+  const places = [...command.matchAll(EITHER)].map((match) => match.index + match[0].length - 1);
+  if (!places.length) return [];
+  const own = Math.min(places.length, 4);
+  return Array.from({ length: 2 ** (own + (places.length > own ? 1 : 0)) }, (_, way) => {
+    let out = '';
+    let from = 0;
+    places.forEach((at, index) => {
+      if (at < from) return;
+      out += command.slice(from, at);
+      from = at + 1;
+      if ((way >> Math.min(index, own)) & 1) out += '_';
+      else {
+        const close = command.indexOf('\n', at);
+        from = close < 0 ? command.length : close;
+      }
+    });
+    return out + command.slice(from);
+  });
 }
 
 function balanced(src, open) {
@@ -1560,7 +1583,6 @@ function prepared(text) {
   const inner = [];
   let out = '';
   let quote = null;
-  let escaped = null;
   for (let at = 0; at < src.length; at += 1) {
     const ch = src[at];
     if (quote !== "'" && ch === '$' && src[at + 1] === '(') {
@@ -1575,13 +1597,12 @@ function prepared(text) {
         at += 1;
       }
       out += QUOTED[src[at]] ?? src[at] ?? '';
-    } else if (ch === '#' && escaped !== at - 1 && /^[\s;&|()]?$/.test(src[at - 1] ?? '') && opensComment(src, at)) {
+    } else if (ch === '#' && /^[\s;&|(){}]?$/.test(src[at - 1] ?? '') && opensComment(src, at)) {
       // A comment, whose apostrophe opens no quote.
       const close = src.indexOf('\n', at);
       at = (close < 0 ? src.length : close) - 1;
     } else if (ch === '\\' && /[\s"'\\$`;&|()<>{}#]/.test(src[at + 1] ?? '')) {
       at += 1;
-      escaped = at;
       out += QUOTED[src[at]] ?? `\\${src[at]}`;
     } else if (ch === '`' && !/\s/.test(src[at + 1] ?? ' ') && src.indexOf('`', at + 1) > at + 1) {
       const close = src.indexOf('`', at + 1);
@@ -1932,6 +1953,14 @@ function reasonFor(found) {
  * null means no opinion, and the normal permission flow runs.
  */
 export function decide(toolName, toolInput = {}, context = {}) {
+  const said = judge(toolName, toolInput, context);
+  if (said.decision === 'deny' || !SHELL_TOOLS.has(toolName)) return said;
+  const weight = { deny: 2, ask: 1 };
+  return readingsOf(String(toolInput?.command ?? '')).map((command) => judge(toolName, { ...toolInput, command }, context))
+    .reduce((strictest, one) => ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0) ? one : strictest), said);
+}
+
+function judge(toolName, toolInput = {}, context = {}) {
   const input = toolInput ?? {};
   let found = null;
   let ctx = null;

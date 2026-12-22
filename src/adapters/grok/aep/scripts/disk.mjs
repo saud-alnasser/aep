@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
+import { programs } from './footprint.mjs';
 
 export const GB = 1024 ** 3;
 
@@ -288,8 +289,9 @@ export const CACHEDIR_SIGNATURE = 'Signature: 8a477f597d28d172789f06886806bc55';
 const REACH_DEPTH = 6;
 const REACH_SKIP = new Set(['.git', 'node_modules']);
 
-/** The `build.target-dir` a Cargo config's text sets, or null. */
-export function cargoTargetDir(text) {
+/** The folders a Cargo config's text builds into: `build.target-dir`, and `build.build-dir`, which Cargo may keep apart from it. */
+export function cargoTargetDirs(text) {
+  const out = [];
   let inBuild = false;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
@@ -298,17 +300,17 @@ export function cargoTargetDir(text) {
       inBuild = table[1].trim() === 'build';
       continue;
     }
-    const set = /^(build\.)?target-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
+    const set = /^(build\.)?(?:target|build)-dir\s*=\s*(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(line);
     if (set && (inBuild || set[1])) {
-      if (set[2] !== undefined) return set[2];
       try {
-        return JSON.parse(`"${set[3]}"`);
+        out.push(set[2] ?? JSON.parse(`"${set[3]}"`));
       } catch {
-        return null;
+        // Not a path anyone can read.
       }
     }
   }
-  return null;
+  // Only the workspace's own root can be filled in here; the cache every project shares is nobody's.
+  return out.map((dir) => dir.replaceAll('{workspace-root}', '.')).filter((dir) => dir && !/[{}]/.test(dir));
 }
 
 function isDir(at) {
@@ -373,8 +375,7 @@ export function reachOf(dir, { deadline = Infinity } = {}) {
     } catch {
       continue;
     }
-    const set = cargoTargetDir(text);
-    if (set) add(path.resolve(root, set), `.cargo/${name}`);
+    for (const set of cargoTargetDirs(text)) add(path.resolve(root, set), `.cargo/${name}`);
     break;
   }
   return { targets: [...found.values()], partial };
@@ -485,11 +486,12 @@ function checkoutAbove(at) {
 // record (`.fingerprint/<package>-<hash>`) is gone Cargo can never use again,
 // so it goes even while a build runs, as an old cache does: the efforts that
 // build all day are the ones that grow. An older copy that still has its record
-// may be the one a test run is about to start, however old it is, so it goes only
-// while nothing builds, and the newest copy of a name never does. Copies are one
+// may be the one a test run is about to start, however old it is: such a run writes
+// nothing first. So it goes only where no running program may work in this
+// target, and the newest copy of a name never does. Copies are one
 // executable's only where their dep-info (`<name>-<hash>.d`) names the same
-// crate root: two crates' `tests/integration.rs` share a name, not a root,
-// and both stay. One without dep-info is never trimmed.
+// crate root, and their records the same package: two crates' `tests/integration.rs`
+// share a name, and both stay. One without dep-info is never trimmed.
 
 /** A profile a build wrote to within this long may have one running, so its older copies stay. */
 export const TRIM_QUIET_MS = 10 * 60 * 1000;
@@ -546,10 +548,10 @@ export function cargoProfiles(target) {
  * Trims what Cargo no longer uses in the target at `target`, where it was last
  * written before `hours` ago: in each profile's `deps`, every executable or
  * debug file whose build record is gone, and every copy but the newest of its
- * name and crate root; in `incremental`, every cache. A profile written to in the
- * last ten minutes keeps every copy that has its record. Returns
- * `{ bytes, files, busy }`, where `busy` names each such profile.
- * `dryRun` only counts.
+ * package, kind and crate root; in `incremental`, every cache. A profile written
+ * to in the last ten minutes, or whose target a running program may build or
+ * test in, keeps every copy that has its record. Returns `{ bytes, files, busy }`,
+ * where `busy` names each such profile. `dryRun` only counts.
  */
 export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = {}) {
   const out = { bytes: 0, files: 0, busy: [] };
@@ -588,7 +590,6 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     for (const name of ['.', 'deps', '.fingerprint', 'build', 'incremental']) recent = Math.max(recent, mtime(path.join(profile, name)));
     for (const item of [...deps, ...units, ...caches]) recent = Math.max(recent, item.stats.mtimeMs);
     const busy = now - recent < TRIM_QUIET_MS;
-    if (busy) out.busy.push(profile);
     const take = ({ file, size }) => {
       try {
         if (!dryRun) fs.unlinkSync(longForm(file));
@@ -606,14 +607,13 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     const together = units.flatMap(({ entry, file, stats }) => {
       const extension = path.extname(file);
       if (!entry?.isFile() || !TRIMMED.has(extension.toLowerCase())) return [];
-      // Its name may carry the hash or not, and its record says what kind it is: a program, or its tests.
-      const stem = path.basename(file, extension);
-      const kind = listedNames(path.join(path.dirname(file), '..', 'fingerprint')).find((name) => name.endsWith('.json')) ?? '';
-      return [{ file, size: stats.size, when: stats.mtimeMs, name: `${kind}/${stem.replace(/-[0-9a-f]{16}$/, '')}`, extension }];
+      // Its name may carry the hash or not.
+      const unit = path.resolve(path.dirname(file), '..');
+      return [{ file, size: stats.size, when: stats.mtimeMs, name: path.basename(file, extension).replace(/-[0-9a-f]{16}$/, ''), extension, unit: path.join(unit, 'fingerprint'), from: path.basename(path.dirname(unit)) }];
     });
     // Read only where the newest output has its record: a Cargo that names its
     // records another way would make every file look like one without.
-    const records = new Set(listedNames(path.join(profile, '.fingerprint')).map((name) => name.slice(-16)));
+    const records = new Map(listedNames(path.join(profile, '.fingerprint')).map((name) => [name.slice(-16), name]));
     const newest = outputs.reduce((best, item) => (best && best.when >= item.when ? best : item), null);
     const useless = newest && records.has(newest.hash) ? outputs.filter((item) => item.when < cutoff && !records.has(item.hash)) : [];
     useless.forEach(take);
@@ -621,15 +621,19 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     for (const item of busy ? [] : [...outputs.filter((one) => !useless.includes(one)), ...together]) {
       const root = crateRoot(`${item.file.slice(0, item.file.length - item.extension.length)}.d`);
       if (!root) continue;
-      const name = `${item.name}${item.extension}\0${root}`;
+      // The record says whose it is and what kind: a program, or its tests. A
+      // build script's program is one build's in several copies, so it stays.
+      const record = records.get(item.hash);
+      const kind = listedNames(item.unit ?? path.join(profile, '.fingerprint', record ?? '-')).find((one) => one.endsWith('.json')) ?? '';
+      if (kind.startsWith('build-script')) continue;
+      const name = [item.from ?? record?.slice(0, -17) ?? '', kind, `${item.name}${item.extension}`, root].join('\0');
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name).push(item);
     }
-    for (const copies of groups.values()) {
-      if (copies.length < 2) continue;
-      copies.sort((a, b) => b.when - a.when);
-      copies.slice(1).filter((copy) => copy.when < cutoff).forEach(take);
-    }
+    const older = [...groups.values()].flatMap((copies) => copies.sort((a, b) => b.when - a.when).slice(1).filter((copy) => copy.when < cutoff));
+    // Looked at last, just before they go, since a run may start at any time.
+    if (busy || (older.length && buildingIn(target))) out.busy.push(profile);
+    else older.forEach(take);
     for (const { file: dir, stats } of caches) {
       if (stats.mtimeMs >= cutoff) continue;
       const size = treeSize(dir).bytes;
@@ -640,6 +644,44 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
     }
   }
   return out;
+}
+
+/** What builds or tests Rust. A watcher starts one of these, which is then judged itself. */
+const BUILDERS = /^(?:cargo(?!-watch)|rustc|rustdoc|nextest|cross$|miri)/;
+/** Where a build shows it works: what a compiler writes to, or a test program's own path. */
+const WORKS_IN = /--out-dir[ =]"?((?:[a-z]:)?\/[^"]*?)(?:"|\s|$)|^\s*"?((?:[a-z]:)?\/[^"]*?\/(?:deps|out)\/[^/"\s]+)/i;
+
+/**
+ * Whether something may build or test in the target at `target` now, by the
+ * programs running: one that names it, or a Cargo that shows no other place it
+ * works in. True where the machine will not say.
+ */
+function buildingIn(target) {
+  let running = null;
+  try {
+    running = programs();
+  } catch {
+    // As one that will not say.
+  }
+  if (!Array.isArray(running)) return true;
+  const plain = (text) => String(text).replace(/[\\/]+/g, '/').toLowerCase();
+  const places = [...new Set([target, actual(target)].filter(Boolean).map((dir) => `${plain(path.resolve(dir))}/`))];
+  const here = (text) => places.some((place) => `${plain(text)}/`.includes(place));
+  if (running.some((item) => here(item.command))) return true;
+  const named = (item) => path.posix.basename(/^\s*(?:"([^"]+)"|(\S+))/.exec(plain(item.command))?.slice(1).find(Boolean) ?? '').replace(/\.exe$/, '');
+  const under = new Map();
+  for (const item of running) under.set(item.parent, [...(under.get(item.parent) ?? []), item]);
+  const elsewhere = (item) => {
+    const shown = WORKS_IN.exec(String(item.command).replace(/[\\/]+/g, '/'));
+    return shown !== null && !here(actual(shown[1] ?? path.dirname(shown[2])) ?? '');
+  };
+  return running.filter((item) => BUILDERS.test(named(item))).some((item) => {
+    const seen = new Set([item]);
+    for (const one of seen) for (const child of under.get(one.pid) ?? []) seen.add(child);
+    if ([...seen].some(elsewhere)) return false;
+    // `cargo run` starts one program and no other.
+    return !(/\scargo(?:\.exe)?"?\s+r(?:un)?\s/.test(` ${plain(item.command).replace(/^"?[^"]*\/(?=cargo)/, '')} `) && (under.get(item.pid) ?? []).some((child) => !BUILDERS.test(named(child))));
+  });
 }
 
 /** The folders in `dir`, by full path. */
