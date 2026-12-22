@@ -81,4 +81,4 @@ Words first, with a picture where it saves reading. In a reply:
 
 One visual a reply is the usual most, with the key points in words beside it.
 Where the runtime can render one (`[[skills/effort/runtimes]]`), draw it in the
-chat itself. Elsewhere the text bars carry it.
+chat itself, never a separate site. Elsewhere the text bars carry it.

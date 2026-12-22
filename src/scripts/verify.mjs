@@ -5227,7 +5227,14 @@ section('catchup', async () => {
   eq([...rail.matchAll(/<li(?: class="(\w)")?><small>(\w+)<\/small>\s*(?:<span>)?([^<]*)/g)].map((m) => [m[1] ?? '', m[2], m[3]]), [['g', 'Done', 'The parser'], ['b', 'Now', 'The export'], ['', 'Next', 'Review']], 'what an effort did, does and does next stand one under another, all in sight');
   const way = /<ol class="road"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
   eq([...way.matchAll(/<li class="(\w+)">(?:<svg[\s\S]*?<\/svg>)<b>([^<]*)<\/b>/g)].map((m) => m[2]), ['Up next', 'Plan', 'Build', 'Prove', 'Review', 'Land', 'Landed'].filter((name) => way.includes(`<b>${name}</b>`)), 'the head of the report is the road, its stages in order');
-  ok(['Plan', 'Build', 'Prove', 'Review', 'Land'].every((name) => way.includes(`<b>${name}</b>`)) && /<b>#6<\/b> needs you[\s\S]*<b>#4<\/b> stopped[\s\S]*and 3 more/.test(way), 'where every open effort stands at its stage, what needs you first and the rest counted', way);
+  ok(['Plan', 'Build', 'Prove', 'Review', 'Land'].every((name) => way.includes(`<b>${name}</b>`)) && /<u>needs you<\/u> <b>#6<\/b>[\s\S]*<u>stopped<\/u> <b>#4<\/b>[\s\S]*<u>failed<\/u> <b>#5<\/b>/.test(way), 'where every open effort stands at its stage, what needs you first', way);
+  // Many at once: whole cards for what needs a look, one short entry for the rest.
+  const crowd = (n) => make({ input: { efforts: { ...input.efforts, '11-run': { thread: 'running', now: 'the import' } } }, efforts: [effort('4-stop'), effort('6-ask', { waiting: ['Which?'] }), ...Array.from({ length: n }, (_, i) => effort(`${11 + i}-run`))], merged: [] });
+  const [six, seven] = [crowd(4), crowd(5)].map((report) => [catchup.renderHtml(report), catchup.renderMarkdown(report)]);
+  ok(!six.join('').includes('Need nothing from you') && seven.every((text) => text.includes('Need nothing from you')), 'up to six open efforts are drawn whole, and past six the rest are brief');
+  const [calls, quietly] = seven[0].slice(seven[0].indexOf('<h2>Open efforts')).split('<h2>Need nothing from you');
+  eq([calls, quietly].map((part) => [...part.matchAll(/<h3>#(\d+)/g)].map((m) => m[1]).sort().join(' ')), ['4 6', '11 12 13 14 15'], 'what needs the human or stopped keeps its whole card, and every other effort is still there');
+  ok(/The import/.test(quietly) && !/Checks|class="rail"/.test(quietly) && /\*\*#11 · Run\*\* running: the import/.test(seven[1]) && (seven[1].match(/1 of 4 checks/g) ?? []).length === 2, 'a brief one says its stage and what it does now, in both forms', seven[1]);
   const two = catchup.renderHtml(make({ efforts: [effort('2-run', { measures }), effort('6-ask', { waiting: ['Which?'] })], merged: [] }));
   ok(!/<details|<menu|<input/.test(two), 'and the same with two efforts');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
@@ -7208,8 +7215,10 @@ section('page', async () => {
 
   // The road: every stage, who stands there, what needs the human first, and no name twice.
   const stages = ['plan', 'build', 'prove', 'review', 'land'];
-  const way = glass.road({ stages, next: 2, landed: 0, efforts: [{ at: 1, tone: 'b', id: '#1', name: 'A', word: 'running' }, { at: 1, tone: 'y', id: '#2', name: 'B', word: 'needs you' }, { at: 1, tone: 'b', id: '#3', name: 'C', word: 'running' }, { at: 1, tone: 'b', id: '#4', name: 'D', word: 'running' }] });
-  eq([[...way.matchAll(/<li class="(\w+)">/g)].map((m) => m[1]).join(' '), [...way.matchAll(/<p class="\w"><b>(#\d)/g)].map((m) => m[1]).join(' '), /and 2 more/.test(way), /Landed/.test(way), /<b>Up next<\/b><strong>2<\/strong>/.test(way)], ['n off y off off off', '#2 #1', true, false, true], 'the road has each stage, the one that needs you first, the rest counted, and an end only where something is there');
+  const way = glass.road({ stages, next: 2, landed: 0, efforts: [{ at: 1, tone: 'b', id: '#1', name: 'A', word: 'running' }, { at: 1, tone: 'y', id: '#2', name: 'B', word: 'needs you' }, { at: 1, tone: 'b', id: '#3', name: 'C', word: 'running' }, { at: 1, tone: 'b', id: '#4', name: 'D', word: 'running' }, { at: 1, tone: 'r', id: '#5', name: 'E', word: 'stopped' }] });
+  eq([[...way.matchAll(/<li class="(\w+)">/g)].map((m) => m[1]).join(' '), [...way.matchAll(/<p class="(\w)"><u>(.*?)<\/u> <b>(.*?)<\/b>/g)].map((m) => `${m[1]} ${m[2]} ${m[3].replace(/<[^>]*>/g, '')}`), /Landed/.test(way), /<b>Up next<\/b><strong>2<\/strong>/.test(way)], ['n off y off off off', ['y needs you #2 B', 'r stopped #5 E', 'b running #1, #3, #4'], false, true], 'the road has each stage, what needs you first, those in one state together with the state said once, and an end only where something is there');
+  const full = glass.road({ stages, efforts: Array.from({ length: 12 }, (_, i) => ({ at: 0, tone: 'b', id: `#${i + 1}`, name: 'x', word: 'running' })) });
+  ok((full.match(/<p\b/g) ?? []).length === 1 && /<u>running<\/u> <b>.*#5<\/span> and 7 more<\/b>/.test(full), 'twelve at one stage are five numbers and how many more', full);
 
   // No page needs a legend: a tone stands beside its word, and nothing says what can be pressed.
   ok(Object.values(both).every(({ html }) => !/class="(?:key|press)"|[Pp]ress (?:a step|for more|to filter)/.test(html)), 'no page has a key, or says that something can be pressed');

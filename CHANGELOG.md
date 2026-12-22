@@ -102,7 +102,8 @@ touches no words of yours until you accept the diff.
 - **Every report has a ready page.** `aep page` draws a landed effort, a question, a
   block or a plan from a few words of the agent's and what the repository knows, as a
   page and as Markdown. The catch-up and the heartbeat share the look, with the effort
-  that needs you first.
+  that needs you first. With more than six open, those that need nothing from you
+  take one short entry each.
 - **A time to aim for, and what it really took.** Every spec sets a working time, estimated
   from what earlier efforts took. A hook counts it, so no model does, and tells the
   agent at three quarters and when it is used. If more is needed, `aep time` moves it

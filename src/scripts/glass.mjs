@@ -97,7 +97,7 @@ export const LINES = '.line{fill:none;stroke:var(--q);stroke-width:2;stroke-line
  * what has landed, a sketch each, joined as one road, with every effort standing
  * at the stage it has reached. A count stands only at the two ends.
  */
-export const ROAD = '.road{--c:var(--q);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin:0;padding:0;list-style:none;text-align:center;font-size:var(--t1);line-height:1.3}.road>li{position:relative}.road svg{display:block;height:56px;max-width:100%;margin:0 auto var(--s2)}.road>.off svg{opacity:.5}.road>.off>b{color:var(--q);font-weight:400}.road>li+li::before{content:"";position:absolute;right:calc(50% + 34px);top:27px;width:calc(100% - 60px);height:2px;background:var(--l)}.road strong{display:block;font-size:var(--t5);line-height:1.2;color:var(--c)}.road p{margin-top:var(--s2);color:var(--c);font-weight:600}.road p b{display:block;color:var(--foreground,var(--ink))}@media(max-width:560px){.road{grid-auto-flow:row;gap:var(--s3)}.road>li{display:grid;grid-template-columns:var(--s7) 5rem 1fr;gap:0 var(--s3);align-items:center;text-align:left}.road svg{height:40px;margin:0}.road svg,.road>li>b{grid-row:1}.road p,.road strong{grid-column:3;margin:0}.road p b{display:inline}.road>.off,.road>li+li::before{display:none}}';
+export const ROAD = '.road{--c:var(--q);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s2);margin:0;padding:0;list-style:none;text-align:center;font-size:var(--t1);line-height:1.3}.road>li{position:relative}.road svg{display:block;height:56px;max-width:100%;margin:0 auto var(--s2)}.road>.off svg{opacity:.5}.road>.off>b{color:var(--q);font-weight:400}.road>li+li::before{content:"";position:absolute;right:calc(50% + 34px);top:27px;width:calc(100% - 60px);height:2px;background:var(--l)}.road strong{display:block;font-size:var(--t5);line-height:1.2;color:var(--c)}.road p{margin:var(--s2) calc(-1*var(--s1)) 0}.road p b{display:block;text-wrap:balance;color:var(--foreground,var(--ink))}.road p b span{white-space:nowrap}.road u{display:inline;margin:0;font-size:var(--t1);font-weight:600;line-height:1.3;text-decoration:none;color:var(--c)}' + shapes('.road u', ['', '.road p.b u', '.road p.y u', '.road p.r u', '.road p.n u'], '.6em') + '.road u::before{display:inline-block;margin-right:var(--s1)}@media(max-width:560px){.road{grid-auto-flow:row;gap:var(--s3)}.road>li{display:grid;grid-template-columns:var(--s7) 5rem 1fr;gap:0 var(--s3);align-items:center;text-align:left}.road svg{height:40px;margin:0}.road svg,.road>li>b{grid-row:1}.road p,.road strong{grid-column:3;margin:0}.road p b{display:inline;margin-left:var(--s2)}.road>.off,.road>li+li::before{display:none}}';
 
 /**
  * The same look for a page that is written out inside a chat, where each letter
@@ -122,7 +122,7 @@ small{font-size:var(--t1);color:var(--q)}
   [/<i[ >]|class="(?:[^"]* )?old/, ':root{--z:repeating-linear-gradient(135deg,color-mix(in oklab,var(--q),transparent 45%) 0 3px,color-mix(in oklab,var(--q),transparent 82%) 0 7px)}'],
   [/<i[ >]/, 'i{display:block;height:var(--s4);margin:var(--s1) 0 var(--s4);border-radius:6px;--w:calc((100% + 4px)/var(--n));background:linear-gradient(#ffffff70,#fff0 45%),linear-gradient(90deg,var(--g) calc(var(--d)*var(--w) - 2px),var(--c) 0 calc((var(--d) + var(--h,0))*var(--w) - 2px),var(--l) 0);-webkit-mask:var(--m);mask:var(--m);--m:repeating-linear-gradient(90deg,#000 0 calc(var(--w) - 4px),#0000 0 var(--w))}i:last-child{margin-bottom:0}i.old{background:linear-gradient(90deg,#0000 calc(var(--d)*var(--w) - 2px),var(--k) 0),linear-gradient(90deg,#0000 calc(var(--d)*var(--w) - 2px),var(--l) 0),var(--z)}'],
   [/<em /, 'em{display:block;width:2px;height:var(--s5);margin:calc(-1*(var(--s6) + var(--s1))) 0 var(--s3) calc(var(--p)*1%);background:currentColor}'],
-  [/class="k[ "]/, '.k{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}.k>*{min-width:0}.even>:last-child:nth-child(odd){grid-column:1/-1}'],
+  [/class="k[ "]/, 'u+.k{margin-top:var(--s3)}.k{display:grid;gap:var(--s4);grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}.k>*{min-width:0}.even>:last-child:nth-child(odd){grid-column:1/-1}'],
   [/class="w[ "]/, '.w{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--s3)}.w b{color:var(--c)}.w small b{color:var(--foreground,var(--ink));font-size:var(--t4)}'],
   [/<details/, 'summary{width:fit-content;padding:var(--s2) var(--s4);border-radius:10px;font-size:var(--t1);font-weight:600;line-height:1.3;cursor:pointer;background:var(--k);box-shadow:inset 0 0 0 1px var(--l),inset 0 -3px var(--l)}summary:hover{box-shadow:inset 0 0 0 1px var(--q),inset 0 -3px var(--l)}summary:focus-visible{outline:2px solid;outline-offset:2px}details>*+*{margin-top:var(--s3)}details[open]>summary{color:var(--q)}pre{overflow-x:auto;font-size:var(--t1)}'],
   [/class="no"/, '.no{display:inline-grid;place-items:center;flex:none;width:var(--s6);height:var(--s6);border-radius:50%;font-size:var(--t3);font-weight:600;color:var(--c);background:color-mix(in oklab,var(--c) 14%,var(--k));box-shadow:inset 0 0 0 2px var(--c)}h3 .no{margin-right:var(--s2)}'],
@@ -172,15 +172,23 @@ export function chatPage({ title, body }) {
 
 /**
  * The road (`ROAD`): `efforts` are `{ at, tone, id, name, word }`, `at` the stage
- * from 0, their words already safe. An end with nothing in it is left out.
+ * from 0, their words already safe. Those at one stage in one state stand together,
+ * with the state said once: one of them by its name, several by their numbers, and
+ * past `most` the rest are counted. An end with nothing in it is left out.
  */
-export function road({ stages, efforts, next = 0, landed = 0, most = 3 }) {
+export function road({ stages, efforts, next = 0, landed = 0, most = 6 }) {
   const end = (key, name, n, tone) => (n ? `<li class="${tone}">${sketch(STAGE_SKETCH[key])}<b>${name}</b><strong>${Number(n)}</strong></li>` : '');
   const urgent = ['y', 'r', 'b', 'n', 'g'];
   const stops = stages.map((stage, at) => {
     const here = efforts.filter((effort) => effort.at === at).sort((a, b) => urgent.indexOf(a.tone) - urgent.indexOf(b.tone));
-    const more = here.length > most ? here.length - most + 1 : 0;
-    return `<li class="${here[0]?.tone ?? 'off'}">${sketch(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${here.slice(0, more ? most - 1 : most).map((effort) => `<p class="${effort.tone}"><b>${effort.id}${effort.name ? ` ${effort.name}` : ''}</b> ${effort.word}</p>`).join('')}${more ? `<p class="n">and ${more} more</p>` : ''}</li>`;
+    const groups = new Map();
+    for (const effort of here) groups.set(`${effort.tone} ${effort.word}`, [...(groups.get(`${effort.tone} ${effort.word}`) ?? []), effort]);
+    const stand = [...groups.values()].map((all) => {
+      const shown = all.length > most ? all.slice(0, most - 1) : all;
+      const who = all.length === 1 ? `${all[0].id}${all[0].name ? ` ${all[0].name}` : ''}` : shown.map((one) => `<span>${one.id || one.name}</span>`).join(', ');
+      return `<p class="${all[0].tone}"><u>${all[0].word}</u> <b>${who}${all.length > shown.length ? ` and ${all.length - shown.length} more` : ''}</b></p>`;
+    }).join('');
+    return `<li class="${here[0]?.tone ?? 'off'}">${sketch(STAGE_SKETCH[stage])}<b>${stage.charAt(0).toUpperCase()}${stage.slice(1)}</b>${stand}</li>`;
   }).join('');
   return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g')}</ol>`;
 }

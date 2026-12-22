@@ -861,8 +861,11 @@ for anything else has no colour; red stopped, failed or lost; striped grey how i
 before; empty not done yet. A state is a small shape and its word, not a pill: a dot
 done, an arrow running, a diamond the human's, a square stopped, a ring none of
 these, so it is told without its colour too. The work as a whole is one picture, the
-road: a named sketch for each stage, joined, with every effort standing at its own,
-and a count only at the two ends. What an effort did, does and does next stand one
+road: a named sketch for each stage, joined, with every effort standing at its own.
+Those in one state stand together, their numbers in a row and the state said once,
+and only the two ends are a count. Past six open efforts, a report draws whole only
+those that need the human, stopped or take too much disk; the rest follow in one
+sheet, the state said once, each its stage and what it does now. What an effort did, does and does next stand one
 under another on a rail. No page carries a key, and none hides what it says: a
 report has nothing to press, and the board only the links of its bar.
 

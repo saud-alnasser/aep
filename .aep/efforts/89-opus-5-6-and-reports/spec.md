@@ -5,7 +5,7 @@ effort: high
 merge: human
 bypass: never
 allow: []
-build: 4
+build: 5
 reviewed: 712f3794974281bf04c5de1ab99e9289ed83b44d
 rounds: 1
 review: 6 rounds over 3 builds, every Important fixed; the last fixes tested, not reviewed again
@@ -98,6 +98,11 @@ entrypoint changed before they accepted the diff.
   and encode this into the rule".
 - "the model should by default estimate time [...] if it needs more then it nudges the
   time records in the specs how much it was set and how much is took".
+- After seeing every report and the board: "unnecessary interactive behaviours are not
+  useful [...] redo the templates to remove" them, as a rule for UI; the sketches "are
+  amazing [...] it helps to understand"; and "the badges or titles in board i.e. 1
+  thing needs you nums and labels needs a better way of representing both in board
+  and templates".
 - After the merge the human wants the local plugins updated and every AEP
   repository beside this one upgraded. Those are their own efforts.
 
@@ -136,7 +141,9 @@ entrypoint changed before they accepted the diff.
 - [x] A heartbeat trims what no build can use from each open effort, also one that is building, runs a project's own `trim`, never takes what a running build or test may need, and says what each effort takes, how it grew, and which is over its limit: `disk` and `catchup` passed (229, 82); a run beside real Cargo 1.100 kept what its tests needed
 - [ ] `/aep:explain` explains anything in words and drawings of its own choice, in one look, with a reference of parts that is no limit
 - [ ] `aep page` draws a landed effort, a question, a block, a plan and an explanation from a few words and the repository's facts, as a page and as Markdown, and refuses what breaks the look
-- [ ] No page or board has a legend or says what can be pressed: every colour stands beside its word, and buttons look like buttons
+- [ ] No page or board has a legend, and none hides what it says behind a press: every colour stands beside its word, a state is a shape and its word, and the board's bar has the only links
+- [ ] The board and the catch-up open with one picture of the work, every effort at its stage; what needs the human is named, not counted; and an effort's done, now and next are in the open
+- [ ] One set of named sketches draws how a thing works or where it breaks, on every kind of page
 - [ ] The rules for any UI an agent builds say that the look carries the meaning, below a project's own design system
 - [ ] The seven habits from the Opus 5.6 post stand on the pages an agent reads when they apply
 - [ ] A spec's `time:` is estimated from what earlier efforts took, a hook counts the work, its owner is told at three quarters and at the end, a moved time keeps the first and why, and no check gives way to it
@@ -165,6 +172,16 @@ entrypoint changed before they accepted the diff.
   asked for one more look at this fix and the guard's.
 - **Build 4**: after the third pair of reviews the human asked for the explain skill,
   the ready pages, a board in their look, and the time. They change the outcome.
+- **Build 5**: the human saw build 4 whole and asked for less to press, more sketches
+  and better labels. It redraws every page, so it is a build; it also holds the fixes
+  for what the first review of build 4 found.
+- **The road is the header**: the stages as sketches with each effort standing at its
+  own say in one look what the counts and pills said in five.
+  Efforts in one state stand together, the state said once: the human found a line for
+  each unreadable with many.
+- **Past six open efforts a report is brief on those that need nothing**: a whole card
+  each buried the ones that need the human.
+- **A long log is the one fold left**, since it has no form in the open.
 - **No legend on any page.** A key and a "Press" mark were built, seen by the human and
   taken out: a page that needs one is not clear yet.
 - **A hook counts the time, not the model.** A model's own sense of time is a guess;

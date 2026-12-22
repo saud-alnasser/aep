@@ -348,6 +348,11 @@ function grouped(report) {
 /** What a report draws one by one: the efforts still open, or the one it is about. What landed is in the bar and under what changed. */
 const drawn = (report) => (single(report) ? report.efforts : report.efforts.filter((view) => view.state !== 'done'));
 
+/** Past this many open efforts, those that need nothing from the human say only their stage and what they do now, after the others. */
+const MANY = 6;
+const HEAD_BRIEF = 'Need nothing from you';
+const inBrief = (report, view) => drawn(report).length > MANY && ['b', 'n'].includes(toneOf(view)) && !view.output?.over;
+
 /** A callout Markdown colours, around lines: amber for what needs the human, red for what stopped. */
 const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];
 
@@ -381,7 +386,8 @@ export function renderMarkdown(report) {
   out.push(report.since === null ? `${sinceWords(report)}.` : `${sub} ${sinceWords(report)}`, '');
   for (const { titles, text } of grouped(report)) out.push(`- ${titles.length ? `${titles.map(([, title]) => `**${title}**`).join(', ')} ` : ''}${text}`);
   if (report.changes.length) out.push('');
-  for (const view of drawn(report)) {
+  const brief = drawn(report).filter((view) => inBrief(report, view));
+  for (const view of drawn(report).filter((item) => !brief.includes(item))) {
     out.push(`${sub} ${view.title}`, '', `- ${inMarkdown(stageBar(view.index, view.state))} ${view.label} \u00b7 **${view.word}**`);
     if (view.checks.total) out.push(`- ${bar(view.checks.ticked, view.checks.total)} ${view.checks.ticked} of ${plural(view.checks.total, 'check')}`);
     for (const item of view.measures) out.push(`- ${item.percent ? `${bar(item.number, 100)} ` : ''}${item.name} ${measureWords(item)}`);
@@ -391,6 +397,7 @@ export function renderMarkdown(report) {
     for (const [label, text] of [['Done', view.done], ['Now', view.now], ['Next', view.next]]) if (text) out.push(`- **${label}:** ${text}`);
     out.push('');
   }
+  if (brief.length) out.push(`${sub} ${HEAD_BRIEF}`, '', ...brief.map((view) => `- ${inMarkdown(stageBar(view.index, view.state))} ${view.label} \u00b7 **${view.title}** ${view.word}${view.now ? `: ${view.now}` : ''}`));
   while (out.at(-1) === '') out.pop();
   if (timer) out.push('', timer);
   return out.join('\n');
@@ -416,13 +423,16 @@ export function renderHtml(report) {
   // What needs the human first, then what stopped, then what runs by itself.
   const order = ['y', 'r', 'b', 'n', 'g'];
   const shown = [...drawn(report)].sort((a, b) => order.indexOf(toneOf(a)) - order.indexOf(toneOf(b)));
-  const effort = (view) => {
+  const stage = (view, head = '<span>Stage</span>') => {
     const state = view.state === 'done' ? 'g' : ['todo', 'waiting'].includes(view.state) && toneOf(view) === 'n' ? 'b' : toneOf(view);
     const at = view.state === 'done' ? STAGES.length : view.index;
+    return `<div class="${state}"><div class="w">${head}<b>${escape(view.label)}</b></div>${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`;
+  };
+  const effort = (view) => {
     const steps = [['g', 'Done', view.done], ['b', 'Now', view.now], ['', 'Next', view.next]].filter(([, , text]) => text);
     return `<div class="s ${toneOf(view)}">${[
       `${mark(toneOf(view), view.word)}<h3>${escape(view.title)}</h3>`,
-      `<div class="${state}">${line('Stage', `<b>${escape(view.label)}</b>`)}${bar(at, STAGES.length, `stage ${Math.min(at + 1, STAGES.length)} of ${STAGES.length}: ${escape(view.label)}`, { here: 1 })}</div>`,
+      stage(view),
       view.checks.total ? `<div>${amount('Checks', view.checks.ticked, view.checks.total)}</div>` : '',
       ...view.measures.map((item) => {
         const own = Math.max(0, Math.min(100, item.number));
@@ -434,7 +444,15 @@ export function renderHtml(report) {
       steps.length ? `<ol class="rail">${steps.map(([tone, label, text]) => `<li${tone ? ` class="${tone}"` : ''}>${soft(label)}<span>${escape(capital(text))}</span></li>`).join('')}</ol>` : '',
     ].join('')}</div>`;
   };
-  const efforts = `<div class="k even">${shown.map(effort).join('')}</div>`;
+  const brief = shown.filter((view) => inBrief(report, view));
+  const whole = shown.filter((view) => !brief.includes(view));
+  const efforts = `<div class="k even">${whole.map(effort).join('')}</div>`;
+  // The state is said once for all that share it; each says its stage and what it does now.
+  const words = [...new Set(brief.map((view) => view.word))];
+  const rest = `<div class="s n">${words.map((word) => {
+    const all = brief.filter((view) => view.word === word);
+    return `<div class="${toneOf(all[0])}">${mark(toneOf(all[0]), word)}<div class="k">${all.map((view) => `<div>${stage(view, `<h3>${escape(view.title)}</h3>`)}${view.now ? soft(escape(capital(view.now))) : ''}</div>`).join('')}</div></div>`;
+  }).join('')}</div>`;
   // Where all of it stands, as one picture; one effort's report has its own bar.
   const visions = report.visions.filter((vision) => vision.total);
   const sum = (count) => visions.reduce((total, vision) => total + count(vision), 0);
@@ -465,7 +483,8 @@ export function renderHtml(report) {
       section(`${HEADINGS.needs} Needs you`, asked.length ? card('y', asked) : '<p>Nothing needs you.</p>'),
       ...(report.resume.length ? [section(`${HEADINGS.resume} Stopped threads`, card('r', report.resume.map((item) => row('r', [['stopped', item.title]], `${item.why}; ${item.text}`))))] : []),
       report.since === null ? `<p>${soft(`${sinceWords(report)}.`)}</p>` : section(sinceWords(report), report.changes.length ? card('n', grouped(report).map(({ state, titles, text }) => row(SHORT[state], titles, text))) : ''),
-      ...(shown.length ? [section(single(report) ? 'The effort' : 'Open efforts', efforts)] : []),
+      ...(whole.length ? [section(single(report) ? 'The effort' : 'Open efforts', efforts)] : []),
+      ...(brief.length ? [section(HEAD_BRIEF, rest)] : []),
       ...(timer ? [`<p>${soft(escape(timer))}</p>`] : []),
     ].join('\n'),
   });
