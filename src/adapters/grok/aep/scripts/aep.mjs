@@ -2110,6 +2110,8 @@ function open(root, args) {
     fs.rmSync(path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json'));
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
+  const currentBranch = git(where.repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { allowFail: true });
+  if (currentBranch?.startsWith(PROTOTYPES)) throw new Stop(`this is the prototype ${currentBranch.slice(PROTOTYPES.length)}'s worktree, and real work never continues its branch: open ${slug} from the main checkout, ${where.main}`);
 
   // A spec above the cap in force still starts, at the cap: raising the cap is
   // the human's, and the work never waits on it.
@@ -2119,6 +2121,8 @@ function open(root, args) {
   const session = named === undefined && !inDraft ? active.find((item) => item.slug === sessionVision(aepIn(where.main, where)))?.slug : undefined;
   const visionSlug = named === 'none' ? undefined : named ?? inDraft ?? session;
   const visionCap = active.find((item) => item.slug === visionSlug);
+  const model = typeof draftFields.prototype === 'string' && draftFields.prototype ? draftFields.prototype : visionCap?.prototype ?? null;
+  if (model && !(PROTOTYPE_SLUG.test(model) && branchExists(where.repo, `${PROTOTYPES}${model}`))) throw new Stop(`there is no prototype ${model} here, which ${draftFields.prototype ? `${slug}'s spec` : `the vision ${visionSlug}`} names: aep prototype lists them`);
   const project = projectAgents(aepIn(where.main, where));
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
   const capAsk = draftFields.effort && effortRank(draftFields.effort) > effortRank(cap.level)
@@ -2261,6 +2265,10 @@ function open(root, args) {
   const usual = answered ? null : visionSlug ? null : STANDING[usualWord(aepIn(where.main, where))];
   if (usual) text = Object.entries(usual).reduce((all, [field, value]) => setField(all, field, `${value.padEnd(16)} # the human's usual answer for this project, written by aep open`), text);
   if (needs.length > 0) text = setField(text, 'builds-on', `[${needs.map((need) => need.effort).join(', ')}]`);
+  if (model) {
+    text = setField(text, 'prototype', model);
+    takeRecord(where, surface, effort, model);
+  }
   fs.writeFileSync(specFile, text, 'utf8');
   writeIndex(aepIn(surface, where));
   git(surface, ['add', '-A', '--', where.aepRel]);
@@ -2274,6 +2282,7 @@ function open(root, args) {
   const about = [
     session ? `It belongs to ${session}, the vision this session works for (--vision none keeps one out)` : null,
     others.length ? `It belongs to no vision, and ${others.join(', ')} run${others.length > 1 ? '' : 's'} here: where it is part of one, aep open ${effort} --vision ${others[0]}` : null,
+    model ? `It is built from the prototype ${model}: its record is in the effort's notes/prototype, and ${holderOf(where, `${PROTOTYPES}${model}`)?.path ?? `aep prototype ${model}`} has it to run beside. Take only parts that meet the standard, and say which under # Decisions` : null,
     may ? `Without asking, it may ${may}` : `It asks the human before it merges${visionSlug ? '' : `: aep grants ${effort} prints the one question`}`,
   ].filter(Boolean);
   const basis = adopted && branch !== effort
@@ -2599,6 +2608,7 @@ function close(root, args, { keep = false } = {}) {
     if (behind) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
+    prototypeHolds(where, effort, spec.fields, fs.readFileSync(spec.file, 'utf8'), git(surface, ['rev-parse', 'HEAD']), stackedOn(where, index, spec.fields) ?? knownBase(where));
     // This commits the index below, so the gate judges it as it will be.
     const putBack = indexForGate(where, effort, surface);
     const gated = gateRun(where, { effort, surface, exact: true });
@@ -3202,6 +3212,206 @@ function clearedAfter(surface, tip) {
   git(surface, ['reset', '--quiet', '--hard', tip]);
   git(surface, ['clean', '--quiet', '-fd']);
   return left;
+}
+
+// --- prototypes ----------------------------------------------------------------------------
+
+/** Each prototype is one branch under this name, with one worktree and one record on it, and never merges. */
+const PROTOTYPES = 'prototype/';
+const PROTOTYPE_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const prototypeSurface = (where, slug) => path.join(worktreesDir(where), `prototype-${slug}`);
+const prototypeRel = (where, slug) => `${where.aepRel}/prototypes/${slug}`;
+/** What was dropped, and the commit that brings it back while git still has it. */
+const droppedFile = (where) => path.join(scratchOf(where), 'prototypes.json');
+
+function droppedSoFar(where) {
+  try {
+    const list = JSON.parse(fs.readFileSync(droppedFile(where), 'utf8'));
+    return Array.isArray(list) ? list.filter((item) => typeof item?.slug === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** What stands on a prototype, by its spec or vision: `{ <slug>: [<effort or vision>, ...] }`. */
+function builtFrom(where, index = effortIndex(where)) {
+  const uses = {};
+  const add = (slug, name) => typeof slug === 'string' && slug && (uses[slug] = [...(uses[slug] ?? []), name]);
+  for (const effort of index.keys()) {
+    const branch = branchOr(index, effort);
+    if (branch) add(frontmatterOf(specText(where, effort, branch)).prototype, effort);
+  }
+  for (const vision of visionsOf(aepIn(where.main, where))) add(vision.prototype, `the vision ${vision.slug}`);
+  return uses;
+}
+
+/** The prototypes here, each with where it is and how the human tries it once it is ready. */
+function prototypesIn(where, uses = null) {
+  const refs = git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', `refs/heads/${PROTOTYPES}`], { allowFail: true });
+  if (!refs) return [];
+  const from = uses ?? builtFrom(where);
+  return refs.split(/\r?\n/).filter(Boolean).map((line) => {
+    const [branch, tip] = line.split(' ');
+    const slug = branch.slice(PROTOTYPES.length);
+    const tree = worktreeList(where.repo).find((item) => item.branch === branch && !item.prunable);
+    const local = tree ? path.join(tree.path, ...prototypeRel(where, slug).split('/'), 'prototype.md') : null;
+    const text = local && fs.existsSync(local) ? fs.readFileSync(local, 'utf8') : showAt(where.repo, branch, `${prototypeRel(where, slug)}/prototype.md`);
+    const fields = frontmatterOf(text ?? '');
+    const title = typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : `${slug[0].toUpperCase()}${slug.slice(1).replace(/-/g, ' ')}`;
+    const ready = fields.status === 'ready' && typeof fields.try === 'string';
+    return {
+      prototype: slug, name: `Prototype \u00b7 ${title}`, branch, tip, surface: tree?.path ?? null,
+      status: from[slug] ? 'built from' : ready ? 'ready' : 'building', try: ready ? fields.try : null, used_by: from[slug] ?? [],
+      question: section(bodyOf(text ?? ''), 'Question')?.trim().split(/\r?\n\s*\r?\n/)[0].replace(/\s+/g, ' ') || null,
+    };
+  });
+}
+
+const prototypeSays = (item) => `${item.prototype} (${item.status === 'ready' ? `ready to try: ${item.try}` : item.status === 'built from' ? `${item.used_by.join(', ')} ${item.used_by.length > 1 ? 'are' : 'is'} built from it` : 'being built'})`;
+
+/**
+ * `aep prototype [<slug>] [--ready <how to try it> | --drop <what it taught>]`:
+ * a rough version the human tries before anything is built for real. It has a
+ * branch and a worktree and none of an effort's rules. Opening one that exists
+ * goes back to it, so a run that stopped part-way is finished by the next.
+ */
+function prototype(root, args) {
+  const where = locate(root);
+  const [slug] = args.positional;
+  const all = prototypesIn(where);
+  if (!slug) return { prototypes: all, summary: all.length ? all.map(prototypeSays).join('; ') : 'no prototype here' };
+  if (!PROTOTYPE_SLUG.test(slug)) throw new Stop(`${slug} is not a slug: use lowercase letters, digits, and hyphens`);
+  const found = all.find((item) => item.prototype === slug) ?? null;
+  if (args.flags.drop !== undefined) return dropPrototype(where, slug, found, String(args.flags.drop).trim());
+  if (args.flags.ready !== undefined) return readyPrototype(where, slug, found, String(args.flags.ready).trim());
+  return openPrototype(where, root, slug, found);
+}
+
+function openPrototype(where, root, slug, found) {
+  const settings = readSettings(root);
+  const branch = `${PROTOTYPES}${slug}`;
+  const surface = found?.surface ?? prototypeSurface(where, slug);
+  const rel = `${prototypeRel(where, slug)}/prototype.md`;
+  const recorded = found && showAt(where.repo, branch, rel) !== null;
+  const draft = [root, aepIn(where.main, where)].map((dir) => path.join(dir, 'scratch', slug)).find((dir) => fs.existsSync(path.join(dir, 'prototype.md')));
+  if (!recorded && !draft) throw new Stop(`no record at ${path.join(aepIn(where.main, where), 'scratch', slug, 'prototype.md')}. Write it there first, from ${where.aepRel}/templates/prototype.template.md`);
+  const base = resolveBase(where.repo);
+  if (!base) throw new Stop('no base to branch from: no default branch was found');
+  const made = !found?.surface;
+  const warnings = [];
+  if (made) {
+    warnings.push(...preflight(where, settings, worktreesDir(where)).warnings);
+    git(where.main, ['worktree', 'prune'], { allowFail: true });
+    if (fs.existsSync(surface)) {
+      if (fs.readdirSync(surface).length) throw new Stop(`${surface} already exists. Inspect it, then remove it`, { surface });
+      fs.rmdirSync(surface);
+    }
+    fs.mkdirSync(path.dirname(surface), { recursive: true });
+    dropRemoving(where, surface);
+    git(where.main, found ? ['worktree', 'add', '--quiet', surface, branch] : ['worktree', 'add', '--quiet', '--no-track', '-b', branch, surface, base]);
+  }
+  if (!recorded) {
+    const into = path.join(surface, ...prototypeRel(where, slug).split('/'));
+    fs.mkdirSync(into, { recursive: true });
+    fs.cpSync(draft, into, { recursive: true });
+    const file = path.join(into, 'prototype.md');
+    fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'status', 'building'), 'utf8');
+    git(surface, ['add', '-A', '--', prototypeRel(where, slug)]);
+    git(surface, ['commit', '--quiet', '-m', `docs(${slug}): open the prototype`, '--', prototypeRel(where, slug)]);
+    fs.rmSync(draft, { recursive: true, force: true });
+  }
+  const setup = warm(where, settings, surface);
+  const now = prototypesIn(where).find((item) => item.prototype === slug);
+  return {
+    ...now, base, setup, warnings, opened: recorded ? 're-entered' : 'created',
+    summary: `${recorded ? 'went back to' : 'opened'} the prototype ${slug} at ${surface} on ${branch}. No spec, gate, review or pull request applies, and it never merges${warnings.length ? `. Warning: ${warnings.join('. ')}` : ''}`,
+    next: `build only what its question needs, use it once yourself, commit, then aep prototype ${slug} --ready "<how the human tries it>"`,
+  };
+}
+
+function readyPrototype(where, slug, found, how) {
+  if (!found?.surface) throw new Stop(`no worktree holds the prototype ${slug}: aep prototype ${slug} opens it`);
+  if (!how) throw new Stop('--ready needs how the human tries it: a command to run, an address to open');
+  const rel = `${prototypeRel(where, slug)}/prototype.md`;
+  const dirty = dirtyPaths(found.surface).filter((file) => file !== rel);
+  // What they try is what the branch holds, so what they say is about something that can be found again.
+  if (dirty.length) throw new Stop(`${found.surface} has changes not committed: ${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ''}. Commit them, then say it is ready`, { dirty });
+  const file = path.join(found.surface, ...rel.split('/'));
+  if (!fs.existsSync(file)) throw new Stop(`${file} is gone: git -C "${found.surface}" checkout -- ${rel} brings it back`);
+  fs.writeFileSync(file, setField(setField(fs.readFileSync(file, 'utf8'), 'status', 'ready'), 'try', JSON.stringify(how)), 'utf8');
+  if (dirtyPaths(found.surface).length) {
+    git(found.surface, ['add', '--', rel]);
+    git(found.surface, ['commit', '--quiet', '-m', `docs(${slug}): ready to try`, '--', rel]);
+  }
+  const faked = (section(bodyOf(fs.readFileSync(file, 'utf8')), 'Faked') ?? '').split(/\r?\n/).filter((line) => /^\s*-\s+\S/.test(line)).map((line) => line.replace(/^\s*-\s+/, '').trim());
+  return {
+    ...found, status: 'ready', try: how, faked,
+    summary: `${found.name} is ready to try: ${how}`,
+    next: 'give the human that with a picture of it and what is faked, then ask what they liked, what they did not, and whether to change it, drop it or build it',
+  };
+}
+
+function dropPrototype(where, slug, found, taught) {
+  const before = droppedSoFar(where).filter((item) => item.slug === slug).at(-1);
+  if (!found) {
+    if (before) return { prototype: slug, dropped: true, already: true, summary: `${slug} was dropped already; git branch ${PROTOTYPES}${slug} ${before.tip.slice(0, 12)} brings it back while git still has it` };
+    throw new Stop(`there is no prototype ${slug} here`);
+  }
+  if (!taught) throw new Stop('--drop needs what it taught, in a line');
+  if (found.used_by.length) throw new Stop(`${found.used_by.join(' and ')} ${found.used_by.length > 1 ? 'are' : 'is'} built from ${slug} and not finished: it stays until then`, { used_by: found.used_by });
+  if (found.surface) {
+    if (same(found.surface, where.main)) throw new Stop(`the main checkout is on ${found.branch}: switch it to the default branch first`);
+    if (standing(found.surface)) throw new Stop(`this command runs inside ${found.surface}: run it from the main checkout, ${where.main}`);
+    const dirty = dirtyPaths(found.surface);
+    if (dirty.length) throw new Stop(`${found.surface} has changes not committed: ${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ''}. Commit them, so that what goes can be brought back, or discard them`, { dirty });
+  }
+  // Asked of git now, and written down before anything goes: this commit is the way back.
+  const tip = runGit(where.repo, ['rev-parse', `refs/heads/${found.branch}`]);
+  if (before?.tip !== tip) {
+    fs.mkdirSync(scratchOf(where), { recursive: true });
+    fs.writeFileSync(droppedFile(where), `${JSON.stringify([...droppedSoFar(where), { slug, tip, taught, at: new Date().toISOString() }], null, 1)}\n`, 'utf8');
+  }
+  if (found.surface) {
+    const result = retireTree(where, holderOf(where, found.branch));
+    if (!result.removed) return { prototype: slug, dropped: false, pending: found.surface, summary: `${unfinished(found.surface, result)}. Then run this again, which removes its branch` };
+  }
+  git(where.repo, ['update-ref', '-d', `refs/heads/${found.branch}`, tip]);
+  return { prototype: slug, dropped: true, taught, tip, summary: `dropped the prototype ${slug}, its folder and its branch; git branch ${found.branch} ${tip.slice(0, 12)} brings it back while git still has it` };
+}
+
+/** Puts a prototype's record and pictures under an effort's `notes/prototype/`, staged; its own path never enters the effort's history. */
+function takeRecord(where, surface, effort, slug) {
+  const from = prototypeRel(where, slug);
+  const into = `${where.aepRel}/efforts/${effort}/notes/prototype`;
+  if (fs.existsSync(path.join(surface, ...into.split('/')))) return;
+  git(surface, ['checkout', '--quiet', `${PROTOTYPES}${slug}`, '--', from]);
+  fs.mkdirSync(path.join(surface, ...into.split('/').slice(0, -1)), { recursive: true });
+  git(surface, ['mv', from, into]);
+  for (const dir of [from, path.posix.dirname(from)]) {
+    try {
+      fs.rmdirSync(path.join(surface, ...dir.split('/')));
+    } catch { /* gone with its files, or somebody's */ }
+  }
+}
+
+/**
+ * Real work may carry a prototype's parts, never its history: a commit of the
+ * branch, or a merge into it, that brings in a prototype's record, and no later
+ * one undoes. And work built from one says what it took.
+ */
+function prototypeHolds(where, effort, fields, text, tip, base) {
+  if (base) {
+    const log = git(where.repo, ['log', '--first-parent', '-m', '--diff-filter=A', '--format=%H', `${base}..${tip}`, '--', `${where.aepRel}/prototypes`], { allowFail: true }) ?? '';
+    const brought = [...new Set(log.split(/\r?\n/).filter(Boolean))];
+    if (brought.length) {
+      const undone = new Set([...(git(where.repo, ['log', '--format=%B', `${base}..${tip}`], { allowFail: true }) ?? '').matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((match) => match[1]));
+      const left = brought.filter((sha) => !undone.has(sha));
+      if (left.length) throw new Stop(`${effort} carries a prototype's own history (${left.map((sha) => sha.slice(0, 9)).join(', ')}), and a prototype never merges: undo it (git revert, with -m 1 for a merge), then bring in only the parts that meet an effort's standard, as files of your own commits`, { prototype_commits: left });
+    }
+  }
+  if (typeof fields.prototype === 'string' && fields.prototype && !/^\s*-\s+Taken from the prototype:\s*\S/im.test(section(bodyOf(text), 'Decisions') ?? '')) {
+    throw new Stop(`${effort} is built from the prototype ${fields.prototype}, and its spec does not say what it took: under # Decisions, "- Taken from the prototype: <part>, <why it meets the standard>", a line each, or "nothing"`);
+  }
 }
 
 // --- waits -------------------------------------------------------------------------------
@@ -3872,6 +4082,7 @@ function land(root, args) {
     const { left } = footprintOf(scratchOf(where), effort, [...new Set([surfaceFor(where, effort), ...(holder ? [holder.path] : [])])], fenceOf(where));
     if (left.length) throw new Stop(unanswered(effort, left), { left });
   }
+  prototypeHolds(where, effort, committed(), showAt(where.repo, branch, specRel) ?? '', branch, stackedOn(where, index, committed()) ?? knownBase(where));
   // A close already done may be older than the branch: a base merged in since,
   // a review fix. The gate answers for the head that lands, and costs nothing
   // where it has passed on this tree.
@@ -4152,6 +4363,7 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
       file: path.join(dir, name),
       cap: capOf(artifact.fields),
       product: artifact.fields.product ?? 'human',
+      prototype: typeof artifact.fields.prototype === 'string' && artifact.fields.prototype ? artifact.fields.prototype : null,
       merge: artifact.fields.merge === 'auto' ? 'auto' : 'human',
       heartbeat: beat.every,
       beat: { ...beat, last: lastBeat(aepDir, `vision.${slug}`, beat) },
@@ -4292,7 +4504,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   return {
     repo: where.main, version, effort_cap, models: modelsFor(efforts, project), home: homeReport(),
     ...(project.file ? { project: { file: project.file, cap: lowestCap(project), model: project.model ?? null } } : {}),
-    visions, efforts, long: longDue(where, stageBase), to_try: toTry(where, stageBase), disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
+    visions, efforts, prototypes: prototypesIn(where), long: longDue(where, stageBase), to_try: toTry(where, stageBase), disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
 }
 
 /**
@@ -4605,6 +4817,10 @@ function renderBoard(boards, colour = colours()) {
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
     }
     if (board.efforts.length === 0) out.push('  no open efforts');
+    for (const item of board.prototypes ?? []) {
+      out.push(`  ${item.name.padEnd(30)} ${item.status === 'ready' ? `ready to try: ${item.try}` : item.status === 'built from' ? `${item.used_by.join(', ')} built from it` : 'being built'}${item.surface ? `; surface ${item.surface}` : ''}`);
+      if (item.status === 'ready') waiting.push(`${path.basename(board.repo)}/${item.name}: try it: ${item.try}`);
+    }
     for (const item of board.to_try ?? []) waiting.push(`${path.basename(board.repo)}/${item.effort}: merged; try ${item.checks.join('; ')} (then aep tried ${item.effort})`);
     for (const effort of board.efforts) {
       const checks = effort.checks.total ? `${paint(amountBar(effort.checks.ticked, effort.checks.total), 'done', colour)} ${effort.checks.ticked} of ${effort.checks.total} checks${effort.legacy ? ' (4.x)' : ''}` : 'no checks';
@@ -5741,6 +5957,7 @@ const COMMANDS = {
   grants,
   may,
   tried,
+  prototype,
   upgrade,
 };
 
@@ -5847,6 +6064,10 @@ const USAGE = [
   '       [--on <effort>] [--issue] [--ask]                it is the session\'s vision\'s, --vision none: nobody\'s;',
   '                                                        --ask: the human wants to be asked, whatever',
   '                                                        their usual answer',
+  '  prototype [<slug>]                                    a rough version the human tries before it is built,',
+  '                                                        from .aep/scratch/<slug>/prototype.md: a folder and',
+  '                                                        a branch that never merge; alone: those here',
+  '        --ready <how to try it> | --drop <what it taught> it can be tried | the folder and branch go',
   '  close <effort> [--stop <reason>] [--friction <line>]  stamp the spec, remove the worktree;',
   '                                                        once merged, delete its branch too',
   '  land <effort> [--bypass <why>]                        up to date, closed, pushed, ready, checks read,',

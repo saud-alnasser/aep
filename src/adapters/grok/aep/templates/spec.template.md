@@ -14,6 +14,7 @@ status: draft            # draft; aep open stamps accepted, aep close implemente
 title: <CSV export>      # the subject in a few general words: names its thread and reports, after its number
 vision: <slug>           # when the effort comes from a vision
 builds-on: [<effort>]    # efforts this needs first
+# prototype: <slug>      # when it is built from one: the reference beside the work, never its base
 effort: medium           # low, medium or high (xhigh, max under a raised cap): how hard the work is, from the effort skill's levels page
 time: "2h (<why>)"       # the working time to finish within and what it counts on, from aep time, which says what finished efforts took and moves it, with why
 # took: 2h 20m           # written by aep close: what the hooks counted

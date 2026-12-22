@@ -78,14 +78,14 @@ Load a page when it applies:
 | a question comes up, or a check never ran | `[[skills/effort/grants]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is
-proven ticked, choices noted, with the edit tool, not a script. The next agent and board read nothing else.
+proven ticked, choices noted, with the edit tool. The next agent and board read nothing else.
 Keep what you learned with `[[skills/learn]]`. When the step changes:
 `aep note <effort> "<what you do now>"`.
 
 ## 4. Verify
 
 Verify per `[[skills/effort/verify]]`: against the running app, each costly
-step once. `close` and `land` refuse until `gate:` passes. Tick each check with its evidence in one line:
+step once, `aep gate <effort>` too, which `close` and `land` ask for. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
 cannot meet stays unticked with what blocked it under `# Needs you`. Keep
 `stage:` current where ticks cannot show it (`review 2`), and measured

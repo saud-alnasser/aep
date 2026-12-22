@@ -77,8 +77,7 @@ and level `aep route` picks.
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the `title:`. Set it at the start and when that changes, never for a step. `aep review`, `close` and `land` print it as `thread`: where yours
-differs, rename it.
+is the `title:`. Set it at the start and when that changes, never for a step or a state. `aep review`, `close` and `land` print it as `thread`: match it.
 
 | Tool | Set it |
 | --- | --- |

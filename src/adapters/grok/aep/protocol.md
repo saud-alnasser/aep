@@ -65,7 +65,7 @@ right yourself.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
 unless the human's own settings say otherwise; a project or a vision may only
-lower it. Work that needs more runs at the cap, asks to raise it, and
+lower it. Work that needs more asks to raise it, and
 never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 
 ## The loop
@@ -73,10 +73,10 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
 /aep:effort  spec -> build -> verify -> review -> close
+/aep:prototype  rough version the human tries -> effort or vision
 ```
 
-`vision` is for anything bigger than one pull request; `effort` is one pull
-request. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
+`effort` is one pull request, `vision` anything bigger. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 

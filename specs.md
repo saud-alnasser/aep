@@ -282,9 +282,13 @@ above the effort cap or raises it (11.9).
 
 The vision skill interviews the human about direction, done, taste, non-negotiables
 and limits, in at most two rounds, every question carrying a recommended answer,
-skipping what the repository, the request or the settings already answer. It
+skipping what the repository, the request or the settings already answer; where only
+trying can settle something, it offers a prototype first (11.16). It
 writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
-coherent efforts with dependencies, never one design split across efforts. It
+coherent efforts with dependencies, never one design split across efforts, the first of
+them the thinnest whole the human can try. Once that works, and then every three or four
+merges, the vision gives the human the product as it is to use, with the one question
+whether it is still right, while the work goes on. It
 states the map and asks one launch question: what its efforts may do by themselves
 (the vision file's grants, which hold for every effort naming it), and whether to start
 all that are ready now, later, or one by one. Later, it stops, and
@@ -997,6 +1001,32 @@ thread to rename itself; and `aep review`, `close` and `land` print it as
 `thread`. A vision's thread renames its efforts' on each beat. `aep check` rejects a title over 40 characters, or one that starts
 with a number of its own.
 
+### 11.16 Prototypes
+
+An effort builds what is already known to be wanted, at the price that takes. The
+prototype skill is for what is not: a rough version the human uses, of any kind of
+software, before anything is built for real. It has a branch, `prototype/<slug>`, a
+worktree, and a record, `prototype.md`, on that branch alone; and no spec, gate, long
+tests, review or pull request. The guards on money, secrets, data and other folders hold
+as they do anywhere.
+
+A first interview settles what the human wants to find out, who would use it, how it
+should feel, what may be faked, and what would make them want it. The agent builds a thin
+path through the whole with depth where the question is, lists what it fakes, uses it once
+itself, and hands it over in the way its real users would use it: played, run, called,
+written in, or measured. The human's words go into the record, and it changes as often as
+they want. Only they say it is worth building.
+
+A second interview then asks what trying it did not settle: what has to stay, what was
+wrong, which fakes become real, what must never break, one effort or a vision, and what
+may be done without them. It is that effort's or vision's own interview, whose file names
+the prototype (`prototype: <slug>`; a vision's holds for each of its efforts). `aep open`
+puts the record and its pictures under `notes/prototype/`. The real work starts from the
+default branch with a design of its own, and has the prototype beside it as the reference
+for how it looks and behaves. A part of its code is taken only where it already meets an
+effort's standard, as files in a commit of the effort's own, and `# Decisions` lists each,
+or says nothing was; the rest is written anew.
+
 ## 12. Knowledge
 
 | What | Where |
@@ -1044,6 +1074,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `gate [<effort>] [--when-ticked] [--limit <seconds>]` | runs the repository's `gate:` on the effort's files, or says they already passed |
 | `long [<effort>] [--skip <why>]`, `long --base [--again]`, `long --end` | runs the project's long tests on what an effort changes, or on what landed |
 | `wait <effort> --for <effort>,… --needs <what> --then <what>`, `wait <effort> --done`, `wait` | has an effort sleep until others land, ends that, or lists every wait |
+| `prototype [<slug>]`, `prototype <slug> --ready <how to try it>`, `prototype <slug> --drop <what it taught>` | opens, hands over or ends a rough version the human tries (11.16), or lists them |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--when <trigger>] [--escalate <why>] [--avoid <id>] [--failed <id>] [--reach <providers>] [--log]` | the model, tier and level for one agent, from the roster, on a model that can run now, else its fallback (11.9) |
@@ -1282,6 +1313,17 @@ refused, the circle named. `land`, and the tidy after a merge, print `wakes`: ea
 waited, with the message that wakes it once all it waited for landed, until that effort says
 `--done` or its branch carries the landings. `--done` says what landed, as which commit, and
 which files both change.
+
+**prototype.** Opens `prototype/<slug>` from the default branch, in
+`.aep/worktrees/prototype-<slug>`, with the record from `.aep/scratch/<slug>/`, and goes back
+to one that exists. `--ready` refuses what is not committed, so what the human tried can be
+found again, and keeps how to try it in the record; the board, the catch-up and the session
+hook then name it as waiting for them. `--drop` removes the worktree and the branch, refused
+with uncommitted work, or while an open effort or active vision names it, and writes down
+the commit that brings it back first, in `.aep/scratch/prototypes.json`. No sweep touches one.
+`open` never starts real work on a prototype's branch, and `close` and `land` refuse an effort
+whose history brings in a prototype's record, by a merge or a commit nothing reverts, or
+whose `prototype:` stands without a line on what it took.
 
 **footprint.** The list of what an effort left on this machine outside its worktree,
 and the agent's answer to each line. A machine makes the list, so nothing is
@@ -1526,9 +1568,9 @@ this section with the reason.
 
 ## 16. What ships
 
-The payload: `protocol.md`; fourteen skills (`vision`, `effort`, `catchup`, `review`, `learn`,
+The payload: `protocol.md`; fifteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`) with their pages; four agents (`reviewer`,
-`scout`, `lookup`, `builder`); twelve templates (`spec`, `vision`, `reference`, `context`,
+`scout`, `lookup`, `builder`); thirteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
@@ -1537,7 +1579,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
@@ -1976,6 +2018,9 @@ upgrade notes.
 - `wait` refuses a circle, a landing gives the message that wakes who waited, a sleeping effort
   holds no place, near-same work is named once and a shared file is not, a conflict in the
   index alone settles itself, and a loop that watches is told once;
+- `prototype` opens, goes back, hands over only what is committed, and drops with the way back
+  and never uncommitted work; an effort built from one has its record and none of its code, does
+  not close with its history, merged or half hidden, or without saying what it took;
 - `usage --hours` gives each piece of time to what ended it;
 - `footprint` lists what a command made and not what was there, a program that runs
   from the worktree and not one that shares its name, removes only what it is told
@@ -2091,6 +2136,11 @@ cannot skip is the one that lets a human look away. It reads the command from
 the base because a change that fails could otherwise pass by editing the
 command, and it lets go after three tries because a loop that cannot end costs
 more than a question.
+
+**Why prototypes never merge.** A rough version is quick because it skips what makes code
+last, and the quickest way to lose that care is to let it in by the back door. Kept apart, it
+may be as rough as it likes, and what it taught, how the thing should look and behave, is
+what costs the most to find out any other way.
 
 **Why three speeds of tests.** Measured over two days in one project, tests, builds and what
 watched them took more than half of all thread time, and much of it repeated what an earlier run

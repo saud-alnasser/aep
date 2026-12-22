@@ -118,6 +118,7 @@ export const PROTOCOL_FILES = [
   'skills/manage/fresh.md',
   'skills/manage/upgrade-4.md',
   'skills/manage/upgrade.md',
+  'skills/prototype.md',
   'skills/reframe.md',
   'skills/repo.md',
   'skills/review.md',
@@ -137,6 +138,7 @@ export const PROTOCOL_FILES = [
   'templates/heartbeat.template.md',
   'templates/issue.template.md',
   'templates/product.template.md',
+  'templates/prototype.template.md',
   'templates/pull-request.template.md',
   'templates/reference.template.md',
   'templates/rule.template.md',
@@ -182,7 +184,7 @@ export function topDirOf(relative) {
 }
 
 /** The fourteen skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
+export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
 export const SKILL_PAGES = {
   vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
   effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
@@ -204,7 +206,7 @@ export const SKILL_PAGES = {
 export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
 /** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
+export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
@@ -244,7 +246,6 @@ export const RETIRED = {
   'skills/plan/depth.md': 'skills/effort.md',
   'skills/plan/design-it-twice.md': 'skills/effort.md',
   'skills/prose.md': 'skills/write.md',
-  'skills/prototype.md': 'skills/effort/sharpen.md',
   'skills/prototype/logic.md': 'skills/effort/sharpen.md',
   'skills/prototype/ui.md': 'skills/effort/ui.md',
   'skills/prune.md': 'skills/manage.md',
@@ -273,7 +274,6 @@ export const RETIRED = {
   'templates/mode.template.md': null,
   'templates/plan.template.md': 'templates/spec.template.md',
   'templates/protocol.template.md': 'protocol.md',
-  'templates/prototype.template.md': 'skills/effort/sharpen.md',
   'templates/research.template.md': 'templates/reference.template.md',
   'templates/review.template.md': 'skills/review.md',
   'templates/skill.template.md': null,

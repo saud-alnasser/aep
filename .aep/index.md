@@ -39,6 +39,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/manage/fresh]]: the human wants a repository brought to this release as if it had started on it, rather than only what an older release left put right
   - [[skills/manage/upgrade-4]]: upgrading a repository from AEP 4.x to 5
   - [[skills/manage/upgrade]]: a repository on AEP 5 declares an older release, or the human asks whether everything is up to date: what to replace, what to show them, and how to update what they approve
+- [[skills/prototype]]: the human wants to try an idea before it is built for real, to see, play, run or compare it; says prototype, mock-up or quick version; or wants one they tried built properly
 - [[skills/reframe]]: a new vision is being written, once, before its map; or the human asks to reframe a vision, a design or a description in the expert words of its field
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
@@ -69,6 +70,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/heartbeat.template]]: setting a heartbeat's timer, or saying what a beat also does in this project, for every project, or for one vision or effort
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
 - [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
+- [[templates/prototype.template]]: writing a prototype's record, prototype.md
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
 - [[templates/rule.template]]: adding something that must always be done in this repository

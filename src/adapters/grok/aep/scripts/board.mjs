@@ -366,6 +366,8 @@ function waitingOf(board) {
   for (const effort of board.efforts) {
     if ((effort.waiting ?? []).length) groups.push({ name: effort.effort, code: true, items: effort.waiting });
   }
+  const ready = (board.prototypes ?? []).filter((item) => item.status === 'ready');
+  if (ready.length) groups.push({ name: 'To try', items: ready.map((item) => `${item.name}${item.question ? `: ${homeless(item.question)}` : ''}`) });
   const disk = board.disk?.warnings ?? [];
   if (disk.length) groups.push({ name: 'Disk', items: disk });
   const cap = (board.effort_cap?.problems ?? []).map(homeless);

@@ -2,12 +2,21 @@
 
 ## 5.9.0
 
-Tasks finish sooner. Over two days in one large project, half of every thread's time went to
+Try an idea in an hour or two, before it is built for real; and what is built for real
+finishes sooner. Over two days in one large project, half of every thread's time went to
 waiting and to tests that said nothing new. This release goes after both, and after AEP's own
 commands, which took close to half a minute there.
 
 ### Added
 
+- **`/aep:prototype`: try it before it is built.** A short interview, then a rough version you
+  use yourself: play it, run it, write a small program in it. No spec, full tests, review or pull
+  request. Say what to change as often as you like. When you want it built, a second interview
+  turns it into one effort or a vision, with the prototype beside it as the reference. The real
+  one gets a design of its own and takes only the parts that already meet the standard. A
+  prototype itself never merges, and AEP checks that.
+- **A vision shows you the whole early.** Its first effort is the thinnest version that works from
+  start to end, and every three or four merges you get the product to try, with one question.
 - **Three speeds of tests, set by the project.** `quick:` after each fix, `gate:` once on the
   finished change, `long:` for what takes hours. `long-when:` says when the long ones run:
   `landing`, before each change lands, for a project where a merge is production; or

@@ -83,7 +83,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
@@ -7314,6 +7314,91 @@ section('waits', async () => {
 });
 
 // Where a project's hours went, from what its threads wrote.
+section('prototype', () => {
+  const repo = installedRepo('prototype', { 'app.txt': 'app\n' });
+  const aep = aepIn(repo);
+  const trees = path.join(repo, '.aep', 'worktrees');
+  const record = (slug, extra = '') => write(repo, `.aep/scratch/${slug}/prototype.md`, `---\nuse-when: "building what it showed"\ntitle: Combat feel\nstatus: building\ntime: "1h (small)"\n---\n\n# Question\n\nIs one fight fun?\n\n# Faked\n\n- the enemy's mind\n${extra}`);
+  ok(/Write it there first/.test(aep(repo, 'prototype', 'fight').out.stop), 'a prototype starts from its record');
+  record('fight');
+  write(repo, '.aep/scratch/fight/look.png', 'a picture');
+  const made = aep(repo, 'prototype', 'fight').out;
+  const at = path.join(trees, 'prototype-fight');
+  ok(made.opened === 'created' && made.branch === 'prototype/fight' && fs.existsSync(path.join(at, 'app.txt')) && made.name === 'Prototype \u00b7 Combat feel', 'it has a branch and a folder of its own, from what the project is now', made);
+  ok(aep(repo, 'prototype', 'fight').out.opened === 're-entered' && git(repo, 'rev-list', '--count', 'main..prototype/fight').trim() === '1', 'opening it again goes back to it');
+  ok(aep(repo, 'status').out.boards?.[0]?.efforts.length === 0 || !JSON.stringify(aep(repo, 'status', '--json').out).includes('"effort":"fight"'), 'and it is no effort');
+  write(at, 'fight.js', 'export const speed = 3;\n');
+  ok(/not committed: fight\.js/.test(aep(repo, 'prototype', 'fight', '--ready', 'npm run fight').out.stop), 'what the human tries is what its branch holds');
+  git(at, 'add', '-A');
+  git(at, 'commit', '-qm', 'a fight');
+  const ready = aep(repo, 'prototype', 'fight', '--ready', 'npm run fight').out;
+  eq([ready.status, ready.try, ready.faked], ['ready', 'npm run fight', ["the enemy's mind"]], 'then it is ready, with how to try it and what is faked');
+  const tip = git(repo, 'rev-parse', 'prototype/fight').trim();
+  aep(repo, 'prototype', 'fight', '--ready', 'npm run fight');
+  eq(git(repo, 'rev-parse', 'prototype/fight').trim(), tip, 'saying so twice writes once');
+  const said = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['catchup', 'all'], { cwd: repo }).stdout;
+  ok(/to try: Prototype \u00b7 Combat feel: npm run fight/.test(said), 'the catch-up has the agent offer it', said);
+  ok(/try it: npm run fight/.test(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status'], { cwd: repo }).stdout), 'and it waits on the human on the board');
+  aep(repo, 'status');
+  ok(fs.existsSync(at), 'no sweep takes it');
+
+  // Built for real: its record comes along, its history never.
+  draft(repo, 'combat', ['it works'], 'prototype: fight\n');
+  const real = aep(repo, 'open', 'combat').out;
+  const effort = real.effort;
+  const spec = path.join(real.surface, '.aep', 'efforts', effort, 'spec.md');
+  ok(/prototype fight/.test(real.summary) && read(path.join(real.surface, '.aep', 'efforts', effort, 'notes', 'prototype', 'look.png')) === 'a picture' && !fs.existsSync(path.join(real.surface, 'fight.js')) && !fs.existsSync(path.join(real.surface, '.aep', 'prototypes')), 'an effort built from it has its record and pictures, and none of its code', [real.summary, listFiles(path.join(real.surface, '.aep', 'efforts')), fs.existsSync(path.join(real.surface, '.aep', 'prototypes'))]);
+  const judged = node(path.join(real.surface, ".aep", "scripts", "aep.mjs"), ["check"], { cwd: real.surface });
+  ok(judged.code === 0, "and passes the check", judged.stdout);
+  ok(/open combat2? ?from the main checkout|open \S+ from the main checkout/.test((record('x'), draft(repo, 'inside'), fs.cpSync(path.join(repo, '.aep', 'scratch', 'inside'), path.join(at, '.aep', 'scratch', 'inside'), { recursive: true }), aep(at, 'open', 'inside').out.stop)), 'real work never starts on its branch');
+  ok(/built from fight and not finished/.test(aep(repo, 'prototype', 'fight', '--drop', 'fun').out.stop), 'it stays while work is built from it');
+  write(real.surface, 'combat.js', 'export const combat = true;\n');
+  tick(spec);
+  git(real.surface, 'add', '-A');
+  git(real.surface, 'commit', '-qm', 'combat');
+  ok(/does not say what it took/.test(aep(repo, 'close', effort).out.stop), 'its spec says what it took');
+  fs.writeFileSync(spec, read(spec).replace('# Decisions\n', '# Decisions\n\n- Taken from the prototype: nothing\n'));
+  git(real.surface, 'commit', '-qam', 'say so');
+  git(real.surface, 'merge', '-q', '--no-edit', 'prototype/fight');
+  const merge = git(real.surface, 'rev-parse', 'HEAD').trim();
+  ok(/carries a prototype's own history/.test(aep(repo, 'close', effort).out.stop), 'and a branch it was merged into does not close');
+  git(real.surface, 'rm', '-rq', '.aep/prototypes');
+  git(real.surface, 'commit', '-qm', 'hide it');
+  ok(/carries a prototype's own history/.test(aep(repo, 'close', effort).out.stop), 'nor one where only the record was taken out');
+  git(real.surface, 'reset', '-q', '--hard', merge);
+  git(real.surface, 'revert', '--no-edit', '-m', '1', merge);
+  ok(aep(repo, 'close', effort).out.closed === 'clean', 'once the merge is undone it does');
+
+  // A vision's prototype is each of its efforts'.
+  write(repo, '.aep/visions/arena.md', '---\nstatus: active\nprototype: fight\n---\n\n# Vision\n\nAn arena.\n');
+  draft(repo, 'ring');
+  const ring = aep(repo, 'open', 'ring', '--vision', 'arena').out;
+  ok(/^prototype: fight$/m.test(read(path.join(ring.surface, '.aep', 'efforts', ring.effort, 'spec.md'))), 'a vision\'s prototype goes with each of its efforts');
+  draft(repo, 'lost', ['a'], 'prototype: nowhere\n');
+  ok(/no prototype nowhere/.test(aep(repo, 'open', 'lost').out.stop), 'one that is not there is named');
+
+  // Dropped on their word, with the way back; twice does nothing more.
+  record('other');
+  aep(repo, 'prototype', 'other');
+  const second = path.join(trees, 'prototype-other');
+  write(second, 'half.txt', 'half\n');
+  ok(/not committed: half\.txt/.test(aep(repo, 'prototype', 'other', '--drop', 'no').out.stop) && fs.existsSync(second), 'work nobody committed is never dropped');
+  git(second, 'add', '-A');
+  git(second, 'commit', '-qm', 'half');
+  const last = git(repo, 'rev-parse', 'prototype/other').trim();
+  const gone = aep(repo, 'prototype', 'other', '--drop', 'too slow').out;
+  ok(gone.dropped && gone.tip === last && !fs.existsSync(second) && !git(repo, 'branch', '--list', 'prototype/other').trim() && git(repo, 'cat-file', '-t', last).trim() === 'commit', 'dropping takes the folder and the branch, and says how to bring them back', gone);
+  ok(aep(repo, 'prototype', 'other', '--drop', 'too slow').out.already === true && json(read(path.join(repo, '.aep', 'scratch', 'prototypes.json'))).length === 1, 'and twice does nothing more');
+  ok(/no prototype never here/.test(aep(repo, 'prototype', 'never', '--drop', 'x').out.stop), 'one that never was is named');
+
+  const page = read(path.join(SRC, 'skills', 'prototype.md')).replace(/\s+/g, ' ');
+  ok(/## 1\. The first interview/.test(page) && /## 5\. The second interview/.test(page) && /never what they already answered/.test(page), 'the skill asks before the prototype and again before the real work');
+  ok(/A part is taken only where it already meets an effort's standard/.test(page) && /Never merge, rebase onto or continue/.test(page), 'and takes only parts that meet the standard');
+  ok(['a game or an app', 'a language', 'a library or an API', 'a command-line tool', 'a server or a pipeline'].every((kind) => page.includes(`| ${kind} |`)), 'for any kind of software');
+  const vision = read(path.join(SRC, 'skills', 'vision.md')).replace(/\s+/g, ' ');
+  ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, and again as it grows');
+});
+
 section('hours', async () => {
   const { hoursIn, partOf, sinceOf } = await import(pathToFileURL(path.join(SRC, 'scripts', 'hours.mjs')).href);
   const part = (command) => partOf('Bash', { command });
@@ -8942,7 +9027,7 @@ let failed = 0;
 // The whole suite, each section in a process of its own and several at once:
 // a third of the machine's threads, or --jobs. The longest start first, so none
 // is left running alone at the end.
-const LONGEST = ['disk', 'long', 'waits', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
+const LONGEST = ['disk', 'long', 'waits', 'prototype', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
 if (!only) {
   const jobs = Math.max(1, Number(args[args.indexOf('--jobs') + 1]) || 0, args.includes('--jobs') ? 0 : Math.floor(os.availableParallelism() / 3));
   const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);

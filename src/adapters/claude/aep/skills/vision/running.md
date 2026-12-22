@@ -55,6 +55,13 @@ A project that wants more on it (screens, eval scores) writes
 `.aep/board.mjs`, its own hook, which the page calls for extra sections; AEP
 never writes that file.
 
+## Something to try
+
+As soon as the first whole works, and then every three or four merges, give the human
+the product as it is now to use: how to start it, what is new, and one question, whether
+this is still right. Work goes on meanwhile. An idea they are not sure of becomes a
+prototype beside it (`[[skills/prototype]]`), never an effort built to find out.
+
 ## New direction
 
 New direction goes into the vision file, the map and the affected threads.

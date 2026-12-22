@@ -116,6 +116,7 @@ that reads `AGENTS.md`.
 | --- | --- |
 | `/aep:effort fix the date shown on invoices` | one change, as one pull request |
 | `/aep:effort #42` | the same, from an open issue |
+| `/aep:prototype a ring menu for the inventory` | a rough version to try first, then built properly if you like it |
 | `/aep:vision a page where tenants pay their rent` | something bigger: an interview, a map of changes, then each one built |
 | `/aep:catchup` | where everything is, and what needs you |
 
@@ -506,6 +507,7 @@ A project needs `AGENTS.md` alone, since every coding agent reads it.
 | --- | --- |
 | `/aep:vision` | something bigger than one pull request, and running its efforts |
 | `/aep:effort` | one change, from request to a branch ready to merge |
+| `/aep:prototype` | a rough version you try before anything is built for real |
 | `/aep:catchup` | where things are, now or on a timer |
 | `/aep:review` | a fresh reviewer over a change |
 | `/aep:explain` | anything explained in a few words and drawn |
