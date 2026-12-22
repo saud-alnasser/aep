@@ -1609,7 +1609,8 @@ export function sweep(where) {
   try {
     let trees = worktreeList(where.repo);
     forgetGone(scratchOf(where), { fence: trees.map((tree) => tree.path) });
-    for (const record of readRemoving(where)) {
+    const records = readRemoving(where);
+    for (const record of records) {
       if (!fs.existsSync(record.path)) {
         // The worktree went; build output judged its own may still be there.
         const reach = Array.isArray(record.reach) ? record.reach.filter((item) => typeof item === 'string' && fs.existsSync(item)) : [];
@@ -1666,8 +1667,9 @@ export function sweep(where) {
 
     // Worktrees of merged efforts, under AEP's own folder.
     const upstream = knownBase(where);
-    trees = worktreeList(where.repo);
-    for (const branch of mergedBranches(where)) {
+    if (records.length > 0) trees = worktreeList(where.repo);
+    const merged = mergedBranches(where);
+    for (const branch of merged) {
       const holder = trees.find((tree) => tree.branch === branch);
       if (!holder || !inside(holder.path, worktreesDir(where))) continue;
       const tidied = tidyMerged(where, branch, { upstream, fastForward: false });
@@ -1681,7 +1683,8 @@ export function sweep(where) {
 
     // Builder worktrees whose effort no branch holds any more.
     const open = effortIndex(where);
-    for (const tree of worktreeList(where.repo)) {
+    if (merged.length > 0) trees = worktreeList(where.repo);
+    for (const tree of trees) {
       const match = same(path.dirname(tree.path), worktreesDir(where)) ? BUILDER.exec(path.basename(tree.path)) : null;
       if (!match || open.has(match[1])) continue;
       const work = workIn(where, tree, upstream);

@@ -3255,6 +3255,9 @@ if (args[0] === 'api' && (args.at(-1).includes('/actions/jobs/') || args.at(-1).
   const found = (state.jobs ?? {})[job];
   if (!found) fail('gh: Not Found (HTTP 404)');
   process.stdout.write(JSON.stringify(notes ? (found.notes ?? []).map((message) => ({ message })) : { conclusion: found.conclusion ?? 'failure', steps: found.steps ?? [] }));
+} else if (args[0] === 'api' && /\\/branches\\//.test(args.at(-1))) {
+  if (state.rules === null) fail('gh: Not Found (HTTP 404)');
+  process.stdout.write(JSON.stringify(args.at(-1).includes('/rules/') ? state.rules ?? [] : { protected: true, protection: { enabled: state.protected ?? false } }));
 } else if (args[0] === 'api') {
   if (state.highest == null) fail('error connecting to api.github.com');
   process.stdout.write(state.highest + '\\n');
@@ -3268,7 +3271,7 @@ if (args[0] === 'api' && (args.at(-1).includes('/actions/jobs/') || args.at(-1).
   save();
 } else if (args[1] === 'view') {
   if (!pr) fail('no pull requests found for branch "' + args[2] + '"');
-  process.stdout.write(JSON.stringify({ number: pr.number, url: pr.url ?? 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
+  process.stdout.write(JSON.stringify({ number: pr.number, url: pr.url ?? 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft, reviewDecision: pr.reviewDecision ?? '', baseRefName: 'main',
     baseRefOid: git(state.remote, 'rev-parse', 'refs/heads/main'),
     headRefOid: pr.state === 'MERGED' ? pr.merged : head(), mergeable: 'MERGEABLE', mergeStateStatus: pr.mergeStateStatus ?? 'CLEAN', body: pr.body ?? '' }));
 } else if (args[1] === 'edit') {
@@ -5214,6 +5217,12 @@ section('catchup', async () => {
   } };
   const make = (more = {}) => catchup.reportOf({ scope: vision, efforts: five, merged: ['1-done'], visions: [visionRow], free: 90, input, heartbeat: beatOf(), now: NOW, ...more });
 
+  // The human's own file wins over the vision's, and their limit holds what is over it.
+  eq([beatOf('30m', { settings: '2h', mine: '1h' }), beatOf({ every: '30m', wake: 'off' }, { mine: '1h' }), beatOf(undefined, { mine: '1h', on: false }), beatOf('30m', { mine: '1h', on: false })].map((b) => [b.every, b.wake]), [['1h', 'on'], ['1h', 'off'], ['off', 'on'], ['1h', 'on']], 'a heartbeat in the human\'s own file wins, choice by choice, and starts none for a single effort');
+  const slots = (threads) => { const report = make({ beat: true, visions: [{ ...visionRow, ready: ['sound', 'maps'], threads }] }); return [report.busy, report.room]; };
+  eq([slots(null), slots(5), slots(4), slots(0)], [[4, 2], [4, 1], [4, 0], [4, 0]], 'a limit counts every open thread but those that wait for the human');
+  eq([contract.visionThreads({ 'vision-threads': 3 }), contract.visionThreads({ 'vision-threads': '0' }), contract.visionThreads({}), contract.badThreads({ 'vision-threads': 'three' }, 'x') !== null], [3, null, null, true], 'vision-threads is a number, and 0 or none is no limit');
+
   // Each state, in both forms, from one set of data.
   const first = make({ record: { catchup: { at: NOW - 60 * MIN, facts: { merged: [], decisions: [], efforts: {} }, before: null } } });
   eq(first.efforts.map((view) => [view.name, view.state, view.word]), [
@@ -5682,6 +5691,21 @@ section('no-credit', () => {
   r = aep(repo, 'land', effort);
   ok(r.code === 1 && /gate/.test(r.out.stop ?? '') && merges().length === 0, 'where the repository\'s own gate fails, nothing merges', r.out);
   git(surface, 'revert', '--no-edit', 'HEAD');
+  // A bypass passes every rule at once, so it is no script's while anything else holds the merge.
+  const checksRule = (...names) => ({ type: 'required_status_checks', parameters: { required_status_checks: names.map((context) => ({ context })) } });
+  const holds = {
+    'a review is wanted': [{ reviewDecision: 'REVIEW_REQUIRED' }, {}, /a person's review is still wanted/],
+    'another required check has not reported': [{}, { rules: [checksRule('build', 'scan')] }, /scan has not reported yet/],
+    'threads have to be resolved': [{}, { rules: [{ type: 'pull_request', parameters: { required_review_thread_resolution: true } }] }, /another rule: pull_request/],
+    'a rule of another kind': [{}, { rules: [checksRule('build'), { type: 'required_signatures' }] }, /another rule: required_signatures/],
+    'the older branch protection': [{}, { protected: true }, /has branch protection/],
+    'rules nobody can read': [{}, { rules: null }, /could not be read/],
+  };
+  for (const [label, [more, extra, why]] of Object.entries(holds)) {
+    forgeIs({ branch: effort, pr: { number: 1, url, state: 'OPEN', isDraft: false, ...more }, checks: [check(5)], jobs: { 5: { steps: [], notes: [PAID] } }, ...extra });
+    r = twice();
+    ok(r.state === 'failing' && why.test(r.summary) && /a bypass passes every rule at once/.test(r.next) && merges().length === 0, `${label}: left to the agent`, r);
+  }
 
   forge([check(5)], { 5: { steps: [], notes: [PAID] } });
   r = twice();
@@ -5705,7 +5729,7 @@ section('standing', async () => {
   eq(project.ask.questions, [hook.questionFor({ every: true })], 'the project\'s usual answer is asked for in the hook\'s words');
   ok(/new-efforts: go-on/.test(pick(project.ask.questions, 'Go on by itself')) && /^new-efforts: go-on +# the human's answer/m.test(read(path.join(repo, '.aep', 'settings.local.md'))), 'and the hook keeps it in the person\'s own file for the project');
   ok(git(repo, 'status', '--porcelain') === '' && aep(repo, 'check').code === 0, 'which git never sees, and the check reads');
-  draft(repo, 'one', ['a'], 'merge: human            # the template\nbypass: never\nallow: []\n');
+  draft(repo, 'one', ['a'], 'merge: human             # human (or ask, the same); auto: the human let it merge itself\nbypass: never\nallow: []\n');
   const one = aep(repo, 'open', 'one').out;
   eq([field(specOf(one), 'merge'), field(specOf(one), 'bypass'), field(specOf(one), 'product'), one.merge], ['auto', 'allowed', 'effort', 'auto'], 'a new effort opens with it');
   ok(/^merge: auto +# the human's usual answer for this project, written by aep open$/m.test(specOf(one)) && /Without asking, it may merge once the required checks pass; merge past a check that cannot run; make the small product decisions/.test(one.summary) && aep(one.surface, 'check').code === 0, 'the spec says where it came from, and open says what it may do', one.summary);
@@ -5736,6 +5760,8 @@ section('standing', async () => {
   const problems = JSON.stringify(contract.settingsOf(path.join(repo, '.aep'), { home }).problems);
   ok(/new-efforts in ~\/\.aep\/settings\.md is ignored: it is one person's answer for one project/.test(problems) && /upgrades in ~\/\.aep\/settings\.md is ignored/.test(problems), 'a yes at home, for every project, is none', problems);
 
+  draft(repo, 'theirs', ['a'], 'merge: human   # they said: ask me before this one\n');
+  ok(aep(repo, 'open', 'theirs').out.merge === 'human', 'a no in their own words, in the draft, is not written over by the usual answer');
   // A plugin newer than the repository's scripts still hears the older question.
   const older = hook.olderQuestion({ effort: 'one' });
   ok(/merge: auto, bypass: allowed, allow: \[\]/.test(pick([older], 'Also past a stuck check')), 'the older question is recorded as it was meant');
@@ -5748,7 +5774,7 @@ section('standing', async () => {
 section('belongs', async () => {
   // What a vision's session opens is the vision's, by the script and not by anyone's memory.
   const { visionStarted } = await import(pathToFileURL(path.join(HOOKS, 'prompt.mjs')).href);
-  eq(['/aep:vision alpha', '/aep:vision alpha: heartbeat', '$aep:vision alpha now', '/aep-vision alpha', 'Upgrade AEP here.\nRead the vision first: C:\\r\\.aep\\visions\\alpha.md. Go.', 'Read the vision first:\n/r/.aep/visions/alpha.md. Go'].map(visionStarted), Array(6).fill('alpha'), 'a message that starts a vision, or a thread for one, names it');
+  eq(['/aep:vision alpha', '/aep:vision alpha: heartbeat', '$aep:vision alpha now', '/aep-vision alpha', 'Upgrade AEP here.\nRead the vision first: C:\\r\\.aep\\visions\\alpha.md. Go.', 'Read the vision first:\n/r/.aep/visions/alpha.md. Go', 'Read the vision first: C:/Users/Jane Doe/r/.aep/visions/alpha.md. Go'].map(visionStarted), Array(7).fill('alpha'), 'a message that starts a vision, or a thread for one, names it');
   eq(['what does .aep/visions/alpha.md say?', '/aep:vision', '/aep:vision #12', 'please run /aep:vision alpha', '/aep:effort alpha', 'Read the vision first: .aep/visions/a.md. Read the vision first: .aep/visions/b.md'].map(visionStarted), Array(6).fill(null), 'one only spoken of does not');
 
   const repo = installedRepo('belongs');
@@ -5790,6 +5816,29 @@ section('belongs', async () => {
   write(repo, '.aep/visions/beta.md', '---\nstatus: active\n---\n\n# Beta\n');
   ok(/commit it with/.test(as('s-other')(repo, 'open', r.effort, '--vision', 'beta').linked) && git(r.surface, 'rev-parse', 'HEAD') === head && /half a thought/.test(read(spec)), 'and words not yet committed stay their writer\'s');
 
+  // The human's no to one effort holds under a vision that says yes, however it came to be the vision's.
+  const { grantAt } = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const { questionFor } = await import(pathToFileURL(path.join(HOOKS, 'grants.mjs')).href);
+  const answer = (question, label) => node(path.join(HOOKS, 'grants.mjs'), [], { cwd: repo, input: JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', cwd: repo, tool_input: { questions: [question] }, tool_response: { answers: { [question.question]: label } } }) }).stdout;
+  const holds = (at) => grantAt(git(at.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), repo);
+  answer(questionFor({ effort: 'careful' }), 'Ask me each time');
+  draft(repo, 'careful');
+  const careful = as('s-lead')(repo, 'open', 'careful');
+  ok(careful.vision === 'alpha' && careful.merge === 'human' && /It asks the human before it merges/.test(careful.summary) && /^grants: own/m.test(read(path.join(careful.surface, '.aep', 'efforts', careful.effort, 'spec.md'))), 'answered before it opened in the vision\'s session', careful.summary);
+  eq(holds(careful), { merge: false, bypass: false }, 'and the guard holds it too');
+  draft(repo, 'solo', ['a'], 'merge: human   # they said: ask me first\n');
+  const solo = as('s-other')(repo, 'open', 'solo');
+  const joined = as('s-other')(repo, 'open', solo.effort, '--vision', 'alpha');
+  ok(/the human said no for this one before, and that still holds/.test(joined.summary) && holds(solo).merge === false, 'or before it joined, in their own words', joined.summary);
+  // The plain question, answered after it joined, is about this one alone.
+  answer(questionFor({ effort: solo.effort }), 'Merge when checks pass');
+  answer(questionFor({ effort: solo.effort, under: 'beta' }), 'The same as its vision');
+  ok(/^merge: auto/m.test(read(path.join(solo.surface, '.aep', 'efforts', solo.effort, 'spec.md'))) && /^grants: own/m.test(read(path.join(solo.surface, '.aep', 'efforts', solo.effort, 'spec.md'))), 'a question that names another vision than its own records nothing');
+  // Taken out again, it has no yes but its own.
+  const out = as('s-lead')(repo, 'open', 'upgrade', '--vision', 'none');
+  ok(out.left === 'alpha' && /asks the human before it merges/.test(out.summary) && holds(out).merge === false && as('s-lead')(repo, 'open', 'upgrade', '--vision', 'none').left === undefined, 'an open effort is taken out of its vision, once', out);
+  as('s-lead')(repo, 'open', 'upgrade', '--vision', 'alpha');
+
   // A thread is told what it may do as it starts.
   const told = (cwd) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, input: JSON.stringify({ cwd, session_id: 's' }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
   const mine = path.join(repo, '.aep', 'worktrees', '1-upgrade');
@@ -5825,6 +5874,7 @@ section('think-again', async () => {
   const sent = stop(free);
   ok(sent?.decision === 'block' && /1-free may, without asking them, merge once the required checks pass; make the small product decisions/.test(sent.reason) && /0 of 2 checks are ticked; next: a/.test(sent.reason), 'an effort with the yes is shown it', sent);
   eq([stop(free, { stop_hook_active: true }), stop(free, { background_tasks: [{ id: 'x' }] }), stop(free, { last_assistant_message: 'Built it.' }), stop(asks), stop(repo)], [null, null, null, null, null], 'not twice in a turn, not over running work, not without a question, a yes, or an effort');
+  eq(stop(free), null, 'nor again at once, for a runtime that does not say it was sent back');
   // A vision's own session, in the main checkout.
   write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nproduct: vision\n---\n\n# Vision\n');
   node(path.join(HOOKS, 'prompt.mjs'), [], { cwd: repo, input: JSON.stringify({ session_id: 's9', cwd: repo, prompt: '/aep:vision alpha' }) });
@@ -5849,6 +5899,12 @@ section('to-try', () => {
   const free = aep(repo, 'open', 'free').out;
   ok(aep(repo, 'close', free.effort).code === 1, 'a check of the agent\'s own still holds it');
   tickOwn(free);
+  // With only the human's left, the work is finished: the gate runs at the turn's end, and the stage is review.
+  for (const at of [free.surface, held.surface]) write(at, 'gate.mjs', 'process.exit(1);\n');
+  ok(aep(free.surface, 'gate', '--when-ticked').out.state === 'failed' && aep(held.surface, 'gate', '--when-ticked').out.state === 'idle', 'the end-of-turn gate runs over an open human: check, only under the yes for it');
+  for (const at of [free.surface, held.surface]) git(at, 'checkout', '-q', '--', 'gate.mjs');
+  draft(repo, 'empty', ['human: it all works'], 'merge: auto\nproduct: effort\n');
+  ok(/every check of 3-empty is marked human:/.test(aep(repo, 'close', aep(repo, 'open', 'empty').out.effort).out.stop), 'an effort that checked nothing itself does not close');
   forgeIs({ branch: free.effort, pr: { number: 2, state: 'OPEN', isDraft: false }, checks: [] });
   for (let i = 0; i < 3 && merges().length === 0; i += 1) r = aep(repo, 'land', free.effort);
   ok(merges().length === 1 && r.out.state === 'merged' && /^- \[ \] human: play a level on your phone$/m.test(git(repo, 'show', `hub/main:.aep/efforts/${free.effort}/spec.md`)), 'with it, the effort merges, and the check stays unticked', r.out);
