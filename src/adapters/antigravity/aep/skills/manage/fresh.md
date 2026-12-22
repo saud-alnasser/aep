@@ -36,13 +36,20 @@ A fact that is still true is kept, in fewer words. A decision keeps its reason.
 Where the page and the code disagree and the code does not say which is right,
 ask.
 
-## 3. Let finished efforts go
+## 3. Bring finished efforts to this format
 
-Move each decision that still binds from a finished effort's files into the
-context or rule it belongs to, and point any link at that page. Then delete
-the finished efforts' folders: git keeps them, and the pull request names the
-commit that last held them. An accepted effort nobody finished is the human's to
-keep or drop: list it.
+**Every finished effort stays.** They are the record of why the code is as it is, and
+`aep time` reads what they took. Give each `spec.md` the frontmatter and sections of
+`[[templates/spec.template]]`:
+
+- Its outcome, decisions with their reasons, checks, evidence and dates stay as recorded.
+- Add a `title:`. Leave out a field or section the old effort has nothing for: never
+  invent a check, a level or a time.
+- A 4.x effort's tickets, plans and logs come into that one spec. Such a file goes only
+  once all it records that is worth keeping stands there.
+
+Copy each decision that still binds into the context or rule it belongs to. An
+accepted effort nobody finished is the human's to keep or drop: list it.
 
 ## 4. The entrypoint, on their word
 
@@ -61,6 +68,5 @@ fact, link and answer kept. One a person or a bot wrote stays as it is.
 
 `aep upgrade` lists nothing they have not declined, `aep check` and the gate
 pass, and `git diff --stat` shows no application code. The pull request says
-what was rewritten, what was deleted and where it can still be read, and what
-waits for an answer. The human merges it: a pull request that deletes a spec carries
-no merge grant, so `aep land` stops at ready.
+what was rewritten and what waits for an answer. The human merges it: a pull request
+that changes another effort's spec carries no merge grant, so `aep land` stops at ready.

@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "aep",
   "displayName": "AEP",
-  "version": "5.8.0",
+  "version": "5.8.1",
   "description": "Take a vision to merged pull requests with agents, with the plan, the checks and the decisions kept as plain files in your repository.",
   "author": {
     "name": "SAUD ALNASSER"
