@@ -93,4 +93,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/95-faster-tasks/spec]] (accepted)
 - 19 implemented, under efforts/
