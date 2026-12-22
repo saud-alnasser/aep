@@ -9,7 +9,8 @@ touches no words of yours until you accept the diff.
 ### Added
 
 - **A live board.** `aep board --serve` opens it on your machine and it redraws
-  itself when something changes. No model draws it. `aep board --share <dir>`
+  itself when something changes, and its bar says that it is live and how long
+  ago it last updated. No model draws it. `aep board --share <dir>`
   writes the same board as one file to publish or send, with no path of your
   machine in it, and says when nothing changed since the last one.
 - **`aep note`**: one line from an agent on what it is doing now. It is held to

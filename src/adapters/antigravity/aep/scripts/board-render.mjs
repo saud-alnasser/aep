@@ -76,6 +76,12 @@ function when(at) {
   return `<time datetime="${new Date(at).toISOString()}" title="${date}" data-ago>${date}</time>`;
 }
 
+/**
+ * The far right of the bar: whether the page is live, and when what it shows
+ * was last updated. A page nobody serves says when it was built.
+ */
+const stamp = (now) => `<p id="stamp"><span id="how" role="status">Built</span><span id="did">updated</span> ${when(now).replace(' data-ago', ' data-ago="short"')}</p>`;
+
 /** Each state of a map's row: its colour's state in `style.mjs`, and its word here. */
 const MAP = {
   merged: { state: 'done', word: 'Landed' },
@@ -125,7 +131,7 @@ ${cells([['done', count('merged')], ['running', count('flight')]], total, `${esc
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
   const tabs = [['waiting', 'Needs you', waiting], ['flight', 'Under way', open], ['next', 'Up next', next], ['merges', 'Landed', Number(win.count)]].filter(([, , n]) => n);
   return `${sky({ waiting, running: open, done: Number(win.count) })}
-<nav class="bar lens" aria-label="Parts of the board"><b>${escape(repoName)}</b>${tabs.map(([id, label, n]) => `<a href="#${id}"${id === 'waiting' ? ' class="hot"' : ''}>${label} <span>${n}</span></a>`).join('')}<span id="stamp" role="status"><span id="how">Built</span> ${when(now)}</span></nav>
+<nav class="bar lens" aria-label="Parts of the board"><b>${escape(repoName)}</b><div>${tabs.map(([id, label, n]) => `<a href="#${id}"${id === 'waiting' ? ' class="hot"' : ''}>${label} <span>${n}</span></a>`).join('')}</div>${stamp(now)}</nav>
 <header class="top">
 <h1>${title}</h1>
 <p class="say">${[under, landed].filter(Boolean).join(', ')}.</p>
@@ -176,7 +182,7 @@ function renderFlight(data) {
       effort.last ? ['Last commit', `<code>${escape(effort.last.replace(/\s*\([^)]*\)\s*$/, ''))}</code>${last ? ` ${when(last)}` : ''}`] : null,
     ].filter(Boolean);
     const key = `e-${String(effort.effort).replace(/[^\w-]/g, '-')}`;
-    const note = own(data.notes, effort.effort);
+    const note = effort.status === 'implemented' ? null : own(data.notes, effort.effort); // what it was at is over
     return `<li class="lane sheet ${SHORT[state]} s-${state}">
 <div class="who2">${badge(state, `${capital(label)}, ${word}`)}<h3>${escape(headed(name))}</h3>${note ? `<p class="note">${inline(note.text)} <span class="soft">${when(note.at)}</span></p>` : outcome && !wordsOf(name).includes(wordsOf(outcome)) ? `<p>${inline(capital(outcome))}</p>` : ''}
 </div>
@@ -303,12 +309,19 @@ ${partsFor('<details><menu class="sift">')}
 .soft{color:var(--ink-2)}
 .bar{position:sticky;top:1rem;z-index:5;display:flex;align-items:center;gap:var(--s1);padding:var(--s2) var(--s2) var(--s2) var(--s5);border-radius:var(--round);background:light-dark(#ffffff5c,#18222e66);-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);
 box-shadow:inset 0 1.5px 1px light-dark(#fff,#ffffff73),inset 0 -1px 1px light-dark(#ffffffb0,#ffffff24),inset 0 0 0 1px light-dark(#ffffff73,#ffffff1c),0 1px 3px var(--shade),0 16px 36px -12px var(--shade)}
-.bar>b{margin-right:auto;font:600 var(--t3)/1.2 var(--show)}
+.bar>b{font:600 var(--t3)/1.2 var(--show)}
+.bar>div{flex:1;min-width:0;display:flex;justify-content:flex-end;gap:var(--s1)}
 .bar a{flex:none;padding:var(--s2) var(--s4);border-radius:99px;font-size:var(--t2);font-weight:500;text-decoration:none;white-space:nowrap}
 .bar a span{margin-left:var(--s1);color:var(--ink-2)}
 .bar a.hot,.bar a.hot span{color:var(--waiting)}
 .bar a:hover{background:light-dark(#ffffffa6,#ffffff24);box-shadow:inset 0 1px 0 var(--rim)}
-#stamp{margin-left:var(--s3);padding-right:var(--s4);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}
+#stamp{flex:none;display:flex;align-items:center;gap:var(--s2);margin-left:var(--s2);padding:var(--s2) var(--s4);border-radius:99px;background:var(--well);box-shadow:inset 0 0 0 1px var(--rule);color:var(--ink-2);font-size:var(--t1);line-height:1.3;white-space:nowrap}
+#how{font-weight:600}
+:root:not([data-live=on],[data-live=lost]) #did{display:none}
+[data-live=on] #how{--c:var(--done);color:var(--c)}[data-live=lost] #how{--c:var(--stopped);color:var(--c)}
+:is([data-live=on],[data-live=lost]) #how::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--s2);border-radius:50%;background:var(--c)}
+[data-live=on] #how::before{animation:live 2.4s ease-out infinite}
+@keyframes live{0%{box-shadow:0 0 0 0 color-mix(in oklab,var(--c),transparent 40%)}70%,100%{box-shadow:0 0 0 8px #0000}}
 h1{font:600 var(--t7)/1.1 var(--show);letter-spacing:-.025em;text-wrap:balance}
 h2{font:600 var(--t5)/1.25 var(--show);letter-spacing:-.012em}
 h2 code{font:inherit}
@@ -360,7 +373,7 @@ main,.line,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
 .stop{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:var(--s4);padding-block:var(--s3);border-top:1px solid var(--rule)}
 .stop:first-child{padding-top:0;border:0}.stop:last-child{padding-bottom:0}
 .stop .day{color:var(--ink-2)}
-.stop p{display:flex;justify-content:space-between;gap:var(--s2) var(--s4)}
+.stop p{display:flex;justify-content:space-between;align-items:start;gap:var(--s2) var(--s4)}
 .chart div{display:flex;gap:3px;height:5rem;border-bottom:1px solid var(--rule)}
 .chart i{flex:1;display:flex;align-items:end}
 .chart i b{width:100%;max-width:18px;margin-inline:auto;border-radius:4px 4px 0 0;background:linear-gradient(180deg,color-mix(in oklab,var(--done-2),#fff 30%),var(--done-2) 50%)}
@@ -381,26 +394,27 @@ footer{display:grid;gap:var(--s3);padding:var(--s7) 0 0;color:var(--ink-2);font-
 footer details p{max-width:48rem}
 ::view-transition-group(*){animation-duration:.7s;animation-timing-function:cubic-bezier(.3,1.2,.4,1)}
 @media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.bar{background:var(--solid);-webkit-backdrop-filter:none;backdrop-filter:none}.sheet[class*=" s-"]{background:var(--solid)}}
-@media(max-width:58rem){#stamp{display:none}}
 @media(max-width:52rem){
 main,.line,.rest{gap:var(--s7)}
-.bar{overflow-x:auto;scrollbar-width:none;padding-left:var(--s2)}.bar>b{display:none}
+.bar{padding-left:var(--s2)}.bar>b{display:none}.bar>div{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
 .lane,.landed,.row,.path{grid-template-columns:1fr}.row>:last-child{text-align:left}
 .then{justify-self:center;width:2px;height:var(--s5)}.then::after{right:-4px;top:auto;bottom:1px;rotate:135deg}
 .strip .cells{gap:2px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@media(max-width:44rem){#did{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#how::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 `;
 
 // Rewrites each time to "N minutes ago" as the page is read. Where `aep board
 // --serve` serves the page it also listens for a new build and puts it in
 // place, whatever is folded open, the filter chosen and the place on the page kept.
 const SCRIPT = `{
-const ago=()=>{for(const t of document.querySelectorAll('time[data-ago]')){const s=Math.max(0,(Date.now()-Date.parse(t.dateTime))/1e3);if(!isFinite(s))continue;const m=Math.round(s/60),h=Math.round(m/60),d=Math.round(h/24);const n=(v,w)=>v+' '+w+(v===1?'':'s')+' ago';t.textContent=s<90?'just now':m<90?n(m,'minute'):h<36?n(h,'hour'):d<21?n(d,'day'):n(Math.round(d/7),'week')}};
+const ago=()=>{for(const t of document.querySelectorAll('time[data-ago]')){const s=Math.max(0,(Date.now()-Date.parse(t.dateTime))/1e3);if(!isFinite(s))continue;const m=Math.round(s/60),h=Math.round(m/60),d=Math.round(h/24);const n=(v,w)=>v+' '+(t.dataset.ago?{minute:'min',hour:'h',day:'d',week:'wk'}[w]:w+(v===1?'':'s'))+' ago';t.textContent=s<90?'just now':m<90?n(m,'minute'):h<36?n(h,'hour'):d<21?n(d,'day'):n(Math.round(d/7),'week')}};
 ago();setInterval(ago,3e4);
 ${LENS}
-if(document.documentElement.dataset.live!==undefined){
-const how=(text)=>{const at=document.getElementById('how');if(at)at.textContent=text};
+if('live' in document.documentElement.dataset){
+const root=document.documentElement;
+const how=(live)=>{root.dataset.live=live?'on':'lost';const at=document.getElementById('how');if(at)at.textContent=live?'Live':'Offline'};
 const swap=async()=>{
 const answer=await fetch('/',{cache:'no-store'});if(!answer.ok)return;
 const next=new DOMParser().parseFromString(await answer.text(),'text/html');
@@ -408,12 +422,12 @@ const put=()=>{const open=[...document.querySelectorAll('details[open][id]')].ma
 document.getElementById('board').replaceWith(document.adoptNode(next.getElementById('board')));document.title=next.title;
 for(const id of open){const d=document.getElementById(id);if(d)d.open=true}
 const f=by&&document.getElementById(by);if(f)f.checked=true;
-how('Live, last change');ago();lens()};
+how(1);ago();lens()};
 if(document.startViewTransition&&!document.hidden)document.startViewTransition(put);else put()};
 const feed=new EventSource('/events');
-feed.onopen=()=>how('Live, last change');
-feed.onerror=()=>how('Not connected, last change');
-feed.addEventListener('build',()=>swap().catch(()=>how('Not connected, last change')));
+feed.onopen=()=>how(1);
+feed.onerror=()=>how(0);
+feed.addEventListener('build',()=>swap().catch(()=>how(0)));
 }}`;
 
 /** The board's body, from the view `board.mjs` builds (`viewOf`). */

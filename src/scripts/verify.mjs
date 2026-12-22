@@ -7319,7 +7319,17 @@ section('board-live', async () => {
     ok(!/event: build/.test(events), 'nothing is sent while nothing changes', events);
     fs.writeFileSync(spec, read(spec).replace('- [ ] two', '- [x] two: done'), 'utf8');
     ok(await until(() => /event: build/.test(events), 20000), 'a check ticked in a worktree reaches an open page by itself', events);
-    ok(/2 of 2 checks/.test((await call(first.live)).body), 'and the page shows it');
+    const drawn = (await call(first.live)).body;
+    ok(/2 of 2 checks/.test(drawn), 'and the page shows it');
+    ok(/<p id="stamp"><span id="how" role="status">Built<\/span><span id="did">updated<\/span> <time datetime="[^"]+" title="[^"]+" data-ago="short">[^<]+<\/time><\/p><\/nav>/.test(drawn) && !/#stamp\{[^}]*display:none/.test(drawn), 'the far right of the bar says whether it is live and when it last updated, at every width', /<nav[\s\S]*?<\/nav>/.exec(drawn)?.[0]);
+    ok(drawn.includes("live?'Live':'Offline'") && drawn.includes('feed.onerror=()=>how(0)') && /\[data-live=on\] #how\{--c:var\(--done\)/.test(drawn) && /\[data-live=lost\] #how\{--c:var\(--stopped\)/.test(drawn), 'in green while the server answers, in red once it does not');
+    const { drawnOf } = await load(path.join(SCRIPTS, 'board-serve.mjs'));
+    eq(drawnOf(drawn.replace(/(<p id="stamp">.*?datetime=")[^"]+/, '$12001-01-01T00:00:00.000Z')), drawnOf(drawn), 'a new time alone is not a new board');
+    ok(/Now the export/.test(drawn), 'an effort under way shows its note');
+    fs.writeFileSync(spec, read(spec).replace('status: accepted', 'status: implemented'), 'utf8');
+    aep(repo, 'board');
+    const over = (await call(first.live)).body;
+    ok(/ready to merge/i.test(over) && !/Now the export/.test(over), 'a finished one no longer says what it was at', over.slice(over.indexOf('id="flight"'), over.indexOf('id="flight"') + 900));
   } finally {
     feed?.destroy();
     r = aep(repo, 'board', '--end');

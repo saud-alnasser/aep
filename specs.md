@@ -1288,7 +1288,9 @@ project, on 127.0.0.1 alone and on a port of the project's own, which answers
 only GET and only its own host name. While a page is open it looks at the size
 and time of the files the board is drawn from every two seconds, rebuilds when
 one changed, and tells the page, which puts the new board in place with what was
-unfolded kept. It ends with `--end`, or after eight hours with no page open. Run
+unfolded kept. At the right end of its bar, at every width, a page says whether it is
+live and how long ago what it shows was last updated: `Live` in green, `Offline` in red
+once the server is gone, and `Built` on a page nobody serves. It ends with `--end`, or after eight hours with no page open. Run
 again, or twice at once, it finds the one that runs, also where its record was
 lost, unless `--port` put it on another port. What an effort's git history says
 is read once and kept until a branch or the base moves.

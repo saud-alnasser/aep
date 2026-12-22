@@ -118,7 +118,7 @@ export async function end(aep) {
 
 /** What a page shows, as one hash, whatever time it was built: two pages with the same one are the same board. */
 export const drawnOf = (html) => createHash('sha256').update(html
-  .replace(/<span id="how">.*?<\/span> <time[^>]*>[^<]*<\/time>/, '')).digest('hex');
+  .replace(/<p id="stamp">.*?<\/p>/, '')).digest('hex');
 
 const list = (dir) => {
   try {
