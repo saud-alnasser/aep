@@ -431,20 +431,34 @@ function viewOf({ board, repo, now, base, baseSha, commits, win, visions, times,
 // --- the page to share --------------------------------------------------------
 
 /**
+ * A path on a machine, as it stands in a script, a style or a name, where most
+ * slashes are no path at all: a drive's, a share's, a `file:` address, or one
+ * under a folder systems keep people's and servers' files in. Spaces are part
+ * of one while more folders follow.
+ */
+const REST = '(?:[^\\s"\'`<>|*?(){};,]|(?<=[\\w.-]) (?=[\\w.-]+(?: [\\w.-]+)*[\\\\/]))*';
+const MACHINE_PATH = new RegExp([
+  `\\bfile:/{2,}${REST}`,
+  `(?<![\\w.])[A-Za-z]:(?:\\\\{1,2}|/(?!/))(?=[\\w.$~%-])${REST}`,
+  `(?<![\\w\\\\])\\\\{2,4}[\\w.$-]+\\\\{1,2}[\\w.$-]${REST}`,
+  `(?<![\\w.:/-])/(?:[a-z]/)?(?:Users|home|root|mnt|media|srv|opt|var|tmp|etc|data|private|Volumes|workspaces?|run|usr)/(?=[\\w.$~-])${REST}`,
+].join('|'), 'gi');
+
+/**
  * The project's own markup with no one's local data. Words and the values of
- * attributes are cleaned as any other; the markup around them is left as it is, and
- * in a script or a style only a string that is a path on a machine changes, since
- * code reads much like one.
+ * attributes are cleaned as any other; the markup around them is left as it is. In a
+ * script, a style, a class or an id, which read much like paths, only what is
+ * plainly a path on a machine is taken out, comments included.
  */
 function cleanMarkup(html) {
   const clean = (text, as) => stripLocal(text).text.replaceAll('<local>', as);
-  const bare = (quote, value) => `${quote}${/^(?:[A-Za-z]:[\\/]|\\\\|file:|\/(?:Users|home|mnt|tmp|var|opt|root|private|[a-z])\/)/.test(value) ? 'local' : value}${quote}`;
-  return html.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi, (part, open, name, code, close) => {
-    if (name) return `${cleanMarkup(open)}${code.replace(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g, (_, quote, value) => bare(quote, value))}${close}`;
+  const code = (text) => text.replace(MACHINE_PATH, 'local');
+  return html.replace(/(<(script|style)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)|<!--[\s\S]*?-->|<\/?[a-z](?:"[^"]*"|'[^']*'|[^'">])*>|[^<]+/gi, (part, open, name, body, close) => {
+    if (name) return `${cleanMarkup(open)}${code(body)}${close}`;
     if (part.startsWith('<!--')) return '';
     if (part[0] !== '<') return clean(part, '&lt;local&gt;');
     return part.replace(/([\w:-]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/g, (whole, key, is, value) => {
-      if (/^(?:class|id|for|role|type|rel)$/i.test(key)) return whole;
+      if (/^(?:class|id|for|role|type|rel)$/i.test(key)) return code(whole);
       const quote = /^["']/.test(value) ? value[0] : '';
       return `${key}${is}${quote}${clean(quote ? value.slice(1, -1) : value, 'local')}${quote}`;
     });

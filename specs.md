@@ -1069,21 +1069,28 @@ need a thing. Nothing here deletes or ends anything on its own.
   temp folder the call names that does not exist yet, with the effort whose
   worktree it runs in or names and the helper that ran it, in the main checkout's
   `.aep/scratch/footprint.jsonl`. A file there afterwards, born within two hours of
-  its record, is on the list. One outside the temp folder, one that was there
-  before, and one that is or holds a checkout never is. A program that picks its
+  its record or moved in since, is on the list of the effort that named it last
+  before it was there. A name whose end only the shell knows (`x-$$`) is recorded by
+  its start, and what it finds says so. One outside the temp folder, one that was
+  there before, and one that is or holds a checkout never is. A program that picks its
   file's name itself (`mktemp`, `New-TemporaryFile`) is refused in an AEP
   repository, with where to put it instead. What a script writes there by itself is
   not seen, and the skill page says so.
 - **Programs.** Those whose command line, or on Linux folder, is in the effort's
   worktree or a builder's, and the containers Docker Compose or a dev container
-  started from it. Agents, editors, terminals and the command's own parents are
-  left out.
+  started from it. Windows and macOS do not say a program's folder, so the guard
+  also records each command left running (in the background, `&`, `nohup`,
+  `Start-Process`), and a program with its words, started within two hours of it,
+  is the effort's. Agents, editors, what these start themselves, terminals, and the
+  asking command with its parents and its pipe are left out.
 
 Three answers: `--remove <id>,...` deletes a file, or ends a program with all it
 started once its start time still matches, and `--remove all` is every file without
-an answer, never a program; `--keep <id> --why` says who still needs it;
+an answer, never a program, one known only by the start of its name, or a folder
+that holds another effort's file, which nothing removes; `--keep <id> --why` says who still needs it;
 `--not-mine <id>` leaves it alone for good. `close` refuses while a line has no
-answer, except on a `--stop`. The tidy after a merge clears AEP's own records in
+answer, except on a `--stop`, and `land` looks again where the effort was closed
+before. The tidy after a merge clears AEP's own records in
 `.aep/scratch/<effort>/`, by name, and names what was kept or came since, without
 touching it. With no effort, the list is the files made for none. `--when-ticked`
 is the Stop hook's form (18). Where the machine will not list its programs, the

@@ -56,7 +56,7 @@ import { runChecks, renderReport } from './check.mjs';
 import { moveHome, moveProject, showSettings } from './settings.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { readPass, runGate, treeKey, writePass } from './gate.mjs';
-import { deleteFiles, endOne, filesOf, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
+import { NO_EFFORT, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
   gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
@@ -2845,6 +2845,10 @@ function land(root, args) {
     surfaceOf();
     const result = close(root, { positional: [effort], flags: {} }, { keep: true });
     closed = { commit: result.commit ?? null, checks: result.checks ?? null };
+  } else {
+    // A fix after the close may have left something too.
+    const { left } = footprintOf(scratchOf(where), effort, [...new Set([surfaceFor(where, effort), ...(holder ? [holder.path] : [])])], fenceOf(where));
+    if (left.length) throw new Stop(unanswered(effort, left), { left });
   }
   // A close already done may be older than the branch: a base merged in since,
   // a review fix. The gate answers for the head that lands, and costs nothing
@@ -4172,18 +4176,24 @@ function note(root, args) {
 
 // --- footprint --------------------------------------------------------------------------
 
-/** Where the answers for files made under no effort are kept. */
-const NO_EFFORT = 'no-effort';
 const scratchOf = (where) => path.join(aepIn(where.main, where), 'scratch');
 /** What clearing a footprint never touches, whatever a record says: this repository's own checkouts. */
 const fenceOf = (where) => ({ fence: worktreeList(where.repo).map((tree) => tree.path) });
 
 /** One thing left, in words, with which agent made it where a helper did. */
-const leftLine = (item) => (item.kind === 'file' ? `${item.id}${item.by ? ` (made by ${item.by})` : ''}` : `${item.kind} ${item.id}: ${item.what}`);
+const leftLine = (item) => {
+  if (item.kind !== 'file') return `${item.kind} ${item.id}: ${item.what}`;
+  const notes = [
+    item.by ? `made by ${item.by}` : null,
+    item.guess ? 'known by the start of its name alone' : null,
+    item.holds ? `holds ${item.holds.map((one) => `${one.path} of ${one.effort ?? 'no effort'}`).join(', ')}` : null,
+  ].filter(Boolean);
+  return `${item.id}${notes.length ? ` (${notes.join('; ')})` : ''}`;
+};
 
 /** What `aep close` and the Stop hook say of things that have no answer yet. */
 function unanswered(effort, left) {
-  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file listed); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
+  return `${effort} left ${left.length} thing${left.length > 1 ? 's' : ''} on this machine: ${left.map(leftLine).join('; ')}. Go through them: aep footprint ${effort} --remove <id>,<id> for what nobody needs any more (all: every file that holds nothing of another effort's and is known by its whole name); --keep <id> --why "<who still needs it>" for what another agent or the human does; --not-mine <id> for what this effort did not make or start`;
 }
 
 /**
@@ -4203,9 +4213,12 @@ function footprint(root, args) {
   if (act === 'keep' && !why) throw new Stop('--keep needs --why "<who still needs it, and for what>"');
   let effort;
   let surface;
-  // An effort already merged has no branch, and may still have left something.
-  const gone = wanted && !pickEffort([...effortIndex(where).keys()], wanted)
-    ? pickEffort([...new Set([...namedIn(scratch), ...mergedEfforts(where, knownBase(where))])], wanted) : null;
+  // A closed effort has no worktree and a merged one no branch, and either may still have left something.
+  const index = effortIndex(where);
+  const open = wanted ? pickEffort([...index.keys()], wanted) : null;
+  let gone = null;
+  if (wanted && !open) gone = pickEffort([...new Set([...namedIn(scratch), ...mergedEfforts(where, knownBase(where))])], wanted);
+  else if (open && !holderOf(where, branchFrom(index, open))) gone = open;
   if (gone) {
     effort = gone;
     surface = surfaceFor(where, gone);
@@ -4220,18 +4233,18 @@ function footprint(root, args) {
   const key = effort ?? NO_EFFORT;
   const roots = effort ? [...new Set([surface, surfaceFor(where, effort)])] : [];
   const look = () => {
-    if (effort) return footprintOf(scratch, effort, roots, fenceOf(where));
-    const files = filesOf(scratch, null, fenceOf(where));
-    const about = (item) => saidOf(scratch, key).find((one) => one.id === item.id);
-    return { left: files.filter((item) => !about(item)), kept: files.filter((item) => about(item)?.mine).map((item) => ({ ...item, why: about(item).why })), unread: false };
+    const { others, ...found } = footprintOf(scratch, effort, roots, fenceOf(where));
+    return found;
   };
   let now = look();
   const done = [];
   if (act) {
     const asked = String(args.flags[act]).trim();
     const known = (id) => [...now.left, ...now.kept].find((one) => one.id === id || (one.kind === 'file' && same(one.id, id)));
-    const ids = act === 'remove' && asked === 'all' ? now.left.filter((item) => item.kind === 'file').map((item) => item.id)
+    const ids = act === 'remove' && asked === 'all' ? now.left.filter((item) => item.kind === 'file' && !item.holds && !item.guess).map((item) => item.id)
       : known(asked) ? [asked] : asked.split(',').map((part) => part.trim()).filter(Boolean);
+    const shared = act === 'remove' ? ids.map(known).filter((item) => item?.holds) : [];
+    if (shared.length) throw new Stop(`${shared.map(leftLine).join('; ')}: removing it would take another effort's work with it. Nothing was removed. Keep it until that effort is done with its part: --keep <id> --why "<what is in it>"`);
     for (const id of ids) {
       const item = known(id);
       if (!item) {

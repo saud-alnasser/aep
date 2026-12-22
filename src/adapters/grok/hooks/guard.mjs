@@ -1388,7 +1388,7 @@ function checkWords(words, context, depth) {
   }
   const drive = checkDrive(name, args);
   if (drive) return drive;
-  if (isNameless(name, args) && context.aepRepo?.(context.cwd)) return 'nameless';
+  if (!context.unclearWrap && isNameless(words, name, args) && context.aepRepo?.(context.cwd)) return 'nameless';
   if (name === 'git') return checkGit(args, context);
   if (name === 'node') return checkLand(words, context);
   const found = checkForge(name, args, context) ?? checkPublish(name, args);
@@ -1524,50 +1524,116 @@ const WRITERS = {
   sed: (plain, named, args) => (args.some((arg) => /^(?:-[a-z]*i|--in-place)/.test(arg)) ? plain.slice(1) : []),
 };
 
-/** The files a shell command writes by a redirect or a program of `WRITERS`, read from its words, so a path it only quotes or reads is none. */
-function writtenBy(text, cwd, depth = 0) {
-  if (!depth && !/board|now\.md|scratch/i.test(`${text} ${cwd}`)) return [];
-  const out = [];
+/** Characters no command holds, standing for what `prepared` took out: a substitution, a quoted `>` or `<`, a subshell's ends. */
+const UNKNOWN = '\u0001';
+const QUOTED = { '>': '\u0002', '<': '\u0003' };
+const [OPENS, CLOSES] = ['\u0004', '\u0005'];
+const unquoted = (word) => word.replaceAll(QUOTED['>'], '>').replaceAll(QUOTED['<'], '<');
+
+/**
+ * A command made ready for `splitCommands` where its words are read as paths:
+ * a `>` in quotes is marked as text, a subshell's ends are commands of their own,
+ * and each substitution leaves a mark in its place, its script in `inner`.
+ */
+function prepared(text) {
+  const src = stripData(text);
+  const inner = [];
+  let out = '';
+  let quote = null;
+  for (let at = 0; at < src.length; at += 1) {
+    const ch = src[at];
+    if (quote !== "'" && ch === '$' && src[at + 1] === '(') {
+      const { body, end } = balanced(src, at + 1);
+      inner.push(body);
+      out += UNKNOWN;
+      at = end;
+    } else if (quote) {
+      if (ch === quote) quote = null;
+      else if (quote === '"' && ch === '\\' && '"\\$`'.includes(src[at + 1])) {
+        out += ch;
+        at += 1;
+      }
+      out += QUOTED[src[at]] ?? src[at] ?? '';
+    } else if (ch === '\\' && /[\s"'\\$`;&|()<>{}#]/.test(src[at + 1] ?? '')) {
+      at += 1;
+      out += QUOTED[src[at]] ?? `\\${src[at]}`;
+    } else if (ch === '`' && !/\s/.test(src[at + 1] ?? ' ') && src.indexOf('`', at + 1) > at + 1) {
+      const close = src.indexOf('`', at + 1);
+      inner.push(src.slice(at + 1, close));
+      out += UNKNOWN;
+      at = close;
+    } else {
+      if (ch === '"' || ch === "'") quote = ch;
+      out += ch === '(' ? `;${OPENS};` : ch === ')' ? `;${CLOSES};` : ch;
+    }
+  }
+  return { text: out, inner };
+}
+
+/**
+ * Every simple command in `text`, a nested shell's and a substitution's too:
+ * `{ dir, words, targets, command, apart }`, the folder it runs in, its words,
+ * where its redirects write, the words from its program on, and whether it is
+ * left running (`&`).
+ */
+function commandsIn(text, cwd, depth = 0) {
+  const { text: ready, inner } = prepared(spellOut(String(text)));
+  const marks = {};
+  const found = depth < 3 ? inner.flatMap((script) => commandsIn(script, cwd, depth + 1)) : [];
+  const back = [];
   let dir = cwd;
-  for (const all of splitCommands(spellOut(String(text)))) {
+  splitCommands(ready, marks).forEach((all, place) => {
+    if (all[0] === OPENS) return back.push(dir);
+    if (all[0] === CLOSES) {
+      dir = back.pop() ?? dir;
+      return null;
+    }
     const words = [];
     const targets = [];
     for (let at = 0; at < all.length; at += 1) {
-      const to = /\s/.test(all[at]) && !/^\d?&?>/.test(all[at]) ? null : /^([^<>]*?)\d?&?>{1,2}\|?(?!&)(.*)$/.exec(all[at]);
+      const to = /^([^<>]*?)\d?&?>{1,2}\|?(?!&)(.*)$/s.exec(all[at]);
       if (!to) {
-        if (!/^<|^\d?>&/.test(all[at])) words.push(all[at]);
+        if (!/^<|^\d?>&/.test(all[at])) words.push(unquoted(all[at]));
         else if (/^<+$/.test(all[at])) at += 1;
         continue;
       }
-      if (to[1]) words.push(to[1]);
+      if (to[1]) words.push(unquoted(to[1]));
       const target = to[2] || all[at += 1];
-      if (target) targets.push(target);
+      if (target) targets.push(unquoted(target));
     }
     const { words: command } = unwrap(words);
+    found.push({ dir, words, targets, command, apart: marks.seps[place] === '&' });
     const into = cdTarget(command);
     if (into) dir = path.resolve(dir, into);
-    if (command.length) {
-      const name = programName(command[0]);
+    const script = command.length && depth < 3 ? nestedScript(programName(command[0]), command.slice(1)) : null;
+    if (script) found.push(...commandsIn(script, dir, depth + 1));
+    return null;
+  });
+  return found;
+}
+
+/** The files a shell command writes by a redirect or a program of `WRITERS`, read from its words, so a path it only quotes or reads is none. */
+function writtenBy(text, cwd) {
+  if (!/board|now\.md|scratch/i.test(`${text} ${cwd}`)) return [];
+  return commandsIn(text, cwd).flatMap(({ dir, targets, command }) => {
+    const written = [...targets];
+    const name = command.length ? programName(command[0]) : '';
+    if (Object.hasOwn(WRITERS, name)) {
       const args = command.slice(1);
-      const script = depth < 3 ? nestedScript(name, args) : null;
-      if (script) out.push(...writtenBy(script, dir, depth + 1));
-      if (Object.hasOwn(WRITERS, name)) {
-        const plain = [];
-        const named = {};
-        for (let at = 0; at < args.length; at += 1) {
-          const key = /-(?:item|content|file)$/.test(name) && /^-([a-z]+)$/i.exec(args[at])?.[1].toLowerCase();
-          if (!key) {
-            if (!args[at].startsWith('-')) plain.push(args[at]);
-          } else if (!/^(?:force|recurse|nonewline|append|passthru|noclobber)$/.test(key)) {
-            named[/path$/.test(key) ? (name.startsWith('copy') || name.startsWith('move') ? 'from' : 'path') : key] = [args[at += 1]];
-          }
+      const plain = [];
+      const named = {};
+      for (let at = 0; at < args.length; at += 1) {
+        const key = /-(?:item|content|file)$/.test(name) && /^-([a-z]+)$/i.exec(args[at])?.[1].toLowerCase();
+        if (!key) {
+          if (!args[at].startsWith('-')) plain.push(args[at]);
+        } else if (!/^(?:force|recurse|nonewline|append|passthru|noclobber)$/.test(key)) {
+          named[/path$/.test(key) ? (name.startsWith('copy') || name.startsWith('move') ? 'from' : 'path') : key] = [args[at += 1]];
         }
-        targets.push(...WRITERS[name](plain, named, args));
       }
+      written.push(...WRITERS[name](plain, named, args));
     }
-    out.push(...targets.filter(Boolean).map((target) => path.resolve(dir, target)));
-  }
-  return out;
+    return written.filter(Boolean).map((target) => path.resolve(dir, target));
+  });
 }
 
 function checkWrite(target, context) {
@@ -1588,9 +1654,10 @@ function checkWrite(target, context) {
 // --- what a call will make ------------------------------------------------------
 
 /** True for a program that picks its temporary file's name itself, so nothing could tell later whose the file is. */
-function isNameless(name, args) {
+function isNameless(words, name, args) {
   if (name === 'new-temporaryfile') return true;
-  return name === 'mktemp' && !args.some((arg) => /\.aep[\\/]scratch/.test(arg));
+  if (name !== 'mktemp' || args.some((arg) => /\.aep[\\/]scratch|^--(?:help|version)$/.test(arg))) return false;
+  return !(programName(words[0]) === 'command' && /^-[vV]$/.test(words[1] ?? ''));
 }
 
 /** A command with the names it has for the OS temp folder and the home folder written out as paths. */
@@ -1599,6 +1666,7 @@ function spellOut(text) {
   const tmp = slashed(os.tmpdir());
   const start = '(^|[\\s"\'=>(])';
   let out = text
+    .replace(/(?:\$?\()?\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)?/gi, () => tmp)
     .replace(/\$\{(?:env:)?(?:TEMP|TMP|TMPDIR)\}|\$(?:env:)?(?:TEMP|TMP|TMPDIR)\b|%(?:TEMP|TMP)%/gi, () => tmp)
     .replace(new RegExp(`${start}~(?=[\\\\/])`, 'g'), (_, before) => `${before}${slashed(os.homedir())}`);
   if (process.platform === 'win32') {
@@ -1606,10 +1674,11 @@ function spellOut(text) {
     out = out.replace(new RegExp(`${start}/tmp(?=/)`, 'g'), (_, before) => `${before}${tmp}`)
       .replace(new RegExp(`${start}/([a-z])(?=/)`, 'gi'), (_, before, letter) => `${before}${letter}:`);
   }
+  out = out.replace(/\(?\bJoin-Path\s+(?:-Path\s+)?(["']?)([^\s"'()]+)\1\s+(?:-ChildPath\s+)?(["']?)([^"'()\n;|]+?)\3(?:\)|(?=\s*(?:$|[;|\n])))/gi, (_, _q, dir, _r, name) => `"${dir.replace(/[\\/]$/, '')}/${name.trim()}"`);
   // A variable the command gives a path, and then uses.
-  for (const [, name, value] of out.matchAll(/(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)/g)) {
+  for (const [, name, value] of [...out.matchAll(/(?:^|[\s;&(])\$?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|"']+)/g)].slice(0, 20)) {
     const said = value.replace(/^["']|["']$/g, '');
-    if (/[\\/]/.test(said) && !said.includes('$')) out = out.replace(new RegExp(`\\$\\{${name}\\}|\\$${name}\\b`, 'g'), () => said);
+    if (/[\\/]/.test(said) && !new RegExp(`\\$\\{?${name}\\b`).test(said)) out = out.replace(new RegExp(`\\$\\{${name}\\}|\\$${name}\\b`, 'g'), () => said);
   }
   return out;
 }
@@ -1631,47 +1700,82 @@ function projectOf(cwd) {
   }
 }
 
-/** The topmost part of `target` inside `root` that is not there yet, or null where all of it is. */
-function firstMissing(target, root) {
-  let missing = null;
-  for (let at = target; canonical(at) !== root && inside(canonical(at), root); at = path.dirname(at)) {
-    if (fs.lstatSync(at, { throwIfNoEntry: false })) break;
-    missing = at;
-  }
-  return missing;
-}
+/** Programs that only look, or take away: a path one names is not one it makes, save where a redirect writes. */
+const LOOKS = /^(?:cat|less|more|head|tail|ls|dir|stat|test|\[{1,2}|wc|file|du|find|grep|egrep|rg|findstr|diff|cmp|jq|which|echo|printf|cd|pushd|rm|rmdir|type|gc|gci|sls|test-path|get-content|get-childitem|get-item|select-string|write-output|write-host|set-location|remove-item)$/;
+
+/** More paths than a person's command names, and longer or deeper than one is: past these a word is text, and costs too much to look up. */
+const [MOST_PATHS, LONGEST_PATH, DEEPEST_PATH] = [60, 1000, 40];
 
 /**
- * What a call is about to make in the OS temp folder: each path it names there
- * that does not exist yet. It does not judge what the program does: a file that
- * was not there before a command that names it, and is there after, is the
- * command's.
+ * What a call names in the OS temp folder: `missing`, each path not there yet, at
+ * its topmost new folder; `begun`, the start of a name that ends in what only the
+ * shell knows (`/tmp/x-$$`); and `there`, what exists. It does not judge what the
+ * program does: a file that was not there before a command that names it, and
+ * is there after, is the command's.
  */
-export function makes(toolName, toolInput = {}, cwd = process.cwd()) {
+function namedBy(toolName, toolInput, cwd) {
+  const out = { missing: [], begun: [], there: [] };
   const temps = [...new Set([os.tmpdir(), process.env.TEMP, process.env.TMP, process.env.TMPDIR, ...(process.platform === 'win32' ? [] : ['/tmp'])].filter(Boolean).map(canonical))];
-  const rootOf = (dir) => temps.find((root) => inside(canonical(dir), root));
-  let from = cwd;
+  const known = new Map();
+  const isTemp = (dir) => {
+    if (!known.has(dir)) {
+      const full = canonical(dir);
+      known.set(dir, temps.some((root) => inside(full, root)) ? full : null);
+    }
+    return known.get(dir);
+  };
   let targets = [];
-  if (WRITE_TOOLS.has(toolName)) targets = [toolInput.file_path ?? toolInput.notebook_path ?? toolInput.path];
+  if (WRITE_TOOLS.has(toolName)) targets = [toolInput.file_path ?? toolInput.notebook_path ?? toolInput.path].filter((target) => typeof target === 'string' && target).map((target) => path.resolve(cwd, target));
   else if (SHELL_TOOLS.has(toolName)) {
-    const command = spellOut(String(toolInput.command ?? ''));
-    from = commandDir(command, cwd);
-    const here = Boolean(rootOf(from));
-    const lower = command.replace(/\\/g, '/').toLowerCase();
-    if (!here && !/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase()))) return [];
-    // A path starts a word, or follows `>`, `=` or a quote in one. In a folder
-    // that is itself in the temp folder, any word but the program may be one.
-    targets = splitCommands(command).flatMap((words) => words.flatMap((word, place) => {
-      const said = /(?:^|[>='"])((?:[A-Za-z]:)?[\\/][^'"<>|]*)$/.exec(word)?.[1] ?? (here && place ? word.replace(/^\d?>{1,2}/, '') : '');
-      return said && !/[$*?]/.test(said) && !/^[-&]/.test(said) ? [said] : [];
-    }));
+    const command = String(toolInput.command ?? '');
+    const lower = spellOut(command).replace(/\\/g, '/').toLowerCase();
+    if (!/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase())) && !isTemp(cwd)) return out;
+    targets = commandsIn(command, cwd).flatMap(({ dir, words, targets: written, command: run }) => {
+      const name = run.length ? programName(run[0]) : '';
+      const said = [...written];
+      if (!LOOKS.test(name)) {
+        // In a folder that is itself in the temp folder any word but the program may be a path.
+        const here = isTemp(dir) ? new Set(run.slice(1)) : new Set();
+        for (const word of words) {
+          if (word.length > LONGEST_PATH || word.includes('\n')) continue;
+          const at = /(?:^|[>='"])((?:[A-Za-z]:)?[\\/][^'"<>|]*)$/.exec(word)?.[1] ?? (here.has(word) && !/^[-&]|:\/\//.test(word) ? word : '');
+          if (at) said.push(at);
+        }
+        const from = name === 'git' && run.includes('clone') ? run[run.length - 1] : '';
+        if (/:\/\/|^[\w.-]+@[\w.-]+:|\.git$/.test(from)) said.push(path.posix.basename(from.replace(/[\\:]/g, '/')).replace(/\.git$/, ''));
+      }
+      return said.filter((target) => target && !/[*?]/.test(target)).map((target) => path.resolve(dir, target));
+    });
   }
-  const found = targets.filter((target) => typeof target === 'string' && target).map((target) => {
-    const full = path.resolve(from, target);
-    const root = rootOf(full);
-    return root ? firstMissing(full, root) : null;
-  });
-  return [...new Set(found.filter(Boolean))];
+  for (const full of [...new Set(targets)].slice(0, MOST_PATHS)) {
+    if (full.length > LONGEST_PATH || full.split(path.sep).length > DEEPEST_PATH) continue;
+    const unknown = full.search(new RegExp(`[$${UNKNOWN}]`));
+    const sure = unknown < 0 ? full : full.slice(0, unknown);
+    const target = unknown < 0 || sure.endsWith(path.sep) ? sure.replace(/[\\/]$/, '') : path.dirname(sure);
+    const at = isTemp(target);
+    if (!at || (temps.includes(at) && unknown < 0)) continue;
+    let missing = null;
+    for (let part = target; !fs.lstatSync(part, { throwIfNoEntry: false }); part = path.dirname(part)) missing = part;
+    if (missing) out.missing.push(missing);
+    else if (unknown >= 0) {
+      if (target !== sure && !sure.endsWith(path.sep)) out.begun.push(sure);
+    } else out.there.push(target);
+  }
+  for (const key of Object.keys(out)) out[key] = [...new Set(out[key])];
+  return out;
+}
+
+/** What a call is about to make in the OS temp folder, each path at its topmost new folder. */
+export function makes(toolName, toolInput = {}, cwd = process.cwd()) {
+  return namedBy(toolName, toolInput, cwd).missing;
+}
+
+/** Whether a shell call leaves a program running once it returns. */
+function leavesRunning(toolInput, cwd) {
+  const command = String(toolInput.command ?? '');
+  if (toolInput.run_in_background === true) return true;
+  if (!/&|nohup|setsid|start/i.test(command)) return false;
+  return commandsIn(command, cwd).some(({ words, apart }) => apart || /^(?:nohup|setsid|start|start-process|start-job|saps)$/.test(programName(words[0] ?? '')));
 }
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
@@ -1682,25 +1786,47 @@ function effortOf({ main, top }, cwd, command) {
   return branch && fs.existsSync(path.join(top, '.aep', 'efforts', branch)) ? branch : null;
 }
 
+/** A record is good for two hours after it is written, so a path named again is written down again past one. */
+const NAMED_AGAIN_MS = 60 * 60 * 1000;
+
 /**
- * Writes down what a call is about to make, in the main checkout's
- * `.aep/scratch/footprint.jsonl`, where `aep footprint` reads it. `by` is the
- * helper that made the call, for whoever decides on the file. Outside an
- * AEP repository it writes nothing, and a record that fails never stops a call.
+ * Writes down what a call is about to make, and a program it leaves running, in
+ * the main checkout's `.aep/scratch/footprint.jsonl`, where `aep footprint`
+ * reads it. `by` is the helper that made the call, for whoever decides on the
+ * file. Outside an AEP repository it writes nothing, and a record that fails
+ * never stops a call.
  */
 export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = {}) {
   try {
     const input = toolInput ?? {};
-    const paths = makes(toolName, input, cwd);
-    const project = paths.length ? projectOf(cwd) : null;
+    const { missing, begun, there } = namedBy(toolName, input, cwd);
+    const starts = SHELL_TOOLS.has(toolName) && leavesRunning(input, cwd);
+    if (!missing.length && !begun.length && !there.length && !starts) return;
+    const project = projectOf(cwd);
     if (!project) return;
     const own = [project.main, project.top].map(canonical);
-    const outside = paths.filter((target) => !own.some((root) => inside(canonical(target), root)));
-    if (!outside.length) return;
-    const effort = effortOf(project, cwd, String(input.command ?? ''));
+    const outside = (target) => !own.some((root) => inside(canonical(target), root));
     const file = path.join(project.main, '.aep', 'scratch', 'footprint.jsonl');
+    const now = Date.now();
+    const rows = [...missing.filter(outside).map((target) => ({ path: target })), ...begun.filter(outside).map((target) => ({ path: target, begun: true }))];
+    if (there.length && fs.existsSync(file)) {
+      // One this record holds may be cleared and made anew by the same command.
+      const last = new Map();
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        const row = json(line);
+        if (row?.path) last.set(canonical(row.path), row.at);
+      }
+      for (let target of there) {
+        for (let at = canonical(target); path.dirname(at) !== at; at = path.dirname(at), target = path.dirname(target)) {
+          if (now - (last.get(at) ?? now) > NAMED_AGAIN_MS) rows.push({ path: target, again: true });
+        }
+      }
+    }
+    const effort = rows.length || starts ? effortOf(project, cwd, String(input.command ?? '')) : null;
+    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000) });
+    if (!rows.length) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, outside.map((target) => `${JSON.stringify({ at: Date.now(), effort, by, path: target })}\n`).join(''), 'utf8');
+    fs.appendFileSync(file, rows.map((row) => `${JSON.stringify({ at: now, effort, by, ...row })}\n`).join(''), 'utf8');
   } catch {
     // The call matters more than its record.
   }

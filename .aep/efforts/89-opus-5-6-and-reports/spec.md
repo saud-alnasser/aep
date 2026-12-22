@@ -115,6 +115,11 @@ entrypoint changed before they accepted the diff.
   its own budget.
 - **The footprint is a list, never a cleaner.** A machine makes it and the agent
   answers each line, since another agent may still need a file.
+- **A folder that holds another effort's file is never removed**, by its id
+  either: the first effort keeps it until the second is done.
+- **Where the machine does not say a program's folder** (Windows, macOS), the
+  guard's record of each command left running says whose it is. Reading another
+  program's memory for it was the other way, and looks like an attack.
 - **Text sits on nearly solid sheets**; only the bar that floats over the page is
   true glass. Glass behind text falls under 4.5:1 contrast.
 - **Cells in Markdown are `■◧□`**, since `█▓░` drew uneven in GitHub's font on

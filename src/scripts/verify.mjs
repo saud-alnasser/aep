@@ -3399,7 +3399,7 @@ section('guard', async () => {
   eq([decide('Write', { file_path: path.join(project, '.aep', 'scratch', '3-x', 'log.md') }, ctx()).decision, decide('Write', { file_path: path.join(project, '.aep', 'board.mjs') }, ctx()).decision], [undefined, undefined], 'nor is the rest of scratch, or the project\'s own sections');
 
   for (const command of ['echo x > "C:/My Work/p/.aep/scratch/board/index.html"', 'echo x >| .aep/scratch/board/index.html', 'cd .aep/scratch/board && echo x > index.html', 'echo x > .aep//scratch/board/index.html', 'echo x 2>&1 >>.aep/scratch/3-x/now.md', 'cp a.html .aep/scratch/board/index.html', 'mv a.html .aep/scratch/board/', 'sed -i s/a/b/ .aep/scratch/board/index.html', 'Copy-Item a.html -Destination .aep/scratch/board/index.html', 'New-Item -Path .aep/scratch/board/index.html -Value x', 'bash -c "echo x > .aep/scratch/board/index.html"', 'D=.aep/scratch/board; echo x > $D/index.html']) eq(shell(command), 'deny', `however it is written: ${command}`);
-  for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
+  for (const command of ['Set-Content copy.html (Get-Content .aep/scratch/board/index.html)', 'tee copy.html < .aep/scratch/board/index.html', 'rg set-content .aep/scratch/board/', 'grep -c ">" .aep/scratch/board/index.html', 'grep "=>" .aep/scratch/board/index.html | head', '(cd .aep/scratch/board && ls); echo hi > out.txt', 'git commit -m "docs: a redirect such as > .aep/scratch/board/index.html is refused"', 'cat > notes.md <<\'E\'\necho x > .aep/scratch/board/index.html\nE', 'cp .aep/scratch/board/index.html copy.html', 'Copy-Item .aep/scratch/board/index.html copy.html', 'sed -n 1p .aep/scratch/board/index.html']) eq(shell(command), null, `reading one, or words about one, goes through: ${command}`);
 
   // Only git, the runtime or the session's own folder says what is the project's.
   {
@@ -5266,6 +5266,24 @@ section('footprint', async () => {
   eq(said('Bash', { command: `cat ${slashed(near('theirs.txt'))}; echo "${slashed(near(''))}"; ls src/temp $TEMP/${tmp}/*.log` }), [], 'what is there already, a pattern, and a path of the project are not');
   eq(said('Bash', { command: 'touch one.txt 2>&1' }, made), ['one.txt'], 'from inside the temp folder a bare name counts');
 
+  const T = `$TEMP/${tmp}`;
+  for (const [command, wanted, tool = 'Bash', cwd = SRC] of [
+    [`bash -c "mkdir ${T}/n1"`, ['n1']],
+    [`cd ${T}; mkdir n2`, ['n2']],
+    [`cd ${T} && git clone https://example.com/a/n3.git`, ['n3']],
+    [`(cd ${T} && touch n4); echo hi > n5`, ['n4']],
+    [`X=$(mkdir ${T}/n6)`, ['n6']],
+    [`Join-Path $env:TEMP "${tmp}\\n7" | % { mkdir $_ }; $d = Join-Path $env:TEMP '${tmp}/n8'; mkdir $d`, ['n7', 'n8'], 'PowerShell'],
+    [`Set-Content ([IO.Path]::GetTempPath() + "x") y; mkdir "$([IO.Path]::GetTempPath())/${tmp}/n9"`, ['n9'], 'PowerShell'],
+    [`cat ${T}/n10.log || grep x ${T}/n11 2> ${T}/n12`, ['n12']],
+    [`git commit -m "${'a/b c/d '.repeat(4000)}"`, [], 'Bash', made],
+    [`echo ${'=/a'.repeat(20000)} ${T}/n13`, []],
+  ]) {
+    const began = Date.now();
+    eq(said(tool, { command }, cwd).filter((at) => /^n\d+/.test(at)), wanted, `what it makes is read from: ${command.slice(0, 70)}`);
+    ok(Date.now() - began < 3000, 'and soon, however long the text', Date.now() - began);
+  }
+
   // The hook writes it down, and only for a repository on AEP.
   const hook = (tool, input, cwd = surface) => json(node(path.join(HOOKS, 'guard.mjs'), [], { cwd, input: JSON.stringify({ tool_name: tool, tool_input: input, cwd }) }).stdout)?.hookSpecificOutput ?? null;
   const ledger = path.join(repo, '.aep', 'scratch', 'footprint.jsonl');
@@ -5281,6 +5299,7 @@ section('footprint', async () => {
   const bridged = await import(pathToFileURL(path.join(HOOKS, 'bridge.mjs')).href);
   bridged.judge('codex', { tool_name: 'Bash', tool_input: { command: `mkdir ${slashed(near('by-codex'))}` }, cwd: surface });
   ok(paths().some(([, at]) => at === 'by-codex'), 'another runtime\'s call is written down through the bridge');
+  for (const command of ['git ls-files | xargs grep -l mktemp', 'find . -print0 | xargs -0 rg mktemp', 'command -v mktemp', 'mktemp --version', 'sudo -u bob grep mktemp x']) ok(!/names itself|mktemp/.test(hook('Bash', { command })?.permissionDecisionReason ?? ''), `one that makes none is not: ${command}`);
   for (const command of ['mktemp -d', 'D=$(mktemp)', 'mktemp -d "$TMPDIR/x.XXXX"', 'New-TemporaryFile']) ok(hook('Bash', { command })?.permissionDecision === 'deny', `a temporary file that names itself is refused: ${command}`);
   ok(hook('Bash', { command: 'mktemp -p .aep/scratch' }) === null && hook('Bash', { command: 'mktemp -d' }, plain) === null, 'not in the worktree\'s scratch, nor outside AEP');
 
@@ -5304,6 +5323,52 @@ section('footprint', async () => {
   fs.mkdirSync(near('copy'));
   ok(/copy \(made by aep:reviewer\)/.test(look('1').out.summary), 'what a helper made says so', look('1').out);
 
+  // What another effort made inside a folder of this one's is not this one's to remove.
+  const row = (entry) => fs.appendFileSync(ledger, `${JSON.stringify({ at: Date.now() - 500, effort: '1-tidy', by: null, ...entry })}\n`, 'utf8');
+  const listed = (name, effort = '1') => look(effort).out.left.find((item) => path.basename(item.id) === name);
+  row({ path: near('shared') });
+  row({ path: near('shared/b.txt'), effort: '2-other' });
+  write(made, 'shared/a.txt', 'a');
+  write(made, 'shared/b.txt', 'b');
+  ok(listed('shared')?.holds?.[0].effort === '2-other' && /holds [^;]*b\.txt of 2-other/.test(look('1').out.summary), 'a folder that holds another effort\'s file says so', look('1').out);
+  let gone = look('1', '--remove', near('shared'));
+  ok(gone.code === 1 && /Nothing was removed/.test(gone.out.stop) && fs.existsSync(near('shared/b.txt')), 'and is not removed', gone.out);
+  foot.say(path.dirname(ledger), '2-other', { kind: 'file', id: near('shared/b.txt') }, { mine: false });
+  ok(listed('shared') && !listed('shared').holds, 'unless that effort said the file is not its own');
+  fs.rmSync(path.join(path.dirname(ledger), '2-other'), { recursive: true });
+  gone = look('1', '--keep', near('shared'), '--why', 'effort 2 has a file in it');
+  ok(gone.code === 0 && fs.existsSync(near('shared/b.txt')), 'it can be kept', gone.out);
+  fs.rmSync(near('shared'), { recursive: true });
+  row({ path: near('both') });
+  row({ path: near('both'), effort: '2-other', at: Date.now() - 100 });
+  fs.writeFileSync(near('both'), 'x', 'utf8');
+  ok(!listed('both') && foot.filesOf(path.dirname(ledger), '2-other').some((item) => path.basename(item.id) === 'both'), 'a path two efforts named is the one\'s that named it last before it was there');
+  fs.rmSync(near('both'));
+
+  // A name only the shell knows the end of, a file moved in, and one made anew.
+  hook('Bash', { command: `D=${slashed(near('run-$$'))}; mkdir $D; mkdir "${slashed(near('day-'))}$(date +%s)"` });
+  fs.mkdirSync(near('run-4242'));
+  fs.mkdirSync(near('day-17'));
+  ok(listed('run-4242')?.guess && listed('day-17')?.guess && /start of its name alone/.test(look('1').out.summary), 'a file is found by the start of its name where the shell made up the rest', look('1').out);
+  gone = write(made, 'old.tar', 'x');
+  fs.utimesSync(gone, new Date(2020, 1, 1), new Date(2020, 1, 1));
+  await new Promise((next) => setTimeout(next, 2600));
+  row({ path: near('moved.tar'), at: Date.now() });
+  fs.renameSync(gone, near('moved.tar'));
+  ok(listed('moved.tar'), 'a file moved in is found, though it was born before', look('1').out.left);
+  row({ path: near('clone'), at: Date.now() - 3 * 60 * 60000 });
+  fs.mkdirSync(near('clone'));
+  ok(!listed('clone'), 'one born long after its record is not');
+  fs.rmSync(near('clone'), { recursive: true });
+  fs.mkdirSync(near('clone'));
+  hook('Bash', { command: `rm -rf ${slashed(near('clone'))} && mkdir ${slashed(near('clone'))}` });
+  await new Promise((next) => setTimeout(next, 50));
+  fs.rmSync(near('clone'), { recursive: true });
+  fs.mkdirSync(near('clone'));
+  ok(listed('clone'), 'but is once a command names it again');
+  look('1', '--remove', `${near('clone')},${near('moved.tar')},${near('run-4242')},${near('day-17')}`);
+  eq(['clone', 'moved.tar', 'run-4242', 'day-17'].filter((name) => fs.existsSync(near(name))), [], 'and each goes when it is named');
+
   // Programs: which run from the worktree, read off a list.
   const at = (dir) => slashed(dir);
   const list = [
@@ -5319,6 +5384,43 @@ section('footprint', async () => {
     { pid: 33, parent: 1, started: 'c', command: 'node server.js', cwd: surface },
   ];
   eq(foot.programsIn([surface], list, { self: 12 }).map((one) => one.id), ['20', '30', '33'], 'a server, a builder\'s and one that only stands there are listed, each once; the asker, an agent, an editor and another effort\'s are not');
+  // As Linux tells it, with each program's folder, and a pipe after the command.
+  const when = (seconds) => new Date(Date.UTC(2026, 11, 22, 3, 0, seconds)).toString();
+  const linux = [
+    { pid: 10, parent: 1, started: when(0), command: 'claude', cwd: surface },
+    { pid: 11, parent: 10, started: when(1), command: 'node /opt/mcp/server.js', cwd: surface },
+    { pid: 12, parent: 11, started: when(1), command: 'sh -c other', cwd: surface },
+    { pid: 13, parent: 10, started: when(100), command: 'bash -c node aep.mjs close 1 2>&1 | tail -20', cwd: surface },
+    { pid: 14, parent: 13, started: when(100), command: 'node aep.mjs close 1', cwd: surface },
+    { pid: 15, parent: 13, started: when(100), command: 'tail -20', cwd: surface },
+    { pid: 16, parent: 13, started: when(100), command: 'python3 -c x', cwd: surface },
+    { pid: 17, parent: 13, started: when(40), command: 'node earlier.js', cwd: surface },
+    { pid: 20, parent: 1, started: when(3), command: '-bash', cwd: surface },
+    { pid: 21, parent: 1, started: when(3), command: `/Applications/Visual Studio Code.app/Contents/MacOS/Electron ${surface}` },
+    { pid: 22, parent: 1, started: when(3), command: 'node server.js', cwd: surface },
+    { pid: 23, parent: 10, started: when(3), command: 'bash -c npm run dev', cwd: surface },
+  ];
+  eq(foot.programsIn([surface], linux, { self: 14 }).map((one) => one.id), ['17', '22', '23'], 'by folder: a pipe after the command, an agent\'s own servers, a terminal and an editor are not listed; what runs from it is');
+
+  // As Windows tells it, by what the guard wrote down of commands left running.
+  const starts = [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'cd web && node server.js --port 3000' }, { at: Date.parse(when(50)), effort: '2-other', start: 'node server.js --port 3000' }];
+  const noFolder = [
+    { pid: 30, parent: 1, started: when(11), command: '"C:\\Program Files\\nodejs\\node.exe" server.js --port 3000' },
+    { pid: 31, parent: 1, started: when(5), command: 'node server.js --port 3000' },
+    { pid: 32, parent: 1, started: when(12), command: 'node other.js' },
+    { pid: 33, parent: 1, started: when(51), command: 'node server.js --port 3000' },
+    { pid: 34, parent: 1, started: when(12), command: 'bash.exe -c "eval \'cd web && node server.js --port 3000\' && pwd"' },
+  ];
+  eq([foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).map((one) => one.id), foot.programsIn([surface], noFolder, { starts, effort: '2-other' }).map((one) => one.id)], [['30', '34'], ['33']], 'where no folder is told, a program is found by the command that left it running, for the effort that ran it last');
+  const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
+  hook('Bash', { command: 'node server.js' });
+  hook('Bash', { command: 'npm test 2>&1 | tail && echo done' });
+  eq(startsNow(), [], 'a command that ends by itself is not written down');
+  hook('Bash', { command: 'node server.js', run_in_background: true });
+  hook('Bash', { command: 'node b.js & sleep 1' });
+  hook('PowerShell', { command: 'Start-Process node -ArgumentList c.js' });
+  eq(startsNow(), [['1-tidy', 'node server.js'], ['1-tidy', 'node b.js & sleep 1'], ['1-tidy', 'Start-Process node -ArgumentList c.js']], 'one left running is');
+
   const docker = [{ ID: 'c1', Names: 'db', Image: 'postgres', Labels: `a=b,com.docker.compose.project.working_dir=${surface}` }, { ID: 'c2', Names: 'other', Image: 'redis', Labels: 'com.docker.compose.project.working_dir=/elsewhere' }];
   eq(foot.containersIn([surface], `${docker.map((one) => JSON.stringify(one)).join('\n')}\n`).map((one) => [one.id, one.what]), [['c1', 'db (postgres)']], 'a container Docker started from the worktree is listed, and no other');
 
@@ -5359,6 +5461,12 @@ section('footprint', async () => {
   r = aep(repo, 'close', '1');
   ok(r.code === 0 && fs.existsSync(near('copy')), 'and close goes through, leaving what was kept', r.out);
   ok(aep(repo, 'close', '1').code === 0, 'and runs again');
+  row({ path: near('after-close') });
+  fs.mkdirSync(near('after-close'));
+  r = aep(repo, 'land', '1');
+  ok(r.code === 1 && /after-close/.test(r.out.stop ?? ''), 'what a fix leaves after the close stops the landing', r.out);
+  r = look('1', '--not-mine', near('after-close'));
+  ok(r.code === 0 && r.out.state === 'kept', 'and is answered though the worktree is gone', r.out);
 
   // After the merge: AEP's own notes on the effort go, and what was kept is asked about again.
   const scratch = path.join(repo, '.aep', 'scratch', '1-tidy');
@@ -5368,6 +5476,10 @@ section('footprint', async () => {
   ok(r.code === 0 && fs.readdirSync(scratch).join() === 'footprint.json' && fs.existsSync(near('copy')) && /it kept [^\n]*copy[^\n]*effort 2 reads it[^\n]*--remove/.test(r.out.summary), 'the tidy after a merge clears AEP\'s own notes, and names what was kept without touching it', r.out);
   look('1', '--remove', near('copy'));
   fs.writeFileSync(path.join(scratch, 'theirs.md'), 'x', 'utf8');
+  for (let time = 0; time < 3; time += 1) r = aep(repo, 'close', '1');
+  ok(r.code === 0 && !/after-close/.test(r.out.summary) && fs.existsSync(near('after-close')), 'what it said is not its own is not asked about again, however often close runs', r.out);
+  fs.rmSync(near('after-close'), { recursive: true });
+  running();
   r = aep(repo, 'close', '1');
   ok(r.code === 0 && fs.readdirSync(scratch).join() === 'theirs.md', 'once nothing is kept the answers go too, and a file it does not know stays', r.out);
 
@@ -5380,6 +5492,13 @@ section('footprint', async () => {
   ok(!fs.existsSync(near('for-none')) && look().out.state === 'clear', 'and clears');
   const later5 = { now: Date.now() + 3 * 60 * 60000 };
   ok(foot.forgetGone(path.dirname(scratch), later5) > 0 && foot.forgetGone(path.dirname(scratch), later5) === 0, 'records of what is gone are dropped, once');
+  const many = Array.from({ length: 300 }, (_, n) => JSON.stringify({ at: 1000 + n, effort: null, path: near(`never-${n}`) }));
+  fs.writeFileSync(ledger, `${many.join('\n')}\n`, 'utf8');
+  const stat = fs.lstatSync;
+  let added = false;
+  fs.lstatSync = (...args) => { if (!added && /never-200/.test(String(args[0]))) { added = true; row({ path: near('since') }); } return stat(...args); };
+  try { foot.forgetGone(path.dirname(ledger)); } finally { fs.lstatSync = stat; }
+  ok(added && /since/.test(read(ledger)) && !/never-/.test(read(ledger)), 'and one written meanwhile by another session is carried over', read(ledger).slice(0, 200));
 
   // On this machine, with a real program.
   const until = async (test) => { for (const end = Date.now() + 20000; Date.now() < end;) { const got = test(); if (got) return got; await new Promise((next) => setTimeout(next, 200)); } return null; };
@@ -5403,7 +5522,7 @@ section('footprint', async () => {
   }
 
   const page = read(path.join(SRC, 'skills', 'effort', 'footprint.md'));
-  ok(/never\s+end\s+programs\s+by\s+name/.test(page) && /another agent may still need it/.test(page) && /no hook\s+sees/.test(page) && read(path.join(SRC, 'skills', 'effort.md')).includes('[[skills/effort/footprint]]') && read(path.join(SRC, 'agents', 'builder.md')).includes('[[skills/effort/footprint]]') && /\*\*Leave nothing behind\*\*/.test(read(path.join(SRC, 'protocol.md'))), 'the protocol, the effort skill and the builder say so, and the page says what the hook cannot see');
+  ok(/never\s+end\s+programs\s+by\s+name/.test(page) && /another agent may still need it/.test(page) && /can miss what no command names/.test(page) && /not proof/.test(page) && read(path.join(SRC, 'skills', 'effort.md')).includes('[[skills/effort/footprint]]') && read(path.join(SRC, 'agents', 'builder.md')).includes('[[skills/effort/footprint]]') && /\*\*Leave nothing behind\*\*/.test(read(path.join(SRC, 'protocol.md'))), 'the protocol, the effort skill and the builder say so, and the page says what the hook cannot see');
 });
 
 section('gate', () => {
@@ -6638,6 +6757,13 @@ section('board-live', async () => {
   aep(repo, 'board', '--share', dir);
   const own3 = read(path.join(dir, 'index.html'));
   ok(['>the guide</a>', '<div class="card level-cap" title="a > b">x</div>', '<style>/*card*/.a{color:red}</style>', '.replace(/\\s+/g, "-"); if (1 < 2) a += "local";</script>'].every((part) => own3.includes(part)) && !/someone/.test(own3), 'tags, styles and scripts come through whole, but for a path of this machine in them', own3.slice(own3.indexOf('the guide') - 60, own3.indexOf('the guide') + 420));
+  const code = ['"failed at Q:\\\\build\\\\someone\\\\x.log"', '{"log":"wrote Q:/build/someone/x"}', '// from Q:/build/someone', '/* Q:/build/someone */', '`<a title="Q:/Program Files/someone/x">`', '"/srv/data/someone"', '"/Volumes/someone/x"', '"/c/Users/someone/x"'];
+  const whole = ['location.protocol === "file:"', 'go("/v/1")', 'w = "/api/v1/x"', 'x.replace(/\\s+/g, "-")'];
+  write(repo, '.aep/board.mjs', `export const sections = () => [{ title: 'Mine', html: ${JSON.stringify(`<style>a{background:url(Q:/build/someone/x.png)}</style><p class="Q:/build/someone/x card">x</p><script>${[...code, ...whole].join('\n')}</script>`)} }];\n`);
+  aep(repo, 'board', '--share', dir);
+  const own4 = read(path.join(dir, 'index.html'));
+  ok(!/someone/.test(own4), 'no path of a machine is left in a script, a comment, a style or a class', own4.slice(own4.indexOf('someone') - 80, own4.indexOf('someone') + 80));
+  eq(whole.filter((line) => !own4.includes(line)), [], 'and what only looks like one still works');
   fs.rmSync(path.join(repo, '.aep', 'board.mjs'));
 
   // The live page: this machine's alone, current with no model, one per project.

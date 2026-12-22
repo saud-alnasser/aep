@@ -4,7 +4,8 @@
 //                                       programs and containers still running from it
 //   aep footprint <effort> --remove <id>,<id>|all
 //                                       deletes those files, ends those programs;
-//                                       all is every file nobody spoke for
+//                                       all is every file nobody spoke for that
+//                                       holds nothing of another effort's
 //   aep footprint <effort> --keep <id> --why "<who still needs it>"
 //   aep footprint <effort> --not-mine <id>
 //
@@ -18,7 +19,9 @@
 // the OS temp folder the command names that is not there yet (`guard.mjs`,
 // `track`), so a file that then appears is that command's, and one that was
 // there before never is. Programs are found as they are: those whose command
-// line, or folder on Linux, is in the effort's worktree.
+// line, or folder on Linux, is in the effort's worktree. Where the machine does
+// not say a program's folder, the guard's record of each command left running
+// says which effort's it is.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,6 +33,8 @@ import { clearTree, windowsLike } from './disk.mjs';
 export const LEDGER = 'footprint.jsonl';
 /** The longest a command may take to make what it names: a runtime's own limit on one in the background. */
 const MADE_WITHIN_MS = 2 * 60 * 60 * 1000;
+/** Where the answers for files made under no effort are kept. */
+export const NO_EFFORT = 'no-effort';
 /** A file system's clock may be this far behind the one the record was written by. */
 const SLACK_MS = 2000;
 
@@ -59,40 +64,94 @@ function readLedger(scratch) {
   return text.split('\n').flatMap((line) => {
     try {
       const entry = JSON.parse(line);
-      return typeof entry?.path === 'string' && path.isAbsolute(entry.path) && Number.isFinite(entry.at) ? [entry] : [];
+      const whole = typeof entry?.start === 'string' || (typeof entry?.path === 'string' && path.isAbsolute(entry.path));
+      return whole && Number.isFinite(entry.at) ? [entry] : [];
     } catch {
       return [];
     }
   });
 }
 
-/** Whether the path a record names is one the recorded command made: in a temp folder, and born after the record. */
-function madeThen(entry, fence) {
+/**
+ * Whether `at`, there now, is what the command of `entry` made: in a temp folder,
+ * and born after the record, or moved in since, which keeps its old birth.
+ */
+function madeThen(entry, fence, at = entry.path) {
   const roots = [os.tmpdir(), ...(process.platform === 'win32' ? [] : ['/tmp'])].map(real);
-  const at = path.join(real(path.dirname(entry.path)), path.basename(entry.path));
-  if (!roots.some((root) => within(at, root))) return false;
-  if (fence.some((kept) => flat(real(kept)) === flat(at) || within(real(kept), at))) return false;
-  const stat = fs.lstatSync(entry.path, { throwIfNoEntry: false });
+  const full = path.join(real(path.dirname(at)), path.basename(at));
+  if (!roots.some((root) => within(full, root))) return false;
+  if (fence.some((kept) => flat(real(kept)) === flat(full) || within(real(kept), full))) return false;
+  const stat = fs.lstatSync(at, { throwIfNoEntry: false });
   if (!stat) return false;
   const born = stat.birthtimeMs || stat.mtimeMs;
-  return born >= entry.at - SLACK_MS && born <= entry.at + MADE_WITHIN_MS;
+  const since = entry.at - SLACK_MS;
+  if (born >= since) return born <= entry.at + MADE_WITHIN_MS;
+  return !entry.again && !entry.begun && stat.ctimeMs >= since;
 }
 
-/** The temporary files and folders still there that the commands of `effort` made; of no effort where it is null. */
+/** The paths a record stands for: its own, or each whose name starts as it does. */
+function standsFor(entry) {
+  if (!entry.path) return [];
+  if (!entry.begun) return [entry.path];
+  const dir = path.dirname(entry.path);
+  const start = flat(path.basename(entry.path));
+  try {
+    return fs.readdirSync(dir).filter((name) => flat(name).startsWith(start)).map((name) => path.join(dir, name));
+  } catch {
+    return [];
+  }
+}
+
+/** Every recorded path still there, by its flat form, with the last record written before it was made, whose it is. */
+function owned(scratch, fence) {
+  const found = new Map();
+  const entries = readLedger(scratch);
+  // A whole name says more than the start of one, whichever came last.
+  for (const entry of [...entries.filter((one) => !one.begun), ...entries.filter((one) => one.begun)]) {
+    for (const at of standsFor(entry)) {
+      const known = found.get(flat(at));
+      if (known && ((entry.begun && !known.entry.begun) || entry.at < known.entry.at)) continue;
+      if (madeThen(entry, fence, at)) found.set(flat(at), { path: known?.path ?? at, entry });
+    }
+  }
+  return [...found.values()];
+}
+
+/**
+ * The temporary files and folders still there that the commands of `effort`
+ * made; of no effort where it is null. `holds` names what another effort made
+ * inside one, and `guess` one known by the start of its name alone.
+ */
 export function filesOf(scratch, effort, { fence = [] } = {}) {
-  const seen = new Set();
-  return readLedger(scratch).filter((entry) => (entry.effort ?? null) === effort && madeThen(entry, fence)).flatMap((entry) => {
-    if (seen.has(flat(entry.path))) return [];
-    seen.add(flat(entry.path));
-    return [{ kind: 'file', id: entry.path, at: entry.at, by: entry.by ?? null }];
+  const all = owned(scratch, fence);
+  const whose = (one) => one.entry.effort ?? null;
+  const disowned = new Map();
+  const answers = (key) => {
+    if (!disowned.has(key)) disowned.set(key, new Set(saidOf(scratch, key).filter((one) => !one.mine).map((one) => flat(one.id))));
+    return disowned.get(key);
+  };
+  return all.filter((one) => whose(one) === effort).map((one) => {
+    const holds = all.filter((other) => whose(other) !== effort && within(other.path, one.path) && !answers(whose(other) ?? NO_EFFORT).has(flat(other.path)))
+      .map((other) => ({ path: other.path, effort: whose(other) }));
+    return { kind: 'file', id: one.path, at: one.entry.at, by: one.entry.by ?? null, ...(one.entry.begun ? { guess: true } : {}), ...(holds.length ? { holds } : {}) };
   });
 }
 
+/** How long a command left running is remembered: a server may be up for days. */
+const START_KEPT_MS = 14 * 24 * 60 * 60 * 1000;
+
 /** Drops the records of files that are gone, or never came. The files themselves are left alone. */
 export function forgetGone(scratch, { fence = [], now = Date.now() } = {}) {
+  const file = path.join(scratch, LEDGER);
+  const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
   const entries = readLedger(scratch);
-  const left = entries.filter((entry) => now - entry.at <= MADE_WITHIN_MS || madeThen(entry, fence));
-  if (left.length !== entries.length) writeWhole(path.join(scratch, LEDGER), left.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
+  const left = entries.filter((entry) => now - entry.at <= MADE_WITHIN_MS
+    || (entry.start ? now - entry.at <= START_KEPT_MS : standsFor(entry).some((at) => madeThen(entry, fence, at))));
+  if (left.length === entries.length) return 0;
+  // Another session's hook may have written a line since: it is carried over.
+  const known = new Set(entries.map((entry) => JSON.stringify(entry)));
+  const since = fs.statSync(file).size > size ? readLedger(scratch).filter((entry) => !known.has(JSON.stringify(entry))) : [];
+  writeWhole(file, [...left, ...since].map((entry) => `${JSON.stringify(entry)}\n`).join(''));
   return entries.length - left.length;
 }
 
@@ -149,10 +208,22 @@ export function programs() {
 
 /**
  * Agent runtimes, editors and terminals. They name a worktree because a person
- * or a session works in it, and ending one ends somebody's session.
+ * or a session works in it, and ending one ends somebody's session. So does
+ * ending what one of the first kind started itself: a language server, an MCP
+ * server. What an agent runs for the work goes through a shell.
  */
-const PEOPLES = /^(?:claude|codex|agy|antigravity|grok|t3|t3code|t3 code|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|webstorm|webstorm64|rider|rider64|studio64|pycharm|pycharm64|goland|goland64|sublime_text|notepad|notepad\+\+|explorer|wt|windowsterminal|openconsole|conhost|tmux|screen|vim|nvim|emacs)$/i;
+const HOSTS = /^(?:claude|codex|agy|antigravity|grok|t3|t3code|t3 code|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|webstorm|webstorm64|rider|rider64|studio64|pycharm|pycharm64|goland|goland64|sublime_text|notepad|notepad\+\+|vim|nvim|emacs)$/i;
+const TERMINALS = /^(?:explorer|wt|windowsterminal|openconsole|conhost|tmux|screen)$/i;
 const AGENT_SCRIPT = /@anthropic-ai\/claude-code|@openai\/codex|claude-agent-sdk/i;
+/** On macOS `ps` writes a program's path with its spaces, unquoted. */
+const MAC_APP = /^\/[^"]*\/(?:Visual Studio Code|Code|Cursor|Windsurf|Zed|Terminal|iTerm|Warp|Ghostty|kitty|WezTerm|Alacritty|Xcode|Claude|Codex|T3 Code|IntelliJ IDEA|WebStorm|PyCharm|GoLand|Rider|Android Studio)[^/]*\.app\/Contents\//i;
+const SHELL = /^-?(?:bash|sh|zsh|dash|ksh|fish|nu|pwsh|powershell|cmd)$/i;
+/** A shell with nothing to run: somebody types in it. */
+const TYPED_IN = /^\s*(?:"[^"]*"|\S+)(?:\s+(?:-[il]+|--login|--interactive|-NoLogo))*\s*$/i;
+/** What reads the end of a pipe, and is gone when the command asking is. */
+const READERS = /^(?:tail|head|tee|cat|less|more|grep|egrep|rg|sed|awk|jq|sort|uniq|wc|cut|tr)$/i;
+
+const isHost = (command) => HOSTS.test(programOf(command)) || AGENT_SCRIPT.test(flat(command)) || MAC_APP.test(command);
 
 function programOf(command) {
   const first = /^\s*(?:"([^"]+)"|(\S+))/.exec(command);
@@ -170,20 +241,58 @@ function names(command, root) {
   return false;
 }
 
+/** A command line as its words alone, however its quotes and slashes are written. */
+const plain = (text) => String(text).replace(/["'`\\/]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Whether a program is what a recorded command left running: the shell that holds it, or a program with its words. */
+function leftBy(entry, command) {
+  if (plain(command).includes(plain(entry.start))) return true;
+  const said = new Set((entry.start.match(/"[^"]*"|'[^']*'|[^\s;&|()]+/g) ?? []).map((word) => plain(word)));
+  const [, ...args] = command.match(/"[^"]*"|\S+/g) ?? [];
+  return args.length > 0 && said.has(programOf(command).toLowerCase()) && args.every((word) => said.has(plain(word)));
+}
+
 /**
  * The programs that run from `roots`, the topmost of each family, without the
  * command asking and whatever started it. `list` is what `programs` gave.
+ * `starts` are the guard's records of commands left running, by which `effort`'s
+ * are known where the machine does not say a program's folder.
  */
-export function programsIn(roots, list, { self = process.pid } = {}) {
+export function programsIn(roots, list, { self = process.pid, starts = [], effort = null } = {}) {
   const byPid = new Map(list.map((one) => [one.pid, one]));
   const above = (pid) => {
     const chain = [];
     for (let one = byPid.get(pid); one && !chain.includes(one); one = byPid.get(one.parent)) chain.push(one);
     return chain;
   };
-  const asking = new Set(above(self).map((one) => one.pid));
-  const found = list.filter((one) => !asking.has(one.pid) && !PEOPLES.test(programOf(one.command)) && !AGENT_SCRIPT.test(flat(one.command))
-    && roots.some((root) => names(one.command, root) || (one.cwd && names(one.cwd, root))));
+  const asker = above(self);
+  const asking = new Set(asker.map((one) => one.pid));
+  // The shells the asker was typed into: what else they started just now is the same command line.
+  const line = new Set();
+  for (const one of asker.slice(1)) {
+    if (!SHELL.test(programOf(one.command))) break;
+    line.add(one.pid);
+  }
+  const at = (one) => Date.parse(one.started);
+  const sameLine = (one, chain) => chain.some((up) => line.has(up.pid))
+    && (READERS.test(programOf(one.command)) || !(at(one) < at(asker[0]) - SLACK_MS));
+  const hostsOwn = (chain) => {
+    const host = chain.findIndex((one, place) => place > 0 && isHost(one.command));
+    return host > 0 && !SHELL.test(programOf(chain[host - 1].command));
+  };
+  const started = (one) => {
+    if (one.cwd || !starts.length || !Number.isFinite(at(one))) return false;
+    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + MADE_WITHIN_MS && leftBy(entry, one.command));
+    return mine.length > 0 && mine.reduce((last, entry) => (entry.at >= last.at ? entry : last)).effort === effort;
+  };
+  const found = list.filter((one) => {
+    if (asking.has(one.pid) || isHost(one.command) || TERMINALS.test(programOf(one.command))) return false;
+    const named = roots.some((root) => names(one.command, root));
+    if (!named && !roots.some((root) => one.cwd && names(one.cwd, root)) && !started(one)) return false;
+    const chain = above(one.pid);
+    if (hostsOwn(chain)) return false;
+    return named || !(sameLine(one, chain) || (SHELL.test(programOf(one.command)) && TYPED_IN.test(one.command)));
+  });
   const pids = new Set(found.map((one) => one.pid));
   return found.filter((one) => !above(one.parent).some((parent) => pids.has(parent.pid)))
     .map((one) => ({ kind: 'program', id: String(one.pid), started: one.started, what: shortened(one.command, roots) }));
@@ -214,12 +323,12 @@ export function containersIn(roots, text) {
 }
 
 /** What runs from `folders` now. `unread` says so where the machine would not list its programs. */
-export function runningIn(folders) {
+export function runningIn(folders, { starts = [], effort = null } = {}) {
   // A command line may hold a folder's short or linked name, or its real one.
   const roots = [...new Set(folders.flatMap((dir) => [dir, real(dir)]))];
   const list = programs();
   const containers = process.env.AEP_PROGRAMS ? [] : containersIn(roots, run('docker', ['ps', '--no-trunc', '--format', '{{json .}}'], 5000));
-  return { items: [...programsIn(roots, list ?? []), ...containers], unread: list === null };
+  return { items: [...programsIn(roots, list ?? [], { starts, effort }), ...containers], unread: list === null };
 }
 
 /** Ends one program with all it started, or one container. True once it is gone. */
@@ -274,17 +383,19 @@ export function say(scratch, effort, item, { mine, why = null }) {
 
 /**
  * Everything an effort has on this machine, sorted by what was said of it:
- * `left` has no answer yet, `kept` is still needed, with why. What is not its
- * own is in neither.
+ * `left` has no answer yet, `kept` is still needed, with why, and `others` it
+ * said is not its own.
  */
 export function footprintOf(scratch, effort, roots, { fence = [] } = {}) {
-  const running = runningIn(roots);
-  const said = saidOf(scratch, effort);
+  const starts = effort === null ? [] : readLedger(scratch).filter((entry) => entry.start);
+  const running = roots.length ? runningIn(roots, { starts, effort }) : { items: [], unread: false };
+  const said = saidOf(scratch, effort ?? NO_EFFORT);
   const all = [...filesOf(scratch, effort, { fence }), ...running.items];
   const about = (item) => said.find((one) => matches(one, item));
   return {
     left: all.filter((item) => !about(item)),
     kept: all.filter((item) => about(item)?.mine).map((item) => ({ ...item, why: about(item).why })),
+    others: all.filter((item) => about(item) && !about(item).mine),
     unread: running.unread,
   };
 }
@@ -306,9 +417,9 @@ const OWN = ['now.md', 'gate.json', 'gate.log', 'stop.json', 'log.md'];
  * are about. Safe to run again.
  */
 export function settle(scratch, effort, roots, { fence = [] } = {}) {
-  const { left, kept } = footprintOf(scratch, effort, roots, { fence });
+  const { left, kept, others } = footprintOf(scratch, effort, roots, { fence });
   const own = path.join(scratch, effort);
-  for (const name of [...OWN, ...(left.length + kept.length ? [] : ['footprint.json'])]) fs.rmSync(path.join(own, name), { force: true });
+  for (const name of [...OWN, ...(left.length + kept.length + others.length ? [] : ['footprint.json'])]) fs.rmSync(path.join(own, name), { force: true });
   try {
     fs.rmdirSync(own);
   } catch {
