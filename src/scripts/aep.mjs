@@ -72,27 +72,27 @@ class Stop extends Error {
   }
 }
 
-/** What git said in this scope, by folder and words, or null outside one; `trees` where the worktree list counts too. */
+/** What git said in this scope, by folder and words, or null outside one. */
 let answers = null;
 
 /** Git's questions about refs, commits and settings: the same words give the same answer until something is written. */
-function asksOnly([command, ...rest]) {
+function asksOnly(args) {
+  const [command, ...rest] = args[0] === '-c' ? args.slice(2) : args;
   if (command === 'remote') return rest.length === 0;
   if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
-  if (command === 'worktree') return rest[0] === 'list' && answers.trees;
+  if (command === 'worktree') return rest[0] === 'list';
   if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)); // two commits; the working tree is asked again
   return ['grep', 'rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
 }
 
 /**
  * Runs `work` with git asked each question once. Starting git costs more than
- * its answer, and a board asks the same few things for every effort. For work
- * that only reads: any other git command in it forgets all that was said, and so
- * does its end. `trees` takes the list of worktrees too, for work that removes none.
+ * its answer, and a command asks the same few things for every effort. Any git
+ * command that may write forgets what was said, and so do the end and `askAgain`.
  */
-export function askingOnce(work, { trees = false } = {}) {
+export function askingOnce(work) {
   const before = answers;
-  answers = { said: before?.said ?? new Map(), trees: trees || Boolean(before?.trees) };
+  answers = before ?? { said: new Map() };
   const end = () => { answers = before; };
   let out;
   try {
@@ -106,25 +106,40 @@ export function askingOnce(work, { trees = false } = {}) {
   return out;
 }
 
+/** The remotes and their settings, which only these commands change: no commit, fetch or push does. */
+const SETS = new Set(['remote', 'config', 'init', 'clone']);
+
 function git(cwd, args, options = {}) {
   if (!answers) return runGit(cwd, args, options);
   if (!asksOnly(args)) {
-    if (!['worktree', 'status', 'diff', 'log', 'ls-files', 'grep', 'symbolic-ref'].includes(args[0]) || (args[0] === 'worktree' && args[1] !== 'list')) answers.said.clear();
-    return runGit(cwd, args, options);
+    try {
+      return runGit(cwd, args, options);
+    } finally {
+      if (SETS.has(args[0])) answers.said.clear();
+      else if (!['status', 'diff', 'ls-files', 'symbolic-ref', 'ls-remote', 'merge-tree'].includes(args[0])) askAgain();
+    }
   }
-  const key = JSON.stringify([cwd, args]);
-  if (answers.said.has(key) && (options.allowFail || answers.said.get(key) !== null)) return answers.said.get(key);
+  const key = JSON.stringify([cwd, args, options.input ?? null]);
+  const known = answers.said.get(key);
+  if (known && (options.allowFail || known.said !== null)) return known.said;
   const said = runGit(cwd, args, options);
-  answers.said.set(key, said);
+  const settled = SETS.has(args[0]) || (args[0] === 'rev-parse' && (args[1].startsWith('--show-') || (/\/HEAD$/.test(args[2] ?? '') && said && said !== args[2])));
+  answers.said.set(key, { said, settled });
   return said;
 }
 
-function runGit(cwd, args, { allowFail = false, quiet = false, timeout = 20000 } = {}) {
+/** Drops what git said so far in this scope: after a wait, or a program that may have moved a ref, it is asked again. */
+function askAgain() {
+  if (!answers) return;
+  for (const [key, { settled }] of answers.said) if (!settled) answers.said.delete(key);
+}
+
+function runGit(cwd, args, { allowFail = false, quiet = false, timeout = 20000, input = null } = {}) {
   try {
     return execFileSync('git', args, {
       cwd,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
       maxBuffer: 64 * 1024 * 1024,
       windowsHide: true,
       // quiet: a network call that must never stop on a credential prompt or hang.
@@ -262,6 +277,8 @@ export function forge(cwd, args, { timeout = 60000, input = null } = {}) {
     ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
     env: { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
   });
+  // Only a merge moves what git says here; the rest reads, or writes on the forge alone.
+  if (args[1] === 'merge') askAgain();
   return {
     ok: result.status === 0,
     status: result.status,
@@ -283,8 +300,7 @@ function baseName(base, repo) {
 
 /** The repository this run stands in, its main checkout, and where `.aep/` sits in both. */
 function locate(root) {
-  const repo = git(path.dirname(root), ['rev-parse', '--show-toplevel']);
-  const inner = git(path.dirname(root), ['rev-parse', '--show-prefix']);
+  const [repo, inner = ''] = git(path.dirname(root), ['rev-parse', '--show-toplevel', '--show-prefix']).split(/\r?\n/);
   const aepRel = `${inner}${path.basename(root)}`.replace(/\/+$/, '');
   const main = worktreeList(repo)[0]?.path ?? repo;
   return { repo: path.resolve(repo), main, aepRel, root };
@@ -479,6 +495,7 @@ function warm(where, settings, surface, { whenChanged = false, runtime = false }
 /** The one process start that is not git: the command the repository wrote into `setup:`. */
 function runSetup(command, cwd) {
   const result = spawnSync(command, { cwd, shell: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  askAgain();
   const tail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/).slice(-5).join('\n');
   return { ok: result.status === 0, status: result.status, tail };
 }
@@ -584,18 +601,29 @@ function appendToSection(file, heading, line) {
  * runtime-named branch such as `t3/x` resolves as well as `12-csv-export` does.
  * Adding is the test, not touching. The default branch holds nothing, and an
  * effort that has merged into it is no longer open, so no branch holds it.
+ *
+ * What was read of a branch before is used again while no commit it follows
+ * from has moved. `fresh` asks git for all of it: what deletes a branch, a
+ * worktree or a folder never goes by a remembered answer.
  */
-function effortIndex(where, { remember = false } = {}) {
+function effortIndex(where, { fresh = false } = {}) {
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
   // remote copy where git has one. No fetch here; `status` runs in a hook.
   const copy = knownBase(where);
+  // Asked once for every branch: which of them holds the spec of the effort it
+  // is named for, and which efforts each base ever had. An effort no commit of
+  // the base touched has not merged into it in any way, so nothing more is
+  // asked of its branch.
+  const own = specsOn(where, refs.filter((name) => !name.includes('/')));
+  const had = new Map([...new Set([base, copy])].filter(Boolean).map((ref) => [ref, effortsEverOn(where, ref)]));
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
   const landed = (branch, effort, late) => {
     let squashed = false;
-    for (const ref of copy !== base ? [base, copy] : [base]) {
+    for (const [ref, ever] of had) {
+      if (ever && !ever.has(effort)) continue;
       const seen = {};
       const how = mergedHow(where, ref, branch, effort, seen);
       if (how === 'squash') {
@@ -607,23 +635,22 @@ function effortIndex(where, { remember = false } = {}) {
     return false;
   };
   // What one branch holds follows from three commits: its own and the base's
-  // two copies. It is read once for them where the caller only shows it.
-  const kept = remember ? recalled(where, base, copy) : null;
+  // two copies, so it is read once for them.
+  const kept = fresh ? null : recalled(where, base, copy);
   const read = (name, of) => (kept ? kept.once(name, of) : of());
   const index = new Map();
   const named = new Set();
   const merged = new Set();
   for (const name of refs) {
-    if (name.includes('/')) continue;
-    const own = read(name, () => {
+    if (!own.has(name)) continue;
+    const mine = read(name, () => {
       const late = [];
-      return specOn(where, name, name) ? { merged: landed(name, name, late), late } : null;
+      return { merged: landed(name, name, late), late };
     });
-    if (!own) continue;
-    if (own.merged) merged.add(name);
+    if (mine.merged) merged.add(name);
     else {
       named.add(name);
-      index.set(name, [{ branch: name, claims: 1, ...(own.late.length ? { late: true } : {}) }]);
+      index.set(name, [{ branch: name, claims: 1, ...(mine.late.length ? { late: true } : {}) }]);
     }
   }
 
@@ -645,14 +672,32 @@ function effortIndex(where, { remember = false } = {}) {
   return index;
 }
 
+/** Which of these branches hold the `spec.md` of the effort they are named for, asked in one go. */
+function specsOn(where, branches) {
+  if (branches.length === 0) return new Set();
+  const said = git(where.repo, ['cat-file', '--batch-check=%(objecttype)'], {
+    allowFail: true,
+    input: branches.map((name) => `refs/heads/${name}:${where.aepRel}/efforts/${name}/spec.md\n`).join(''),
+  });
+  const lines = (said ?? '').split(/\r?\n/);
+  // An answer cut short says nothing of the rest, so each is asked by itself.
+  if (lines.length !== branches.length) return new Set(branches.filter((name) => specOn(where, name, name)));
+  return new Set(branches.filter((_, at) => lines[at] === 'blob'));
+}
+
+/** The efforts whose `spec.md` any commit of `ref`'s history touched, or null where git cannot say. */
+function effortsEverOn(where, ref) {
+  const said = git(where.repo, ['-c', 'log.showRoot=true', 'log', '--full-history', '-m', '--no-renames', '--format=', '--name-only', ref, '--', `:(top,glob)${where.aepRel}/efforts/*/spec.md`], { allowFail: true });
+  return said === null ? null : new Set(said.split(/\r?\n/).filter(Boolean).map((file) => file.split('/').at(-2)));
+}
+
 /** Raised when how a branch is judged changes, so an older answer is not used. */
-const RECALL = 1;
+const RECALL = 2;
 
 /**
  * What was already read of each branch, kept in the main checkout's scratch and
  * keyed by the commits it follows from, so a commit or a fetch asks again and
- * nothing else does. Only for what is shown (`boardFor`): whatever deletes a
- * branch or a worktree reads git itself.
+ * nothing else does. Whatever deletes a branch or a worktree reads git itself.
  */
 function recalled(where, base, copy) {
   const file = path.join(aepIn(where.main, where), 'scratch', 'branches.json');
@@ -684,11 +729,6 @@ function recalled(where, base, copy) {
       } catch { /* a checkout that cannot be written reads git each time */ }
     },
   };
-}
-
-/** Local branches named for their effort whose effort has merged into the base. */
-function mergedBranches(where) {
-  return effortIndex(where).merged;
 }
 
 function localBranches(where) {
@@ -977,6 +1017,8 @@ function withLock(where, act) {
     }
   }
   lockDepth = 1;
+  // Whoever held it may have made or removed what was asked about.
+  askAgain();
   try {
     return act();
   } finally {
@@ -1152,7 +1194,7 @@ const EFFORT_DIR = /^\d+-[a-z0-9][a-z0-9-]*(\.b\d+)?$/i;
  * and its marks agree, or its owner file names it), and the sweep deletes it;
  * `offer` is only likely one's, deleted by `aep status --clear`.
  */
-function leftBehind(where, trees, live, open = effortIndex(where)) {
+function leftBehind(where, trees, live, open = effortIndex(where, { fresh: true })) {
   const listed = trees.filter((tree) => !tree.prunable).map((tree) => tree.path);
   const mine = (tree) => inside(tree, worktreesDir(where)) && !same(tree, worktreesDir(where));
   const gone = (tree) => mine(tree) && !listed.some((dir) => same(dir, tree)) && !fs.existsSync(tree);
@@ -1503,6 +1545,7 @@ function retireTree(where, tree) {
   const ours = inside(tree.path, worktreesDir(where));
   if (!ours) git(where.main, ['worktree', 'lock', '--reason', 'aep: removal unfinished', tree.path], { allowFail: true });
   const result = clearTree(tree.path);
+  askAgain();
   const reachLeft = clearOwned(judged.owned);
   const pendingReach = [...reachLeft.map((item) => item.path), ...retry];
   const done = result.removed && pendingReach.length === 0;
@@ -1671,7 +1714,8 @@ export function sweep(where) {
     // Worktrees of merged efforts, under AEP's own folder.
     const upstream = knownBase(where);
     if (records.length > 0) trees = worktreeList(where.repo);
-    const merged = mergedBranches(where);
+    // `tidyMerged` asks git itself before it removes any of them.
+    const { merged } = effortIndex(where);
     for (const branch of merged) {
       const holder = trees.find((tree) => tree.branch === branch);
       if (!holder || !inside(holder.path, worktreesDir(where))) continue;
@@ -1686,10 +1730,12 @@ export function sweep(where) {
 
     // Builder worktrees whose effort no branch holds any more.
     const open = effortIndex(where);
+    let sure = null;
+    const asked = () => (sure ??= effortIndex(where, { fresh: true }));
     if (merged.length > 0) trees = worktreeList(where.repo);
     for (const tree of trees) {
       const match = same(path.dirname(tree.path), worktreesDir(where)) ? BUILDER.exec(path.basename(tree.path)) : null;
-      if (!match || open.has(match[1])) continue;
+      if (!match || open.has(match[1]) || asked().has(match[1])) continue;
       const work = workIn(where, tree, upstream);
       if (work) out.kept.push({ surface: tree.path, reason: work });
       else if (!standing(tree.path)) {
@@ -1710,7 +1756,7 @@ export function sweep(where) {
     // Build output that worktrees gone by other means left, where provably theirs.
     trees = worktreeList(where.repo);
     const live = liveReach(where, [], trees);
-    out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, live, open).auto));
+    if (leftBehind(where, trees, live, open).auto.length) out.freed.push(...clearLeftBehind(where, leftBehind(where, trees, live, asked()).auto));
 
     // A running effort's Cargo output, kept bounded.
     out.trimmed = trimEfforts(where, trees, live, open);
@@ -2337,6 +2383,9 @@ function fetchedBase(where, { again = false } = {}) {
  */
 function tidyMerged(where, wanted, { upstream = fetchedBase(where), fastForward = true } = {}) {
   if (!upstream) return null;
+  // Nothing of an effort the base never had has merged, whatever its branch is called.
+  const ever = effortsEverOn(where, upstream);
+  if (ever && ![...ever].some((name) => name === wanted || name.startsWith(`${wanted}-`) || name.replace(/^\d+-/, '') === wanted)) return null;
   const base = resolveBase(where.repo);
   const local = baseName(base, where.repo);
   const branches = localBranches(where).filter((name) => name !== local && name !== base);
@@ -2657,13 +2706,23 @@ function gateRecord(where, effort) {
  */
 function gateKeys(where, effort, command, at) {
   const key = (except) => treeKey(at.tree, command, { ref: at.ref, except });
-  return { whole: key([]), work: key([`${where.aepRel}/efforts/${effort}`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`]) };
+  // Each is asked for only where it is read: a hash costs git several starts.
+  const keys = {};
+  const once = (form, except) => Object.defineProperty(keys, form, { enumerable: true, configurable: true, get() {
+    const value = key(except);
+    Object.defineProperty(keys, form, { enumerable: true, value });
+    return value;
+  } });
+  once('whole', []);
+  once('work', [`${where.aepRel}/efforts/${effort}`, `${where.aepRel}/index.md`, `${where.aepRel}/friction.md`]);
+  return keys;
 }
 
 /** True where the gate has already passed on these files: all of them where `exact`, else all but the effort's records. */
 function gateRemembered(where, effort, keys, exact) {
   const form = exact ? 'whole' : 'work';
-  return keys[form] !== null && readPass(gateRecord(where, effort))?.[form] === keys[form];
+  const pass = readPass(gateRecord(where, effort));
+  return Boolean(pass?.[form]) && pass[form] === keys[form];
 }
 
 function rememberGate(where, effort, keys, about) {
@@ -2682,16 +2741,19 @@ function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false
   const inForce = Boolean(command);
   const keys = gateKeys(where, effort, about.command, { tree: surface });
   if (gateRemembered(where, effort, keys, exact)) return { state: 'passed', remembered: true, in_force: inForce, ...about };
+  // Both are read now: the command may change what they are read from.
+  const judged = { whole: keys.whole, work: keys.work };
   const log = path.join(aepIn(surface, where), 'scratch', effort, 'gate.log');
   const before = new Set(dirtyPaths(surface));
   const result = runGate(about.command, surface, { limit, log });
+  askAgain();
   const ran = { in_force: inForce, remembered: false, seconds: result.seconds, log: result.log, ...about };
   if (!result.ok) return { state: 'failed', ...ran, timed_out: result.timedOut, limit, status: result.status, tail: result.tail };
   const wrote = dirtyPaths(surface).filter((file) => !before.has(file));
   if (wrote.length) return { state: 'failed', ...ran, wrote, tail: result.tail };
   const after = gateKeys(where, effort, about.command, { tree: surface });
-  if (after[exact ? 'whole' : 'work'] !== keys[exact ? 'whole' : 'work']) return { state: 'failed', ...ran, moved: true, tail: result.tail };
-  if (after.whole === keys.whole) rememberGate(where, effort, keys, about);
+  if (after[exact ? 'whole' : 'work'] !== judged[exact ? 'whole' : 'work']) return { state: 'failed', ...ran, moved: true, tail: result.tail };
+  if (after.whole === judged.whole) rememberGate(where, effort, judged, about);
   return { state: 'passed', ...ran };
 }
 
@@ -3305,7 +3367,7 @@ function land(root, args) {
   if (pr.state === 'CLOSED') return stopped(`pull request #${pr.number} is closed`, 'reopen it, or open a new one, then land again', about());
   // The body ends with the fold, written here from the spec, never by hand.
   const body = String(pr.body ?? '');
-  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why })), visionSlugs(where));
+  const folded = rewrittenBody(body, renderFold(foldValues(where, effort, { bypass: why, index })), visionSlugs(where));
   let rewrote = false;
   if (folded.trim() !== body.trim()) {
     rewrote = true;
@@ -3322,6 +3384,7 @@ function land(root, args) {
   let tip = git(where.repo, ['rev-parse', branch]);
   for (let tries = 0; remote && pr.headRefOid !== tip && tries < 4; tries += 1) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    askAgain();
     pr.headRefOid = pullRequest(where, pr.number).pr?.headRefOid ?? pr.headRefOid;
   }
   if (remote && pr.headRefOid !== tip) {
@@ -3560,7 +3623,7 @@ const SIZE_ITEM_MS = 25000;
  * changes nothing in it.
  */
 export function boardFor(repoDir, options = {}) {
-  return askingOnce(() => readBoard(repoDir, options), { trees: true });
+  return askingOnce(() => readBoard(repoDir, options));
 }
 
 function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
@@ -3568,7 +3631,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const where = locate(root);
   const settings = readSettings(root, { shared });
   const trees = worktreeList(where.repo);
-  const index = effortIndex(where, { remember: true });
+  const index = effortIndex(where);
   const version = readArtifact(path.join(aepIn(where.main, where), 'protocol.md')).fields.version ?? null;
   // Sizing a large build folder takes tens of seconds: each folder gets a
   // share of the budget, and one cut short says "at least".
@@ -5087,13 +5150,13 @@ function clearedLine({ removed, kept }) {
 }
 
 const COMMANDS = {
-  status: (root, args) => askingOnce(() => status(root, args)),
-  route: (root, args) => askingOnce(() => route(root, args)),
+  status,
+  route,
   open: swept(open, 'before'),
   close: swept((root, args) => close(root, args), 'after'),
   land,
   gate,
-  footprint: (root, args) => askingOnce(() => footprint(root, args)),
+  footprint,
   review,
   builder,
   check,
@@ -5140,7 +5203,7 @@ export async function run(argv, { cwdRoot = null } = {}) {
     const args = parseArgs(rest);
     const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
     if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
-    const output = withRemovals(COMMANDS[command](root, args));
+    const output = withRemovals(askingOnce(() => COMMANDS[command](root, args)));
     const code = output.stop ? 1 : command === 'check' && !output.ok ? 1 : 0;
     return { code, output };
   } catch (error) {

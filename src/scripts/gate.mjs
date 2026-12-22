@@ -75,6 +75,12 @@ export function runGate(command, cwd, { limit, log }) {
  * Null where git cannot say. It is written through a copy of the index, so staging is left as it was.
  */
 export function treeKey(tree, command, { ref = null, except = [] } = {}) {
+  const hashed = (oid) => crypto.createHash('sha256').update(command).update('\0').update(oid).digest('hex');
+  if (ref && !except.length) {
+    // What a commit holds whole is named by its tree, with nothing to write.
+    const oid = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{tree}`], { cwd: tree, encoding: 'utf8', windowsHide: true });
+    return oid.status === 0 ? hashed(oid.stdout.trim()) : null;
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aep-gate-'));
   const index = path.join(dir, 'index');
   const git = (args) => execFileSync('git', args, {
@@ -90,7 +96,7 @@ export function treeKey(tree, command, { ref = null, except = [] } = {}) {
       git(['add', '--all', '--', '.']);
     }
     if (except.length) git(['rm', '-r', '--cached', '--quiet', '--force', '--ignore-unmatch', '--', ...except]);
-    return crypto.createHash('sha256').update(command).update('\0').update(git(['write-tree'])).digest('hex');
+    return hashed(git(['write-tree']));
   } catch {
     return null;
   } finally {

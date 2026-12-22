@@ -4,7 +4,7 @@
 // behaviour of install, open, close, the guard, the session hooks, usage, the
 // 4.x upgrade, and the release stamps.
 //
-//   node src/scripts/verify.mjs [--section <name>] [--verbose]
+//   node src/scripts/verify.mjs [--section <name>] [--jobs <n>] [--verbose]
 //
 // Behaviour, not wording: an assertion here reads what a command did to a
 // repository, never how a shipped file phrases something. Every repository it
@@ -19,7 +19,7 @@ import http from 'node:http';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -278,14 +278,34 @@ function makeRepo(name, files = { 'README.md': '# fixture\n' }) {
   return repo;
 }
 
-/** A repository with AEP installed from `src/`, indexed and committed. */
-function installedRepo(name, files) {
-  const repo = makeRepo(name, { '.gitignore': 'node_modules/\nwarmed.txt\n', 'README.md': '# fixture\n', ...files });
+/**
+ * A repository with AEP installed from `src/`, indexed and committed, made once
+ * a run: every test that starts from one takes a copy. The run that starts a
+ * process per section makes it and hands its folder on in `AEP_VERIFY_READY`.
+ */
+let ready = process.env.AEP_VERIFY_READY || null;
+function readyRepo() {
+  if (ready) return ready;
+  const repo = makeRepo('ready', { '.gitignore': 'node_modules/\nwarmed.txt\n', 'README.md': '# fixture\n' });
   const result = node(path.join(SCRIPTS, 'install.mjs'), ['--into', repo, '--adapters', 'claude']);
   if (result.code !== 0) throw new Error(`install failed: ${result.stderr || result.stdout}`);
   node(path.join(repo, '.aep', 'scripts', 'index.mjs'), [], { cwd: repo });
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'install aep');
+  ready = repo;
+  return repo;
+}
+
+/** A copy of it of the test's own, with `files` in its last commit. */
+function installedRepo(name, files) {
+  const from = readyRepo();
+  const repo = tempDir(name);
+  fs.cpSync(from, repo, { recursive: true, preserveTimestamps: true });
+  if (files) {
+    for (const [rel, content] of Object.entries(files)) write(repo, rel, content);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '--amend', '--no-edit');
+  }
   return repo;
 }
 
@@ -6684,7 +6704,7 @@ section('footprint', async () => {
 
   // On this machine, with a real program.
   const until = async (test) => { for (const end = Date.now() + 20000; Date.now() < end;) { const got = test(); if (got) return got; await new Promise((next) => setTimeout(next, 200)); } return null; };
-  const { spawn } = await import('node:child_process');
+
   const lone = tempDir('foot-live');
   const script = write(lone, 'server.mjs', "import { spawn } from 'node:child_process';\nif (process.argv[2]) spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true }).unref();\nsetInterval(() => {}, 1000);\n");
   const child = spawn(process.execPath, [script, 'child'], { stdio: 'ignore', detached: true, windowsHide: true });
@@ -8568,7 +8588,36 @@ if (only && chosen.length === 0) {
 const started = Date.now();
 let passed = 0;
 let failed = 0;
-for (const s of chosen) {
+
+// The whole suite, each section in a process of its own and several at once:
+// a third of the machine's threads, or --jobs. The longest start first, so none
+// is left running alone at the end.
+const LONGEST = ['disk', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
+if (!only) {
+  const jobs = Math.max(1, Number(args[args.indexOf('--jobs') + 1]) || 0, args.includes('--jobs') ? 0 : Math.floor(os.availableParallelism() / 3));
+  const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);
+  const waiting = chosen.map((s) => s.name).sort((a, b) => rank(a) - rank(b));
+  const env = { ...process.env, AEP_VERIFY_READY: readyRepo() };
+  const one = (name) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--section', name, ...(verbose ? ['--verbose'] : [])], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let said = '';
+    child.stdout.on('data', (part) => { said += part; });
+    child.stderr.on('data', (part) => { said += part; });
+    child.on('error', (error) => { said += error.message; resolve(said); });
+    child.on('close', () => resolve(said));
+  });
+  await Promise.all(Array.from({ length: Math.min(jobs, waiting.length) }, async () => {
+    for (let name = waiting.shift(); name; name = waiting.shift()) {
+      const said = await one(name);
+      const count = /\n(\d+) passed, (\d+) failed, [\d.]+s\s*$/.exec(said);
+      // One that died before its count has failed, whatever it printed.
+      passed += count ? Number(count[1]) : 0;
+      failed += count ? Number(count[2]) : 1;
+      process.stdout.write(count ? `${said.slice(0, count.index).trimEnd()}\n` : `FAIL  ${name}\n      x the section ran to the end\n${said}\n`);
+    }
+  }));
+}
+for (const s of only ? chosen : []) {
   current = { name: s.name, results: [] };
   const t0 = Date.now();
   try {
