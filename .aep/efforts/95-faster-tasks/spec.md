@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: accepted
 title: AEP 5.9, faster tasks
 build: 3
 effort: high
