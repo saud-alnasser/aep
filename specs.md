@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.4
+**Version:** 5.8.5
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -1649,7 +1649,8 @@ As Claude Code runs them:
   ran out of time only warns. It is silent outside an effort, mid-build, with
   no `gate:`, on a pass, and while any background task still runs, a dev server
   left up included. It looks at the session's own directory, so a session that
-  works in the worktree from elsewhere meets the gate at `close`.
+  works in the worktree from elsewhere meets the gate at `close`. Until an effort
+  closes, `aep gate` and `aep close` write `.aep/index.md` before they run it.
 
 ### 18.1 The bridge
 

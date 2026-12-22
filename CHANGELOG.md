@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.8.5
+
+Two faults of 5.8.4, found within an hour of its release.
+
+### Fixed
+
+- **`aep status` works where a vision has a thread limit.** With `vision-threads:` set it
+  stopped with an error.
+- **A change closes the first time where a project's own check reads the index.** Joining a
+  vision or editing a page left the index behind, and the close stopped until someone wrote it.
+
+### Upgrading from 5.8.4
+
+Nothing to do.
+
 ## 5.8.4
 
 You answer once at the start, the agents carry the work to its merge, and what is left for

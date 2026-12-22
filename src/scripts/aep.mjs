@@ -2539,6 +2539,8 @@ function close(root, args, { keep = false } = {}) {
     if (behind) {
       throw new Stop(`${branch} is behind ${behind}. Merge it in (git merge ${behind}), resolve any conflict per skills/effort/landing, run the checks again, commit, then close`, { behind });
     }
+    // A page or a vision: that changed leaves the index stale, and a gate may check it; this commits it below.
+    if (spec.status !== 'implemented') writeIndex(aepIn(surface, where));
     const gated = gateRun(where, { effort, surface, exact: true });
     if (gated.state === 'failed') throw gateStop(effort, gated);
     if (gated.state === 'passed') gatePassed = gated;
@@ -2756,6 +2758,8 @@ function gate(root, args) {
   const early = whenTicked ? at.idle ?? unfinishedWork(where, at, ['accepted']) : null;
   if (early) return idle(early);
   const { effort, surface } = at;
+  // Until it closes, the index is written for the close to commit; after that, what is committed is what counts.
+  if (readSpec(path.join(aepIn(surface, where), 'efforts', effort)).status !== 'implemented') writeIndex(aepIn(surface, where));
   const gated = gateRun(where, { effort, surface, limit, proposals: true });
   if (gated.state === 'none') return { effort, ...gated, summary: `${effort}: this repository sets no gate: in ${where.aepRel}/settings.md, so nothing ran` };
   const note = gated.in_force ? '' : '; the base sets none yet, so this one counts once it has merged';
@@ -3942,7 +3946,7 @@ function renderBoard(boards, colour = colours()) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${plural(vision.threads, 'thread')} at once` : ''}${beatWords(vision.beat)})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);

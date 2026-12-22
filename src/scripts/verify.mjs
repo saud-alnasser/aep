@@ -5352,6 +5352,12 @@ section('catchup', async () => {
   ok(r.code === 0 && r.stdout.startsWith('## 👋 Catch-up') && r.stdout.includes('### #1 · CSV export') && /`■■■■■■■■■□` rows [^\n]*not met/.test(r.stdout), 'in an effort\'s worktree it reports on that effort, a measure short of its target said so', r);
   r = run(repo);
   ok(r.code === 0 && r.stdout.includes('**Vision alpha · First playable**') && /1 ready to start: sound/.test(r.stdout), 'in the main checkout it reports on the one vision', r);
+  const localFile = path.join(repo, '.aep', 'settings.local.md');
+  const localBefore = fs.existsSync(localFile) ? read(localFile) : null;
+  const limited = [1, 10].map((threads) => { write(repo, '.aep/settings.local.md', `---\nvision-threads: ${threads}\n---\n`); return node(script, ['status'], { cwd: repo }); });
+  ok(limited.every((one) => one.code === 0) && /at most 1 thread at once/.test(limited[0].stdout) && /at most 10 threads at once/.test(limited[1].stdout), 'aep status says a vision\'s thread limit', limited);
+  if (localBefore === null) fs.rmSync(localFile);
+  else write(repo, '.aep/settings.local.md', localBefore);
   const inputFile = write(repo, '.aep/scratch/in.json', JSON.stringify({ efforts: { '1-csv-export': { thread: 'failed', by: 'error' } } }));
   r = run(repo, 'alpha', '--beat', '--input', inputFile);
   ok(r.code === 0 && r.stdout.startsWith('### 🫀 Heartbeat') && /^wake: 1-csv-export/m.test(r.stdout) && /^launch: sound$/m.test(r.stdout) && /^timer: keep$/m.test(r.stdout), 'a beat says whom to wake, what to launch and what becomes of the timer, apart from the report', r);
@@ -6738,6 +6744,26 @@ section('gate', () => {
     closed = aep(older, 'close', 'moves');
     ok(closed.code === 0 && closed.out.gate?.command === 'node gate.cjs' && closed.out.gate.remembered === false, 'which lets it close once it passes', closed.out);
     fs.rmSync(path.join(runsDir, 'runs'), { force: true });
+  }
+
+  // An effort given to a vision leaves the index stale, and a gate may check it: the first close passes, and commits it.
+  {
+    const indexed = installedRepo('gate-index');
+    setGate(indexed, 'node .aep/scripts/index.mjs --check');
+    git(indexed, 'commit', '-qam', 'chore: the gate reads the index');
+    for (const [name, first] of [['one', 'close'], ['two', 'gate']]) {
+      draft(indexed, name, ['works']);
+      const { effort, surface } = aep(indexed, 'open', name).out;
+      const spec = path.join(surface, '.aep', 'efforts', effort, 'spec.md');
+      tick(spec);
+      fs.writeFileSync(spec, read(spec).replace(/^status: .*$/m, '$&\nvision: alpha'), 'utf8');
+      git(surface, 'commit', '-qam', 'docs: verified');
+      const stale = node(path.join(surface, '.aep', 'scripts', 'index.mjs'), ['--check'], { cwd: surface }).code;
+      const said = aep(surface, first, effort);
+      const closed = first === 'close' ? said : aep(surface, 'close', effort);
+      const left = git(surface, 'status', '--porcelain') || node(path.join(surface, '.aep', 'scripts', 'index.mjs'), ['--check'], { cwd: surface }).stderr;
+      ok(stale === 1 && said.code === 0 && closed.code === 0 && !left, `a stale index does not stop ${first}, and the close commits it`, { stale, said: said.out, closed: closed.out, left });
+    }
   }
 
   // No gate: nothing runs and nothing refuses.
