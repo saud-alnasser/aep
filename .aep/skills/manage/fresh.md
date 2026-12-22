@@ -62,4 +62,5 @@ fact, link and answer kept. One a person or a bot wrote stays as it is.
 `aep upgrade` lists nothing they have not declined, `aep check` and the gate
 pass, and `git diff --stat` shows no application code. The pull request says
 what was rewritten, what was deleted and where it can still be read, and what
-waits for an answer.
+waits for an answer. The human merges it: a pull request that deletes a spec carries
+no merge grant, so `aep land` stops at ready.
