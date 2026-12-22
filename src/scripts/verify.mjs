@@ -5032,7 +5032,7 @@ section('effort', async () => {
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
   ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
-  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes or as\s+the\s+vision\s+file's\s+`heartbeat:`\s+says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
+  ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes or as `heartbeat:` in `\.aep\/settings\.local\.md` says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   const timers = read(path.join(SRC, 'skills', 'catchup', 'timers.md'));
   ok(/schedule: \{ type: "interval", everyMs: <ms> \}/.test(timers) && /`bindToCurrentThread: true`/.test(timers) && /`\/loop <interval> <message>`/.test(timers) && /`aep catchup <vision or effort> --timer`/.test(timers) && /\| Codex, and any other \| none/.test(timers), 'the timers page says how each runtime arms the heartbeat, and what to do with none');
   ok(read(path.join(SRC, 'skills', 'vision', 't3code.md')).includes('[[skills/catchup/timers]]') && /\/loop <heartbeat> <message>`, both from `aep catchup <slug> --timer`/.test(read(path.join(SRC, 'skills', 'vision', 'claude-code.md'))), 'each vision page leads to it');
@@ -5222,6 +5222,8 @@ section('catchup', async () => {
   const slots = (threads) => { const report = make({ beat: true, visions: [{ ...visionRow, ready: ['sound', 'maps'], threads }] }); return [report.busy, report.room]; };
   eq([slots(null), slots(5), slots(4), slots(0)], [[4, 2], [4, 1], [4, 0], [4, 0]], 'a limit counts every open thread but those that wait for the human');
   eq([contract.visionThreads({ 'vision-threads': 3 }), contract.visionThreads({ 'vision-threads': '0' }), contract.visionThreads({}), contract.badThreads({ 'vision-threads': 'three' }, 'x') !== null], [3, null, null, true], 'vision-threads is a number, and 0 or none is no limit');
+  eq(['1e2', '0x10', '+3', '3.0', '-1'].map((said) => [contract.visionThreads({ 'vision-threads': said }), contract.badThreads({ 'vision-threads': said }, 'x') !== null]), Array(5).fill([null, true]), 'and what is said to be ignored is');
+  eq(make({ beat: true, visions: [{ ...visionRow, ready: ['sound'], threads: 4 }], input: { efforts: { ...input.efforts, '4-stop': { thread: 'stopped', by: 'human' } } } }).busy, 3, 'one the human stopped holds no place');
 
   // Each state, in both forms, from one set of data.
   const first = make({ record: { catchup: { at: NOW - 60 * MIN, facts: { merged: [], decisions: [], efforts: {} }, before: null } } });
@@ -5565,7 +5567,8 @@ section('grants', async () => {
   write(repo, '.aep/scratch/own/grants.json', '{"merge":"human"}');
   ok(/ask once more, aep grants/.test(aep(repo, 'open', own.effort).out.summary) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'own', 'grants.json')), 'and one kept before it was known here is asked for again, never lost in silence');
   eq(hook.withGrants('---\nallow:\n  - release\n\n  # and\n  - publish\n\n# note\ntitle: x\n---\n', { allow: [] }, 'D').split('\n').slice(1, 5).map((line) => line.split(' #')[0].trim()), ['allow: []', '', '# note', 'title: x'], 'a list with a gap in it goes whole, and what follows it stays');
-  ok(/its vision, alpha, decides for it/.test(pick([hook.questionFor({ effort: under.effort })], 'Ask me each time')) && !/^merge: human +# the human/m.test(read(path.join(under.surface, '.aep', 'efforts', under.effort, 'spec.md'))), 'and an answer for it alone, which its vision would overrule, is not taken');
+  ok(/grants: own, merge: human/.test(pick([hook.questionFor({ effort: under.effort })], 'Ask me each time')) && /^grants: own/m.test(read(path.join(under.surface, '.aep', 'efforts', under.effort, 'spec.md'))), 'and an answer for it alone, asked before its vision had it, is its own');
+  ok(/write grants: own and merge: human in its spec/.test(pick([hook.questionFor({ effort: under.effort })], 'no, ask me')) && /take back in its file each line/.test(pick([hook.questionFor({ vision: 'alpha' })], 'no')), 'a no in their own words says which lines hold it');
 
   // Only that question, only a picked option, only from a person.
   const [asked] = vision.ask.questions;
@@ -5696,6 +5699,7 @@ section('no-credit', () => {
   const holds = {
     'a review is wanted': [{ reviewDecision: 'REVIEW_REQUIRED' }, {}, /a person's review is still wanted/],
     'another required check has not reported': [{}, { rules: [checksRule('build', 'scan')] }, /scan has not reported yet/],
+    'a push takes an approval back': [{}, { rules: [{ type: 'pull_request', parameters: { dismiss_stale_reviews_on_push: true, required_approving_review_count: 1 } }] }, /another rule: pull_request/],
     'threads have to be resolved': [{}, { rules: [{ type: 'pull_request', parameters: { required_review_thread_resolution: true } }] }, /another rule: pull_request/],
     'a rule of another kind': [{}, { rules: [checksRule('build'), { type: 'required_signatures' }] }, /another rule: required_signatures/],
     'the older branch protection': [{}, { protected: true }, /has branch protection/],
@@ -5774,8 +5778,8 @@ section('standing', async () => {
 section('belongs', async () => {
   // What a vision's session opens is the vision's, by the script and not by anyone's memory.
   const { visionStarted } = await import(pathToFileURL(path.join(HOOKS, 'prompt.mjs')).href);
-  eq(['/aep:vision alpha', '/aep:vision alpha: heartbeat', '$aep:vision alpha now', '/aep-vision alpha', 'Upgrade AEP here.\nRead the vision first: C:\\r\\.aep\\visions\\alpha.md. Go.', 'Read the vision first:\n/r/.aep/visions/alpha.md. Go', 'Read the vision first: C:/Users/Jane Doe/r/.aep/visions/alpha.md. Go'].map(visionStarted), Array(7).fill('alpha'), 'a message that starts a vision, or a thread for one, names it');
-  eq(['what does .aep/visions/alpha.md say?', '/aep:vision', '/aep:vision #12', 'please run /aep:vision alpha', '/aep:effort alpha', 'Read the vision first: .aep/visions/a.md. Read the vision first: .aep/visions/b.md'].map(visionStarted), Array(6).fill(null), 'one only spoken of does not');
+  eq(['/aep:vision alpha', '/aep:vision alpha: heartbeat', '$aep:vision alpha now', '/aep-vision alpha', 'Upgrade AEP here.\nRead the vision first: C:\\r\\.aep\\visions\\alpha.md. Go.', 'Read the vision first:\n/r/.aep/visions/alpha.md. Go', 'Read the vision first: C:/Users/Jane Doe/r/.aep/visions/alpha.md. Go', 'Read the vision first: `.aep/visions/alpha.md`', '/goal Do it. Read the vision first: "C:/r/.aep/visions/alpha.md"'].map(visionStarted), Array(9).fill('alpha'), 'a message that starts a vision, or a thread for one, names it');
+  eq(['what does .aep/visions/alpha.md say?', '/aep:vision', '/aep:vision #12', 'please run /aep:vision alpha', '/aep:effort alpha', 'Read the vision first: .aep/visions/a.md. Read the vision first: .aep/visions/b.md', 'Read the vision first: the notes. Unrelated: C:/x/.aep/visions/other.md'].map(visionStarted), Array(7).fill(null), 'one only spoken of does not');
 
   const repo = installedRepo('belongs');
   write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nproduct: vision\n---\n\n# Vision\n');
@@ -5830,6 +5834,31 @@ section('belongs', async () => {
   const solo = as('s-other')(repo, 'open', 'solo');
   const joined = as('s-other')(repo, 'open', solo.effort, '--vision', 'alpha');
   ok(/the human said no for this one before, and that still holds/.test(joined.summary) && holds(solo).merge === false, 'or before it joined, in their own words', joined.summary);
+  // Out and in again, a no and a narrower yes are still theirs, and only the frontmatter is touched.
+  const specAt = (at) => path.join(at.surface, '.aep', 'efforts', at.effort, 'spec.md');
+  draft(repo, 'narrow');
+  const narrow = as('s-lead')(repo, 'open', 'narrow');
+  answer(questionFor({ effort: narrow.effort, under: 'alpha' }), 'Merge when checks pass');
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nbypass: allowed\nproduct: vision\n---\n\n# Vision\n');
+  fs.appendFileSync(specAt(narrow), '\nvision: a word of prose\ngrants: another\n');
+  git(narrow.surface, 'commit', '-qam', 'the answer');
+  as('s-lead')(repo, 'open', narrow.effort, '--vision', 'none');
+  ok(/^grants: own/m.test(read(specAt(narrow))) && /\nvision: a word of prose\ngrants: another\n$/.test(read(specAt(narrow))), 'leaving keeps its own answer, and every word of its body', read(specAt(narrow)));
+  as('s-lead')(repo, 'open', narrow.effort, '--vision', 'alpha');
+  eq(holds(narrow), { merge: true, bypass: false }, 'and back in, it may still only merge');
+  answer(questionFor({ effort: narrow.effort, under: 'alpha' }), 'The same as its vision');
+  git(narrow.surface, 'commit', '-qam', 'the same');
+  const moved = [as('s-lead')(repo, 'open', narrow.effort, '--vision', 'none'), as('s-lead')(repo, 'open', narrow.effort, '--vision', 'alpha')];
+  ok(!/said no/.test(moved[1].summary) && holds(narrow).bypass === true, 'the same as its vision is no no', moved[1].summary);
+  for (const line of ['ask-1', 'ask-2']) draft(repo, line);
+  const asks = [as('s-lead')(repo, 'open', 'ask-1', '--ask'), as('s-other')(repo, 'open', 'ask-2', '--ask')];
+  as('s-other')(repo, 'open', asks[1].effort, '--vision', 'alpha');
+  eq([asks[0].vision, asks[0].may, holds(asks[0]).merge, holds(asks[1]).merge], ['alpha', null, false, false], '--ask is written down, so a vision\'s yes does not go over it');
+  const late = as('s-lead')(repo, 'open', narrow.effort, '--ask');
+  const tip = git(narrow.surface, 'rev-parse', 'HEAD');
+  as('s-lead')(repo, 'open', narrow.effort, '--ask');
+  ok(/It asks the human before it merges now/.test(late.summary) && holds(narrow).merge === false && git(narrow.surface, 'rev-parse', 'HEAD') === tip, 'on an open effort too, once', late.summary);
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nproduct: vision\n---\n\n# Vision\n');
   // The plain question, answered after it joined, is about this one alone.
   answer(questionFor({ effort: solo.effort }), 'Merge when checks pass');
   answer(questionFor({ effort: solo.effort, under: 'beta' }), 'The same as its vision');
@@ -5905,6 +5934,12 @@ section('to-try', () => {
   for (const at of [free.surface, held.surface]) git(at, 'checkout', '-q', '--', 'gate.mjs');
   draft(repo, 'empty', ['human: it all works'], 'merge: auto\nproduct: effort\n');
   ok(/every check of 3-empty is marked human:/.test(aep(repo, 'close', aep(repo, 'open', 'empty').out.effort).out.stop), 'an effort that checked nothing itself does not close');
+  draft(repo, 'half', ['human: one', 'human: two'], 'merge: auto\nproduct: effort\n');
+  const half = aep(repo, 'open', 'half').out;
+  const halfSpec = path.join(half.surface, '.aep', 'efforts', half.effort, 'spec.md');
+  fs.writeFileSync(halfSpec, read(halfSpec).replace('- [ ] human: one', '- [x] human: one: they said it works'));
+  git(half.surface, 'commit', '-qam', 'one tried');
+  ok(/every check of \S+ is marked human:/.test(aep(repo, 'close', half.effort).out.stop), 'nor one whose only tick is the human\'s');
   forgeIs({ branch: free.effort, pr: { number: 2, state: 'OPEN', isDraft: false }, checks: [] });
   for (let i = 0; i < 3 && merges().length === 0; i += 1) r = aep(repo, 'land', free.effort);
   ok(merges().length === 1 && r.out.state === 'merged' && /^- \[ \] human: play a level on your phone$/m.test(git(repo, 'show', `hub/main:.aep/efforts/${free.effort}/spec.md`)), 'with it, the effort merges, and the check stays unticked', r.out);

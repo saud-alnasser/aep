@@ -516,12 +516,15 @@ export function checksOf(body) {
   const text = checks ?? section(body, 'Acceptance Criteria') ?? '';
   const open = [];
   let ticked = 0;
+  let shown = 0;
   for (const line of text.split(/\r?\n/)) {
-    if (/^\s*-\s*\[[xX]\]/.test(line)) ticked += 1;
-    else if (/^\s*-\s*\[ \]/.test(line)) open.push(line.replace(/^\s*-\s*\[ \]\s*/, '').trim());
+    if (/^\s*-\s*\[[xX]\]/.test(line)) {
+      ticked += 1;
+      if (!THEIRS.test(line.replace(/^\s*-\s*\[[xX]\]\s*/, ''))) shown += 1;
+    } else if (/^\s*-\s*\[ \]/.test(line)) open.push(line.replace(/^\s*-\s*\[ \]\s*/, '').trim());
   }
   // One that starts `human:` only a person can run: their yes lets the work land before it.
-  return { ticked, open, mine: open.filter((check) => !THEIRS.test(check)), theirs: open.filter((check) => THEIRS.test(check)), total: ticked + open.length, legacy, found: checks !== null };
+  return { ticked, shown, open, mine: open.filter((check) => !THEIRS.test(check)), theirs: open.filter((check) => THEIRS.test(check)), total: ticked + open.length, legacy, found: checks !== null };
 }
 
 /**
@@ -1923,30 +1926,61 @@ function reenter(where, settings, effort, branch) {
   return out(surface, 'recreated', { setup }, warnings);
 }
 
-/** The human's own no to this effort, as a hook or an agent wrote it from their words: a `merge: human` that says more than the template's. */
-const saidNo = (text) => { const [, note] = /^merge:[ \t]*(?:human|ask)[ \t]+#[ \t]*(.+)$/m.exec(text) ?? []; return Boolean(note) && !/^human \(or ask/.test(note); };
+/** The frontmatter's own lines, which are all a field is ever read from. */
+const headOf = (text) => /^\uFEFF?---\r?\n(?:([\s\S]*?)\r?\n)?---/.exec(text)?.[1] ?? '';
+
+/** `text` without that field in its frontmatter; the body is its writer's. */
+function dropField(text, field) {
+  const head = headOf(text);
+  const at = text.indexOf('---') + 3;
+  const eol = head.includes('\r\n') ? '\r\n' : '\n';
+  return head ? text.slice(0, at) + text.slice(at).replace(head, () => head.split(/\r?\n/).filter((line) => !line.startsWith(`${field}:`)).join(eol)) : text;
+}
+
+/**
+ * The human's own no to this effort, as a hook or an agent wrote it from their
+ * words: a `merge: human` that says more than a template's. "The same as its
+ * vision" is no no, though it leaves that line behind it.
+ */
+function saidNo(text) {
+  const [, note] = /^merge:[ \t]*(?:human|ask)[ \t]+#[ \t]*(.+)$/m.exec(headOf(text)) ?? [];
+  return Boolean(note) && !/^human(?: \(or ask|; auto:)/.test(note) && frontmatterOf(text).grants !== 'vision';
+}
+
+/** A spec whose human wants to be asked, whatever a vision or their usual answer says. */
+const askedAbout = (text) => (saidNo(text) && frontmatterOf(text).grants === 'own' ? text
+  : setField(setField(text, 'merge', saidNo(text) ? /^merge:[ \t]*(.+)$/m.exec(headOf(text))[1] : `${'human'.padEnd(16)} # the human wants to be asked about this one (aep open --ask)`), 'grants', 'own'));
+
+/** A spec out of its vision: an answer of its own stays its own, and "the same as its vision" says nothing any more. */
+function without(text) {
+  const shared = frontmatterOf(text).grants === 'vision';
+  const out = dropField(text, 'vision');
+  return shared ? setField(dropField(out, 'grants'), 'merge', 'human') : out;
+}
 
 /** A spec given to a vision: its line, and where the human said no to this effort alone, that their no still holds under the vision's yes. */
 function givenTo(text, slug) {
   const linked = setField(text, 'vision', slug);
-  return saidNo(text) && !/^grants:/m.test(text) ? setField(linked, 'grants', `${'own'.padEnd(16)} # the human answered for this one before it was ${slug}'s`) : linked;
+  return saidNo(text) && frontmatterOf(text).grants === undefined ? setField(linked, 'grants', `${'own'.padEnd(16)} # the human answered for this one before it was ${slug}'s`) : linked;
 }
 
-/** Gives an open effort the vision `--vision` names, or takes it out with `none`, committed in its own checkout; a second run finds it done. */
-function linkVision(where, settings, effort, branch, slug) {
-  if (!slug) return {};
-  if (slug !== 'none' && !fs.existsSync(path.join(aepIn(where.main, where), 'visions', `${slug}.md`))) throw new Stop(`no vision named ${slug} in ${where.aepRel}/visions/ of the main checkout`);
+/** Gives an open effort the vision `--vision` names, or takes it out with `none`, and with `--ask` keeps it the human's to merge, committed in its own checkout; a second run finds it done. */
+function linkVision(where, settings, effort, branch, slug, ask) {
+  if (!slug && !ask) return {};
+  if (slug && slug !== 'none' && !fs.existsSync(path.join(aepIn(where.main, where), 'visions', `${slug}.md`))) throw new Stop(`no vision named ${slug} in ${where.aepRel}/visions/ of the main checkout`);
   const { surface } = reenter(where, settings, effort, branch);
   const rel = `${where.aepRel}/efforts/${effort}/spec.md`;
   const file = path.join(surface, ...rel.split('/'));
   const text = fs.readFileSync(file, 'utf8');
   const now = frontmatterOf(text).vision;
-  if (slug === 'none' ? !now : now === slug) return {};
+  const moves = Boolean(slug) && (slug === 'none' ? Boolean(now) : now !== slug);
+  const kept = ask ? askedAbout(text) : text;
+  if (!moves && kept === text) return {};
   const clean = !dirtyPaths(surface).includes(rel);
-  fs.writeFileSync(file, slug === 'none' ? text.replace(/^(?:vision|grants):[^\n]*\n/gm, '') : givenTo(text, slug), 'utf8');
+  fs.writeFileSync(file, !moves ? kept : slug === 'none' ? without(kept) : givenTo(kept, slug), 'utf8');
   // Words not yet committed are their writer's: the line waits for their commit.
-  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${slug === 'none' ? `leaves ${now}` : `belongs to ${slug}`}`, '--', rel]);
-  return { ...(slug === 'none' ? { left: now } : { vision: slug }), linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
+  if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${!moves ? 'the human wants to be asked' : slug === 'none' ? `leaves ${now}` : `belongs to ${slug}`}`, '--', rel]);
+  return { ...(!moves ? { asks: true } : slug === 'none' ? { left: now } : { vision: slug }), linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
 }
 
 function open(root, args) {
@@ -1960,7 +1994,7 @@ function open(root, args) {
   const named = args.flags.vision;
   if (named !== undefined && named !== 'none' && !VISION_SLUG.test(String(named))) throw new Stop(`${named} is not a vision's slug; --vision none keeps an effort out of any`);
   if (existing) {
-    const linked = linkVision(where, settings, existing, branchFrom(index, existing), named);
+    const linked = linkVision(where, settings, existing, branchFrom(index, existing), named, args.flags.ask === true);
     const out = { ...reenter(where, settings, existing, branchFrom(index, existing)), ...linked };
     if (linked.vision) {
       const may = mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields);
@@ -1968,6 +2002,7 @@ function open(root, args) {
       out.summary = `${out.summary}. It is ${linked.vision}'s now, and without asking the human it may ${may ?? 'do nothing more'}${saidNo(fs.readFileSync(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md'), 'utf8')) ? `; the human said no for this one before, and that still holds: aep grants ${existing} --own asks again` : ''}`;
       out.next = `fit it to its vision: read ${path.join(aepIn(where.main, where), 'visions', `${linked.vision}.md`)}, give it a row in that file's # Efforts, bring its spec in line with the vision's taste and non-negotiables, then push its branch, since a merge reads the spec there`;
     }
+    if (linked.asks) out.summary = `${out.summary}. It asks the human before it merges now; push its branch, since a merge reads the spec there`;
     if (linked.left) out.summary = `${out.summary}. It is not ${linked.left}'s any more, nor has it that vision's yes: it ${mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields) ? 'has only its own' : 'asks the human before it merges'}; push its branch, since a merge reads the spec there`;
     // An answer kept before anyone here knew it was open may be older than its spec, so it is asked for again.
     const stray = path.join(aepIn(where.main, where), 'scratch', existing.replace(/^\d+-/, ''), 'grants.json');
@@ -2165,8 +2200,9 @@ function open(root, args) {
   // Opening is the acceptance: the spec leaves scratch and building starts. A
   // spec already further along keeps its status.
   if (typeof draftFields.status !== 'string' || ['', 'draft'].includes(draftFields.status)) text = setField(text, 'status', 'accepted');
+  if (args.flags.ask === true) text = askedAbout(text);
   if (visionSlug) text = givenTo(text, visionSlug);
-  else if (named === 'none') text = text.replace(/^vision:[^\n]*\n/m, '');
+  else if (named === 'none') text = without(text);
   // Where nobody answered for this one, the human's usual answer is their word.
   const answered = args.flags.ask === true || Boolean(kept) || draftFields.merge === 'auto' || saidNo(text);
   const usual = answered ? null : visionSlug ? null : STANDING[usualWord(aepIn(where.main, where))];
@@ -2475,7 +2511,7 @@ function close(root, args, { keep = false } = {}) {
     }
     if (!checks.found || checks.total === 0) throw new Stop(`${effort}'s spec has no # Checks to verify. Add them, verify each, and tick it with its evidence`);
     const later = checks.theirs.length > 0 && Boolean(grantsFor(where, spec.fields).product);
-    if (later && checks.ticked === 0 && checks.mine.length === 0) throw new Stop(`every check of ${effort} is marked human:, so nothing shows that it works: add one you can run yourself, and tick it with its evidence`, { unticked: checks.open });
+    if (later && checks.shown === 0 && checks.mine.length === 0) throw new Stop(`every check of ${effort} is marked human:, so nothing shows that it works: add one you can run yourself, and tick it with its evidence`, { unticked: checks.open });
     if (later ? checks.mine.length > 0 : checks.open.length > 0) {
       throw new Stop(`${checks.open.length} of ${checks.total} checks are not ticked: ${checks.open.join('; ')}. Verify each and tick it as "- [x] <check>: <evidence>", or close with --stop <reason>${checks.theirs.length && !later ? '. One that starts human: may wait until after the merge only where the human let it go on by itself: aep grants asks' : ''}`, { unticked: checks.open });
     }
@@ -2696,7 +2732,7 @@ function unfinishedWork(where, { effort, surface }, states) {
   const spec = readSpec(path.join(aepIn(surface, where), 'efforts', effort));
   const checks = checksOf(spec.body);
   // As close counts them: one only the human can run holds nothing up under their yes for it.
-  const open = checks.ticked > 0 && grantsFor(where, spec.fields).product ? checks.mine : checks.open;
+  const open = checks.shown > 0 && grantsFor(where, spec.fields).product ? checks.mine : checks.open;
   return states.includes(spec.status) && checks.found && checks.total > 0 && open.length === 0 ? null
     : `${effort} is not finished: ${checks.ticked}/${checks.total} checks ticked, ${spec.status ?? 'no status'}`;
 }
@@ -2909,7 +2945,9 @@ function alsoInTheWay(where, pr, list) {
   const branch = ask(`branches/${pr.baseRefName}`);
   if (!Array.isArray(rules) || !branch) return `the rules of ${pr.baseRefName} could not be read`;
   if (branch.protection?.enabled) return `${pr.baseRefName} has branch protection, which says less than a ruleset of what it wants`;
-  const odd = rules.filter((rule) => !MET.includes(rule?.type) || rule.parameters?.required_review_thread_resolution);
+  const odd = rules.filter((rule) => !MET.includes(rule?.type) || rule.parameters?.required_review_thread_resolution
+    // The note of why is itself a push, which takes such an approval back.
+    || rule.parameters?.require_last_push_approval || (rule.parameters?.dismiss_stale_reviews_on_push && rule.parameters.required_approving_review_count > 0));
   if (odd.length) return `${pr.baseRefName} has another rule: ${odd.map((rule) => rule?.type).join(', ')}`;
   const silent = rules.flatMap((rule) => rule.parameters?.required_status_checks ?? []).map((check) => check.context).filter((name) => !list.some((check) => check.name === name));
   return silent.length ? `${silent.join(', ')} ${silent.length === 1 ? 'has' : 'have'} not reported yet` : null;

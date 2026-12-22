@@ -808,8 +808,11 @@ const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTIN
 /** The roster-wide settings in the home's `default:` block. */
 const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
 
+const THREADS = /^\d+$/;
+
 /** `heartbeat:` is read key by key, so a file that sets one choice leaves the others to the files before it. */
 function layered(key, before, said) {
+  if (key === 'vision-threads') return THREADS.test(String(said)) ? said : before;
   if (key !== 'heartbeat') return said;
   const [old, now] = [heartbeatParts(before), heartbeatParts(said)];
   return now === null ? before : old && Object.keys(old).length ? { ...old, ...now } : said;
@@ -822,14 +825,14 @@ export function badHeartbeat(fields, where) {
 
 /** How many efforts' threads one vision runs at once, as `vision-threads:` says; null where nothing limits it. */
 export function visionThreads(fields) {
-  const limit = Number(fields?.['vision-threads']);
-  return Number.isInteger(limit) && limit > 0 ? limit : null;
+  const said = String(fields?.['vision-threads'] ?? '');
+  return THREADS.test(said) && Number(said) > 0 ? Number(said) : null;
 }
 
 /** What is wrong with a `vision-threads:`, or null. */
 export function badThreads(fields, where) {
   const said = fields?.['vision-threads'];
-  return said === undefined || /^\d+$/.test(String(said)) ? null : `vision-threads in ${where} is ignored: it is how many threads a vision runs at once, 0 for no limit`;
+  return said === undefined || THREADS.test(String(said)) ? null : `vision-threads in ${where} is ignored: it is how many threads a vision runs at once, 0 for no limit`;
 }
 
 /** A `cap:` that says no level, which would lift the ceiling in silence, or null. */

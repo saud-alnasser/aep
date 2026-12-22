@@ -193,11 +193,11 @@ export function record(event) {
     let fields = fieldsFor(event.tool_response?.answers?.[asked.question], wanted);
     const name = wanted.vision ?? wanted.effort ?? 'new efforts';
     if (!fields) {
-      said.push(`They answered in their own words, so no permission was recorded for ${name}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down; where it is a no, write merge: human in its spec with their words after a #, so that no usual answer or vision's yes goes over it.`);
+      said.push(`They answered in their own words, so no permission was recorded for ${name}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down; where it is a no, ${wanted.vision ? 'take back in its file each line they said no to (merge: human, bypass: never, product: human, allow: []), with their words after a #' : wanted.every ? 'leave new-efforts out of their file' : 'write grants: own and merge: human in its spec, with their words after a #, so that no usual answer or vision\'s yes goes over it'}.`);
       continue;
     }
     const project = projectOf(wanted.project ?? event.cwd ?? process.cwd());
-    const place = wanted.project && project?.main.replace(/\\/g, '/') !== wanted.project ? { stop: `${wanted.project} is not the main checkout of a repository on AEP` } : project ? placeOf(wanted.every ? ['--new-efforts'] : [name, ...(wanted.under ? ['--own'] : [])], project) : { stop: 'this is no repository on AEP' };
+    let place = wanted.project && project?.main.replace(/\\/g, '/') !== wanted.project ? { stop: `${wanted.project} is not the main checkout of a repository on AEP` } : project ? placeOf(wanted.every ? ['--new-efforts'] : [name, ...(wanted.under ? ['--own'] : [])], project) : { stop: 'this is no repository on AEP' };
     if (wanted.every && !place.stop) {
       const before = fs.existsSync(place.file) ? fs.readFileSync(place.file, 'utf8') : '# Settings\n';
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
@@ -205,15 +205,16 @@ export function record(event) {
       said.push(`Recorded by a hook from the human's answer, in ${place.file}: new-efforts: ${fields['new-efforts']}. Never edit that line yourself. aep open puts it into each new spec no vision answers for; what is open already keeps what it has.`);
       continue;
     }
-    const vision = place.kind === 'vision';
     if (wanted.under && !place.stop && place.under !== wanted.under) {
       said.push(`Nothing was recorded for ${name}: it is ${place.under ? `${place.under}'s` : 'no vision\'s'}, and the question named ${wanted.under}. Ask again with what aep grants ${name} --own prints.`);
       continue;
     }
     // Answered about the effort alone, before it joined its vision or since: it is its own answer.
+    if (wanted.effort && !wanted.under && place.kind === 'vision') place = placeOf([name, '--own'], project);
     if (wanted.effort && !wanted.under && place.under) fields = { grants: 'own', ...fields };
+    const vision = place.kind === 'vision';
     if (place.stop || vision !== Boolean(wanted.vision)) {
-      said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `its vision, ${place.for}, decides for it, so ask for that one` : 'there is no such vision')}.${wanted.project ? '' : ' Where it is another repository\'s, ask with what aep grants <name> --elsewhere prints there.'}`);
+      said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `${name} is a vision, and the question was about an effort` : 'there is no such vision')}.${wanted.project ? '' : ' Where it is another repository\'s, ask with what aep grants <name> --elsewhere prints there.'}`);
       continue;
     }
     if (place.kind === 'kept') {

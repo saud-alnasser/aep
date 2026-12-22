@@ -266,9 +266,10 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   const called = new Map(views.map((view) => [view.name, view.title]));
   for (const item of [...changes, ...decisions]) item.title = called.get(item.name ?? item.effort) ?? (item.name || item.effort ? nameOf({ effort: item.name ?? item.effort }) : null);
   const ready = visions.flatMap((vision) => vision.ready);
-  // What waits for the human runs nothing, so it holds no place; one whose state is not known does.
+  // What waits for the human, or was stopped by them, runs nothing, so it holds no place; one whose state is not known does.
+  const left = new Set(resume.filter((item) => item.act === 'leave').map((item) => item.name));
   const threads = scope.type === 'vision' ? visions[0]?.threads ?? null : null;
-  const busy = views.filter((view) => view.state !== 'done' && view.waits !== 'you').length;
+  const busy = views.filter((view) => view.state !== 'done' && view.waits !== 'you' && !left.has(view.name)).length;
   const room = threads === null ? ready.length : Math.max(0, threads - busy);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
   let timer = beat ? timerFor({ views, scope, visions, heartbeat, resume, ready, now }) : null;

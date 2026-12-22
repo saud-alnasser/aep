@@ -288,7 +288,8 @@ resumes one in any session. One by one, the human starts each with `/aep:effort
 works, and reports to the human. An effort that ran by itself joins a vision with `aep
 open <effort> --vision <slug>`: it keeps its number, branch and pull request, gains the
 vision's grants, unless the human had said no to it alone, which `grants: own` then keeps;
-`--vision none` takes one out. Its agent fits it: a row in the map, and its outcome, constraints
+`--vision none` takes one out, and an answer of its own stays its own; `--ask` writes the
+human's wish to be asked as `merge: human` and `grants: own`. Its agent fits it: a row in the map, and its outcome, constraints
 and checks in line with the vision. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, where the vision file grants
 `allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
@@ -1305,7 +1306,8 @@ reason itself in one case: every failing check is a GitHub Actions job of this r
 that ran no step and carries GitHub's own annotation that payments failed or the spending
 limit was reached, the repository's `gate:` passed on this head, and nothing else stands
 in the way, since `--admin` passes every rule at once: no review is wanted, every required
-check has reported, and the branch's rules can be read and hold no other kind. After a push it waits up
+check has reported, the branch's rules can be read and hold no other kind, and none takes an approval back at a
+push, which the note of the reason is. After a push it waits up
 to six seconds for the forge to show it. Then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and

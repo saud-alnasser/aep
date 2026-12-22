@@ -66,6 +66,7 @@ merge instead of before. Changing the other repositories.
 - The human's "Ask me each time" for one effort holds when it joins a vision that says yes; the review showed it lost.
 - `aep land` passes an unpaid check by itself only where nothing else holds the merge, since `--admin` passes every rule at once.
 - Heartbeat and thread limit are the human's: "in the local settings of aep that is gitignored". No limit by default, as before.
+- Leaving a vision keeps an answer the effort has of its own, and `--ask` is written down: the second review showed both lost.
 - The two faults found by the thread that upgraded the other projects are fixed here, as the human prefers.
 
 # Needs you
