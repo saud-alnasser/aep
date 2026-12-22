@@ -1692,9 +1692,9 @@ to; `aep check` warns until that line is gone. 4.x kept `position/` out of git,
 so an upgrade in a worktree copies the main checkout's files and notes them in
 its `.aep/scratch/carried.json`. An original goes when the merge of the
 branch that copied it is tidied, only where that branch committed the page itself since
-the copy, the page that merged has half of the original's words (three in four of a
-short one), and the original is unchanged; else it stays and the
-summary says why. A file git would ignore in its new place, and a link, a retired
+the copy, the page that merged has every line of the original (half its words, three in
+four of a short one, and each word with a digit), and the original is unchanged; else it stays and the
+summary says why, with the numbers of the lines it lacks, never their words. A file git would ignore in its new place, and a link, a retired
 folder that is one included, is not moved, and named. Run twice, it changes nothing.
 
 A 4.x effort's tickets, plan and logs go to `notes/` beside its

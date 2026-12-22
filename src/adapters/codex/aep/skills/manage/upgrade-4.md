@@ -35,7 +35,7 @@ you reconcile the repository's own files.
    `rules/`, a tool to `references/`, what the product is or looks like to
    `product.md`, one effort's work to its `notes/`. Read what git never had before
    committing it: what is private stays out. Once the effort has merged, `aep close` removes each
-   original whose words are in its page and names the rest: remove one by hand where its
+   original whose every line is in its page and names the rest: remove one by hand where its
    words went to another page.
 3. **Bring every rule, context and reference** to this release, also those nothing
    flags. Its intent stays: each requirement, its reason, each exception. Its form

@@ -160,28 +160,40 @@ export function carryRetired(aep, { main = null, dryRun = false } = {}) {
   return { carried, kept };
 }
 
-/** The words of a text that say something: four letters or more, each once. */
-const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+const wordsOf = (text) => [...new Set(text.toLowerCase().match(/[\p{L}\p{N}]+(?:[._:-][\p{L}\p{N}]+)*/gu) ?? [])];
 
 /**
- * Whether `page` says what `original` did: its bytes, or half its words, and
- * of a short text three in four. A page of the same name about something else does not, and one
- * cut down further is for a person to compare.
+ * The lines of `original` that `page` does not have, by number, or null where the two cannot be
+ * compared as text. A line is there while half its words are (three in four of a
+ * short one), and every word with a digit in it: a whole page can match while
+ * the one private section somebody left out is gone. Headings and frontmatter
+ * are form, which a rewrite changes, and count only where there is nothing else.
  */
-export function says(page, original) {
-  if (page.equals(original)) return true;
+export function missing(page, original) {
+  if (page.equals(original)) return [];
   const [now, then] = [page, original].map((bytes) => bytes.toString('utf8'));
-  if ([[now, page], [then, original]].some(([text, bytes]) => text.includes('\0') || !Buffer.from(text, 'utf8').equals(bytes))) return false;
-  const [have, want] = [wordsOf(now), wordsOf(then)];
-  if (!want.size) return false;
-  return [...want].filter((word) => have.has(word)).length >= Math.ceil(want.size * (want.size < 12 ? 0.75 : 0.5));
+  if ([[now, page], [then, original]].some(([text, bytes]) => text.includes('\0') || !Buffer.from(text, 'utf8').equals(bytes))) return null;
+  const parts = (words) => words.flatMap((word) => [word, ...word.split(/[._:-]/)]);
+  const have = new Set(parts(wordsOf(now)));
+  const front = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(then)?.[0] ?? '';
+  const skip = front.split('\n').length - 1;
+  const all = then.split('\n').map((text, at) => ({ at: at + 1, words: wordsOf(text), form: at < skip || /^#{1,6}\s/.test(text) })).filter((line) => line.words.length);
+  const body = all.some((line) => !line.form) ? all.filter((line) => !line.form) : all;
+  return body.filter(({ words }) => {
+    if (words.some((word) => /\p{N}/u.test(word) && !have.has(word))) return true;
+    const long = [...new Set(parts(words))].filter((word) => word.length >= 4);
+    const want = long.length ? long : words;
+    const share = !long.length ? 1 : want.length < 6 ? 0.75 : 0.5;
+    return want.filter((word) => have.has(word)).length < Math.ceil(want.length * share);
+  }).map((line) => line.at);
 }
 
 /**
  * Before the branches of a merged effort are deleted: the notes they carried,
- * each with `merged`, whether its words are in `base`, what they merged into. The
+ * each with `merged`, whether its words are in `base`, what they merged into, and
+ * the lines it `lacks` there. The
  * branch must have committed the page itself since the copy, still have it, and the
- * page in the base must say what the original does. A copy never committed, or
+ * page in the base must have every line of the original. A copy never committed, or
  * taken out again as private, fails that, and so does a branch that is gone.
  */
 export function carriedBy(main, { branches = [], base }) {
@@ -199,7 +211,8 @@ export function carriedBy(main, { branches = [], base }) {
     const own = () => git(repo, ['merge-base', '--is-ancestor', one.head, branch]).code === 0
       && git(repo, ['log', '-1', '--format=%H', '--first-parent', '--no-merges', `${one.head}..${branch}`, '--', `:(top,literal)${place(one)}`]).out !== '';
     const page = base && fs.existsSync(file) && own() && pageIn(branch, one) ? pageIn(base, one) : null;
-    return { ...one, merged: Boolean(page) && says(page, fs.readFileSync(file)) };
+    const lacks = page ? missing(page, fs.readFileSync(file)) : null;
+    return { ...one, merged: Boolean(lacks) && !lacks.length, lacks };
   });
 }
 
@@ -216,7 +229,7 @@ export function clearCarried(main, items = []) {
     const file = path.join(main, ...one.from.split('/'));
     if (!fs.existsSync(file) || isLink(path.join(main, one.from.split('/')[0]))) continue;
     if (sha(fs.readFileSync(file)) !== one.sha256) kept.push(`${one.from} (it changed since it was copied)`);
-    else if (!one.merged) kept.push(`${one.from} (its words are not in ${one.to} as it merged: remove it by hand where another page has them, or keep it where it was held back)`);
+    else if (!one.merged) kept.push(`${one.from} (${one.lacks?.length ? `line${one.lacks.length > 1 ? 's' : ''} ${one.lacks.slice(0, 5).join(', ')}${one.lacks.length > 5 ? ` and ${one.lacks.length - 5} more` : ''} of it ${one.lacks.length > 1 ? 'are' : 'is'}` : 'its words are'} not in ${one.to} as it merged: remove it by hand where another page has them, or keep it where it was held back)`);
     else {
       fs.rmSync(file);
       removed.push(one.from);

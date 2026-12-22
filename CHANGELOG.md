@@ -10,7 +10,8 @@ What you put in stays in. Found while six projects moved to 5.8.2.
   any file of yours in it. Every file you put in a folder that is gone now moves, whole, into
   `contexts/`, `rules/` or `references/`. A line on top has the agent fit it to that page's
   template, and `aep check` warns until it has. What only your main checkout had is copied,
-  and its original goes once the upgrade has merged, never before.
+  and its original goes once every line of it is in what merged. Where one is missing the
+  original stays, and `aep close` says which.
 - **Your own pages come up to the release too.** Rules, contexts and references kept an older
   release's shape for good. `aep upgrade` now names each one, and the agent writes it again
   from today's template with every requirement, reason and fact kept. Where a rule of yours

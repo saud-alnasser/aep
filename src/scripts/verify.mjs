@@ -6719,7 +6719,7 @@ section('upgrade', () => {
 // What an older release's folders held: brought over whole from the tree and from
 // the main checkout, and the originals gone only once their copies have merged.
 section('carry', async () => {
-  const { carryRetired, carriedNotes, clearCarried, homeOf, says } = await import(pathToFileURL(path.join(SCRIPTS, 'carry.mjs')).href);
+  const { carryRetired, carriedNotes, clearCarried, homeOf, missing } = await import(pathToFileURL(path.join(SCRIPTS, 'carry.mjs')).href);
   eq([homeOf('position/a/b c.md'), homeOf('modes/x.md'), homeOf('tools/gh.md'), homeOf('position/gh.md', { version: '1', source: '--help' }), homeOf('position/shot.png')], ['contexts/a-b c.md', 'rules/x.md', 'references/gh.md', 'references/gh.md', 'contexts/shot.png'], 'each has a place in this release');
 
   const repo = installedRepo('carry');
@@ -6859,7 +6859,12 @@ section('carry', async () => {
   ok(fs.existsSync(path.join(main, 'position', 'late.md')) && /position\/late\.md \(its words are not in/.test(kept.out.summary), 'nor where the base brought it into the branch that held the copy back', kept);
   const text = (words) => Buffer.from(words, 'utf8');
   const plan = 'Ship every release on Friday morning, because support is staffed then and customers answer quickly.';
-  eq([says(text('Releases ship on Friday morning: support is staffed then, and customers answer.'), text(plan)), says(text('Every screen has one heading, because readers scan.'), text(plan)), says(text('# A'), text('# B')), says(Buffer.from([0, 1]), Buffer.from([0, 1])), says(Buffer.from([0, 1]), Buffer.from([0, 2]))], [true, false, false, true, false], 'a page rewritten still says it, and another does not');
+  const lines = (page, original) => missing(text(page), text(original));
+  eq([lines('Releases ship on Friday morning: support is staffed then, and customers answer.', plan), lines('Every screen has one heading, because readers scan.', plan), lines('# A', '# B')], [[], [1], [1]], 'a page rewritten still says it, and another does not');
+  eq([missing(Buffer.from([0, 1]), Buffer.from([0, 1])), missing(Buffer.from([0, 1]), Buffer.from([0, 2]))], [[], null], 'what is not text is compared byte for byte');
+  const deploy = `---\npaths: [src/**]\n---\n\n# Deploying\n\n${plan}\n\nA release that fails is rolled back first and studied after, since customers wait.\n\n## Staging\n\nSign in as deployer with passphrase maple-orbit-4417. The vendor contact is on extension 2290.\n`;
+  const open = deploy.split('\n## Staging')[0];
+  eq([lines(deploy.replace('# Deploying', '# How we deploy'), deploy), lines(open, deploy), lines(`${open}\nSign in as deployer with the passphrase; the vendor contact is on extension 2290.\n`, deploy)], [[], [13], [13]], 'a section left out as private is missing, however much of the page is there, and so is one secret in it');
 
   // A folder that is a link itself leads to somebody's files.
   const far = tempDir('far');
