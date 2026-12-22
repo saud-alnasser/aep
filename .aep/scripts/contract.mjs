@@ -72,6 +72,7 @@ export const PROTOCOL_FILES = [
   'scripts/footprint.mjs',
   'scripts/gate.mjs',
   'scripts/glass.mjs',
+  'scripts/hours.mjs',
   'scripts/index.mjs',
   'scripts/look.mjs',
   'scripts/page.mjs',
@@ -79,9 +80,11 @@ export const PROTOCOL_FILES = [
   'scripts/settings.mjs',
   'scripts/sketches.mjs',
   'scripts/style.mjs',
+  'scripts/tests.mjs',
   'scripts/upgrade.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
+  'scripts/waits.mjs',
   'skills/catchup.md',
   'skills/catchup/timers.md',
   'skills/ci.md',
@@ -95,9 +98,11 @@ export const PROTOCOL_FILES = [
   'skills/effort/services.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
+  'skills/effort/tests.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
   'skills/effort/verify.md',
+  'skills/effort/waiting.md',
   'skills/explain.md',
   'skills/handoff.md',
   'skills/install.md',
@@ -792,7 +797,9 @@ export const OLD_HOME_SETTINGS = 'profile.md';
 export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
 
 /** What only the team sets: how work lands, what judges it, and what a build here needs. */
-export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
+export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'quick', 'gate', 'long', 'long-when', 'stack', 'outside', 'long-paths'];
+/** When the long tests run: before each piece of work lands, or apart from it, on what has landed. */
+export const LONG_WHEN = ['landing', 'nightly'];
 /** How a page that is written out has its look: linked to the public one, the default, or carried whole. */
 export const PAGES = ['linked', 'whole'];
 /** What fits a machine, so the home may set it for every project. */
@@ -833,6 +840,12 @@ export function visionThreads(fields) {
 export function badThreads(fields, where) {
   const said = fields?.['vision-threads'];
   return said === undefined || THREADS.test(String(said)) ? null : `vision-threads in ${where} is ignored: it is how many threads a vision runs at once, 0 for no limit`;
+}
+
+/** What is wrong with a `long-when:`, or null. */
+export function badLongWhen(fields, where) {
+  const said = fields?.['long-when'];
+  return said === undefined || said === '' || LONG_WHEN.includes(said) ? null : `long-when in ${where} is "${said}", neither of ${LONG_WHEN.join(', ')}, so the long tests hold each landing`;
 }
 
 /** A `cap:` that says no level, which would lift the ceiling in silence, or null. */
@@ -920,7 +933,7 @@ export function committedSettings(read) {
       fields[key] = value;
       from[key] = rel;
     }
-    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`), badThreads(artifact.fields, `.aep/${rel}`));
+    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`), badThreads(artifact.fields, `.aep/${rel}`), badLongWhen(artifact.fields, `.aep/${rel}`));
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);

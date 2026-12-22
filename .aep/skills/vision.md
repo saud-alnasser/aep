@@ -5,7 +5,7 @@ use-when: "the human wants something bigger than one pull request: a product, a 
 # /aep:vision: from vision to merged work
 
 You turn the human's vision into efforts and drive them to finished pull
-requests. Ask what only the human can answer, once, up front. Then run.
+requests. Ask what only the human can answer, once. Then run.
 
 ## 1. Interview
 
@@ -44,9 +44,10 @@ A standing preference the human states goes to their settings
 
 Cut the vision into efforts, each one pull request that a reviewer can hold in
 their head and that leaves the product working. Prefer fewer, coherent efforts
-to many thin ones; never split one design across efforts. Efforts that change
-the same files are not parallel: chain them, or make them one. Write the map,
-with each effort's dependencies, into the vision's `# Efforts` table. Where
+to many thin ones; never split one design across efforts. An effort waits for
+another only where it needs what that one makes; two that share some files run side
+by side (`[[skills/effort/waiting]]`). Write the map, with what each needs, into
+the vision's `# Efforts` table. Where
 the project has no iteration kit, propose an early effort that starts it; else
 efforts grow it (`[[skills/vision/iteration]]`).
 
@@ -91,12 +92,12 @@ before it reports, `/aep:vision <slug>` picks the vision up from its state.
 Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
-- **Merged**, or closed under `allow: [stack]`: bring the efforts it touches
-  up to date, and launch every effort it unblocked.
+- **Merged**, or closed under `allow: [stack]`: wake what waited for it, launch
+  what it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
 - **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the
-  map. One stuck effort never stalls the others.
+  map. One stuck effort never stalls others.
 
 Keep going until the vision is done, as the page says, or blocked on the
 human.

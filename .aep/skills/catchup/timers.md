@@ -30,6 +30,13 @@ is one wake-up at a reset, in place of the interval until a beat says to set it 
 running turn waits for it. In Claude Code, the same with the session's list of
 scheduled tasks.
 
+### Long tests at night
+
+Where `long-when` is `nightly`, one timer a project runs them, apart from any
+heartbeat. In T3 Code: `schedule: { type: "fixed_time", timeOfDay, weekdays }`, with the
+prompt "Run `node .aep/scripts/aep.mjs long --base` in the background, and do what it says when it
+fails (`[[skills/effort/tests]]`)." Elsewhere the heartbeat says when they are due.
+
 ## After a usage limit
 
 Each tool carries its own threads on when the limit resets. The heartbeat

@@ -30,8 +30,7 @@ human's.
 
 Every effort owns its design and may propose one thing more than its brief,
 shown in a demo, which the human keeps or drops. Each costly step runs once,
-where it counts: targeted tests between fixes, one full gate on
-the final head, one rebless or export before landing.
+where it counts (`[[skills/effort/tests]]`).
 
 ## The board
 
@@ -73,8 +72,8 @@ before the report:
 1. Note each thread's state, from `aep status`, the pull requests and the
    runtime's thread list. Rename one whose name is not what `aep status` gives
    (`[[skills/effort/runtimes]]`).
-2. Relay what landed: read new reports, and bring the efforts a merge touches
-   up to date.
+2. Relay what landed: read new reports, and wake the efforts that waited for it,
+   with the message the report gives.
 3. Launch what became ready; the report names it, and what to hold back where
    the human set `vision-threads`.
 

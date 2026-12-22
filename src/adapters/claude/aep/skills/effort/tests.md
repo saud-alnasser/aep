@@ -1,5 +1,5 @@
 ---
-use-when: "choosing which tests to run and when: after a fix, before landing, or a run that takes hours; settling quick:, gate:, long: or long-when: at an install or an upgrade; or the long tests on the default branch are due or failed"
+use-when: "choosing which tests to run: after a fix, before landing, or for hours; settling quick:, gate:, long: and long-when: at an install or upgrade; long tests that are due, or failed"
 ---
 
 # Tests at three speeds
