@@ -141,7 +141,8 @@ entrypoint changed before they accepted the diff.
   review showed that two newer copies of the same settings prove nothing: Cargo
   keeps copies apart by their dependencies too, and may start the oldest. Its second
   round showed that a quiet folder proves nothing either, so the running programs
-  are looked at.
+  are looked at. That is a new rule about what may be deleted, so build 4 has it
+  reviewed on its own.
 - **A `#` two shells read differently is judged both ways**, and the stricter
   answer stands.
 - **A `trim` runs on a beat, not at the end of a turn**, since it can take minutes
