@@ -132,7 +132,8 @@ function mapRows(text) {
     return {
       slug: match ? match[1] : null,
       outcome: match ? match[2].trim() : first,
-      deps: deps.split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
+      // What one gives another stands in brackets, for people: "csv (its parser)".
+      deps: deps.replace(/\([^)]*\)/g, '').split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
         .filter((dep) => dep && !/^(-|–|—|none|n\/a)$/i.test(dep)),
     };
   });

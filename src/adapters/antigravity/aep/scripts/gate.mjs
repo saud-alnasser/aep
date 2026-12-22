@@ -25,6 +25,8 @@ const SELF = fileURLToPath(import.meta.url);
 const TIMED_OUT = 124;
 const TAIL_LINES = 40;
 const TAIL_CHARS = 4000;
+/** How much of a log's end is read: a run of hours can write more than fits in memory. */
+const END_BYTES = 256 * 1024;
 /** How many failed runs' logs stay. */
 const FAILURES = 5;
 
@@ -45,6 +47,17 @@ function keepLog(log) {
   return kept;
 }
 
+function endOf(log) {
+  const from = Math.max(0, fs.statSync(log).size - END_BYTES);
+  const file = fs.openSync(log, 'r');
+  try {
+    const bytes = Buffer.alloc(END_BYTES);
+    return bytes.toString('utf8', 0, fs.readSync(file, bytes, 0, END_BYTES, from)).trim();
+  } finally {
+    fs.closeSync(file);
+  }
+}
+
 /** Runs the command through the shell in `cwd`, for at most `limit` seconds. */
 export function runGate(command, cwd, { limit, log }) {
   fs.mkdirSync(path.dirname(log), { recursive: true });
@@ -58,7 +71,7 @@ export function runGate(command, cwd, { limit, log }) {
   } finally {
     fs.closeSync(out);
   }
-  const text = fs.readFileSync(log, 'utf8').trim();
+  const text = endOf(log);
   return {
     ok: result.status === 0,
     timedOut: result.status === TIMED_OUT && /\(stopped at the limit of \d+ s\)$/.test(text),
@@ -75,6 +88,12 @@ export function runGate(command, cwd, { limit, log }) {
  * Null where git cannot say. It is written through a copy of the index, so staging is left as it was.
  */
 export function treeKey(tree, command, { ref = null, except = [] } = {}) {
+  const hashed = (oid) => crypto.createHash('sha256').update(command).update('\0').update(oid).digest('hex');
+  if (ref && !except.length) {
+    // What a commit holds whole is named by its tree, with nothing to write.
+    const oid = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{tree}`], { cwd: tree, encoding: 'utf8', windowsHide: true });
+    return oid.status === 0 ? hashed(oid.stdout.trim()) : null;
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aep-gate-'));
   const index = path.join(dir, 'index');
   const git = (args) => execFileSync('git', args, {
@@ -90,7 +109,7 @@ export function treeKey(tree, command, { ref = null, except = [] } = {}) {
       git(['add', '--all', '--', '.']);
     }
     if (except.length) git(['rm', '-r', '--cached', '--quiet', '--force', '--ignore-unmatch', '--', ...except]);
-    return crypto.createHash('sha256').update(command).update('\0').update(git(['write-tree'])).digest('hex');
+    return hashed(git(['write-tree']));
   } catch {
     return null;
   } finally {

@@ -29,7 +29,7 @@ const FRONTMATTER = /^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
 const MOVES = [...new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS])];
 
 /** Settings the gate and the guard take from what is committed on the base, never from the change they judge. */
-const JUDGES = ['gate', 'base', 'outside'];
+const JUDGES = ['gate', 'long', 'long-when', 'base', 'outside'];
 
 function oneLine(value) {
   if (value === '') return '""';

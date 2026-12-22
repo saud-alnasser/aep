@@ -34,9 +34,10 @@ References, products it should feel like, qualities that matter, things to avoid
 Stack, constraints, deadlines, what must not change, what may be pushed or opened.
 
 # Efforts
-| Effort | Depends on |
+| Effort | Needs |
 | --- | --- |
 | <slug>: <one-line outcome> | - |
+| <slug>: <one-line outcome> | <slug> (<what that one makes, which this cannot do without>) |
 ```
 
 The map is the plan, not its progress: `aep status` lists which efforts merged

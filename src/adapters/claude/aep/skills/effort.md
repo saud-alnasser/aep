@@ -73,18 +73,19 @@ Load a page when it applies:
 | you start a program, or write elsewhere | `[[skills/effort/footprint]]` |
 | a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
+| which tests to run when | `[[skills/effort/tests]]` |
+| it needs another effort's work, or a merge conflicts | `[[skills/effort/waiting]]` |
 | a question comes up, or a check never ran | `[[skills/effort/grants]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is
 proven ticked, choices noted, with the edit tool, not a script. The next agent and board read nothing else.
-Keep what you learned with `[[skills/learn]]`. When the step changes, tell the board:
+Keep what you learned with `[[skills/learn]]`. When the step changes:
 `aep note <effort> "<what you do now>"`.
 
 ## 4. Verify
 
 Verify per `[[skills/effort/verify]]`: against the running app, each costly
-step once. `aep gate <effort>` runs the repository's own `gate:`, which `close`
-and `land` refuse without. Tick each check with its evidence in one line:
+step once. `close` and `land` refuse until `gate:` passes. Tick each check with its evidence in one line:
 `- [x] <check>: <command> passed (41 tests)` or a screenshot path. A check you
 cannot meet stays unticked with what blocked it under `# Needs you`. Keep
 `stage:` current where ticks cannot show it (`review 2`), and measured
@@ -107,8 +108,8 @@ review, and merged only under the human's grant:
 node .aep/scripts/aep.mjs land <effort>
 ```
 
-It closes the effort first, refusing an unticked check, a failing gate or
-something you left with no answer. When
+It closes the effort first, refusing an unticked check, a failing gate or an
+unanswered leftover. When
 blocked, close with
 `aep close <effort> --stop "<what is open>"` instead; add
 `--friction "<what got in the way>"` to either.

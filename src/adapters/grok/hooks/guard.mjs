@@ -2018,9 +2018,12 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
 }
 
 /** Whether the AEP a repository runs is 5.8.2 or later, which has `aep time` with its why and asks every effort for one. */
-function hasTime(project) {
-  const [major, minor, patch] = (frontmatterField(path.join(project.top, '.aep', 'protocol.md'), 'version') ?? '').split('.').map(Number);
-  return major > 5 || (major === 5 && (minor > 8 || (minor === 8 && patch >= 2)));
+const hasTime = (project) => runsAtLeast(project, [5, 8, 2]);
+
+function runsAtLeast(project, wanted) {
+  const runs = (frontmatterField(path.join(project.top, '.aep', 'protocol.md'), 'version') ?? '').split('.').map(Number);
+  const at = wanted.findIndex((part, index) => runs[index] !== part);
+  return at === -1 || runs[at] > wanted[at];
 }
 
 /**
@@ -2096,6 +2099,30 @@ export function specBehind(toolName, toolInput, cwd = process.cwd()) {
   const boxes = fs.readFileSync(spec, 'utf8').match(/^- \[[ x]\]/gim) ?? [];
   const ticked = boxes.filter((box) => /x/i.test(box)).length;
   return `This is commit ${behind} in a row that leaves the spec of ${effort} as it was, at ${ticked} of ${boxes.length} checks ticked. If the work moved on, bring the spec up to date in your next commit: tick each check you have evidence for, write a choice you made under Decisions, what only the human can settle under Needs you, and stage: where ticks do not show it. The next agent, the vision and the live board read nothing else. If nothing in it changed, carry on.`;
+}
+
+/** A shell loop that sleeps and then asks git or the forge again. */
+const WATCHES = [/\b(?:while|until|for|do)\b/i, /\b(?:sleep|start-sleep)\b/i, /\bgit\b[^\n;|&]*\b(?:fetch|log|ls-remote|ls-tree|rev-parse|merge-base|cat-file|show|branch)\b|\bgh\s+(?:pr|api|run)\b/i];
+/** How long a session's word is remembered as said. */
+const TOLD_MS = 7 * 24 * 3600000;
+
+/**
+ * What to tell a session, once, that watches git in a loop, or null: such a
+ * loop holds its thread awake for hours to learn one fact, and nothing counts
+ * it as waiting. The loop runs all the same.
+ */
+export function watchLoop(toolName, toolInput, { cwd = process.cwd(), session = null, now = Date.now() } = {}) {
+  const command = String(toolInput?.command ?? '');
+  if (!SHELL_TOOLS.has(toolName) || !session || !WATCHES.every((part) => part.test(command))) return null;
+  const project = projectOf(cwd);
+  if (!project || !runsAtLeast(project, [5, 9, 0])) return null;
+  const file = path.join(project.main, '.aep', 'scratch', 'told.json');
+  const told = (fs.existsSync(file) && json(fs.readFileSync(file, 'utf8'))) || {};
+  if (told[session]) return null;
+  const kept = Object.fromEntries(Object.entries(told).filter(([, at]) => now - at < TOLD_MS));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ ...kept, [session]: now })}\n`, 'utf8');
+  return 'This loop asks git or the forge again and again. If it waits for another effort to land, stop it and let the thread sleep: node .aep/scripts/aep.mjs wait <effort> --for <the other> --needs "<what it gives>" --then "<what comes next>", then end the turn; the landing wakes it. For a pull request\'s own checks, use the wait your runtime has (skills/effort/runtimes). Sharing files with another effort is no reason to wait: whoever lands second merges.';
 }
 
 // --- decision -------------------------------------------------------------------
@@ -2297,7 +2324,7 @@ function main() {
   const result = decide(event.tool_name, event.tool_input, { cwd });
   if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
   const said = [];
-  for (const advice of result.decision === 'deny' ? [] : [() => afterRefusal(cwd, event.session_id ?? null), () => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null })]) {
+  for (const advice of result.decision === 'deny' ? [] : [() => afterRefusal(cwd, event.session_id ?? null), () => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null }), () => watchLoop(event.tool_name, event.tool_input, { cwd, session: event.session_id ?? null })]) {
     try {
       said.push(advice());
     } catch {

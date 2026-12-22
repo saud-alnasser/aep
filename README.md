@@ -291,7 +291,12 @@ end: each thing asked as a question, and each small decision with how to undo it
 The latest default branch is merged in, never a rebase. With a grant, the agent
 merges only once the repository's required checks pass, and never around its
 protection. Name your check command as `gate:` in `.aep/settings.md`: no change
-closes or lands until it passes.
+closes or lands until it passes. Tests that take hours are `long:`, and `long-when:` says
+whether they run before each change lands or every night on what landed.
+
+Changes run side by side, also where they share files; whoever lands second merges. One that
+truly needs another sleeps and costs nothing until the landing wakes it.
+`aep usage --hours` shows where the hours went.
 
 Nothing is forgotten on your machine either. A hook writes down the temporary files
 an agent makes, and `aep footprint` lists them with the servers and containers still
@@ -402,7 +407,7 @@ One file name in three places. The later one wins.
 | File | Whose | For example |
 | --- | --- | --- |
 | `~/.aep/settings.md` | yours, in every project | your models, the cap, "plain words, please" |
-| `.aep/settings.md` | the team's, committed | the gate, the tracker, the base branch |
+| `.aep/settings.md` | the team's, committed | the three speeds of tests, the tracker, the base branch |
 | `.aep/settings.local.md` | yours, in this project, never committed | a lower cap, "don't touch billing this week" |
 
 Values go on top, dated one-line preferences below. Say a preference in chat, and

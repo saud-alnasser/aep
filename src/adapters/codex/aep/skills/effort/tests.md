@@ -1,0 +1,60 @@
+---
+use-when: "choosing which tests to run and when: after a fix, before landing, or a run that takes hours; settling quick:, gate:, long: or long-when: at an install or an upgrade; or the long tests on the default branch are due or failed"
+---
+
+# Tests at three speeds
+
+A test run where it tells nothing new is waiting. `.aep/settings.md` names
+three, and `aep settings` shows them:
+
+| Setting | Run it | How |
+| --- | --- | --- |
+| `quick:` | after each fix | the tests of what you changed, by hand, in seconds |
+| `gate:` | once, on the last commit | `aep gate`, `close` and `land` run it, and remember a pass on the same files |
+| `long:` | as `long-when:` says | `aep long`, in the background |
+
+Between fixes, run only what the fix could break. The whole suite says the same
+thing at the end once as it says ten times on the way.
+
+## Long tests
+
+`long-when: landing`: they pass on a change before it lands. When the work is
+done and reviewed:
+
+```
+node .aep/scripts/aep.mjs long <effort>
+```
+
+Start it in the background, leave the worktree alone, end the turn, and carry on
+when it ends. `close` and `land` refuse until it passed. The pass is for what this
+effort changes: somebody else's merge does not undo it, an edit of yours does.
+Where the work cannot change what they test, such as a page of docs, say so:
+`aep long <effort> --skip "<why>"`. The reason goes into the spec, where the
+reviewer weighs it. "It takes too long" is no reason.
+
+`long-when: nightly`: they hold no landing. Once a night, on what landed:
+
+```
+node .aep/scripts/aep.mjs long --base
+```
+
+It uses a worktree of its own and does nothing where no work landed since they last
+passed. A timer starts it (`[[skills/catchup/timers]]`), or a heartbeat that says
+it is due. When it fails it names every commit since the last pass. Read the log,
+find the one that did it, then open one issue with both, or an effort that fixes
+it. It does not run a failed commit again unless told: `--again`.
+
+## Settle them
+
+At an install or an upgrade that finds them unset:
+
+1. `node .aep/scripts/aep.mjs settings --tests` lists the commands that look like
+   tests and what starts each workflow that ships something. Read those workflows,
+   the release notes and the last few merges: what does a merge do here? In some
+   projects it is production; in others a release is a step of its own.
+2. Time each command once. In seconds: `quick`. Under nine minutes: `gate`. Longer:
+   `long`. Many projects have no long tests, and `long:` stays empty.
+3. Ask one question, with what you found, what you recommend and why: `landing`
+   where a merge ships, `nightly` where it does not. Skip it where there are no long
+   tests, or where they already said.
+4. Write the answer in `.aep/settings.md`.

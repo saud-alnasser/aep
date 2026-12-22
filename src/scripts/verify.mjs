@@ -6990,6 +6990,324 @@ section('gate', () => {
   }
 });
 
+// The project's long tests: on one effort before it lands, or on what landed.
+section('long', async () => {
+  const RULE = '.aep/settings.md';
+  const runsDir = tempDir('long-runs');
+  const runs = () => (fs.existsSync(path.join(runsDir, 'runs')) ? read(path.join(runsDir, 'runs')).length : 0);
+  const env = { ...ENV, AEP_TEST_RUNS: runsDir };
+  const LONG = 'const fs = require("fs"); fs.appendFileSync(require("path").join(process.env.AEP_TEST_RUNS, "runs"), "x"); if (fs.existsSync("litters.txt")) fs.writeFileSync("litter.txt", "x"); process.exit(fs.existsSync("broken.txt") ? 1 : 0);\n';
+  const set = (repo, fields) => {
+    let text = read(path.join(repo, RULE));
+    for (const [key, value] of Object.entries(fields)) text = text.replace(new RegExp(`^${key}: .*$`, 'm'), () => `${key}: ${JSON.stringify(value)}`);
+    fs.writeFileSync(path.join(repo, RULE), text, 'utf8');
+  };
+  const make = (name, fields) => {
+    const repo = installedRepo(name, { 'long.cjs': LONG, 'app.txt': 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\n' });
+    set(repo, { long: 'node long.cjs', ...fields });
+    git(repo, 'commit', '-qam', 'chore: long tests');
+    return repo;
+  };
+  const aep = (cwd, ...args) => {
+    const result = node(path.join(cwd, '.aep', 'scripts', 'aep.mjs'), args, { cwd, env });
+    return { code: result.code, out: json(result.stdout) ?? {}, text: `${result.stdout}${result.stderr}` };
+  };
+  const commit = (cwd, message) => { git(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', message); };
+
+  const seed = read(path.join(SRC, 'seed', 'settings.md'));
+  ok(/^quick: ""$/m.test(seed) && /^gate: ""$/m.test(seed) && /^long: ""$/m.test(seed) && /^long-when: landing$/m.test(seed), 'the seeded settings carry the three speeds, empty, and long tests before a landing');
+
+  // Before a landing.
+  const repo = make('long-landing', { 'long-when': 'landing' });
+  draft(repo, 'works', ['it works']);
+  const { effort, surface } = aep(repo, 'open', 'works').out;
+  tick(path.join(surface, '.aep', 'efforts', effort, 'spec.md'));
+  write(surface, 'mine.txt', 'mine\n');
+  commit(surface, 'feat: mine');
+  let r = aep(repo, 'close', effort);
+  ok(r.code === 1 && r.out.long?.state === 'missing' && /aep long 1-works in the background/.test(r.out.stop) && /--skip/.test(r.out.stop), 'close is held until the long tests passed on that work, and says how', r.out);
+  ok(git(surface, 'status', '--porcelain') === '' && !/^status: implemented$/m.test(read(path.join(surface, '.aep', 'efforts', effort, 'spec.md'))), 'and it changed nothing', git(surface, 'status', '--porcelain'));
+  r = aep(repo, 'close', effort, '--stop', 'not today');
+  ok(r.code === 0 && r.out.closed === 'stopped', 'a stop asks for no long tests', r.out);
+  r = aep(repo, 'open', effort);
+  const again = r.out.surface;
+  write(again, 'loose.txt', 'x\n');
+  r = aep(again, 'long');
+  ok(r.code === 1 && r.out.dirty?.includes('loose.txt') && runs() === 0, 'long runs on nothing uncommitted', r.out);
+  fs.rmSync(path.join(again, 'loose.txt'));
+  r = aep(again, 'long');
+  ok(r.code === 0 && r.out.state === 'passed' && r.out.remembered === false && runs() === 1, 'long runs them on the effort whose worktree it is in', r.out);
+  r = aep(repo, 'long', effort);
+  ok(r.out.state === 'passed' && r.out.remembered === true && runs() === 1, 'and a second time answers from the first', r.out);
+  // Somebody else's merge is not this work's.
+  write(repo, 'app.txt', `zero\n${read(path.join(repo, 'app.txt'))}`);
+  commit(repo, 'feat: the base moves on');
+  git(again, 'merge', '-q', '--no-edit', 'main');
+  r = aep(repo, 'long', effort);
+  ok(r.out.remembered === true && runs() === 1, 'the base moving on keeps the pass', r.out);
+  const specOf = path.join(again, '.aep', 'efforts', effort, 'spec.md');
+  fs.writeFileSync(specOf, read(specOf).replace('# Decisions\n', '# Decisions\n\n- A word more\n'), 'utf8');
+  r = aep(repo, 'long', effort);
+  ok(r.out.remembered === true && runs() === 1, 'and so does a word in its own spec', r.out);
+  commit(again, 'docs: a word');
+  // The same line put somewhere else is other work.
+  write(again, 'app.txt', read(path.join(again, 'app.txt')).replace('one\n', 'one\nmine\n'));
+  commit(again, 'feat: a line');
+  ok(aep(repo, 'long', effort).out.remembered === false && runs() === 2, 'an edit of its own asks again');
+  write(again, 'app.txt', read(path.join(again, 'app.txt')).replace('mine\n', '').replace('eight\n', 'eight\nmine\n'));
+  commit(again, 'feat: the line elsewhere');
+  ok(aep(repo, 'long', effort).out.remembered === false && runs() === 3, 'and so does the same line moved to another place');
+  write(again, 'broken.txt', 'x\n');
+  commit(again, 'feat: a fault');
+  r = aep(repo, 'long', effort);
+  ok(r.code === 1 && r.out.state === 'failed' && fs.existsSync(r.out.log ?? ''), 'a failure stops it and keeps the log', r.out);
+  r = aep(repo, 'close', effort);
+  ok(r.code === 1 && r.out.long?.state === 'failed', 'and close says they failed', r.out);
+  r = aep(repo, 'long', effort, '--skip', 'broken.txt is read by no test');
+  ok(r.code === 0 && r.out.state === 'spared' && read(specOf).includes('- The long tests were not run on this work: broken.txt is read by no test'), 'why they are not needed goes into the spec', r.out);
+  aep(repo, 'long', effort, '--skip', 'broken.txt is read by no test');
+  eq(read(specOf).split('were not run on this work').length - 1, 1, 'once, said twice');
+  r = aep(repo, 'close', effort);
+  ok(r.code === 0 && r.out.closed === 'clean', 'and lets it close', r.out);
+
+  // A run another process has.
+  {
+    draft(repo, 'busy', ['it works']);
+    const busy = aep(repo, 'open', 'busy').out;
+    write(busy.surface, 'busy.txt', 'x\n');
+    commit(busy.surface, 'feat: busy');
+    const file = path.join(repo, '.aep', 'scratch', busy.effort, 'long.json');
+    write(repo, `.aep/scratch/${busy.effort}/long.json`, JSON.stringify({ running: { pid: process.pid, at: new Date().toISOString() } }));
+    const before = runs();
+    r = aep(repo, 'long', busy.effort);
+    ok(r.out.state === 'running' && runs() === before, 'a run that goes on is not started twice', r.out);
+    fs.writeFileSync(file, JSON.stringify({ running: { pid: 999999999, at: new Date().toISOString() } }), 'utf8');
+    r = aep(repo, 'long', busy.effort);
+    ok(r.out.state === 'passed' && runs() === before + 1 && json(read(file)).running === undefined, 'one whose process died is run again', r.out);
+    write(busy.surface, 'litters.txt', 'x\n');
+    commit(busy.surface, 'feat: litter');
+    r = aep(repo, 'long', busy.effort);
+    ok(r.code === 1 && r.out.state === 'moved' && r.out.wrote?.includes('litter.txt'), 'a pass that left files git sees did not judge what is there', r.out);
+  }
+
+  // Nothing but records, and no long tests at all.
+  draft(repo, 'words', ['it works']);
+  const words = aep(repo, 'open', 'words').out;
+  tick(path.join(words.surface, '.aep', 'efforts', words.effort, 'spec.md'));
+  commit(words.surface, 'docs: words');
+  ok(aep(repo, 'long', words.effort).out.state === 'nothing' && aep(repo, 'close', words.effort).code === 0, 'an effort that changes nothing but its records is held by no long test');
+
+  // Apart from landings: on what landed, only where something did.
+  const night = make('long-nightly', { 'long-when': 'nightly' });
+  draft(night, 'free', ['it works']);
+  const free = aep(night, 'open', 'free').out;
+  tick(path.join(free.surface, '.aep', 'efforts', free.effort, 'spec.md'));
+  write(free.surface, 'free.txt', 'x\n');
+  commit(free.surface, 'feat: free');
+  ok(aep(night, 'close', free.effort).code === 0, 'nightly holds no close');
+  ok(/long tests: nightly; not run on the default branch yet; due now/.test(aep(night, 'status').text), 'status says they are due', aep(night, 'status').text);
+  const from = runs();
+  r = aep(night, 'long', '--base');
+  const tree = path.join(night, '.aep', 'worktrees', 'long-tests');
+  ok(r.code === 0 && r.out.state === 'passed' && runs() === from + 1 && fs.existsSync(tree), 'long --base runs them in a worktree of their own', r.out);
+  r = aep(night, 'long', '--base');
+  ok(r.out.state === 'nothing' && runs() === from + 1, 'and again only once work landed', r.out);
+  write(night, '.aep/contexts/words.md', '---\nuse-when: "reading these words in a test"\n---\n\n# Words\n\nWords.\n');
+  commit(night, 'docs: words');
+  ok(aep(night, 'long', '--base').out.state === 'nothing' && runs() === from + 1, 'AEP\'s own pages are no such work');
+  write(night, 'broken.txt', 'x\n');
+  commit(night, 'feat: the fault');
+  write(night, 'other.txt', 'x\n');
+  commit(night, 'feat: beside it');
+  r = aep(night, 'long', '--base');
+  ok(r.code === 1 && r.out.state === 'failed' && r.out.since_good?.length === 3 && r.out.since_good.some((line) => line.endsWith('feat: the fault')) && !r.out.since_good.some((line) => /long tests/.test(line)), 'a failure names what landed since they last passed', r.out);
+  r = aep(night, 'long', '--base');
+  ok(r.code === 0 && r.out.state === 'failed' && r.out.remembered && runs() === from + 2, 'and is not run again by itself', r.out);
+  ok(/long tests: nightly; failed/.test(aep(night, 'status').text) && !/due now/.test(aep(night, 'status').text), 'status says it failed', aep(night, 'status').text);
+  ok(aep(night, 'long', '--base', '--again').code === 1 && runs() === from + 3, 'unless told');
+  git(night, 'rm', '-q', 'broken.txt');
+  write(night, 'litters.txt', 'x\n');
+  commit(night, 'fix: the fault');
+  r = aep(night, 'long', '--base');
+  ok(r.out.state === 'passed' && r.out.left?.includes('litter.txt') && git(tree, 'status', '--porcelain') === '', 'what a run leaves is named and cleared, so the next one starts clean', r.out);
+  // What somebody left there is theirs.
+  write(tree, 'notes.txt', 'mine\n');
+  write(night, 'next.txt', 'x\n');
+  commit(night, 'feat: next');
+  r = aep(night, 'long', '--base');
+  ok(r.code === 1 && /notes\.txt/.test(r.out.stop) && fs.existsSync(path.join(tree, 'notes.txt')), 'a file nobody of ours wrote there stops the run and stays', r.out);
+  ok(aep(night, 'long', '--base', '--again').code === 1 && fs.existsSync(path.join(tree, 'notes.txt')), 'with --again too');
+  r = aep(night, 'long', '--end');
+  ok(r.code === 1 && fs.existsSync(path.join(tree, 'notes.txt')), 'and keeps the worktree', r.out);
+  // A run cut short left its own.
+  const record = path.join(night, '.aep', 'scratch', 'long.json');
+  fs.writeFileSync(record, JSON.stringify({ ...json(read(record)), running: { pid: 999999999, at: new Date().toISOString(), sha: git(tree, 'rev-parse', 'HEAD'), ready: true } }), 'utf8');
+  r = aep(night, 'long', '--base');
+  ok(r.code === 1 && /cut short/.test(r.out.stop) && fs.existsSync(path.join(tree, 'notes.txt')), 'after a run cut short, it says so and still removes nothing', r.out);
+  r = aep(night, 'long', '--base', '--again');
+  ok(r.code === 0 && r.out.state === 'passed' && !fs.existsSync(path.join(tree, 'notes.txt')), 'until told that what is there is that run\'s', r.out);
+  write(tree, 'more.txt', 'x\n');
+  git(tree, 'add', '-A');
+  git(tree, 'commit', '-qm', 'wip: tried something');
+  ok(aep(night, 'long', '--end').code === 1 && fs.existsSync(tree), 'commits no branch has keep it');
+  git(tree, 'checkout', '-q', '--detach', 'main');
+  ok(aep(night, 'long', '--end').out.removed === true && !fs.existsSync(tree) && aep(night, 'long', '--end').out.removed === false, '--end removes it, and run twice says there is none');
+
+  const { badLongWhen } = await import(pathToFileURL(path.join(SRC, 'scripts', 'contract.mjs')).href);
+  ok(badLongWhen({ 'long-when': 'weekly' }, 'x')?.includes('landing, nightly') && badLongWhen({ 'long-when': 'nightly' }, 'x') === null && badLongWhen({}, 'x') === null, 'a long-when that is neither is named');
+
+  // What a merge does here, for the one question.
+  const { testsHere } = await import(pathToFileURL(path.join(SRC, 'scripts', 'tests.mjs')).href);
+  const project = (files) => { const dir = tempDir('tests-here'); for (const [rel, text] of Object.entries(files)) write(dir, rel, text); return testsHere(dir); };
+  let here = project({ 'package.json': '{"scripts":{"test":"vitest","e2e":"playwright test","dev":"vite"}}', 'pnpm-lock.yaml': '', '.github/workflows/deploy.yml': 'name: ship\non:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: pnpm deploy\n' });
+  ok(here.recommend === 'landing' && here.commands.map((item) => item.command).join() === 'pnpm test,pnpm e2e' && here.commands[1].slow && here.ships[0].starts.join() === 'push', 'where a push to the default branch deploys, long tests are recommended before a landing', here);
+  here = project({ '.github/workflows/release.yml': 'on:\n  push:\n    tags: ["v*"]\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - run: npm publish\n', '.github/workflows/ci.yml': 'on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: npm test\n' });
+  ok(here.recommend === 'nightly' && here.ships.length === 1 && here.ships[0].starts.join() === 'tag,hand', 'where only a tag or a person releases, nightly', here);
+  ok(project({ 'vercel.json': '{}' }).recommend === 'landing' && project({}).recommend === 'landing', 'a host that deploys from git, or nothing known, takes the careful one');
+  ok(/What a merge does: /.test(aep(repo, 'settings', '--tests').text), 'aep settings --tests prints it');
+});
+
+// An effort that needs what another makes sleeps until it lands; one that only shares files does not wait.
+section('waits', async () => {
+  const repo = installedRepo('waits', { 'app.txt': 'one\ntwo\nthree\n', 'a.txt': 'a\n', 'b.txt': 'b\n', 'c.txt': 'c\n', 'd.txt': 'd\n' });
+  const commit = (cwd, message) => { git(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', message); };
+  const aep = (cwd, ...args) => {
+    const result = node(path.join(cwd, '.aep', 'scripts', 'aep.mjs'), args, { cwd });
+    return { code: result.code, out: json(result.stdout) ?? {}, text: `${result.stdout}${result.stderr}` };
+  };
+  const at = {};
+  for (const slug of ['api', 'page', 'mail', 'twin']) {
+    draft(repo, slug, ['it works'], `title: The ${slug}\n`);
+    at[slug] = aep(repo, 'open', slug).out;
+  }
+  write(at.api.surface, 'app.txt', 'one\ntwo of the api\nthree\n');
+  commit(at.api.surface, 'feat: the api');
+  write(at.page.surface, 'app.txt', 'one\ntwo of the page\nthree\n');
+  commit(at.page.surface, 'feat: the page');
+  ok(aep(repo, 'wait', '2-page', '--for', '1-api').code === 1, 'a wait says what it is for');
+  ok(aep(repo, 'wait', '2-page', '--for', 'nobody', '--needs', 'x', '--then', 'y').code === 1, 'and names an effort that is there');
+  ok(aep(repo, 'wait', '2-page', '--for', '2-page', '--needs', 'x', '--then', 'y').code === 1, 'and not itself');
+  let r = aep(at.page.surface, 'wait', '--for', 'api', '--needs', 'the list endpoint', '--then', 'draw the list');
+  ok(r.code === 0 && r.out.state === 'waiting' && r.out.left.join() === '1-api', 'an effort waits for what another makes', r.out);
+  ok(r.out.beside?.[0]?.shared.join() === 'app.txt' && r.out.beside[0].conflicts?.join() === 'app.txt' && /no reason to wait/.test(r.out.overlaps), 'and is told what both change and where they conflict now, which is no reason to wait', r.out);
+  ok(git(at.page.surface, 'status', '--porcelain') === '', 'the wait is no change of the branch');
+  const since = json(read(path.join(repo, '.aep', 'scratch', '2-page', 'wait.json'))).at;
+  r = aep(repo, 'wait', '2-page', '--for', '1-api', '--needs', 'the list endpoint', '--then', 'draw the list');
+  ok(r.out.already === true && json(read(path.join(repo, '.aep', 'scratch', '2-page', 'wait.json'))).at === since, 'asked for twice, it is one wait');
+  r = aep(repo, 'wait', '1-api', '--for', '2-page', '--needs', 'its layout', '--then', 'go on');
+  ok(r.code === 1 && r.out.circle?.join() === '1-api,2-page,1-api' && /copy the piece/.test(r.out.stop), 'a circle is refused and named', r.out);
+  aep(repo, 'wait', '3-mail', '--for', '2-page', '--needs', 'its look', '--then', 'send it');
+  r = aep(repo, 'wait', '1-api', '--for', '3-mail', '--needs', 'x', '--then', 'y');
+  ok(r.code === 1 && r.out.circle?.length === 4, 'a circle of three too', r.out);
+  ok(aep(repo, 'wait').out.waits?.length === 2 && /2-page waits for 1-api: the list endpoint/.test(aep(repo, 'wait').out.summary), 'alone it lists every wait');
+  ok(/waits for 1-api: the list endpoint/.test(aep(repo, 'status').text), 'and so does status');
+
+  // The catch-up: who sleeps holds no place, and is not said to have stopped.
+  const catchup = await import(pathToFileURL(path.join(repo, '.aep', 'scripts', 'catchup.mjs')).href);
+  const { heartbeatOf } = await import(pathToFileURL(path.join(repo, '.aep', 'scripts', 'contract.mjs')).href);
+  const board = json(aep(repo, 'status', '--json').text);
+  const efforts = (Array.isArray(board) ? board[0] : board.boards?.[0] ?? board).efforts;
+  const beat = (list, input = {}, extra = {}) => catchup.reportOf({ scope: { type: 'vision', name: 'v', title: 'V' }, efforts: list, visions: [{ slug: 'v', title: 'V', total: 5, merged: 0, ready: ['next'], later: 0, threads: 2 }], input: { efforts: input }, beat: true, heartbeat: heartbeatOf('30m', { on: true }), ...extra });
+  const running = Object.fromEntries(efforts.map((effort) => [effort.effort, { thread: effort.wait ? 'ended' : 'running' }]));
+  let report = beat(efforts, running);
+  const page = report.efforts.find((view) => view.name === '2-page');
+  ok(page.state === 'waiting' && page.word === 'waiting for #1' && page.asleep && !report.resume.length, 'an effort asleep is waiting, not stopped, and nobody is to wake it yet', page);
+  eq(report.busy, 2, 'and holds no thread\'s place');
+  report = beat(efforts.filter((effort) => effort.effort !== '4-twin').map((effort) => (effort.effort === '3-mail' ? { ...effort, wait: { ...effort.wait, left: ['1-api'] } } : effort)), { '1-api': { thread: 'running' }, '2-page': { thread: 'ended' }, '3-mail': { thread: 'ended' } });
+  ok(report.sleep.hub?.name === '1-api' && catchup.renderMarkdown(report).includes('Every other open effort waits for #1'), 'where all wait for one, the report says so', report.sleep);
+  report = beat(efforts, { ...running, '1-api': { thread: 'stopped', by: 'human' } });
+  ok(report.sleep.stuck.some((item) => item.name === '2-page' && item.down.includes('1-api')), 'a wait for a thread that is down is named', report.sleep);
+
+  // The landing wakes who waited.
+  tick(path.join(at.api.surface, '.aep', 'efforts', '1-api', 'spec.md'));
+  ok(aep(repo, 'close', '1-api').code === 0, 'the first closes');
+  git(repo, 'merge', '-q', '--squash', '1-api');
+  git(repo, 'commit', '-qm', 'feat: the api (#1)');
+  r = aep(repo, 'close', '1-api');
+  const [wake] = r.out.wakes ?? [];
+  ok(r.out.wakes?.length === 1 && wake.effort === '2-page' && wake.thread === '#2 · The page' && /#1 · The api has landed as [0-9a-f]+\. 2-page waited for it, for: the list endpoint\. Run aep wait 2-page --done, merge main in, then: draw the list/.test(wake.message) && /word for word/.test(r.out.next), 'once it landed, tidying it gives the message that wakes who waited', r.out);
+  ok(aep(repo, 'close', '1-api').out.wakes?.length === 1 || aep(repo, 'wait').out.waits?.some((item) => item.effort === '2-page' && item.over), 'and until that one goes on, it is still said');
+  report = beat(json(aep(repo, 'status', '--json').text)?.[0]?.efforts ?? json(aep(repo, 'status', '--json').text).boards?.[0]?.efforts ?? [], {});
+  ok(report.sleep.due.length === 1 && report.sleep.due[0].name === '2-page', 'a beat names it too', report.sleep);
+  r = aep(repo, 'wait', '2-page', '--done');
+  ok(r.out.state === 'over' && r.out.landed?.[0]?.both_change.join() === 'app.txt' && /draw the list/.test(r.out.next), 'woken, it learns what landed and which files both change', r.out);
+  ok(aep(repo, 'wait', '2-page', '--done').out.state === 'none', 'and twice is once');
+  ok(aep(repo, 'wait', '2-page', '--for', '1-api', '--needs', 'x', '--then', 'y').out.state === 'landed' && !fs.existsSync(path.join(repo, '.aep', 'scratch', '2-page', 'wait.json')), 'a wait for what landed is none');
+
+  // Brought in by hand and never ended, a wait is over all the same.
+  aep(repo, 'wait', '2-page', '--for', '4-twin', '--needs', 'x', '--then', 'y');
+  write(repo, '.aep/scratch/2-page/wait.json', JSON.stringify({ for: ['1-api'], needs: 'x', then: 'y', at: new Date().toISOString() }));
+  ok(aep(repo, 'wait').out.waits.some((item) => item.effort === '2-page' && item.over), 'a wait whose effort landed is over');
+  git(at.page.surface, 'merge', '-q', '-X', 'ours', '--no-edit', 'main');
+  ok(!aep(repo, 'wait').out.waits.some((item) => item.effort === '2-page'), 'and gone once its branch carries the landing');
+
+  // Nearly the same work is named; a shared file is not.
+  const { nearPairs } = await import(pathToFileURL(path.join(repo, '.aep', 'scripts', 'aep.mjs')).href);
+  for (const slug of ['mail', 'twin']) {
+    for (const file of ['a.txt', 'b.txt', 'c.txt', 'd.txt']) write(at[slug].surface, file, `${slug}\n`);
+    commit(at[slug].surface, `feat: ${slug}`);
+  }
+  const open = ['page', 'mail', 'twin'].map((slug) => ({ effort: at[slug].effort, branch: at[slug].branch }));
+  const pairs = nearPairs(repo, open);
+  ok(pairs.length === 1 && pairs[0].efforts.join() === '3-mail,4-twin' && pairs[0].shared.length === 4, 'two efforts that change mostly the same files are named, two that share one are not', pairs);
+  eq(nearPairs(repo, open.map((item) => (item.effort === '4-twin' ? { ...item, builds_on: ['3-mail'] } : item))).length, 0, 'nor are two that are in order already');
+  report = beat(efforts, running, { near: pairs });
+  const before = report.record;
+  ok(report.near.length === 1 && beat(efforts, running, { near: pairs, record: before, now: Date.now() + 3600000 }).near.length === 0, 'and the pair is said once');
+
+  // The index is written from the files, so two efforts that both add a page do not conflict in it.
+  const hub = path.join(TMP, 'waits-hub.git');
+  git(TMP, 'init', '-q', '--bare', '-b', 'main', hub);
+  git(repo, 'remote', 'add', 'hub', hub);
+  git(repo, 'push', '-q', 'hub', 'main');
+  const pageOf = (root, name) => { write(root, `.aep/contexts/${name}.md`, `---\nuse-when: "working on ${name} in a test"\n---\n\n# ${name}\n\nWords.\n`); node(path.join(root, '.aep', 'scripts', 'index.mjs'), [], { cwd: root }); };
+  pageOf(at.mail.surface, 'mmm-one');
+  commit(at.mail.surface, 'docs: one');
+  pageOf(repo, 'mmm-two');
+  commit(repo, 'docs: two');
+  git(repo, 'push', '-q', 'hub', 'main');
+  r = aep(repo, 'land', '3-mail');
+  const index = read(path.join(at.mail.surface, '.aep', 'index.md'));
+  ok(r.out.state === 'updated' && index.includes('mmm-one') && index.includes('mmm-two') && !/<<<<|>>>>/.test(index) && git(at.mail.surface, 'status', '--porcelain') === '', 'land writes the index again where only it conflicts', r.out);
+
+  // A loop that watches for a landing is told once, and runs.
+  const guard = await import(pathToFileURL(path.join(SRC, 'hooks', 'guard.mjs')).href);
+  const loop = { command: 'until git fetch -q && [ "$(git rev-parse origin/main)" != abc ]; do sleep 60; done' };
+  const cwd = at.page.surface;
+  ok(/aep\.mjs wait/.test(guard.watchLoop('Bash', loop, { cwd, session: 's1' }) ?? ''), 'a loop that asks git whether something landed is told of aep wait');
+  eq(guard.watchLoop('Bash', loop, { cwd, session: 's1' }), null, 'once a session');
+  ok(guard.watchLoop('PowerShell', { command: 'while ($true) { gh pr view 4 --json state; Start-Sleep 30 }' }, { cwd, session: 's2' }) !== null, 'in PowerShell too');
+  ok([{ command: 'git fetch && git log -1' }, { command: 'for i in 1 2 3; do sleep 1; curl localhost; done' }, { command: 'while read f; do git log -1 -- $f; done' }].every((one) => guard.watchLoop('Bash', one, { cwd, session: 's3' }) === null), 'other commands and other loops are not');
+  ok(guard.decide('Bash', loop, { cwd }).decision !== 'deny', 'and nothing stops it');
+});
+
+// Where a project's hours went, from what its threads wrote.
+section('hours', async () => {
+  const { hoursIn, partOf, sinceOf } = await import(pathToFileURL(path.join(SRC, 'scripts', 'hours.mjs')).href);
+  const part = (command) => partOf('Bash', { command });
+  const kind = (value) => (typeof value === 'string' ? value : value?.part);
+  ok(kind(part('cargo test -p core')) === 'tests' && kind(part('pnpm vitest run')) === 'tests', 'a test command is tests', [part('cargo test -p core'), part('pnpm vitest run')]);
+  ok(kind(part('until git fetch; do sleep 30; done')) === 'waiting', 'a loop that asks git is waiting', part('until git fetch; do sleep 30; done'));
+  ok(kind(part('node .aep/scripts/aep.mjs status')) === 'aep', 'AEP\'s own command is AEP', part('node .aep/scripts/aep.mjs status'));
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  eq(sinceOf('2d', now), now - 2 * 86400000, 'since takes a time back');
+  ok(Number.isNaN(sinceOf('soon')), 'and nothing else');
+  const line = (minute, type, content) => JSON.stringify({ type, timestamp: new Date(now + minute * 60000).toISOString(), message: { role: type, id: `m${minute}`, usage: { output_tokens: 1 }, content } });
+  const said = await hoursIn([
+    line(0, 'user', 'build it'),
+    line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'cargo test' } }]),
+    line(6, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }]),
+    line(8, 'assistant', [{ type: 'text', text: 'done' }]),
+  ]);
+  ok(said.parts.tests === 5 * 60000 && said.parts.model === 3 * 60000, 'each piece of time belongs to what ended it', said.parts);
+  const home = tempDir('hours-config');
+  const project = tempDir('hours-project');
+  const { mangle } = await import(pathToFileURL(path.join(SRC, 'scripts', 'usage.mjs')).href);
+  write(home, `projects/${mangle(project)}/one.jsonl`, `${[line(0, 'user', 'go'), line(1, 'assistant', [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'cargo test' } }]), line(9, 'user', [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }])].join('\n')}\n`);
+  const run = node(path.join(SRC, 'scripts', 'usage.mjs'), ['--hours', '--project', project], { env: { ...ENV, CLAUDE_CONFIG_DIR: home } });
+  ok(run.code === 0 && /The bottleneck: tests and builds/.test(run.stdout) && /How it is counted/.test(run.stdout), 'aep usage --hours names the bottleneck and how it counted', run.stdout + run.stderr);
+});
+
 section('linked', () => {
   // A script started through a junction or a symlink runs, rather than exiting 0 having done nothing.
   const repo = installedRepo('linked');
@@ -8592,7 +8910,7 @@ let failed = 0;
 // The whole suite, each section in a process of its own and several at once:
 // a third of the machine's threads, or --jobs. The longest start first, so none
 // is left running alone at the end.
-const LONGEST = ['disk', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
+const LONGEST = ['disk', 'long', 'waits', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
 if (!only) {
   const jobs = Math.max(1, Number(args[args.indexOf('--jobs') + 1]) || 0, args.includes('--jobs') ? 0 : Math.floor(os.availableParallelism() / 3));
   const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);

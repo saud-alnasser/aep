@@ -1,5 +1,5 @@
 ---
-version: 5.8.5
+version: 5.9.0
 tool: aep
 source: src/scripts/, this repository
 use-when: "checking, regenerating, releasing, or installing this repository's own output"
@@ -15,7 +15,7 @@ a bare Node invocation from the repository root.
 Node with ESM support, and `git` on the path. Nothing else.
 
 ```sh
-node src/scripts/verify.mjs                    # the whole suite: run before every commit
+node src/scripts/verify.mjs                    # the whole suite, sections side by side (--jobs <n>)
 node src/scripts/verify.mjs --verbose          # every passing assertion, not just failures
 node src/scripts/verify.mjs --section kit      # one section
 node src/scripts/release.mjs <version>         # stamp what changed, set the version of record

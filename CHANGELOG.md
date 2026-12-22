@@ -1,5 +1,44 @@
 # Changelog
 
+## 5.9.0
+
+Tasks finish sooner. Over two days in one large project, half of every thread's time went to
+waiting and to tests that said nothing new. This release goes after both, and after AEP's own
+commands, which took close to half a minute there.
+
+### Added
+
+- **Three speeds of tests, set by the project.** `quick:` after each fix, `gate:` once on the
+  finished change, `long:` for what takes hours. `long-when:` says when the long ones run:
+  `landing`, before each change lands, for a project where a merge is production; or
+  `nightly`, on what landed, holding nobody up.
+- **`aep long`** runs them and remembers the pass for what a change does, so somebody else's
+  merge does not cost you a second run. `aep long --base` runs them on what landed, only where
+  something did, and a failure lists what landed since they last passed.
+- **One educated question.** At an install or an upgrade the agent reads what a merge does in
+  the project, times its tests, and asks once with a recommendation. `aep settings --tests`
+  gives it the facts.
+- **A thread that waits for another sleeps.** `aep wait` keeps what it needs and what it does
+  then, and the landing gives the message that wakes it. The catch-up says who sleeps, who may go
+  on, and when everything waits for one. A sleeping thread takes no place.
+- **Where the hours went.** `aep usage --hours` splits a project's or a change's time into the
+  model, tests, waiting, AEP and the rest, and names the bottleneck.
+
+### Changed
+
+- **Sharing files is no reason to wait.** Changes run side by side, and whoever lands second
+  merges and writes how. Only a real need waits, and it is named. Two that are nearly the same
+  work are pointed out.
+- **A conflict in `.aep/index.md` settles itself.**
+- **AEP asks git once.** `aep may` and `aep route` went from 19 to 28 seconds to about a second
+  and a half in a project with many branches. Nothing is deleted on a remembered answer.
+- **An agent that watches git in a loop is told of `aep wait`**, once. The loop still runs.
+
+### Upgrading from 5.8.5
+
+Say which tests run when: `aep upgrade` lists it, and the agent asks one question. Until then,
+nothing changes: with no `long:`, nothing waits for long tests.
+
 ## 5.8.5
 
 Two faults of 5.8.4, found within an hour of its release.

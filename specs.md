@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.8.5
+**Version:** 5.9.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -139,10 +139,16 @@ three places, read in this order, the later winning:
 The frontmatter holds values; the body holds dated one-line preferences, which
 the session hook shows in the same order (18). What each file may set:
 
-- `tracker`, `base`, `setup`, `gate`, `stack`, `outside` and `long-paths` only in
-  `.aep/settings.md`. `gate`, and the `outside` the guard goes by, are read from
-  the base branch's copy. The guard takes `base` as committed there, and asks
+- `tracker`, `base`, `setup`, `quick`, `gate`, `long`, `long-when`, `stack`, `outside` and
+  `long-paths` only in `.aep/settings.md`. `gate`, `long`, `long-when`, and the `outside` the
+  guard goes by, are read from the base branch's copy. The guard takes `base` as committed there, and asks
   before a push to that one and to any the working copy names.
+- Tests have three speeds: `quick`, what runs after each fix; `gate`, what a finished change
+  has to pass (13); and `long`, what takes longer than a gate may. `long-when` says when the
+  long ones run: `landing`, before each effort lands, also where it is unset, or `nightly`,
+  on what landed. What a merge does differs by project, production in some, so an install,
+  and an upgrade that finds them unset, works it out from the repository and asks one
+  question with a recommendation (19).
 - `runtime-setup`, `disk-floor`, `disk-warn`, `builder-worktrees`,
   `trim-after`, `output-warn` and `pages` in any. The seed leaves these as comments, since a value in the
   team's file wins over the human's home.
@@ -293,7 +299,7 @@ human's wish to be asked as `merge: human` and `grants: own`. Its agent fits it:
 and checks in line with the vision. An effort is ready when every dependency, in the
 map and as a blocked-by issue, has merged (or, where the vision file grants
 `allow: [stack]`, closed and stacked on), nobody has claimed it (its sub-issue assigned, or a pull
-request open), and it shares no files with a running effort. For each ready
+request open), and it is not nearly the same work as a running effort (below). For each ready
 effort it drafts the spec, runs
 `aep open` from the main checkout, and starts one thread or session in the
 printed surface running the effort skill, using the runtime's native mechanism:
@@ -327,8 +333,8 @@ thread that creates, watches or merges it and settles that thread on merge,
 the effort's thread does all three and the vision none. The vision file holds
 the plan and the grants, never progress, which `aep status` derives. It
 launches efforts as their dependencies close, answers
-what it can, batches what only the human can answer, brings the efforts a
-merge touches up to date, and runs until every effort has merged
+what it can, batches what only the human can answer, wakes the efforts that
+waited for a merge, and runs until every effort has merged
 (`merge: auto`) or is ready for the human to merge (`merge: human`). It ends, as an
 effort by itself does, with one message: the result against the done-checks, what needs
 the human, each asked as a question with what it is for and a recommendation, and the
@@ -343,12 +349,22 @@ human would, the vision those that touch several, the effort records each with i
 the next report lists them so the human can reverse any; scope beyond the
 vision and its done-checks stays the human's. While efforts run, the vision
 thread keeps a heartbeat (11.14). Before each beat's report it notes every
-thread's state, relays what landed (reports, updates after a merge, the board)
+thread's state, relays what landed (reports, whom a merge wakes, the board)
 and launches what became ready.
 Every effort has creative freedom inside its outcome and may propose one thing
 more under `# Proposed`, built so it can be dropped and shown in a demo. Each
-costly step runs once, where it tells most: targeted tests between fixes, one
-full gate on the final head.
+costly step runs once, where it tells most: `quick:` between fixes, one
+full gate on the final head, the long tests when `long-when` says.
+
+**Needs and overlaps.** An effort *needs* another where it cannot be finished without
+something that one makes, which the map and the wait name. Two efforts *overlap* where both
+change some of the same files; that is no reason to wait. They run side by side, and
+whoever lands second merges, keeps both intents, and writes under `# Decisions` how it
+settled what conflicted. Nearly the same work is the exception: at least four files in
+common, and half of the smaller effort's or more, is named once by the catch-up, for an agent
+to join or order the two. Before waiting, an effort does all that does not depend on the
+need, and asks whether the piece can be copied in, cut loose to land first, or done after as
+a follow-up. The effort skill's `waiting` page is the whole of it.
 
 A new vision runs `/aep:reframe` once, in its interview and before the map
 (11.10), and links `product.md` where it exists (11.12). The iteration kit
@@ -859,7 +875,10 @@ it, short (`1h`) or whole:
 The human's `.aep/settings.local.md` wins, then the vision file or the spec, then
 `.aep/settings.md` and `~/.aep/settings.md`, choice by choice. A single effort has one
 only where its spec says so. A beat's last lines name what to launch up to
-`vision-threads`, and what to hold; an effort that waits for the human holds no place. Arming it changes
+`vision-threads`, and what to hold; an effort that waits for the human, or sleeps until
+another lands (13, wait), holds no place. They also name a wait that is over with the message
+to send, one for work that is gone or whose thread is down, the one effort every other open one
+waits for, and long tests that are due. Arming it changes
 the thread's timer where one stands, never adds a second, and runs the first
 beat at once. "Nothing changed" compares facts (stages, checks, measures, states,
 what landed, which questions wait), never the agent's words. The record of the last report
@@ -1023,6 +1042,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `open <slug or effort> [--number <n>] [--vision <v>] [--on <effort>] [--issue]` | creates the effort, or re-enters it |
 | `close <effort> [--stop <reason>] [--friction <line>]...` | finishes the effort |
 | `gate [<effort>] [--when-ticked] [--limit <seconds>]` | runs the repository's `gate:` on the effort's files, or says they already passed |
+| `long [<effort>] [--skip <why>]`, `long --base [--again]`, `long --end` | runs the project's long tests on what an effort changes, or on what landed |
+| `wait <effort> --for <effort>,… --needs <what> --then <what>`, `wait <effort> --done`, `wait` | has an effort sleep until others land, ends that, or lists every wait |
 | `land <effort> [--bypass <why>]` | takes a closed effort to ready, or merged under a grant |
 | `builder <effort> [--release <name or all> [--discard]]` | an isolated worktree for one builder, or its release |
 | `route <effort> [--role <r>] [--tier <t>] [--level <l>] [--when <trigger>] [--escalate <why>] [--avoid <id>] [--failed <id>] [--reach <providers>] [--log]` | the model, tier and level for one agent, from the roster, on a model that can run now, else its fallback (11.9) |
@@ -1030,6 +1051,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `fold <effort> [--body <file>] [--bypass <why>]`, `fold --vision <slug>`, `fold read [<file>\|-]` | writes or reads the `AEP` fold |
 | `bodies [--apply [<n>,...]] [--json]` | moves the `AEP` section of open bodies to the fold |
 | `settings [--move [--home] [--apply] [--repos <dir>]] [--json]` | every setting in force and its file, or the move from where earlier releases kept them (4.1) |
+| `settings --tests` | the commands here that look like tests, what a merge does by the workflows and hosts' files, and the question that settles the three speeds |
 | `upgrade [--from <aep>] [--apply "<file>@<id>,..."] [--json]` | lists what still has an older release's shape, numbered, and changes nothing; `--apply` writes the new text it showed for the entrypoint or global files named (19.2) |
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14); `--html` prints the page to write out in place of the Markdown (11.15) |
@@ -1038,7 +1060,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
-| `usage [--project <dir>] [--since <date>] [--session <id>] [--json]` | measures runs |
+| `usage [--project <dir>] [--since <7d or date>] [--session <id>] [--json]` | measures runs |
+| `usage --hours [<effort>] [--project <dir>] [--since <7d or date>] [--json]` | where the hours of its threads went, and the bottleneck |
 | `--help` | lists the commands and flags |
 
 No script, skill or reference assumes a remote's name. The **primary remote**
@@ -1229,6 +1252,37 @@ Stop hook also accept a pass that differs only in this effort's own records,
 the index and the friction log, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
+**long.** `long:` names what takes longer than a gate may, run for a day at most in the same
+way, its output in the main checkout's `.aep/scratch/<effort>/long.log`. For an effort it runs
+in the surface, with nothing uncommitted, and the pass is kept under a key made from the
+command and the effort's own change against what it merges into, apart from its records and
+from line numbers. So a base that moves on keeps the pass, and an edit, the same line in
+another place, or a conflict settled in its files asks again. A run during which the branch
+moved, or that left files git sees, did not judge what is there. Where `long-when` is
+`landing`, `close` and `land` refuse until that key passed, except on a `--stop` and for an
+effort that changes nothing but its records. `--skip <why>` lets it through with the reason
+under `# Decisions`, for the reviewer and the human to weigh.
+
+`long --base` runs them on the default branch's remote copy, fetched first, in a worktree of
+its own, `.aep/worktrees/long-tests`, kept so that a run builds only what changed. It does
+nothing where no work outside `.aep/` landed since they last passed, and does not repeat a
+commit that failed without `--again`. A failure lists what landed since the last pass. What
+the run leaves is named and cleared, since the worktree was clean at that commit; anything
+else there, a change, a branch, a commit no branch has, stops it and stays, and after a run
+cut short only `--again` clears what is there. `--end` removes the worktree under the same
+rule. Under `nightly`, `status` and the heartbeat say they are due once work landed and the
+last run is twenty hours old. Two runs of one never go at once.
+
+**wait.** An effort that needs what another makes records it, in the main checkout's
+`.aep/scratch/<effort>/wait.json`: for whom, what they give it, what it does then. Its thread
+ends its turn and starts no timer. The answer says which files both change and where git would
+have them conflict now (`merge-tree`), and that this alone is no reason to wait. A wait for
+what landed is not recorded; one for itself, for no effort here, or that closes a circle is
+refused, the circle named. `land`, and the tidy after a merge, print `wakes`: each thread that
+waited, with the message that wakes it once all it waited for landed, until that effort says
+`--done` or its branch carries the landings. `--done` says what landed, as which commit, and
+which files both change.
+
 **footprint.** The list of what an effort left on this machine outside its worktree,
 and the agent's answer to each line. A machine makes the list, so nothing is
 forgotten; the agent decides what goes, since another agent or the human may still
@@ -1295,7 +1349,8 @@ naming it; it reports `closed: "merged"` with `deleted`, `removed`, `pending`,
 **land.** One step per call, safe on every wake, from the surface or the main
 checkout: a merged effort is tidied (`merged`); a branch behind its base gets
 the base merged in (`updated`: run the checks again) or, on a conflict, the
-merge aborted (`conflicts`); an unclosed effort is closed as `close` closes it;
+merge aborted (`conflicts`), save one in `.aep/index.md` alone, which is written again from the
+files; an unclosed effort is closed as `close` closes it;
 the branch is pushed; the pull request (GitHub, found by branch) gets the
 `AEP` fold written at the end of its body from the spec (`gh pr edit
 --body-file -`, only when it changed) and is marked ready; without a merge grant it stops (`ready`); pending required checks stop
@@ -1430,6 +1485,17 @@ signs for a visual, a beat at the start of a turn where there is no timer. Exits
 session: weighted tokens (input 1, cache write 1.25, cache read 0.1, output 5,
 deduplicated by message id), active time (gaps under 10 minutes), sub-agents and
 their types, the orchestrator's share, and the branch. Files are streamed.
+`--hours` cuts each thread's time at every record it wrote and gives a piece to what ended
+it: the model, tests and builds, waiting (another thread, checks, a loop), AEP, helpers, or
+other work. It names the largest, the commands that took the most, and how it counted; time
+until the human wrote, until a timer, and pauses over ten minutes stand apart. A command the
+settings name as `quick:`, `gate:` or `long:` counts as a test.
+
+**Asking git once.** Within one command git is asked each question about refs, commits and
+settings once, and asked again after anything that may have moved one. What the board and the
+commands read of a branch is kept between runs under the branch's own commit and the base's,
+so a commit or a fetch is seen at once. Nothing is deleted on a kept answer: the sweep asks
+git again for each branch and worktree before it goes.
 
 Other scripts: `index.mjs` regenerates `index.md`; `install.mjs` installs and
 upgrades; `validate.mjs` is the check's validator; `reconcile.mjs` reports
@@ -1591,6 +1657,8 @@ As Claude Code runs them:
   many checks are ticked and what to bring up to date, since the next agent, the
   vision and the board read the spec alone. It refuses nothing, and takes no turn
   of its own; a merge of the base does not count.
+- **A loop that watches.** Once a session it tells an agent whose loop sleeps and asks git or
+  the forge again about `aep wait`, and that the runtime has a wait for checks. The loop runs.
 - **PreToolUse**: `guard.mjs`. Where it crashes or runs out of time it decides
   nothing, and the runtime says so: a merge by a forge's tool then stops
   (`onFailure: block`), any other call meets the normal permissions. On shell tools it returns `ask`, with a reason,
@@ -1901,6 +1969,14 @@ upgrade notes.
   tree at its limit, remembers a pass by content and never a failure; `close`
   and `land` refuse while it fails; the Stop hook sends a session back three
   times at most and is silent everywhere section 18 says;
+- `long` holds a landing only where `long-when` says, keeps its pass while the base moves and
+  loses it to any edit, runs on the base only where work landed, names what landed since the
+  last pass, and removes nothing a person left; `settings --tests` tells a repository whose merge
+  deploys from one that releases by a tag;
+- `wait` refuses a circle, a landing gives the message that wakes who waited, a sleeping effort
+  holds no place, near-same work is named once and a shared file is not, a conflict in the
+  index alone settles itself, and a loop that watches is told once;
+- `usage --hours` gives each piece of time to what ended it;
 - `footprint` lists what a command made and not what was there, a program that runs
   from the worktree and not one that shares its name, removes only what it is told
   to, and each of its answers holds when given twice; `close` and the Stop hook hold
@@ -2015,6 +2091,16 @@ cannot skip is the one that lets a human look away. It reads the command from
 the base because a change that fails could otherwise pass by editing the
 command, and it lets go after three tries because a loop that cannot end costs
 more than a question.
+
+**Why three speeds of tests.** Measured over two days in one project, tests, builds and what
+watched them took more than half of all thread time, and much of it repeated what an earlier run
+had said. When the longest ones run is not AEP's to choose: where a merge is production they
+come first, and where a release is a step of its own they need hold nobody up.
+
+**Why overlap does not wait.** In the same two days six threads spent about 32 hours asking
+git whether another had landed, most over files they only shared. Merging second costs
+minutes and happens once; a wait costs the whole of the other effort. A real need still waits, but
+asleep, and the landing wakes it, since that is the moment anybody knows.
 
 **Why one round of review by default.** A fresh reader finds most of what any
 number of readers find, and a reviewer asked for problems always returns some,

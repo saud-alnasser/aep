@@ -168,10 +168,10 @@ export function sinceOf(said, now = Date.now()) {
 /** `aep usage --hours`: the figures, and `text` for a person. */
 export async function whereHours({ project, effort = null, since = 0, home } = {}) {
   const own = ownCommands(project);
-  const fold = (name) => name.toLowerCase();
-  // Its worktree's folder ends in its name, wherever a runtime made it.
-  const wanted = effort ? fold(`-${effort.replace(/[^A-Za-z0-9]/g, '-')}`) : null;
-  const dirs = transcriptDirs(project, home).filter((dir) => !wanted || fold(path.basename(dir)).endsWith(wanted));
+  // Its worktree's folder ends in its name, wherever a runtime made it; a number alone is enough.
+  const said = effort?.replace(/[^A-Za-z0-9]/g, '-');
+  const wanted = effort ? new RegExp(`-${said}${/^\d+$/.test(said) ? '-[a-z][a-z0-9-]*' : ''}(?:-b\\d+)?$`, 'i') : null;
+  const dirs = transcriptDirs(project, home).filter((dir) => !wanted || wanted.test(path.basename(dir)));
   const totals = { parts: Object.fromEntries(Object.keys(PARTS).map((key) => [key, 0])), apart: { human: 0, timer: 0, paused: 0 }, calls: 0, threads: 0 };
   const commands = new Map();
   for (const { files: [file] } of dirs.flatMap(sessionsIn)) {
@@ -192,13 +192,13 @@ export async function whereHours({ project, effort = null, since = 0, home } = {
   const rows = Object.entries(totals.parts).map(([key, ms]) => ({ key, name: PARTS[key].name, ms, share: all ? ms / all : 0 })).sort((a, b) => b.ms - a.ms);
   const biggest = all ? rows[0] : null;
   const top = [...commands.values()].filter((row) => row.ms >= 60000).sort((a, b) => b.ms - a.ms).slice(0, 8).map((row) => ({ ...row, part: PARTS[row.part].name }));
-  const about = effort ?? path.basename(project);
-  const report = { about, project, since: since ? new Date(since).toISOString() : null, ...totals, all, rows, biggest: biggest?.key ?? null, top, dirs };
+  const about = effort ?? path.basename(path.dirname(mainAep(path.join(project, '.aep'))));
+  const report = { about, ...(effort ? { effort } : {}), project, since: since ? new Date(since).toISOString() : null, ...totals, all, rows, biggest: biggest?.key ?? null, top, dirs };
   return { ...report, text: textOf(report) };
 }
 
 function textOf(report) {
-  if (!report.all) return `no Claude Code thread of ${report.about} worked${report.since ? ` since ${report.since.slice(0, 10)}` : ''}\n`;
+  if (!report.all) return `no Claude Code thread started in ${report.about}${report.effort ? "'s worktree" : ''} worked${report.since ? ` since ${report.since.slice(0, 10)}` : ''}\n`;
   const wide = Math.max(...report.rows.map((row) => row.name.length));
   const line = (row) => `  ${row.name.padEnd(wide)}  ${amountBar(row.ms, report.all)}  ${hours(row.ms).padStart(8)}  ${String(Math.round(row.share * 100)).padStart(3)}%`;
   const [first] = report.rows;

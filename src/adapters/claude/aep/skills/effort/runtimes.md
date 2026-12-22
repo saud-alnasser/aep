@@ -54,8 +54,8 @@ Without a cross-provider launch, run the tier on your own provider.
 
 To propose a roster, ask each runtime: T3 Code's
 `orchestrator_capabilities` lists providers and models; Claude Code
-takes a family name (`opus`) or a full model id, and `/model` lists them; for
-Codex, `codex --help` says how.
+takes a family name (`opus`) or a full id, and `/model` lists them; Codex says
+in `codex --help`.
 
 ### Claude Code sub-agents
 
@@ -64,22 +64,20 @@ explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
 none runs at its parent's, unless its definition sets
-one: the plugin's reviewer carries high, its scout and lookup medium. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
-overrides everything.
+one: the plugin's reviewer carries high, its scout and lookup medium. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it wins.
 
 Its auto mode judges a call by reading it, so write edits and deletes it can read:
 the edit tool, not a script that rewrites files; full literal paths, not variables or
 patterns; one act to a command.
 
-A workflow (`ultracode`) runs only when the human asks for one, each of its
-agents on the model and level `aep route` picks.
+A workflow (`ultracode`) runs only when the human asks, each agent on the model
+and level `aep route` picks.
 
 ## A thread's name
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the `title:`. Set it at the start and when that changes, never for a step or a
-state. `aep review`, `close` and `land` print it as `thread`: where yours
+is the `title:`. Set it at the start and when that changes, never for a step. `aep review`, `close` and `land` print it as `thread`: where yours
 differs, rename it.
 
 | Tool | Set it |
@@ -102,4 +100,5 @@ render, the text bars carry it (`[[skills/write/visuals]]`).
 ## Waiting on a pull request's checks
 
 Under T3 Code, `watch_pull_request`, then end the turn; it wakes you.
-Elsewhere, `gh pr checks <branch> --watch`.
+Elsewhere, `gh pr checks <branch> --watch`. Your own long run goes in the background (T3 Code:
+`t3_background_wait`).

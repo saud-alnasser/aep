@@ -672,6 +672,9 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   const old = movable(root);
   if (old.length) add('repository', `${old.map((rel) => `.aep/${rel}`).join(' and ')} still hold${old.length > 1 ? '' : 's'} settings, read there until 6.0`, `aep settings --move --apply moves them into .aep/${SETTINGS_FILE}`);
   if (!settingsOf(root).fields.gate) add('repository', 'no gate: is set, so nothing runs the repository\'s own check before an effort closes', `set it in .aep/${SETTINGS_FILE}, the command CI runs, timed here first`);
+  const { fields: tests } = settingsOf(root);
+  const unsaid = ['quick', 'long'].filter((key) => tests[key] === undefined);
+  if (unsaid.length || (tests.long && tests['long-when'] === undefined)) add('repository', `${unsaid.length ? `${unsaid.join(': and ')}: ${unsaid.length > 1 ? 'are' : 'is'} not in the settings` : 'long-when: is not in the settings'}, so nothing says which tests run after each fix, and which take long and when`, `aep settings --tests prints what this repository says of them and of what a merge does: time them, ask the one question it gives, and write the answer in .aep/${SETTINGS_FILE}, empty where there are none`);
   if (!fs.existsSync(path.join(root, 'product.md'))) add('repository', 'there is no .aep/product.md, what the product is and is for', 'draft it from templates/product.template.md for the human to confirm');
   const { have, gone } = paths(repo);
   const checks = checksByPage(root);

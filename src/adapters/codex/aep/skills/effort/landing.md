@@ -28,14 +28,15 @@ next step and says which state it left the effort in:
 | State | It did | You do |
 | --- | --- | --- |
 | `updated` | merged the base in | run the checks again, then land again |
-| `conflicts` | stopped a merge of the base | merge it yourself, keeping what both sides meant; run the checks, commit, land again |
+| `conflicts` | stopped a merge of the base | merge it yourself, keeping what both sides meant (`[[skills/effort/waiting]]`); run the checks, commit, land again |
 | `ready` | closed, pushed, marked the pull request ready | report; the human merges |
 | `waiting` | the required checks are running | wait for them, then land again |
 | `failing` | named the failing checks | read `checks.said`, then fix, push, land again; or `[[skills/effort/grants]]` where it never ran |
-| `merged` | merged with the head pinned, tidied | report the commit |
+| `merged` | merged with the head pinned, tidied | report the commit; send each thread in `wakes` its message |
 
-It refuses unticked checks the way `aep close` does, and a head the
-repository's `gate:` fails on. It merges only under a
+It refuses unticked checks the way `aep close` does, a head the
+repository's `gate:` fails on, and, where `long-when` is `landing`, work its long
+tests have not passed (`[[skills/effort/tests]]`). It merges only under a
 grant, records a bypass's reason under `# Decisions` before it merges, and
 never arms an auto-merge. Wait for the checks the way your runtime does it
 (`[[skills/effort/runtimes]]`), without polling. If a rule wants something

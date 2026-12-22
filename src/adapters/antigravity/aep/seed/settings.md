@@ -7,12 +7,22 @@
 tracker: none
 # The team's: run in every new worktree before work starts, e.g. pnpm install --frozen-lockfile.
 setup: ""
-# The team's: the check a finished change has to pass, e.g. pnpm check: the
-# command CI runs, or its fast part. aep close and land refuse until it passes,
-# and the Stop hook runs it before a turn ends on a finished effort. Read from
-# the base branch, so a change cannot choose the command that judges it. Empty:
-# none. Keep it under nine minutes.
+# The team's: how this project is tested, at three speeds. aep settings --tests
+# prints what the repository says of them, and the question that settles them.
+# quick: after each fix, in seconds: the tests of what changed, e.g. pnpm test <file>.
+quick: ""
+# gate: what a finished change has to pass, once, on its last commit, e.g. pnpm
+# check: the command CI runs, or its fast part, under nine minutes. aep close
+# and land refuse until it passes, and the Stop hook runs it before a turn ends
+# on a finished effort. Read from the base branch, so a change cannot choose the
+# command that judges it. Empty: none.
 gate: ""
+# long: what takes longer than the gate may, e.g. pnpm e2e: a soak, a playthrough,
+# a benchmark. aep long runs it, up to a day. Empty: none.
+long: ""
+# landing: it passes on a change before that lands, right where a merge ships.
+# nightly: it runs on what landed, and holds nothing up. Both, like gate, are read from the base branch.
+long-when: landing
 # The team's: true where changes are stacked: a new effort branches from the
 # current branch, where the effort's spec or vision grants allow: [stack].
 stack: false
