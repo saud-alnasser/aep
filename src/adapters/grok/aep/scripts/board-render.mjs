@@ -291,11 +291,14 @@ function renderMilestones(vision) {
 function renderMaps(data) {
   return data.visions.filter((vision) => vision.rows.length).map((vision, i) => {
     const at = data.visions.indexOf(vision) + 1;
-    const title = (row) => `<b data-slug="${escape(row.slug ?? '?')}">${escape(nameOf({ effort: row.effort ?? row.slug ?? '?' }))}</b>`;
+    // An effort has one name and one state, here as in its lane.
+    const called = (row) => row?.open?.name ?? nameOf({ effort: row?.effort ?? row?.slug ?? '?' });
+    const title = (row) => `<b data-slug="${escape(row.slug ?? '?')}">${escape(called(row))}</b>`;
     const order = ['flight', 'ready', 'blocked'];
     const rows = vision.rows.filter((row) => row.state !== 'merged').sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map((row) => {
-      const detail = row.state === 'flight' ? capital(row.open?.stage_label ?? '') : row.state === 'blocked' ? `after ${row.waitsOn.map((dep) => nameOf({ effort: String(dep) })).join(', ')}` : '';
-      return `<li class="row r-${escape(row.state)} s-${MAP[row.state].state}">${badge(MAP[row.state].state, MAP[row.state].word)}<span>${title(row)} ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
+      const detail = row.state === 'flight' ? capital(row.open?.stage_label ?? '') : row.state === 'blocked' ? `after ${row.waitsOn.map((dep) => called(vision.rows.find((item) => item.slug === dep || item.effort === dep) ?? { slug: String(dep) })).join(', ')}` : '';
+      const [state, word] = row.open ? [laneState(row.open), capital(wordOf(row.open))] : [MAP[row.state].state, MAP[row.state].word];
+      return `<li class="row r-${escape(row.state)} s-${state}">${badge(state, word)}<span>${title(row)} ${inline(row.outcome)}</span><span class="soft">${escape(detail)}</span></li>`;
     }).join('');
     const past = vision.rows.filter((row) => row.state === 'merged').map((row) => {
       const landed = own(data.mergedAt, row.effort);
@@ -371,7 +374,7 @@ main,.lead,.rest{display:grid;gap:var(--s8)}main .rest:empty{display:none}
 .lanes{display:grid;gap:var(--s4)}
 .lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--s4) var(--s7)}
 .who2{display:grid;align-content:start;justify-items:start;gap:var(--s2)}
-.who2 h3{font-size:var(--t5);line-height:1.25;font-family:var(--show)}.who2 h3 span{color:var(--ink-2);font-weight:400}.who2 p{color:var(--ink-2)}.who2 .note{color:var(--ink)}.note b{margin-right:var(--s1);color:var(--c);font-weight:600}
+.who2 h3{font-size:var(--t5);line-height:1.25;font-family:var(--show)}.who2 h3 span{color:var(--ink-2);font-weight:400}.who2 p{color:var(--ink-2)}.who2 .note{color:var(--ink)}.note .soft{white-space:nowrap}.note b{margin-right:var(--s1);color:var(--c);font-weight:600}
 .how{display:grid;align-content:start;gap:var(--s3)}
 .count{display:flex;align-items:center;gap:var(--s3);color:var(--ink-2);font-size:var(--t1);white-space:nowrap}.count .cells{width:7rem}
 .how dl{display:grid;gap:var(--s2);font-size:var(--t2);color:var(--ink-2)}

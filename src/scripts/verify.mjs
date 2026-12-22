@@ -7036,8 +7036,8 @@ section('board', async () => {
   const row = (slug) => (html.match(/<li class="row r-\w+ s-\w+">[\s\S]*?<\/li>/g) ?? []).find((item) => item.includes(`data-slug="${slug}"`)) ?? '';
   const past = /<div class="past">[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';
   ok(/>Landed</.test(past) && past.includes('data-slug="done-thing"') && !row('done-thing'), 'the map lists a merged effort as landed, apart from what is still to land', past);
-  ok(/r-flight s-running/.test(row('doing-thing')) && />Under way</.test(row('doing-thing')), 'the map shows an open effort as under way', row('doing-thing'));
-  ok(/r-blocked/.test(row('later-thing')) && />Held up</.test(row('later-thing')) && /after #2 · Doing thing|after Doing thing/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as held up, and by what', row('later-thing'));
+  ok(/r-flight s-waiting/.test(row('doing-thing')) && />Needs you</.test(row('doing-thing')) && /#2 · Doing thing/.test(row('doing-thing')), 'the map shows an open effort by the name and state of its lane', row('doing-thing'));
+  ok(/r-blocked/.test(row('later-thing')) && />Held up</.test(row('later-thing')) && /after #2 · Doing thing/.test(row('later-thing')), 'the map shows an effort whose dependency has not merged as held up, and by what', row('later-thing'));
   ok(/r-ready/.test(row('fresh-thing')) && />Ready to start</.test(row('fresh-thing')), 'the map shows an effort with nothing in its way as ready to start', row('fresh-thing'));
   const milestones = /<ol class="milestones"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
   ok(/M1 the start[\s\S]*?1 of 2 landed/.test(milestones) && /M2 the rest[\s\S]*?0 of 1 landed/.test(milestones), 'each milestone shows how many of the efforts it names landed', milestones);
