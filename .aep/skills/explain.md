@@ -42,7 +42,7 @@ write this straight into the call. The first line is the look and all the
 sketches, so you write what it says and nothing else:
 
 ```html
-<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/saud-alnasser/aep@main/look/6c0feaf2.css">
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/saud-alnasser/aep@main/look/8f7ed124.css">
 <header class="s"><h1>What changes</h1><p>One line on all of it.</p></header>
 <section><h2>1. What you do not mark stays</h2><p>Only the part you circle changes.</p>
 <p>What a small request leaves out counts as "keep it". The reviewer checks it.</p>

@@ -2015,6 +2015,12 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
     : `${inHours(worked)} of the ${inHours(goal)} set for ${effort} ${worked === 1 ? 'is' : 'are'} used and ${left}. Aim to finish within it: do next what those checks need, and leave the rest. If you already see it needs longer, say so now: ${move}.`;
 }
 
+/** Whether the AEP a repository runs is 5.8.2 or later, which has `aep time` with its why and asks every effort for one. */
+function hasTime(project) {
+  const [major, minor, patch] = (frontmatterField(path.join(project.top, '.aep', 'protocol.md'), 'version') ?? '').split('.').map(Number);
+  return major > 5 || (major === 5 && (minor > 8 || (minor === 8 && patch >= 2)));
+}
+
 /**
  * Why a commit to an open effort waits, or null: its spec has no estimate, or the
  * one it has is used while a check is open. Either way one command settles it, an
@@ -2026,7 +2032,10 @@ export function timeDue(toolName, toolInput, cwd = process.cwd()) {
   // One command that sets the time and then commits has done what is asked.
   if (/\baep(?:\.mjs)?["']?\s+time\s/.test(String(toolInput?.command ?? ''))) return null;
   const { project, effort, spec } = commitTo(toolName, toolInput, cwd) ?? {};
-  if (!effort) return null;
+  // A builder's own worktree has the spec as it was when it started: the time is the owner's.
+  if (!effort || /\.b\d+$/.test(project.top)) return null;
+  // The plugin reaches a repository before its upgrade does, and there the command to run is not yet.
+  if (!hasTime(project)) return null;
   const text = fs.readFileSync(spec, 'utf8');
   const set = `node .aep/scripts/aep.mjs time ${effort}`;
   if (!/^time:[ \t]*[^\s#]/m.test(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '')) {
@@ -2044,11 +2053,18 @@ export function timeDue(toolName, toolInput, cwd = process.cwd()) {
 
 // --- a spec left behind -----------------------------------------------------------
 
+/** What a git command does: its first word that is no global option, nor the value of one. */
+function gitAct(words) {
+  let at = 1;
+  while (words[at]?.startsWith('-')) at += /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/.test(words[at]) ? 2 : 1;
+  return words[at];
+}
+
 /** The open effort a command commits to, in its own worktree: `{ project, effort, spec }`, or null. An amended commit is none. */
 function commitTo(toolName, toolInput, cwd) {
   const command = String(toolInput?.command ?? '');
   if (!SHELL_TOOLS.has(toolName) || !/\bgit\b[\s\S]*\bcommit\b/.test(command)) return null;
-  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && words.includes('commit') && !words.includes('--amend'));
+  const call = commandsIn(command, cwd).find(({ command: words }) => programName(words[0] ?? '') === 'git' && gitAct(words) === 'commit' && !words.includes('--amend') && !words.includes('--dry-run'));
   if (!call) return null;
   const at = call.command.indexOf('-C');
   const project = projectOf(at > 0 ? path.resolve(call.dir, call.command[at + 1] ?? '') : call.dir);
@@ -2147,7 +2163,7 @@ const GRANTS_QUESTION = /What may (?:every effort of the vision|effort) \S+ do w
 function answersForThem(toolName, input) {
   if (toolName === 'AskUserQuestion') return GRANTS_QUESTION.test(Object.keys(input.answers ?? {}).join('\n'));
   if (/(^|_)pending_request$/.test(toolName ?? '')) return input.action === 'respond' && GRANTS_QUESTION.test(JSON.stringify(input.answers ?? {}));
-  return SHELL_TOOLS.has(toolName) && /[\\/]hooks[\\/]grants\.mjs/.test(String(input.command ?? '')) && /(?:^|[\s;&|(])node(?:\.exe)?["']?\s[^;&|\n]*hooks[\\/]grants\.mjs/.test(String(input.command ?? ''));
+  return SHELL_TOOLS.has(toolName) && /\b(?:node|bun|deno)(?:\.exe)?["']?\s[^;&|\n]*\bgrants\.mjs/.test(String(input.command ?? ''));
 }
 
 /**
@@ -2160,10 +2176,11 @@ export function afterRefusal(cwd = process.cwd(), session = null) {
   const file = project && path.join(project.main, '.aep', 'scratch', 'refused.jsonl');
   if (!file || !fs.existsSync(file)) return null;
   const rows = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(json).filter(Boolean);
-  const fresh = rows.filter((row) => !row.told && row.session === session);
+  // Only ever added to: another session may be writing a refusal of its own.
+  const last = rows.findLastIndex((row) => row.told && row.session === session);
+  const fresh = rows.filter((row, at) => at > last && !row.told && row.session === session);
   if (!fresh.length) return null;
-  const day = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  fs.writeFileSync(file, rows.filter((row) => row.at > day).map((row) => `${JSON.stringify(fresh.includes(row) ? { ...row, told: true } : row)}\n`).join(''), 'utf8');
+  fs.appendFileSync(file, `${JSON.stringify({ at: Date.now(), session, told: true })}\n`, 'utf8');
   return `The runtime's own check refused ${fresh.length === 1 ? 'a call' : `${fresh.length} calls`} (${[...new Set(fresh.map((row) => row.reason).filter(Boolean))].join(', ') || 'no reason given'}). Do not look for another way to the same act. If it was bundled with harmless steps, run those alone. Put what you still need from the human under # Needs you, and go on with every check that does not wait on it: they answer all of them at once, and node .aep/scripts/aep.mjs grants <effort> has the question where it is a permission.`;
 }
 

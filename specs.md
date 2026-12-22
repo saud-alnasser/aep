@@ -457,7 +457,9 @@ The estimate is there to be met, and giving one is required both times it matter
 guard refuses a commit to an open effort whose spec has no `time:`, and one made once the
 time is used while a check is open, with the one command that settles it: an estimate and
 why. A command that sets the time and then commits goes through, and the work goes on; a
-commit is where it is asked since one comes early and nothing is lost while it waits. An
+commit is where it is asked since one comes early and nothing is lost while it waits. A
+builder's own worktree is not asked, nor a repository whose AEP is older than 5.8.2, which the
+plugin reaches before its upgrade does. An
 estimate is honest: the agent's own working time, with nothing added to be safe. A first
 one more than half over the middle of three or more finished efforts at its level is told
 so, and `aep time` says where estimates here run high or low, by what each effort first
@@ -1508,7 +1510,10 @@ As Claude Code runs them:
   on the answer to a question. `aep grants` prints one question, in one wording; where the
   question answered is that one to the letter and the answer one of its options, the hook
   writes `merge:`, `bypass:` and `allow:` into the vision file, the open spec, the draft, or,
-  before there is one, a file `aep open` takes it from, each line saying whose it is. An
+  before there is one, a file `aep open` takes it from, each line saying whose it is. `aep
+  grants` names the place (`into`): the checkout that has the effort's branch, whatever its
+  folder is called; none for a finished effort; and for a vision's effort the vision, whose
+  grants hold for all of its efforts and whose question is the one asked. An
   agent that writes its own grant is, to the runtime's own check, one giving itself
   permission, and is stopped; it cannot see a yes given in another thread. An answer in the
   human's own words, or to another wording, is recorded nowhere. The guard refuses the

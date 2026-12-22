@@ -93,22 +93,20 @@ export function withGrants(text, fields, day = new Date().toISOString().slice(0,
   return `${block[1]}${lines.join(eol)}${block[3]}${text.slice(block[0].length)}`;
 }
 
-/** The file a grant goes in: `{ file, kind }`, `kind` vision, spec, draft or kept for an effort with no spec yet. */
-function placeOf({ vision, effort }, project) {
-  if (vision) {
-    const file = path.join(project.main, '.aep', 'visions', `${vision}.md`);
-    return fs.existsSync(file) ? { file, kind: 'vision' } : null;
+/**
+ * Where an answer goes, as `aep grants` says it, which knows every checkout and
+ * the branch each effort is on: `{ kind, file, for }`, or `{ stop }` with why
+ * there is no such place, as for a finished effort.
+ */
+function placeOf(name, project) {
+  const asked = spawnSync(process.execPath, [path.join(project.top, '.aep', 'scripts', 'aep.mjs'), 'grants', name], { cwd: project.top, encoding: 'utf8', windowsHide: true, timeout: 20000 });
+  let said = null;
+  try {
+    said = JSON.parse(asked.stdout);
+  } catch {
+    // Said below.
   }
-  const listed = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: project.main, encoding: 'utf8', windowsHide: true, timeout: 5000 }).stdout ?? '';
-  const trees = [...new Set([project.top, ...[...listed.matchAll(/^worktree (.+)$/gm)].map((found) => path.resolve(found[1].trim())), project.main])];
-  const open = trees.map((tree) => ({ tree, file: path.join(tree, '.aep', 'efforts', effort, 'spec.md') }))
-    .filter(({ file }) => fs.existsSync(file) && !/^status:[ \t]*implemented/m.test(fs.readFileSync(file, 'utf8')));
-  const own = open.find(({ tree }) => path.basename(tree) === effort) ?? open[0];
-  if (own) return { file: own.file, kind: 'spec' };
-  const slug = effort.replace(/^\d+-/, '');
-  const draft = [project.top, project.main].map((tree) => path.join(tree, '.aep', 'scratch', slug, 'spec.md')).find((file) => fs.existsSync(file));
-  if (draft) return { file: draft, kind: 'draft' };
-  return { file: path.join(project.main, '.aep', 'scratch', slug, 'grants.json'), kind: 'kept' };
+  return said?.into ? { ...said.into, for: said.for } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
 /** Records the answers of one call; returns what to tell the agent, or null where AEP asked nothing. */
@@ -127,15 +125,19 @@ export function record(event) {
       continue;
     }
     const project = projectOf(event.cwd ?? process.cwd());
-    const place = project && placeOf(wanted, project);
-    if (!place) {
-      said.push(`Nothing was recorded: there is no vision file for ${wanted.vision}. Write it, then ask again.`);
+    const name = wanted.vision ?? wanted.effort;
+    const place = project ? placeOf(name, project) : { stop: 'this is no repository on AEP' };
+    const vision = place.kind === 'vision';
+    if (place.stop || vision !== Boolean(wanted.vision)) {
+      said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `its vision, ${place.for}, decides for it, so ask for that one` : 'there is no such vision')}.`);
       continue;
     }
     if (place.kind === 'kept') {
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
       fs.writeFileSync(place.file, `${JSON.stringify(fields)}\n`, 'utf8');
     } else {
+      // One kept from before there was a draft is no longer their last word.
+      if (wanted.effort) fs.rmSync(path.join(project.main, '.aep', 'scratch', wanted.effort.replace(/^\d+-/, ''), 'grants.json'), { force: true });
       const text = withGrants(fs.readFileSync(place.file, 'utf8'), fields);
       if (text === null) {
         said.push(`Nothing was recorded: ${place.file} has no frontmatter. Fix it, then ask again.`);

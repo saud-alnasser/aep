@@ -1967,7 +1967,9 @@ function open(root, args) {
   const kept = keptGrants(where, slug);
   if (kept) {
     const file = path.join(draft, 'spec.md');
-    fs.writeFileSync(file, Object.entries(kept).reduce((text, [field, value]) => setField(text, field, value), fs.readFileSync(file, 'utf8')), 'utf8');
+    // A list of lines goes with the field it stood under.
+    const plain = fs.readFileSync(file, 'utf8').replace(/^(allow:)[^\n]*\n(?:[ \t]*- [^\n]*\n)+/m, '$1 []\n');
+    fs.writeFileSync(file, Object.entries(kept).reduce((text, [field, value]) => setField(text, field, value), plain), 'utf8');
     fs.rmSync(path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json'));
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
@@ -4509,12 +4511,26 @@ function grants(root, args) {
   const index = effortIndex(where);
   const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
   if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
-  const draft = effort && [root, aepDir].map((dir) => path.join(dir, 'scratch', effort, 'spec.md')).find((file) => fs.existsSync(file));
+  const open = index.has(effort);
+  if (effort && !open && /^\d+-/.test(effort) && [root, aepDir].some((dir) => fs.existsSync(path.join(dir, 'efforts', effort)))) throw new Stop(`${effort} is finished, so there is nothing left to let it do`);
+  const slug = effort?.replace(/^\d+-/, '');
+  const draft = effort && !open ? [root, aepDir].map((dir) => path.join(dir, 'scratch', slug, 'spec.md')).find((file) => fs.existsSync(file)) : null;
   const fields = vision ? readArtifact(visionFile).fields
-    : index.has(effort) ? frontmatterOf(specText(where, effort, branchFrom(index, effort)) ?? '')
+    : open ? frontmatterOf(specText(where, effort, branchFrom(index, effort)) ?? '')
       : draft ? readArtifact(draft).fields : {};
   const has = grantsFor(where, fields);
-  const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) ? fields.vision : null;
+  // An effort of a vision has what the vision has, so the vision is what is asked about.
+  const from = !vision && typeof fields.vision === 'string' && VISION_SLUG.test(fields.vision) && fs.existsSync(path.join(aepDir, 'visions', `${fields.vision}.md`)) ? fields.vision : null;
+  if (from) {
+    const its = grants(root, { ...args, positional: [from] });
+    return { ...its, effort, refused: refusedOf(aepDir, effort), summary: `${effort} may do what its vision may, so this asks for all of the vision's efforts, in the vision's thread. ${its.summary}` };
+  }
+  // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
+  const surface = open ? holderOf(where, branchFrom(index, effort))?.path : null;
+  if (open && !surface) throw new Stop(`${effort} has no checkout to write an answer in: open it first, aep open ${effort}`);
+  const into = vision ? { kind: 'vision', file: visionFile }
+    : open ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
+      : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
   const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
   if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
@@ -4532,14 +4548,21 @@ function grants(root, args) {
       { label: 'Ask me each time', description: 'It stops when it is ready, and you merge.' },
     ],
   };
-  const file = path.join(aepDir, 'scratch', 'refused.jsonl');
-  const refused = effort && fs.existsSync(file)
-    ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(parseJson).filter((row) => row?.effort === effort).map(({ what, reason }) => ({ what, reason })) : [];
+  const refused = effort ? refusedOf(aepDir, effort) : [];
   const words = [has.merge ? `merges itself (${has.merge})` : 'does not merge itself', has.bypass ? `past a stuck check too (${has.bypass})` : null, allow.length ? `allow: ${allow.join(', ')}` : null].filter(Boolean).join(', ');
   return {
-    for: vision ?? effort, merge: has.merge, bypass: has.bypass, allow, refused, ask: { questions: [ask] },
-    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}. ${from ? `Its vision decides: ask for ${from}, in the vision's thread. ` : ''}To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass: and allow: from their answer`,
+    for: vision ?? effort, merge: has.merge, bypass: has.bypass, allow, refused, into, ask: { questions: [ask] },
+    summary: `${vision ?? effort} ${words}${refused.length ? `; the runtime refused it ${refused.length} time${refused.length === 1 ? '' : 's'} this week` : ''}. To ask, give \`ask\` to the question tool as it stands, no answer filled in, beside your other questions if there are any: a hook records the option they pick. Without such a tool or hook, ask it in words and write merge:, bypass: and allow: from their answer`,
   };
+}
+
+/** What the runtime's own check refused an effort in the last week, as the hook kept it. */
+function refusedOf(aepDir, effort) {
+  const file = path.join(aepDir, 'scratch', 'refused.jsonl');
+  if (!fs.existsSync(file)) return [];
+  const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(parseJson)
+    .filter((row) => row?.effort === effort && row.what && row.at > week).map(({ what, reason }) => ({ what, reason }));
 }
 
 /** The answer a hook kept for an effort that had no spec yet, or null. */
@@ -4547,7 +4570,12 @@ function keptGrants(where, slug) {
   const file = path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json');
   const said = fs.existsSync(file) ? parseJson(fs.readFileSync(file, 'utf8')) : null;
   if (!said) return null;
-  return { merge: said.merge === 'auto' ? 'auto' : 'human', bypass: said.bypass === 'allowed' ? 'allowed' : 'never', allow: `[${[].concat(said.allow ?? []).filter((act) => Object.hasOwn(ACTS, act)).join(', ')}]` };
+  const theirs = (value) => `${value.padEnd(16)} # the human's answer, written by a hook`;
+  return {
+    merge: theirs(said.merge === 'auto' ? 'auto' : 'human'),
+    bypass: theirs(said.bypass === 'allowed' ? 'allowed' : 'never'),
+    allow: theirs(`[${[].concat(said.allow ?? []).filter((act) => Object.hasOwn(ACTS, act)).join(', ')}]`),
+  };
 }
 
 // --- footprint --------------------------------------------------------------------------

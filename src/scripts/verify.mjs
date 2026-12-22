@@ -1060,7 +1060,7 @@ section('launch', () => {
   ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. A heartbeat\s+\(`\[\[skills\/catchup\]\]`\) checks every thread on a timer/.test(vision) && /Never copy `merge:`, `bypass:` or `allow:` into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
-  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
+  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/landing\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
   const landing = read(path.join(SRC, 'skills', 'effort', 'landing.md'));
   ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(landing) && /never arms an auto-merge/.test(landing),
@@ -5116,7 +5116,7 @@ section('woven', async () => {
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
   ok(/maps the change's blast radius/.test(flat('skills/review.md')) && /proves it by running real code/.test(flat('skills/review.md')) && /## The blast radius/.test(src('agents/reviewer.md')) && /Argument is not proof/.test(flat('agents/reviewer.md')), 'the first review round maps the blast radius and proves its safety fact by running code');
   ok(/Fix the fault, not the place it surfaced/.test(flat('skills/effort/verify.md')) && /is a fix only for a legitimate state/.test(flat('skills/effort/verify.md')), 'a fix that did not hold is sent to the root cause, and a guard only for a legitimate state');
-  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /note an unrelated problem under `# Needs you`, unless the human's settings say to fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
+  ok(/Subtract before you add: first remove the dead code, redundant checks and stale references the change touches/.test(flat('skills/effort.md')) && /an unrelated problem goes under `# Needs you`, unless their settings say fix it now/.test(flat('skills/effort.md')) && /unless the human's settings say to fix it now/.test(flat('skills/review.md')), 'building subtracts first, and keeps unrelated cleanup out unless the human wants it fixed now, in building and in review alike');
   ok(/write it before the code, run it, see it fail for the reason you expect, and commit it on its own/.test(flat('skills/effort/verify.md')) && /Change it only where the requirement was read wrong/.test(flat('skills/effort/verify.md')), 'a check that can be a test is one before the code, and is the yardstick after');
   ok(/Judge each test by two edits/.test(flat('skills/effort/verify.md')) && /it must fail; change only the internals/.test(flat('skills/effort/verify.md')), 'a test asserts behaviour: it fails when behaviour breaks and survives a refactor');
   ok(/A script or lifecycle step that changes state converges/.test(flat('skills/effort/helpers.md')) && /what happens if it runs twice/.test(flat('skills/effort/helpers.md')) && /does nothing twice/.test(flat('skills/catchup.md')), 'scripts, lifecycle steps and the heartbeat converge when run again');
@@ -5128,7 +5128,7 @@ section('woven', async () => {
   ok(/Read the source before you draw it/.test(explain) && /Without one, it is what was just said/.test(explain), 'what is explained is read first, and is the last thing said where none is named');
   ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '| yes or no, one fact, a status, "done" | words alone |', '| one idea they did not know | one small drawing', 'A page is written once too: no draft, no preview, and nothing told again in words after it', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
   ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
-  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /It sets the pace and closes nothing: no check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: 2h /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
+  ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /No check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: "2h \(<why>\)" /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -5451,7 +5451,7 @@ section('grants', async () => {
   draft(repo, 'export', ['it works'], 'merge: human   # the template\n');
   const { surface, merge } = aep(repo, 'open', 'export').out;
   const spec = path.join(surface, '.aep', 'efforts', '1-export', 'spec.md');
-  ok(merge === 'auto' && /^merge: auto$/m.test(git(surface, 'show', 'HEAD:.aep/efforts/1-export/spec.md')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'export')), 'and the effort opens with it, committed', [merge, read(spec)]);
+  ok(merge === 'auto' && /^merge: auto +# the human's answer/m.test(git(surface, 'show', 'HEAD:.aep/efforts/1-export/spec.md')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'export')), 'and the effort opens with it, committed', [merge, read(spec)]);
 
   // Asked again, with more: the answer goes in the open spec, from any checkout.
   const wide = aep(repo, 'grants', '1-export', '--for', 'release,publish').out;
@@ -5467,12 +5467,43 @@ section('grants', async () => {
   eq(fieldsOf(spec), ['human', 'never', '[]'], 'and taking it back is one answer too');
   ok(/no act to grant/.test(aep(repo, 'grants', '1-export', '--for', 'everything').out.stop), 'an act nobody knows is not offered');
 
+  // A later answer is the last word, wherever the first one was kept.
+  pick(aep(repo, 'grants', 'late').out.ask.questions, 'Merge when checks pass');
+  draft(repo, 'late');
+  ok(/aep open carries it/.test(pick(aep(repo, 'grants', 'late').out.ask.questions, 'Ask me each time')), 'an answer goes in the draft once there is one');
+  const late = aep(repo, 'open', 'late').out;
+  eq([late.merge, fs.existsSync(path.join(repo, '.aep', 'scratch', 'late'))], ['human', false], 'and an earlier yes does not come back when it opens');
+  const slug = aep(repo, 'grants', 'late').out;
+  ok(/Recorded .*2-late/.test(pick(slug.ask.questions, 'Merge when checks pass')) && /^merge: auto/m.test(read(path.join(late.surface, '.aep', 'efforts', '2-late', 'spec.md'))), 'an open effort is found by its slug');
+  // A block list under allow: goes with its field, and a draft with one opens whole.
+  pick(aep(repo, 'grants', 'listed').out.ask.questions, 'Merge when checks pass');
+  draft(repo, 'listed', ['a'], 'allow:\n  - release\n');
+  const listed = aep(repo, 'open', 'listed').out;
+  const lines = read(path.join(listed.surface, '.aep', 'efforts', '3-listed', 'spec.md'));
+  ok(/^allow: \[\] +# the human's answer/m.test(lines) && !/- release/.test(lines) && aep(listed.surface, 'check').code === 0, 'a list of lines in a draft goes with it', lines.slice(0, 300));
+
+  // The checkout with the effort's branch gets it, whatever its folder is called, and not one stacked on it.
+  const odd = path.join(repo, '.aep', 'worktrees', 'zz-rt');
+  git(repo, 'worktree', 'move', late.surface, odd);
+  git(repo, 'worktree', 'add', '-q', '-b', '6-six', path.join(repo, '.aep', 'worktrees', '6-six'), '2-late');
+  pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Also past a stuck check');
+  const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
+  ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
+  // A finished one takes no answer.
+  write(repo, '.aep/efforts/8-eight/spec.md', '---\nstatus: implemented\n---\n\n# Checks\n\n- [x] a: b\n');
+  ok(/8-eight is finished/.test(aep(repo, 'grants', '8-eight').out.stop) && /Nothing was recorded for 8-eight: 8-eight is finished/.test(pick([hook.questionFor({ effort: '8-eight' })], 'Merge when checks pass')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'eight')), 'a finished effort takes no answer');
+
   // A vision's answer is for all of its efforts, and there an effort sends the question.
   write(repo, '.aep/visions/alpha.md', '---\r\nstatus: active\r\nallow:\r\n  - stack\r\ntitle: Alpha\r\n---\r\n\r\n# Vision\r\n');
   const vision = aep(repo, 'grants', 'alpha').out;
   ok(vision.ask.questions[0].question === 'What may every effort of the vision alpha do without asking you again?' && /tell any that waits to go on/.test(pick(vision.ask.questions, 'Also past a stuck check')), 'a vision is asked once for every effort');
   const file = path.join(repo, '.aep', 'visions', 'alpha.md');
   eq([fieldsOf(file), /- stack/.test(read(file)), /title: Alpha\r\n/.test(read(file)), /[^\r]\n/.test(read(file))], [['auto', 'allowed', '[]'], false, true, false], 'a list of lines is replaced whole, and the rest is as it was');
+
+  draft(repo, 'under', ['a'], 'vision: alpha\n');
+  const under = aep(repo, 'open', 'under').out;
+  eq(aep(repo, 'grants', under.effort).out.ask.questions, aep(repo, 'grants', 'alpha').out.ask.questions, 'an effort of a vision asks for all of them');
+  ok(/its vision, alpha, decides for it/.test(pick([hook.questionFor({ effort: under.effort })], 'Ask me each time')) && !/^merge: human +# the human/m.test(read(path.join(under.surface, '.aep', 'efforts', under.effort, 'spec.md'))), 'and an answer for it alone, which its vision would overrule, is not taken');
 
   // Only that question, only a picked option, only from a person.
   const [asked] = vision.ask.questions;
@@ -5484,7 +5515,7 @@ section('grants', async () => {
   eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Also past a stuck check' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
   const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
   eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
-  eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', null], 'nor runs the hook by hand');
+  eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cd /x/hooks && node grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', 'deny', null], 'nor runs the hook by hand');
 
   // What the runtime refused is said once, and the work goes on.
   const denied = (command, cwd) => node(path.join(HOOKS, 'grants.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'PermissionDenied', session_id: 's1', tool_name: 'Bash', tool_input: { command }, reason: '[Merge Without Review]', cwd }) }).stdout;
@@ -5532,6 +5563,14 @@ section('time', async () => {
   const commit = (command = 'git commit -m x', cwd = surface) => decide('Bash', { command }, { cwd });
   ok(commit().decision === 'deny' && /1-timed has no working time to aim for, so this commit waits for your estimate\. .*aep\.mjs time 1-timed <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe/.test(commit().reason), 'a commit waits for the first estimate', commit());
   eq([commit('node .aep/scripts/aep.mjs time 1-timed 1h && git commit -am x').decision, commit('git status').decision, commit('git commit --amend --no-edit').decision, commit('git commit -m x', repo).decision], [null, null, null, null], 'and nothing else does');
+  const reads = ['git log --grep commit', 'git grep -n commit src', 'git diff -- commit', 'git help commit', 'git add commit', 'git commit --dry-run'];
+  eq(reads.filter((command) => commit(command).decision), [], 'a command that only says the word is no commit');
+  eq(commit('git -c core.editor=true commit -m x').decision, 'deny', 'and one with options before it is');
+  const protocol = path.join(surface, '.aep', 'protocol.md');
+  const release = read(protocol);
+  fs.writeFileSync(protocol, release.replace(/^version: .*$/m, 'version: 5.7.1'), 'utf8');
+  eq(commit().decision, null, 'a repository not yet upgraded, whose scripts have no such command, is left alone');
+  fs.writeFileSync(protocol, release, 'utf8');
   ok(/say what 1h counts on: --why/.test(aep(surface, 'time', '1-timed', '1h').out.stop) && !/^time:/m.test(read(spec)), 'an estimate says what it counts on');
   aep(surface, 'time', '1-timed', '1h', '--why', 'one file');
   eq(commit().decision, null, 'with one it goes through');
@@ -5558,6 +5597,11 @@ section('time', async () => {
   eq(heard.map((said, n) => (said ? (n + 1) * 5 + 10 : null)).filter(Boolean), [45, 60], 'the owner is told at three quarters and when it is used, once each');
   ok(/45m of the 1h set for 1-timed are used/.test(heard[6]) && /The 1h set for 1-timed is used \(1h worked\)/.test(heard[9]) && /No check is dropped, weakened or skipped/.test(heard[9]), 'in words that keep every check', [heard[6], heard[9]]);
   ok(commit().decision === 'deny' && /The 1h set for 1-timed is used \(1h 20m worked\) and 1 of 1 checks is open, so this commit waits for a new estimate and what happened: .* --why .*Then commit again and carry on/.test(commit().reason), 'past its time a commit waits for a new one, and why', commit());
+  const helper = path.join(repo, '.aep', 'worktrees', '1-timed.b1');
+  git(repo, 'worktree', 'add', '-q', '--detach', helper, '1-timed');
+  fs.writeFileSync(path.join(helper, '.aep', 'efforts', '1-timed', 'spec.md'), read(spec), 'utf8');
+  eq(commit('git commit -m x', helper).decision, null, 'a builder in a worktree of its own is not held for the owner\'s time');
+  git(repo, 'worktree', 'remove', '--force', helper);
   const moved = aep(surface, 'time', '1-timed', '2h', '--why', 'the "API": (it) changed').out;
   ok(/^time: "1h \(one file\), then 2h \(the API : it changed\)"$/m.test(read(spec)) && /1h 20m of 2h, first set at 1h/.test(moved.summary), 'a moved time keeps the first, and why', [moved, /^time:.*$/m.exec(read(spec))?.[0]]);
   eq([aep(surface, 'check').code, commit().decision], [0, null], 'and the check passes it, and the work goes on');
@@ -5709,8 +5753,8 @@ section('speed', () => {
 
 section('hooks', async () => {
   const hooks = json(read(path.join(SRC, 'adapters', 'claude', 'hooks', 'hooks.json')))?.hooks ?? {};
-  eq(Object.keys(hooks).sort(), ['PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit'], 'hooks.json registers SessionStart, UserPromptSubmit, PreToolUse and Stop only (no SessionEnd)');
-  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
+  eq(Object.keys(hooks).sort(), ['PermissionDenied', 'PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit'], 'hooks.json registers the events AEP uses, and no other');
+  eq(hooks.PreToolUse.map((entry) => [entry.matcher.startsWith('^mcp__'), entry.hooks[0].onFailure ?? null]), [[false, null], [true, null], [true, 'block']], 'a guard that fails stops a merge, and lets any other call go to the normal permissions');
   const commands = (event) => (hooks[event] ?? []).flatMap((entry) => entry.hooks ?? []).map((h) => [h.command, ...(h.args ?? [])].join(' '));
   const start = commands('SessionStart');
   ok(start.some((c) => c.endsWith('/hooks/check-version.mjs')) && start.some((c) => c.endsWith('/hooks/session.mjs')), 'SessionStart runs check-version and session', start);
@@ -5718,11 +5762,14 @@ section('hooks', async () => {
   ok(pre.length > 0 && pre.every((entry) => (entry.hooks ?? []).every((h) => (h.args ?? []).join(' ').endsWith('/hooks/guard.mjs'))), 'PreToolUse runs the guard', pre);
   const stop = (hooks.Stop ?? []).flatMap((entry) => entry.hooks ?? []);
   ok(stop.length === 1 && (stop[0].args ?? []).join(' ').endsWith('/hooks/stop.mjs') && stop[0].timeout > Number(/const LIMIT = (\d+)/.exec(read(path.join(HOOKS, 'stop.mjs')))?.[1]), 'Stop runs the gate hook, with more time than the gate it starts', stop);
+  ok(pre.filter((entry) => entry.hooks[0].onFailure === 'block').every((entry) => ['mcp__x__pull_request_merge', 'mcp__github__merge_pull_request'].every((tool) => new RegExp(entry.matcher).test(tool))), 'and the one that stops is the merge\'s');
+  eq([commands('PostToolUse'), commands('PermissionDenied')].map((run) => run.map((line) => line.split('/').pop())), [['grants.mjs'], ['grants.mjs']], 'an answer and a refusal go to the hook that writes them down');
+  eq((hooks.PostToolUse ?? []).map((entry) => entry.matcher), ['AskUserQuestion'], 'and of the answers only a person\'s');
   const matched = pre.map((entry) => entry.matcher).join('|');
   for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
   for (const file of listFiles(HOOKS)) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    ok(imports.every((spec) => spec.startsWith('node:') || (file === 'bridge.mjs' && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
+    ok(imports.every((spec) => spec.startsWith('node:') || (['bridge.mjs', 'grants.mjs'].includes(file) && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
   }
 
   const home = path.join(TMP, 'hook-home');

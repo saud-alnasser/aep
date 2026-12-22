@@ -89,7 +89,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/grants.mjs"
             ],
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }

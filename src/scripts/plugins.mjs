@@ -59,7 +59,7 @@ const standardManifest = (version, extensions) => {
 };
 
 /** How long each hook may take, in seconds. The gate is the repository's own check, which takes as long as it takes. */
-const TIMEOUT = { session: 45, prompt: 10, tool: 15, stop: 600 };
+const TIMEOUT = { session: 45, prompt: 10, grants: 30, tool: 15, stop: 600 };
 
 /** The tools a merge can arrive through, when a runtime reaches a forge by MCP. */
 const MERGES = '(merge_pull_request|pull_request_merge|merge_merge_request)';
@@ -122,7 +122,7 @@ export const PACKAGES = {
               // A merge cannot be taken back, so a guard that crashed or ran out of time stops it.
               group([{ ...run('guard', TIMEOUT.tool), onFailure: 'block' }], `^mcp__.*${MERGES}$`),
             ],
-            PostToolUse: [group([run('grants', TIMEOUT.prompt)], 'AskUserQuestion')],
+            PostToolUse: [group([run('grants', TIMEOUT.grants)], 'AskUserQuestion')],
             PermissionDenied: [group([run('grants', TIMEOUT.prompt)])],
             Stop: [group([run('stop', TIMEOUT.stop)])],
           },

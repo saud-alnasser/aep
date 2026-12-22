@@ -31,6 +31,13 @@ AEP does; this says why the obvious other choice was turned down.
 - **Two rounds a build, counted when a round starts.** Without a limit, reviews and
   fixes fed each other. A tick or its evidence never buys a round.
 
+## Permissions and time
+
+- **A hook writes a grant, from the option the human picked.** An agent that wrote its own
+  was stopped by the runtime as one giving itself permission.
+- **A commit waits for an estimate, not a tool call or the close.** It comes early and
+  often, and nothing is lost while it waits.
+
 ## Models
 
 - **The repository names roles, tiers and levels, never a model.** Each person's roster
@@ -52,3 +59,5 @@ AEP does; this says why the obvious other choice was turned down.
   and each caches only the plugin's own folder.
 - **A timer's message comes from a template**, and what is special to a project stands in
   a file the beat reads, so a change there needs no new timer.
+- **A written-out page links to one public file, named by its content.** An old page keeps
+  its look, and an agent writes a third of the text.

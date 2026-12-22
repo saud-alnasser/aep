@@ -189,7 +189,7 @@ export const SKILL_PAGES = {
   ci: [],
   repo: [],
   reframe: [],
-  explain: ['components'],
+  explain: [],
 };
 
 /** The three agents. A helper is the exception, so there are few kinds of one. */

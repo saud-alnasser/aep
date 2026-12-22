@@ -44,7 +44,7 @@ every word on every run, so cut before raising a budget.
 | Run | When |
 | --- | --- |
 | `node src/scripts/manifest.mjs` | a file enters or leaves the payload; a stale manifest fails open |
-| `node src/scripts/plugins.mjs` | anything under `src/` changes: each plugin carries a copy; `src/adapters/` is never hand-edited |
+| `node src/scripts/plugins.mjs` | anything under `src/` changes: each plugin carries a copy; `src/adapters/` is never hand-edited. It also writes `look/<hash>.css`, which pages people already have link to, so a released one is never deleted |
 | `node src/scripts/release.mjs <version>` | cutting a release: version in `protocol.md`, the plugins, and `src/stamps.json` |
 
 ## `.aep/` here is output
