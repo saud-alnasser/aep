@@ -1649,8 +1649,9 @@ As Claude Code runs them:
   ran out of time only warns. It is silent outside an effort, mid-build, with
   no `gate:`, on a pass, and while any background task still runs, a dev server
   left up included. It looks at the session's own directory, so a session that
-  works in the worktree from elsewhere meets the gate at `close`. Until an effort
-  closes, `aep gate` and `aep close` write `.aep/index.md` before they run it.
+  works in the worktree from elsewhere meets the gate at `close`. Until an effort's
+  close is committed, `aep gate` and `aep close` run it over a current `.aep/index.md`; the close
+  commits that index, and otherwise the old one is put back.
 
 ### 18.1 The bridge
 

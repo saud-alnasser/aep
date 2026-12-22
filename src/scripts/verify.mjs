@@ -5818,6 +5818,7 @@ section('belongs', async () => {
   const linked = as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');
   ok(/without asking the human it may merge once the required checks pass/.test(linked.summary) && /give it a row in that file's # Efforts/.test(linked.next), 'an effort that joins a vision hears what it may do now, and what is left to fit', linked);
   ok(linked.vision === 'alpha' && linked.linked === 'committed' && git(r.surface, 'log', '-1', '--format=%s') === 'docs(4-stranger): belongs to alpha', 'an open effort is given to a vision by the same flag', linked);
+  eq(node(path.join(r.surface, '.aep', 'scripts', 'index.mjs'), ['--check'], { cwd: r.surface }).code, 0, 'and its index says so');
   const head = git(r.surface, 'rev-parse', 'HEAD');
   as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');
   eq(git(r.surface, 'rev-parse', 'HEAD'), head, 'twice changes nothing');
@@ -6749,8 +6750,10 @@ section('gate', () => {
   // An effort given to a vision leaves the index stale, and a gate may check it: the first close passes, and commits it.
   {
     const indexed = installedRepo('gate-index');
-    setGate(indexed, 'node .aep/scripts/index.mjs --check');
-    git(indexed, 'commit', '-qam', 'chore: the gate reads the index');
+    setGate(indexed, 'node .aep/scripts/index.mjs --check && node red.cjs');
+    write(indexed, 'red.cjs', 'process.exit(require("fs").existsSync("red.txt") ? 1 : 0);\n');
+    git(indexed, 'add', '-A');
+    git(indexed, 'commit', '-qm', 'chore: the gate reads the index');
     for (const [name, first] of [['one', 'close'], ['two', 'gate']]) {
       draft(indexed, name, ['works']);
       const { effort, surface } = aep(indexed, 'open', name).out;
@@ -6759,7 +6762,17 @@ section('gate', () => {
       fs.writeFileSync(spec, read(spec).replace(/^status: .*$/m, '$&\nvision: alpha'), 'utf8');
       git(surface, 'commit', '-qam', 'docs: verified');
       const stale = node(path.join(surface, '.aep', 'scripts', 'index.mjs'), ['--check'], { cwd: surface }).code;
+      if (first === 'close') {
+        write(surface, 'red.txt', 'x\n');
+        git(surface, 'add', 'red.txt');
+        git(surface, 'commit', '-qm', 'feat: a fault');
+        const refused = aep(surface, 'close', effort);
+        ok(refused.code === 1 && refused.out.gate?.state === 'failed' && git(surface, 'status', '--porcelain') === '', 'a close whose gate fails leaves the index as it was', refused.out);
+        git(surface, 'rm', '-q', 'red.txt');
+        git(surface, 'commit', '-qm', 'fix: the fault');
+      }
       const said = aep(surface, first, effort);
+      if (first === 'gate') eq(git(surface, 'status', '--porcelain'), '', 'aep gate leaves nothing changed');
       const closed = first === 'close' ? said : aep(surface, 'close', effort);
       const left = git(surface, 'status', '--porcelain') || node(path.join(surface, '.aep', 'scripts', 'index.mjs'), ['--check'], { cwd: surface }).stderr;
       ok(stale === 1 && said.code === 0 && closed.code === 0 && !left, `a stale index does not stop ${first}, and the close commits it`, { stale, said: said.out, closed: closed.out, left });
