@@ -18,7 +18,9 @@ commands, which took close to half a minute there.
 - **`/aep:show`: the latest version, the same way every time.** Pictures of what is new taken
   from it running, one way to start it, what is not real yet, and one question: screens of an
   app, moments of a game, what a command prints. A prototype waits for your answer; a vision
-  and a single change go on while you look. Ask for it at any time.
+  and a single change go on while you look. Ask for it at any time. There is only ever one
+  version on your disk: your main folder where it is free, else one copy that is moved on each
+  time, and goes with all it built a day after it was last used.
 - **A vision shows you the whole early.** Its first effort is the thinnest version that works from
   start to end, and every three or four merges you are shown the latest version. The work never waits for you to
   try it.

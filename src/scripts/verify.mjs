@@ -7587,6 +7587,45 @@ section('waits', async () => {
 });
 
 // Where a project's hours went, from what its threads wrote.
+// The one copy the latest version runs from where the main checkout holds other work: made, moved on, and gone by itself.
+section('latest', async () => {
+  const repo = installedRepo('latest', { 'app.txt': 'app\n', '.aep/visions/alpha.md': '---\nstatus: active\ntitle: First fight\n---\n\n# Vision\n\nA fight.\n' });
+  const aep = aepIn(repo);
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  write(repo, 'app.txt', 'two\n');
+  git(repo, 'commit', '-qam', 'feat: two');
+  git(repo, 'checkout', '-q', '-b', 'mine', 'HEAD~1');
+  const latest = path.join(repo, '.aep', 'worktrees', 'latest');
+  const at = (...more) => node(script, ['page', 'version', 'alpha', ...more], { cwd: repo });
+  let r = at('--copy');
+  ok(r.code === 0 && r.stdout.includes(`in its copy, ${latest}`) && git(latest, 'rev-parse', 'HEAD') === git(repo, 'rev-parse', 'main') && git(repo, 'branch', '--show-current').trim() === 'mine', 'it gets a copy among AEP\'s own folders, and the main checkout stays where it is', r);
+  eq([at('--copy').code, fs.readdirSync(path.join(repo, '.aep', 'worktrees')).filter((name) => /^latest/.test(name))], [0, ['latest']], 'asked again, it is the same one');
+  ok(at().stdout.includes(`in its copy, ${latest}`) && git(repo, 'status', '--porcelain') === '', 'which is known, and never committed');
+  const listed = () => aep(repo, 'status', '--json').out.boards[0].disk;
+  const seen = listed();
+  ok(seen.leftovers.some((item) => /latest$/.test(item.path) && /it goes a day after/.test(item.reason)) && !seen.warnings.some((line) => /no open effort/.test(line)) && fs.existsSync(latest), 'status names it, and it stays for its day', seen);
+  const landed = git(repo, 'rev-parse', 'main').trim();
+  write(latest, 'mine.txt', 'x\n');
+  git(repo, 'branch', 'landed', 'main');
+  ok(at('--copy').code === 0 && fs.existsSync(path.join(latest, 'mine.txt')), 'what the running version wrote there does not stop the same one from being run again');
+  git(repo, 'branch', '-f', 'main', 'main~1');
+  r = at('--copy');
+  ok(r.code === 1 && /the copy of the latest version .* cannot move on: it has changes nobody committed: mine\.txt/.test(r.stdout + r.stderr), 'what somebody wrote in it is never moved over', r);
+  fs.rmSync(path.join(latest, 'mine.txt'));
+  ok(at('--copy').code === 0 && git(latest, 'rev-parse', 'HEAD') === git(repo, 'rev-parse', 'main'), 'another version takes its place, so there is only ever one');
+  git(repo, 'branch', '-f', 'main', landed);
+  git(repo, 'branch', '-D', 'landed');
+  // What it built outside itself goes with it, a day later.
+  const old = new Date(Date.now() - 25 * 3600 * 1000);
+  fs.utimesSync(path.join(latest, '.git'), old, old);
+  const gone = aep(repo, 'status', '--json').out;
+  ok(!fs.existsSync(latest) && !/worktrees.latest/.test(git(repo, 'worktree', 'list')), 'a day after it was last asked for, it is gone', [gone.boards[0].swept, gone.boards[0].disk?.leftovers]);
+  at('--copy');
+  ok(at('--end').code === 0 && !fs.existsSync(latest) && at('--end').code === 0, 'or at once when asked, which twice is no fault');
+  r = node(script, ['page', 'version', 'alpha', '--copy'], { cwd: repo, env: { ...ENV, AEP_DISK_FLOOR: '900000' } });
+  ok(r.code === 1 && /below disk-floor/.test(r.stdout + r.stderr) && !fs.existsSync(latest), 'below the project\'s disk floor none is made', r);
+});
+
 // The latest version, shown the same way each time: which one it is, what is new in it, and what it looks like.
 section('show', async () => {
   const page = await load(path.join(SCRIPTS, 'page.mjs'));
@@ -7638,21 +7677,7 @@ section('show', async () => {
   ok(/started last time with: npm run new/.test(run(null, 'alpha').stdout), 'and the default branch has one way to start, the last one given');
   // Where it can be run is a thing that can be done: the main checkout only where it can simply become it, else a copy.
   git(repo, 'checkout', '-q', '-b', 'mine', 'HEAD~1');
-  const copyLine = run(null, 'alpha').stdout;
-  const copied = / worktree add -f --detach "([^"]+)" ([0-9a-f]+)/.exec(copyLine);
-  ok(/holds other work, so run it from a copy/.test(copyLine) && copied, 'a main checkout on other work is left alone', copyLine);
-  const guard = await import(pathToFileURL(path.join(SRC, 'hooks', 'guard.mjs')).href);
-  eq(guard.decide('Bash', { command: `git -C "${repo.split(path.sep).join('/')}" worktree add -f --detach "${copied[1]}" ${copied[2]}` }, { cwd: repo }).decision ?? 'allow', 'allow', 'and the guard lets the copy be made');
-  git(repo, 'worktree', 'add', '-q', '--detach', copied[1], copied[2]);
-  ok(/latest" checkout --detach/.test(run(null, 'alpha').stdout) && git(repo, 'status', '--porcelain') === '', 'which the next version takes over, and which is never committed');
-  ok((aep(repo, 'status', '--json').out.boards[0].disk.leftovers ?? []).some((item) => /latest$/.test(item.path) && /to try; once nobody does: git worktree remove/.test(item.reason)), 'status lists it until it is removed');
-  git(repo, 'worktree', 'remove', copied[1]);
-  // What a removal left behind is no copy: git in it would move the main checkout.
-  fs.mkdirSync(copied[1], { recursive: true });
-  ok(/worktree add -f --detach "[^"]*\/latest"/.test(run(null, 'alpha').stdout), 'an empty folder left there is filled again');
-  write(copied[1], 'node_modules/left.txt', 'x\n');
-  ok(/worktree add -f --detach "[^"]*\/latest-2"/.test(run(null, 'alpha').stdout) && !/ checkout --detach /.test(run(null, 'alpha').stdout), 'and one with files in it is left alone', run(null, 'alpha').stdout);
-  fs.rmSync(copied[1], { recursive: true, force: true });
+  ok(/holds other work: run this again with --copy/.test(run(null, 'alpha').stdout), 'a main checkout on other work is left alone', run(null, 'alpha').stdout);
   git(repo, 'checkout', '-q', 'main');
 
   // Written out, a page holds no picture: they are printed apart, for the message.

@@ -1,7 +1,7 @@
 ---
-status: implemented
+status: accepted
 title: AEP 5.9, faster tasks
-build: 3
+build: 4
 effort: high
 merge: human
 bypass: never
@@ -59,7 +59,8 @@ not just games apps, programing lanauges anything software", to be enacted in 5.
 - [x] `/aep:prototype`: an interview, a rough version in a folder and branch of its own that no gate, review or pull request touches, handed over with how to try it, and changed as often as asked. `skills/prototype.md`, `aep prototype`; section prototype 47/47.
 - [x] A liked one becomes an effort or a vision through a second interview, with its record beside the work; its history never lands, and what was taken from it is said. Section prototype.
 - [x] A vision's first effort is the thinnest whole the human can try, and it hands them the product again every three or four merges. `skills/vision.md`, `skills/vision/running.md`; section prototype.
-- [x] `/aep:show` puts a version in front of the human one way each time: pictures from that version running or what it prints, how to start it, what is not real, one question. A prototype waits; a vision and an effort go on; the latest is there on request. `skills/show.md`, `aep page version`; section show 42/42.
+- [x] `/aep:show` puts a version in front of the human one way each time: pictures from that version running or what it prints, how to start it, what is not real, one question. A prototype waits; a vision and an effort go on; the latest is there on request. `skills/show.md`, `aep page version`; section show 37/37.
+- [x] There is only ever one version on the disk: the main checkout where it is free, else one copy under AEP's own disk rules, moved on each time and removed with what it built a day after it was last asked for; what a person wrote there is never lost. `aep page version --copy`; section latest 10/10.
 - [x] `specs.md`, the changelog and `verify.mjs` cover all of it, the whole suite passes, and `aep check` has no failure. 4,431 passed, 0 failed; check 0 failures; two review rounds in each of three builds, every finding fixed, the last round's fixes checked by tests.
 
 # Out of scope
@@ -74,6 +75,7 @@ Evals of AEP's rules, which come after with this report. Changing any other proj
 - **A prototype's record lives on its own branch only**, so its path in an effort's history, or a commit with the author and time of one of the prototype's, is the proof that it was carried over, which `close` reads. A squash leaves none, so the spec's own line tells of it.
 - **Long tests run apart from the command that asked**, and write down how they ended: a runtime stops long commands, and a failure nobody heard would otherwise be skipped past.
 - **Build 3: the human added one skill for how a version is shown.** It joins this release because the prototype and the vision both hand one over. Its review also reads the last speed sweep, which came after build 2's rounds.
+- **Build 4: the latest version keeps one folder, and it goes by itself.** The human asked what a version every few merges does to the disk, and the copy it ran from had no floor, no trimming and nobody to remove it. It deletes a worktree, so one more reviewer reads it.
 - **A page an agent writes out holds no picture**: as text one costs more than the rest of the page, so the pictures go in the message by their files.
 - **A conflict in `.aep/index.md` alone is settled by writing it again**: it is made from the files.
 

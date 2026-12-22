@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { boardFor, knownBase } from './aep.mjs';
+import { boardFor, copyLatest, endCopy, knownBase, latestCopy, locate } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
@@ -378,8 +378,8 @@ function versionFor(top, root, name) {
   }
   if (rough && !other) scope = { kind: 'prototype', key: `prototype ${rough.prototype}`, title: rough.name, ref: rough.branch, folder: rough.surface, open: `aep prototype ${rough.prototype}`, start: rough.try };
   if (!scope.ref) return { stop: 'no default branch was found, so nothing says which version is the latest' };
-  const version = versionOf(board.repo, aep, scope);
-  return version ? { aep, version, other: other?.branch ?? null } : { stop: `${scope.ref} has no commit to show` };
+  const version = versionOf(board.repo, aep, scope, latestCopy(board.repo));
+  return version ? { repo: board.repo, aep, version, other: other?.branch ?? null } : { stop: `${scope.ref} has no commit to show` };
 }
 
 export function run(root, args = { positional: [], flags: {} }) {
@@ -391,6 +391,19 @@ export function run(root, args = { positional: [], flags: {} }) {
   if (kind === 'version') {
     shown = versionFor(path.dirname(root), root, name);
     if (shown.stop) return stop(shown.stop);
+    if (flags.end === true) {
+      const ended = endCopy(locate(path.join(shown.repo, '.aep')));
+      return ended && !ended.removed ? stop(`${ended.surface} stays: ${ended.why}`) : { code: 0, output: { removed: Boolean(ended), summary: ended ? `removed ${ended.surface}, with what it built` : 'the latest version has no copy here' } };
+    }
+    if (flags.copy === true) {
+      if (!['project', 'vision'].includes(shown.version.kind)) return stop(`it runs ${shown.version.where}: --copy is for the default branch`);
+      try {
+        const surface = copyLatest(shown.repo, shown.version.commit);
+        shown.version.where = `in its copy, ${surface}, which goes by itself a day after it was last asked for`;
+      } catch (error) {
+        return stop(error.message);
+      }
+    }
     if (typeof flags.input !== 'string') {
       const { version } = shown;
       const text = [

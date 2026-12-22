@@ -58,9 +58,8 @@ import { testsHere } from './tests.mjs';
 import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
-import { isCopy } from './shown.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
-import { NO_EFFORT, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
+import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
   gb as gbOf, madeFor, marksOf, reachOf, releaseLettersInto, treeSize, trimCargo, unmapped, windowsLike,
@@ -321,7 +320,7 @@ function baseName(base, repo) {
 // --- where things are -----------------------------------------------------------
 
 /** The repository this run stands in, its main checkout, and where `.aep/` sits in both. */
-function locate(root) {
+export function locate(root) {
   const [repo, inner = ''] = git(path.dirname(root), ['rev-parse', '--show-toplevel', '--show-prefix']).split(/\r?\n/);
   const aepRel = `${inner}${path.basename(root)}`.replace(/\/+$/, '');
   const main = worktreeList(repo)[0]?.path ?? repo;
@@ -1824,6 +1823,12 @@ export function sweep(where) {
       }
     }
 
+    // The copy of the latest version, a day after it was last asked for.
+    const copy = endCopy(where, { idle: true });
+    if (copy?.removed) out.removed.push(copy.surface);
+    else if (copy) out.kept.push({ surface: copy.surface, reason: copy.why });
+    out.letters.push(...(copy?.letters ?? []));
+
     // Letters into the project whose folder is gone.
     const stale = driveLetters({ fresh: true }).filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))) && !fs.existsSync(item.target));
     if (stale.length > 0) {
@@ -3220,11 +3225,15 @@ function spareLong(where, { effort, surface, file, key, command, why }) {
 }
 
 // The base's own run has a worktree of its own, kept between runs, so a night's
-// run builds only what changed since the last.
-const LONG_TREE = 'long-tests';
+// run builds only what changed since the last. So has the latest version, to
+// try, where the main checkout holds other work: one folder, moved on each time.
+const LONG_TREE = { name: 'long-tests', of: "the long tests' worktree" };
+const COPY_TREE = { name: 'latest', of: 'the copy of the latest version' };
+/** How long after it was last asked for that copy stays, in ms: a day. */
+const COPY_STAYS = 24 * 3600 * 1000;
 
-/** What keeps the long tests' worktree from being moved or removed, or null: anything in it that is not theirs. */
-function heldLongTree(where, tree) {
+/** What keeps such a worktree from being moved or removed, or null: anything in it that is not its own. */
+function heldTree(where, tree) {
   askAgain();
   const dirty = dirtyPaths(tree.path);
   if (dirty.length) return `it has changes nobody committed: ${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ''}`;
@@ -3235,14 +3244,65 @@ function heldLongTree(where, tree) {
 /** Whether a detached worktree's commits are on no branch, here or on a remote. */
 const lostWith = (where, tree) => !git(where.repo, ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', git(tree.path, ['rev-parse', 'HEAD']), 'refs/heads', 'refs/remotes'], { allowFail: true });
 
-const longTree = (where) => worktreeList(where.repo).find((tree) => same(tree.path, path.join(worktreesDir(where), LONG_TREE)) && !tree.prunable) ?? null;
+const keptTree = (where, { name }) => worktreeList(where.repo).find((tree) => same(tree.path, path.join(worktreesDir(where), name)) && !tree.prunable) ?? null;
+const longTree = (where) => keptTree(where, LONG_TREE);
+
+/** The copy of the latest version, or null: `{ path, sha }`. */
+export function latestCopy(repo) {
+  const where = locate(path.join(repo, '.aep'));
+  const tree = keptTree(where, COPY_TREE);
+  return tree && fs.existsSync(tree.path) ? { path: tree.path, sha: git(tree.path, ['rev-parse', 'HEAD']) } : null;
+}
+
+/** Whether a program or a container runs from a folder; null where the machine will not say. */
+function runsFrom(dir) {
+  const said = programsRunningIn([dir]);
+  return said.items.length ? true : said.unread ? null : false;
+}
+
+/** `aep page version --copy`: that copy at `sha`, made or moved there, its setup run. */
+export function copyLatest(repo, sha) {
+  const where = locate(path.join(repo, '.aep'));
+  const old = keptTree(where, COPY_TREE);
+  const here = old && fs.existsSync(old.path) && git(old.path, ['rev-parse', 'HEAD']) === sha;
+  // At that version already: what the running product wrote there is no reason to refuse it.
+  if (here && dirtyPaths(old.path).length) {
+    touchCopy(old.path);
+    return old.path;
+  }
+  if (old && !here && runsFrom(old.path)) throw new Stop(`an older version still runs from ${old.path}: where that is yours, end it; where the human is trying it, let them finish. Then run this again`, { surface: old.path });
+  const surface = keptTreeAt(where, readSettings(aepIn(where.main, where)), sha, COPY_TREE);
+  touchCopy(surface);
+  return surface;
+}
+
+/** Counts its day from now. */
+function touchCopy(surface) {
+  const now = new Date();
+  try {
+    fs.utimesSync(path.join(surface, '.git'), now, now);
+  } catch { /* its day runs from when it was made */ }
+}
+
+/** Removes that copy with all it built, or says why it stays; `idle`: only once nobody has asked for it in a day. */
+export function endCopy(where, { idle = false } = {}) {
+  const tree = keptTree(where, COPY_TREE);
+  if (!tree || !fs.existsSync(tree.path)) return null;
+  if (idle && Date.now() - fs.statSync(path.join(tree.path, '.git')).mtimeMs < COPY_STAYS) return null;
+  if (standing(tree.path)) return { surface: tree.path, removed: false, why: 'this command runs inside it' };
+  const held = heldTree(where, tree);
+  if (held) return { surface: tree.path, removed: false, why: held };
+  if (runsFrom(tree.path) !== false) return { surface: tree.path, removed: false, why: 'something runs from it, or the machine will not say' };
+  const result = retireTree(where, tree);
+  return { surface: tree.path, removed: result.removed, letters: result.letters, ...(result.removed ? {} : { why: unfinished(tree.path, result) }) };
+}
 
 function endLongTree(where) {
   const going = runningIn(longRecord(where));
   if (going) throw new Stop(`the long tests are running there since ${clock(Date.parse(going.at))}: let them end first`);
   const tree = longTree(where);
   if (!tree) return { state: 'ended', removed: false, summary: 'the long tests have no worktree here' };
-  const held = heldLongTree(where, tree);
+  const held = heldTree(where, tree);
   if (held) throw new Stop(`${tree.path} is kept: ${held}. Look at it, then run this again${readLong(longRecord(where)).running?.ready ? '; where it is only what the last run left, aep long --base --clear removes it' : ''}`, { surface: tree.path });
   const result = retireTree(where, tree);
   return { state: 'ended', removed: result.removed, summary: result.removed ? `removed the long tests' worktree ${tree.path}; the next run makes it again` : unfinished(tree.path, result) };
@@ -3327,7 +3387,7 @@ function longOnBase(where, settings, { again, clear }) {
   let surface;
   try {
     try {
-      surface = longTreeAt(where, settings, tip);
+      surface = keptTreeAt(where, settings, tip, LONG_TREE);
     } catch (error) {
       if (cut?.ready && error instanceof Stop) error.message += `. A run from ${clock(Date.parse(cut.at))} was cut short there: where these are only what it wrote, --clear removes them and runs`;
       else if (noClear && error instanceof Stop) error.message += `. ${noClear}`;
@@ -3360,13 +3420,13 @@ function longOnBase(where, settings, { again, clear }) {
   };
 }
 
-/** The long tests' worktree at `tip`, made or moved there; refused where it holds anything that is not theirs. */
-function longTreeAt(where, settings, tip) {
-  const surface = path.join(worktreesDir(where), LONG_TREE);
-  const tree = longTree(where);
+/** A worktree kept for the base at `tip`, made or moved there; refused where it holds anything that is not its own. */
+function keptTreeAt(where, settings, tip, kept) {
+  const surface = path.join(worktreesDir(where), kept.name);
+  const tree = keptTree(where, kept);
   if (tree) {
-    const held = heldLongTree(where, tree);
-    if (held) throw new Stop(`the long tests' worktree ${surface} cannot move on: ${held}. Look at it, then run this again`, { surface });
+    const held = heldTree(where, tree);
+    if (held) throw new Stop(`${kept.of} ${surface} cannot move on: ${held}. Look at it, then run this again`, { surface });
     git(surface, ['checkout', '--quiet', '--detach', tip]);
     warm(where, settings, surface, { whenChanged: true });
     return surface;
@@ -4919,9 +4979,6 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     seen.add(norm(at));
     leftovers.push({ path: at, reason, ...extra, ...sized(at) });
   };
-  for (const tree of trees) {
-    if (fs.existsSync(tree.path) && isCopy(aepIn(where.main, where), tree.path)) add(tree.path, `the latest version, to try; once nobody does: git worktree remove "${tree.path}"`);
-  }
   for (const record of readRemoving(where)) {
     if (fs.existsSync(record.path)) add(record.path, `its removal is unfinished: ${record.first ?? 'a file'} is held by a process`);
     for (const target of [].concat(record.reach ?? [])) {
@@ -4935,6 +4992,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   }
   for (const tree of trees) {
     if (!inside(tree.path, dir)) continue;
+    if (same(tree.path, path.join(dir, COPY_TREE.name))) add(tree.path, 'the latest version, to try: it goes a day after it was last asked for, or now with aep page version --end', { stays: true });
     if (tree.branch && index.merged.includes(tree.branch)) add(tree.path, `${tree.branch} has merged`);
     const match = same(path.dirname(tree.path), dir) ? BUILDER.exec(path.basename(tree.path)) : null;
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
@@ -4948,11 +5006,12 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     ? { registry: longPathsEnabled(), git: git(where.main, ['config', '--type=bool', 'core.longpaths'], { allowFail: true }) === 'true' }
     : null;
   const offered = leftovers.filter((item) => item.clear);
+  const known = offered.length + leftovers.filter((item) => item.stays).length;
   const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
     gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
-    leftovers.length > offered.length ? `${leftovers.length - offered.length} folder${leftovers.length - offered.length > 1 ? 's' : ''} belong${leftovers.length - offered.length > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
+    leftovers.length > known ? `${leftovers.length - known} folder${leftovers.length - known > 1 ? 's' : ''} belong${leftovers.length - known > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
     undeclared.reach.length ? `${undeclared.reach.length} folder${undeclared.reach.length > 1 ? 's' : ''} outside the checkout that worktrees build into ${undeclared.reach.length > 1 ? 'are' : 'is'} not declared: ${listed(undeclared.reach.map((item) => item.path))}. Declare each under outside: in .aep/settings.md, with an owner and a cleanup` : null,
     undeclared.made.length ? `${listed(undeclared.made.map((item) => item.path))} at the drive root hold${undeclared.made.length > 1 ? '' : 's'} build output of this repository's efforts, and no outside: entry declares ${undeclared.made.length > 1 ? 'them' : 'it'}: declare ${undeclared.made.length > 1 ? 'each' : 'it'} in .aep/settings.md with an owner and a cleanup, or remove ${undeclared.made.length > 1 ? 'them' : 'it'}` : null,
@@ -5252,7 +5311,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -6351,7 +6410,8 @@ const USAGE = [
   '  page <landed|needs|blocked|plan|explain> [<name>]     a page in the one look, from your words as JSON',
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
   '  page version [<prototype|effort|vision>]              the latest version to try, with its pictures;',
-  '        [--input <file|->]                              without --input, which it is and what is new in it',
+  '        [--input <file|->]                              without --input, which it is and what is new in it;',
+  '        --copy | --end                                  a folder to run it from | removes that folder',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it; without --vision',
   '       [--on <effort>] [--issue] [--ask]                it is the session\'s vision\'s, --vision none: nobody\'s;',
   '                                                        --ask: the human wants to be asked, whatever',
