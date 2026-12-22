@@ -7,6 +7,8 @@ merge: human
 bypass: never
 allow: []
 time: "2h (five scripts and hooks with tests, two review rounds since the guard is touched, the suite twice at nine minutes; the last three efforts took about 1h 15m each and this one is larger)"
+reviewed: b1b95f2171c795a6da352b17f594ab52579fcf50
+rounds: 1
 ---
 
 # Outcome
