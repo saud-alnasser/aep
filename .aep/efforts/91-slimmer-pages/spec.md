@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: Slimmer pages in a chat
 effort: medium
 merge: human
@@ -8,6 +8,7 @@ allow: []
 time: 1h 30m
 reviewed: 729f842c273daedb8f04c6483ba1dd88152365af
 rounds: 2
+took: 1h 17m
 ---
 
 # Outcome
