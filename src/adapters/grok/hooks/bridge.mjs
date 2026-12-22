@@ -258,6 +258,7 @@ export async function finish(runtime, event) {
     cwd,
     session_id: first(event.session_id, event.conversationId),
     stop_hook_active: Boolean(first(event.stop_hook_active, event.stopHookActive, event.continuationActive)),
+    last_assistant_message: first(event.last_assistant_message, event.lastAssistantMessage),
     background_tasks: event.fullyIdle === false ? ['running'] : first(event.background_tasks, event.backgroundTasks),
   }, cwd);
   if (answer?.decision === 'block') return { reason: spelled(runtime, answer.reason) };
@@ -278,7 +279,7 @@ async function main(runtime, kind) {
     if (text) answer = row.session(text);
   } else if (kind === 'prompt' && row.prompt) {
     const cwd = folderOf(event);
-    const text = (await run('prompt.mjs', { cwd, prompt: event.prompt }, cwd))?.hookSpecificOutput?.additionalContext;
+    const text = (await run('prompt.mjs', { cwd, prompt: event.prompt, session_id: first(event.session_id, event.sessionId, event.conversationId) }, cwd))?.hookSpecificOutput?.additionalContext;
     if (text) answer = row.prompt(spelled(runtime, text));
   } else if (kind === 'stop') {
     const said = await finish(runtime, event);

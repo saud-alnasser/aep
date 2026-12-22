@@ -6,7 +6,7 @@ use-when: "setting a level or a model, naming a thread, showing a visual, waitin
 
 Only this page, the vision's (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
 and `[[skills/catchup/timers]]` name one runtime's tools. Where yours lacks a
-control, take the fallback and say so in your report; never stop for it.
+control, take the fallback.
 
 ## A skill's command, and the roles
 
@@ -33,8 +33,8 @@ raised cap, where the tool offers them.
 | Codex | `model_reasoning_effort` in `config.toml`, or `codex -c model_reasoning_effort=<level>` at launch |
 | none | nothing to set: work to the level's depth |
 
-Where you can set your own session, set it to the spec's level when you start.
-Where only the launcher can, the launcher does: the vision, or the human.
+Set your own session to the spec's level when you start; where only the launcher
+can, it does.
 
 ## Model
 
@@ -50,8 +50,7 @@ Pass the model `aep route` picked from the human's roster
 | Codex | `codex -m <model>`, or `model` in `config.toml` |
 | none | the runtime's own model |
 
-Without a cross-provider launch, run the tier on your own provider and report
-which model ran.
+Without a cross-provider launch, run the tier on your own provider.
 
 To propose a roster, ask each runtime: T3 Code's
 `orchestrator_capabilities` lists providers and models; Claude Code
@@ -65,9 +64,12 @@ explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
 none runs at its parent's, unless its definition sets
-one: the plugin's reviewer carries high, its scout and lookup medium, and only the
-parameter can lower them to a lower cap. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
+one: the plugin's reviewer carries high, its scout and lookup medium. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it
 overrides everything.
+
+Its auto mode judges a call by reading it, so write edits and deletes it can read:
+the edit tool, not a script that rewrites files; full literal paths, not variables or
+patterns; one act to a command.
 
 A workflow (`ultracode`) runs only when the human asks for one, each of its
 agents on the model and level `aep route` picks.

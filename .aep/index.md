@@ -11,6 +11,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
   - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
+  - [[skills/effort/grants]]: asking what an effort or a vision may do by itself, deciding whether a question needs the human, or a required check never ran: out of credit, a quota, an outage
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
@@ -87,9 +88,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.8.3): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.8.4): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-- 17 implemented, under efforts/
+- 18 implemented, under efforts/

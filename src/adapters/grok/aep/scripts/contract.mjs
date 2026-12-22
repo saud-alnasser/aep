@@ -87,6 +87,7 @@ export const PROTOCOL_FILES = [
   'skills/ci.md',
   'skills/effort.md',
   'skills/effort/footprint.md',
+  'skills/effort/grants.md',
   'skills/effort/helpers.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
@@ -467,8 +468,19 @@ export const MERGE_MODES = ['human', 'ask', 'auto'];
  */
 export const ALLOW_KINDS = ['force-push', 'push-base', 'push-tags', 'publish', 'release', 'write-outside', 'stack'];
 export const VISION_STATUSES = ['active', 'done'];
-/** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
-export const PRODUCT_MODES = ['human', 'vision'];
+/** Who makes the small product decisions inside the goal: the human, or the vision's or the effort's own agent, recorded and reversible. */
+export const PRODUCT_MODES = { vision: ['human', 'vision'], effort: ['human', 'effort'] };
+/**
+ * The human's usual answer for a project's new efforts, one word, kept as
+ * `new-efforts:` in their own settings.local.md for it by the hook that hears
+ * it. `aep open` turns the word into a new spec's fields. No answer reaches past
+ * one project: AEP runs in some that are not theirs.
+ */
+export const STANDING = {
+  'go-on': { merge: 'auto', bypass: 'allowed', product: 'effort' },
+  merge: { merge: 'auto', bypass: 'never', product: 'human' },
+  ask: null,
+};
 /**
  * A heartbeat: how often a vision's thread, or an effort's, catches up by
  * itself, `<minutes>m` or `<hours>h`, at least 10 minutes, or `off`. A vision
@@ -500,13 +512,14 @@ export function parseStage(value) {
  * its `stage:` says. Its record: closed (`implemented`) is land; every check
  * ticked is review; some ticked is prove; a commit past the one that opened it
  * is build; else plan. `build` is the spec's `build:`, which only a change to
- * the spec raises. Returns `{ stage, round, build, index }`.
+ * the spec raises. `mine` is how many open checks are the agent's own, where one
+ * marked `human:` is not. Returns `{ stage, round, build, index }`.
  */
-export function effortStage({ status = null, ticked = 0, total = 0, commits = 0, stage = null, build = null } = {}) {
+export function effortStage({ status = null, ticked = 0, total = 0, commits = 0, stage = null, build = null, mine = null } = {}) {
   let derived = 'plan';
   if (commits > 0) derived = 'build';
   if (ticked > 0) derived = 'prove';
-  if (total > 0 && ticked === total) derived = 'review';
+  if (total > 0 && (mine === null ? ticked === total : ticked > 0 && mine === 0)) derived = 'review';
   if (status === 'implemented') derived = 'land';
   const said = parseStage(stage);
   const pick = said && STAGES.indexOf(said.stage) >= STAGES.indexOf(derived) ? said : { stage: derived, round: null };
@@ -604,15 +617,17 @@ export function heartbeatParts(value) {
 }
 
 /**
- * The heartbeat in force: the vision's or the spec's own choices over the
- * settings', key by key, over the defaults. `on` is false for a single effort,
+ * The heartbeat in force, key by key: the human's own file for the project
+ * (`mine`), then the vision's or the spec's, then the other settings files,
+ * then the defaults. How often a thread wakes is spent from one person's usage,
+ * so theirs wins over a file they share. `on` is false for a single effort,
  * which has none until its own spec asks. One that does not read is left out,
  * and `aep check` names it.
  */
-export function heartbeatOf(own, { settings, on = true } = {}) {
-  const mine = heartbeatParts(own) ?? {};
-  const all = { ...HEARTBEAT, ...(heartbeatParts(settings) ?? {}), ...mine };
-  if (!on && !Object.keys(mine).length) all.every = 'off';
+export function heartbeatOf(own, { settings, mine, on = true } = {}) {
+  const said = heartbeatParts(own) ?? {};
+  const all = { ...HEARTBEAT, ...(heartbeatParts(settings) ?? {}), ...said, ...(heartbeatParts(mine) ?? {}) };
+  if (!on && !Object.keys(said).length) all.every = 'off';
   return { ...all, minutes: heartbeatMinutes(all.every) };
 }
 
@@ -781,20 +796,23 @@ export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outs
 /** How a page that is written out has its look: linked to the public one, the default, or carried whole. */
 export const PAGES = ['linked', 'whole'];
 /** What fits a machine, so the home may set it for every project. */
-export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat', 'pages'];
+export const MACHINE_SETTINGS = ['runtime-setup', 'disk-floor', 'disk-warn', 'builder-worktrees', 'trim-after', 'output-warn', 'heartbeat', 'vision-threads', 'pages'];
 export const PROJECT_SETTINGS = [...TEAM_SETTINGS, ...MACHINE_SETTINGS, 'cap', 'model'];
 /** What no settings file gives: a grant is the human's word in a spec or a vision, the roster is the home's. */
 const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 'a grant is given in a spec or a vision', allow: 'a grant is given in a spec or a vision', models: 'the model roster is read from ~/.aep/settings.md alone', default: 'the roster-wide settings are read from ~/.aep/settings.md alone' };
 /** The cap's names: the one written now, and the older two, still read. */
 export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
 /** What else each file's frontmatter may hold without a word about it. */
-const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'use-when']);
-const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'model', 'floor', 'use-when']);
+const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'use-when']);
+const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'model', 'floor', 'use-when']);
 /** The roster-wide settings in the home's `default:` block. */
 const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
 
+const THREADS = /^\d+$/;
+
 /** `heartbeat:` is read key by key, so a file that sets one choice leaves the others to the files before it. */
 function layered(key, before, said) {
+  if (key === 'vision-threads') return THREADS.test(String(said)) ? said : before;
   if (key !== 'heartbeat') return said;
   const [old, now] = [heartbeatParts(before), heartbeatParts(said)];
   return now === null ? before : old && Object.keys(old).length ? { ...old, ...now } : said;
@@ -803,6 +821,18 @@ function layered(key, before, said) {
 /** What is wrong with a `heartbeat:`, or null. */
 export function badHeartbeat(fields, where) {
   return heartbeatParts(fields?.heartbeat) === null ? `heartbeat in ${where} is ignored: it takes ${HEARTBEAT_SAYS}` : null;
+}
+
+/** How many efforts' threads one vision runs at once, as `vision-threads:` says; null where nothing limits it. */
+export function visionThreads(fields) {
+  const said = String(fields?.['vision-threads'] ?? '');
+  return THREADS.test(said) && Number(said) > 0 ? Number(said) : null;
+}
+
+/** What is wrong with a `vision-threads:`, or null. */
+export function badThreads(fields, where) {
+  const said = fields?.['vision-threads'];
+  return said === undefined || THREADS.test(String(said)) ? null : `vision-threads in ${where} is ignored: it is how many threads a vision runs at once, 0 for no limit`;
 }
 
 /** A `cap:` that says no level, which would lift the ceiling in silence, or null. */
@@ -815,6 +845,33 @@ export function capWithoutLevel(fields, where) {
 /** A key no settings file has, a typo most often, named so nobody believes it holds. */
 function unknownKeys(fields, known, where) {
   return Object.keys(fields).filter((key) => !known.has(key)).map((key) => `${key} in ${where} is ignored: no setting has that name`);
+}
+
+/** A usual answer in a file that cannot give it, or one no question offers. */
+function strayAnswers(fields, where, here) {
+  if (fields['new-efforts'] === undefined) return [];
+  if (!here) return [`new-efforts in ${where} is ignored: it is one person's answer for one project, kept in its .aep/${LOCAL_SETTINGS_FILE}`];
+  return Object.hasOwn(STANDING, fields['new-efforts']) ? [] : [`new-efforts in ${where} is ignored: it is ${Object.keys(STANDING).join(', ')}, written by the hook that hears the answer (aep grants --new-efforts)`];
+}
+
+/** The human's usual answer for new efforts in this project, a word of `STANDING`, or null. */
+export function usualWord(aepRoot) {
+  const said = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE)).fields['new-efforts'];
+  return typeof said === 'string' && Object.hasOwn(STANDING, said) ? said : null;
+}
+
+/**
+ * The vision a session runs, or was started for: the prompt hook writes it down
+ * when the message that starts one names it. Null where none is known.
+ */
+export function sessionVision(aepDir, session = sessionOf(process.env)) {
+  if (!session || !/^[\w-]+$/.test(session)) return null;
+  try {
+    const { vision } = JSON.parse(fs.readFileSync(path.join(aepDir, 'scratch', 'sessions', `${session}.json`), 'utf8'));
+    return /^[a-z0-9][a-z0-9-]*$/.test(vision) ? vision : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The human's settings file in `home`: `settings.md`, else the `profile.md` an earlier release wrote. */
@@ -863,11 +920,11 @@ export function committedSettings(read) {
       fields[key] = value;
       from[key] = rel;
     }
-    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`));
+    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`), badThreads(artifact.fields, `.aep/${rel}`));
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
-    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`));
+    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`), ...strayAnswers(artifact.fields, `.aep/${rel}`, false));
   }
   return { fields, from, problems: problems.filter(Boolean) };
 }
@@ -916,16 +973,18 @@ export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
   const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
   for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
   for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
-  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badHeartbeat(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
+  problems.push(...strayAnswers(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`, true));
+  problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badHeartbeat(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badThreads(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
   const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
   for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
   for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
   const wide = general.default && typeof general.default === 'object' && !Array.isArray(general.default) ? general.default : {};
+  problems.push(...strayAnswers(general, atHome, false));
   problems.push(...unknownKeys(general, HOME_KNOWN, atHome), ...unknownKeys(wide, DEFAULT_KNOWN, `default: of ${atHome}`));
-  problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`), badHeartbeat(general, atHome));
+  problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`), badHeartbeat(general, atHome), badThreads(general, atHome));
   // Two files under the two names would leave one unread and nobody told.
   if (atHome.endsWith(SETTINGS_FILE) && fs.existsSync(path.join(home, OLD_HOME_SETTINGS))) problems.push(`~/.aep/${OLD_HOME_SETTINGS} is not read, since ${atHome} is there: carry over what it still says, then delete it`);
-  return { fields, from, ownCap: capOf(own.fields), problems: problems.filter(Boolean) };
+  return { fields, from, ownCap: capOf(own.fields), ownHeartbeat: own.fields.heartbeat, problems: problems.filter(Boolean) };
 }
 
 function readArtifactIf(file) {
@@ -1261,7 +1320,7 @@ const providerKey = (provider) => {
   const name = String(provider ?? '').trim().toLowerCase();
   return PROVIDER_ALIASES[name] ?? name;
 };
-const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
+export const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
 
 /** A model id safe to hand a shell: letters, digits and the few marks real ids use. */
 const PLAIN_MODEL_ID = /^[A-Za-z0-9][\w.:/-]*$/;

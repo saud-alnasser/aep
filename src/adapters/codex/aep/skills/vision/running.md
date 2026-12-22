@@ -17,14 +17,13 @@ lives.
 ## Product calls
 
 `product: vision` in the vision file's frontmatter is the human's grant of the
-product calls inside the vision: what an effort shows, says or lets a user do,
+small product decisions inside the vision: what an effort shows, says or lets a user do,
 within `# Vision` and `# Done when`. Without it (`product: human`, the
 default), those go to the human with your recommendation.
 
-Under the grant, when an effort asks for a product call, decide it as the
-human would from the vision's taste, have the effort record it with its reason
-under `# Decisions`, and list it in your next report so the human can reverse
-it. Scope outside the vision, `# Done when` itself, and every grant stay the
+Under the grant, an effort decides them itself, as the human would from the vision's
+taste; you decide one that touches several efforts. Each is recorded with its reason
+under `# Decisions`, and listed in your report so the human can reverse it. Scope outside the vision, `# Done when` itself, and every grant stay the
 human's.
 
 ## Creative freedom, and each costly step once
@@ -66,7 +65,7 @@ to their settings.
 ## The heartbeat
 
 While efforts run, the vision keeps a heartbeat: the catch-up report on a
-timer, every 30 minutes or as the vision file's `heartbeat:` says.
+timer, every 30 minutes or as `heartbeat:` in `.aep/settings.local.md` says.
 `[[skills/catchup]]` is the whole of it: the report, arming the timer, and who
 may be woken. What a vision adds, on each beat and on every wake between them,
 before the report:
@@ -76,7 +75,8 @@ before the report:
    (`[[skills/effort/runtimes]]`).
 2. Relay what landed: read new reports, and bring the efforts a merge touches
    up to date.
-3. Launch what became ready; the report names it.
+3. Launch what became ready; the report names it, and what to hold back where
+   the human set `vision-threads`.
 
 When the human comes back, or asks where things are, run the same report
 without `--beat`, and point at the board for the rest.

@@ -239,8 +239,12 @@ function checkArtifact(root, file, out) {
   }
   if ((isVision || isSpec) && badTitle(fields.title)) out.fail(rel, badTitle(fields.title));
   if (isSpec) for (const problem of measuresOf(fields).problems) out.fail(rel, problem);
-  if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
-    out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);
+  if (isSpec && fields.grants !== undefined && !['own', 'vision'].includes(fields.grants)) {
+    out.fail(rel, `grants is "${fields.grants}", one of: vision, own`);
+  }
+  const deciders = isVision ? PRODUCT_MODES.vision : PRODUCT_MODES.effort;
+  if ((isSpec || isVision) && fields.product !== undefined && !deciders.includes(fields.product)) {
+    out.fail(rel, `product is "${fields.product}", one of: ${deciders.join(', ')}`);
   }
 
   // A closed effort is settled history: its links describe the release it was

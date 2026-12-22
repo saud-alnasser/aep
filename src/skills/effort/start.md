@@ -12,6 +12,31 @@ is one effort at all.
 The launch gave you the draft spec, and the sub-issue where there is one.
 There is nothing to settle; go to the spec.
 
+## From a vision's map, by itself
+
+The human starts one effort of a vision alone (`/aep:effort <slug>`, a row in a
+vision's `# Efforts`). The interview was the vision's, so ask nothing: read the
+vision file, open with `--vision <vision>`, and work. It has the vision's yes.
+Where they want another answer for this one, stricter or wider, `aep grants
+<effort> --own` prints that question, and its answer wins. Report to the human,
+and to the vision's thread where one runs.
+
+## An effort that joins a vision
+
+An effort that ran by itself becomes a vision's when the human says so:
+
+```
+node .aep/scripts/aep.mjs open <effort> --vision <vision>
+```
+
+It keeps its number, branch, work and pull request, and gains the vision's yes, unless
+the human said no to this one; `--vision none` takes one out. Then fit
+it, as `next` says: give it a row in the map, with what it depends on; bring its
+outcome, constraints and checks in line with the vision, raising `build:` where
+the work changes; make its issue a sub-issue; and tell its thread to
+report to the vision's. A choice already built that goes against the vision is
+changed, or asked about.
+
 ## From an issue: `/aep:effort #<n>`
 
 Read the issue and what hangs off it in one call:

@@ -15,8 +15,8 @@ shell command (the Bash tool with `run_in_background: true`) in that surface:
 
 ```
 claude -p "/goal Effort <effort> is closed with aep close, every check in its
-spec.md ticked with evidence or closed with --stop naming what only the human
-can settle, and the last message is the report: the outcome, the pull request
+spec.md that is not marked human: ticked with evidence or closed with --stop naming
+what only the human can settle, and the last message is the report: the outcome, the pull request
 URL or branch, and # Needs you.
 
 Run /aep:effort on <effort> in this worktree. Read the vision first:

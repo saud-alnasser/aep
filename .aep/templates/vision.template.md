@@ -14,9 +14,9 @@ title: <First playable>  # the subject in a few general words: names its thread 
 merge: human             # human (or ask, the same); auto: every effort merges itself once its checks pass
 bypass: never            # never; allowed: with merge: auto, an effort may merge past the repository's rules when it judges it needed
 allow: []                # acts granted to every effort: force-push, push-base, push-tags, publish, release, write-outside, stack
-product: human           # human; vision: the vision thread makes the product calls inside this vision, recorded and reversible
+product: human           # human; vision: the vision and its efforts make the small product decisions inside it, recorded and easy to undo
 # cap: { level: medium } # optional: lowers the cap on reasoning effort for this vision's efforts; it never raises it
-# heartbeat: 30m         # optional: a catch-up on a timer (at least 10m, or off), 30m when unset; { every: 30m, wake: off, report: always } for each choice
+# heartbeat: 30m         # optional: what this vision suggests; each person's own is in .aep/settings.local.md and wins. A catch-up on a timer (at least 10m, or off), 30m when unset; { every: 30m, wake: off, report: always } for each choice
 ---
 
 # Vision

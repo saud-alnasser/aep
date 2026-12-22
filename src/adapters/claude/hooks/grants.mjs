@@ -3,8 +3,10 @@
 //
 //   node grants.mjs      PostToolUse on AskUserQuestion: where the question is the
 //                        one `aep grants <effort|vision>` prints, the answer goes
-//                        into the spec's or the vision file's `merge:`, `bypass:`
-//                        and `allow:`, which the guard and `aep land` read.
+//                        into the spec's or the vision file's `merge:`, `bypass:`,
+//                        `product:` and `allow:`, which the guard and `aep land`
+//                        read; the usual answer for a project's new efforts goes into the
+//                        person's own file for that project.
 //                        PermissionDenied: what the runtime's own check refused is
 //                        kept, and the guard tells the agent at its next call to
 //                        set that step aside and go on.
@@ -33,11 +35,51 @@ export const ACTS = {
 };
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 export const HEADER = 'Permissions';
-const [MERGE, PAST, ASK] = ['Merge when checks pass', 'Also past a stuck check', 'Ask me each time'];
+const [GO, MERGE, PAST, ASK] = ['Go on by itself', 'Merge when checks pass', 'Also past a stuck check', 'Ask me each time'];
 const ALSO = 'All of that, and ';
+const SAME = 'The same as its vision';
+/** The usual answers for a project's new efforts, and the one word each is kept as in the person's file for it. No answer reaches past one project. */
+export const STANDING = { [GO]: 'go-on', [MERGE]: 'merge', [ASK]: 'ask' };
+/** How every question ends; another repository's stands just before it. */
+const ENDS = ' do without asking you again?';
+const EVERY = 'What may each new effort in this project do without asking you again?';
 
-/** The question for one effort or vision, with `acts` offered beside the merge. */
-export function questionFor({ effort = null, vision = null, acts = [] }) {
+/**
+ * The question for one effort or vision, with `acts` offered beside the merge;
+ * with `every`, the usual answer for the project's new efforts;
+ * with `under`, one effort of that vision by itself, whose answer wins over the
+ * vision's both ways; with `project`, the main checkout of another repository
+ * than the session's, named in the question so that the human sees where.
+ */
+export function questionFor({ project = null, ...rest }) {
+  if (project) {
+    const plain = questionFor(rest);
+    return { ...plain, question: plain.question.replace(ENDS, ` in the project ${project}${ENDS}`) };
+  }
+  const { effort = null, vision = null, under = null, acts = [], every = false } = rest;
+  if (under) {
+    const plain = questionFor({ effort });
+    return {
+      ...plain,
+      question: `What may effort ${effort} of the vision ${under} do without asking you again?`,
+      options: [{ label: SAME, description: `It may do what ${under} lets all of its efforts do.` }, ...plain.options],
+    };
+  }
+  return {
+    question: every ? EVERY : vision ? `What may every effort of the vision ${vision} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
+    header: HEADER,
+    multiSelect: false,
+    options: [
+      { label: GO, description: 'It merges once the required checks pass, also past a check that cannot run, such as one that is out of credit. It makes the small decisions you can undo, and lists each for you.' },
+      { label: MERGE, description: 'It merges its own pull request once the required checks pass, and asks for anything else.' },
+      ...(acts.length ? [{ label: `${ALSO}${acts.join(', ')}`, description: `It goes on by itself, and it may ${acts.map((act) => ACTS[act]).join('; ')}.` }] : []),
+      { label: ASK, description: 'It stops when it is ready, and you merge.' },
+    ],
+  };
+}
+
+/** The question 5.8.3 and older print: a plugin newer than a repository's scripts still hears its answer. */
+export function olderQuestion({ effort = null, vision = null, acts = [] }) {
   return {
     question: vision ? `What may every effort of the vision ${vision} do without asking you again?` : `What may effort ${effort} do without asking you again?`,
     header: HEADER,
@@ -51,30 +93,58 @@ export function questionFor({ effort = null, vision = null, acts = [] }) {
   };
 }
 
-/** What a question asks for, where it is that question to the letter: `{ effort | vision, acts }`, else null. */
+/**
+ * What a question asks for, where it is that question to the letter:
+ * `{ effort | vision | every, acts }`, else null; `older` where an earlier
+ * release worded it, `project` where it is about another repository.
+ */
 export function readQuestion(asked) {
+  const [, before, project] = /^(What may .+?) in the project (.+) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
+  if (project) {
+    const found = readQuestion({ ...asked, question: `${before}${ENDS}` });
+    return found && !found.every && !found.older ? { ...found, project } : null;
+  }
+  const asIs = (want) => asked.header === want.header && !asked.multiSelect && asked.options?.length === want.options.length
+    && want.options.every((option, i) => asked.options[i].label === option.label && asked.options[i].description === option.description);
+  if (asked?.question === EVERY) return asIs(questionFor({ every: true })) ? { effort: null, vision: null, every: true, acts: [] } : null;
+  const [, one, over] = /^What may effort (\S+) of the vision (\S+) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
+  if (one) {
+    return NAME.test(one) && NAME.test(over) && asIs(questionFor({ effort: one, under: over })) ? { effort: one, vision: null, under: over, every: false, acts: [] } : null;
+  }
   const [, vision, effort] = /^What may (?:every effort of the vision (\S+)|effort (\S+)) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
   if (!NAME.test(vision ?? effort ?? '')) return null;
   const also = (asked.options ?? []).map((option) => String(option?.label)).find((label) => label.startsWith(ALSO));
   const acts = also ? also.slice(ALSO.length).split(', ') : [];
   if (!acts.every((act) => Object.hasOwn(ACTS, act))) return null;
-  const want = questionFor({ effort, vision, acts });
-  const same = asked.header === want.header && !asked.multiSelect && asked.options.length === want.options.length
-    && want.options.every((option, i) => asked.options[i].label === option.label && asked.options[i].description === option.description);
-  return same ? { effort: effort ?? null, vision: vision ?? null, acts } : null;
+  const found = { effort: effort ?? null, vision: vision ?? null, every: false, acts };
+  if (asIs(questionFor({ effort, vision, acts }))) return found;
+  return asIs(olderQuestion({ effort, vision, acts })) ? { ...found, older: true } : null;
 }
 
-/** The fields an answer sets, or null where they answered in their own words. */
-export function fieldsFor(answer, acts) {
-  if (answer === ASK) return { merge: 'human', bypass: 'never', allow: [] };
-  if (answer === MERGE) return { merge: 'auto', bypass: 'never', allow: [] };
-  if (answer === PAST) return { merge: 'auto', bypass: 'allowed', allow: [] };
-  if (acts.length && answer === `${ALSO}${acts.join(', ')}`) return { merge: 'auto', bypass: 'allowed', allow: acts };
+/**
+ * The fields an answer sets, or null where they answered in their own words.
+ * `product:` names who makes the small decisions; the older question never
+ * asked about them, so its answer leaves that field alone.
+ */
+export function fieldsFor(answer, { acts = [], vision = null, under = null, every = false, older = false } = {}) {
+  if (under) {
+    if (answer === SAME) return { grants: 'vision', merge: 'human', bypass: 'never', product: 'human', allow: [] };
+    const own = fieldsFor(answer);
+    return own && { grants: 'own', ...own };
+  }
+  if (every) return Object.hasOwn(STANDING, answer) ? { 'new-efforts': STANDING[answer] } : null;
+  const itself = older ? {} : { product: vision ? 'vision' : 'effort' };
+  const theirs = older ? {} : { product: 'human' };
+  if (answer === ASK) return { merge: 'human', bypass: 'never', ...theirs, allow: [] };
+  if (answer === MERGE) return { merge: 'auto', bypass: 'never', ...theirs, allow: [] };
+  if (answer === (older ? PAST : GO)) return { merge: 'auto', bypass: 'allowed', ...itself, allow: [] };
+  if (acts.length && answer === `${ALSO}${acts.join(', ')}`) return { merge: 'auto', bypass: 'allowed', ...itself, allow: acts };
   return null;
 }
 
-/** `text` with the three fields set in its frontmatter, each saying whose they are; null where it has none. */
-export function withGrants(text, fields, day = new Date().toISOString().slice(0, 10)) {
+/** `text` with the fields set in its frontmatter, each saying whose they are; null where it has none, unless `make` says to add it. */
+export function withGrants(text, fields, day = new Date().toISOString().slice(0, 10), { make = false } = {}) {
+  if (make && !/^\uFEFF?---\r?\n/.test(text)) return withGrants(`---\n\n---\n\n${text}`, fields, day).replace(/^---\n\n/, '---\n');
   const block = /^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---)/.exec(text);
   if (!block) return null;
   const eol = block[1].endsWith('\r\n') ? '\r\n' : '\n';
@@ -99,15 +169,15 @@ export function withGrants(text, fields, day = new Date().toISOString().slice(0,
  * the branch each effort is on: `{ kind, file, for }`, or `{ stop }` with why
  * there is no such place, as for a finished effort.
  */
-function placeOf(name, project) {
-  const asked = spawnSync(process.execPath, [path.join(project.top, '.aep', 'scripts', 'aep.mjs'), 'grants', name], { cwd: project.top, encoding: 'utf8', windowsHide: true, timeout: 20000 });
+function placeOf(names, project) {
+  const asked = spawnSync(process.execPath, [path.join(project.top, '.aep', 'scripts', 'aep.mjs'), 'grants', ...names], { cwd: project.top, encoding: 'utf8', windowsHide: true, timeout: 20000 });
   let said = null;
   try {
     said = JSON.parse(asked.stdout);
   } catch {
     // Said below.
   }
-  return said?.into ? { ...said.into, for: said.for, still: said.still } : { stop: said?.stop ?? 'aep grants gave no answer' };
+  return said?.into ? { ...said.into, for: said.for, still: said.still, under: said.under ?? null } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
 /** Records the answers of one call; returns what to tell the agent, or null where AEP asked nothing. */
@@ -117,20 +187,34 @@ export function record(event) {
     if (asked?.header !== HEADER) continue;
     const wanted = readQuestion(asked);
     if (!wanted) {
-      said.push('Nothing was recorded: the question was not the one node .aep/scripts/aep.mjs grants <effort|vision> prints. Ask that one as it stands.');
+      said.push('Nothing was recorded: the question was not the one node .aep/scripts/aep.mjs grants <effort|vision> (or --new-efforts) prints. Ask that one as it stands.');
       continue;
     }
-    const fields = fieldsFor(event.tool_response?.answers?.[asked.question], wanted.acts);
+    let fields = fieldsFor(event.tool_response?.answers?.[asked.question], wanted);
+    const name = wanted.vision ?? wanted.effort ?? 'new efforts';
     if (!fields) {
-      said.push(`They answered in their own words, so no permission was recorded for ${wanted.vision ?? wanted.effort}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down.`);
+      said.push(`They answered in their own words, so no permission was recorded for ${name}. Do what they said; where it is a yes, ask once more with the same question, since only a picked option is written down; where it is a no, ${wanted.vision ? 'take back in its file each line they said no to (merge: human, bypass: never, product: human, allow: []), with their words after a #' : wanted.every ? 'leave new-efforts out of their file' : 'write grants: own and merge: human in its spec, with their words after a #, so that no usual answer or vision\'s yes goes over it'}.`);
       continue;
     }
-    const project = projectOf(event.cwd ?? process.cwd());
-    const name = wanted.vision ?? wanted.effort;
-    const place = project ? placeOf(name, project) : { stop: 'this is no repository on AEP' };
+    const project = projectOf(wanted.project ?? event.cwd ?? process.cwd());
+    let place = wanted.project && project?.main.replace(/\\/g, '/') !== wanted.project ? { stop: `${wanted.project} is not the main checkout of a repository on AEP` } : project ? placeOf(wanted.every ? ['--new-efforts'] : [name, ...(wanted.under ? ['--own'] : [])], project) : { stop: 'this is no repository on AEP' };
+    if (wanted.every && !place.stop) {
+      const before = fs.existsSync(place.file) ? fs.readFileSync(place.file, 'utf8') : '# Settings\n';
+      fs.mkdirSync(path.dirname(place.file), { recursive: true });
+      fs.writeFileSync(place.file, withGrants(before, fields, undefined, { make: true }), 'utf8');
+      said.push(`Recorded by a hook from the human's answer, in ${place.file}: new-efforts: ${fields['new-efforts']}. Never edit that line yourself. aep open puts it into each new spec no vision answers for; what is open already keeps what it has.`);
+      continue;
+    }
+    if (wanted.under && !place.stop && place.under !== wanted.under) {
+      said.push(`Nothing was recorded for ${name}: it is ${place.under ? `${place.under}'s` : 'no vision\'s'}, and the question named ${wanted.under}. Ask again with what aep grants ${name} --own prints.`);
+      continue;
+    }
+    // Answered about the effort alone, before it joined its vision or since: it is its own answer.
+    if (wanted.effort && !wanted.under && place.kind === 'vision') place = placeOf([name, '--own'], project);
+    if (wanted.effort && !wanted.under && place.under) fields = { grants: 'own', ...fields };
     const vision = place.kind === 'vision';
     if (place.stop || vision !== Boolean(wanted.vision)) {
-      said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `its vision, ${place.for}, decides for it, so ask for that one` : 'there is no such vision')}.`);
+      said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `${name} is a vision, and the question was about an effort` : 'there is no such vision')}.${wanted.project ? '' : ' Where it is another repository\'s, ask with what aep grants <name> --elsewhere prints there.'}`);
       continue;
     }
     if (place.kind === 'kept') {
@@ -150,9 +234,9 @@ export function record(event) {
       vision: 'It holds now for every effort of the vision: tell any that waits to go on.',
       spec: 'Commit the spec with your next commit and push it, since a merge reads it from the pushed branch.',
       draft: 'aep open carries it into the effort.',
-      kept: 'aep open puts it in the spec, so leave these three fields as the template has them.',
+      kept: 'aep open puts it in the spec, so leave these fields as the template has them.',
     }[place.kind];
-    said.push(`Recorded by a hook from the human's answer, in ${place.file}: merge: ${fields.merge}, bypass: ${fields.bypass}, allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
+    said.push(`Recorded by a hook from the human's answer, in ${place.file}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }
   return said.length ? said.join('\n') : null;
 }

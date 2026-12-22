@@ -4,14 +4,14 @@ use-when: "a change is wanted that fits one pull request: a feature, a fix, a re
 
 # /aep:effort: one change, owned end to end
 
-You own this effort from request to finished branch. The steps are the usual
-order; the checks decide when it is done.
+You own this effort from request to finished branch; its checks decide when it
+is done.
 
 ## 1. Understand
 
 First settle where the effort starts, per `[[skills/effort/start]]`: a
-vision's launch, an issue (`/aep:effort #<n>`), or a description, which may
-match an open issue or turn out to be a vision.
+vision's launch or map, an issue (`/aep:effort #<n>`), or a description. A
+vision's effort was settled in its interview: ask nothing, go to work.
 
 Read `index.md`, `product.md` if there is one, the rules, contexts and
 references that apply, and the code to change. If it comes from a vision, read its file: the launch
@@ -23,24 +23,23 @@ settings files if not already shown.
 Questions belong up front, and only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
 with your recommended answer, and only where the answer would change what you
-build. Beside them, unless its vision answered it, put the question `aep grants
-<slug>` prints: what it may do without them. If the human said not to ask, write your assumptions in the spec, keep
-`merge: human`, and go.
+build. Beside them, unless its vision or their usual answer covers it, put the
+question `aep grants <slug>` prints: what it may do without them. If the human
+said not to ask, write your assumptions in the spec, keep `merge: human`, and
+go. What comes up later waits for the report.
 
 ## 2. Spec and open
 
-Sharpen the task first (`[[skills/effort/sharpen]]`), then write
+Sharpen the task (`[[skills/effort/sharpen]]`), write
 `.aep/scratch/<slug>/spec.md` from `[[templates/spec.template]]`, with
 `effort:`, and `role:` or `model:` as the table says, from `[[skills/effort/levels]]`:
 
 - **Outcome**: what is true when this lands, and for whom.
 - **Constraints**: hard limits only.
-- **Checks**: each one runnable or observable by someone else. They are how
-  you and the reviewer know it works: be sharp.
+- **Checks**: each one runnable or observable by someone else.
 - **Out of scope**.
 
-Size it to the change: a fix is five lines, a feature a page. Settle an
-open approach in `notes/`.
+Size it to the change: a fix is five lines, a feature a page.
 
 Then open it:
 
@@ -48,19 +47,16 @@ Then open it:
 node .aep/scripts/aep.mjs open <slug> [--vision <vision>] [--on <effort>] [--number <n>]
 ```
 
-Work only in the `surface` it prints, and give your thread the `name` it
-prints, now and whenever it changes (`[[skills/effort/runtimes]]`). Where `tracker:` is on, follow
+Work only in the `surface` it prints, and give your thread its `name`, now and
+whenever it changes (`[[skills/effort/runtimes]]`). Where `tracker:` is on, follow
 `[[skills/effort/tracker]]`.
-A completion condition (Claude Code's `/goal`) is set by the message that
-started you, never by you; where one is set, it holds you to your checks.
 
 ## 3. Build
 
 You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Subtract before
-you add: first remove the dead code, redundant checks and stale references the
-change touches. Fix root causes. Keep
+you add: remove the dead code and stale references the change touches. Fix root causes. Keep
 the diff on this effort: an unrelated problem goes under `# Needs you`,
 unless their settings say fix it now.
 
@@ -77,6 +73,7 @@ Load a page when it applies:
 | you start a program, or write elsewhere | `[[skills/effort/footprint]]` |
 | a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
+| a question comes up, or a check never ran | `[[skills/effort/grants]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is
 proven ticked, choices noted, with the edit tool, not a script. The next agent and board read nothing else.
@@ -118,12 +115,16 @@ blocked, close with
 
 ## Report
 
-End with: what changed and why it matters, the evidence, your
-decisions, what needs the human, the branch or pull request, and at most one
-`New word:` line (`[[skills/write]]`).
+One last message: what changed and why it matters, the evidence, the branch or
+pull request, then two lists:
+
+- **What needs you**: each asked as a question, with what it is for, what waits
+  on it, and your recommendation; what is theirs to try too.
+- **What I decided**: each small decision, and how to undo it.
+
+At most one `New word:` line (`[[skills/write]]`).
 Where the message that started you names a thread or session to report to,
-sending the report there is your last action, whatever the outcome. Under a
-grant, report once `land` has closed the effort, and again once it merged.
+sending the report there is your last action. Under a grant, report once `land` closed the effort, and again once it merged.
 
 ## Resuming
 

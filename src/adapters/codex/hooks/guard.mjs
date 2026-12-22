@@ -233,9 +233,10 @@ function mainCheckout(where) {
  * commits, never what a session claims; nothing on another copy of the base can
  * hide a spec; a commit this clone does not have is not read (fetch first).
  * A pull request that changes, deletes or renames any other effort spec is
- * granted nothing: with renames off, a rename is a deletion.
+ * granted nothing: with renames off, a rename is a deletion. `grants: own`
+ * leaves the vision's out.
  */
-function grantAt(head, base, where) {
+export function grantAt(head, base, where) {
   const none = { merge: false, bypass: false };
   const sha = /^[0-9a-f]{7,64}$/i;
   if (!sha.test(head ?? '') || !sha.test(base ?? '')) return none;
@@ -271,7 +272,8 @@ function grantAt(head, base, where) {
   };
   const grants = added.map((file) => {
     const text = git(where, ['show', `${head}:${file}`]);
-    const vision = visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
+    // An answer of the effort's own is the human's last word on it, the stricter one too.
+    const vision = fieldIn(text, 'grants') === 'own' ? {} : visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
     return {
       merge: fieldIn(text, 'merge') === 'auto' || vision.merge === 'auto',
       bypass: fieldIn(text, 'bypass') === 'allowed' || vision.bypass === 'allowed',
@@ -387,7 +389,7 @@ function effortAt(where, base) {
   for (const { rel, text } of specs) {
     const named = fieldIn(text, 'vision');
     vision ??= named;
-    const own = new Set([...listIn(text, 'allow'), ...visionAllow(rel, named)]);
+    const own = new Set([...listIn(text, 'allow'), ...(fieldIn(text, 'grants') === 'own' ? [] : visionAllow(rel, named))]);
     allow = allow ? new Set([...allow].filter((kind) => own.has(kind))) : own;
   }
   return { vision, allow: [...allow] };
@@ -1993,7 +1995,7 @@ export function clock(toolInput, { cwd = process.cwd(), by = null, now = Date.no
   const next = { ...before, ms: before.ms + (gap > 0 && gap < PAUSE_MS ? gap : 0), at: now };
   const [goal, worked] = [goalOf(text), Math.round(next.ms / 60000)];
   const mark = !goal || by ? 0 : worked >= goal ? 100 : worked >= goal * 0.75 ? 75 : 0;
-  const boxes = mark ? text.match(/^- \[[ x]\]/gim) ?? [] : [];
+  const boxes = mark ? text.match(/^- \[[ x]\](?!\s*human:)/gim) ?? [] : [];
   const open = boxes.filter((box) => !/x/i.test(box)).length;
   const old = before.told?.of === goal ? before.told.at : 0;
   const says = open > 0 && mark > old;
@@ -2042,7 +2044,8 @@ export function timeDue(toolName, toolInput, cwd = process.cwd()) {
     return `${effort} has no working time to aim for, so this commit waits for your estimate. ${set} says what finished efforts took here; ${set} <2h> --why "<what it counts on>" sets yours: what the work needs, with nothing added to be safe. Then commit again.`;
   }
   const goal = goalOf(text);
-  const boxes = text.match(/^- \[[ x]\]/gim) ?? [];
+  // One only the human can run takes no time of the agent's.
+  const boxes = text.match(/^- \[[ x]\](?!\s*human:)/gim) ?? [];
   const open = boxes.filter((box) => !/x/i.test(box)).length;
   const file = path.join(project.main, '.aep', 'scratch', effort, 'time.json');
   if (!goal || !open || !fs.existsSync(file)) return null;
@@ -2159,7 +2162,7 @@ function ownModel(input, context) {
 }
 
 /** The question `aep grants` prints, which only a person answers. */
-const GRANTS_QUESTION = /What may (?:every effort of the vision|effort) \S+ do without asking you again\?/;
+const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+(?: of the vision \S+)?|each new effort in this project)(?: in the project .+?)? do without asking you again\?/;
 
 /** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
 function answersForThem(toolName, input, cwd) {

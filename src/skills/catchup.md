@@ -65,10 +65,11 @@ heartbeat: { every: 1h, wake: off, report: always }  # every choice
 | `wake` | `on`: a beat may wake a thread that stopped | `on` |
 | `report` | `changes`: one line where nothing changed; `always`: the whole report | `changes` |
 
-It sits in the vision file or the effort's spec, else in a settings file. The
-nearest wins, choice by choice, and `aep settings` shows what is in force. `every` and `off` from the
-human write it there; a "never" or "always" for every project goes to their
-settings (`[[skills/learn/home]]`).
+A vision's sits in the human's `.aep/settings.local.md`, which git never sees: how
+often it wakes is spent from their usage. That wins over the vision file, then over
+the other settings files, choice by choice. A single effort has one only where its
+spec says so. `every` and `off` from the human are written there; a "never" or
+"always" for every project goes to `~/.aep/settings.md`.
 
 **Arm it** when a vision's first effort launches, or an effort's spec asks for
 one, the way `[[skills/catchup/timers]]` says. Look for this thread's timer
