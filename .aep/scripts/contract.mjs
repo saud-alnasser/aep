@@ -457,9 +457,14 @@ export function useWhenProblems(value, { heading = '', name = '', directory = ''
 export const SPEC_STATUSES = ['draft', 'accepted', 'implemented'];
 /**
  * Who merges an effort: the human (`ask` is the same, in the human's own word:
- * the effort asks, the human merges), or the effort itself once its checks pass.
+ * the effort asks, the human merges), or the effort itself once its checks pass;
+ * `upgrade`, which `aep open` writes from the usual answer for upgrades, only
+ * while the pull request changes nothing but AEP's own files.
  */
-export const MERGE_MODES = ['human', 'ask', 'auto'];
+export const MERGE_MODES = ['human', 'ask', 'auto', 'upgrade'];
+
+/** The files an AEP upgrade may change under `merge: upgrade`: the guard has the same rule. */
+export const UPGRADE_FILES = /^(?:(?:.*\/)?\.aep\/.+|(?:.*\/)?(?:AGENTS|CLAUDE|GEMINI)\.md|\.gitignore|\.gitattributes)$/;
 
 /**
  * The acts an `allow:` list grants by name: those the guard reserves for the
@@ -467,8 +472,19 @@ export const MERGE_MODES = ['human', 'ask', 'auto'];
  */
 export const ALLOW_KINDS = ['force-push', 'push-base', 'push-tags', 'publish', 'release', 'write-outside', 'stack'];
 export const VISION_STATUSES = ['active', 'done'];
-/** Who makes the product calls inside a vision's scope: the human, or the vision thread, recorded and reversible. */
-export const PRODUCT_MODES = ['human', 'vision'];
+/** Who makes the small product decisions inside the goal: the human, or the vision's or the effort's own agent, recorded and reversible. */
+export const PRODUCT_MODES = { vision: ['human', 'vision'], effort: ['human', 'effort'] };
+/**
+ * The human's usual answers, one word each, kept in their own settings by the
+ * hook that hears them: `new-efforts:` in the project's settings.local.md and
+ * `upgrades:` at home. `aep open` turns the word into a new spec's fields.
+ */
+export const STANDING = {
+  'go-on': { merge: 'auto', bypass: 'allowed', product: 'effort' },
+  past: { merge: 'auto', bypass: 'allowed', product: 'human' },
+  merge: { merge: 'auto', bypass: 'never', product: 'human' },
+  ask: null,
+};
 /**
  * A heartbeat: how often a vision's thread, or an effort's, catches up by
  * itself, `<minutes>m` or `<hours>h`, at least 10 minutes, or `off`. A vision
@@ -788,8 +804,8 @@ const NOT_SETTINGS = { merge: 'a grant is given in a spec or a vision', bypass: 
 /** The cap's names: the one written now, and the older two, still read. */
 export const CAP_SETTINGS = ['cap', 'level-cap', 'effort-cap'];
 /** What else each file's frontmatter may hold without a word about it. */
-const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'use-when']);
-const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'model', 'floor', 'use-when']);
+const PROJECT_KNOWN = new Set([...PROJECT_SETTINGS, ...CAP_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'upgrades', 'use-when']);
+const HOME_KNOWN = new Set([...MACHINE_SETTINGS, ...CAP_SETTINGS, ...TEAM_SETTINGS, ...Object.keys(NOT_SETTINGS), 'new-efforts', 'upgrades', 'model', 'floor', 'use-when']);
 /** The roster-wide settings in the home's `default:` block. */
 const DEFAULT_KNOWN = new Set(['model', 'floor', 'cap']);
 
@@ -815,6 +831,38 @@ export function capWithoutLevel(fields, where) {
 /** A key no settings file has, a typo most often, named so nobody believes it holds. */
 function unknownKeys(fields, known, where) {
   return Object.keys(fields).filter((key) => !known.has(key)).map((key) => `${key} in ${where} is ignored: no setting has that name`);
+}
+
+/** A usual answer in a file that cannot give it, or one no question offers. */
+function strayAnswers(fields, where, here) {
+  const homes = { 'new-efforts': `.aep/${LOCAL_SETTINGS_FILE}`, upgrades: `~/.aep/${SETTINGS_FILE}` };
+  return Object.keys(homes).filter((key) => fields[key] !== undefined).map((key) => {
+    if (key !== here) return `${key} in ${where} is ignored: it is one person's answer, kept in ${homes[key]}`;
+    const words = Object.keys(STANDING).filter((word) => key !== 'upgrades' || word !== 'go-on');
+    return words.includes(fields[key]) ? null : `${key} in ${where} is ignored: it is ${words.join(', ')}, written by the hook that hears the answer (aep grants --${key})`;
+  }).filter(Boolean);
+}
+
+/** The human's usual answers in force here: `{ efforts, upgrades }`, each a word of `STANDING` or null. */
+export function standingAnswers(aepRoot, { home = aepHome() } = {}) {
+  const own = readArtifactIf(path.join(mainAep(aepRoot), LOCAL_SETTINGS_FILE)).fields['new-efforts'];
+  const wide = readArtifactIf(homeSettings(home)).fields.upgrades;
+  const word = (said) => (typeof said === 'string' && Object.hasOwn(STANDING, said) ? said : null);
+  return { efforts: word(own), upgrades: word(wide) === 'go-on' ? null : word(wide) };
+}
+
+/**
+ * The vision a session runs, or was started for: the prompt hook writes it down
+ * when the message that starts one names it. Null where none is known.
+ */
+export function sessionVision(aepDir, session = sessionOf(process.env)) {
+  if (!session || !/^[\w-]+$/.test(session)) return null;
+  try {
+    const { vision } = JSON.parse(fs.readFileSync(path.join(aepDir, 'scratch', 'sessions', `${session}.json`), 'utf8'));
+    return /^[a-z0-9][a-z0-9-]*$/.test(vision) ? vision : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The human's settings file in `home`: `settings.md`, else the `profile.md` an earlier release wrote. */
@@ -867,7 +915,7 @@ export function committedSettings(read) {
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);
-    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`));
+    problems.push(...unknownKeys(artifact.fields, PROJECT_KNOWN, `.aep/${rel}`), ...strayAnswers(artifact.fields, `.aep/${rel}`, null));
   }
   return { fields, from, problems: problems.filter(Boolean) };
 }
@@ -916,11 +964,13 @@ export function settingsOf(aepRoot, { home = aepHome(), shared = false } = {}) {
   const problems = [...team.problems, ...own.errors.map((error) => `.aep/${LOCAL_SETTINGS_FILE} frontmatter, ${error}`)];
   for (const key of TEAM_SETTINGS) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: it is the team's, set in .aep/${SETTINGS_FILE}`);
   for (const [key, why] of Object.entries(NOT_SETTINGS)) if (own.fields[key] !== undefined) problems.push(`${key} in .aep/${LOCAL_SETTINGS_FILE} is ignored: ${why}`);
+  problems.push(...strayAnswers(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`, 'new-efforts'));
   problems.push(...unknownKeys(own.fields, PROJECT_KNOWN, `.aep/${LOCAL_SETTINGS_FILE}`), capWithoutLevel(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`), badHeartbeat(own.fields, `.aep/${LOCAL_SETTINGS_FILE}`));
   const atHome = `~/.aep/${path.basename(homeSettings(home))}`;
   for (const key of [...TEAM_SETTINGS, 'model']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: it is a project's, set in its .aep/${SETTINGS_FILE}`);
   for (const key of ['merge', 'bypass', 'allow']) if (general[key] !== undefined) problems.push(`${key} in ${atHome} is ignored: ${NOT_SETTINGS[key]}`);
   const wide = general.default && typeof general.default === 'object' && !Array.isArray(general.default) ? general.default : {};
+  problems.push(...strayAnswers(general, atHome, 'upgrades'));
   problems.push(...unknownKeys(general, HOME_KNOWN, atHome), ...unknownKeys(wide, DEFAULT_KNOWN, `default: of ${atHome}`));
   problems.push(capWithoutLevel(general, atHome), capWithoutLevel(wide, `default: of ${atHome}`), badHeartbeat(general, atHome));
   // Two files under the two names would leave one unread and nobody told.
@@ -1261,7 +1311,7 @@ const providerKey = (provider) => {
   const name = String(provider ?? '').trim().toLowerCase();
   return PROVIDER_ALIASES[name] ?? name;
 };
-const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
+export const sessionOf = (env) => env.AEP_SESSION || env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID || env.T3CODE_THREAD_ID || null;
 
 /** A model id safe to hand a shell: letters, digits and the few marks real ids use. */
 const PLAIN_MODEL_ID = /^[A-Za-z0-9][\w.:/-]*$/;

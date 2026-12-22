@@ -36,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
+import { boardFor, knownBase, outputWords, refusedOf, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
@@ -534,6 +534,25 @@ export function timerOf(scope, heartbeat) {
   return { title: `${scope.title} \u00b7 heartbeat`, every: heartbeat.every, everyMs: heartbeat.minutes * 60000, message };
 }
 
+/**
+ * What the human's yes does not cover yet, in one place, so a vision asks once:
+ * for its efforts, for open ones that belong to nobody, for what the runtime
+ * refused; and what merged work left for the human to try.
+ */
+export function permissionsOf(scope, board, efforts, aep) {
+  if (scope.type !== 'vision') return [];
+  const lines = [];
+  const { slug, merge } = scope.vision;
+  const without = efforts.filter((effort) => !effort.merges).map((effort) => effort.effort);
+  if (without.length && merge !== 'auto') lines.push(`permissions: ${without.join(', ')} may not merge without the human: ask once for all of them, aep grants ${slug}`);
+  const loose = board.efforts.filter((effort) => !effort.vision && !effort.merges).map((effort) => effort.effort);
+  if (loose.length) lines.push(`permissions: ${loose.join(', ')} belong${loose.length > 1 ? '' : 's'} to no vision and wait${loose.length > 1 ? '' : 's'} for the human's own yes; one that is part of this vision: aep open <effort> --vision ${slug}`);
+  const refused = efforts.map((effort) => [effort.effort, refusedOf(aep, effort.effort).length]).filter(([, times]) => times);
+  if (refused.length) lines.push(`permissions: the runtime refused calls of ${refused.map(([effort, times]) => `${effort} (${times})`).join(', ')} this week; aep grants <effort> lists them, for the same question`);
+  if (board.to_try?.length) lines.push(`to try: tell the human once what merged work left for them: ${board.to_try.map((item) => `${item.effort}: ${item.checks.join('; ')}`).join('. ')}`);
+  return lines;
+}
+
 /** Where a beat's own extras stand, for everything, this project, and this vision or effort: those that exist. */
 function addedTo(scope, aep, file) {
   const part = (text) => /^# Heartbeat[ \t]*$/m.test(text.replace(/^```[\s\S]*?^```/gm, ''));
@@ -636,6 +655,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const markdown = renderMarkdown(report);
   if (page) fs.writeFileSync(page, withWords(chatPage(parts), markdown), 'utf8');
   const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written));
+  if (report.kind === 'heartbeat') steps.push(...permissionsOf(scope, board, efforts, aep));
   return {
     code: 0,
     output: {

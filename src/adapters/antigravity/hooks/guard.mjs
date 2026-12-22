@@ -217,6 +217,9 @@ function visionSlug(value) {
   return /^[a-z0-9][a-z0-9-]*$/.test(slug) ? slug : null;
 }
 
+/** The files an AEP upgrade may change under `merge: upgrade`, as contract.mjs has them. */
+export const UPGRADE_FILES = /^(?:(?:.*\/)?\.aep\/.+|(?:.*\/)?(?:AGENTS|CLAUDE|GEMINI)\.md|\.gitignore|\.gitattributes)$/;
+
 /** The main checkout: the first worktree git lists. */
 function mainCheckout(where) {
   const first = /^worktree (.+)$/m.exec(git(where, ['worktree', 'list', '--porcelain']) ?? '');
@@ -233,7 +236,8 @@ function mainCheckout(where) {
  * commits, never what a session claims; nothing on another copy of the base can
  * hide a spec; a commit this clone does not have is not read (fetch first).
  * A pull request that changes, deletes or renames any other effort spec is
- * granted nothing: with renames off, a rename is a deletion.
+ * granted nothing: with renames off, a rename is a deletion. `merge: upgrade`
+ * grants only while every file it changes is AEP's own.
  */
 function grantAt(head, base, where) {
   const none = { merge: false, bypass: false };
@@ -245,7 +249,9 @@ function grantAt(head, base, where) {
   if (listed === null) return none;
   const parts = listed.split('\0');
   const added = [];
+  let onlyAep = true;
   for (let i = 0; i + 1 < parts.length; i += 2) {
+    if (!UPGRADE_FILES.test(parts[i + 1])) onlyAep = false;
     if (!EFFORT_SPEC.test(parts[i + 1])) continue;
     if (parts[i] !== 'A') return none;
     added.push(parts[i + 1]);
@@ -273,7 +279,7 @@ function grantAt(head, base, where) {
     const text = git(where, ['show', `${head}:${file}`]);
     const vision = visionFields(EFFORT_SPEC.exec(file)[1], fieldIn(text, 'vision'));
     return {
-      merge: fieldIn(text, 'merge') === 'auto' || vision.merge === 'auto',
+      merge: fieldIn(text, 'merge') === 'auto' || (fieldIn(text, 'merge') === 'upgrade' && onlyAep) || vision.merge === 'auto',
       bypass: fieldIn(text, 'bypass') === 'allowed' || vision.bypass === 'allowed',
     };
   });
@@ -2159,7 +2165,7 @@ function ownModel(input, context) {
 }
 
 /** The question `aep grants` prints, which only a person answers. */
-const GRANTS_QUESTION = /What may (?:every effort of the vision|effort) \S+ do without asking you again\?/;
+const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+|each new effort in this project|an AEP upgrade) do (?:in any of your projects )?without asking you again\?/;
 
 /** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
 function answersForThem(toolName, input, cwd) {

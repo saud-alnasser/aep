@@ -1,11 +1,12 @@
 ---
 status: accepted
-title: AEP 5.8.4, one yes that keeps the work going
+title: AEP 5.8.4, one yes keeps work going
 effort: high
 build: 1
 merge: human
 bypass: never
 allow: []
+time: "2h (five scripts and hooks with tests, two review rounds since the guard is touched, the suite twice at nine minutes; the last three efforts took about 1h 15m each and this one is larger)"
 ---
 
 # Outcome

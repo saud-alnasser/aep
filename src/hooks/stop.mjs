@@ -1,6 +1,8 @@
 // Runs the repository's gate before a session ends its turn on a finished
 // effort, so "done" means the repository's own check passed, not that the
-// agent said so, and that somebody went through what the work left behind.
+// agent said so, and that somebody went through what the work left behind. And
+// where a turn ends on a question the human's yes may already answer, it shows
+// the agent the facts once, and the agent decides.
 //
 //   node stop.mjs      Stop: reads the event on stdin; where the gate failed,
 //                      prints { decision: 'block', reason }, and the session
@@ -22,6 +24,29 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const TRIES = 3;
+
+/** Whether a message ends by asking: its last paragraph, code aside, has a question in its last two sentences. */
+export function endsOnQuestion(message) {
+  const text = String(message ?? '').replace(/```[\s\S]*?(?:```|$)/g, '').trim();
+  const last = text.split(/\r?\n[ \t]*\r?\n/).at(-1) ?? '';
+  return last.replace(/https?:\/\/\S+/g, '').replace(/[*_`)\]"'\u201d\u2019]+(?=\s|$)/g, '').split(/(?<=[.!?])\s+/).slice(-2).some((sentence) => /\?$/.test(sentence.trim()));
+}
+
+/**
+ * What an agent that ends on a question is shown, once a turn, where the
+ * human's yes is on file: that yes and where the work stands. It judges; the
+ * hook never says what to do next. Null where nothing was granted, or where
+ * the yes is for merging alone and the question is about something else.
+ */
+export function thinkAgain(said, message) {
+  if (said?.state !== 'yes' || typeof said.may !== 'string') return null;
+  const last = String(message).trim().split(/\r?\n[ \t]*\r?\n/).at(-1);
+  if (!said.product && !/\b(?:merg|land)/i.test(last)) return null;
+  return `This turn ends on a question. For what it is worth before it goes to the human: ${said.for} may, without asking them, ${said.may}.${said.facts?.length ? ` Now: ${said.facts.join('; ')}.` : ''}
+
+You decide which this is. If the answer can be undone and stays inside the goal, take the one you would recommend, write it with its reason under # Decisions, and carry on. If only they can say, because it spends money, publishes, deletes or stops what you did not make, or changes the goal, or because they asked to choose or are talking it through with you, end the turn with the question as it stands. You are not asked again this turn.`;
+}
+
 /** Below the hook's own timeout in hooks.json, so the gate is stopped whole rather than the hook cut off. */
 const LIMIT = 540;
 
@@ -63,7 +88,10 @@ function main() {
   // Work still running in the background reports back by itself: the turn ends to wait for it.
   if (Array.isArray(input.background_tasks) && input.background_tasks.length > 0) return;
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  if (stillOpen(cwd)) return;
+  if (stillOpen(cwd)) {
+    ask(input, cwd);
+    return;
+  }
   const git = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true });
   if (git.status !== 0) return;
   const top = path.resolve(git.stdout.trim());
@@ -78,7 +106,8 @@ function main() {
   if (gate?.state !== 'failed' || typeof gate.stop !== 'string') {
     // Sent back once a turn: what it leaves after that, `aep close` refuses on.
     const left = input.stop_hook_active ? null : aep('footprint', '--when-ticked');
-    if (left?.state === 'left') {
+    if (left?.state !== 'left') ask(input, cwd);
+    else {
       say({ decision: 'block', reason: `Every check of this effort is ticked. ${left.reason}.\n\nNothing is removed for you, since another agent may still need it: you decide on each. aep close refuses until every one has an answer.` });
     }
     return;
@@ -103,12 +132,30 @@ function main() {
   });
 }
 
+/** Shows the facts where the turn ends on a question, and never twice in a turn. */
+function ask(input, cwd) {
+  if (input.stop_hook_active || !endsOnQuestion(input.last_assistant_message)) return;
+  let top = path.resolve(cwd);
+  while (!fs.existsSync(path.join(top, '.git'))) {
+    if (path.dirname(top) === top) return;
+    top = path.dirname(top);
+  }
+  const script = path.join(top, '.aep', 'scripts', 'aep.mjs');
+  if (!fs.existsSync(script)) return;
+  const session = /^[\w-]+$/.test(input.session_id ?? '') ? ['--session', input.session_id] : [];
+  const run = spawnSync(process.execPath, [script, 'may', ...session], { cwd: top, encoding: 'utf8', windowsHide: true, timeout: 20000 });
+  const reason = thinkAgain(readJson(() => run.stdout), input.last_assistant_message);
+  if (reason) say({ decision: 'block', reason });
+}
+
 function say(answer) {
   process.stdout.write(JSON.stringify(answer));
 }
 
-try {
-  main();
-} catch {
-  // Silence: close and land run the gate too, and close asks for the list too.
+if (path.basename(process.argv[1] ?? '') === 'stop.mjs') {
+  try {
+    main();
+  } catch {
+    // Silence: close and land run the gate too, and close asks for the list too.
+  }
 }

@@ -178,8 +178,9 @@ function checkArtifact(root, file, out) {
   } else if (fields.status !== undefined && !history) {
     out.fail(rel, 'status is legal only on an effort spec.md or a vision');
   }
-  if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
-    out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);
+  const modes = isVision ? MERGE_MODES.filter((mode) => mode !== 'upgrade') : MERGE_MODES;
+  if ((isSpec || isVision) && fields.merge !== undefined && !modes.includes(fields.merge)) {
+    out.fail(rel, `merge is "${fields.merge}", one of: ${modes.join(', ')}`);
   }
   // A grant names its act exactly: a misspelt one would grant nothing and say so nowhere.
   // One bare act (`allow: stack`) reads as a list of one, as the guard and
@@ -239,8 +240,9 @@ function checkArtifact(root, file, out) {
   }
   if ((isVision || isSpec) && badTitle(fields.title)) out.fail(rel, badTitle(fields.title));
   if (isSpec) for (const problem of measuresOf(fields).problems) out.fail(rel, problem);
-  if (isVision && fields.product !== undefined && !PRODUCT_MODES.includes(fields.product)) {
-    out.fail(rel, `product is "${fields.product}", one of: ${PRODUCT_MODES.join(', ')}`);
+  const deciders = isVision ? PRODUCT_MODES.vision : PRODUCT_MODES.effort;
+  if ((isSpec || isVision) && fields.product !== undefined && !deciders.includes(fields.product)) {
+    out.fail(rel, `product is "${fields.product}", one of: ${deciders.join(', ')}`);
   }
 
   // A closed effort is settled history: its links describe the release it was

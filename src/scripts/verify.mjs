@@ -3243,7 +3243,13 @@ const git = (cwd, ...rest) => execFileSync('git', rest, { cwd, encoding: 'utf8',
 const head = () => { try { return git(state.remote, 'rev-parse', 'refs/heads/' + state.branch); } catch { return null; } };
 const fail = (message, code = 1) => { process.stderr.write(message + '\\n'); process.exit(code); };
 const pr = state.pr;
-if (args[0] === 'api') {
+if (args[0] === 'api' && (args.at(-1).includes('/actions/jobs/') || args.at(-1).endsWith('/annotations'))) {
+  const notes = args.at(-1).endsWith('/annotations');
+  const job = args.at(-1).split('/').at(notes ? -2 : -1);
+  const found = (state.jobs ?? {})[job];
+  if (!found) fail('gh: Not Found (HTTP 404)');
+  process.stdout.write(JSON.stringify(notes ? (found.notes ?? []).map((message) => ({ message })) : { conclusion: found.conclusion ?? 'failure', steps: found.steps ?? [] }));
+} else if (args[0] === 'api') {
   if (state.highest == null) fail('error connecting to api.github.com');
   process.stdout.write(state.highest + '\\n');
 } else if (args[1] === 'list') {
@@ -3256,7 +3262,7 @@ if (args[0] === 'api') {
   save();
 } else if (args[1] === 'view') {
   if (!pr) fail('no pull requests found for branch "' + args[2] + '"');
-  process.stdout.write(JSON.stringify({ number: pr.number, url: 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
+  process.stdout.write(JSON.stringify({ number: pr.number, url: pr.url ?? 'https://example.invalid/pull/' + pr.number, state: pr.state, isDraft: pr.isDraft,
     baseRefOid: git(state.remote, 'rev-parse', 'refs/heads/main'),
     headRefOid: pr.state === 'MERGED' ? pr.merged : head(), mergeable: 'MERGEABLE', mergeStateStatus: pr.mergeStateStatus ?? 'CLEAN', body: pr.body ?? '' }));
 } else if (args[1] === 'edit') {
@@ -5456,7 +5462,7 @@ section('grants', async () => {
   // Asked again, with more: the answer goes in the open spec, from any checkout.
   const wide = aep(repo, 'grants', '1-export', '--for', 'release,publish').out;
   eq(wide.ask.questions, [hook.questionFor({ effort: '1-export', acts: ['publish', 'release'] })], 'other acts are offered by name');
-  ok(/Recorded by a hook from the human's answer, in .*1-export.*merge: auto, bypass: allowed, allow: \[publish, release\]/.test(pick(wide.ask.questions, 'All of that, and publish, release')), 'the answer is recorded and said');
+  ok(/Recorded by a hook from the human's answer, in .*1-export.*merge: auto, bypass: allowed, product: effort, allow: \[publish, release\]/.test(pick(wide.ask.questions, 'All of that, and publish, release')), 'the answer is recorded and said');
   eq(fieldsOf(spec), ['auto', 'allowed', '[publish, release]'], 'in the spec, whose lines say whose they are');
   const once = read(spec);
   pick(wide.ask.questions, 'All of that, and publish, release', surface);
@@ -5486,7 +5492,7 @@ section('grants', async () => {
   const odd = path.join(repo, '.aep', 'worktrees', 'zz-rt');
   git(repo, 'worktree', 'move', late.surface, odd);
   git(repo, 'worktree', 'add', '-q', '-b', '6-six', path.join(repo, '.aep', 'worktrees', '6-six'), '2-late');
-  pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Also past a stuck check');
+  pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Go on by itself');
   const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
   ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
   // A finished one takes no answer.
@@ -5496,7 +5502,7 @@ section('grants', async () => {
   // A vision's answer is for all of its efforts, and there an effort sends the question.
   write(repo, '.aep/visions/alpha.md', '---\r\nstatus: active\r\nallow:\r\n  - stack\r\ntitle: Alpha\r\n---\r\n\r\n# Vision\r\n');
   const vision = aep(repo, 'grants', 'alpha').out;
-  ok(vision.ask.questions[0].question === 'What may every effort of the vision alpha do without asking you again?' && /tell any that waits to go on/.test(pick(vision.ask.questions, 'Also past a stuck check')), 'a vision is asked once for every effort');
+  ok(vision.ask.questions[0].question === 'What may every effort of the vision alpha do without asking you again?' && /tell any that waits to go on/.test(pick(vision.ask.questions, 'Go on by itself')), 'a vision is asked once for every effort');
   const file = path.join(repo, '.aep', 'visions', 'alpha.md');
   eq([fieldsOf(file), /- stack/.test(read(file)), /title: Alpha\r\n/.test(read(file)), /[^\r]\n/.test(read(file))], [['auto', 'allowed', '[]'], false, true, false], 'a list of lines is replaced whole, and the rest is as it was');
 
@@ -5510,7 +5516,7 @@ section('grants', async () => {
   ok(new RegExp(`${own.effort} has a yes of its own in its spec`).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'taking a vision\'s yes back says which effort keeps one');
   const mine = aep(repo, 'grants', own.effort).out;
   eq([mine.merge, mine.ask.questions[0].question], ['spec', `What may effort ${own.effort} do without asking you again?`], 'and that effort says it merges itself, and is asked about by itself');
-  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Also past a stuck check');
+  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Go on by itself');
   ok(/Tell them this too: its vision, alpha, has a yes for all of its efforts/.test(pick(mine.ask.questions, 'Ask me each time')) && fieldsOf(ownSpec)[0] === 'human', 'its own is taken back, and what the vision allows is said');
   // What nobody would read is not kept.
   git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
@@ -5527,7 +5533,7 @@ section('grants', async () => {
   ok(/Nothing was recorded: the question was not the one/.test(pick([reworded], 'Merge when checks pass')) && /in their own words/.test(pick([asked], 'yes but not on Fridays')) && read(file) === before, 'another wording, or an answer in their own words, records nothing');
   eq(pick([{ ...asked, header: 'Launch', question: 'Launch now?' }], 'Yes'), null, 'and any other question is not AEP\'s');
   const guard = (tool, input) => decide(tool, input, { cwd: repo }).decision;
-  eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Also past a stuck check' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
+  eq([guard('AskUserQuestion', { questions: [asked] }), guard('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Go on by itself' } }), guard('AskUserQuestion', { questions: [], answers: { 'Which colour?': 'Blue' } })], [null, 'deny', null], 'an agent asks, and never fills the answer in');
   const respond = (answers) => guard('mcp__t3-code__t3_pending_request', { action: 'respond', requestId: 'x', answers });
   eq([respond({ [asked.question]: 'Merge when checks pass' }), respond({ 'Which colour?': 'Blue' })], ['deny', null], 'nor answers it for another thread');
   eq([guard('Bash', { command: 'echo "{}" | node /x/hooks/grants.mjs' }), guard('Bash', { command: 'cd /x/hooks && node grants.mjs' }), guard('Bash', { command: 'cat src/hooks/grants.mjs' })], ['deny', 'deny', null], 'nor runs the hook by hand');
@@ -5563,6 +5569,287 @@ section('grants', async () => {
   ok(/model: sonnet/.test(helper({ subagent_type: 'web-fetch' }).reason), 'one kept for other work reads none');
   rows(small('\n      - lookup\n      - scout'), big);
   eq(helper({ subagent_type: 'Explore' }).decision, null, 'and one that scouts explores');
+});
+
+/** A repository with a forge that answers from a file, for what `aep land` reads there. */
+function forgedRepo(name) {
+  const repo = installedRepo(name);
+  const vc = path.join(repo, '.aep', 'settings.md');
+  fs.writeFileSync(vc, read(vc).replace(/^tracker: .*$/m, 'tracker: github').replace(/^gate:.*$/m, 'gate: node gate.mjs'), 'utf8');
+  if (!/^gate: node gate/m.test(read(vc))) fs.writeFileSync(vc, read(vc).replace(/^tracker: github$/m, 'tracker: github\ngate: node gate.mjs'), 'utf8');
+  write(repo, 'gate.mjs', 'process.exit(0);\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'tracker and gate');
+  const hub = path.join(TMP, `${name}-hub.git`);
+  git(TMP, 'init', '-q', '--bare', '-b', 'main', hub);
+  git(repo, 'remote', 'add', 'hub', hub);
+  git(repo, 'push', '-q', 'hub', 'main');
+  git(repo, 'remote', 'set-head', 'hub', 'main');
+  const dir = tempDir(`${name}-gh`);
+  const fake = write(dir, 'gh.mjs', FAKE_GH);
+  const stateFile = path.join(dir, 'state.json');
+  const env = { ...ENV, AEP_GH: fake, FAKE_GH_STATE: stateFile };
+  return {
+    repo, vc,
+    forgeIs: (fields) => fs.writeFileSync(stateFile, JSON.stringify({ remote: hub, highest: 0, pr: null, checks: null, ...fields }), 'utf8'),
+    merges: () => (fs.existsSync(`${stateFile}.log`) ? read(`${stateFile}.log`) : '').split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((call) => call[0] === 'pr' && call[1] === 'merge'),
+    aep: (cwd, ...cmd) => {
+      const result = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), cmd, { cwd, env });
+      return { code: result.code, out: json(result.stdout) ?? result.stdout, err: result.stderr };
+    },
+  };
+}
+
+section('no-credit', () => {
+  // A required check GitHub never started is no verdict on the work, and only that is passed.
+  const { repo, forgeIs, merges, aep } = forgedRepo('no-credit');
+  const PAID = 'The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the billing section in your settings';
+  const url = 'https://github.com/someone/thing/pull/1';
+  const check = (job, more = {}) => ({ name: 'build', state: 'FAILURE', bucket: 'fail', link: `https://github.com/someone/thing/actions/runs/9/job/${job}`, ...more });
+  forgeIs({});
+  draft(repo, 'thing', ['it works'], 'merge: auto\n');
+  const { surface, effort } = aep(repo, 'open', 'thing').out;
+  const spec = path.join(surface, '.aep', 'efforts', effort, 'spec.md');
+  tick(spec);
+  const forge = (checks, jobs, more = {}) => forgeIs({ branch: effort, pr: { number: 1, url, state: 'OPEN', isDraft: false, ...more }, checks, jobs });
+  const twice = () => {
+    aep(repo, 'land', effort);
+    return aep(repo, 'land', effort).out;
+  };
+  forge([check(5)], { 5: { steps: [], notes: [PAID] } });
+  let r = twice();
+  ok(r.state === 'failing' && r.checks.never_started?.[0] === 'build' && /out of credit/.test(r.summary) && /ask the human once/.test(r.next) && merges().length === 0, 'without a yes for it, land says GitHub never started the check, and merges nothing', r);
+
+  fs.writeFileSync(spec, read(spec).replace(/^merge: auto$/m, 'merge: auto\nbypass: allowed'), 'utf8');
+  git(surface, 'commit', '-q', '-am', 'the yes');
+  // Every one of these is a check that failed, or that nobody can say did not.
+  const real = {
+    'a step ran': [[check(5)], { 5: { steps: [{ name: 'Run tests' }], notes: [PAID] } }],
+    'no word on credit': [[check(5)], { 5: { steps: [], notes: ['The runner lost its connection'] } }],
+    'a word about spending that is not GitHub\'s own': [[check(5)], { 5: { steps: [], notes: ['test failed: expected the spending limit to hold'] } }],
+    'the job cannot be read': [[check(5)], {}],
+    'another repository\'s job': [[check(5, { link: 'https://github.com/other/thing/actions/runs/9/job/5' })], { 5: { steps: [], notes: [PAID] } }],
+    'a check that is no job': [[check(5, { link: 'https://ci.example/1' })], { 5: { steps: [], notes: [PAID] } }],
+    'one of two failed for real': [[check(5), check(6, { name: 'lint' })], { 5: { steps: [], notes: [PAID] }, 6: { steps: [{ name: 'lint' }], notes: [] } }],
+    'one still runs': [[check(5), { name: 'lint', state: 'IN_PROGRESS', bucket: 'pending' }], { 5: { steps: [], notes: [PAID] } }],
+  };
+  for (const [label, [checks, jobs]] of Object.entries(real)) {
+    forge(checks, jobs);
+    r = twice();
+    ok(['failing', 'waiting'].includes(r.state) && merges().length === 0, `${label}: not passed`, r);
+  }
+  // The gate that fails here is a verdict, whatever GitHub's account says.
+  write(surface, 'gate.mjs', 'process.exit(1);\n');
+  git(surface, 'commit', '-q', '-am', 'break it');
+  forge([check(5)], { 5: { steps: [], notes: [PAID] } });
+  r = aep(repo, 'land', effort);
+  ok(r.code === 1 && /gate/.test(r.out.stop ?? '') && merges().length === 0, 'where the repository\'s own gate fails, nothing merges', r.out);
+  git(surface, 'revert', '--no-edit', 'HEAD');
+
+  forge([check(5)], { 5: { steps: [], notes: [PAID] } });
+  r = twice();
+  if (r.state !== 'merged') r = aep(repo, 'land', effort).out;
+  const landed = git(repo, 'show', `hub/main:.aep/efforts/${effort}/spec.md`);
+  ok(merges().length === 1 && merges()[0].includes('--admin') && merges()[0].includes('--match-head-commit'), 'proved, granted and with the gate passed here, it merges, its head pinned', r);
+  eq((landed.match(/GitHub never started build, being out of credit; the repository's own gate passed here/g) ?? []).length, 1, 'and why is written once, under # Decisions');
+});
+
+section('standing', async () => {
+  // The human's usual answer: asked in the same way, kept by the hook, put into each new spec by open.
+  const hook = await import(pathToFileURL(path.join(HOOKS, 'grants.mjs')).href);
+  const guard = await import(pathToFileURL(path.join(HOOKS, 'guard.mjs')).href);
+  const repo = installedRepo('standing');
+  const aep = aepIn(repo);
+  const home = ENV.AEP_HOME ?? process.env.AEP_HOME;
+  const pick = (questions, label) => json(node(path.join(HOOKS, 'grants.mjs'), [], { cwd: repo, input: JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'AskUserQuestion', cwd: repo, tool_input: { questions }, tool_response: { questions, answers: { [questions[0].question]: label } } }) }).stdout)?.hookSpecificOutput?.additionalContext ?? null;
+  const specOf = (opened) => read(path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md'));
+  const field = (text, name) => new RegExp(`^${name}: (\\S+)`, 'm').exec(text)?.[1] ?? null;
+
+  const project = aep(repo, 'grants', '--new-efforts').out;
+  eq(project.ask.questions, [hook.questionFor({ every: 'project' })], 'the project\'s usual answer is asked for in the hook\'s words');
+  ok(/new-efforts: go-on/.test(pick(project.ask.questions, 'Go on by itself')) && /^new-efforts: go-on +# the human's answer/m.test(read(path.join(repo, '.aep', 'settings.local.md'))), 'and the hook keeps it in the person\'s own file for the project');
+  ok(git(repo, 'status', '--porcelain') === '' && aep(repo, 'check').code === 0, 'which git never sees, and the check reads');
+  draft(repo, 'one', ['a'], 'merge: human            # the template\nbypass: never\nallow: []\n');
+  const one = aep(repo, 'open', 'one').out;
+  eq([field(specOf(one), 'merge'), field(specOf(one), 'bypass'), field(specOf(one), 'product'), one.merge], ['auto', 'allowed', 'effort', 'auto'], 'a new effort opens with it');
+  ok(/^merge: auto +# the human's usual answer for this project, written by aep open$/m.test(specOf(one)) && /Without asking, it may merge once the required checks pass; merge past a check that cannot run; make the small product decisions/.test(one.summary) && aep(one.surface, 'check').code === 0, 'the spec says where it came from, and open says what it may do', one.summary);
+  draft(repo, 'two');
+  const two = aep(repo, 'open', 'two', '--ask').out;
+  ok(two.merge === 'human' && /It asks the human before it merges/.test(two.summary), '--ask leaves this one to the human', two.summary);
+  pick(aep(repo, 'grants', 'three').out.ask.questions, 'Ask me each time');
+  draft(repo, 'three');
+  eq(aep(repo, 'open', 'three').out.merge, 'human', 'and their answer for one effort wins over the usual one');
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: human\n---\n\n# Vision\n');
+  draft(repo, 'four', ['a'], 'vision: alpha\n');
+  eq(aep(repo, 'open', 'four').out.merge, 'human', 'a vision answers for its own efforts');
+  pick(project.ask.questions, 'Ask me each time');
+  draft(repo, 'five');
+  eq([aep(repo, 'open', 'five').out.merge, field(read(path.join(repo, '.aep', 'settings.local.md')), 'new-efforts')], ['human', 'ask'], 'taken back, the next effort asks');
+
+  // Where a usual answer cannot be given.
+  fs.appendFileSync(path.join(repo, '.aep', 'settings.md'), '');
+  const team = path.join(repo, '.aep', 'settings.md');
+  const before = read(team);
+  fs.writeFileSync(team, before.replace(/^---\n/, '---\nnew-efforts: go-on\n'), 'utf8');
+  ok(/new-efforts in \.aep\/settings\.md is ignored/.test(JSON.stringify(contract.settingsOf(path.join(repo, '.aep')).problems)), 'the team\'s file gives no one\'s yes');
+  fs.writeFileSync(team, before, 'utf8');
+
+  // AEP upgrades, in every project, and nothing else under that yes.
+  const wide = aep(repo, 'grants', '--upgrades').out;
+  eq(wide.ask.questions, [hook.questionFor({ every: 'upgrades' })], 'and the one for upgrades too');
+  ok(path.resolve(wide.into.file) === path.resolve(path.join(home, 'settings.md')), 'kept at home, for every project', wide.into);
+  const mine = fs.existsSync(wide.into.file) ? read(wide.into.file) : null;
+  try {
+    pick(wide.ask.questions, 'Also past a stuck check');
+    ok(/^upgrades: past +# the human's answer/m.test(read(wide.into.file)) && (mine === null || mine.split('\n').filter((line) => line.trim() && line !== '---').every((line) => read(wide.into.file).includes(line))), 'the hook adds one line and keeps every other');
+    draft(repo, 'aep-next');
+    const up = aep(repo, 'open', 'aep-next', '--upgrade').out;
+    eq([field(specOf(up), 'merge'), field(specOf(up), 'bypass'), up.merge], ['upgrade', 'allowed', 'auto'], 'an upgrade opens with it');
+    ok(/while it changes only AEP's own files/.test(up.summary) && aep(up.surface, 'check').code === 0, 'and says its limit', up.summary);
+    draft(repo, 'not-one');
+    eq(aep(repo, 'open', 'not-one').out.merge, 'human', 'any other effort does not');
+    draft(repo, 'up-two', ['a'], 'vision: alpha\n');
+    eq(field(specOf(aep(repo, 'open', 'up-two', '--upgrade').out), 'merge'), 'upgrade', 'it holds in a vision that gave no yes');
+    // The guard and land read the same limit, from the commits.
+    const grant = () => guard.grantAt?.(git(up.surface, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'main'), up.surface);
+    if (guard.grantAt) {
+      write(up.surface, 'AGENTS.md', '# x\n');
+      write(up.surface, 'packages/a/CLAUDE.md', '# x\n');
+      git(up.surface, 'add', '-A');
+      git(up.surface, 'commit', '-q', '-m', 'aep');
+      eq(grant(), { merge: true, bypass: true }, 'the guard lets an upgrade of AEP\'s own files merge');
+      write(up.surface, 'src/app.js', '1\n');
+      git(up.surface, 'add', '-A');
+      git(up.surface, 'commit', '-q', '-m', 'and code');
+      eq(grant().merge, false, 'and one that changes anything else, not');
+    }
+    eq(['src/a.md', '.github/workflows/x.yml', '.claude/settings.json', 'docs/AGENTS.md.txt', 'x.aep/a', '.aep', 'sub/.gitignore'].filter((file) => guard.UPGRADE_FILES.test(file)), [], 'workflows, runtime settings and code are never AEP\'s own');
+    eq(String(guard.UPGRADE_FILES), String(contract.UPGRADE_FILES), 'the guard and the scripts have one list');
+  } finally {
+    if (mine === null) fs.rmSync(wide.into.file, { force: true });
+    else fs.writeFileSync(wide.into.file, mine, 'utf8');
+  }
+
+  // A plugin newer than the repository's scripts still hears the older question.
+  const older = hook.olderQuestion({ effort: 'one' });
+  ok(/merge: auto, bypass: allowed, allow: \[\]/.test(pick([older], 'Also past a stuck check')), 'the older question is recorded as it was meant');
+  eq([hook.fieldsFor('Go on by itself', { older: true }), hook.fieldsFor('Also past a stuck check', {}), hook.fieldsFor('Go on by itself', { every: 'upgrades' })], [null, null, null], 'and no option is taken from a question that did not offer it');
+  const { decide } = guard;
+  eq([hook.questionFor({ every: 'project' }), hook.questionFor({ every: 'upgrades' })].map((asked) => decide('AskUserQuestion', { questions: [asked], answers: { [asked.question]: 'Merge when checks pass' } }, { cwd: repo }).decision), ['deny', 'deny'], 'an agent never fills these in either');
+});
+
+section('belongs', async () => {
+  // What a vision's session opens is the vision's, by the script and not by anyone's memory.
+  const { visionStarted } = await import(pathToFileURL(path.join(HOOKS, 'prompt.mjs')).href);
+  eq(['/aep:vision alpha', '/aep:vision alpha: heartbeat', '$aep:vision alpha now', '/aep-vision alpha', 'Upgrade AEP here.\nRead the vision first: C:\\r\\.aep\\visions\\alpha.md. Go.', 'Read the vision first:\n/r/.aep/visions/alpha.md. Go'].map(visionStarted), Array(6).fill('alpha'), 'a message that starts a vision, or a thread for one, names it');
+  eq(['what does .aep/visions/alpha.md say?', '/aep:vision', '/aep:vision #12', 'please run /aep:vision alpha', '/aep:effort alpha', 'Read the vision first: .aep/visions/a.md. Read the vision first: .aep/visions/b.md'].map(visionStarted), Array(6).fill(null), 'one only spoken of does not');
+
+  const repo = installedRepo('belongs');
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nproduct: vision\n---\n\n# Vision\n');
+  write(repo, '.aep/visions/old.md', '---\nstatus: done\n---\n\n# Old\n');
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const as = (session) => (cwd, ...cmd) => json(node(script, cmd, { cwd, env: { ...ENV, AEP_SESSION: session } }).stdout);
+  const says = (session, prompt, cwd = repo) => node(path.join(HOOKS, 'prompt.mjs'), [], { cwd, input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: session, cwd, prompt }) });
+  says('s-lead', '/aep:vision alpha: heartbeat');
+  says('s-old', '/aep:vision old');
+  says('s-none', '/aep:vision ghost');
+  says('../../evil', '/aep:vision alpha');
+  eq(fs.readdirSync(path.join(repo, '.aep', 'scratch', 'sessions')).sort(), ['s-lead.json', 's-old.json'], 'only a vision the repository has, under a plain session id');
+  draft(repo, 'upgrade');
+  let r = as('s-lead')(repo, 'open', 'upgrade');
+  ok(r.vision === 'alpha' && r.merge === 'auto' && /It belongs to alpha, the vision this session works for/.test(r.summary) && /vision: alpha/.test(git(r.surface, 'show', `HEAD:.aep/efforts/${r.effort}/spec.md`)), 'what the vision\'s session opens is its, committed, with its yes', r.summary);
+  // Another session, started for the vision, in its own worktree.
+  says('s-thread', 'Do it.\n\nRead the vision first: /x/.aep/visions/alpha.md. You own it.', r.surface);
+  draft(repo, 'second');
+  eq(as('s-thread')(repo, 'open', 'second').vision, 'alpha', 'so is what a thread it started opens');
+  draft(repo, 'apart');
+  r = as('s-lead')(repo, 'open', 'apart', '--vision', 'none');
+  ok(r.vision === null && r.merge === 'human' && !/^vision:/m.test(read(path.join(r.surface, '.aep', 'efforts', r.effort, 'spec.md'))), '--vision none keeps one out');
+  draft(repo, 'stranger');
+  r = as('s-other')(repo, 'open', 'stranger');
+  ok(r.vision === null && r.merge === 'human' && /It belongs to no vision, and alpha runs here: where it is part of one, aep open 4-stranger --vision alpha/.test(r.summary), 'any other session\'s is nobody\'s, and open says which vision runs here', r.summary);
+  draft(repo, 'ended');
+  eq(as('s-old')(repo, 'open', 'ended').vision, null, 'a vision that is done takes nothing in');
+  // Linked later, once, in its own checkout, and never over someone's unsaved words.
+  const spec = path.join(r.surface, '.aep', 'efforts', r.effort, 'spec.md');
+  const linked = as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');
+  ok(linked.vision === 'alpha' && linked.linked === 'committed' && git(r.surface, 'log', '-1', '--format=%s') === 'docs(4-stranger): belongs to alpha', 'an open effort is given to a vision by the same flag', linked);
+  const head = git(r.surface, 'rev-parse', 'HEAD');
+  as('s-other')(repo, 'open', r.effort, '--vision', 'alpha');
+  eq(git(r.surface, 'rev-parse', 'HEAD'), head, 'twice changes nothing');
+  ok(/no vision named ghost/.test(as('s-other')(repo, 'open', r.effort, '--vision', 'ghost').stop), 'a vision nobody has is refused');
+  fs.appendFileSync(spec, '\nhalf a thought');
+  write(repo, '.aep/visions/beta.md', '---\nstatus: active\n---\n\n# Beta\n');
+  ok(/commit it with/.test(as('s-other')(repo, 'open', r.effort, '--vision', 'beta').linked) && git(r.surface, 'rev-parse', 'HEAD') === head && /half a thought/.test(read(spec)), 'and words not yet committed stay their writer\'s');
+
+  // A thread is told what it may do as it starts.
+  const told = (cwd) => json(node(path.join(HOOKS, 'session.mjs'), [], { cwd, input: JSON.stringify({ cwd, session_id: 's' }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  const mine = path.join(repo, '.aep', 'worktrees', '1-upgrade');
+  ok(/without asking the human you may merge once the required checks pass; make the small product decisions inside its goal, each recorded \(the human's yes, from vision alpha\)/.test(told(mine)), 'a session in the effort\'s worktree hears its yes, and whose it is', told(mine).slice(0, 1500));
+  ok(/the human merges it/.test(told(path.join(repo, '.aep', 'worktrees', '3-apart'))), 'one with none hears that');
+  ok(/vision alpha.*its efforts may, without asking the human: merge once checks pass; make small product decisions/.test(told(repo)), 'and the vision\'s own session hears what its efforts may do');
+
+  // A beat names what the yes does not reach, in one place.
+  const { permissionsOf } = await import(pathToFileURL(path.join(SCRIPTS, 'catchup.mjs')).href);
+  const board = { efforts: [{ effort: '1-a', vision: 'alpha', merges: false }, { effort: '2-b', vision: null, merges: false }, { effort: '3-c', vision: null, merges: true }], to_try: [{ effort: '9-z', checks: ['play it on a phone'] }] };
+  write(repo, '.aep/scratch/refused.jsonl', `${JSON.stringify({ at: Date.now(), effort: '1-a', what: 'git push', reason: 'x' })}\n`);
+  const lines = permissionsOf({ type: 'vision', vision: { slug: 'alpha', merge: 'human' } }, board, [board.efforts[0]], path.join(repo, '.aep'));
+  ok(lines.length === 4 && /1-a may not merge.*aep grants alpha/.test(lines[0]) && /2-b belongs to no vision/.test(lines[1]) && !/3-c/.test(lines[1]) && /1-a \(1\)/.test(lines[2]) && /9-z: play it on a phone/.test(lines[3]), 'a vision\'s beat lists every yes that is missing, and what waits to be tried', lines);
+  eq(permissionsOf({ type: 'effort' }, board, board.efforts, path.join(repo, '.aep')), [], 'an effort\'s own beat does not');
+});
+
+section('think-again', async () => {
+  // A turn that ends on a question under the human's yes: the facts, once; the agent decides.
+  const { endsOnQuestion, thinkAgain } = await import(pathToFileURL(path.join(HOOKS, 'stop.mjs')).href);
+  eq(['Shall I add it?', 'Done.\n\nShould I merge **#12**, or wait?', 'I built it. Want me to add saving too? I recommend yes.', 'Which one: `a` or `b`?`'].map(endsOnQuestion), [true, true, true, true], 'a turn that ends by asking');
+  eq(['Done.', 'Why did it fail? The cache was old.\n\nFixed, and every test passes.', 'Run:\n\n```\nwhat?\n```', 'See https://x.dev/a?', '', null, 'Why? Because. It works now. All of it.'].map(endsOnQuestion), Array(7).fill(false), 'and one that does not');
+  const yes = { state: 'yes', for: '1-a', may: 'merge', product: true, facts: ['1 of 3 checks are ticked'] };
+  ok(/You decide which this is/.test(thinkAgain(yes, 'Add it?')) && /1 of 3 checks/.test(thinkAgain(yes, 'Add it?')) && /end the turn with the question as it stands/.test(thinkAgain(yes, 'Add it?')), 'it gives the yes and the facts, and leaves the choice');
+  eq([thinkAgain({ state: 'none' }, 'Add it?'), thinkAgain(null, 'Add it?'), thinkAgain({ ...yes, product: false }, 'Which colour?')], [null, null, null], 'with no yes, or one for merging alone and another question, it says nothing');
+  ok(thinkAgain({ ...yes, product: false }, 'Shall I merge it?') !== null, 'and speaks where the question is the merge itself');
+
+  const repo = installedRepo('think-again');
+  const aep = aepIn(repo);
+  const open = (slug, extra) => { draft(repo, slug, ['a', 'b'], extra); return aep(repo, 'open', slug).out.surface; };
+  const free = open('free', 'merge: auto\nproduct: effort\n');
+  const asks = open('asks', '');
+  const stop = (cwd, more = {}) => { const out = node(path.join(HOOKS, 'stop.mjs'), [], { cwd, input: JSON.stringify({ cwd, session_id: 's9', hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'Should I name it Export?', ...more }) }).stdout; return out ? json(out) : null; };
+  const sent = stop(free);
+  ok(sent?.decision === 'block' && /1-free may, without asking them, merge once the required checks pass; make the small product decisions/.test(sent.reason) && /0 of 2 checks are ticked; next: a/.test(sent.reason), 'an effort with the yes is shown it', sent);
+  eq([stop(free, { stop_hook_active: true }), stop(free, { background_tasks: [{ id: 'x' }] }), stop(free, { last_assistant_message: 'Built it.' }), stop(asks), stop(repo)], [null, null, null, null, null], 'not twice in a turn, not over running work, not without a question, a yes, or an effort');
+  // A vision's own session, in the main checkout.
+  write(repo, '.aep/visions/alpha.md', '---\nstatus: active\nmerge: auto\nproduct: vision\n---\n\n# Vision\n');
+  node(path.join(HOOKS, 'prompt.mjs'), [], { cwd: repo, input: JSON.stringify({ session_id: 's9', cwd: repo, prompt: '/aep:vision alpha' }) });
+  ok(/alpha may, without asking them/.test(stop(repo)?.reason ?? '') && stop(repo, { session_id: 'other' }) === null, 'a vision\'s session is shown the vision\'s yes, and another session there is not');
+  fs.rmSync(path.join(repo, '.aep', 'visions', 'alpha.md'));
+  eq(stop(repo), null, 'once the vision is gone, nothing is said');
+});
+
+section('to-try', () => {
+  // A check only the human can run does not hold the merge under their yes, and is not lost after it.
+  const { repo, forgeIs, merges, aep } = forgedRepo('to-try');
+  forgeIs({});
+  const checks = ['it works', 'human: play a level on your phone'];
+  draft(repo, 'held', checks, 'merge: auto\n');
+  const held = aep(repo, 'open', 'held').out;
+  const specOf = (opened) => path.join(opened.surface, '.aep', 'efforts', opened.effort, 'spec.md');
+  const tickOwn = (opened) => fs.writeFileSync(specOf(opened), read(specOf(opened)).replace('- [ ] it works', '- [x] it works: verified by the suite'), 'utf8');
+  tickOwn(held);
+  let r = aep(repo, 'close', held.effort);
+  ok(r.code === 1 && r.out.unticked?.length === 1 && /only where the human let it go on by itself/.test(r.out.stop), 'without that yes it holds the effort, and close says how it would not', r.out);
+  draft(repo, 'free', checks, 'merge: auto\nproduct: effort\n');
+  const free = aep(repo, 'open', 'free').out;
+  ok(aep(repo, 'close', free.effort).code === 1, 'a check of the agent\'s own still holds it');
+  tickOwn(free);
+  forgeIs({ branch: free.effort, pr: { number: 2, state: 'OPEN', isDraft: false }, checks: [] });
+  for (let i = 0; i < 3 && merges().length === 0; i += 1) r = aep(repo, 'land', free.effort);
+  ok(merges().length === 1 && r.out.state === 'merged' && /^- \[ \] human: play a level on your phone$/m.test(git(repo, 'show', `hub/main:.aep/efforts/${free.effort}/spec.md`)), 'with it, the effort merges, and the check stays unticked', r.out);
+  git(repo, 'fetch', '-q', 'hub');
+  const list = aep(repo, 'tried').out;
+  eq(list.to_try, [{ effort: free.effort, checks: ['play a level on your phone'] }], 'and it is on the human\'s list');
+  ok(new RegExp(`${free.effort}: merged; try play a level`).test(String(aep(repo, 'status').out)), 'which status shows as waiting on them');
+  ok(aep(repo, 'tried', 'free').out.tried && aep(repo, 'tried', 'free').out.already && aep(repo, 'tried').out.to_try.length === 0, 'until they tried it, once');
+  ok(aep(repo, 'tried', 'nothing').code === 1, 'a name that left nothing is said');
 });
 
 section('kept', async () => {
@@ -5889,7 +6176,7 @@ section('hooks', async () => {
   for (const tool of ['Bash', 'PowerShell', 'Monitor', 'Write', 'Edit', 'Agent']) ok(new RegExp(matched).test(tool), `the guard is matched on ${tool}`);
   for (const file of listFiles(HOOKS)) {
     const imports = [...read(path.join(HOOKS, file)).matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    ok(imports.every((spec) => spec.startsWith('node:') || (['bridge.mjs', 'grants.mjs'].includes(file) && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
+    ok(imports.every((spec) => spec.startsWith('node:') || (['bridge.mjs', 'grants.mjs', 'prompt.mjs'].includes(file) && spec === './guard.mjs')), `${file} imports nothing but Node and the hooks beside it, so it runs from the plugin alone`, imports);
   }
 
   const home = path.join(TMP, 'hook-home');
