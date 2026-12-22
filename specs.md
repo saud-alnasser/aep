@@ -887,8 +887,8 @@ reason stays in words.
 a page and as Markdown, with every fact the repository holds filled in: a landed
 effort's checks, how far its vision is, and what waited for it. `explain` takes the
 body of a page as HTML and adds the style, the sketches it names and the numbers of
-its steps. It refuses what would load or run something, a tag that holds a `<` or
-is not closed, a colour of its own, an idea
+its steps. It refuses what would load or run something, a tag not written plainly
+or not closed, a colour of its own, an idea
 without its words, something to press, and an unknown field or sketch, each named; the
 one fold it takes is a long log. It writes one file a kind, over the last one, in
 `.aep/scratch/pages/`.
@@ -1192,11 +1192,11 @@ need a thing. Nothing here deletes or ends anything on its own.
   what it started and nothing else: a program older than its seeming parent was
   never its child, since Windows gives an ended program's number to a new one, and
   what starts while it ends is its own only where that can be shown. An editor, an
-  agent or a browser it opened stays, with what that started; a browser a test
+  agent, a terminal or a browser it opened stays, with what that started; one a test
   drives goes.
 
-Three answers: `--remove <id>,...` deletes a file, or ends a program with all it
-started once its start time still matches, and `--remove all` is every file without
+Three answers: `--remove <id>,...` deletes a file, or ends a program with what is its own,
+as above, once its start time still matches, and `--remove all` is every file without
 an answer, never a program, one known only by the start of its name, or a folder
 that holds something another effort made, or this one keeps or disowned, which nothing
 removes; `--keep <id> --why` says who still needs it;

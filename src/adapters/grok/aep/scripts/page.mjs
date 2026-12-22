@@ -79,14 +79,15 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
 
 /** Every tag of a body, its quoted values whole, so a `>` in one never ends it early: `{ name, attrs }`. */
 const TAG = /<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
+const ATTRIBUTES = /^(?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"<]*"|'[^'<]*'|[^\s"'=<>`]+))?)*\s*\/?$/;
 const tagsOf = (body) => [...body.matchAll(TAG)].map(([, name, rest]) => ({
   name: name.toLowerCase(),
   attrs: [...rest.matchAll(/([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)].map(([, key, a, b, c]) => [key.toLowerCase(), a ?? b ?? c ?? '']),
 }));
 /** What a body may be made of: words, tables, lists and SVG. Anything else could load or run something. */
 const TAGS = new Set('a b br code dd defs details div dl draw dt ellipse em footer g h1 h2 h3 h4 header hr i kbd li line lineargradient marker mask ol p path pattern polygon polyline pre rect circle s section small span stop step steps strong style sub summary sup svg table tbody td text th thead title tr tspan u ul use clippath'.split(' '));
-/** What would bring something in from outside the page, in a style or an attribute; `url(#x)` is its own part. */
-const LOADS = /@import|image-set\(|url\((?!\s*["']?#)|expression\(|javascript:|https?:|\\/i;
+/** What would bring something in from outside the page, in a style or an attribute; `url(#x)` is its own part. A letter written as `&#114;` could spell any of it. */
+const LOADS = /&(?:#|[a-z])|@import|image-set\(|\b(?:src|image)\(|url\((?!\s*["']?#)|expression\(|javascript:|https?:|\\/i;
 const COLOUR = /#[0-9a-f]{3,8}\b(?!["']?\))|\b(?:rgb|hsl|hwb|oklch|oklab|lab|lch|color)a?\(/i;
 const OWN_PAINT = /^(?:none|currentcolor|inherit|var\(--[\w-]+\)|url\(#[\w-]+\))$/i;
 
@@ -94,12 +95,13 @@ const OWN_PAINT = /^(?:none|currentcolor|inherit|var\(--[\w-]+\)|url\(#[\w-]+\))
 export function bodyProblems(body) {
   const problems = [];
   const tags = tagsOf(body);
-  // A browser and this reading part ways only where a tag holds another, or never ends: neither passes.
-  if ([...body.matchAll(TAG)].some(([, , rest]) => rest.includes('<'))) problems.push('a tag holds a < of its own: write it as &lt;');
+  // A tag passes only in the one form a browser and this read alike: a quote or a < anywhere else could hide an attribute.
+  const odd = [...body.matchAll(TAG)].find(([, , rest]) => !ATTRIBUTES.test(rest));
+  if (odd) problems.push(`a tag is not written plainly, name="value" after a space, with a < as &lt;: ${odd[0].slice(0, 60)}`);
   if (/<[a-z]/i.test(body.replace(TAG, ''))) problems.push('a tag is not closed');
   const styles = [...body.matchAll(/<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi)].map(([, css]) => css);
   const strange = tags.find(({ name }) => !TAGS.has(name) && !['html', 'head', 'body', 'input', 'menu'].includes(name));
-  const loaded = tags.flatMap(({ name, attrs }) => attrs.filter(([key, value]) => /^on./.test(key) && key !== 'on' || ['src', 'srcset', 'poster', 'data', 'action', 'formaction', 'background'].includes(key) || (/^(?:xlink:)?href$/.test(key) && !/^#/.test(value)) || LOADS.test(value.replace(/^#/, '')) && (key === 'style' || OWN_PAINT.test(value) === false && ['fill', 'stroke', 'mask', 'filter', 'clip-path', 'marker-end', 'marker-start'].includes(key))).map(([key]) => `${name} ${key}`));
+  const loaded = tags.flatMap(({ name, attrs }) => attrs.filter(([key, value]) => /^on./.test(key) && key !== 'on' || ['src', 'srcset', 'poster', 'data', 'action', 'formaction', 'background', 'ping'].includes(key) || (/^(?:xlink:)?href$/.test(key) && !/^#/.test(value)) || LOADS.test(value.replace(/^#/, '')) && (key === 'style' || OWN_PAINT.test(value) === false && ['fill', 'stroke', 'mask', 'filter', 'clip-path', 'marker', 'marker-end', 'marker-mid', 'marker-start', 'cursor'].includes(key))).map(([key]) => `${name} ${key}`));
   const sections = [...body.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)].map(([, inner]) => inner);
   if (strange || loaded.length || styles.some((css) => LOADS.test(css))) problems.push(`it loads or runs something${strange ? ` (<${strange.name}>)` : loaded.length ? ` (${loaded[0]})` : ''}: a page here is HTML and SVG alone, with links only to its own parts`);
   if (tags.some(({ name }) => ['html', 'head', 'body'].includes(name))) problems.push('give the body alone: <header>, then a <section> for each idea');

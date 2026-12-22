@@ -235,7 +235,7 @@ export function familyOf(one, list, spare = () => false) {
     under.get(item.parent).push(item);
   }
   const family = new Set([one]);
-  for (const up of family) for (const item of under.get(up.pid) ?? []) if (startedBy(item, up) && !spare(item)) family.add(item);
+  for (const up of family) for (const item of under.get(up.pid) ?? []) if (startedBy(item, up) && !spare(item, up)) family.add(item);
   return [...family];
 }
 
@@ -257,12 +257,19 @@ const TYPED_IN = /^\s*(?:"[^"]*"|\S+)(?:\s+(?:-[il]+|--login|--interactive|-NoLo
 const READERS = /^(?:tail|head|tee|cat|less|more|grep|egrep|rg|sed|awk|jq|sort|uniq|wc|cut|tr)$/i;
 
 /** A browser a server opened is where the person reads; one a test drives says so on its command line. */
-const BROWSERS = /^(?:chrome|google chrome|google-chrome|google-chrome-stable|chromium|chromium-browser|msedge|microsoft edge|microsoft-edge|firefox|brave|brave browser|brave-browser|opera|vivaldi|arc|safari)$/i;
-const DRIVEN = /\s--?(?:headless|remote-debugging-(?:port|pipe)|enable-automation|marionette)\b/i;
+const BROWSERS = /^(?:chrome|google chrome|google-chrome|google-chrome-stable|chromium|chromium-browser|msedge|microsoft edge|microsoft-edge|firefox|firefox-esr|firefox-bin|brave|brave browser|brave-browser|opera|vivaldi|arc|safari)$/i;
+const DRIVEN = /\s--?(?:headless|remote-debugging-(?:port|pipe)|enable-automation|marionette|juggler(?:-pipe)?|extensionTestsPath)\b/i;
 const MAC_BROWSER = /^\/[^"]*\/(?:Google Chrome|Chromium|Microsoft Edge|Firefox|Brave Browser|Opera|Vivaldi|Arc|Safari)[^/]*\.app\/Contents\//i;
-/** What a person or a session works in, whoever started it: never ended along with the program that opened it. */
-export const isTheirs = ({ command }) => Boolean(command) && (isHost(command) || (TERMINALS.test(programOf(command)) && !/^(?:openconsole|conhost)$/i.test(programOf(command)))
-  || ((BROWSERS.test(programOf(command)) || MAC_BROWSER.test(command)) && !DRIVEN.test(command)));
+/**
+ * What a person or a session works in, whoever started it: never ended along with
+ * the program that opened it. One a test drives is the test's, and so are the
+ * parts it starts of itself, whose command lines do not say so.
+ */
+export const isTheirs = ({ command }, up = null) => {
+  if (!command || DRIVEN.test(command) || (up?.command && programOf(up.command) === programOf(command))) return false;
+  const name = programOf(command);
+  return isHost(command) || BROWSERS.test(name) || MAC_BROWSER.test(command) || (TERMINALS.test(name) && !/^(?:openconsole|conhost)$/i.test(name));
+};
 
 const isHost = (command) => HOSTS.test(programOf(command)) || AGENT_SCRIPT.test(flat(command)) || MAC_APP.test(command);
 
@@ -421,15 +428,19 @@ const same = (one, two) => one.pid === two.pid && one.started === two.started;
  * run, and what it started meanwhile. Another program can have a number of the
  * family's by now, and need not be on the list: it may have ended too, or show no
  * command line. So what is new is the family's only where the one that started it
- * still runs, or where it is older than `told`, when the number was still theirs.
+ * still runs, or where it is older than `told`, the moment the ending began.
  * What neither shows is left running.
  */
 export function stillOf(family, before, now, told, spare = () => false) {
   const runs = family.filter((old) => now.some((one) => same(old, one)));
   const others = now.filter((one) => family.some((old) => old.pid === one.pid && !same(old, one)));
-  const theirs = (one) => runs.some((up) => startedBy(one, up))
-    || (Date.parse(one.started) < told && family.some((up) => startedBy(one, up)) && !others.some((other) => startedBy(one, other)));
-  return now.filter((one) => runs.some((old) => same(old, one)) || (!before.some((old) => same(old, one)) && !spare(one) && theirs(one)));
+  const from = (one) => runs.find((up) => startedBy(one, up))
+    ?? (Date.parse(one.started) < told && !others.some((other) => startedBy(one, other)) ? family.find((up) => startedBy(one, up)) : undefined);
+  return now.filter((one) => {
+    if (runs.some((old) => same(old, one))) return true;
+    const up = before.some((old) => same(old, one)) ? undefined : from(one);
+    return Boolean(up) && !spare(one, up);
+  });
 }
 
 /**
@@ -441,8 +452,8 @@ export function stillOf(family, before, now, told, spare = () => false) {
 export function endFamily(pid, list = onMachine() ?? onMachine(60000) ?? [], spare = () => false) {
   const first = list.find((one) => one.pid === pid);
   let family = first ? familyOf(first, list, spare) : [{ pid }];
+  const told = Date.now();
   for (let round = 0; family.length && round < 3; round += 1) {
-    const told = Date.now();
     run('taskkill.exe', ['/F', ...family.flatMap((one) => ['/PID', String(one.pid)])]);
     family = stillOf(family, list, first ? onMachine() ?? [] : [], told, spare);
   }

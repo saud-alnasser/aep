@@ -5873,6 +5873,8 @@ section('footprint', async () => {
   // A server opened an editor and the browser; a test drives a browser of its own.
   const launched = [{ pid: 50, parent: 1, started: day('10'), command: 'node server.js' }, { pid: 51, parent: 50, started: day('11'), command: '"C:\\Program Files\\Microsoft VS Code\\Code.exe" .' }, { pid: 52, parent: 51, started: day('11'), command: 'node language-server.js' },
     { pid: 53, parent: 50, started: day('11'), command: '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" http://localhost:3000' }, { pid: 54, parent: 50, started: day('11'), command: 'chrome.exe --headless=new --remote-debugging-port=0' }, { pid: 55, parent: 50, started: day('11'), command: 'esbuild --service' }, { pid: 56, parent: 50, started: day('11'), command: 'claude' }];
+  const parts = [launched[0], launched[4], { pid: 57, parent: 54, started: day('11'), command: 'chrome.exe --type=renderer' }, { pid: 58, parent: 50, started: day('11'), command: 'Code.exe --extensionTestsPath=out/test' }, { pid: 59, parent: 58, started: day('11'), command: 'Code.exe --type=gpu-process' }];
+  eq(foot.familyOf(parts[0], parts, foot.isTheirs).map((one) => one.pid), [50, 54, 58, 57, 59], 'with the parts it started of itself');
   eq(foot.familyOf(launched[0], launched, foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'ending a server leaves the editor, the agent and the browser it opened, and what those started; a browser a test drives goes');
   eq(foot.stillOf([launched[0]], [launched[0]], launched, Date.parse(day('12')), foot.isTheirs).map((one) => one.pid), [50, 54, 55], 'in every round');
   {
@@ -7152,6 +7154,7 @@ section('board', async () => {
   ok(r.code === 0 && fs.existsSync(emptyPage) && /<h1>All quiet<\/h1>/.test(read(emptyPage)) && /Nothing has landed|No effort has landed yet/.test(read(emptyPage)), 'a repository with no commit yet gets a page', r);
   // The head of the page, from boards made up here: whom it names, and what its counts count.
   const { renderPage } = await load(path.join(SCRIPTS, 'board-render.mjs'));
+  const { wordsIn: glassWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
   const laneOf = (name, asks = true) => ({ effort: name, name: `#${name.split('-')[0]} \u00b7 ${name.split('-')[1]}`, status: 'accepted', stage: 'build', stage_index: 1, waiting: asks ? ['which?'] : [], checks: { ticked: 0, total: 1 } });
   const drawnOf = ({ efforts = [], others = [], visions = [] }) => {
     const groups = [...efforts.filter((one) => one.waiting.length).map((one) => ({ name: one.effort, code: true, items: one.waiting })), ...others.map((name) => ({ name, items: ['x'] }))];
@@ -7163,7 +7166,10 @@ section('board', async () => {
   const mapRow = (slug, state, more = {}) => ({ slug, outcome: 'o', deps: [], state, effort: slug, ...more });
   const mapped = { visions: [{ slug: 'v', title: 'V', milestones: null, rows: [...Array.from({ length: 12 }, (_, i) => mapRow(`${i + 1}-m`, 'merged')), ...Array.from({ length: 9 }, (_, i) => mapRow(`later${i}`, 'blocked', { waitsOn: ['1-m'] }))] }] };
   const landedIn = (given) => /<b>Landed<\/b><strong>([\s\S]*?)<\/strong>/.exec(drawnOf(given))[1].replace(/<[^>]*>/g, '');
+  const small = (state) => ({ visions: [{ slug: 'v', title: 'V', milestones: null, rows: [mapRow('1-m', state)] }] });
+  eq([landedIn(small('merged')), landedIn(small('ready'))], ['1 on the map', '2 in 30 days'], 'more landed lately than the maps hold is said, and never shown as nothing');
   eq([landedIn(mapped), landedIn({})], ['12', '2 in 30 days'], 'the road counts what landed as the strip under it does, and says how far back where it counts days');
+  eq(glassWords('<style>.a{b:c}</style><p>81%</p><script>const a = 1;</script>'), '81%', 'and never a style or a script');
   const inWords = drawnOf(mapped).split('-->')[0];
   eq(Array.from({ length: 9 }, (_, i) => `later${i}`).filter((slug) => !inWords.toLowerCase().includes(slug)), [], 'the words for an agent hold the map too, so nothing on the page is missing from them');
 });
@@ -7281,8 +7287,10 @@ section('page', async () => {
     ['a set of pictures', body.replace('<footer>', '<p srcset="https://x.y/a.png 1x">a</p><footer>'), /loads or runs/], ['a poster', body.replace('<footer>', '<p poster="a.png">a</p><footer>'), /loads or runs/], ['a picture in a style', `${body}<STYLE>.a{background:image-set("a.png" 1x)}</STYLE>`, /loads or runs/],
     ['a link out', body.replace('<footer>', '<svg><use href="https://x.y/a.svg#b"/></svg><footer>'), /loads or runs/], ['a tag that is none of a page\'s', body.replace('<footer>', '<iframe></iframe><footer>'), /loads or runs something \(<iframe>\)/],
     ['a button', body.replace('<footer>', '<input type="radio"><footer>'), /nothing here is pressed/], ['a fold', body.replace('<footer>', '<details><summary>More</summary><p>x</p></details><footer>'), /folds only a long log/], ['a sketch there is not', body.replace('<footer>', '<draw is="fone">x</draw><footer>'), /<draw is="fone"> is no sketch: agent/],
-    ['markup in a step\'s name', body.replace('<footer>', '<steps><step name="<img src=x onerror=alert(1)>">a</step></steps><footer>'), /holds a </], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /holds a </],
-    ['a script behind a comment', body.replace('<footer>', '<!-- <p x=" --><script>1</script><p x="><footer>'), /holds a </], ['one behind a style', body.replace('<footer>', '<style>/* <p x=" */</style><script>1</script><p x="><footer>'), /holds a </], ['a tag left open', `${body}<img src=x onerror=alert(1) `, /not closed/],
+    ['markup in a step\'s name', body.replace('<footer>', '<steps><step name="<img src=x onerror=alert(1)>">a</step></steps><footer>'), /not written plainly/], ['a script in a sketch\'s class', body.replace('<footer>', `<draw is="phone" class='r"><script>alert(1)</script><p x="'>a</draw><footer>`), /not written plainly/],
+    ['a script behind a comment', body.replace('<footer>', '<!-- <p x=" --><script>1</script><p x="><footer>'), /not written plainly/], ['one behind a style', body.replace('<footer>', '<style>/* <p x=" */</style><script>1</script><p x="><footer>'), /not written plainly/], ['a tag left open', `${body}<img src=x onerror=alert(1) `, /not closed/],
+    ...['<p x=a"b=" onclick=alert(1) c="">x</p>', "<svg x=a'b=' onload=alert(1) c=''></svg>", '<a x=a"b=" href=https://evil.example c="">x</a>'].map((part) => ['an attribute behind a stray quote', body.replace('<footer>', `${part}<footer>`), /not written plainly/]),
+    ...['<p style="background:u&#x72;l(//e.example/a.png)">x</p>', '<p style="background:url&lpar;//e.example/a.png)">x</p>', '<svg><path mask="u&#114;l(//e.example/a.svg)"/></svg>', '<svg><path cursor="url(//e.example/a.cur), auto"/></svg>', '<a href="#x" ping="https://e.example">x</a>', '<svg><style>.a{background:u&#x72;l(//e.example/a.png)}</style></svg>', '<style>.a{background:image("//e.example/a.png")}</style>'].map((part) => [`${part.slice(0, 40)} loading from elsewhere`, body.replace('<footer>', `${part}<footer>`), /loads or runs/]),
   ]) ok(says.test(page.bodyProblems(bad).join('; ')), `${what} is refused, and named`, page.bodyProblems(bad));
   const raw = glass.chatPage({ title: 't', body: `<steps><step name="<img src=x>" class='r"><script>1</script>'>a</step></steps><draw is="phone" class='g"><script>1</script>'>b</draw>` });
   ok(!/<img|<script/.test(raw), 'and what a step or a sketch is given is never markup on the page', raw.slice(raw.indexOf('</style>')));

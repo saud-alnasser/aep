@@ -125,8 +125,8 @@ touches no words of yours until you accept the diff.
 
 ### Fixed
 
-- An editor, an agent or a browser that a leftover program opened stays open when
-  that program is ended.
+- An editor, an agent, a terminal or a browser that a leftover program opened stays
+  open when that program is ended.
 - AEP ends a program with what it started and nothing else. On Windows it could take
   an unrelated program along, whose own parent once had the same number.
 - The guard reads a PowerShell command as PowerShell does where a comment follows a

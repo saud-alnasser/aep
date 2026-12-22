@@ -49,7 +49,7 @@ export function withWords(html, words) {
 
 /** What a page's body says, a line for each part, its cells by their label. */
 export const wordsIn = (body) => body
-  .replace(/<(svg|nav)\b[\s\S]*?<\/\1>|<span class="names"[^>]*>(?:<span[^>]*>[^<]*<\/span>)*<\/span>/g, '')
+  .replace(/<(svg|nav|style|script)\b[\s\S]*?<\/\1>|<span class="names"[^>]*>(?:<span[^>]*>[^<]*<\/span>)*<\/span>/g, '')
   .replace(/<span class="cells"[^>]*aria-label="([^"]*)">[\s\S]*?<\/span>/g, ' ($1) ')
   .replace(/<h([1-3])\b[^>]*>/g, (_, level) => `\n${'#'.repeat(level)} `)
   .replace(/<\/dt>/g, ': ').replace(/<\/(?:h\d|p|li|div|article|summary|footer|header|section)>/g, '\n')

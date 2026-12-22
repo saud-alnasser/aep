@@ -149,12 +149,13 @@ function renderHeader(data) {
   const named = efforts.map(([id, words]) => (efforts.filter((one) => one[1] === words).length > 1 && id ? id : words));
   const asking = [...(efforts.length > 2 ? [`${efforts.length} efforts`] : named), ...groups.filter((group) => !group.code).map((group) => `the ${group.name.toLowerCase()}`)];
   const title = !waiting ? (open ? 'Nothing needs you' : 'All quiet') : `${capital(namesOf(asking))} ${asking.length === 1 && efforts.length < 3 ? 'needs' : 'need'} you`;
-  // The strips under the picture count all of a vision; without one, only the window is known.
-  const mapped = visions.filter((vision) => vision.rows.length);
+  // As the strips under the picture count it, all of a vision; what landed on no map, only the last days tell.
+  const recent = Number(win.count);
+  const mapped = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'merged').length, 0);
   const next = visions.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'ready' || row.state === 'blocked').length, 0);
   const picture = road({
-    stages, next, landed: mapped.length ? mapped.reduce((sum, vision) => sum + vision.rows.filter((row) => row.state === 'merged').length, 0) : Number(win.count),
-    since: mapped.length ? '' : `in ${Number(data.windowDays)} days`,
+    stages, next, landed: mapped || recent,
+    since: !mapped ? `in ${Number(data.windowDays)} days` : recent > mapped ? 'on the map' : '',
     efforts: board.efforts.map((effort) => {
       const [id, words] = partsOf(effort.name ?? nameOf({ effort: effort.effort }));
       return { at: stageOf(effort, stages), tone: SHORT[laneState(effort)], id: escape(id), name: escape(words), word: escape(wordOf(effort)) };
