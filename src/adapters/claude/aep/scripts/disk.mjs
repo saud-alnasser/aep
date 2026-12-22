@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
-import { programs } from './footprint.mjs';
+import { familyOf, programs } from './footprint.mjs';
 
 export const GB = 1024 ** 3;
 
@@ -646,15 +646,22 @@ export function trimCargo(target, { hours, now = Date.now(), dryRun = false } = 
   return out;
 }
 
-/** What builds or tests Rust. A watcher starts one of these, which is then judged itself. */
-const BUILDERS = /^(?:cargo(?!-watch)|rustc|rustdoc|nextest|cross$|miri)/;
-/** Where a build shows it works: what a compiler writes to, or a test program's own path. */
-const WORKS_IN = /--out-dir[ =]"?((?:[a-z]:)?\/[^"]*?)(?:"|\s|$)|^\s*"?((?:[a-z]:)?\/[^"]*?\/(?:deps|out)\/[^/"\s]+)/i;
+/** A command's program where it builds or tests Rust, spaces in its path or not. */
+const BUILDER = /^\s*(?:"(?:[^"]*\/)?|(?:[^"\s]*\/)?|(?:[a-z]:)?\/[^"]*?\/)(cargo(?:-[\w-]+)?|rustc|rustdoc|nextest|cross|miri)(?:\.exe)?(?=["\s]|$)/;
+/** Where a compiler writes to. */
+const WRITES_TO = /--out-dir[ =]"?((?:[a-z]:)?\/[^"]*?)(?:"|\s|$)/i;
+/** A program Cargo built to run itself: a test, or a build script. */
+const BUILT_BY_CARGO = /\/deps\/[^/]+-[0-9a-f]{16}(?:\.exe)?$|\/build\/.+\/(?:out\/[^/]+|build[-_]script[^/]*)$/i;
+const forward = (text) => String(text ?? '').replace(/[\\/]+/g, '/');
 
 /**
  * Whether something may build or test in the target at `target` now, by the
  * programs running: one that names it, or a Cargo that shows no other place it
  * works in. True where the machine will not say.
+ *
+ * A Cargo works in one target. Which one shows in what it started: a compiler's
+ * `--out-dir`, or a program that lies in a target. Its own arguments, such as a
+ * manifest's path, prove nothing.
  */
 function buildingIn(target) {
   let running = null;
@@ -664,24 +671,37 @@ function buildingIn(target) {
     // As one that will not say.
   }
   if (!Array.isArray(running)) return true;
-  const plain = (text) => String(text).replace(/[\\/]+/g, '/').toLowerCase();
+  const plain = (text) => forward(text).toLowerCase();
   const places = [...new Set([target, actual(target)].filter(Boolean).map((dir) => `${plain(path.resolve(dir))}/`))];
   const here = (text) => places.some((place) => `${plain(text)}/`.includes(place));
-  if (running.some((item) => here(item.command))) return true;
-  const named = (item) => path.posix.basename(/^\s*(?:"([^"]+)"|(\S+))/.exec(plain(item.command))?.slice(1).find(Boolean) ?? '').replace(/\.exe$/, '');
-  const under = new Map();
-  for (const item of running) under.set(item.parent, [...(under.get(item.parent) ?? []), item]);
+  if (running.some((item) => here(item.command) || here(item.exe))) return true;
+  const named = (item) => BUILDER.exec(plain(item.command))?.[1] ?? BUILDER.exec(`"${plain(item.exe)}"`)?.[1] ?? null;
+  const typed = (item) => /^\s*(?:"([^"]+)"|(\S+))/.exec(forward(item.command))?.slice(1).find(Boolean) ?? '';
   const elsewhere = (item) => {
-    const shown = WORKS_IN.exec(String(item.command).replace(/[\\/]+/g, '/'));
-    return shown !== null && !here(actual(shown[1] ?? path.dirname(shown[2])) ?? '');
+    const writes = WRITES_TO.exec(forward(item.command));
+    if (writes) return !here(actual(writes[1]));
+    // A compiler's wrapper may lie in a target of its own.
+    if (named(item) || /[\s"/](?:rustc|rustdoc|clippy-driver)(?:\.exe)?(?:["\s]|$)/i.test(forward(item.command))) return false;
+    const from = item.exe ?? (path.isAbsolute(typed(item)) ? typed(item) : item.cwd && typed(item).includes('/') ? path.resolve(item.cwd, typed(item)) : null);
+    // Only what `cargo run` starts is named from the folder it was run in, and Cargo is done by then.
+    if (!from) return /^(?:[^/:]+\/)+(?:debug|release)\/(?:examples\/)?[^/]+$/.test(typed(item));
+    return (BUILT_BY_CARGO.test(forward(from)) || inTarget(from)) && !here(actual(from));
   };
-  return running.filter((item) => BUILDERS.test(named(item))).some((item) => {
-    const seen = new Set([item]);
-    for (const one of seen) for (const child of under.get(one.pid) ?? []) seen.add(child);
-    if ([...seen].some(elsewhere)) return false;
-    // `cargo run` starts one program and no other.
-    return !(/\scargo(?:\.exe)?"?\s+r(?:un)?\s/.test(` ${plain(item.command).replace(/^"?[^"]*\/(?=cargo)/, '')} `) && (under.get(item.pid) ?? []).some((child) => !BUILDERS.test(named(child))));
+  return running.filter(named).some((item) => {
+    // A watcher only starts a Cargo, which is judged itself; so does the Cargo that started the watcher.
+    if (named(item) === 'cargo-watch') return false;
+    const family = familyOf(item, running);
+    return !family.some(elsewhere) && !(named(item) === 'cargo' && family.some((one) => named(one) === 'cargo-watch'));
   });
+}
+
+/** Whether a program's file lies in a Cargo target, by the files Cargo keeps in one. */
+function inTarget(file) {
+  let dir = path.dirname(path.resolve(file));
+  for (let up = 0; up < 8 && path.dirname(dir) !== dir; up += 1, dir = path.dirname(dir)) {
+    if (['.rustc_info.json', '.cargo-lock', '.cargo-build-lock'].some((name) => fs.existsSync(longForm(path.join(dir, name))))) return true;
+  }
+  return false;
 }
 
 /** The folders in `dir`, by full path. */

@@ -2895,14 +2895,24 @@ section('disk', async () => {
     process.env.AEP_PROGRAMS = listing;
     const cargo = { pid: 1, parent: 0, command: 'C:\\rust\\bin\\cargo.exe test' };
     const away = path.join(tempDir('trim-away'), 'debug');
+    write(path.dirname(away), '.rustc_info.json', '{}');
     for (const [name, list, stays] of [
       ['a Cargo that does not show where', () => [cargo], true],
       ['a test program of this target', (dir) => [{ pid: 2, parent: 0, command: `"${dir}\\debug\\deps\\app.exe" --nocapture` }], true],
       ['a Cargo whose compiler writes here', (dir) => [cargo, { pid: 2, parent: 1, command: `rustc.exe --crate-name x --out-dir ${dir}\\debug\\deps -C y` }], true],
       ['one Cargo elsewhere and one that does not show', () => [cargo, { pid: 2, parent: 1, command: `rustc --out-dir ${away}` }, { pid: 3, parent: 0, command: '/usr/bin/cargo nextest run' }], true],
       ['a machine that will not say', null, true],
+      ['a Cargo told of a file in a folder named deps', () => [{ pid: 1, parent: 0, command: '/home/u/.cargo/bin/cargo test --manifest-path /srv/deps/foo-0123456789abcdef' }], true],
+      ['one told of a file in a folder named out', () => [{ pid: 1, parent: 0, command: 'C:\\rust\\cargo.exe test --config C:\\out\\ci.toml' }], true],
+      ['a Cargo in a folder with a space in its name', () => [{ pid: 1, parent: 0, command: '/Volumes/My Disk/cargo/bin/cargo test' }], true],
+      ['a Cargo that holds the number of another program\'s parent', () => [{ ...cargo, started: '2026-12-22T10:00:00Z' }, { pid: 2, parent: 1, started: '2026-12-21T10:00:00Z', command: `"${path.join(away, 'deps', 'it-0123456789abcdef.exe')}"` }], true],
+      ['a Cargo with its console, and a build script\'s shell', () => [cargo, { pid: 2, parent: 1, command: '\\??\\C:\\Windows\\system32\\conhost.exe 0x4', exe: 'C:\\Windows\\System32\\conhost.exe' }, { pid: 3, parent: 1, command: 'sh ./configure' }], true],
+      ['a compiler\'s wrapper from another target', () => [cargo, { pid: 2, parent: 1, command: 'wrap.exe rustc -vV', exe: path.join(away, 'wrap.exe') }], true],
+      ['a Cargo beside a watcher', () => [cargo, { pid: 2, parent: 0, command: 'cargo-watch -x test' }], true],
       ['a Cargo whose compiler writes elsewhere', () => [cargo, { pid: 2, parent: 1, command: 'C:\\rust\\toolchain\\cargo.exe test' }, { pid: 3, parent: 2, command: `rustc --out-dir ${away} -C y` }], false],
       ['a Cargo whose test program is elsewhere', () => [cargo, { pid: 2, parent: 1, command: `"${path.join(away, 'deps', 'it-0123456789abcdef.exe')}"` }], false],
+      ['what `cargo run` started, through the proxy that picks its toolchain', () => [{ pid: 1, parent: 0, command: '"C:\\u\\.cargo\\bin\\cargo.exe" +nightly -q run' }, { pid: 2, parent: 1, command: 'C:\\rust\\cargo.exe -q run' }, { pid: 3, parent: 2, command: 'app', exe: path.join(away, 'app.exe') }], false],
+      ['a watcher the way it is typed', () => [{ pid: 1, parent: 0, command: 'cargo.exe watch -x test' }, { pid: 2, parent: 1, command: 'C:\\rust\\cargo.exe watch -x test' }, { pid: 3, parent: 2, command: 'C:\\u\\cargo-watch.exe watch -x test' }], false],
       ['a program `cargo run` started, and a watcher', () => [{ pid: 1, parent: 0, command: '"C:\\rust bin\\cargo.exe" run --release' }, { pid: 2, parent: 1, command: 'target\\release\\app.exe' }, { pid: 3, parent: 0, command: 'cargo-watch -x test' }], false],
     ]) {
       const held = unified('trim-held');
@@ -3766,6 +3776,8 @@ section('guard', async () => {
       [sh('setsid git push --force'), 'ask', 'setsid, a force push'],
       ...['echo `date` # it\'s fine', 'v=`git rev-parse HEAD` # don\'t touch', 'if ($true) { ls }# it\'s done', 'if ($true) {# it\'s done'].map((line) => [sh(`${line}\ngit push --force`), 'ask', `a force push after a comment one shell reads there: ${line}`]),
       [sh('n=${#files[@]}; git push --force'), 'ask', 'a force push after ${#name}, which opens no comment'],
+      ...["<# it's a note #>\n", "<# it's\na note #> ", 'Write-Output "a"#don\'t\n', "Write-Output 'a'#it's\n", "$n = $x[0]#it's\n", "$n = 5#it's\n", "Write-Output a\\\n#don't\n", 'cd "C:\\x\\"; ', "ls C:\\x\\'a b'; ", '` '].map((line) => [sh(`${line}git push --force; echo "y"`, 'feature-x', 'PowerShell'), 'ask', `a force push where only PowerShell reads one: ${line}`]),
+      ...["grep -n '{#if' src/x.svelte", "echo '## Install {#install}' >> README.md", "# it is {#x} here"].map((line) => [sh(`${line}\ngit commit -m 'one\nnpm publish is next'`), null, `a commit's own words, after a # in quotes or in a comment: ${line}`]),
       [sh('git -c alias.m="!gh pr merge 12" m'), 'ask', 'a git -c shell alias that merges'],
       [sh('git -c alias.p="push --force" p'), 'ask', 'a git -c alias for a force push'],
       [sh('git -c alias.p=push p origin main'), 'ask', 'a git -c alias for push, onto main'],
@@ -5439,6 +5451,7 @@ section('speed', () => {
   ok(push.length > 0 && push.length <= 14, `the guard starts git ${push.length} times for a push`, push);
   const many = asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo }#a }#b }#c }#d }#e # it\'s\ngit push origin 1-one' }, cwd: surface }));
   ok(many.length > 0 && many.length <= push.length, 'and no more often where a command is read several ways', many);
+  ok(!/\brun\((?:'gh'|'glab'|name),/.test(read(path.join(HOOKS, 'guard.mjs'))), 'the forge too is asked through what remembers its answer for the call');
   eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
 });
 
@@ -5566,6 +5579,8 @@ section('footprint', async () => {
     [`until [ -f ${T}/n14 ]; do sleep 1; done; while [ ! -f ${T}/n15 ]; do cat ${T}/n16; done; if grep -q x ${T}/n17; then touch ${T}/n18; fi; ! test -f ${T}/n19`, ['n18']],
     [`# here's a note\nprintf x > ${T}/n20 # and it's done\ncat > ${T}/n21 <<EOF\nx\nEOF`, ['n20', 'n21']],
     [`mkdir "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n22", "$env:TEMP\\${tmp.replace(/\//g, '\\')}\\n23"`, ['n22', 'n23'], 'PowerShell'],
+    [`pip install git+\${url}#egg=foo --target ${T}/n24`, ['n24']],
+    [`echo \${n}#1 > ${T}/n25; echo {#it's\ntouch ${T}/n26`, ['n25', 'n26']],
     [`git commit -m "${'a/b c/d '.repeat(4000)}"`, [], 'Bash', made],
     [`echo ${'=/a'.repeat(20000)} ${T}/n13`, []],
   ]) {
@@ -5686,6 +5701,17 @@ section('footprint', async () => {
     { pid: 33, parent: 1, started: 'c', command: 'node server.js', cwd: surface },
   ];
   eq(foot.programsIn([surface], list, { self: 12 }).map((one) => one.id), ['20', '30', '33'], 'a server, a builder\'s and one that only stands there are listed, each once; the asker, an agent, an editor and another effort\'s are not');
+  eq(foot.programsIn([surface], [{ pid: 40, parent: 1, started: 'c', command: 'target\\debug\\app.exe', exe: path.join(surface, 'target', 'debug', 'app.exe') }], { self: 12 }).map((one) => one.id), ['40'], 'one whose file lies there is, however its command names it');
+  // Windows gives an ended parent's number to a new program: what is older than its parent is not its child.
+  const day = (hour) => `2026-12-22T${hour}:00:00.0000000Z`;
+  const reused = [{ pid: 5, parent: 1, started: day('10') , command: 'cargo test' }, { pid: 6, parent: 5, started: day('11'), command: 'rustc' }, { pid: 7, parent: 6, started: day('12'), command: 'link' }, { pid: 8, parent: 5, started: day('09'), command: 'browser' }, { pid: 9, parent: 8, started: day('12'), command: 'browser tab' }];
+  eq(foot.familyOf(reused[0], reused).map((one) => one.pid), [5, 6, 7], 'a program\'s family leaves out an older program whose parent had its number');
+  ok(!['footprint.mjs', 'gate.mjs', 'contract.mjs'].some((name) => /taskkill[^\n]*['"]\/t['"]/i.test(read(path.join(SCRIPTS, name)))), 'and nothing is ended by a parent\'s number alone');
+  {
+    // Windows without its PowerShell, a Unix without `ps`.
+    const lone = node('--input-type=module', ['-e', `const { programs, runningIn } = await import(${JSON.stringify(pathToFileURL(path.join(SCRIPTS, 'footprint.mjs')).href)}); console.log(JSON.stringify([programs(), runningIn([process.cwd()]).unread]));`], { env: { ...ENV, AEP_PROGRAMS: '', PATH: '', Path: '' } });
+    eq(json(lone.stdout), [null, true], 'a machine that will not list its programs is said to, and no crash');
+  }
   // As Linux tells it, with each program's folder, and a pipe after the command.
   const when = (seconds) => new Date(Date.UTC(2026, 11, 22, 3, 0, seconds)).toString();
   const linux = [

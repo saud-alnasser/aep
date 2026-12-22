@@ -1239,27 +1239,27 @@ export function probeProvider(provider, { env = process.env, cwd = os.tmpdir(), 
  * A CLI is often a wrapper (a `.cmd` shim a shell must start on Windows, a
  * node launcher for a native binary elsewhere), and a timeout that kills only
  * the wrapper leaves the model running against the human's plan. So a small
- * node runner starts it and, on timeout, kills the whole tree: `taskkill /T`
- * on Windows, the process group elsewhere.
+ * node runner starts it and, on timeout, ends all it started: `endFamily` on
+ * Windows, the process group elsewhere.
  */
 const PROBE_RUNNER = [
-  "const { spawn, spawnSync } = require('node:child_process');",
-  'const [file, args, shell, ms] = JSON.parse(process.argv[1]);',
+  "const { spawn } = require('node:child_process');",
+  'const [file, args, shell, ms, footprint] = JSON.parse(process.argv[1]);',
   "let stdout = ''; let stderr = '';",
   "const child = spawn(file, args, { shell, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });",
   // Only the first lines matter, so a CLI that prints a great deal is cut short.
   "const keep = (text, d) => (text.length < 65536 ? text + d : text);",
   "child.stdout.on('data', (d) => { stdout = keep(stdout, d); }); child.stderr.on('data', (d) => { stderr = keep(stderr, d); });",
   'const done = (answer) => { process.stdout.write(JSON.stringify({ stdout, stderr, ...answer })); process.exit(0); };',
-  'const kill = () => { if (process.platform === \'win32\') spawnSync(\'taskkill\', [\'/T\', \'/F\', \'/PID\', String(child.pid)], { windowsHide: true, stdio: \'ignore\' }); else { try { process.kill(-child.pid, \'SIGKILL\'); } catch {} } };',
-  "const timer = setTimeout(() => { kill(); done({ timedOut: true }); }, ms);",
+  "const kill = async () => { if (process.platform === 'win32') (await import(footprint)).endFamily(child.pid); else process.kill(-child.pid, 'SIGKILL'); };",
+  "const timer = setTimeout(() => { kill().catch(() => child.kill()).finally(() => done({ timedOut: true })); }, ms);",
   "child.on('error', (error) => { clearTimeout(timer); done({ error: error.code ?? String(error) }); });",
   // The exit is the answer: a child the CLI left holding its output only gets a moment to flush.
   "child.on('exit', (status) => { clearTimeout(timer); let settled = false; const end = () => { if (!settled) { settled = true; done({ status }); } }; child.on('close', end); setTimeout(end, 1000); });",
 ].join('\n');
 
 function probeTree([file, args, shell], { cwd, env, ms }) {
-  const run = spawnSync(process.execPath, ['-e', PROBE_RUNNER, JSON.stringify([file, args, shell, ms])], { cwd, env, encoding: 'utf8', timeout: ms + 15000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const run = spawnSync(process.execPath, ['-e', PROBE_RUNNER, JSON.stringify([file, args, shell, ms, new URL('./footprint.mjs', import.meta.url).href])], { cwd, env, encoding: 'utf8', timeout: ms + 15000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let answer = null;
   try {
     answer = JSON.parse(run.stdout);

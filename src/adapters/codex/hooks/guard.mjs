@@ -79,14 +79,19 @@ function run(program, args, cwd, timeout) {
   }
 }
 
-/** What git said in this one call, by folder and words: the guard only reads, and asks about one folder under several spellings. */
+/** What git and the forge said in this one call, by folder and words: the guard only reads, and asks about one folder under several spellings. */
 const answers = new Map();
 
 function git(cwd, args) {
   if (!cwd) return null;
-  if (!oneCall) return run('git', ['-C', cwd, ...args], cwd, 5000);
-  const key = JSON.stringify([canonical(cwd), args]);
-  if (!answers.has(key)) answers.set(key, run('git', ['-C', cwd, ...args], cwd, 5000));
+  return once('git', ['-C', cwd, ...args], cwd, 5000);
+}
+
+/** What a program that only reads says, asked once in a call. */
+function once(program, args, cwd, ms) {
+  if (!oneCall) return run(program, args, cwd, ms);
+  const key = JSON.stringify([program, canonical(cwd), args]);
+  if (!answers.has(key)) answers.set(key, run(program, args, cwd, ms));
   return answers.get(key);
 }
 
@@ -495,11 +500,11 @@ export function resolveContext(context = {}) {
       const named = [...(target ? [String(target)] : []), ...(repo ? ['-R', String(repo)] : [])];
       const urls = remotes(where).map((name) => git(where, ['remote', 'get-url', name])).join(' ');
       if (forge === 'glab' || (!forge && /gitlab/i.test(urls))) {
-        const mr = json(run('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
+        const mr = json(once('glab', ['mr', 'view', ...named, '-F', 'json'], where, 6000));
         if (!mr?.sha) return null;
         return { head: mr.sha, base: mr.diff_refs?.base_sha, cross: mr.source_project_id !== mr.target_project_id, url: mr.web_url };
       }
-      const pr = json(run('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
+      const pr = json(once('gh', ['pr', 'view', ...named, '--json', 'headRefOid,baseRefOid,isCrossRepository,url'], where, 6000));
       if (!pr?.headRefOid) return null;
       return { head: pr.headRefOid, base: pr.baseRefOid, cross: pr.isCrossRepository === true, url: pr.url };
     };
@@ -508,7 +513,7 @@ export function resolveContext(context = {}) {
     // What a `gh` or `glab` alias expands to, from the CLI's own list
     // (`name: expansion` or `name<TAB>expansion`), or null.
     out.forgeAlias = (name, alias) => {
-      const list = run(name, ['alias', 'list'], cwd, 4000) ?? '';
+      const list = once(name, ['alias', 'list'], cwd, 4000) ?? '';
       for (const line of list.split(/\r?\n/)) {
         const entry = /^\s*([^\s:]+):?\s+(.+?)\s*$/.exec(line);
         if (entry && entry[1] === alias) return entry[2].replace(/^(['"])(.*)\1$/, '$2');
@@ -706,32 +711,76 @@ const opensComment = (src, at) => !(src[at - 1] === '{' && src[at - 2] === '$');
 
 /** A `#` that opens a comment in one shell and is part of a word in another: after an escaped space, a closing backtick's space, or a brace. */
 const EITHER = /(?:[\\`][ \t]|(?<!\$)\{|\})#/g;
+/** In PowerShell more end a word before a `#`: a quote, a bracket, a number, a variable, a `\` at a line's end. `<#` opens a comment to its `#>`. */
+const EITHER_POWERSHELL = /(?<=[^\s;&|(`])#|(?<=`[ \t])#|(?<=\\\r?\n)#/g;
+/** Text whose quotes this file cannot follow on its own: data, a script within a string, a substitution. */
+const NESTED = /<<|@['"]|\$'|\$\(|`|\b(?:bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|iex|invoke-expression|ssh|su|env|xargs|flock|runuser|npx|pnpx|dlx)\b/i;
 
 /**
  * The readings of a command whose `#` may be either, as texts that are plain
  * about it: the comment cut out, or the `#` made a letter. A quote in it hides
  * what follows in one reading and not in the other, so the guard judges each.
  * The first four are taken every way, and the rest all one way or the other.
+ * One that is in quotes in a reading, or in a comment, stays as it is there.
  */
-function readingsOf(command) {
-  const places = [...command.matchAll(EITHER)].map((match) => match.index + match[0].length - 1);
+function readingsOf(command, toolName) {
+  if (toolName !== 'PowerShell') return ways(command, EITHER, '\\');
+  // PowerShell escapes nothing with `\`, which ends many a folder's name, and
+  // skips an escaped space where a word may start.
+  const plain = command.replace(/\\(?=[\s"'\\$`;&|()<>{}#]|$)/g, '/').replace(/(?<=^|[\s;&|({])`(?=[ \t])/g, '');
+  return [...(plain === command ? [] : [plain]), ...ways(command, EITHER_POWERSHELL, '`'), ...(plain === command ? [] : ways(plain, EITHER_POWERSHELL, '`'))];
+}
+
+function ways(command, either, escape) {
+  const places = [...command.matchAll(either)].map((match) => match.index + match[0].length - 1);
   if (!places.length) return [];
   const own = Math.min(places.length, 4);
+  const followed = !NESTED.test(command);
   return Array.from({ length: 2 ** (own + (places.length > own ? 1 : 0)) }, (_, way) => {
     let out = '';
     let from = 0;
-    places.forEach((at, index) => {
-      if (at < from) return;
-      out += command.slice(from, at);
+    let met = 0;
+    let within = null;
+    for (const at of places) {
+      if (at < from) continue;
+      const passed = command.slice(from, at);
+      out += passed;
+      from = at;
+      if (followed) within = quoteAfter(passed, within, escape, out.at(-passed.length - 1));
+      if (within) continue;
       from = at + 1;
-      if ((way >> Math.min(index, own)) & 1) out += '_';
-      else {
+      const cut = !((way >> Math.min(met, own)) & 1);
+      met += 1;
+      if (!cut) out += '_';
+      else if (command[at - 1] === '<' && escape === '`') {
+        const close = command.indexOf('#>', at + 1);
+        from = close < 0 ? command.length : close + 2;
+        out = `${out.slice(0, -1)} `;
+      } else {
         const close = command.indexOf('\n', at);
         from = close < 0 ? command.length : close;
       }
-    });
+    }
     return out + command.slice(from);
   });
+}
+
+/** What a shell is in after `text`, having been in `within` before it: a quote, a comment (`#`), or null. */
+function quoteAfter(text, within, escape, before = '') {
+  let now = within;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if (now === '#') {
+      if (ch === '\n') now = null;
+    } else if (now === "'") {
+      if (ch === "'") now = null;
+    } else if (ch === escape) at += 1;
+    else if (now === '"') {
+      if (ch === '"') now = null;
+    } else if (ch === '"' || ch === "'") now = ch;
+    else if (ch === '#' && /^[\s;&|()]?$/.test(text[at - 1] ?? before)) now = '#';
+  }
+  return now;
 }
 
 function balanced(src, open) {
@@ -1779,7 +1828,7 @@ function namedBy(toolName, toolInput, cwd) {
     const command = toolName === 'PowerShell' && path.sep === '/' ? String(toolInput.command ?? '').replace(/\\/g, '/') : String(toolInput.command ?? '');
     const lower = spellOut(command).replace(/\\/g, '/').toLowerCase();
     if (!/te?mp/.test(lower) && !temps.some((root) => lower.includes(root.toLowerCase())) && !isTemp(cwd)) return out;
-    targets = commandsIn(command, cwd).flatMap(({ dir, words, targets: written, command: run }) => {
+    targets = [command, ...readingsOf(command, toolName)].flatMap((one) => commandsIn(one, cwd)).flatMap(({ dir, words, targets: written, command: run }) => {
       const name = run.length ? programName(run[0]) : '';
       const said = [...written];
       if (!LOOKS.test(name)) {
@@ -1821,11 +1870,11 @@ export function makes(toolName, toolInput = {}, cwd = process.cwd()) {
 }
 
 /** Whether a shell call leaves a program running once it returns. */
-function leavesRunning(toolInput, cwd) {
+function leavesRunning(toolName, toolInput, cwd) {
   const command = String(toolInput.command ?? '');
   if (toolInput.run_in_background === true) return true;
   if (!/&|nohup|setsid|start/i.test(command)) return false;
-  return commandsIn(command, cwd).some(({ words, apart }) => apart || /^(?:nohup|setsid|start|start-process|start-job|saps)$/.test(programName(words[0] ?? '')));
+  return [command, ...readingsOf(command, toolName)].flatMap((one) => commandsIn(one, cwd)).some(({ words, apart }) => apart || /^(?:nohup|setsid|start|start-process|start-job|saps)$/.test(programName(words[0] ?? '')));
 }
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
@@ -1850,7 +1899,7 @@ export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = 
   try {
     const input = toolInput ?? {};
     const { missing, begun, there } = namedBy(toolName, input, cwd);
-    const starts = SHELL_TOOLS.has(toolName) && leavesRunning(input, cwd);
+    const starts = SHELL_TOOLS.has(toolName) && leavesRunning(toolName, input, cwd);
     if (!missing.length && !begun.length && !there.length && !starts) return;
     const project = projectOf(cwd);
     if (!project) return;
@@ -1962,7 +2011,7 @@ export function decide(toolName, toolInput = {}, context = {}) {
     let strictest = judge(toolName, toolInput, context);
     if (!SHELL_TOOLS.has(toolName)) return strictest;
     const weight = { deny: 2, ask: 1 };
-    for (const command of new Set(readingsOf(String(toolInput?.command ?? '')))) {
+    for (const command of new Set(readingsOf(String(toolInput?.command ?? ''), toolName))) {
       if (strictest.decision === 'deny') break;
       const one = judge(toolName, { ...toolInput, command }, context);
       if ((weight[one.decision] ?? 0) > (weight[strictest.decision] ?? 0)) strictest = one;

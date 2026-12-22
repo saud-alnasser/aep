@@ -174,20 +174,28 @@ function writeWhole(file, text) {
 // --- programs -----------------------------------------------------------------------
 
 function run(program, args, timeout = 15000) {
-  const result = spawnSync(program, args, { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, LC_ALL: 'C' } });
+  const result = spawnSync(program, args, { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ...SPOKEN } });
   return result.status === 0 ? result.stdout : null;
 }
 
+/** Dates as every system writes them, and letters as they are: in the plain `C` locale `ps` prints `?` for any but ASCII's. */
+const SPOKEN = (({ LC_ALL, LC_CTYPE, LANG }) => ({ LC_ALL: '', LC_TIME: 'C', LC_CTYPE: [LC_ALL, LC_CTYPE, LANG].find((name) => /utf-?8/i.test(name ?? '')) ?? 'C.UTF-8' }))(process.env);
+
 /**
- * Every program running now, `{ pid, parent, started, command, cwd }`, or null
- * where the machine would not say. `AEP_PROGRAMS` names a file with that list
+ * Every program running now, `{ pid, parent, started, command, exe, cwd }`, or
+ * null where the machine would not say. `exe` is the program's own file and
+ * `cwd` its folder, each where the system tells. `AEP_PROGRAMS` names a file with that list
  * instead, for a test.
  */
 export function programs() {
-  if (process.env.AEP_PROGRAMS) return JSON.parse(fs.readFileSync(process.env.AEP_PROGRAMS, 'utf8'));
+  return process.env.AEP_PROGRAMS ? JSON.parse(fs.readFileSync(process.env.AEP_PROGRAMS, 'utf8')) : onMachine();
+}
+
+function onMachine() {
   if (windowsLike()) {
     const out = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,CreationDate | Where-Object CommandLine | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; parent = $_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString("o"); command = $_.CommandLine } } | ConvertTo-Json -Compress']);
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine,ExecutablePath,CreationDate | Where-Object CommandLine | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; parent = $_.ParentProcessId; started = $_.CreationDate.ToUniversalTime().ToString("o"); command = $_.CommandLine; exe = $_.ExecutablePath } } | ConvertTo-Json -Compress']);
+    if (!out) return null;
     try {
       return [JSON.parse(out)].flat();
     } catch {
@@ -200,14 +208,35 @@ export function programs() {
     const said = /^\s*(\d+)\s+(\d+)\s+([^Z\s]\S*)\s+(\S+\s+\S+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)$/.exec(line);
     // One that ended, and only waits for its parent to take note (`Z`), runs no more.
     if (!said) return [];
-    let cwd = null;
-    try {
-      cwd = fs.readlinkSync(`/proc/${said[1]}/cwd`);
-    } catch {
-      // Not Linux, or another person's program.
-    }
-    return [{ pid: Number(said[1]), parent: Number(said[2]), started: said[4], command: said[5], cwd }];
+    const link = (name) => {
+      try {
+        return fs.readlinkSync(`/proc/${said[1]}/${name}`);
+      } catch {
+        // Not Linux, or another person's program.
+        return null;
+      }
+    };
+    return [{ pid: Number(said[1]), parent: Number(said[2]), started: said[4], command: said[5], exe: link('exe'), cwd: link('cwd') }];
   });
+}
+
+/**
+ * Whether `child` was started by `parent`, the program that holds its parent's
+ * number now. Windows keeps the number of a parent that has ended and gives it
+ * to another program, which is newer than the child it seems to have.
+ */
+const startedBy = (child, parent) => child.parent === parent.pid && child.pid !== parent.pid && !(Date.parse(child.started) < Date.parse(parent.started) - 1000);
+
+/** `one` and every program it started, and those started, in that order. */
+export function familyOf(one, list) {
+  const under = new Map();
+  for (const item of list) {
+    if (!under.has(item.parent)) under.set(item.parent, []);
+    under.get(item.parent).push(item);
+  }
+  const family = new Set([one]);
+  for (const up of family) for (const item of under.get(up.pid) ?? []) if (startedBy(item, up)) family.add(item);
+  return [...family];
 }
 
 /**
@@ -277,7 +306,7 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   const byPid = new Map(list.map((one) => [one.pid, one]));
   const above = (pid) => {
     const chain = [];
-    for (let one = byPid.get(pid); one && !chain.includes(one); one = byPid.get(one.parent)) chain.push(one);
+    for (let one = byPid.get(pid); one && !chain.includes(one) && (!chain.length || startedBy(chain.at(-1), one)); one = byPid.get(one.parent)) chain.push(one);
     return chain;
   };
   const asker = above(self);
@@ -309,7 +338,7 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   const guessed = new Set();
   const found = list.filter((one) => {
     if (asking.has(one.pid) || isHost(one.command) || TERMINALS.test(programOf(one.command))) return false;
-    const named = roots.some((root) => names(one.command, root));
+    const named = roots.some((root) => names(one.command, root) || (one.exe && names(one.exe, root)));
     if (!named && !roots.some((root) => one.cwd && names(one.cwd, root))) {
       if (!started(one)) return false;
       guessed.add(one.pid);
@@ -319,7 +348,7 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
     return named || !(justNow(one, chain) || (SHELL.test(programOf(one.command)) && TYPED_IN.test(one.command)));
   });
   const pids = new Set(found.map((one) => one.pid));
-  return found.filter((one) => !above(one.parent).some((parent) => pids.has(parent.pid)))
+  return found.filter((one) => !above(one.pid).slice(1).some((parent) => pids.has(parent.pid)))
     .map((one) => ({ kind: 'program', id: String(one.pid), started: one.started, what: shortened(one.command, roots), ...(guessed.has(one.pid) ? { guess: true } : {}) }));
 }
 
@@ -363,10 +392,9 @@ export function endOne(item) {
   const there = list.find((one) => String(one.pid) === item.id);
   // The number may be another program's by now.
   if (!there || there.started !== item.started) return true;
-  if (windowsLike()) run('taskkill.exe', ['/PID', item.id, '/T', '/F']);
+  if (windowsLike()) endFamily(there.pid, list);
   else {
-    const family = [there.pid];
-    for (const pid of family) family.push(...list.filter((one) => one.parent === pid && !family.includes(one.pid)).map((one) => one.pid));
+    const family = familyOf(there, list).map((one) => one.pid);
     const send = (signal) => [...family].reverse().forEach((pid) => { try { process.kill(pid, signal); } catch { /* gone */ } });
     send('SIGTERM');
     const until = Date.now() + 3000;
@@ -374,6 +402,23 @@ export function endOne(item) {
     if (family.some(alive)) send('SIGKILL');
   }
   return !(programs() ?? []).some((one) => String(one.pid) === item.id && one.started === item.started);
+}
+
+/**
+ * Ends the program `pid` on Windows with all it started. Not by `taskkill /T`,
+ * which follows a parent's number to whatever program has it now. What the
+ * family starts as it ends goes in the next round.
+ */
+export function endFamily(pid, list = onMachine() ?? []) {
+  const same = (one, two) => one.pid === two.pid && one.started === two.started;
+  const first = list.find((one) => one.pid === pid);
+  let family = first ? familyOf(first, list) : [{ pid }];
+  for (let round = 0; family.length && round < 3; round += 1) {
+    run('taskkill.exe', ['/F', ...family.flatMap((one) => ['/PID', String(one.pid)])]);
+    const now = first ? onMachine() ?? [] : [];
+    const fresh = now.filter((one) => !list.some((old) => same(old, one)));
+    family = [...now.filter((one) => family.some((old) => same(old, one))), ...fresh.filter((one) => family.some((up) => startedBy(one, up)))];
+  }
 }
 
 function alive(pid) {
