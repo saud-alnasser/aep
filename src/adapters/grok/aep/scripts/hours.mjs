@@ -37,13 +37,22 @@ const TESTS = /\b(?:cargo|pnpm|npm|yarn|bun|npx|deno|go|dotnet|gradlew?|mvn|make
 const NO_TEST = /\b(?:install|add|i|ci|update|outdated|why|view|info|metadata|tree|fmt|--version)\b/;
 const LOOP = /\b(?:while|until|for)\b[\s\S]*\b(?:sleep|Start-Sleep)\b|\b(?:watch_pull|gh\s+(?:run\s+watch|pr\s+checks\b[^\n]*--watch))|^\s*(?:sleep|Start-Sleep)\s+\d+\s*$/i;
 
+/** Whether a command runs `one`, as whole words: `make` is not in `maker`. */
+function saysOwn(command, one) {
+  for (let at = command.indexOf(one); at !== -1; at = command.indexOf(one, at + 1)) {
+    const after = command[at + one.length] ?? '';
+    if (/^$|[\s;|&('"]/.test(command[at - 1] ?? '') && /^$|[\s;|&)'"]/.test(after)) return true;
+  }
+  return false;
+}
+
 /** What a call is, from its tool and its words; `own` are the project's own test commands. */
 export function partOf(tool, input = {}, own = []) {
   const command = String(input.command ?? '');
   if (/^(?:Agent|Task)$/.test(tool)) return 'helpers';
   if (/(?:^|_)(?:TaskOutput|BashOutput|Monitor|t3_thread_wait|t3_background_wait|task_status|ScheduleWakeup)$/.test(tool)) return 'waiting';
   if (!command) return 'rest';
-  if (own.some((one) => command.includes(one)) || /\baep\.mjs["']?\s+(?:gate|long)\b/.test(command)) return 'tests';
+  if (own.some((one) => saysOwn(command, one)) || /\baep\.mjs["']?\s+(?:gate|long)\b/.test(command)) return 'tests';
   if (LOOP.test(command)) return 'waiting';
   if (/\baep\.mjs\b|\.aep[\\/]scripts[\\/]/.test(command)) return 'aep';
   if (TESTS.test(command) && !NO_TEST.test(command.replace(/"[^"]*"|'[^']*'/g, ''))) return 'tests';
@@ -52,7 +61,7 @@ export function partOf(tool, input = {}, own = []) {
 
 /** A command as its first words say it, so the same one run again is counted with itself. */
 function nameOfCommand(command, part, own) {
-  const mine = own.find((one) => command.includes(one));
+  const mine = own.find((one) => saysOwn(command, one));
   if (mine) return mine;
   if (part === 'waiting') {
     const asked = /\b(?:git|gh|glab)\s+(?:-C\s+\S+\s+)?[\w-]+(?:\s+[\w-]+(?:\/[\w./-]+)?)?/.exec(command)?.[0];

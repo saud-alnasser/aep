@@ -887,13 +887,30 @@ function mergedEfforts(where, base) {
     .split(/\r?\n/).filter(Boolean);
 }
 
+/** Whether one commit with one parent put an effort's spec on the base, and no other effort's. */
+function cameAlone(where, name, base) {
+  const specs = `${where.aepRel}/efforts`;
+  const added = git(where.repo, ['log', '-1', '--first-parent', '-m', '--full-diff', '--no-renames', '--diff-filter=A', '--name-only', '--format=%P', base, '--', `${specs}/${name}/spec.md`], { allowFail: true }) ?? '';
+  const [parents, ...files] = added.split(/\r?\n/);
+  return !parents.includes(' ') && files.filter((rel) => rel.startsWith(`${specs}/`) && /^[^/]+\/spec\.md$/.test(rel.slice(specs.length + 1))).length === 1;
+}
+
 /**
  * Efforts whose work is on the base. A branch still open brings its spec there
  * through another's, one that merged it in early, so for an open one it takes
- * the word its own close stamps on it.
+ * the word its own close stamps on it, or one plain commit that brought its
+ * spec and no other's, as a squash by hand does. A merge says neither: another
+ * branch that took it in early makes the same one, so `halfHere` asks.
  */
 function landedEfforts(where, base, index) {
-  return mergedEfforts(where, base).filter((name) => !index.has(name) || specAt(where, name, base).fields.status === 'implemented');
+  return mergedEfforts(where, base).filter((name) => !index.has(name) || specAt(where, name, base).fields.status === 'implemented' || cameAlone(where, name, base));
+}
+
+/** What to say of open efforts whose spec is on the base while nothing shows that they landed; empty where there is none. */
+function halfHere(where, base, names) {
+  const there = mergedEfforts(where, base);
+  const half = names.filter((name) => there.includes(name));
+  return half.length ? `. ${half.join(', ')} ${half.length > 1 ? 'have their specs' : 'has its spec'} on ${base} and work on the branch that is not there: where ${half.length > 1 ? 'they were' : 'it was'} merged by hand, delete the branch and it counts as landed` : '';
 }
 
 /**
@@ -2039,15 +2056,17 @@ function linkVision(where, settings, effort, branch, slug, ask) {
   const dirty = dirtyPaths(surface);
   const clean = !dirty.includes(rel);
   const index = `${where.aepRel}/index.md`;
+  // The vision's prototype is its efforts' too, where this one is still open and names none of its own.
+  const named = moves && slug !== 'none' && clean && frontmatterOf(kept).prototype === undefined && frontmatterOf(kept).status !== 'implemented' ? builtOn(visionsOf(aepIn(where.main, where)).find((item) => item.slug === slug) ?? {}) : null;
+  const model = named && prototypesIn(where, {}).some((item) => item.prototype === named) ? named : null;
+  if (model) recordSaved(where, model);
   fs.writeFileSync(file, !moves ? kept : slug === 'none' ? without(kept) : givenTo(kept, slug), 'utf8');
   // Words not yet committed are their writer's: the line waits for their commit.
   // The index says whose an open effort is, so it goes with the line.
   const both = clean && !dirty.includes(index) && fs.existsSync(path.join(surface, ...index.split('/')));
-  // The vision's prototype is its efforts' too, where this one names none of its own.
-  const model = moves && slug !== 'none' && clean && frontmatterOf(kept).prototype === undefined ? builtOn(visionsOf(aepIn(where.main, where)).find((item) => item.slug === slug) ?? {}) : null;
   const notes = `${where.aepRel}/efforts/${effort}/notes/prototype`;
   let took = false;
-  if (model && prototypesIn(where, {}).some((item) => item.prototype === model)) {
+  if (model) {
     fs.writeFileSync(file, setField(fs.readFileSync(file, 'utf8'), 'prototype', model), 'utf8');
     took = takeRecord(where, surface, effort, model);
   }
@@ -2167,7 +2186,7 @@ function open(root, args) {
     && git(where.repo, ['merge-base', '--is-ancestor', inner.branch, outer.branch], { allowFail: true }) !== null;
   const tips = unmerged.filter((need) => !unmerged.some((other) => contains(other, need)));
   if (tips.length > 0 && !stacking) {
-    throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, not merged. Open ${slug} once ${tips.length > 1 ? 'they merge' : 'it merges'}. ${tips.length > 1 ? `${grantHow}; a branch stacks on one effort, so even then it waits until all but one have merged` : `${grantHow}, then opens with --on ${tips[0].effort}`}`, { waits_on: tips.map((need) => need.effort) });
+    throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, not merged. Open ${slug} once ${tips.length > 1 ? 'they merge' : 'it merges'}. ${tips.length > 1 ? `${grantHow}; a branch stacks on one effort, so even then it waits until all but one have merged` : `${grantHow}, then opens with --on ${tips[0].effort}`}${halfHere(where, knownBase(where), tips.map((need) => need.effort))}`, { waits_on: tips.map((need) => need.effort) });
   }
   if (tips.length > 1) {
     throw new Stop(`${slug} builds on ${tips.map((need) => need.effort).join(' and ')}, none merged. A branch stacks on one effort: open ${slug} once all but one have merged`, { waits_on: tips.map((need) => need.effort) });
@@ -2996,8 +3015,9 @@ const LONG_START_MS = 30 * 60000;
 function runningIn(file, record = readLong(file)) {
   const { running } = record;
   if (!running || running.over) return null;
-  if (beating(beatOf(file)) || readEnd(beatOf(file))?.run === running.at) return running;
-  return Number.isInteger(running.pid) && Date.now() - Date.parse(running.at) < LONG_START_MS && !fs.existsSync(beatOf(file)) && alive(running.pid) ? running : null;
+  const watcher = beating(beatOf(file));
+  if ((watcher && alive(watcher)) || readEnd(beatOf(file))?.run === running.at) return running;
+  return Number.isInteger(running.pid) && Date.now() - Date.parse(running.at) < LONG_START_MS && !watcher && !fs.existsSync(beatOf(file)) && alive(running.pid) ? running : null;
 }
 
 /**
@@ -3089,12 +3109,16 @@ function long(root, args) {
   const began = new Date().toISOString();
   const claimed = claimLong(where, file, { at: began, key, command, head, changed, own });
   if (claimed) return { effort, state: 'running', command, since: claimed.at, summary: `${effort}: the long tests are running already, since ${clock(Date.parse(claimed.at))}: wait for that run` };
+  // The record first and the run's own word last: stopped between them, nothing is lost.
+  const settle = (said) => {
+    writeLong(file, said);
+    dropBeat(beatOf(file));
+  };
   let result = null;
   try {
     result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log'), beat: beatOf(file), run: began });
   } finally {
-    if (!result) writeLong(file, known);
-    dropBeat(beatOf(file));
+    if (!result) settle(known);
   }
   askAgain();
   const now = seenIn(surface);
@@ -3103,18 +3127,18 @@ function long(root, args) {
   const about = { effort, command, seconds: result.seconds, log: result.log };
   const record = { key, command, at: new Date().toISOString(), seconds: result.seconds, log: result.log };
   if (!result.ok) {
-    writeLong(file, { ...record, state: 'failed' });
+    settle({ ...record, state: 'failed' });
     const why = result.timedOut ? `were stopped after ${tookSaid(LONG_LIMIT)}` : `failed after ${tookSaid(result.seconds)} (exit ${result.status})`;
     const reason = `${effort}: the long tests \`${command}\` ${why}. Fix what they name; the whole output is in ${result.log}`;
     return { ...about, state: 'failed', status: result.status, tail: result.tail, stop: reason, summary: `stopped: ${reason}${note}` };
   }
   // Files that changed under a run were not what it judged.
   if (moved || wrote.length) {
-    writeLong(file, { ...known, seconds: result.seconds });
+    settle({ ...known, seconds: result.seconds });
     const reason = `${effort}: the long tests passed, but ${moved ? 'the branch moved while they ran' : `git sees new changes after them: ${wrote.join(', ')}`}, so they did not judge what is here now. ${moved ? 'Run them on the final head, and leave the worktree alone until they end' : 'Commit those files or have git ignore them, then run again'}`;
     return { ...about, state: 'moved', wrote, stop: reason, summary: `stopped: ${reason}` };
   }
-  writeLong(file, { ...record, state: 'passed' });
+  settle({ ...record, state: 'passed' });
   return { ...about, state: 'passed', remembered: false, summary: `${effort}: the long tests passed in ${tookSaid(result.seconds)}${note}` };
 }
 
@@ -3251,6 +3275,7 @@ function longOnBase(where, settings, { again, clear }) {
   let mine = cut?.ready ? cut : null;
   let left = [];
   let stays = null;
+  let moved = false;
   let result;
   let surface;
   try {
@@ -3267,17 +3292,17 @@ function longOnBase(where, settings, { again, clear }) {
     result = runGate(command, surface, { limit: LONG_LIMIT, log: path.join(path.dirname(file), 'long.log'), beat: beatOf(file), run: mine.at });
     askAgain();
     last = { sha: tip, at: new Date().toISOString(), ok: result.ok, seconds: result.seconds, log: result.log, command };
-    ({ left, stays } = clearedAfter(surface, tip));
+    ({ left, stays, moved = false } = clearedAfter(surface, tip));
   } finally {
     // What could not be removed stays known as the run's, for --clear.
     done({
       ...(last ? { last, ...(last.ok ? { good: { sha: tip, at: last.at, command } } : {}) } : {}),
-      ...(mine && (!last || stays) ? { running: { ...mine, pid: null, ...(last ? { over: true } : {}) } } : {}),
+      ...(mine && (!last || (stays && !moved)) ? { running: { ...mine, pid: null, ...(last ? { over: true } : {}) } } : {}),
     });
     dropBeat(beatOf(file));
   }
   const about = { command, base, sha: tip, seconds: result.seconds, log: result.log, surface, ...(left.length ? { left } : {}), ...(cleared.length ? { cleared } : {}) };
-  const went = `${stays ? `; what the run left did not go (${some(left)}): ${stays}. A program it started may still hold it: end that, then aep long --base --clear` : left.length ? `; removed what git saw there after the run: ${some(left)}` : ''}${tidied}`;
+  const went = `${stays ? `; what the run left did not go (${some(left)}): ${stays}. ${moved ? `Look in ${surface} at what is there, and put it back on a commit of ${base} by hand` : 'A program it started may still hold it: end that, then aep long --base --clear'}` : left.length ? `; removed what git saw there after the run: ${some(left)}` : ''}${tidied}`;
   if (result.ok) return { ...about, state: 'passed', summary: `the long tests passed on ${base} at ${tip.slice(0, 7)} in ${tookSaid(result.seconds)}${went}` };
   const since = landedSince(where, at.good?.sha, tip);
   const reason = `the long tests \`${command}\` ${result.timedOut ? `were stopped after ${tookSaid(LONG_LIMIT)}` : `failed (exit ${result.status}) after ${tookSaid(result.seconds)}`} on ${base} at ${tip.slice(0, 7)}`;
@@ -3316,14 +3341,17 @@ function longTreeAt(where, settings, tip) {
 function clearedAfter(surface, tip) {
   const left = dirtyPaths(surface);
   if (!left.length) return { left, stays: null };
-  if (git(surface, ['rev-parse', 'HEAD']) !== tip) return { left, stays: 'the run moved it to another commit' };
+  if (git(surface, ['rev-parse', 'HEAD']) !== tip) return { left, stays: 'the run moved the worktree to another commit', moved: true };
   try {
     git(surface, ['reset', '--quiet', '--hard', tip]);
-    git(surface, ['clean', '--quiet', '-fd']);
+    // Twice: a repository the run made in there goes too.
+    git(surface, ['clean', '--quiet', '-ffd']);
   } catch (error) {
     return { left, stays: String(error.message).split(/\r?\n/)[0] };
   }
-  return { left, stays: null };
+  askAgain();
+  const still = dirtyPaths(surface);
+  return { left, stays: still.length ? `git still sees ${some(still)}` : null };
 }
 
 // --- prototypes ----------------------------------------------------------------------------
@@ -3550,24 +3578,36 @@ function recordSaved(where, slug) {
 }
 
 /**
- * The prototype's commits that `base..tip` holds and nothing there undoes: its
- * record's, those of any prototype branch, and with either, copies of them. A
- * commit the base has already is the base's. Each as what to revert: the merge
- * that brought it, where one did.
+ * The prototype's commits that `base..tip` holds and nothing there undoes: any
+ * that adds a record, and any of a prototype's own line since its record was
+ * added, itself or a copy. A copy is told by who wrote it and when, which a
+ * cherry-pick or a rebase keeps, and a part brought in anew has its own. What
+ * the base has already is the base's. Each as what to revert: the merge that
+ * brought it, where one did.
  */
 function prototypeCommits(where, base, tip) {
   const lines = (...args) => (git(where.repo, args, { allowFail: true }) ?? '').split(/\r?\n/).filter(Boolean);
   const range = `${base}..${tip}`;
-  const here = new Set(lines('rev-list', range));
-  if (!here.size) return [];
-  const branches = prototypeBranches(where, {}).filter((item) => item.recorded).map((item) => item.branch);
-  // Its own line only: what a prototype merged in to try is somebody else's.
-  const own = branches.flatMap((branch) => lines('rev-list', '--first-parent', '--no-merges', `${base}..${branch}`)).filter((sha) => here.has(sha));
-  const brought = new Set([...lines('log', '--full-history', '--diff-filter=A', '--format=%H', range, '--', `${where.aepRel}/prototypes`), ...own]);
+  const signed = (...args) => lines('log', '--no-merges', '--format=%H %at %ae %s', ...args).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]);
+  const theirs = new Set();
+  for (const { branch, prototype: slug } of prototypeBranches(where, {}).filter((item) => item.recorded)) {
+    const start = lines('log', '--first-parent', '--diff-filter=A', '--format=%H', branch, '--', `${prototypeRel(where, slug)}/prototype.md`).at(-1);
+    if (start) for (const [, sign] of signed('--first-parent', branch, `^${start}`, '--')) theirs.add(sign);
+  }
+  const brought = new Set(lines('log', '--full-history', '--diff-filter=A', '--format=%H', range, '--', `${where.aepRel}/prototypes`));
+  if (theirs.size) for (const [sha, sign] of signed(range, '--')) if (theirs.has(sign)) brought.add(sha);
   if (!brought.size) return [];
-  for (const branch of branches) for (const line of lines('rev-list', '--cherry-mark', '--right-only', '--no-merges', `${branch}...${tip}`, `^${base}`)) if (line.startsWith('=')) brought.add(line.slice(1));
+  // The newest first, so that a revert somebody reverted undoes nothing.
+  const here = lines('rev-list', '--topo-order', range);
+  const undone = new Set();
+  for (const sha of here) {
+    if (undone.has(sha)) continue;
+    for (const [, said] of (git(where.repo, ['log', '-1', '--format=%B', sha], { allowFail: true }) ?? '').matchAll(/This reverts commit ([0-9a-f]{7,40})/g)) {
+      const full = here.find((one) => one.startsWith(said));
+      if (full) undone.add(full);
+    }
+  }
   const merges = lines('rev-list', '--merges', range).map((sha) => ({ sha, holds: new Set(lines('rev-list', `${sha}^1..${sha}`)) }));
-  const undone = new Set([...(git(where.repo, ['log', '--format=%B', range], { allowFail: true }) ?? '').matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((match) => match[1]));
   const left = [...brought].filter((sha) => !undone.has(sha) && !merges.some((merge) => undone.has(merge.sha) && merge.holds.has(sha)));
   return [...new Set(left.map((sha) => merges.filter((merge) => merge.holds.has(sha)).at(-1)?.sha ?? sha))];
 }
@@ -3687,7 +3727,7 @@ function wait(root, args) {
   if (!wanted && !flags.for && !flags.done) {
     const waits = waitsIn(where, index, base);
     return {
-      waits, summary: waits.length ? waits.map((item) => `${item.effort} ${item.over ? `may go on: ${item.landed.join(', ')} landed` : `waits for ${[...item.left, ...item.gone].join(', ')}`}: ${item.needs}`).join('; ') : 'no effort here waits for another',
+      waits, summary: waits.length ? waits.map((item) => `${item.effort} ${item.over ? `may go on: ${item.landed.join(', ')} landed` : `waits for ${[...item.left, ...item.gone].join(', ')}`}: ${item.needs}${halfHere(where, base, item.left)}`).join('; ') : 'no effort here waits for another',
     };
   }
   const { effort } = wanted && index.has(pickEffort([...index.keys()], wanted) ?? '') ? { effort: pickEffort([...index.keys()], wanted) } : effortHere(where, wanted, { usage: 'aep wait <effort> --for <effort> --needs "<what it gives>" --then "<what comes next>"' });
@@ -3748,7 +3788,7 @@ function wait(root, args) {
   const overlaps = beside.map((item) => `${effort} and ${item.effort} both change ${some(item.shared)}; ${item.conflicts === null ? 'this git cannot say whether they conflict' : item.conflicts.length ? `as they are now they conflict in ${some(item.conflicts)}` : 'as they are now they merge cleanly'}`);
   return {
     effort, state: 'waiting', for: wantedFor, left, needs, then, already: Boolean(again), beside,
-    summary: `${effort} waits for ${left.map(titleOf).join(', ')}: ${needs}`,
+    summary: `${effort} waits for ${left.map(titleOf).join(', ')}: ${needs}${halfHere(where, base, left)}`,
     ...(overlaps.length ? { overlaps: `${overlaps.join('. ')}. That alone is no reason to wait: whoever lands second merges` } : {}),
     next: `do first whatever does not need it. Then end the turn, with no timer and no loop: landing ${left.length > 1 ? 'the last of them' : 'it'} prints the message that wakes this thread, and each heartbeat looks again`,
   };

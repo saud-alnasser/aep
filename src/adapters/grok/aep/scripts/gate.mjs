@@ -67,8 +67,8 @@ export function runGate(command, cwd, { limit, log, beat = null, run = '' }) {
   try {
     result = spawnSync(process.execPath, [SELF, String(limit)], {
       cwd, stdio: ['ignore', out, out], windowsHide: true,
-      // Windows ends a Node program's own children with it, though not what those started: the one that watches would go and its tests stay.
-      detached: Boolean(beat) && process.platform === 'win32',
+      // Apart from the command that asked, so that a runtime which stops that one leaves the one that watches with its tests.
+      detached: Boolean(beat),
       env: { ...process.env, AEP_GATE_COMMAND: command, ...(beat ? { AEP_GATE_BEAT: beat, AEP_GATE_RUN: run } : {}) },
     });
   } finally {

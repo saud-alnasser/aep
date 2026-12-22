@@ -1294,9 +1294,10 @@ moved, or that left files git sees, did not judge what is there. Where `long-whe
 effort that changes nothing but its records. `--skip <why>` lets it through with the reason
 under `# Decisions`, for the reviewer and the human to weigh; it is refused once they failed on
 that same work, and while they run. A run says it is alive by a file it writes every 15
-seconds, since a process number can pass to another program: silent, it is over. Where a runtime
-stops the command, the tests go on and write down how they ended, with what git saw then, and
-whatever asks next takes that in: a failure is one, and a pass is one where nothing changed
+seconds, since a process number can pass to another program: silent, it is over. The tests
+run apart from the command, so where a runtime stops that one they go on, unless it ends all
+that was started; they write down how they ended, with what git saw then, and whatever asks
+next takes that in: a failure is one, and a pass is one where nothing changed
 under it.
 
 `long --base` runs them on the default branch's remote copy, fetched first, in a worktree of
@@ -1317,7 +1318,9 @@ have them conflict now (`merge-tree`), and that this alone is no reason to wait.
 what landed is not recorded; one for itself, for no effort here, or that closes a circle is
 refused, the circle named, and two asked at once are judged one after the other. Landed is what
 the base says, whatever its branch did since; for one still open, that its spec there reads
-`implemented`, since another branch may have brought an early copy. `land`, and the tidy after a merge, print `wakes`: each thread that
+`implemented` or came there in one plain commit with no other effort's, since another branch
+may have merged an early copy; where that cannot be told, it says so, and that deleting the
+branch of one merged by hand settles it. `land`, and the tidy after a merge, print `wakes`: each thread that
 waited, with the message that wakes it once all it waited for landed, until that effort says
 `--done` or its branch carries the landings. `--done` says what landed, as which commit, and
 which files both change.
@@ -1334,8 +1337,8 @@ A branch of that name without a record is somebody's own and left alone.
 `open` never starts real work on a prototype's branch, nor from a record with words not
 committed; a vision's prototype that is not on this machine is a warning, and `prototype: none`
 in a spec means none. `close` and `land` refuse an effort whose history holds a prototype's
-commits the base has not: by a merge, the record left out or not, or copied one by one, until
-each is reverted; or whose `prototype:` stands without a line on what it took. A squash leaves
+commits the base has not: by a merge, the record left out or not, or copied one by one, which
+its author and time tell, until each is reverted; or whose `prototype:` stands without a line on what it took. A squash leaves
 no commits to see, so that line is all that tells of it.
 
 **footprint.** The list of what an effort left on this machine outside its worktree,
