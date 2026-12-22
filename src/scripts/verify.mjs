@@ -83,7 +83,7 @@ const SPEC_AGENTS = SHIPS.agents.names;
 const SPEC_TEMPLATES = SHIPS.templates.names;
 const SPEC_BUDGETS = readBudgets();
 const SPEC_SEEDS = ['seed/AGENTS.md', 'seed/settings.md', 'seed/rules/version-control.md', 'seed/contexts/repository.md', 'seed/labels.json', 'seed/automation/github.yml', 'seed/automation/gitlab.yml'];
-const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
+const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16 };
 const OLD_RELEASE = '722c301'; // the 4.15 distribution on main (#66), for the upgrade fixture
 const RELEASE_5_5 = '91766e2'; // the 5.5 distribution on main (#85), for the upgrade-5.5 fixture
 const RELEASE_5_3 = '95b0b1f'; // the 5.3 distribution on main (#74), for the upgrade-5.3 fixture
@@ -7616,7 +7616,7 @@ section('show', async () => {
   ok(/never shown/.test(due()), 'asking which it is shows nothing');
   const words = { new: [{ name: 'Heavier hits', does: 'A hit stops both.', before: past, picture: shot }, { name: 'A log', does: 'Each blow is kept.', prints: 'Ada <hits> the wolf' }], start: '`npm start`' };
   r = run(words, 'alpha');
-  ok(r.code === 0 && /^### \u{1F3AC} Try it · Vision alpha · First fight\n/u.test(r.stdout) && r.stdout.includes(`Version ${head()}`) && /\*\*Landed so far:\*\* 1-fight; 2-log; 3-wolf/.test(r.stdout) && /Is this still right\?[\s\S]*The work goes on while you try it/.test(r.stdout) && /then: go on with the work/.test(r.stdout), 'its page has the pictures, how to start it and one question, and the work goes on', r);
+  ok(r.code === 0 && /^### \u{1F3AC} Try it · Vision alpha · First fight\n/u.test(r.stdout) && r.stdout.includes(`Version ${head()}`) && /\*\*Landed so far:\*\* #1 · Fight; #2 · Log; #3 · Wolf/.test(r.stdout) && /Is this still right\?[\s\S]*The work goes on while you try it/.test(r.stdout) && /then: go on with the work/.test(r.stdout), 'its page has the pictures, how to start it and one question, and the work goes on', r);
   const made = fs.readFileSync(/^show: (.*?) by its path/m.exec(r.stdout)[1], 'utf8');
   const sources = [...made.matchAll(/<img src="([^"]*)"/g)].map((m) => m[1]);
   ok(sources.length === 2 && sources.every((one) => path.isAbsolute(one) && !one.includes('\\') && fs.existsSync(one)) && made.includes('Ada &lt;hits&gt; the wolf') && !/<script|https?:/.test(made.slice(made.indexOf('</style>'))), 'each picture is named by its whole path, what was printed is text, and nothing is loaded from elsewhere', sources);
@@ -7629,8 +7629,23 @@ section('show', async () => {
   ok(run({ new: words.new }, 'alpha').code === 0, 'which stands for how to start it');
   land('5-map', '6-sound', '7-menu');
   ok(/alpha: 3 landed since they last saw it/.test(due()), 'three more are due again', due());
-  git(repo, 'checkout', '-q', '--detach', 'HEAD~1');
-  ok(/is 1 commit behind it: bring that up to date/.test(run(null, 'alpha').stdout), 'a main checkout that is behind says so', run(null, 'alpha').stdout);
+  run({ new: [{ name: 'a', does: 'b', prints: 'c' }] });
+  eq(due(), '', 'shown as the project, it is not due as the vision');
+  land('8-hat');
+  r = run(null);
+  ok(/landed since they last saw it: 8-hat$/m.test(r.stdout), 'the project names the efforts that landed, never its commits', r);
+  run({ ...words, start: 'npm run new' });
+  ok(/started last time with: npm run new/.test(run(null, 'alpha').stdout), 'and the default branch has one way to start, the last one given');
+  // Where it can be run is a thing that can be done: the main checkout only where it can simply become it, else a copy.
+  git(repo, 'checkout', '-q', '-b', 'mine', 'HEAD~1');
+  const copyLine = run(null, 'alpha').stdout;
+  const copied = / worktree add --detach "([^"]+)" ([0-9a-f]+)/.exec(copyLine);
+  ok(/holds other work, so run it from a copy/.test(copyLine) && copied, 'a main checkout on other work is left alone', copyLine);
+  const guard = await import(pathToFileURL(path.join(SRC, 'hooks', 'guard.mjs')).href);
+  eq(guard.decide('Bash', { command: `git -C "${repo.split(path.sep).join('/')}" worktree add --detach "${copied[1]}" ${copied[2]}` }, { cwd: repo }).decision ?? 'allow', 'allow', 'and the guard lets the copy be made');
+  git(repo, 'worktree', 'add', '-q', '--detach', copied[1], copied[2]);
+  ok(/latest" checkout --detach/.test(run(null, 'alpha').stdout) && git(repo, 'status', '--porcelain') === '', 'which the next version takes over, and which is never committed');
+  git(repo, 'worktree', 'remove', copied[1]);
   git(repo, 'checkout', '-q', 'main');
 
   // Written out, a page holds no picture: they are printed apart, for the message.
@@ -7639,6 +7654,13 @@ section('show', async () => {
   ok(r.code === 0 && !/<img/.test(sheet) && /Its picture is below/.test(sheet) && (apart.match(/!\[[^\]]*\]\(<[^>]+\.png>\)/g) ?? []).length === 2 && !/A log/.test(apart), 'a page to write out has its pictures apart', r.stdout);
 
   // What was not taken from it running, or shows nothing, is no showing.
+  write(repo, 'app.txt', 'new\n');
+  git(repo, 'commit', '-qam', 'feat: new');
+  write(repo, '.aep/rules/x.md', '---\nuse-when: "always"\n---\n\n# X\n\nX.\n');
+  fs.utimesSync(shot, new Date(), new Date(Date.now() + 2000));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'docs: a record', '--date', new Date(Date.now() + 9000).toISOString());
+  ok(!/older than this version/.test(run(words, 'alpha').stdout), 'a commit of AEP\'s records makes no picture old');
   fs.utimesSync(shot, new Date('2020-01-01'), new Date('2020-01-01'));
   ok(/older than this version, so take it again from it running: .*now\.png/.test(run(words, 'alpha').stdout), 'a picture older than the version is named');
   for (const [input, says] of [[{ new: [{ name: 'a', does: 'b' }], start: 'x' }, /nothing here is seen/], [{ start: 'x' }, /new is missing/], [{ new: [{ name: 'a', does: 'b', picture: 'none.png' }], start: 'x' }, /no picture there/], [{ new: [{ name: 'a', does: 'b', picture: path.join(repo, 'app.txt') }], start: 'x' }, /no picture there/], [{ new: [{ name: 'a', does: 'b', prints: 'c', before: past }], start: 'x' }, /before needs picture/]]) {
@@ -7656,10 +7678,20 @@ section('show', async () => {
   r = run({ new: [{ name: 'Dodge', does: 'You roll.', prints: 'rolled' }], faked: 'The wolf.' }, 'dodge');
   ok(r.code === 0 && /never merged/.test(r.stdout) && /Start it:\*\* npm run dodge/.test(r.stdout) && /change it, drop it, or build it for real\?[\s\S]*It waits for you/.test(r.stdout) && /then: wait for what they say/.test(r.stdout) && /Not real yet:\*\* The wolf/.test(r.stdout), 'a prototype asks the three things, says what is faked and waits', r);
   ok(run(null, 'dodge').stdout.includes(`run it in ${rough.surface}`), 'and runs in its own folder', run(null, 'dodge').stdout);
+  aep(repo, 'prototype', 'dodge');
+  write(repo, '.aep/efforts/9-dodge/spec.md', '---\nstatus: implemented\n---\n\n# Outcome\n\nDodge.\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-qm', 'feat: dodge');
+  r = run(null, 'dodge');
+  ok(/the default branch as last fetched/.test(r.stdout) && /a prototype has this name too: aep page version prototype\/dodge/.test(r.stdout) && /prototype\/dodge\n/.test(run(null, 'prototype/dodge').stdout), 'what was built from a prototype comes before it, and each can be named', r);
   draft(repo, 'potions', ['a potion heals']);
   const surface = aep(repo, 'open', 'potions').out.surface;
   r = run({ new: [{ name: 'Potions', does: 'They heal.', prints: 'healed' }], start: 'npm start' }, 'potions');
   ok(r.code === 0 && /not merged yet/.test(r.stdout) && /then: go on with the work/.test(r.stdout) && run(null, 'potions').stdout.includes(`run it in ${surface}`), 'an effort shows what it has so far, and goes on', r);
+  git(repo, 'worktree', 'remove', '--force', surface);
+  ok(/it has no folder now: aep open \S+potions gives it one/.test(run(null, 'potions').stdout), 'a branch without a folder is never merged into the main checkout to be seen', run(null, 'potions').stdout);
+  const odd = page.reportPage('version', { new: [{ name: 'a | b', does: 'x', picture: shot, before: past }, { name: 'c', does: 'd', prints: '````\ne' }], start: 'x', question: 'One?\nTwo?' }, {}).markdown;
+  ok(/!\[a \\\| b, before\]/.test(odd) && /^`{5}\n`{4}\ne\n`{5}$/m.test(odd) && /^> Two\?$/m.test(odd), 'its Markdown holds whatever it was given', odd);
   fs.writeFileSync(path.join(repo, '.aep', 'scratch', 'shown.json'), '{ not json');
   ok(run(null, 'alpha').code === 0, 'a record that cannot be read is none');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/shown|pages/.test(line)), 'and nothing of it is committed');
@@ -9257,6 +9289,12 @@ section('board-live', async () => {
   git(repo, 'reset', '-q', '--hard', 'HEAD~1');
   ok(!openNow().some((line) => line.startsWith('2-brief-thing')), 'and as landed where the base goes back to before the revert', openNow());
   stampKept('kept');
+  git(repo, 'rm', '-qr', '.aep/efforts/2-brief-thing');
+  git(repo, 'commit', '-qm', 'Back out #2, it broke checkout');
+  ok(openNow().some((line) => line.startsWith('2-brief-thing')) && judged().answer.note === undefined, 'so does one undone in other words, whose spec went', judged());
+  git(repo, 'reset', '-q', '--hard', 'HEAD~1');
+  openNow();
+  stampKept('kept');
   git(repo, 'reset', '-q', '--hard', 'HEAD~2');
   ok(openNow().some((line) => line.startsWith('2-brief-thing')) && judged().answer.note === undefined, 'a base rewritten to before the merge asks again', judged());
   git(repo, 'reset', '-q', '--hard', 'ORIG_HEAD');
@@ -9265,8 +9303,23 @@ section('board-live', async () => {
   git(brief, 'commit', '-q', '--allow-empty', '-m', 'on it goes');
   openNow();
   ok(judged().answer.note === undefined, 'and so does a commit on the branch itself', judged());
+  // Git that could not say what a branch holds is asked again, once it can.
+  git(repo, 'branch', 't3/runtime', 'main');
+  const runtime = path.join(tempDir('kept-runtime'), 'at');
+  git(repo, 'worktree', 'add', '-q', runtime, 't3/runtime');
+  write(runtime, '.aep/efforts/30-login/spec.md', '---\nstatus: accepted\n---\n\n# Outcome\n\nLogin.\n\n# Checks\n- [ ] one\n');
+  git(runtime, 'add', '-A');
+  git(runtime, 'commit', '-qm', 'feat: login');
+  const object = git(repo, 'rev-parse', 't3/runtime^{tree}').trim();
+  const loose = path.join(repo, '.git', 'objects', object.slice(0, 2), object.slice(2));
+  fs.renameSync(loose, `${loose}.away`);
+  openNow();
+  fs.renameSync(`${loose}.away`, loose);
+  ok(openNow().some((line) => line.startsWith('30-login')), 'what git could not say once is not kept', openNow());
+  git(repo, 'worktree', 'remove', '--force', runtime);
+  git(repo, 'branch', '-D', 't3/runtime');
   const lastSaid = () => aep(repo, 'status', '--json').out.boards[0].efforts.find((e) => e.effort === '1-doing-thing').last;
-  ok(/^[0-9a-f]{7,} \S.* \(.+ ago\)$/.test(lastSaid()) && lastSaid() === git(repo, 'log', '-1', '--format=%h %s (%cr)', '1-doing-thing').trim(), 'the last commit of each branch reads as git log says it', lastSaid());
+  ok(/^[0-9a-f]{7,} \S.* \(.+ ago\)$/.test(lastSaid()) && lastSaid().startsWith(`${git(repo, 'log', '-1', '--format=%h %s', '1-doing-thing').trim()} (`), 'the last commit of each branch reads as git log says it', lastSaid());
   fs.writeFileSync(keptAt, '{ not json');
   eq(openNow().length, 1, 'and a kept file that cannot be read is read again from git');
 

@@ -27,7 +27,7 @@ git fetch
 node .aep/scripts/aep.mjs page version [<name>]
 ```
 
-It says which commit is the latest, where to run it, how it was started last time, and what
+`prototype/<slug>` is a prototype, also where an effort has its name. It says which commit is the latest, where to run it, how it was started last time, and what
 landed that they have not seen. Build and start that commit, in exactly the way you will
 tell them to: a command that worked on your last build proves nothing about theirs. Where it does not
 start, that is the work now, not something to show.

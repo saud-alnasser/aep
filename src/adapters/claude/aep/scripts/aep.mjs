@@ -680,8 +680,10 @@ function effortIndex(where, { fresh = false } = {}) {
     if (named.has(name) || merged.has(name) || name === base || name === baseName(base, where.repo)) continue;
     const other = read(`${name} claims`, () => {
       const late = [];
-      const claim = effortsAddedBy(where, base, name);
-      return { claim, late, open: claim.filter((effort) => specOn(where, name, effort) && !landed(name, effort, late)) };
+      const claim = effortsAddedBy(where, base, name, null);
+      const held = (claim ?? []).filter((effort) => specOn(where, name, effort));
+      // A spec it adds and does not hold is git not answering: used now, and asked again.
+      return { claim: claim ?? [], late, open: held.filter((effort) => !landed(name, effort, late)), ...(claim === null || held.length < claim.length ? { unsure: true } : {}) };
     }, (answer) => answer.open.length === 0);
     for (const effort of other.open) {
       if (named.has(effort) || merged.has(effort)) continue;
@@ -719,9 +721,9 @@ const RECALL = 3;
 /**
  * What was already read of each branch, kept in the main checkout's scratch and
  * keyed by the commits it follows from, so a commit or a fetch asks again and
- * nothing else does. What has landed stays landed while the base only grows and
- * nothing on it is reverted, so a branch left here after its merge is not judged
- * again with each merge after it. Whatever deletes a branch or a worktree reads
+ * nothing else does. What has landed stays landed while the base only grows,
+ * nothing on it is reverted and no spec is taken from it, so a branch left here
+ * after its merge is not judged again with each merge after it. Whatever deletes a branch or a worktree reads
  * git itself.
  */
 function recalled(where, base, copy) {
@@ -730,7 +732,8 @@ function recalled(where, base, copy) {
   const kept = keptAnswers(where, 'branches.json');
   const grew = (from, to) => from === to || (/^[0-9a-f]{40,64}$/.test(from) && Boolean(to)
     && git(where.repo, ['merge-base', '--is-ancestor', from, to], { allowFail: true }) !== null
-    && git(where.repo, ['log', '-i', '--grep=revert', '--max-count=1', '--format=%h', `${from}..${to}`], { allowFail: true }) === '');
+    && git(where.repo, ['log', '-i', '--grep=revert', '--max-count=1', '--format=%h', `${from}..${to}`], { allowFail: true }) === ''
+    && git(where.repo, ['log', '--diff-filter=D', '--no-renames', '--max-count=1', '--format=%h', `${from}..${to}`, '--', `:(glob)${where.aepRel}/efforts/*/spec.md`], { allowFail: true }) === '');
   return {
     once(name, of, settled) {
       const tip = at.get(name.split(' ')[0]);
@@ -762,7 +765,7 @@ function keptAnswers(where, name) {
       const told = Object.hasOwn(old, name) ? old[name] : null;
       const answer = key && told && (told.key === key || holds(told)) ? told.answer : of();
       // Git that could not answer is asked again.
-      if (key && answer !== null) now[name] = { key, answer };
+      if (key && answer !== null && !answer.unsure) now[name] = { key, answer };
       return answer;
     },
     keep() {
@@ -878,12 +881,12 @@ function carriesAt(where, squash, branch, changed) {
   });
 }
 
-/** The efforts whose `spec.md` a ref's own commits add, from the merge base. */
-function effortsAddedBy(where, base, ref) {
+/** The efforts whose `spec.md` a ref's own commits add, from the merge base; `failed` where git could not say. */
+function effortsAddedBy(where, base, ref, failed = []) {
   if (!base) return [];
   const prefix = `${where.aepRel}/efforts/`;
-  const diff = git(where.repo, ['diff', '--name-only', '--diff-filter=A', `${base}...${ref}`, '--', prefix], { allowFail: true });
-  if (!diff) return [];
+  const diff = git(where.repo, ['diff', '--name-only', '--no-renames', '--diff-filter=A', `${base}...${ref}`, '--', prefix], { allowFail: true });
+  if (diff === null) return failed;
   const added = new Set();
   for (const line of diff.split(/\r?\n/)) {
     const file = line.trim();
@@ -3552,7 +3555,7 @@ function readyPrototype(where, slug, found, how) {
   return {
     ...found, status: 'ready', try: how, faked,
     summary: `${found.name} is ready to try: ${how}`,
-    next: 'give the human that with a picture of it and what is faked, then ask what they liked, what they did not, and whether to change it, drop it or build it',
+    next: `show it, with pictures of it running and what is faked (skills/show): aep page version prototype/${slug} --input <file|->. It asks what they liked, what they did not, and whether to change it, drop it or build it, and waits`,
   };
 }
 
