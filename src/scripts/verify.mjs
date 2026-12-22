@@ -2017,12 +2017,14 @@ section('readme', () => {
     for (const line of drawing.split('\n')) {
       if (/^\s*classDef /.test(line)) continue;
       if ((line.match(/"/g) ?? []).length % 2) faults.push(`a quote: ${line}`);
-      const bare = line.replace(/"[^"]*"/g, '""').replace(/-- [\w ]+ -->/g, '-->');
+      const bare = line.replace(/"[^"]*"/g, '""').replace(/-- [\w ]+ -->/g, '-->').replace(/-\. "" \.->/g, '-->');
       if (!/^\s*(flowchart (TD|LR)|direction (TB|LR)|end|subgraph \w+\[""\]|[\w\s[\]{}":>-]*)$/.test(bare) || /[[{](?!"")/.test(bare)) faults.push(`a label without quotes: ${line}`);
     }
     return faults.map((fault) => `drawing ${index + 1}: ${fault}`);
   });
   ok(drawings.length >= 6, 'the README draws its workflows', drawings.length);
+  ok(['prototype', 'effort', 'vision'].every((way) => drawings[0].includes(`<b>/aep:${way}</b>`)) && /three ways in/.test(readme) && /The work goes on while you do/.test(readme), 'the README opens its workflow with the three ways in, and says that trying it holds nothing up');
+  ok(['quick', 'gate', 'long', 'long-when'].every((key) => readme.includes(`\`${key}:`)), 'and names each speed of tests');
   eq(broken, [], 'every drawing in the README and CONTRIBUTING is well formed');
   // The trees: what they show is what is there.
   const tree = (heading) => {
@@ -7754,7 +7756,7 @@ section('prototype', () => {
   ok(/A part is taken only where it already meets an effort's standard/.test(page) && /Never merge, squash, copy the commits of, or continue/.test(page), 'and takes only parts that meet the standard');
   ok(['a game or an app', 'a language', 'a library or an API', 'a command-line tool', 'a server or a pipeline'].every((kind) => page.includes(`| ${kind} |`)), 'for any kind of software');
   const vision = read(path.join(SRC, 'skills', 'vision.md')).replace(/\s+/g, ' ');
-  ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, and again as it grows');
+  ok(/thinnest whole/.test(vision) && /\[\[skills\/prototype\]\]/.test(vision) && /every three or four merges.*latest merged version in the vision file.*their silence holds nothing up/.test(read(path.join(SRC, 'skills', 'vision', 'running.md')).replace(/\s+/g, ' ')), 'a vision has something whole to try first, again as it grows and at any time, and waits for nobody to try it');
 });
 
 section('hours', async () => {
@@ -9154,6 +9156,32 @@ section('board-live', async () => {
   git(repo, 'merge', '-q', '--squash', '2-brief-thing');
   git(repo, 'commit', '-q', '-m', 'feat: brief (#2)');
   ok(!openNow().some((line) => line.startsWith('2-brief-thing')), 'a merge into the base is seen at once, though the branch itself did not move', openNow());
+  // What landed is not judged again with each merge after it, but is where its merge is undone or the branch goes on.
+  const answered = (name) => JSON.parse(read(keptAt)).branches[name];
+  const judged = () => answered('2-brief-thing');
+  const stampKept = (note) => { const all = JSON.parse(read(keptAt)); all.branches['2-brief-thing'].answer.note = note; fs.writeFileSync(keptAt, JSON.stringify(all)); };
+  stampKept('kept');
+  const before = judged().key;
+  write(repo, 'after.txt', 'something else landed\n');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'feat: after');
+  openNow();
+  ok(judged().answer.note === 'kept' && judged().key !== before, 'a branch that landed is not judged again when only the base grew', judged());
+  git(repo, 'revert', '--no-edit', 'HEAD~1');
+  ok(openNow().some((line) => line.startsWith('2-brief-thing')) && judged().answer.note === undefined, 'it is once its merge is reverted, and shows as open again', judged());
+  git(repo, 'reset', '-q', '--hard', 'HEAD~1');
+  ok(!openNow().some((line) => line.startsWith('2-brief-thing')), 'and as landed where the base goes back to before the revert', openNow());
+  stampKept('kept');
+  git(repo, 'reset', '-q', '--hard', 'HEAD~2');
+  ok(openNow().some((line) => line.startsWith('2-brief-thing')) && judged().answer.note === undefined, 'a base rewritten to before the merge asks again', judged());
+  git(repo, 'reset', '-q', '--hard', 'ORIG_HEAD');
+  openNow();
+  stampKept('kept');
+  git(brief, 'commit', '-q', '--allow-empty', '-m', 'on it goes');
+  openNow();
+  ok(judged().answer.note === undefined, 'and so does a commit on the branch itself', judged());
+  const lastSaid = () => aep(repo, 'status', '--json').out.boards[0].efforts.find((e) => e.effort === '1-doing-thing').last;
+  ok(/^[0-9a-f]{7,} \S.* \(.+ ago\)$/.test(lastSaid()) && lastSaid() === git(repo, 'log', '-1', '--format=%h %s (%cr)', '1-doing-thing').trim(), 'the last commit of each branch reads as git log says it', lastSaid());
   fs.writeFileSync(keptAt, '{ not json');
   eq(openNow().length, 1, 'and a kept file that cannot be read is read again from git');
 
@@ -9397,7 +9425,7 @@ let failed = 0;
 // The whole suite, each section in a process of its own and several at once:
 // a third of the machine's threads, or --jobs. The longest start first, so none
 // is left running alone at the end.
-const LONGEST = ['disk', 'long', 'waits', 'prototype', 'merged', 'belongs', 'gate', 'no-credit', 'land', 'grants', 'open', 'footprint', 'effort', 'plugins', 'resume', 'close', 'guard'];
+const LONGEST = ['disk', 'long', 'merged', 'gate', 'waits', 'no-credit', 'prototype', 'land', 'plugins', 'guard', 'belongs', 'grants', 'open', 'footprint', 'effort', 'board-live', 'resume', 'close'];
 if (!only) {
   const jobs = Math.max(1, Number(args[args.indexOf('--jobs') + 1]) || 0, args.includes('--jobs') ? 0 : Math.floor(os.availableParallelism() / 3));
   const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);

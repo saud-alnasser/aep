@@ -86,7 +86,20 @@ const answers = new Map();
 
 function git(cwd, args) {
   if (!cwd) return null;
-  return once('git', ['-C', cwd, ...args], cwd, 5000);
+  return once(gitToAsk(), ['-C', cwd, ...args], cwd, 5000);
+}
+
+/** The git to ask: on Windows the one on the path is often a small program that starts the real one, a third slower. The guard only asks. */
+let asked = null;
+function gitToAsk() {
+  if (asked) return asked;
+  asked = 'git';
+  if (process.platform !== 'win32') return asked;
+  const first = String(process.env.PATH ?? '').split(';').map((dir) => dir.replace(/^"|"$/g, '')).find((dir) => dir && fs.existsSync(path.join(dir, 'git.exe')));
+  if (first && path.basename(first).toLowerCase() === 'cmd') {
+    asked = ['ucrt64', 'mingw64', 'clangarm64', 'mingw32'].map((dir) => path.join(first, '..', dir, 'bin', 'git.exe')).find((file) => fs.existsSync(file)) ?? asked;
+  }
+  return asked;
 }
 
 /** What a program that only reads says, asked once in a call. */

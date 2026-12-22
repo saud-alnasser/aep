@@ -83,7 +83,8 @@ function asksOnly(args) {
   if (command === 'remote') return rest.length === 0;
   if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
   if (command === 'worktree') return rest[0] === 'list';
-  if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)); // two commits; the working tree is asked again
+  // Two commits; the working tree is asked again.
+  if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)) || (!rest.includes('--') && rest.filter((word) => !word.startsWith('-')).length === 2 && rest.some((word) => /^[0-9a-f]{40}$/.test(word)));
   return ['grep', 'rev-parse', 'for-each-ref', 'cat-file', 'show', 'merge-base', 'rev-list', 'ls-tree', 'cherry', 'log'].includes(command) || (command === 'symbolic-ref' && rest.includes('--quiet'));
 }
 
@@ -136,9 +137,27 @@ function askAgain() {
   for (const [key, { settled }] of answers.said) if (!settled) answers.said.delete(key);
 }
 
+/**
+ * The git to ask. On Windows the one on the path is often a small program that
+ * starts the real one, which costs a third more each time; where the real one
+ * stands beside it, that is asked. Only for questions: what runs hooks, or
+ * another program, wants the folders the small one adds to its path.
+ */
+let asked = null;
+function gitToAsk() {
+  if (asked) return asked;
+  asked = 'git';
+  if (process.platform !== 'win32') return asked;
+  const first = String(process.env.PATH ?? '').split(';').map((dir) => dir.replace(/^"|"$/g, '')).find((dir) => dir && fs.existsSync(path.join(dir, 'git.exe')));
+  if (first && path.basename(first).toLowerCase() === 'cmd') {
+    asked = ['ucrt64', 'mingw64', 'clangarm64', 'mingw32'].map((dir) => path.join(first, '..', dir, 'bin', 'git.exe')).find((file) => fs.existsSync(file)) ?? asked;
+  }
+  return asked;
+}
+
 function runGit(cwd, args, { allowFail = false, quiet = false, timeout = 20000, input = null } = {}) {
   try {
-    return execFileSync('git', args, {
+    return execFileSync(asksOnly(args) ? gitToAsk() : 'git', args, {
       cwd,
       encoding: 'utf8',
       ...(input === null ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] }),
@@ -640,7 +659,7 @@ function effortIndex(where, { fresh = false } = {}) {
   // What one branch holds follows from three commits: its own and the base's
   // two copies, so it is read once for them.
   const kept = fresh ? null : recalled(where, base, copy);
-  const read = (name, of) => (kept ? kept.once(name, of) : of());
+  const read = (name, of, settled) => (kept ? kept.once(name, of, settled) : of());
   const index = new Map();
   const named = new Set();
   const merged = new Set();
@@ -649,7 +668,7 @@ function effortIndex(where, { fresh = false } = {}) {
     const mine = read(name, () => {
       const late = [];
       return { merged: landed(name, name, late), late };
-    });
+    }, (answer) => answer.merged);
     if (mine.merged) merged.add(name);
     else {
       named.add(name);
@@ -663,7 +682,7 @@ function effortIndex(where, { fresh = false } = {}) {
       const late = [];
       const claim = effortsAddedBy(where, base, name);
       return { claim, late, open: claim.filter((effort) => specOn(where, name, effort) && !landed(name, effort, late)) };
-    });
+    }, (answer) => answer.open.length === 0);
     for (const effort of other.open) {
       if (named.has(effort) || merged.has(effort)) continue;
       index.set(effort, [...(index.get(effort) ?? []), { branch: name, claims: other.claim.length, ...(other.late.includes(effort) ? { late: true } : {}) }]);
@@ -695,31 +714,55 @@ function effortsEverOn(where, ref) {
 }
 
 /** Raised when how a branch is judged changes, so an older answer is not used. */
-const RECALL = 2;
+const RECALL = 3;
 
 /**
  * What was already read of each branch, kept in the main checkout's scratch and
  * keyed by the commits it follows from, so a commit or a fetch asks again and
- * nothing else does. Whatever deletes a branch or a worktree reads git itself.
+ * nothing else does. What has landed stays landed while the base only grows and
+ * nothing on it is reverted, so a branch left here after its merge is not judged
+ * again with each merge after it. Whatever deletes a branch or a worktree reads
+ * git itself.
  */
 function recalled(where, base, copy) {
-  const file = path.join(aepIn(where.main, where), 'scratch', 'branches.json');
+  const at = tipsOf(where);
+  const under = [where.aepRel, at.get(base), at.get(copy)];
+  const kept = keptAnswers(where, 'branches.json');
+  const grew = (from, to) => from === to || (/^[0-9a-f]{40,64}$/.test(from) && Boolean(to)
+    && git(where.repo, ['merge-base', '--is-ancestor', from, to], { allowFail: true }) !== null
+    && git(where.repo, ['log', '-i', '--grep=revert', '--max-count=1', '--format=%h', `${from}..${to}`], { allowFail: true }) === '');
+  return {
+    once(name, of, settled) {
+      const tip = at.get(name.split(' ')[0]);
+      const holds = (told) => {
+        const [was, rel, ...bases] = told.key.split(' ');
+        return was === tip && rel === under[0] && settled(told.answer) && bases.length === 2 && bases.every((sha, i) => grew(sha, under[i + 1]));
+      };
+      return kept.once(name, tip ? [tip, ...under].join(' ') : null, of, holds);
+    },
+    keep: kept.keep,
+  };
+}
+
+/** Every branch here and on a remote as last fetched, with its commit. */
+const tipsOf = (where) => new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+  .split(/\r?\n/).map((line) => line.split(' ')));
+
+/** Answers kept in the main checkout's scratch, each under the commits it follows from: `once(name, key, of)` asks again where the key moved, or is null. */
+function keptAnswers(where, name) {
+  const file = path.join(aepIn(where.main, where), 'scratch', name);
   let old = {};
   try {
     const said = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (said.version === RECALL) old = said.branches;
   } catch { /* none yet, or not whole: read again */ }
-  const at = new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
-    .split(/\r?\n/).map((line) => line.split(' ')));
-  const under = [where.aepRel, at.get(base), at.get(copy)];
   const now = {};
   return {
-    once(name, of) {
-      const tip = at.get(name.split(' ')[0]);
-      const key = [tip, ...under].join(' ');
+    once(name, key, of, holds = () => false) {
       const told = Object.hasOwn(old, name) ? old[name] : null;
-      const answer = tip && told?.key === key ? told.answer : of();
-      now[name] = { key, answer };
+      const answer = key && told && (told.key === key || holds(told)) ? told.answer : of();
+      // Git that could not answer is asked again.
+      if (key && answer !== null) now[name] = { key, answer };
       return answer;
     },
     keep() {
@@ -4648,6 +4691,12 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   };
   const efforts = [];
   const stageBase = knownBase(where);
+  // What follows from commits alone is asked once for each, whichever status asks.
+  const tips = tipsOf(where);
+  const kept = keptAnswers(where, 'board.json');
+  const onBase = (name, of) => kept.once(name, tips.get(stageBase) ? `${tips.get(stageBase)} ${where.aepRel}` : null, of);
+  const lastOf = new Map((index.size ? git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads'], { allowFail: true }) ?? '' : '')
+    .split(/\r?\n/).filter(Boolean).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
   const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? { message: wakeMessage(where, item, stageBase) } : {}) }]));
   for (const effort of [...index.keys()].sort()) {
     let branch;
@@ -4676,7 +4725,8 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     // Its stage, from its record and its own stage:. Work past opening is a
     // commit that changes more than the effort's own spec and the index.
     const built = stageBase
-      ? Number(git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true }) ?? 0)
+      ? Number(kept.once(`${effort} built`, tips.get(stageBase) && tips.get(branch) ? `${tips.get(stageBase)} ${tips.get(branch)} ${where.aepRel}` : null,
+        () => git(where.repo, ['rev-list', '--count', `${stageBase}..${branch}`, '--', '.', `:(exclude)${where.aepRel}/efforts/${effort}`, `:(exclude)${where.aepRel}/index.md`], { allowFail: true })) ?? 0)
       : 0;
     const stage = effortStage({ status: fields.status, ticked: checks.ticked, total: checks.total, mine: checks.mine.length, commits: built, stage: fields.stage, build: fields.build });
     const beat = heartbeatOf(fields.heartbeat, { settings: heartbeat, mine, on: false });
@@ -4714,7 +4764,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
       ...(timeWords(timed) ? { time: { words: timeWords(timed), set: timesOf(timed.time)?.at(-1)?.ms ?? null, worked: timed.worked, ...(timesOf(timed.time)?.length > 1 ? { why: timesOf(timed.time).at(-1).why } : {}) } } : {}),
       ...(beat.minutes ? { beat: { ...beat, last: lastBeat(aepDir, `effort.${effort}`, beat) } } : {}),
       legacy: checks.legacy,
-      last: git(where.repo, ['log', '-1', '--format=%h %s (%cr)', branch], { allowFail: true }),
+      last: lastOf.get(branch) ?? null,
       waiting,
     });
   }
@@ -4724,7 +4774,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     for (const problem of cap.problems) if (!home.problems.includes(problem)) home.problems.push(problem);
   }
   if (visions.length > 0) {
-    const merged = mergedByVision(where);
+    const merged = mergedByVision(where, onBase);
     for (const vision of visions) {
       vision.merged = merged.get(vision.slug) ?? [];
       vision.open = efforts.filter((effort) => effort.vision === vision.slug).map((effort) => effort.effort);
@@ -4732,10 +4782,12 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
     }
   }
   const effort_cap = { level: home.level, from: home.from, notice: effortCapNotice(home), problems: home.problems };
+  const to_try = toTry(where, stageBase, onBase);
+  kept.keep();
   return {
     repo: where.main, version, effort_cap, models: modelsFor(efforts, project), home: homeReport(),
     ...(project.file ? { project: { file: project.file, cap: lowestCap(project), model: project.model ?? null } } : {}),
-    visions, efforts, prototypes: prototypesIn(where), long: longDue(where, stageBase), to_try: toTry(where, stageBase), disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
+    visions, efforts, prototypes: prototypesIn(where), long: longDue(where, stageBase), to_try, disk: diskOf(where, settings, trees, index, sized, { sizes, efforts }) };
 }
 
 /**
@@ -4950,11 +5002,11 @@ function outsideUndeclared(where, settings, index, efforts) {
  * at its remote copy as last fetched, whose `vision:` names it. One `git grep`
  * over the base tree, so a vision derives its progress without a read per spec.
  */
-function mergedByVision(where) {
+function mergedByVision(where, once = (name, of) => of()) {
   const ref = knownBase(where);
   const byVision = new Map();
   if (!ref) return byVision;
-  const out = git(where.repo, ['grep', '-I', '-E', '^vision:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true }) ?? '';
+  const out = once('visions', () => git(where.repo, ['grep', '-I', '-E', '^vision:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
   for (const line of out.split(/\r?\n/)) {
     const match = /\/efforts\/([^/:]+)\/spec\.md:vision:\s*["']?([^"'\s#]+)/.exec(line);
     if (!match || !VISION_SLUG.test(match[2])) continue;
@@ -4970,9 +5022,9 @@ const triedFile = (where) => path.join(aepIn(where.main, where), 'scratch', 'tri
 const triedSoFar = (where) => (fs.existsSync(triedFile(where)) ? parseJson(fs.readFileSync(triedFile(where), 'utf8')) : null) ?? {};
 
 /** The checks merged efforts left for the human to try, as `{ effort, checks }`, less those they have tried. */
-function toTry(where, ref = knownBase(where)) {
+function toTry(where, ref = knownBase(where), once = (name, of) => of()) {
   if (!ref) return [];
-  const out = git(where.repo, ['grep', '-I', '-i', '-E', '^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true }) ?? '';
+  const out = once('to try', () => git(where.repo, ['grep', '-I', '-i', '-E', '^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
   const left = new Map();
   for (const line of out.split(/\r?\n/)) {
     const [, effort, check] = /\/efforts\/([^/:]+)\/spec\.md:\s*- \[ \] human:\s*(.+)$/i.exec(line) ?? [];

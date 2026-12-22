@@ -288,7 +288,8 @@ writes `.aep/visions/<slug>.md` (one page) and an effort map: PR-sized,
 coherent efforts with dependencies, never one design split across efforts, the first of
 them the thinnest whole the human can try. Once that works, and then every three or four
 merges, the vision gives the human the product as it is to use, with the one question
-whether it is still right, while the work goes on. It
+whether it is still right, while the work goes on; how to start the latest merged version
+stands in the vision file, for any time between. It
 states the map and asks one launch question: what its efforts may do by themselves
 (the vision file's grants, which hold for every effort naming it), and whether to start
 all that are ready now, later, or one by one. Later, it stops, and
@@ -1552,8 +1553,12 @@ settings name as `quick:`, `gate:` or `long:` counts as a test.
 **Asking git once.** Within one command git is asked each question about refs, commits and
 settings once, and asked again after anything that may have moved one. What the board and the
 commands read of a branch is kept between runs under the branch's own commit and the base's,
-so a commit or a fetch is seen at once. Nothing is deleted on a kept answer: the sweep asks
-git again for each branch and worktree before it goes.
+so a commit or a fetch is seen at once. A branch that landed is not judged again while its own
+commit stays and the base only grows, unless a commit there says it reverts something. What
+the board reads of the base alone is kept under the base's commit. On Windows a question goes
+to git itself where a launcher stands before it on the path; what changes something goes the
+usual way, with the launcher's folders. Nothing is deleted on a kept answer: the sweep asks git
+again for each branch and worktree before it goes.
 
 Other scripts: `index.mjs` regenerates `index.md`; `install.mjs` installs and
 upgrades; `validate.mjs` is the check's validator; `reconcile.mjs` reports

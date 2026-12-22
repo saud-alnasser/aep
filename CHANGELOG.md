@@ -17,6 +17,7 @@ commands, which took close to half a minute there.
   prototype itself never merges: AEP refuses work that carries its commits.
 - **A vision shows you the whole early.** Its first effort is the thinnest version that works from
   start to end, and every three or four merges you get the product to try, with one question.
+  The latest merged version is yours to start at any time, and the work never waits for you to.
 - **Three speeds of tests, set by the project.** `quick:` after each fix, `gate:` once on the
   finished change, `long:` for what takes hours. `long-when:` says when the long ones run:
   `landing`, before each change lands, for a project where a merge is production; or
@@ -42,6 +43,8 @@ commands, which took close to half a minute there.
 - **AEP asks git once.** `aep may` and `aep route` went from about 27 seconds to half a
   second in a project with many branches, and under five on the first run after something moved.
   Nothing is deleted on a remembered answer.
+- **The board and the catch-up are quicker too**, in a project with many branches: about 1.3
+  seconds where it was 1.9, and 4.4 where it was 7.8 on the first look after a merge.
 - **An agent that watches git in a loop is told of `aep wait`**, once. The loop still runs.
 
 ### Upgrading from 5.8.5

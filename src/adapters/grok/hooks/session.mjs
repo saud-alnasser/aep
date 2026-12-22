@@ -215,6 +215,12 @@ function homeSettings(home) {
 
 /** The main checkout of the one at `top`: a person's own file for the project is kept there once, not per worktree. */
 function mainCheckout(top) {
+  if (!mains.has(top)) mains.set(top, askedMain(top));
+  return mains.get(top);
+}
+
+const mains = new Map();
+function askedMain(top) {
   try {
     const result = spawnSync('git', ['-C', top, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true });
     const common = result.status === 0 ? path.resolve(result.stdout.trim()) : '';
