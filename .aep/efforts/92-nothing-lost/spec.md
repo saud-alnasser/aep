@@ -6,6 +6,8 @@ merge: human
 bypass: never
 allow: []
 time: "1h (eight small fixes with tests, one review, the suite twice at nine minutes)"
+reviewed: cdcdbfb244708e5309b2bb761f272d7c47c227d6
+rounds: 1
 ---
 
 # Outcome
