@@ -78,8 +78,7 @@ agents on the model and level `aep route` picks.
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the spec's or vision's `title:`. Set it when the work starts and when the subject changes, never for a step or a
-state. `aep review`, `close` and `land` print it as `thread`: where yours differs,
+is the `title:`. Set it at the start and when that changes, not per step. `aep review`, `close` and `land` print it as `thread`: where yours differs,
 rename it.
 
 | Tool | Set it |
@@ -92,7 +91,7 @@ rename it.
 
 | Runtime | Show it |
 | --- | --- |
-| T3 Code | write the HTML, pass it to `html_preview`, then `html_render` |
+| T3 Code | a script's page: `html_render` with its `path`, `height` 1000; if refused, `html` from `--html`. Your own: `html_preview` first |
 | Claude Code in a terminal | none |
 | any other | its own inline render, if it has one |
 

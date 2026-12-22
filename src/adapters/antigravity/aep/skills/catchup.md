@@ -40,9 +40,10 @@ decision the same from beat to beat. Add
 options and your recommendation, so one reply settles it. Never state a
 percentage nobody measured.
 
-Show the page in the chat where your runtime can (`--html` prints it, and
-`[[skills/effort/runtimes]]` says how), else copy the Markdown it printed line by
-line: no summary, no new bullets, no word changed. Never write your own HTML.
+Show its page where your runtime can (`[[skills/effort/runtimes]]`), by its path
+and unread: its top comment only repeats the Markdown. Else copy the Markdown line
+by line: no summary, no new bullets, no word changed. With no page named, show the
+one line as text. Never write your own HTML.
 After it, say in two or three sentences what matters most, or what you did; add
 no second list. The lines after `--- for you` are yours, not the report's.
 
@@ -77,8 +78,7 @@ at once, so a beat that never comes is noticed.
 
 1. List the threads once. Read the last message only of one that stopped,
    failed, ended or asks something since the last beat.
-2. `aep catchup <name> --beat --input -`, with the same JSON; copy the
-   Markdown as printed. Its page costs far more, so only on request.
+2. `aep catchup <name> --beat --input -`, with the same JSON; show it as above.
 3. Do what its last lines say, and nothing more: what landed to relay, whom to
    wake, what to launch, what this project adds
    (`[[templates/heartbeat.template]]`), and the timer.

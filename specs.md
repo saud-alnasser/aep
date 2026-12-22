@@ -826,7 +826,9 @@ heading, none elsewhere. The write skill's `visuals` page tells writers.
 Every page AEP draws takes its look from `glass.mjs`: sheets of thick glass over
 soft light coloured by the work's own state, clear glass on the navigation bar
 alone, one scale of eight spaces, seven text sizes and one corner. Text stands on
-a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A browser that
+a nearly solid sheet at 4.5 to 1 or more, in light and in dark. A page's file opens
+with a comment that holds all it says in words, for an agent, whose last line says
+to skip the rest, and why. A browser that
 cannot bend light blurs it, and a person who asks for less transparency, more
 contrast or less motion gets solid surfaces and none. Where a tracker removes
 styles, a card is a two-column table and a long part a fold; plain text keeps

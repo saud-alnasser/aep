@@ -3364,6 +3364,12 @@ section('land', () => {
   const bodyFile = write(tempDir('fold-body'), 'body.md', 'For people.\n');
   r = aep(alpha, 'fold', 'alpha', '--body', bodyFile);
   ok(r.code === 0 && read(bodyFile).startsWith('For people.\n\n<details><summary>AEP</summary>') && contract.aepFoldLast(read(bodyFile)) && r.out.values?.effort === '42-alpha', 'aep fold --body ends a body with the fold, written from the spec', r.out);
+  const slotted = write(tempDir('fold-checks'), 'body.md', 'For people.\n\n## ✅ Checks\n\n{{checks}}\n\n## 🔗 Links\n');
+  aep(alpha, 'fold', 'alpha', '--body', slotted);
+  const filled = read(slotted);
+  ok(/## ✅ Checks\n\n`■` 1 of 1\n\n- \[x\] \S[^\n]*\n\n## 🔗 Links\n\n<details><summary>AEP/.test(filled), 'and puts the spec\'s checks, with their bar, where the body says {{checks}}', filled);
+  aep(alpha, 'fold', 'alpha', '--body', slotted);
+  eq(read(slotted), filled, 'a second run changes nothing');
   r = aep(alpha, 'fold', 'read', bodyFile);
   ok(r.code === 0 && r.out.fold?.effort === '42-alpha' && r.out.fold?.checks === '1/1', 'aep fold read parses it back', r.out);
   fs.writeFileSync(bodyFile, read(bodyFile).replace(/^checks: .*\n/m, ''), 'utf8');
@@ -5181,6 +5187,12 @@ section('catchup', async () => {
     '### ✋ Needs you\n\n> [!IMPORTANT]\n> 1. Which separator? (#6 · Ask)', '### 🔁 Stopped threads\n\n> [!CAUTION]\n> - **', 'say "wake #5 · Fail" and it carries on']) ok(markdown.includes(text), `the Markdown says: ${text.split('\n')[0]}`, markdown);
   for (const text of ['Catch-up · 13:30', '#2 · Run', 'the parser', '95%, at least 90%, met · nightly 12-20', '900 ms, at most 800 ms, not met', 'stopped: a usage limit, reset 12:00', 'failed: the build tool crashed', '1 of 6', 'Which separator?', 'Stopped threads', '1 ready to start: sound']) ok(html.includes(style.STATES && text.replace(/"/g, '&quot;')), `the page says the same: ${text}`);
   ok(!/<script|<link|<img|https?:|url\(|@import/i.test(html), 'the page loads nothing and runs nothing');
+  ok(!/--full|\.sky/.test(html) && html.length < 13000, 'it carries no style it does not use', html.length);
+  const { withWords } = await load(path.join(SCRIPTS, 'glass.mjs'));
+  const both = withWords(html, `${markdown}\n--> <script>x</script> --!>`);
+  const top = /^<!doctype html>\n<!-- For an agent, all this page says:\n\n([\s\S]*?)-->\n([\s\S]*)$/.exec(both);
+  ok(top && top[1].includes('#2 · Run') && top[1].includes('Which separator?') && /End\. Skip the rest of this file: [^\n]*spends usage on nothing new\. To show it, pass the file by its path\. $/.test(top[1]) && `<!doctype html>${top[2]}` === html, 'the file opens with the report in words for an agent, and the last of them says to skip the rest, and why', both.slice(0, 300));
+  ok(!/<script|--!?>/.test(top[1]) && !/--/.test(top[1]), 'and nothing in those words ends the comment or is markup');
   ok(/color-scheme:light dark/.test(html) && /max-width:560px/.test(html) && /var\(--foreground,/.test(html) && /var\(--card,/.test(html) && !/body\{[^}]*background/.test(html), 'it has light, dark and narrow forms, takes the chat\'s own text and card colours where it gives them, and draws no background');
   eq([style.strangeMarks(markdown), style.strangeMarks(html), style.straysOf(markdown), style.straysOf(html)], [[], [], [], []], 'both are in the one style, an emoji only at the head of a section');
   const hostile = catchup.renderHtml(make({ input: { efforts: { '2-run': { thread: 'running', now: '<img src=x onerror=alert(1)>' } } } }));
@@ -5270,7 +5282,7 @@ section('catchup', async () => {
   const timeless = (text) => text.replace(/\d\d:\d\d|\d+ GB free/g, '');
   eq(timeless(again.stdout), timeless(r.stdout), 'the same beat run again says the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/scratch|catchup/.test(line)), 'its records are never committed');
-  ok(/^show: the report above, copied line by line; what/m.test(r.stdout) && !/show it where your runtime can/.test(r.stdout) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
+  ok(/^show: the page below where your runtime can show one, else the report above, copied line by line;/m.test(r.stdout) && /^<!doctype html>\n<!-- For an agent, all this page says:\n\n[\s\S]*Heartbeat[\s\S]*Skip the rest/.test(read(/^page: (.*?) \(pass it by its path, unread/m.exec(r.stdout)?.[1] ?? '')) && !/^also/m.test(r.stdout), 'its last lines say to show the report as it stands, and name no additions where there are none', r);
 
   // What is done, under way and next comes from files, so no thread is read for it.
   const past = contract.catchupFile(path.join(repo, '.aep'), 'vision.alpha');
@@ -6992,6 +7004,8 @@ section('board-live', async () => {
   ok(/prefers-reduced-transparency:reduce/.test(glass.PARTS) && /prefers-contrast:more/.test(glass.PARTS) && /prefers-reduced-transparency:reduce/.test(CSS) && /prefers-reduced-motion:reduce/.test(CSS), 'less transparency, more contrast and less motion are each answered');
   // A state's colour and the text read on a card at 4.5 to 1 or more, in light and in dark.
   const pair = (name) => new RegExp(`--${name}:light-dark\\((#[0-9a-f]{6})[0-9a-f]{0,2},(#[0-9a-f]{6})`).exec(glass.TOKENS).slice(1, 3);
+  const said = glass.wordsIn('<h2 id="a">Under way</h2><ol><li><h3>#4 · Pay</h3><p>Reads <span>now</span></p><span class="cells" role="img" aria-label="3 of 4 checks"><i class="s-done"></i><i></i></span><svg><path/></svg></li></ol>');
+  eq(said, '## Under way\n### #4 · Pay\nReads now\n(3 of 4 checks)', 'a page\'s words are read off what it draws');
   const light = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const solid = pair('solid');

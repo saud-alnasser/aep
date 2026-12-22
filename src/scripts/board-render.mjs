@@ -8,7 +8,7 @@
 // person reads down: what needs them, what is moving, what comes next, what
 // landed. Whatever they seldom need is folded. The material is `glass.mjs`'s.
 
-import { LENS, PARTS, TOKENS, badge, cells, sky, track } from './glass.mjs';
+import { LENS, PARTS, SKY, TOKENS, badge, cells, sky, track, withWords, wordsIn } from './glass.mjs';
 import { nameOf, STATES } from './style.mjs';
 
 /** A key's own value in a JSON object, never one it inherits. */
@@ -270,7 +270,7 @@ ${notice ? `<details id="cap"><summary>Reasoning effort is capped${cap.level ? `
 </footer>`;
 }
 
-const CSS = `${TOKENS}${PARTS}
+const CSS = `${TOKENS}${PARTS}${SKY}
 :root{--liquid:light-dark(#7a4bc4,#8b62d6);--liquid-2:light-dark(#b490ef,#b99af0);--liquid-3:light-dark(#54309a,#5f3fa6);--trunk:24px;--pad:clamp(var(--s4),4vw,var(--s7));--in:var(--s5);--gap:var(--s8)}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--s8);scroll-behavior:smooth}
 body{margin:0;background:var(--base);color:var(--ink);font:400 var(--t3)/1.55 var(--type);font-variant-numeric:tabular-nums;overflow-x:clip}
@@ -430,7 +430,8 @@ ${renderFooter(data)}
 /** The whole page `aep board` writes: one file that loads nothing. */
 function renderPage(data, { shared = false } = {}) {
   const name = escape(data.repoName);
-  return `<!DOCTYPE html>
+  const parts = [renderHeader(data), renderWaiting(data), renderFlight(data), renderNext(data), renderMerges(data)].filter(Boolean);
+  return withWords(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -445,7 +446,7 @@ ${renderBody(data)}
 <script>${SCRIPT}</script>
 </body>
 </html>
-`;
+`, wordsIn(parts.join('\n')));
 }
 
 export { CSS, SCRIPT, dayOf, escape, renderBody, renderPage, visionTitle };

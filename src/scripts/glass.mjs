@@ -34,13 +34,32 @@ export const TOKENS = `
 .s-done{--c:var(--done);--c2:var(--done-2)}.s-running{--c:var(--running);--c2:var(--running-2)}.s-waiting{--c:var(--waiting);--c2:var(--waiting-2)}.s-stopped{--c:var(--stopped);--c2:var(--stopped-2)}.s-todo{--c:var(--todo);--c2:var(--todo-2)}
 `;
 
-/** The parts: a sheet, a bar of cells, a badge for a state, a chip for a name, the track of an effort's stages, the sky. */
+/**
+ * The page with what it says, in words, as a comment at its top: an agent that
+ * opens the file has the whole of it there, and its last line says to skip the
+ * rest. A person's browser shows none of it.
+ */
+export function withWords(html, words) {
+  // Nothing in it may end the comment or read as markup.
+  const plain = String(words).trim().replace(/</g, '&lt;').replace(/-(?=-)/g, '- ').replace(/-(?=>)/g, '- ');
+  return html.replace(/^<!doctype html>\s*/i, (start) => `${start.trim()}\n<!-- For an agent, all this page says:\n\n${plain}\n\nEnd. Skip the rest of this file: it only draws the same for a person, and reading it spends usage on nothing new. To show it, pass the file by its path. -->\n`);
+}
+
+/** What a page's body says, a line for each part, its cells by their label. */
+export const wordsIn = (body) => body
+  .replace(/<(svg|nav)\b[\s\S]*?<\/\1>|<span class="names"[^>]*>(?:<span[^>]*>[^<]*<\/span>)*<\/span>/g, '')
+  .replace(/<span class="cells"[^>]*aria-label="([^"]*)">[\s\S]*?<\/span>/g, ' ($1) ')
+  .replace(/<h([1-3])\b[^>]*>/g, (_, level) => `\n${'#'.repeat(level)} `)
+  .replace(/<\/dt>/g, ': ').replace(/<\/(?:h\d|p|li|div|article|summary|footer|header|section)>/g, '\n')
+  .replace(/<[^>]*>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\(([^()\n]+)\) (?=\1)/g, '').replace(/ (?=: )/g, '').replace(/ ?\n[\s]*/g, '\n').trim();
+
+/** The parts: a sheet, a bar of cells, a badge for a state, a chip for a name, the track of an effort's stages. */
 export const PARTS = `
 *,*::before,*::after{box-sizing:border-box;min-width:0}
 .sheet{background:var(--sheet);border-radius:var(--round);box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--edge),0 1px 2px var(--shade),0 18px 48px -18px var(--shade)}
 .cells{position:relative;display:flex;gap:3px;height:var(--s3)}
 .cells>i{position:relative;flex:1;overflow:hidden;border-radius:5px;background:var(--well);box-shadow:inset 0 1px 2px var(--shade),inset 0 0 0 1px var(--rule)}
-.cells>i::before{content:"";position:absolute;inset:0;width:var(--full,0%);background:linear-gradient(180deg,color-mix(in oklab,var(--c2),#fff 38%),var(--c2) 46%,color-mix(in oklab,var(--c2),var(--c) 45%))}
+.cells>i[class]::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in oklab,var(--c2),#fff 38%),var(--c2) 46%,color-mix(in oklab,var(--c2),var(--c) 45%))}
 .cells>i::after{content:"";position:absolute;inset:12% 3px auto;height:28%;border-radius:99px;background:var(--shine)}
 .track{display:grid;gap:var(--s2);align-content:start}.track .cells{gap:var(--s1);height:var(--s4)}.track .cells>i{border-radius:7px}
 .track .names{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--s1);color:var(--ink-2);font-size:var(--t1);line-height:1.3}
@@ -49,12 +68,17 @@ export const PARTS = `
 .badge{padding:var(--s1) var(--s3);color:var(--c);background:color-mix(in oklab,var(--c2),transparent 82%);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2),transparent 62%),inset 0 1px 0 var(--edge)}
 .chip{padding:var(--s1) var(--s2);font-weight:500;color:var(--ink-2);background:var(--well);box-shadow:inset 0 0 0 1px var(--rule)}
 .chips{display:inline-flex;gap:var(--s1)}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.sheet{background:var(--solid)}}
+`;
+
+/** The light behind a page of its own. A report in a chat has none. */
+export const SKY = `
 .sky{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
 radial-gradient(60vmax 46vmax at 8% 0%,color-mix(in oklab,var(--waiting-2),transparent calc(100% - var(--w,0)*1%)),transparent 70%),
 radial-gradient(64vmax 52vmax at 96% 12%,color-mix(in oklab,var(--running-2),transparent calc(100% - var(--r,0)*1%)),transparent 70%),
 radial-gradient(70vmax 56vmax at 60% 104%,color-mix(in oklab,var(--done-2),transparent calc(100% - var(--d,0)*1%)),transparent 70%),
 radial-gradient(50vmax 44vmax at 0% 84%,light-dark(#b79be04d,#6d4aa84d),transparent 70%),var(--base)}
-@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.sheet{background:var(--solid)}.sky{background:var(--base)}}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce){.sky{background:var(--base)}}
 `;
 
 /** The most cells a bar draws one by one; past it a cell is a tenth of the whole. */
@@ -77,7 +101,7 @@ export function cells(parts, of, label, most = CELLS_MAX) {
   }
   const short = parts.reduce((sum, [, count]) => sum + (Number(count) || 0), 0) < total;
   if (short && drawn.length === n) drawn.pop();
-  return `<span class="cells" role="img" aria-label="${label}">${Array.from({ length: n }, (_, i) => (drawn[i] ? `<i class="s-${drawn[i]}" style="--full:100%"></i>` : '<i></i>')).join('')}</span>`;
+  return `<span class="cells" role="img" aria-label="${label}">${Array.from({ length: n }, (_, i) => (drawn[i] ? `<i class="s-${drawn[i]}"></i>` : '<i></i>')).join('')}</span>`;
 }
 
 const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -91,7 +115,7 @@ export const badge = (state, text) => `<span class="badge s-${state}">${safe(tex
  * ahead empty. `at` past the last means every stage is done.
  */
 export function track(state, at, names, label, key = '') {
-  const stage = names.map((_, i) => (i < at ? '<i class="s-done" style="--full:100%"></i>' : i === at ? `<i class="s-${state}" style="--full:100%${key ? `;view-transition-name:${key}` : ''}"></i>` : '<i></i>')).join('');
+  const stage = names.map((_, i) => (i < at ? '<i class="s-done"></i>' : i === at ? `<i class="s-${state}"${key ? ` style="view-transition-name:${key}"` : ''}></i>` : '<i></i>')).join('');
   return `<div class="track s-${state}"><span class="cells" role="img" aria-label="stage ${Math.min(at + 1, names.length)} of ${names.length}: ${label}">${stage}</span><span class="names" aria-hidden="true">${names.map((name, i) => `<span${i === at ? ' class="here"' : ''}>${safe(name.charAt(0).toUpperCase() + name.slice(1))}</span>`).join('')}</span></div>`;
 }
 

@@ -49,7 +49,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
-import { amountBar, clock, colours, nameOf, paint, stageStrip } from './style.mjs';
+import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
 import { pagesOn, runChecks, renderReport } from './check.mjs';
@@ -3871,6 +3871,22 @@ function specText(where, effort, branch) {
   return local && fs.existsSync(local) ? fs.readFileSync(local, 'utf8') : showAt(where.repo, branch, `${where.aepRel}/efforts/${effort}/spec.md`);
 }
 
+/** Where a body's checks go, filled in from the spec by `aep fold`. */
+const CHECKS_SLOT = /^\{\{checks\}\}[ \t]*$/m;
+
+/** A spec's checks for a body: their bar, then each as the spec has it, folded where they are more than a screen's few. */
+function checksText(text) {
+  const checks = checksOf(bodyOf(text));
+  const lines = [];
+  for (const line of (section(bodyOf(text), 'Checks') ?? '').split(/\r?\n/)) {
+    if (/^\s*-\s*\[[ xX]\]/.test(line)) lines.push(line.trim());
+    else if (lines.length && line.trim()) lines.push(`${lines.pop()} ${line.trim()}`);
+  }
+  const list = lines.map((line) => stripLocal(line).text).join('\n');
+  const bar = `${inMarkdown(amountBar(checks.ticked, checks.total))} ${checks.ticked} of ${checks.total}`;
+  return `${bar}\n\n${lines.length > 6 ? `<details><summary>All ${lines.length} checks</summary>\n\n${list}\n\n</details>` : list}`;
+}
+
 /** The bullets under a spec's `# Decisions`. */
 function decisionCount(body) {
   const section = /^# Decisions[ \t]*\r?\n([\s\S]*?)(?=^# |(?![\s\S]))/m.exec(body)?.[1] ?? '';
@@ -3918,7 +3934,8 @@ function visionFoldValues(where, vision) {
 /**
  * `aep fold <effort> [--body <file>]` writes the fold that ends a pull request
  * or issue body, from the effort's spec; `aep fold --vision <slug>` writes a
- * vision's parent issue's. `aep fold read [<file>|-]` reads the fold that ends
+ * vision's parent issue's. A line `{{checks}}` in the file becomes the spec's
+ * checks, with their bar. `aep fold read [<file>|-]` reads the fold that ends
  * a body and stops on a malformed one.
  */
 function fold(root, args) {
@@ -3946,7 +3963,9 @@ function fold(root, args) {
   let written = null;
   if (typeof args.flags.body === 'string') {
     written = path.resolve(args.flags.body);
-    fs.writeFileSync(written, rewrittenBody(fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '', text, visionSlugs(where)), 'utf8');
+    let own = fs.existsSync(written) ? fs.readFileSync(written, 'utf8') : '';
+    if (values.effort && CHECKS_SLOT.test(own)) own = own.replace(CHECKS_SLOT, () => checksText(specText(where, values.effort, branchFrom(effortIndex(where), values.effort))));
+    fs.writeFileSync(written, rewrittenBody(own, text, visionSlugs(where)), 'utf8');
   }
   return {
     effort: values.effort ?? null,

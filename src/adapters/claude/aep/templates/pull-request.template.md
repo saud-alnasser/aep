@@ -45,9 +45,7 @@ in its place in the reading order.
 
 ## ✅ Checks
 
-`■■■□` 3 of 4
-
-- [x] <each check, as the spec words it>
+{{checks}}
 
 ## 🧪 Evidence
 
@@ -95,6 +93,8 @@ links: <links>
 </details>
 ````
 
+- **`{{checks}}` stays as it is**: `aep fold` puts the spec's checks there, with
+  their bar and evidence, so nobody copies them.
 - **One screen, then folds.** A section is about five lines. What is longer, or
   read only by a few, goes in a `<details>` with a summary that says what is in
   it.

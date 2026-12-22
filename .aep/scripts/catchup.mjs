@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { boardFor, knownBase, outputWords, tendOutput } from './aep.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
-import { PARTS, TOKENS, badge, cells, track } from './glass.mjs';
+import { PARTS, TOKENS, badge, cells, track, withWords } from './glass.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
 
@@ -457,10 +457,9 @@ export function renderHtml(report) {
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
 function stepsOf(report, page, added = []) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  // A page an agent writes out costs about ten times the Markdown, and a beat comes every hour.
-  const beat = report.kind === 'heartbeat';
-  const lines = [`show: the report above, copied line by line${beat ? '' : ' or as its page'}; what you did comes after it`];
-  if (page) lines.push(`page: ${page} (${beat ? 'only where the human asks for it' : 'show it where your runtime can; --html prints it'})`);
+  const lines = [`show: ${page ? 'the page below where your runtime can show one, else ' : ''}the report above, copied line by line; what you did comes after it`];
+  // By its path a page costs nothing; read and written out again, it costs its whole length twice.
+  if (page) lines.push(`page: ${page} (pass it by its path, unread; only where that is refused, print it with --html and pass the text)`);
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   if (report.kind === 'heartbeat' && report.scope.type === 'vision' && landed.length) lines.push(`relay: ${landed.join(', ')} landed; tell the open efforts it touches to take the default branch in`);
   if (of('wake').length) lines.push(`wake: ${of('wake').join(', ')} (only a thread you launched; read its state again first)`);
@@ -592,8 +591,8 @@ export function run(root, args = { positional: [], flags: {} }) {
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`, 'utf8');
   const page = report.quiet ? null : file.replace(/\.json$/, '.html');
   const html = page ? renderHtml(report) : '';
-  if (page) fs.writeFileSync(page, html, 'utf8');
   const markdown = renderMarkdown(report);
+  if (page) fs.writeFileSync(page, withWords(html, markdown), 'utf8');
   const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')));
   return {
     code: 0,

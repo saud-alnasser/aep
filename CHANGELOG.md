@@ -81,8 +81,12 @@ touches no words of yours until you accept the diff.
 - **A project needs `AGENTS.md` alone.** The upgrade list offers to move a
   `CLAUDE.md`'s words into it and remove the file, in one diff. An install or
   upgrade by itself changes no `CLAUDE.md`.
+- A pull request body's checks are filled in from the spec by `aep fold`, where the
+  body says `{{checks}}`.
 - The heartbeat's message is shorter and reads only the threads that moved. A beat
-  is Markdown; its page is there for when you ask.
+  and a catch-up are each a page and Markdown. A script fills both in. The page
+  opens with the same words for an agent, which then skips the rest, and it is shown
+  by its path, so it costs next to nothing.
 - The writing rules no longer steer tone. The controlled language, the list of
   words to avoid and the advice on voice are gone; what stays is for the reader:
   the answer first, plain short sentences, exact names.
