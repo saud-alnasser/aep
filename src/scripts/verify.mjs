@@ -6282,6 +6282,32 @@ section('speed', () => {
   ok(many.length > 0 && many.length <= push.length, 'and no more often where a command is read several ways', many);
   ok(!/\brun\((?:'gh'|'glab'|name),/.test(read(path.join(HOOKS, 'guard.mjs'))), 'the forge too is asked through what remembers its answer for the call');
   eq(asked(path.join(HOOKS, 'guard.mjs'), [], surface, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'npm test' }, cwd: surface })), [], 'and never for an ordinary command');
+
+  // What was read of a branch is kept under its commit: nothing is asked again, and nothing new is missed.
+  for (const words of [['may', '1-one', 'merge'], ['route', '1-one', '--role', 'reviewer']]) {
+    asked(script, words, surface);
+    const list = asked(script, words, surface);
+    ok(list.length > 0 && list.length < 22, `aep ${words[0]} starts git ${list.length} times once a branch was read`, list);
+  }
+  const two = path.join(repo, '.aep', 'worktrees', '2-two');
+  const spec = path.join(two, '.aep', 'efforts', '2-two', 'spec.md');
+  const titled = () => JSON.stringify(aep(repo, 'status').out).includes('A name given just now');
+  ok(!titled(), 'before a commit its words are not there');
+  fs.writeFileSync(spec, read(spec).replace(/^status: .*$/m, (line) => `${line}\ntitle: A name given just now`).replace(/^title: (?!A name given).*\n/m, ''));
+  git(two, 'commit', '-qam', 'name it');
+  ok(titled(), 'and right after it they are');
+
+  const three = path.join(repo, '.aep', 'worktrees', '3-three');
+  tick(path.join(three, '.aep', 'efforts', '3-three', 'spec.md'));
+  git(three, 'commit', '-qam', 'done');
+  const landed = git(three, 'rev-parse', 'HEAD').trim();
+  aep(repo, 'status');
+  git(repo, 'merge', '-q', '--no-edit', landed);
+  write(three, 'later.txt', 'written after the merge\n');
+  git(three, 'add', '-A');
+  git(three, 'commit', '-qm', 'more');
+  aep(repo, 'status');
+  ok(fs.existsSync(path.join(three, 'later.txt')) && git(repo, 'branch', '--list', '3-three').includes('3-three'), 'a branch that went on after its merge is not removed on what was read before');
 });
 
 section('hooks', async () => {
@@ -7154,6 +7180,12 @@ section('long', async () => {
   ok(aep(night, 'long', '--end').out.removed === true && !fs.existsSync(tree) && aep(night, 'long', '--end').out.removed === false, '--end removes it, and run twice says there is none');
 
   const { badLongWhen } = await import(pathToFileURL(path.join(SRC, 'scripts', 'contract.mjs')).href);
+  const unsaid = installedRepo('long-unsaid');
+  const listed = () => JSON.stringify(aepIn(unsaid)(unsaid, 'upgrade', '--from', SRC).out).includes('aep settings --tests');
+  ok(!listed(), 'an upgrade lists nothing where the three speeds are said, also as none');
+  const own = path.join(unsaid, '.aep', 'settings.md');
+  fs.writeFileSync(own, read(own).replace(/^(quick|long|long-when):.*\n/gm, ''));
+  ok(listed(), 'and where they never were, it says how to settle them');
   ok(badLongWhen({ 'long-when': 'weekly' }, 'x')?.includes('landing, nightly') && badLongWhen({ 'long-when': 'nightly' }, 'x') === null && badLongWhen({}, 'x') === null, 'a long-when that is neither is named');
 
   // What a merge does here, for the one question.
