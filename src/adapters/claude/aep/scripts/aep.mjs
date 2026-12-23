@@ -5645,6 +5645,61 @@ function fold(root, args) {
   };
 }
 
+/** The model and level of one job, as every caller works them out: `{ pick, level, levelOf, alone }`. */
+function jobOf(roster, options, { tier, spec = null, cap, wantedLevel = null }) {
+  const { role } = options;
+  const pick = routeModel(roster, { ...options, tier });
+  const levelOf = (one) => roleLevel(role, { spec, cap: cap.level, model: one.model?.level, floor: cap.floor });
+  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
+  // Frontier asked for where the model that serves strong serves it too: the
+  // most that model can do is the frontier, so it runs as high as
+  // no person has to ask for.
+  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
+  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
+  if (alone && effortRank(level) < effortRank(most)) level = most;
+  return { pick, level, levelOf, alone };
+}
+
+/** What a thread of each fixed role is for, as a person would ask for it; a specialist's is its own word. */
+const THREAD_KINDS = {
+  builder: 'an effort, a prototype, and whatever is not named here',
+  vision: 'a vision',
+  reviewer: 'a review',
+  scout: 'a question that searching and reading answers',
+  mechanical: 'edits that follow a pattern and that a check verifies',
+  lookup: 'fetching one thing that is written down',
+};
+
+/**
+ * The model and level each kind of thread runs at, for an app that picks them
+ * before the thread exists: `[{ model, level, kinds }]`, by the human's roster
+ * as `route` reads it, with only what `provider` serves. The fixed roles, then
+ * each specialist the roster names, then what a gate opens. Empty with no roster.
+ */
+export function threadModels(where, provider) {
+  const roster = modelRoster();
+  const project = projectAgents(aepIn(where.main, where));
+  const cap = effortCap({ project });
+  const reach = providerReach({ list: provider });
+  const specialists = [...new Set(roster.entries.flatMap((entry) => [...entry.roles, ...Object.keys(entry.levels ?? {})]))].filter((role) => role !== 'any' && !ROLES[role] && isRole(role));
+  const wanted = [
+    ...[...Object.keys(THREAD_KINDS), ...specialists].map((role) => ({ role, when: roster.entries.find((entry) => entry.rare && entry.roles.includes(role))?.when[0] ?? null, kind: THREAD_KINDS[role] ?? `${role} work` })),
+    // A gate that only names a role is said by that role's own line.
+    ...roster.entries.filter((entry) => entry.rare).flatMap((entry) => entry.when.filter((line) => !/^role is\b/i.test(line)).map((line) => ({ role: 'builder', when: line, only: entry.id, kind: line.replace(/\s+/g, ' ').trim() }))),
+  ];
+  const found = new Map();
+  for (const { role, when = null, only = null, kind } of wanted) {
+    const { pick, level } = jobOf(roster, { role, when, reach }, { tier: roleTier(role, { project: project.model }), cap });
+    // With nothing of the provider's to run, the route names another's all the same.
+    if (!pick.model || !reach.reachable(pick.model.provider) || (only && pick.model.id !== only)) continue;
+    const at = pick.raise ? levelUp(level, cap.level) : level;
+    const key = `${pick.model.id} ${at}`;
+    if (!found.has(key)) found.set(key, { model: pick.model.id, level: at, kinds: [] });
+    found.get(key).kinds.push(kind);
+  }
+  return [...found.values()];
+}
+
 /**
  * `aep route <effort>` picks the model for one job by the human's roster: the
  * role's blueprint (`--role`, else the spec's `role:`, else builder) sets the
@@ -5698,15 +5753,9 @@ export function route(root, args) {
   // A launch that failed on access or billing: that model sits out, and its fallback runs.
   const failed = (flag('failed') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   const options = { role, when: trigger, avoid: avoidEntry, reach, failed };
-  let pick = routeModel(roster, { ...options, tier });
-  const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
-  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
-  // Frontier asked for where the model that serves strong serves it too: the
-  // most that model can do is the frontier, so it runs as high as
-  // no person has to ask for.
-  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
-  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
-  if (alone && effortRank(level) < effortRank(most)) level = most;
+  const job = jobOf(roster, options, { tier, spec: fields.effort, cap, wantedLevel });
+  const { levelOf, alone } = job;
+  let { pick, level } = job;
   let step = null;
   if (escalate) {
     const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };

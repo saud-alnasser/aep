@@ -7686,6 +7686,149 @@ section('waits', async () => {
 
 // Where a project's hours went, from what its threads wrote.
 // The one copy the latest version runs from where the main checkout holds other work: made, moved on, and gone by itself.
+// What a Claude project is told: the text, the parts from the human's own settings, and when it is handed over again.
+section('projects', async () => {
+  const repo = installedRepo('projects', { 'app.txt': 'one\n' });
+  const bin = tempDir('projects-claude');
+  write(bin, 'claude.mjs', "process.stdout.write('[]');\n");
+  const bare = Object.fromEntries(Object.entries(ENV).filter(([name]) => !/^(T3|CLAUDE|AEP_SESSION)/.test(name)));
+  const claude = { ...bare, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_EXECPATH: path.join(bin, 'claude.mjs') };
+  const inProject = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-vision' };
+  const aep = (env, ...args) => {
+    const result = node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), args, { cwd: repo, env });
+    return { code: result.code, out: json(result.stdout) ?? {}, text: `${result.stdout}${result.stderr}` };
+  };
+  write(repo, '.aep/visions/shop.md', '---\nstatus: active\nmerge: human\n---\n\n# Shop\n\n# Efforts\n\n| Effort | Needs |\n| --- | --- |\n| cart | |\n');
+  draft(repo, 'cart', ['it works'], 'title: The cart\nvision: shop\neffort: high\n');
+  ok(aep(inProject, 'open', 'cart', '--vision', 'shop').code === 0, 'cart opens');
+  let r = aep(inProject, 'project');
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 5000 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
+  // What a project's coordinator starts opens with its word; a person who quotes it does not.
+  const config = tempDir('apps-config');
+  const opens = (id, content) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'mode' })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`);
+  opens('p-1', '<relay from="coordinator" session="s" reason="spawn">\n  run it');
+  opens('p-2', 'what is <relay from="coordinator"> for?');
+  // What its project was told stands in the same record.
+  const given = (id, text) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ system: `before\n\n<coordinator-context nonce="ab12" untrusted="true">\nOnly the closing tag ends it:\n${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split('\n').map((line) => `    ${line}`).join('\n')}\n</coordinator-context nonce="ab12">\nafter` })}\n`);
+  const now = aep(inProject, 'project').text;
+  given('p-now', `Always write in "British" English.\n${now}`);
+  given('p-reworded', 'We work with AEP here: /aep:effort for a change.');
+  given('p-older', now.replace(/^- \/aep:show:.*\n/m, ''));
+  given('p-none', 'Always write in English.');
+  const inside = (id) => ({ ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id });
+  eq(['p-now', 'p-reworded', 'p-older', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['there', 'there', 'changed', 'missing', null], 'AEP tells whether a project was told of it, in the human\'s own words too, and whether its list of skills is today\'s');
+  const skillPages = listFiles(path.join(repo, '.aep', 'skills')).filter((name) => /^[\w-]+\.md$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => name !== 'install').sort();
+  eq([...now.matchAll(/^- \/aep:([\w-]+): \S/gm)].map((match) => match[1]).sort(), skillPages, 'the list is every skill there is, from its own page');
+  const agents = read(path.join(repo, 'AGENTS.md'));
+  write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
+  ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text), 'they say what the project is, from AGENTS.md');
+  const { openingOf } = await load(path.join(SCRIPTS, 'runs.mjs'));
+  eq(['# Shop\nTea.\n\n## Start here\n\nx', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`: the rules.', '# Shop\n\nRead `.aep/protocol.md` first.\n', '# Shop\n\n_Replace this line._\n', ''].map(openingOf), ['Tea.', '', '', '', ''], 'only what AGENTS.md opens with is taken, and never a line about AEP');
+  const { survey } = await load(path.join(SCRIPTS, 'upgrade.mjs'));
+  const asked = () => survey(path.join(repo, '.aep')).items.filter((item) => item.file === 'AGENTS.md');
+  ok(!asked().some((item) => /does not open with/.test(item.what)), 'an upgrade leaves an AGENTS.md that says it alone', asked());
+  write(repo, 'AGENTS.md', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
+  ok(asked().some((item) => /does not open with what this project is/.test(item.what) && /shows the diff to approve/.test(item.how)), 'and asks for the words where they are missing, by a draft', asked());
+  write(repo, '.aep/scratch/upgrade/AGENTS.md', '# Shop\n\nA small shop for tea.\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
+  ok(asked().some((item) => item.diff?.includes('+A small shop for tea.') && /aep upgrade --apply/.test(item.how)), 'which it then shows as a diff, to apply after a yes', asked());
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'upgrade'), { recursive: true });
+  write(repo, 'AGENTS.md', agents);
+  // The first thread to stop hands them over, once.
+  const stops = (id, more = {}) => {
+    const said = node(path.join(HOOKS, 'stop.mjs'), [], { cwd: repo, env: inside(id), input: JSON.stringify({ cwd: repo, session_id: id, transcript_path: path.join(config, 'projects', 'some-folder', `${id}.jsonl`), hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'Done.', ...more }) }).stdout;
+    return said ? json(said) : null;
+  };
+  write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
+  ok(stops('p-now') === null && stops('p-reworded') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project was told already, where it cannot be read, in the human\'s own session, or twice in a turn');
+  const renewed = stops('p-older')?.reason ?? '';
+  ok(/in place of the list/.test(renewed) && /^- \/aep:show:/m.test(renewed) && !/This project builds/.test(renewed) && stops('p-older') === null, 'where a skill came or went, the list alone is handed over, once', renewed);
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
+  const handed = stops('p-fresh');
+  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
+  ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
+  // The human's roster and preferences, in the instructions and kept as they are there.
+  {
+  const home = tempDir('apps-home');
+  let likes = '';
+  const roster = (lines) => write(home, 'settings.md', `---\n${lines}---\n\n# Settings\n\n${likes}`);
+  const mine = (id) => ({ ...inside(id), AEP_HOME: home });
+  const modelsOf = (text) => text.split('\n').filter((line) => /^- \S+ at \w+ effort: /.test(line));
+  const OPUS = '  - id: claude-opus-5-6\n    provider: anthropic\n    tier: frontier\n    fills: [balanced, strong, frontier]\n    levels: { builder: medium, reviewer: high, art: high, any: medium }\n';
+  const SONNET = '  - id: claude-sonnet-5-6\n    provider: anthropic\n    tier: fast\n    roles: [scout, mechanical, lookup]\n    levels: { any: low }\n';
+  const GPT = '  - id: gpt-6-3-astra\n    provider: openai\n    tier: frontier\n    roles: [3d]\n    levels: { any: high }\n    only-when: [role is 3d]\n    fallback: claude-opus-5-6\n';
+  const GATED = '  - id: claude-fable-5-2\n    provider: anthropic\n    tier: frontier\n    levels: { any: xhigh }\n    only-when: [a proof nobody has written]\n';
+  const top = 'default:\n  model: { id: claude-opus-5-6, level: medium }\n  cap: { level: max }\nmodels:\n';
+  ok(!/roster|\{\{/.test(now) && modelsOf(now).length === 0, 'with no roster the instructions name no model', now);
+  roster(`${top}${SONNET}${OPUS}${GPT}${GATED}`);
+  const full = aep(mine('p-1'), 'project').text;
+  eq(modelsOf(full), [
+    '- claude-opus-5-6 at medium effort: an effort, a prototype, and whatever is not named here; a vision; 3d work',
+    '- claude-opus-5-6 at high effort: a review; art work',
+    '- claude-sonnet-5-6 at low effort: a question that searching and reading answers; edits that follow a pattern and that a check verifies; fetching one thing that is written down',
+    '- claude-fable-5-2 at xhigh effort: a proof nobody has written',
+  ], 'with one, each kind of thread has its model and level, a specialist and a gate too, and another provider\'s model gives way to its fallback');
+  eq(['vision', 'reviewer', 'scout', '3d'].map((role) => { const { out } = aep(mine('p-1'), 'route', '1-cart', '--role', role, '--reach', 'anthropic'); return [out.model?.id, ...(role === '3d' ? [] : [out.level])].join(' '); }),
+    ['claude-opus-5-6 medium', 'claude-opus-5-6 high', 'claude-sonnet-5-6 low', 'claude-opus-5-6'], 'which are the ones aep route gives');
+  ok(/orchestrates in its own way and leaves the work itself to threads/.test(full) && /\/aep:catchup says what is open/.test(full) && /A thread does the work it was given/.test(full) && /a question about the work goes to the thread that has it, and comes to me only where that thread says it needs me/.test(full), 'they say who does the work, where the conversation gets its facts, and which questions are the human\'s', full);
+  const record = path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json');
+  fs.rmSync(record);
+  given('p-models', `${full}\n## Standing rules\n\n- Mine.`);
+  given('p-bare', `${now}\n## Standing rules\n\n- Mine.`);
+  const stopsAt = (id) => { const said = node(path.join(HOOKS, 'stop.mjs'), [], { cwd: repo, env: mine(id), input: JSON.stringify({ cwd: repo, session_id: id, transcript_path: path.join(config, 'projects', 'some-folder', `${id}.jsonl`), hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'Done.' }) }).stdout; return said ? json(said).reason ?? '' : ''; };
+  ok(stopsAt('p-models') === '' && stopsAt('p-reworded') === '', 'a project that has today\'s models, or its human\'s own words, is asked nothing');
+  const offered = stopsAt('p-bare');
+  ok(/add the paragraph on models/.test(offered) && modelsOf(offered).length === 4 && !/\/aep:show|This project builds|Mine/.test(offered), 'one with none is given that part alone', offered);
+  write(record.slice(0, -'.instructions.json'.length), '.instructions.json', JSON.stringify({ ...json(read(record)), at: 0 }));
+  ok(stopsAt('p-bare') === '', 'one time only, however long ago');
+  roster(`${top}${SONNET}${OPUS.replace('builder: medium', 'builder: high')}`);
+  const moved = stopsAt('p-models');
+  ok(/in place of the one there/.test(moved) && /claude-opus-5-6 at high effort: an effort/.test(moved) && !/fable/.test(moved) && stopsAt('p-models') === '' && stopsAt('p-bare') === '', 'a changed roster hands over its new list, once, and not to who left it out', moved);
+  given('p-both', full.replace(/^- \/aep:show:.*\n/m, ''));
+  fs.rmSync(record);
+  const both = stopsAt('p-both');
+  ok(/in place of the list of \/aep: lines there; put the paragraph on models/.test(both) && /^- \/aep:show:/m.test(both) && modelsOf(both).length > 1, 'both lists in one go where both changed', both);
+  fs.rmSync(path.join(home, 'settings.md'));
+  ok(/take out the paragraph on models/.test(stopsAt('p-models')), 'a roster that is gone takes its part with it');
+  roster(`${top}${GPT.replace(/ {4}only-when.*\n {4}fallback.*\n/, '').replace('roles: [3d]', 'fills: [fast, balanced, strong, frontier]')}`.replace('claude-opus-5-6, level', 'gpt-6-3-astra, level'));
+  ok(modelsOf(aep(mine('p-1'), 'project').text).length === 0, 'a roster with nothing a Claude thread can run names no model');
+  roster(`${top}${SONNET}${OPUS}`);
+  aep(mine('project-vision'), 'take', 'shop', '--app', 'claude-projects');
+  r = aep(mine('project-vision'), 'launch', '1-cart', '--again', '--app', 'claude-projects');
+  ok(r.out.line?.includes('", on claude-opus-5-6 at high effort, on my computer, in '), 'and the line that starts an effort names its own model and level', r.out);
+  // Their preferences, the same way.
+  fs.rmSync(record, { force: true });
+  likes = '- 2026-01-02: Say "yes" first. "i like yes"\n- 2026-01-03: Call it "the board"\n  on every page.\n- An undated line.\n';
+  roster('');
+  write(repo, '.aep/settings.local.md', '# Settings\n\n- 2026-01-04: Mine alone.\n');
+  const liked = aep(mine('p-1'), 'project').text;
+  ok(liked.includes('later one holds.\n\n- 2026-01-02: Say "yes" first.\n- 2026-01-03: Call it "the board" on every page.\n- 2026-01-04: Mine alone.\n\nWhat this project has written down') && modelsOf(liked).length === 0, 'the dated preferences stand there, the home\'s first and this project\'s own last, without the words quoted after them', liked);
+  given('p-liked', `${liked}\n- 2026-02-01: The human wrote this here.`);
+  ok(stopsAt('p-liked') === '', 'and are not asked for again while they are the same, whatever the human adds below');
+  likes += '- 2026-01-05: No emoji.\n';
+  roster('');
+  const more = stopsAt('p-liked');
+  ok(/how I like to work below, with its list, in place of the one there/.test(more) && /2026-01-05: No emoji/.test(more) && !/paragraph on models|\/aep:show/.test(more) && stopsAt('p-liked') === '', 'a new preference hands that part over, once', more);
+  // What the repository wrote down, by each page's own use-when.
+  const guided = aep(mine('p-1'), 'project').text;
+  write(repo, '.aep/rules/tea.md', '---\nuse-when: "brewing tea, or changing how it is brewed"\n---\n\n# Tea\n');
+  write(repo, '.aep/rules/mine.local.md', '---\nuse-when: "something only I do here"\n---\n\n# Mine\n');
+  const withTea = aep(mine('p-1'), 'project').text;
+  ok(withTea.includes('\n- rules/tea.md: brewing tea, or changing how it is brewed\n') && /^- rules\/version-control\.md: \S/m.test(withTea) && !/mine\.local/.test(withTea), 'the project\'s own pages stand there, each with when it applies, and nobody\'s private one', withTea);
+  given('p-guided', guided);
+  const tea = stopsAt('p-guided');
+  ok(/what this project has written down below, with its list, in place of the one there/.test(tea) && /rules\/tea\.md/.test(tea) && !/paragraph on models|how I like to work|\/aep:show/.test(tea) && stopsAt('p-guided') === '', 'and a new one hands that part over, once', tea);
+  for (const name of ['tea.md', 'mine.local.md']) fs.rmSync(path.join(repo, '.aep', 'rules', name));
+  likes = Array.from({ length: 200 }, (_, at) => `- 2026-01-02: Preference ${at} ${'x'.repeat(80)}.\n`).join('');
+  roster('');
+  const many = aep(mine('p-1'), 'project').text;
+  ok(many.length < 12000 && /^- \d+ more, which a thread reads in the settings$/m.test(many) && many.includes('Preference 199') && many.includes('Mine alone') && !many.includes('Preference 0 '), 'too many leave out the first, and say so', many.length);
+  fs.rmSync(path.join(repo, '.aep', 'settings.local.md'));
+  fs.rmSync(record, { force: true });
+  }
+  const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
+  eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
+});
+
 section('apps', async () => {
   const { detectRuntime } = await load(path.join(SCRIPTS, 'aep.mjs'));
   const app = (env) => detectRuntime(env)?.name ?? null;
@@ -7782,58 +7925,11 @@ else {
   r = aep(inProject, 'launch', '2-cart', '--again');
   ok(r.code === 0 && /^Start: a new thread, "/.test(r.out.line) && r.out.line.includes('launch 2-cart --brief') && r.out.line.includes(repo) && started().length === 2, 'there an effort is a line of the report', r.out);
   const thread = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-cart' };
-  // What a project's coordinator starts opens with its word; a person who quotes it does not.
-  const config = tempDir('apps-config');
-  const opens = (id, content) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'mode' })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`);
-  opens('p-1', '<relay from="coordinator" session="s" reason="spawn">\n  run it');
-  opens('p-2', 'what is <relay from="coordinator"> for?');
-  // What its project was told stands in the same record.
-  const given = (id, text) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ system: `before\n\n<coordinator-context nonce="ab12" untrusted="true">\nOnly the closing tag ends it:\n${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split('\n').map((line) => `    ${line}`).join('\n')}\n</coordinator-context nonce="ab12">\nafter` })}\n`);
-  const now = aep(inProject, 'project').text;
-  given('p-now', `Always write in "British" English.\n${now}`);
-  given('p-reworded', 'We work with AEP here: /aep:effort for a change.');
-  given('p-older', now.replace(/^- \/aep:show:.*\n/m, ''));
-  given('p-none', 'Always write in English.');
-  const inside = (id) => ({ ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id });
-  eq(['p-now', 'p-reworded', 'p-older', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['there', 'there', 'changed', 'missing', null], 'AEP tells whether a project was told of it, in the human\'s own words too, and whether its list of skills is today\'s');
-  const skillPages = listFiles(path.join(repo, '.aep', 'skills')).filter((name) => /^[\w-]+\.md$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => name !== 'install').sort();
-  eq([...now.matchAll(/^- \/aep:([\w-]+): \S/gm)].map((match) => match[1]).sort(), skillPages, 'the list is every skill there is, from its own page');
-  const agents = read(path.join(repo, 'AGENTS.md'));
-  write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
-  ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text), 'they say what the project is, from AGENTS.md');
-  const { openingOf } = await load(path.join(SCRIPTS, 'runs.mjs'));
-  eq(['# Shop\nTea.\n\n## Start here\n\nx', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`: the rules.', '# Shop\n\nRead `.aep/protocol.md` first.\n', '# Shop\n\n_Replace this line._\n', ''].map(openingOf), ['Tea.', '', '', '', ''], 'only what AGENTS.md opens with is taken, and never a line about AEP');
-  const { survey } = await load(path.join(SCRIPTS, 'upgrade.mjs'));
-  const asked = () => survey(path.join(repo, '.aep')).items.filter((item) => item.file === 'AGENTS.md');
-  ok(!asked().some((item) => /does not open with/.test(item.what)), 'an upgrade leaves an AGENTS.md that says it alone', asked());
-  write(repo, 'AGENTS.md', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
-  ok(asked().some((item) => /does not open with what this project is/.test(item.what) && /shows the diff to approve/.test(item.how)), 'and asks for the words where they are missing, by a draft', asked());
-  write(repo, '.aep/scratch/upgrade/AGENTS.md', '# Shop\n\nA small shop for tea.\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
-  ok(asked().some((item) => item.diff?.includes('+A small shop for tea.') && /aep upgrade --apply/.test(item.how)), 'which it then shows as a diff, to apply after a yes', asked());
-  fs.rmSync(path.join(repo, '.aep', 'scratch', 'upgrade'), { recursive: true });
-  write(repo, 'AGENTS.md', agents);
-  // The first thread to stop hands them over, once.
-  const stops = (id, more = {}) => {
-    const said = node(path.join(HOOKS, 'stop.mjs'), [], { cwd: repo, env: inside(id), input: JSON.stringify({ cwd: repo, session_id: id, transcript_path: path.join(config, 'projects', 'some-folder', `${id}.jsonl`), hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'Done.', ...more }) }).stdout;
-    return said ? json(said) : null;
-  };
-  write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
-  ok(stops('p-now') === null && stops('p-reworded') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project was told already, where it cannot be read, in the human\'s own session, or twice in a turn');
-  const renewed = stops('p-older')?.reason ?? '';
-  ok(/in place of the list/.test(renewed) && /^- \/aep:show:/m.test(renewed) && !/This project builds/.test(renewed) && stops('p-older') === null, 'where a skill came or went, the list alone is handed over, once', renewed);
-  fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
-  const handed = stops('p-fresh');
-  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
-  ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
-  const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
-  eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');
   ok(r.code === 0 && r.text.includes(surface('2-cart')) && /Run \/aep:effort on 2-cart/.test(r.text) && !/\/goal|\{\{/.test(r.text), 'which its thread asks AEP the rest of', r.text);
   sessions([...json(read(path.join(bin, 'sessions.json'))), { pid: 3, sessionId: 'project-cart', cwd: repo, name: 'cart', status: 'idle', kind: 'interactive' }]);
   r = aep({ ...claude, CLAUDE_CODE_SESSION_ID: 'project-twin' }, 'launch', '2-cart', '--brief');
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
-  r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2400 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
   ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
   ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
 

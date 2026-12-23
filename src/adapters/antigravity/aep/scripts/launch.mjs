@@ -20,8 +20,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { SKILLS, sessionOf } from './contract.mjs';
+import { RUNTIMES, boardFor, detectRuntime, locate, route, threadModels } from './aep.mjs';
+import { EFFORT_CAPS, LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, sessionOf } from './contract.mjs';
 import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, openingOf, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
@@ -180,7 +180,7 @@ function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   }
   if (app === 'Claude Projects') {
     keep({ key: known?.app === app && !flags.again ? known.key : null });
-    const line = launchText('start', values);
+    const line = launchText('start', { ...values, on: base.model ? `on ${base.model} at ${base.level} effort, ` : '' });
     return { code: 0, output: { ...base, state: 'to start', line, summary: `end your report with this line, as it stands, and the project's own conversation starts the thread: ${line}${before}` } };
   }
   if (app !== 'Claude Code') {
@@ -265,45 +265,133 @@ const skillLines = () => SKILLS.filter((name) => name !== 'install').flatMap((na
 /** The skills a list names, in one order. */
 const named = (text) => [...text.matchAll(/^- \/aep:([\w-]+)/gm)].map((match) => match[1]).sort().join(' ');
 
-const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where), skills: skillLines().join('\n') }).replace(/\n\n+/g, '\n\n');
+/** The models a Claude project's threads run on, one line for each model and level, from the human's roster; '' where they have none. */
+const modelLines = (where) => threadModels(where, 'anthropic').map(({ model, level, kinds }) => `- ${model} at ${level} effort: ${kinds.join('; ')}`).join('\n');
+
+/** The lines a text gives models in, in one order. */
+const MODEL_LINE = new RegExp(`^- \\S+ at (?:${EFFORT_CAPS.join('|')}) effort: .+$`, 'gm');
+const modelsIn = (text) => (text.match(MODEL_LINE) ?? []).map((line) => line.trim()).sort().join('\n');
+
+/** How much of a project's instructions, 16,000 characters at most, a list may take, so that the human's own words fit too. */
+const MOST = { preferences: 5000, guides: 3000 };
+
+/** As many of the lines as fit, the last ones first, with how many were left out. */
+const fitting = (lines, most, where) => {
+  let [size, from] = [0, lines.length];
+  while (from > 0 && size + lines[from - 1].length < most) {
+    from -= 1;
+    size += lines[from].length + 1;
+  }
+  return [...(from ? [`- ${from} more, which a thread reads in ${where}`] : []), ...lines.slice(from)].join('\n');
+};
+const aepOf = (where) => path.join(where.main, ...where.aepRel.split('/'));
 
 /**
- * Whether this session's project was told of AEP: `there` in whatever words, since the
- * human may reword them; `changed` where it lists skills and one came or went since;
- * `missing`; or null where that cannot be read.
+ * The human's dated preferences, one a line, without the words quoted after them: the
+ * home's, the team's, then their own for this project, so the later one wins.
  */
-function savedIn(here, env) {
+const preferenceLines = (where) => fitting([homeSettings(aepHome()), path.join(aepOf(where), SETTINGS_FILE), path.join(aepOf(where), LOCAL_SETTINGS_FILE)].flatMap((file) => {
+  if (!fs.existsSync(file)) return [];
+  const body = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/^\uFEFF?---\n[\s\S]*?\n---[ \t]*(?:\n|$)/, '');
+  return (body.match(/^[-*] \d{4}-\d\d-\d\d: .+(?:\n[ \t]+\S.*)*/gm) ?? []).map((item) => `- ${item.slice(2).replace(/\s+/g, ' ').replace(/([.!?)]) "[^"]*"$/, '$1').trim()}`);
+}), MOST.preferences, 'the settings');
+
+/** What the repository wrote down for its agents, each page with the moment it applies; one person's own files are not the project's. */
+const guideLines = (where) => fitting(['references', 'contexts', 'rules'].flatMap((dir) => {
+  const folder = path.join(aepOf(where), dir);
+  return (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []).filter((name) => name.endsWith('.md') && !isLocalFile(name)).map((name) => `${dir}/${name}`);
+}).concat('product.md').flatMap((name) => {
+  const file = path.join(aepOf(where), ...name.split('/'));
+  const when = fs.existsSync(file) ? readArtifact(file).fields['use-when'] : null;
+  return when ? [`- ${name}: ${String(when).replace(/\s+/g, ' ').trim()}`] : [];
+}), MOST.guides, '.aep/index.md');
+
+/** The list a text gives below the line that opens with `words`. */
+const listBelow = (words) => (text) => {
+  const lines = text.split('\n').map((line) => line.trim());
+  const from = lines.findIndex((line) => line.startsWith(words));
+  const rest = from < 0 ? [] : lines.slice(from + 1).join('\n').trim().split('\n');
+  const end = rest.findIndex((line) => !line.startsWith('- '));
+  return rest.slice(0, end < 0 ? rest.length : end).join('\n');
+};
+
+/** The parts filled in from the human's settings and the repository, each a paragraph and its list: the list as it is today, and as a text has it. */
+const PARTS = {
+  models: { called: 'the paragraph on models', lines: modelLines, among: modelsIn },
+  preferences: { called: 'the paragraph on how I like to work', lines: preferenceLines, among: listBelow('How I like to work') },
+  guides: { called: 'the paragraph on what this project has written down', lines: guideLines, among: listBelow('What this project has written down') },
+};
+const partOf = (name, where) => {
+  const lines = PARTS[name].lines(where);
+  return lines ? launchText(name, { lines }) : '';
+};
+
+const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where), skills: skillLines().join('\n'), ...Object.fromEntries(Object.keys(PARTS).map((name) => [name, partOf(name, where)])) }).replace(/\n\n+/g, '\n\n');
+
+/**
+ * Whether this session's project was told of AEP: `{ saved, parts }`. `there` in whatever
+ * words, since the human may reword them; `changed` where it has AEP's list of skills and
+ * that list or a filled-in part is not today's, `parts` naming each with
+ * whether it stands there at all; `missing`; or null where that cannot be read.
+ */
+function savedIn(where, here, env) {
   const said = projectSaid(here.session, env);
-  if (said === null) return null;
-  if (!/\/aep:(?:vision|effort)\b/.test(said)) return 'missing';
-  return named(said) && named(said) !== named(skillLines().join('\n')) ? 'changed' : 'there';
+  if (said === null) return { saved: null, parts: [] };
+  if (!/\/aep:(?:vision|effort)\b/.test(said)) return { saved: 'missing', parts: [] };
+  if (!named(said)) return { saved: 'there', parts: [] };
+  const parts = [
+    ...(named(said) !== named(skillLines().join('\n')) ? [{ name: 'skills', stands: true }] : []),
+    ...Object.entries(PARTS).flatMap(([name, { among }]) => {
+      const then = among(said);
+      return then === among(partOf(name, where)) ? [] : [{ name, stands: Boolean(then) }];
+    }),
+  ];
+  return { saved: parts.length ? 'changed' : 'there', parts };
 }
 
 function project(root, { flags }, env) {
   const { where } = place(root);
   const text = instructionsFor(where);
   const here = hereIs(flags, env);
-  const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(here, env) : null;
-  if (flags.due) return { code: 0, output: due(where, text, saved) };
+  const { saved, parts } = here.app === 'Claude Projects' || !flags.due ? savedIn(where, here, env) : { saved: null, parts: [] };
+  if (flags.due) return { code: 0, output: due(where, text, saved, parts) };
   return { code: 0, output: { text: `${text}\n`, characters: text.length, saved, summary: text } };
 }
 
 /** How long a project that was handed the text is left alone, since threads already running never hear that it was saved. */
 const HANDED_MS = 7 * 86400000;
 
-/** What a project's thread is asked before it ends, where the project was given nothing of AEP's, or a list of skills that is not today's; said once, by one thread. */
-function due(where, text, saved) {
+/**
+ * What a project's thread is asked before it ends, where the project was given nothing of
+ * AEP's, or a list that is not today's; said once, by one thread. A part that does not stand
+ * in its instructions is offered one time only: whoever leaves it out has answered.
+ */
+function due(where, text, saved, parts) {
   if (!['missing', 'changed'].includes(saved)) return { state: 'none' };
-  const file = path.join(path.join(where.main, ...where.aepRel.split('/')), 'scratch', 'runs', '.instructions.json');
-  const skills = named(text);
+  const file = path.join(aepOf(where), 'scratch', 'runs', '.instructions.json');
+  const now = { skills: named(text), ...Object.fromEntries(Object.entries(PARTS).map(([name, { among }]) => [name, among(text)])) };
+  let last = {};
   try {
-    const last = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (last.skills === skills && Date.now() - last.at < HANDED_MS) return { state: 'none' };
+    last = JSON.parse(fs.readFileSync(file, 'utf8')) ?? {};
   } catch { /* never handed over */ }
+  const offered = last.offered ?? [];
+  const lately = Date.now() - last.at < HANDED_MS;
+  // A release before 5.10.1 wrote down the skills alone.
+  const same = (name) => lately && (last[name] === now[name] || (saved === 'missing' && last[name] === undefined));
+  const left = parts.filter(({ name, stands }) => (stands ? !same(name) : !offered.includes(name)));
+  if (saved === 'missing' ? Object.keys(now).every(same) : !left.length) return { state: 'none' };
+  const given = saved === 'missing' ? Object.keys(PARTS).filter((name) => now[name]) : left.map(({ name }) => name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ skills, at: Date.now() })}\n`, 'utf8');
-  if (saved === 'changed') return { state: saved, reason: `AEP's skills changed since this Claude project was told of them, and its conversation cannot read this folder. Give the list below in one message of its own, in a code block, with your report not told again. Ask the project in it to put it in place of the list of /aep: lines in its project instructions, and to leave every other word there as it is.\n\n${skillLines().join('\n')}` };
-  return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give the text below in one message of its own, whole, in a code block, with your report not told again. Ask the project in it to save it as its project instructions, after any words that are there already.\n\n${text}` };
+  fs.writeFileSync(file, `${JSON.stringify({ ...now, offered: [...new Set([...offered, ...given])], at: Date.now() })}\n`, 'utf8');
+  if (saved === 'missing') return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give the text below in one message of its own, whole, in a code block, with your report not told again. Ask the project in it to save it as its project instructions, after any words that are there already.\n\n${text}` };
+  const ask = ({ name, stands }) => {
+    if (name === 'skills') return 'put the list of /aep: lines below in place of the list of /aep: lines there';
+    const { called } = PARTS[name];
+    if (!now[name]) return `take out ${called}, with its list, since there is nothing to put in it now`;
+    return stands ? `put ${called} below, with its list, in place of the one there` : `add ${called} below, with its list, after the list of /aep: lines`;
+  };
+  const below = left.map(({ name }) => (name === 'skills' ? skillLines().join('\n') : partOf(name, where))).filter(Boolean).join('\n\n');
+  return { state: saved, reason: `What this Claude project's instructions say of AEP is not today's any more, and its conversation cannot read this folder. Ask the project, in one message of its own with your report not told again, to change its project instructions so: ${left.map(ask).join('; ')}. Every other word there stays as it is.${below ? ` Give it this in a code block:\n\n${below}` : ''}` };
 }
 
 /** What a beat says where another session runs its vision, or null. */

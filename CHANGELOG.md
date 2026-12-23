@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.10.1
+
+A Claude project now knows AEP, your settings and your repository's guides. Its conversation cannot read your computer, so it ran
+every thread on one default model, and asked you what AEP or a thread would have settled.
+
+### Added
+
+- **Your models in a Claude project's instructions.** `aep project` lists the model and effort
+  for each kind of thread, filled in from `~/.aep/settings.md`: a change, a vision, a review, a
+  question, a lookup, and each specialist you named.
+- **How you like to work, there too:** the dated preferences from your settings.
+- **The guides of your repository:** each rule, context and reference, with when it applies. The
+  project can ask a thread what one says.
+- **All of it follows your files.** When one changes, the next thread that stops asks the
+  project to replace that part, and nothing else in its instructions.
+- **Each change names its own model.** The `Start:` line a vision gives the project now carries
+  the model and effort of that one change.
+
+### Changed
+
+- **The project's conversation knows how AEP works.** Its instructions now say how a request
+  becomes a merge, that the work is the threads', and which questions are yours and which AEP
+  settles. How it runs its threads stays its own.
+
+### Upgrading from 5.10.0
+
+Nothing to do. A project that has AEP's instructions is offered your models, preferences
+and guides once. To have the part on how AEP works too, save what `aep project` prints, and keep any words of
+your own.
+
 ## 5.10.0
 
 AEP works the way your app works. Until now it was at home in T3 Code, and elsewhere it ran

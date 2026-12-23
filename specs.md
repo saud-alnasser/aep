@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.10.0
+**Version:** 5.10.1
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -321,9 +321,16 @@ the merge. In a Claude project the conversation that starts the threads runs in 
 cloud and reads nothing here, so the vision's thread plans and names what to start, and the
 project starts it and passes each report back. `aep project` prints the
 project's instructions: an overview of what the folder holds and what a thread can run, with no orders,
-and its list of skills from their own pages, since running threads is the project's own work and what a start or a report needs stands in that report.
+its list of skills from their own pages, the model and level of each kind of thread from the human's
+roster, their dated preferences, and the repository's rules, contexts, references and product page by their
+`use-when`, since running threads is the project's own work and what a start or a report needs stands in that report.
+They let the project's conversation, which cannot read the folder, know AEP, the project and the human as if it
+could: how work goes from a request to a merge, that the work is the threads', who can tell it what does not stand
+there, and the protocol's own split of who decides what, so that it asks the human only what a thread says needs them. Each thread is given the same text, so it names which of the two it means.
 Where a thread stops in a project that was told nothing of AEP, the Stop hook has it hand them over, once,
-for the project to save; where a skill came or went since, the list alone. They say that no cloud thread is used, which no setting of a project forbids.
+for the project to save; where a skill came or went since, or a filled-in part changed, that part alone. Claude fills in no placeholder and reads no
+file of this computer, so that is how the saved text follows the files. Instructions that have AEP's list of skills
+and lack one of the parts are offered it one time only, and ones in the human's own words are left alone. They say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
 app, and names whom to tell where another did. From then on the old one launches nothing and
@@ -1493,7 +1500,7 @@ first message opens, which Claude does not document). The name, the folder, the 
 spec and the roster, the first message from `launch.template`. In Claude Code it runs
 `claude --bg` itself and passes no permission mode; in T3 Code it prints the
 `t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
-`Start:` line, and `--brief` gives the thread that line made its instructions. Run again it
+`Start:` line with the effort's model and level, and `--brief` gives the thread that line made its instructions. Run again it
 starts nothing twice, and one lock keeps two commands from starting the same effort. Its
 thread is known by its session, else by its name inside this checkout, else by the folder it works in,
 and `known_by` says which, since a folder may hold somebody's own session. The `state` is
@@ -1511,7 +1518,12 @@ read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewh
 to end that timer.
 
 **project.** `project` prints the instructions of a Claude project on this repository, from
-the template, with this computer's folder in them.
+the template, with this computer's folder in them. Its `{{models}}` is one line for each model and
+level: the fixed roles, each specialist the roster names and each `only-when:` line, picked as `route`
+picks them, among what a Claude thread can run. Its `{{preferences}}` are the dated lines of the home's, the
+team's and the person's own settings, in that order, without the words quoted after them, up to 5,000 characters, and
+its `{{guides}}` the repository's pages, up to 3,000, since Claude takes 16,000 in all and the human's own words
+stand there too. What does not fit is counted in a line. A part with nothing in it is left out.
 
 **fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
 closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
