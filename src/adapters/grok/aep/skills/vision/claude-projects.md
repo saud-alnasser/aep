@@ -22,8 +22,8 @@ Once, by the human, in the Claude app:
    repository, which would invite cloud threads, and no goal: the vision holds it, and
    a second one starts work of its own.
 3. In the project's own chat: "Start a thread on my computer, in <this folder>: where does
-   it stand?" As the first thread stops, AEP has it hand the project its instructions to save,
-   and again when a release changes them. By hand: what `node .aep/scripts/aep.mjs project`
+   it stand?" As the first thread stops, AEP has it hand the project its instructions to save:
+   an overview, no orders. By hand: what `node .aep/scripts/aep.mjs project`
    prints, under General, **Project instructions**.
 4. Its settings, General, **Threads**: the model and level their roster gives a builder. It is one for
    all, so an effort that needs another says so in its report. **Coordinator**: the
@@ -46,8 +46,8 @@ It works in the main checkout, and starts nothing itself:
 2. `aep take <slug> --app claude-projects`, once its file is there.
 3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
    <effort>`, which prints a `Start:` line.
-4. **End your report with those lines, as they stand.** The project's conversation starts
-   one new thread for each. End your turn. A `Start:` line sent back to you is not yours to
+4. **End your report with those lines, as they stand.** Ask for each
+   one's report back here. End your turn. A `Start:` line sent back to you is not yours to
    build: tell the project it needs a new thread.
 
 Each new thread asks `aep launch <effort> --brief` what it is, and works in the effort's

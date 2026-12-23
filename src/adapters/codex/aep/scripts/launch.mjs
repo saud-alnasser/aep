@@ -16,7 +16,6 @@
 // session. It passes no permission mode of its own, so a session it starts asks
 // or runs as the person's own settings say.
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -260,23 +259,17 @@ function aboutOf(where) {
 
 const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where) }).replace(/\n\n+/g, '\n\n');
 
-/** How the instructions saved in this session's project compare with today's: `current`, `old`, `missing`, or null where they cannot be read. */
-function savedIn(where, here, text, env) {
+/** Whether this session's project was given AEP's instructions, in whatever words: `there`, `missing`, or null where that cannot be read. The human may reword them, so no wording is held against another. */
+function savedIn(here, env) {
   const said = projectSaid(here.session, env);
-  if (said === null) return null;
-  const plain = (words) => words.replace(/\s+/g, ' ').trim();
-  // What the project is may be worded anew in AGENTS.md; that alone makes nothing old.
-  const about = plain(aboutOf(where));
-  const held = plain(said);
-  if (text.split('\n').map(plain).every((line) => !line || line === about || held.includes(line))) return 'current';
-  return /\bfollows? AEP[,:]/.test(said) ? 'old' : 'missing';
+  return said === null ? null : /\/aep:(?:vision|effort)\b/.test(said) ? 'there' : 'missing';
 }
 
 function project(root, { flags }, env) {
   const { where } = place(root);
   const text = instructionsFor(where);
   const here = hereIs(flags, env);
-  const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(where, here, text, env) : null;
+  const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(here, env) : null;
   if (flags.due) return { code: 0, output: due(where, text, saved) };
   return { code: 0, output: { text: `${text}\n`, characters: text.length, saved, summary: text } };
 }
@@ -284,18 +277,17 @@ function project(root, { flags }, env) {
 /** How long a project that was handed the text is left alone, since threads already running never hear that it was saved. */
 const HANDED_MS = 7 * 86400000;
 
-/** What a project's thread is asked before it ends, where the project holds no instructions of AEP's or older ones; said once for a text, by one thread. */
+/** What a project's thread is asked before it ends, where the project was given nothing of AEP's; said once, by one thread. */
 function due(where, text, saved) {
-  if (!['old', 'missing'].includes(saved)) return { state: 'none' };
+  if (saved !== 'missing') return { state: 'none' };
   const file = path.join(path.join(where.main, ...where.aepRel.split('/')), 'scratch', 'runs', '.instructions.json');
-  const print = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
   try {
     const last = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (last.print === print && Date.now() - last.at < HANDED_MS) return { state: 'none' };
+    if (Date.now() - last.at < HANDED_MS) return { state: 'none' };
   } catch { /* never handed over */ }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ print, at: Date.now() })}\n`, 'utf8');
-  return { state: saved, reason: `This Claude project ${saved === 'old' ? 'holds an older text of AEP\'s instructions' : 'has no instructions of AEP\'s yet'}, and its conversation cannot read them here. Give your report again as your last message, and after it the text below, whole, in a code block. Ask the project to save it as its project instructions${saved === 'old' ? ' in place of AEP\'s older text' : ''}: at once where it has none, else after it showed the human what changes and they said yes, keeping every line of their own.\n\n${text}` };
+  fs.writeFileSync(file, `${JSON.stringify({ at: Date.now() })}\n`, 'utf8');
+  return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give your report again as your last message, and after it the text below, whole, in a code block. Ask the project to save it as its project instructions, after any words that are there already.\n\n${text}` };
 }
 
 /** What a beat says where another session runs its vision, or null. */

@@ -319,10 +319,11 @@ printed surface running the effort skill, using the runtime's native mechanism:
 the threads its own way, and AEP keeps what no app has: the plan, the grants, the checks and
 the merge. In a Claude project the conversation that starts the threads runs in Anthropic's
 cloud and reads nothing here, so the vision's thread plans and names what to start, and the
-project starts it and passes each report back. `aep project` prints the instructions one is
-given, which the project can save itself when asked; where a
-thread stops in a project that was given none, or older ones, the Stop hook has it hand them over, once
-for a text, for the project to save, over words already there only after the human's yes; they ask for no cloud thread, which no setting of a project forbids.
+project starts it and passes each report back. `aep project` prints the
+project's instructions: an overview of what the folder holds and what a thread can run, with no orders,
+since running threads is the project's own work and what a start or a report needs stands in that report.
+Where a thread stops in a project that was told nothing of AEP, the Stop hook has it hand them over, once,
+for the project to save. They say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
 app, and names whom to tell where another did. From then on the old one launches nothing and

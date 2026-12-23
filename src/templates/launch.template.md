@@ -44,28 +44,29 @@ Your last message is your report: "Effort {{effort}} finished:" with the outcome
 What the vision's thread puts in its report, one for each effort to start:
 
 ```start
-Start: "{{name}}". Work on my computer, in {{main}}. Run `node .aep/scripts/aep.mjs launch {{effort}} --brief --app claude-projects` there, and do what it prints.
+Start: a new thread, "{{name}}", on my computer, in {{main}}, with this message: Run `node .aep/scripts/aep.mjs launch {{effort}} --brief --app claude-projects` there, and do what it prints.
 ```
 
 ## A Claude project's instructions
 
-What the project is and how its threads work, as background, then the little its own
-conversation has to do. The threads read the rules in the folder, so this rarely changes.
-`{{about}}` is the first paragraph of `AGENTS.md`.
+An overview, never orders: how to run its threads is the project's own strength, and each
+thread reads the rules in the folder. What one start or report needs, that report says
+itself, so a release has nothing to change here. `{{about}}` is the first paragraph of
+`AGENTS.md`.
 
 ```project
-This project builds {{project}}, on my computer, in {{main}}.
+This project builds {{project}}. It lives on my computer, in {{main}}, and all its work happens there: I use no cloud threads for it.
 
 {{about}}
 
-To know what your threads are doing: they follow AEP, whose rules are in that folder.
+The folder runs on AEP, a way of building software with agents that keeps its plans, decisions and progress there as files. Every thread reads AGENTS.md and AEP's rules when it starts, so it knows how to work here and only needs to hear what is wanted.
 
-- An idea to try is a prototype (/aep:prototype). One change is an effort (/aep:effort), with its own branch and pull request. Something bigger is a vision (/aep:vision): its thread asks me what I want, plans, and splits it into efforts.
-- Each effort is built, tested and reviewed in its own thread, and merges only as AEP and I allow. You need not steer or check that.
+What a thread can run:
 
-What they need from you:
+- /aep:prototype: a rough version of an idea, to try before it is built.
+- /aep:effort: one change, from its plan to tests, review and merge.
+- /aep:vision: something bigger. It asks me what I want, plans it, and says which efforts can start, each in a thread of its own.
+- /aep:catchup: where everything stands. /aep:show: the latest version, to try. /aep:explain: anything, in words and drawn.
 
-- Start one thread for each thing I ask for, on my computer, in that folder. No cloud threads, no scheduled tasks.
-- A vision's thread reports lines that begin with Start:. For each, start one new thread under the name in quotes, with the rest of the line as its first message, word for word.
-- Pass reports and questions between an effort's thread and its vision's thread word for word, and never agree to anything for me.
+What may merge, and what a thread may do without asking, I settle with AEP in the threads. Their reports say what comes next and what needs me; how you run them is up to you.
 ```

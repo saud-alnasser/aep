@@ -7769,7 +7769,7 @@ else {
   ok(r.out.app === 'Claude Projects' && r.out.page === 'skills/vision/claude-projects.md', 'a Claude project is said, since its threads look like any other', r.out);
   ok(aep(inProject, 'launch', '2-cart').out.state === 'not seen', 'an effort given in T3 Code is looked for there first');
   r = aep(inProject, 'launch', '2-cart', '--again');
-  ok(r.code === 0 && /^Start: /.test(r.out.line) && r.out.line.includes('launch 2-cart --brief') && r.out.line.includes(repo) && started().length === 2, 'there an effort is a line of the report', r.out);
+  ok(r.code === 0 && /^Start: a new thread, "/.test(r.out.line) && r.out.line.includes('launch 2-cart --brief') && r.out.line.includes(repo) && started().length === 2, 'there an effort is a line of the report', r.out);
   const thread = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-cart' };
   // What a project's coordinator starts opens with its word; a person who quotes it does not.
   const config = tempDir('apps-config');
@@ -7780,13 +7780,13 @@ else {
   const given = (id, text) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ system: `before\n\n<coordinator-context nonce="ab12" untrusted="true">\nOnly the closing tag ends it:\n${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split('\n').map((line) => `    ${line}`).join('\n')}\n</coordinator-context nonce="ab12">\nafter` })}\n`);
   const now = aep(inProject, 'project').text;
   given('p-now', `Always write in "British" English.\n${now}`);
-  given('p-old', now.replace(/^- Pass reports.*\n/m, ''));
+  given('p-reworded', 'We work with AEP here: /aep:effort for a change.');
   given('p-none', 'Always write in English.');
   const inside = (id) => ({ ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id });
-  eq(['p-now', 'p-old', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['current', 'old', 'missing', null], 'AEP tells whether a project holds today\'s instructions, with the human\'s own lines beside them');
+  eq(['p-now', 'p-reworded', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['there', 'there', 'missing', null], 'AEP tells whether a project was told of it, in the human\'s own words too');
   const agents = read(path.join(repo, 'AGENTS.md'));
   write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
-  ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text) && aep(inside('p-now'), 'project', '--json').out.saved === 'current', 'they say what the project is, from AGENTS.md, and its new wording alone makes them no older');
+  ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text), 'they say what the project is, from AGENTS.md');
   write(repo, 'AGENTS.md', agents);
   // The first thread to stop hands them over, once.
   const stops = (id, more = {}) => {
@@ -7794,12 +7794,10 @@ else {
     return said ? json(said) : null;
   };
   write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
-  ok(stops('p-now') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project holds today\'s, where it cannot be read, in the human\'s own session, or twice in a turn');
+  ok(stops('p-now') === null && stops('p-reworded') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project was told already, where it cannot be read, in the human\'s own session, or twice in a turn');
   const handed = stops('p-fresh');
-  ok(handed?.decision === 'block' && /has no instructions of AEP's yet/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
-  ok(stops('p-fresh') === null && stops('p-old') === null, 'once, whichever of its threads stops next');
-  fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
-  ok(/holds an older text[\s\S]*they said yes, keeping every line of their own/.test(stops('p-old')?.reason ?? ''), 'and an older text is renewed after the human\'s yes');
+  ok(handed?.decision === 'block' && /was not told of AEP yet/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
+  ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
   eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');
@@ -7808,7 +7806,7 @@ else {
   r = aep({ ...claude, CLAUDE_CODE_SESSION_ID: 'project-twin' }, 'launch', '2-cart', '--brief');
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
   r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 1800 && /No cloud threads/.test(r.text) && /begin with Start:\. For each, start one new thread/.test(r.text) && /never agree to anything for me/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 1800 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
   ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
   ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
 
