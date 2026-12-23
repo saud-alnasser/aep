@@ -9,7 +9,7 @@ allow: []                # the human's answer on 2026-12-23, written by a hook
 time: "1h (one placeholder, one comparison and the start line, with tests in a section that exists; a review round and a release build after), then 3h (the human widened it in talk, from a roster line to the conversation's own cards)"
 reviewed: 283e02303351cc90c09f22d1e05fad07f00b03ad
 rounds: 2
-review: "2 rounds, 8 Important and 9 Nit, all fixed"
+review: "2 rounds, 8 Important and 9 Nit; all fixed but one Nit in part: a digest still flattens nested lists"
 build: 2
 ---
 
@@ -56,7 +56,7 @@ templates ready to use in this version".
 - [x] At the end of any turn, a thread sends exactly the cards the conversation lacks or has old, once, also after a setting changed by hand, from a second project's folder, and after an upgrade: section `projects`, through the hook itself: old, lost, none named, put back, upgraded, a second folder; 200,000 random runs by the reviewer found no repeat; three cards arrived in a project byte for byte
 - [x] Instructions from before the cards are offered the new ones once, with the human's words left alone: section `projects`: offered once, however long ago, without the human's words
 - [x] A `Start:` line names the model and level `aep route` picks for that effort: section `projects`
-- [x] The Claude projects page, `specs.md`, the README and the changelog say it; the whole suite passes and `aep check` has no failure: the whole suite, FULLHERE; `aep check` 105 artifacts, 0 failures
+- [x] The Claude projects page, `specs.md`, the README and the changelog say it; the whole suite passes and `aep check` has no failure: the whole suite, 4,645 of 4,645: two runs, each failure of wording in a page fixed and its section run again; `aep check` 105 artifacts, 0 failures
 
 # Out of scope
 Changing a thread's model once it runs. Cloud threads. Other apps, where AEP starts the thread or prints its call already.

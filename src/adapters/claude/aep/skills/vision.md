@@ -25,15 +25,15 @@ Ask about the human's column only, in at most two rounds:
   or create in the tracker; whether the product calls inside it are yours.
 
 Every question carries your recommended answer, through the runtime's question
-tool, or your report (`[[skills/effort/in-a-project]]`). Told not to ask, write your assumptions into the vision. For a new
-vision, run `/aep:reframe` once, first.
+tool (in a Claude project: `[[skills/effort/in-a-project]]`). Told not to ask, write your assumptions into the vision. For a new
+vision, run `/aep:reframe` once, before you write it.
 
 ## 2. Write the vision
 
 Write `.aep/visions/<slug>.md` from `[[templates/vision.template]]`: vision, done
 when, taste, non-negotiables, and the effort map. One page. It is the brief
 every effort reads: outcomes and the feel, never layouts or implementations. It stays in the main
-checkout. Offer to commit it where others will work on it.
+checkout. Offer to commit it, recommended where others work its efforts.
 
 Where `.aep/product.md` exists, the vision is one milestone of it: link it.
 A standing preference the human states goes to their settings
