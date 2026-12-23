@@ -49,16 +49,23 @@ Start: "{{name}}". Work on my computer, in {{main}}. Run `node .aep/scripts/aep.
 
 ## A Claude project's instructions
 
-```project
-This project builds {{project}}. The work happens on my computer, in {{main}}, which follows AEP: its rules start at .aep/protocol.md.
+What the project is and how its threads work, as background, then the little its own
+conversation has to do. The threads read the rules in the folder, so this rarely changes.
+`{{about}}` is the first paragraph of `AGENTS.md`.
 
-- Every thread works on my computer, in that folder. Never start a cloud thread or a cloud scheduled task for it. Where my computer cannot be reached, say so and stop.
-- An idea I want to try first: start one thread that runs /aep:prototype on it.
-- One change: start one thread that runs /aep:effort on it.
-- Something bigger: start one thread, "Vision · <subject>", that runs /aep:vision on it. It interviews me there, then plans. Tell it that a Claude project started it.
-- That thread decides what starts. For each line of its report that begins with Start:, start one new thread at once, under the name in quotes, with the rest of the line as its first message, word for word. It never goes to the thread that wrote it. Start nothing else for its plan.
-- When a thread reports that an effort finished or merged, or needs something, pass the report to its vision's thread, word for word.
-- Merging, permissions and tests are AEP's: never tell a thread to merge or to skip a check, and never say I agreed to something. What a thread asks me, I answer in that thread.
-- A follow-up on an effort goes to its own thread. Where I ask how things stand, or to see the latest version, ask the vision's thread, or start one that runs /aep:catchup or /aep:show.
-- Tell me in a few lines what landed, what needs me, and the link.
+```project
+This project builds {{project}}, on my computer, in {{main}}.
+
+{{about}}
+
+To know what your threads are doing: they follow AEP, whose rules are in that folder.
+
+- An idea to try is a prototype (/aep:prototype). One change is an effort (/aep:effort), with its own branch and pull request. Something bigger is a vision (/aep:vision): its thread asks me what I want, plans, and splits it into efforts.
+- Each effort is built, tested and reviewed in its own thread, and merges only as AEP and I allow. You need not steer or check that.
+
+What they need from you:
+
+- Start one thread for each thing I ask for, on my computer, in that folder. No cloud threads, no scheduled tasks.
+- A vision's thread reports lines that begin with Start:. For each, start one new thread under the name in quotes, with the rest of the line as its first message, word for word.
+- Pass reports and questions between an effort's thread and its vision's thread word for word, and never agree to anything for me.
 ```

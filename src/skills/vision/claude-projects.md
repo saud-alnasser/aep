@@ -14,26 +14,28 @@ document that, so the commands below say it too, with `--app claude-projects`.
 
 ## Set one up
 
-The human does this once, in the Claude app; give them these steps:
+Once, by the human, in the Claude app; give them these steps:
 
 1. Settings, Code: **Use Remote Control from your phone and other devices** on
    "Continue and start new sessions", and this folder under **Folders**.
 2. Projects, **New project**. Under Context, **Link local folder**: this folder. No
    repository, which would invite cloud threads, and no goal: the vision holds it, and
    a second one starts work of its own.
-3. Its settings, General, **Project instructions**: what `node .aep/scripts/aep.mjs project` prints.
-4. There too, **Threads**: the model and level their roster gives a builder. It is one for
+3. In the project's own chat: "Start a thread on my computer, in <this folder>, that runs
+   `node .aep/scripts/aep.mjs project` and reports what it prints, word for word. Save that
+   as this project's instructions." Or paste it under General, **Project instructions**.
+   `aep take` says when a later release changed them.
+4. Its settings, General, **Threads**: the model and level their roster gives a builder. It is one for
    all, so an effort that needs another says so in its report. **Coordinator**: the
-   model of their roster's vision role. It reads every report and must follow the
-   instructions exactly; a cheaper one only once the project's Usage shows its share is large.
+   model of their roster's vision role. A cheaper one only
+   once the project's Usage shows its share is large.
 5. Environment: this folder stands under "Folders Claude can use without asking".
 
-Threads here do not load the project's memory: what should last goes to `.aep/`
+Threads here do not load its memory: what should last goes to `.aep/`
 (`[[skills/learn]]`).
 
 Nothing in a project forbids a cloud thread; the instructions ask for none. A thread
-on this computer shows a laptop. One that does not is stopped, and its work done
-here instead.
+here shows a laptop. One that does not is stopped, and its work done here.
 
 ## This thread
 

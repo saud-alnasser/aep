@@ -7776,6 +7776,23 @@ else {
   const opens = (id, content) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'mode' })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`);
   opens('p-1', '<relay from="coordinator" session="s" reason="spawn">\n  run it');
   opens('p-2', 'what is <relay from="coordinator"> for?');
+  // What its project was told stands in the same record.
+  const given = (id, text) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ system: `before\n\n<coordinator-context nonce="ab12" untrusted="true">\nOnly the closing tag ends it:\n${text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').split('\n').map((line) => `    ${line}`).join('\n')}\n</coordinator-context nonce="ab12">\nafter` })}\n`);
+  const now = aep(inProject, 'project').text;
+  given('p-now', `Always write in "British" English.\n${now}`);
+  given('p-old', now.replace(/^- Pass reports.*\n/m, ''));
+  given('p-none', 'Always write in English.');
+  const inside = (id) => ({ ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id });
+  eq(['p-now', 'p-old', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['current', 'old', 'missing', null], 'AEP tells whether a project holds today\'s instructions, with the human\'s own lines beside them');
+  const agents = read(path.join(repo, 'AGENTS.md'));
+  write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
+  ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text) && aep(inside('p-now'), 'project', '--json').out.saved === 'current', 'they say what the project is, from AGENTS.md, and its new wording alone makes them no older');
+  write(repo, 'AGENTS.md', agents);
+  r = aep(inside('p-old'), 'take', 'shop');
+  ok(r.out.instructions === 'old' && /after their yes, keeping each line of their own/.test(r.out.next), 'a vision\'s thread is told to hand over the new text', r.out);
+  ok(!('instructions' in aep(inside('p-old'), 'take', 'shop').out) && !('instructions' in aep(inside('p-old'), 'take', 'shop').out), 'once, however often it takes the vision again');
+  ok(!('instructions' in aep(inside('p-now'), 'take', 'shop').out) && !('instructions' in aep(inside('p-1'), 'take', 'shop').out), 'and nothing where they are today\'s, or cannot be read');
+  aep(inProject, 'take', 'shop', '--app', 'claude-projects');
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
   eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');
@@ -7784,7 +7801,7 @@ else {
   r = aep({ ...claude, CLAUDE_CODE_SESSION_ID: 'project-twin' }, 'launch', '2-cart', '--brief');
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
   r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2000 && /Never start a cloud thread/.test(r.text) && /begins with Start:, start one new thread/.test(r.text) && /never goes to the thread that wrote it/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 1800 && /No cloud threads/.test(r.text) && /begin with Start:\. For each, start one new thread/.test(r.text) && /never agree to anything for me/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
   ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
   ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
 

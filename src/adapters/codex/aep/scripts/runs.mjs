@@ -6,6 +6,7 @@
 //   readThread(scratch, effort), writeThread(scratch, effort, thread)  the same, for an effort's thread
 //   sameRun(run, here)                   whether this session is the one that runs it
 //   byProject(session, env)             whether a Claude project started this session
+//   projectSaid(session, env)           the instructions saved in that project, or null
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
 //   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
 //   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
@@ -84,8 +85,28 @@ const OWN = /^(?:T3CODE_|T3_|CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_AGENT
 
 export const cleanEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([name]) => !OWN.test(name)));
 
-/** How far into a session's own record its first message stands. */
+/** How far into a session's own record its first message stands, and what its project told it. */
 const OPENING = 65536;
+const TOLD = 1048576;
+
+/** The first `bytes` of a session's own record on this machine, or ''. */
+function recordOf(session, bytes, env) {
+  if (!/^[\w-]+$/.test(session ?? '')) return '';
+  const top = path.join(env.CLAUDE_CONFIG_DIR || path.join(env.USERPROFILE || env.HOME || os.homedir(), '.claude'), 'projects');
+  try {
+    const file = fs.readdirSync(top).map((dir) => path.join(top, dir, `${session}.jsonl`)).find((name) => fs.existsSync(name));
+    if (!file) return '';
+    const open = fs.openSync(file, 'r');
+    try {
+      const start = Buffer.alloc(bytes);
+      return start.toString('utf8', 0, fs.readSync(open, start, 0, bytes, 0));
+    } finally {
+      fs.closeSync(open);
+    }
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Whether a Claude project's own conversation started this session. Nothing in the
@@ -93,21 +114,18 @@ const OPENING = 65536;
  * coordinator. Where Claude keeps or words that otherwise, this is false, and
  * `--app claude-projects` says it.
  */
-export function byProject(session, env = process.env) {
-  if (!/^[\w-]+$/.test(session ?? '')) return false;
-  const top = path.join(env.CLAUDE_CONFIG_DIR || path.join(env.USERPROFILE || env.HOME || os.homedir(), '.claude'), 'projects');
+export const byProject = (session, env = process.env) => /"content":"<relay from=\\"coordinator\\"/.test(recordOf(session, OPENING, env));
+
+/** The instructions saved in the project that started this session, as it was given them, or null where that cannot be read. */
+export function projectSaid(session, env = process.env) {
+  const block = /<coordinator-context nonce=\\"(\w+)\\"[^>]*>(.*?)<\/coordinator-context nonce=\\"\1\\"/.exec(recordOf(session, TOLD, env));
+  if (!block) return null;
   try {
-    const file = fs.readdirSync(top).map((dir) => path.join(top, dir, `${session}.jsonl`)).find((name) => fs.existsSync(name));
-    if (!file) return false;
-    const open = fs.openSync(file, 'r');
-    try {
-      const start = Buffer.alloc(OPENING);
-      return /"content":"<relay from=\\"coordinator\\"/.test(start.toString('utf8', 0, fs.readSync(open, start, 0, OPENING, 0)));
-    } finally {
-      fs.closeSync(open);
-    }
+    // Claude gives them with <, > and & written as in HTML.
+    const plain = { lt: '<', gt: '>', quot: '"', amp: '&' };
+    return JSON.parse(`"${block[2]}"`).replace(/&(lt|gt|quot|amp);/g, (_, name) => plain[name]).split('\n').map((line) => line.trim()).join('\n');
   } catch {
-    return false;
+    return null;
   }
 }
 

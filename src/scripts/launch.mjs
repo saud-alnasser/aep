@@ -16,12 +16,13 @@
 // session. It passes no permission mode of its own, so a session it starts asks
 // or runs as the person's own settings say.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
 import { sessionOf } from './contract.mjs';
-import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
+import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
@@ -61,8 +62,8 @@ const pick = (list, wanted, key) => list.find((item) => item[key] === wanted)
   ?? list.find((item) => item[key].startsWith(`${wanted}-`)) ?? list.find((item) => item[key].replace(/^\d+-/, '') === wanted) ?? null;
 
 /** Writes down that this session runs a vision, for `aep open` and the beat too. */
-function takeRun({ aep, scratch }, vision, here, name) {
-  writeRun(scratch, vision.slug, { app: here.app, key: here.key, session: here.session ?? null, name, at: new Date().toISOString() });
+function takeRun({ aep, scratch }, vision, here, name, told = null) {
+  writeRun(scratch, vision.slug, { app: here.app, key: here.key, session: here.session ?? null, name, at: new Date().toISOString(), ...(told ? { told } : {}) });
   if (!here.session || !/^[\w-]+$/.test(here.session)) return;
   const file = path.join(aep, 'scratch', 'sessions', `${here.session}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -220,7 +221,12 @@ function take(root, { flags, positional: [wanted] }, env) {
   // The same session under another app's word is the same session: nobody is told of it.
   const self = Boolean(was) && sameRun(was, here);
   const again = self && was.app === here.app;
-  takeRun(at, vision, here, name);
+  // Said once to a session, since what it was given as it started never changes for it.
+  const text = instructionsFor(at.where);
+  const print = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
+  const saved = here.app === 'Claude Projects' ? savedIn(at.where, here, text, env) : null;
+  const instructions = saved && saved !== 'current' && !(self && was.told === print) ? saved : null;
+  takeRun(at, vision, here, name, instructions ? print : self ? was.told : null);
   const moved = Boolean(was) && !self;
   const threads = at.board.efforts.filter((effort) => effort.vision === vision.slug).map((effort) => {
     const { live, by, known, seen, other } = threadOf(at, effort, sessions, here);
@@ -235,21 +241,47 @@ function take(root, { flags, positional: [wanted] }, env) {
     ...threads.filter((item) => item.thread && !['ended', 'none known'].includes(item.state)).map((item) => ({ to: item.thread, app: item.app, message: `${vision.slug} is run from ${here.app} now. Go on with your work as it is; from now on give every report and every "needs:" ${reportWay(item.app, here, name, environment)}.` })),
   ];
   return { code: 0, output: {
-    vision: vision.slug, app: here.app, page: `skills/vision/${pageOf(here.app)}.md`, was: moved ? was : null, already: again, threads, tell,
+    vision: vision.slug, app: here.app, page: `skills/vision/${pageOf(here.app)}.md`, was: moved ? was : null, already: again, threads, tell, ...(instructions ? { instructions } : {}),
     summary: again ? `${vision.slug} is already run from here, in ${here.app}` : `${vision.slug} is run from here now, in ${here.app}${moved ? `; until now it was run from ${was.app}${was.name ? `, in "${was.name}"` : ''}${ended ? ', whose session has ended' : ''}` : ''}`,
     next: [
       here.app === 'Claude Code' && !listed ? `name this session "${name}" first, since that is where reports are sent` : null,
       tell.length ? 'send each message in tell, word for word: to a session of Claude\'s on this machine with SendMessage, to a T3 Code thread from T3 Code; one you cannot reach, give the human' : null,
+      instructions ? `this project's instructions ${instructions === 'old' ? 'are from another release of AEP\'s' : 'lack AEP\'s'}: end your report with what aep project prints, whole and in a code block, and ask the project to show the human what changes, and to save it as its project instructions after their yes, keeping each line of their own` : null,
       threads.length ? 'efforts whose thread works or is idle go on where they are; launch only what has none or has ended, and look in its own app for one AEP cannot see' : null,
       `read ${`skills/vision/${pageOf(here.app)}.md`}, then carry on from the state`,
     ].filter(Boolean).join('; '),
   } };
 }
 
-function project(root) {
+/** What the project is, in the first paragraph of its `AGENTS.md`, or '' where that is still the template's or too long to be one. */
+function aboutOf(where) {
+  let text = '';
+  try {
+    text = fs.readFileSync(path.join(where.main, 'AGENTS.md'), 'utf8');
+  } catch { /* none: the rest says enough */ }
+  const first = text.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/).map((part) => part.trim()).find((part) => part && !part.startsWith('#')) ?? '';
+  const line = first.replace(/\s+/g, ' ');
+  return /^[\p{L}\p{N}*`"]/u.test(line) && line.length <= 500 ? line : '';
+}
+
+const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where) }).replace(/\n\n+/g, '\n\n');
+
+/** How the instructions saved in this session's project compare with today's: `current`, `old`, `missing`, or null where they cannot be read. */
+function savedIn(where, here, text, env) {
+  const said = projectSaid(here.session, env);
+  if (said === null) return null;
+  const plain = (words) => words.replace(/\s+/g, ' ').trim();
+  // What the project is may be worded anew in AGENTS.md; that alone makes nothing old.
+  const about = plain(aboutOf(where));
+  const held = plain(said);
+  if (text.split('\n').map(plain).every((line) => !line || line === about || held.includes(line))) return 'current';
+  return /\bfollows? AEP,/.test(said) ? 'old' : 'missing';
+}
+
+function project(root, { flags }, env) {
   const { where } = place(root);
-  const text = launchText('project', { project: path.basename(where.main), main: slashed(where.main) });
-  return { code: 0, output: { text: `${text}\n`, characters: text.length, summary: text } };
+  const text = instructionsFor(where);
+  return { code: 0, output: { text: `${text}\n`, characters: text.length, saved: savedIn(where, hereIs(flags, env), text, env), summary: text } };
 }
 
 /** What a beat says where another session runs its vision, or null. */
