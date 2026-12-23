@@ -18,10 +18,17 @@ The human does this once, in the Claude app; give them these steps:
 
 1. Settings, Code: **Use Remote Control from your phone and other devices** on
    "Continue and start new sessions", and this folder under **Folders**.
-2. Projects, **New project**, with no repository added: one would invite cloud threads.
-3. The project's settings, Instructions: what `node .aep/scripts/aep.mjs project` prints.
-4. There too: the model and level for new threads, the ones their roster gives a builder.
-   A project has one for all, so an effort that needs another says so in its report.
+2. Projects, **New project**. Under Context, **Link local folder**: this folder. No
+   repository, which would invite cloud threads, and no goal: the vision holds it, and
+   a second one starts work of its own.
+3. Its settings, General, **Project instructions**: what `node .aep/scripts/aep.mjs project` prints.
+4. There too, **Threads**: the model and level their roster gives a builder. It is one for
+   all, so an effort that needs another says so in its report. **Coordinator**: a cheaper
+   one does, since it starts threads and passes on reports.
+5. Environment: this folder stands under "Folders Claude can use without asking".
+
+Threads here do not load the project's memory: what should last goes to `.aep/`
+(`[[skills/learn]]`).
 
 Nothing in a project forbids a cloud thread; the instructions ask for none. A thread
 on this computer shows a laptop. One that does not is stopped, and its work done
