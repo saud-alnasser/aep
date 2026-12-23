@@ -21,7 +21,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { SETTINGS_CARD, cardsOf, instructionsFor, namedIn, writeCards } from './cards.mjs';
+import { SETTINGS_CARD, cardsOf, instructionsFor, makerOf, namedIn, writeCards } from './cards.mjs';
 import { sessionOf } from './contract.mjs';
 import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, startOf, threadIn, writeRun, writeThread } from './runs.mjs';
 
@@ -262,6 +262,16 @@ function savedIn(here, env) {
 
 function project(root, { flags }, env) {
   const { where } = place(root);
+  const maker = flags.cards || flags.due ? makerOf(where) : null;
+  if (maker === '') return flags.due ? { code: 0, output: { state: 'none' } } : stop('the main checkout runs a release of AEP that makes no cards. It makes them once 5.10.1 or later has merged there');
+  if (maker) {
+    const ran = spawnSync(process.execPath, [maker, 'project', flags.cards ? '--cards' : '--due', '--json'], { cwd: where.main, encoding: 'utf8', windowsHide: true, timeout: 18000, env });
+    try {
+      return { code: ran.status ?? 1, output: JSON.parse(ran.stdout) };
+    } catch {
+      return flags.due ? { code: 0, output: { state: 'none' } } : stop(`the main checkout's own scripts made no cards: ${ran.stderr || 'they gave no answer'}`);
+    }
+  }
   if (flags.cards) {
     const cards = writeCards(where, cardsOf(where));
     return { code: 0, output: { cards, next: SEND, summary: `${cards.map(cardLine).join('\n')}\n${SEND}` } };
@@ -315,15 +325,15 @@ function due(where, saved, here, env) {
 }
 
 /**
- * Whether the project's conversation lacks a card as it is today. It names what it has as
- * it starts a thread. What was handed over since then has not had its chance to be named;
- * what was handed over before and is still not named was lost, so it goes again. Where
- * no card is named at all, it goes once a week.
+ * Whether the project's conversation lacks a card as it is today. What was sent to it since
+ * this thread began is what it has. Before that, it is what it named as it started the
+ * thread: a card sent earlier and still not named was lost, so it goes again. Where it named
+ * no card at all, one goes once a week.
  */
 function lacks(card, last, { words, at, names }) {
+  if (last && names && !(last.at <= at)) return last.stamp !== card.stamp;
   if (namedIn(words, card).includes(card.stamp)) return false;
-  if (last?.stamp !== card.stamp) return true;
-  return names ? at > last.at : !(Date.now() - last.at < HANDED_MS);
+  return names || last?.stamp !== card.stamp || !(Date.now() - last.at < HANDED_MS);
 }
 
 /** What a beat says where another session runs its vision, or null. */

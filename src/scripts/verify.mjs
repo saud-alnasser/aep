@@ -7837,11 +7837,22 @@ section('projects', async () => {
   write(repo, '.aep/contexts/longer.md', `---\nuse-when: "often"\n---\n\n# Longer\n\n${long('That is a much longer part of it')}`);
   const huge = cards().shop.text;
   ok(huge.length <= 40000 && huge.includes('## Long (rules/long.md)\n\nApplies when: always') && huge.includes('## Longer (contexts/longer.md)\n\nApplies when: often') && huge.includes('### Water\n\nIt boils.'), `where there is no room the longest pages give way, and a short rule stays whole (${huge.length} characters)`, huge.slice(0, 3000));
+  // What the project is gives way last, and says so; a page for each of many still fits.
+  const bulk = Array.from({ length: 240 }, (_, at) => `references/many-${at}.md`);
+  for (const file of bulk) write(repo, `.aep/${file}`, `---\nuse-when: "${'when it comes up '.repeat(10)}"\n---\n\n# ${file}\n\nWords.\n`);
+  write(repo, 'AGENTS.md', `# Shop\n\nA small shop for tea.\n\n${long('What it is')}`);
+  const packed = cards().shop.text;
+  ok(packed.length <= 40000 && /And \d+ more, which \.aep\/index\.md in the folder lists\./.test(packed) && /\(AGENTS\.md, beside \.aep\/\)\n\nShortened here for want of room[^#]*### Part 0\n\nWhat it is 0\./.test(packed), `the size holds with more pages than fit (${packed.length} characters), and a shortened AGENTS.md says so`, packed.slice(0, 3000));
+  for (const file of bulk) fs.rmSync(path.join(repo, '.aep', file));
+  write(repo, 'AGENTS.md', `# Shop\n\nA small shop.\n\n${'Whole. '.repeat(1800)}\n\n- \`[[ -f x ]]\` stays.\n\n\`\`\`npm test\`\`\` runs it.\n`);
+  const kept = cards().shop.text;
+  ok(kept.length <= 40000 && kept.includes('Whole. '.repeat(1800).trim()) && kept.includes('`[[ -f x ]]` stays.') && kept.includes('```npm test``` runs it.') && !/Shortened here/.test(kept), 'where other pages can give way AGENTS.md stands whole, its code untouched', kept.length);
+  write(repo, 'AGENTS.md', agents);
   for (const file of ['rules/tea.md', 'rules/mine.local.md', 'rules/long.md', 'contexts/longer.md', 'references/kettle.md']) fs.rmSync(path.join(repo, '.aep', file));
   const { forgePages } = await load(path.join(SCRIPTS, 'aep.mjs'));
   const from = (url) => { git(repo, 'remote', 'add', 'hub', url); const at = forgePages(repo)?.('a.md') ?? null; git(repo, 'remote', 'remove', 'hub'); return at; };
-  eq(['https://someone:secret@github.com/tea/shop.git', 'git@github.com:tea/shop.git', 'ssh://git@github.com:22/tea/shop', 'https://gitlab.com/tea/pots/shop.git', 'C:/work/shop.git', '/srv/shop.git'].map(from),
-    ['https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://gitlab.com/tea/pots/shop/-/blob/main/a.md', null, null], 'a page\'s address comes from the remote, with no sign-in in it, and none from a folder');
+  eq(['https://someone:secret@github.com/tea/shop.git', 'git@github.com:tea/shop.git', 'ssh://git@github.com:22/tea/shop', 'https://gitlab.com/tea/pots/shop.git', 'C:/work/shop.git', '/srv/shop.git', 'https://github.com/tea/shop.git?token=secret', 'https://some.one:se/cret@github.com/tea/shop.git'].map(from),
+    ['https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://gitlab.com/tea/pots/shop/-/blob/main/a.md', null, null, null, null], 'a page\'s address comes from the remote, with no sign-in in it, and none from a folder');
 
   // Kept up to date: the conversation names what it has, and a thread sends what is not today's.
   const today = cards();
@@ -7868,6 +7879,24 @@ section('projects', async () => {
   settle('', '- 2026-02-01: No emoji.\n');
   const more = stopsAt('c-same');
   ok(sent(more).join() === 'aep-settings' && /2026-02-01: No emoji/.test(read(today.settings.file)) && stopsAt('c-same') === '', 'a setting changed by hand while a thread works sends the card it stands on, at the end of that turn', more);
+  settle('');
+  eq([sent(stopsAt('c-same')), sent(stopsAt('c-same'))], [['aep-settings'], []], 'and put back to what the thread named as it started, it goes again: what was sent last is what counts');
+  settle('heartbeat: 3h\n');
+  ok(cards().settings.stamp === today.settings.stamp && stopsAt('c-same') === '', 'a setting that stands on no card sends none');
+  settle('');
+  // Two copies of AEP on one project: the main checkout's makes the cards, whichever worktree asks.
+  const beside = path.join(repo, '.aep', 'worktrees', '1-cart');
+  const itsPage = path.join(beside, '.aep', 'templates', 'project.template.md');
+  const itsOwn = read(itsPage);
+  fs.writeFileSync(itsPage, itsOwn.replaceAll('Applies when:', 'It applies when:'));
+  const fromBeside = (...args) => node(path.join(beside, '.aep', 'scripts', 'aep.mjs'), ['project', ...args], { cwd: beside, env: mine('c-same') });
+  eq((json(fromBeside('--cards', '--json').stdout)?.cards ?? []).map(({ stamp }) => stamp), Object.values(today).map(({ stamp }) => stamp), 'a worktree with another AEP makes the same cards as its main checkout');
+  const maker = path.join(repo, '.aep', 'scripts', 'cards.mjs');
+  fs.renameSync(maker, `${maker}.away`);
+  const none = [fromBeside('--cards'), fromBeside('--due')];
+  fs.renameSync(`${maker}.away`, maker);
+  ok(none[0].code === 1 && /makes no cards/.test(none[0].stdout + none[0].stderr) && none[1].code === 0 && !/card \S+ [0-9a-f]{6}/.test(none[1].stdout), 'and none while the main checkout runs a release that has none', none);
+  fs.writeFileSync(itsPage, itsOwn);
   started('c-upgraded', `Fix it. cards ${name} 000000, aep-1.0.0 abcdef, aep-1.0.0-skills abcdef`, Date.now() + hour);
   eq(sent(stopsAt('c-upgraded')).slice(0, 3), [name, today.guide.name, today.skills.name], 'a project that was upgraded sends the cards of its new release, whatever was named of the old one');
   fs.rmSync(record);
@@ -7875,6 +7904,8 @@ section('projects', async () => {
   const elsewhere = stopsAt('c-elsewhere');
   ok(sent(elsewhere).includes(name) && !/The text:|instructions from an older/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
   fs.rmSync(record, { force: true });
+  const shows = (id) => /^show: .*/m.exec(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['page', 'needs', '--input', '-'], { cwd: repo, env: { ...inside(id), CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, input: '{"question":"Which?","options":[{"name":"A","get":"One."}]}' }).stdout)?.[0] ?? '';
+  ok(/^show: the Markdown above, whole.*no page and no artifact/.test(shows('p-1')) && /private artifact titled/.test(shows('p-2')), 'a project\'s thread gives a report in Markdown, for the conversation to draw from, and any other shows its page', [shows('p-1'), shows('p-2')]);
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
   eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
 });

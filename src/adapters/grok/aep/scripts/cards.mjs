@@ -3,6 +3,7 @@
 //
 //   instructionsFor(where)     the project's instructions, filled in
 //   cardsOf(where)             today's cards, `[{ name, stamp, text }]`: this project's, its release's, the settings'
+//   makerOf(where)             whose scripts make them, where that is another copy of AEP
 //   writeCards(where, cards)   writes them to the scratch, `<name>.md` each, and says where
 //   namedIn(words, card)       the stamps a text names for that card
 //
@@ -16,7 +17,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { forgePages, threadModels } from './aep.mjs';
-import { LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, usualWord } from './contract.mjs';
+import { CAP_SETTINGS, LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, usualWord } from './contract.mjs';
 import { launchText, openingOf } from './runs.mjs';
 
 /** The settings card's name, which is also how AEP knows instructions that speak of cards. */
@@ -67,13 +68,13 @@ function preferencesOf(files) {
 }
 
 /** A page as text for somebody who cannot follow its links or see its comments. */
-const plain = (body) => body.replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[([^\]\n]+)\]\]/g, '$1').trim();
+const plain = (body) => body.replace(/<!--[\s\S]*?-->/g, '').replace(/\[\[([\w.-]+\/[\w./#-]+)\]\]/g, '$1').trim();
 
 /** A page's lines, each with whether it stands inside a code block. */
 function linesOf(body) {
   let fence = '';
   return body.split('\n').map((line) => {
-    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? '';
+    const mark = /^\s*(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1] ?? '';
     const inside = Boolean(fence || mark);
     if (!fence) fence = mark;
     else if (mark.startsWith(fence)) fence = '';
@@ -110,10 +111,10 @@ function blocksOf(lines) {
       if (inside || open?.kind !== 'list') open = null;
       continue;
     }
-    const item = /^(?:[-*]|\d+\.) /.test(text);
+    const item = /^(?:[-*+]|\d+\.) /.test(text);
     const kind = text.startsWith('|') ? 'table' : item || (open?.kind === 'list' && /^\s/.test(line)) ? 'list' : 'words';
     if (open?.kind !== kind) blocks.push(open = { kind, items: [] });
-    if (kind === 'table' || item || !open.items.length) open.items.push(kind === 'list' ? text.replace(/^(?:[-*]|\d+\.) /, '') : text);
+    if (kind === 'table' || item || !open.items.length) open.items.push(kind === 'list' ? text.replace(/^(?:[-*+]|\d+\.) /, '') : text);
     else open.items[open.items.length - 1] += ` ${text}`;
   }
   return blocks;
@@ -178,29 +179,40 @@ function pagesOf(where, room) {
   const page = (name, file, way) => {
     const { fields } = readArtifact(file);
     const body = plain(bodyOf(file));
-    const title = /^# (.+)$/m.exec(body)?.[1].trim() ?? name;
+    const all = linesOf(body);
+    const head = all.findIndex(({ line, inside }) => !inside && /^# ./.test(line));
+    const title = head < 0 ? name : all[head].line.slice(2).trim();
     const when = fields['use-when'] ? `Applies when: ${String(fields['use-when']).replace(/\s+/g, ' ').trim()}` : '';
-    return { name, title, when, way, lines: linesOf(body.replace(/^# .+\n?/m, '').trim()).map(({ line, inside }) => ({ line: !inside && line.startsWith('# ') ? `#${line}` : line, inside })) };
+    return { name, title, when, way, lines: all.filter((_, at) => at !== head).map(({ line, inside }) => ({ line: !inside && line.startsWith('# ') ? `#${line}` : line, inside })) };
   };
   const pages = [
-    ...[['AGENTS.md, beside .aep/', path.join(where.main, 'AGENTS.md')], ['product.md', path.join(aepOf(where), 'product.md')]].flatMap(([name, file]) => (fs.existsSync(file) ? [page(name, file, 'whole')] : [])),
+    ...[['AGENTS.md, beside .aep/', path.join(where.main, 'AGENTS.md')], ['product.md', path.join(aepOf(where), 'product.md')]].flatMap(([name, file]) => (fs.existsSync(file) ? [{ ...page(name, file, 'whole'), core: true }] : [])),
     ...[['rules', 'digest'], ['contexts', 'digest'], ['references', 'first']].flatMap(([dir, way]) => {
       const folder = path.join(aepOf(where), dir);
       return (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []).filter((name) => name.endsWith('.md') && !isLocalFile(name)).map((name) => page(`${dir}/${name}`, path.join(folder, name), way));
     }),
   ];
   const write = (item) => {
-    item.text = [`## ${item.title} (${item.name})`, item.when, WAYS[item.way](item.lines).trim()].filter(Boolean).join('\n\n');
+    item.text = [`## ${item.title} (${item.name})`, item.when, item.core && item.way !== 'whole' ? 'Shortened here for want of room; the whole page stands in the folder.' : '', WAYS[item.way](item.lines).trim()].filter(Boolean).join('\n\n');
   };
   pages.forEach(write);
-  // The longest gives way first, one step at a time, so that no short rule pays for a long one.
-  const size = () => pages.reduce((sum, item) => sum + item.text.length + 2, 0);
-  while (size() > room) {
-    const longest = pages.filter((item) => item.way !== 'name').sort((a, b) => b.text.length - a.text.length)[0];
-    if (!longest) break;
-    longest.way = ORDER[ORDER.indexOf(longest.way) + 1];
-    write(longest);
-  }
+  // The longest gives way first, one step at a time, so that no short rule pays for a long one. What the project
+  // is gives way last, after a list of names that fills half the card.
+  const size = (of = pages) => of.reduce((sum, item) => sum + item.text.length + 2, 0);
+  const shorten = (core) => {
+    while (size() > room) {
+      const longest = pages.filter((item) => Boolean(item.core) === core && item.way !== 'name').sort((a, b) => b.text.length - a.text.length)[0];
+      if (!longest) break;
+      longest.way = ORDER[ORDER.indexOf(longest.way) + 1];
+      write(longest);
+    }
+  };
+  const all = pages.length;
+  shorten(false);
+  while (size() > room && size(pages.filter((item) => !item.core)) > room / 2) pages.pop();
+  shorten(true);
+  while (size() > room && pages.length) pages.pop();
+  if (pages.length < all) pages.push({ text: `And ${all - pages.length} more, which .aep/index.md in the folder lists.` });
   return pages.map((item) => item.text).join('\n\n');
 }
 
@@ -264,8 +276,11 @@ function releaseCards() {
 
 function settingsCard() {
   const file = homeSettings(aepHome());
-  const values = { name: SETTINGS_CARD, models: listed('models', modelLines()), preferences: listed('preferences', preferencesOf([file])) };
-  return stamped(SETTINGS_CARD, (stamp) => filled('settings', { ...values, stamp }), textOf(file));
+  const { fields } = fs.existsSync(file) ? readArtifact(file) : { fields: {} };
+  const preferences = preferencesOf([file]);
+  const values = { name: SETTINGS_CARD, models: listed('models', modelLines()), preferences: listed('preferences', preferences) };
+  // By the roster and the preferences themselves: two releases that word them differently agree on the stamp.
+  return stamped(SETTINGS_CARD, (stamp) => filled('settings', { ...values, stamp }), JSON.stringify([fields.models, fields.default, ...CAP_SETTINGS.map((key) => fields[key]), preferences]));
 }
 
 function projectCard(where) {
@@ -280,8 +295,19 @@ function projectCard(where) {
     preferences: listed('card-preferences', preferencesOf([SETTINGS_FILE, LOCAL_SETTINGS_FILE].map((file) => path.join(aepOf(where), file)))),
     models: models === modelLines() ? '' : listed('card-models', models),
   };
-  const pages = pagesOf(where, CARD_MAX - filled('card', values).length);
+  const pages = pagesOf(where, CARD_MAX - filled('card', values).length - 100);
   return stamped(name, (stamp) => filled('card', { ...values, pages, stamp }));
+}
+
+/**
+ * The scripts that make a project's cards: its main checkout's, whichever worktree asks, so
+ * that two copies of AEP never take turns replacing each other's. null where this is that
+ * one; `''` where the main checkout runs a release that makes none.
+ */
+export function makerOf(where) {
+  const folder = path.join(aepOf(where), 'scripts');
+  if (path.relative(folder, shipped('scripts')) === '') return null;
+  return fs.existsSync(path.join(folder, 'cards.mjs')) ? path.join(folder, 'aep.mjs') : '';
 }
 
 export const cardsOf = (where) => [projectCard(where), ...releaseCards(), settingsCard()];

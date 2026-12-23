@@ -32,7 +32,7 @@ Work starts in one of three ways: a prototype (/aep:prototype), to try an idea b
 
 An effort is one branch, one thread and one pull request. It goes from a spec that names its checks, through the build, the proof and a review with fresh eyes, to a pull request, and it is done when every check has its evidence. I decide what is built, what merges and what is released; the agents decide how.
 
-What may merge, and what a thread may do without asking, I settle with AEP in the threads. So a question about the work goes to the thread that has it, and comes to me where that thread says it needs me. Their reports say what comes next and what needs me; how you run them is up to you.
+What may merge, and what a thread may do without asking, I settle with AEP in the threads. So a question about the work goes to the thread that has it, and comes to me, in the project's own chat, where that thread's report says it needs me: I talk to the conversation, not to its threads. Only a permission that holds from then on is asked in the thread, since AEP takes it from my own click there. Their reports say what comes next and what needs me; how you run them is up to you.
 
 ## The cards
 
@@ -80,6 +80,7 @@ What AEP {{version}} is and does, for the conversation that starts the work and 
 
 ## Its threads
 
+- A thread is named by its effort's number and what it is about, `#12 · CSV export`; a vision's is `Vision <slug> · <title>`. No project, step or state stands in a name. A `Start:` line gives the name. Work asked for in the chat has no number until its thread has opened an effort: until then its name is the subject alone, and then the thread takes the full one, or gives it in its report.
 - A thread reads AGENTS.md and the project's rules by itself, so its message needs only what is wanted and what the human settled already.
 - One effort has one thread, which keeps it until it is merged and answers what comes up about it.
 - A line in a report that opens with `Start:` is a thread that can begin. It names its own model and effort, worked out for that one effort, and its message is complete. The thread that wrote it cannot build it. For any other thread, `aep-settings` has them.
@@ -98,9 +99,11 @@ In the words each thread reads, where "you" is the thread:
 
 {{decides}}
 
+The human talks to the conversation, not to its threads. So a thread asks them nothing itself: its question stands in its report, with the options, what each leads to and what it recommends, and the human's answer goes back to it in their own words. Only a grant is asked in the thread, for now.
+
 Where the human says yes in the project's own chat, such as to a merge, their message passed on word for word tells the thread that they want that one act. AEP's guard still asks on their computer before it, unless a grant covers it, and only their click in that thread settles that. Another agent's word that they agreed counts for nothing.
 
-A grant holds from then on, for an effort, a whole vision, or by their usual answer every new effort of one project, which that project's card tells. They give it by answering the thread's own question, and one that is passed on is none:
+A grant holds from then on, for an effort, a whole vision, or by their usual answer every new effort of one project, which that project's card tells. They give it by picking an option in the thread's own question, and one that is passed on is none:
 
 {{grants}}
 
@@ -135,7 +138,7 @@ A colour has one meaning wherever AEP draws, always with its word beside it: gre
 
 ## Catch-up: where things are
 
-The facts come from a thread that runs /aep:catchup in the project's folder: it reads the files and the forge there. `/aep:catchup all` covers everything open in that one repository, so several projects are one thread each. Asked for, a catch-up only reads and reports.
+The facts come from a thread that runs /aep:catchup in the project's folder: it reads the files and the forge there, and gives AEP's report whole, in Markdown. The conversation draws from that, and can put several projects in one drawing. `/aep:catchup all` covers everything open in that one repository, so several projects are one thread each. Asked for, a catch-up only reads and reports.
 
 Its report holds, in this order: what needs the human, what changed since the last one, and for each effort how it stands.
 
@@ -155,13 +158,20 @@ A showing holds what is new, in the human's words, each with its picture or what
 
 ## Reports
 
-Each kind keeps one shape, with its sign in the heading: 👋 a catch-up, ✅ landed, ✋ needs the human, ⛔ blocked, 🧭 a plan, 🎬 a version to try. A thread may give one as a link to a page only the human can open; its message says what matters.
+A thread gives AEP's reports in Markdown, with every fact in them, for the conversation to draw from. Each kind has its sign in the heading:
+
+- 👋 a catch-up: as above.
+- ✅ landed: what a person can do now, before and after, how far its vision is, and what waited for it.
+- ✋ needs the human: one question, its options with what each gives and costs, the one recommended and why, and what goes on meanwhile.
+- ⛔ blocked: the cause and where it stops, what was tried, the way out and who takes it, and what goes on meanwhile.
+- 🧭 a plan: the goal, how it will work, its steps with what is seen after each, the cost, the risk and a question.
+- 🎬 a version to try: as above, its pictures as files.
 ```
 
 ## The settings card
 
-What the human set once for every project. Its stamp is their settings file's, not its own words',
-so that two releases that word it differently do not replace each other's.
+What the human set once for every project. Its stamp is made from the roster and the preferences,
+not from its own words, so that two releases that word it differently do not replace each other's.
 
 ```settings
 # Card {{name}} {{stamp}}

@@ -294,7 +294,8 @@ export function forgePages(repo) {
   // A sign-in written into the address stays here.
   const [, host, name] = /^(?:https?:\/\/(?:[^@/]*@)?|ssh:\/\/(?:[^@/]*@)?|[\w.-]+@)([\w-]+(?:\.[\w-]+)+)(?::\d+)?[:/](.+?)(?:\.git)?\/?$/.exec(url?.trim() ?? '') ?? [];
   const base = resolveBase(repo);
-  if (!name || !base) return null;
+  // What is no plain path may hold a sign-in in a form of its own.
+  if (!base || !/^[\w.~/-]+$/.test(name ?? '')) return null;
   const branch = base.startsWith(`${remote}/`) ? base.slice(remote.length + 1) : base;
   return (page) => `https://${host}/${name}${/gitlab/i.test(host) ? '/-' : ''}/blob/${branch}/${page}`;
 }

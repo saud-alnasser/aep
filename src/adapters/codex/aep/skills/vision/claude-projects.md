@@ -41,7 +41,7 @@ and do its work here.
 
 It works in the main checkout, and starts nothing itself:
 
-1. A new vision: interview, vision and map, answered in this thread. One that exists: read it.
+1. A new vision: interview, vision and map, a round of questions to a report. One that exists: read it.
 2. `aep take <slug> --app claude-projects`, once its file is there.
 3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
    <effort>`, which prints a `Start:` line with the effort's own model and level.
@@ -62,9 +62,9 @@ and the project carries it over. What waits for a prompt in a thread, only the h
 click there settles. Where nothing arrives, the human says "carry on" here: the state
 tells the rest.
 
-Say what needs the human, with what you recommend: the project asks them nothing else.
-Report in a few lines: the project's conversation reads every one, on the same plan. A
-report for the human is a page (`[[skills/effort/runtimes]]`): give its link, never its words again.
+No thread asks the human itself: say in the report what needs them, with what you
+recommend, and the project asks and passes the answer on. Only a grant is asked in the thread.
+Give AEP's own reports whole, in Markdown: the project draws from them (`[[skills/effort/runtimes]]`).
 
 ## Heartbeat
 

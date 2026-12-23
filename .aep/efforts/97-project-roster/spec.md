@@ -2,11 +2,11 @@
 status: accepted
 title: A Claude project knows your settings
 effort: medium
-merge: human
-bypass: never
-product: human
-allow: []
-time: "1h (one placeholder, one comparison and the start line, with tests in a section that exists; a review round and a release build after)"
+merge: auto              # the human's answer on 2026-12-23, written by a hook
+bypass: allowed          # the human's answer on 2026-12-23, written by a hook
+product: effort          # the human's answer on 2026-12-23, written by a hook
+allow: []                # the human's answer on 2026-12-23, written by a hook
+time: "1h (one placeholder, one comparison and the start line, with tests in a section that exists; a review round and a release build after), then 3h (the human widened it in talk, from a roster line to the conversation's own cards)"
 reviewed: 1f2133b6e57f2a41465eea8b6dd9aec3f619b6be
 rounds: 1
 build: 2

@@ -332,8 +332,9 @@ in a thread a project started, it has the thread hand over the instructions, wit
 nothing of AEP, and once where what it was told is from before the cards. Where the instructions speak of cards, it compares
 the stamps the conversation named as it started the thread with today's cards, and has the thread send, as files, those
 that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the
-next thread. A card handed over after the thread began is not asked for again; one from before that is still not named was
-lost, and goes again; where no card is named at all, once a week.
+next thread. What was sent since the thread began is what the conversation has; before that, what it named: a card sent earlier
+and still not named was lost, and goes again. Where no card is named at all, one goes once a week.
+A thread there gives AEP's reports in Markdown, for that conversation to draw from, since it opens no page, and puts its questions there too: only a grant is asked in the thread.
 They say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
@@ -1527,13 +1528,14 @@ says how they are sent. A card opens with its name, its stamp and when it applie
 human lets new efforts do there (`new-efforts`), whether GitHub shows the repository to everybody, asked once a week, the settings
 of how work lands, the dated preferences of the team's and the person's own settings, `AGENTS.md` and `product.md` whole, each
 rule and context by what its sections demand (how they open, their tables and their points), and each reference by its first lines, never a
-`.local` file: up to 40,000 characters, the longest page giving way first. `aep-<release>` is the guide of the release this
+`.local` file: up to 40,000 characters, the longest page giving way first and those two last. `aep-<release>` is the guide of the release this
 script is of, and `aep-<release>-skills` what the conversation can do of explain, catch-up and show; both take sections of AEP's own pages
 word for word. `aep-settings` has one line for each model and level: the fixed roles, each specialist the roster names and
 each `only-when:` line, picked as `route` picks them, among what a Claude thread can run; and the home's dated preferences,
 without the words quoted after them, up to 6,000 characters, the first ones counted in a line where they do not fit. A stamp is the first six
-characters of the hash of the card's words; the settings card's is of the settings file, so that two releases that word it
-differently do not replace each other's.
+characters of the hash of the card's words; the settings card's is of the roster and the preferences, so that two releases that word it
+differently do not replace each other's. A worktree has its main checkout's scripts make the cards, so two copies of AEP on one project
+never do either; a main checkout on a release before 5.10.1 makes none.
 
 **fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
 closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
@@ -1891,10 +1893,11 @@ As Claude Code runs them:
   a line of that list has no answer.
   A failing gate sends the session back with the end of the output. After three
   failures in a row it lets the session stop and tells the human. A gate that
-  ran out of time only warns. It is silent outside an effort, mid-build, with
+  ran out of time only warns. The gate is silent outside an effort, mid-build, with
   no `gate:`, on a pass, and while any background task still runs, a dev server
   left up included. It looks at the session's own directory, so a session that
-  works in the worktree from elsewhere meets the gate at `close`. Until an effort's
+  works in the worktree from elsewhere meets the gate at `close`. In a thread a Claude project started it
+  first runs `aep project --due`, in or outside an effort, and sends the thread back once a turn to hand over what that names. Until an effort's
   close is committed, `aep gate` and `aep close` run it over a current `.aep/index.md`; the close
   commits that index, and otherwise the old one is put back.
 
