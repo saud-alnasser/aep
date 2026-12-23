@@ -24,9 +24,9 @@ Once, by the human, in the Claude app:
 3. In the project's own chat: "Start a thread on my computer, in <this folder>: where does
    it stand?" As the first thread stops, AEP has it hand the project its instructions to save:
    an overview, no orders. By hand: what `node .aep/scripts/aep.mjs project`
-   prints, under General, **Project instructions**. Their roster and preferences and this
-   repository's guides stand in it, handed over again as they change; in a shared project they
-   may take a part out.
+   prints, under General, **Project instructions**. It links the pages the
+   project reads for itself, and holds their roster and preferences, handed over again as they
+   change; in a shared project they may take those out.
 4. Its settings, General, **Threads**: their roster's builder. **Coordinator**: its vision
    role; a cheaper one once Usage shows its share is large.
 5. Environment: this folder stands under "Folders Claude can use without asking".

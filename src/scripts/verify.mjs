@@ -7702,7 +7702,7 @@ section('projects', async () => {
   draft(repo, 'cart', ['it works'], 'title: The cart\nvision: shop\neffort: high\n');
   ok(aep(inProject, 'open', 'cart', '--vision', 'shop').code === 0, 'cart opens');
   let r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 5000 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 4000 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
   // What a project's coordinator starts opens with its word; a person who quotes it does not.
   const config = tempDir('apps-config');
   const opens = (id, content) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'mode' })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`);
@@ -7769,7 +7769,7 @@ section('projects', async () => {
   ], 'with one, each kind of thread has its model and level, a specialist and a gate too, and another provider\'s model gives way to its fallback');
   eq(['vision', 'reviewer', 'scout', '3d'].map((role) => { const { out } = aep(mine('p-1'), 'route', '1-cart', '--role', role, '--reach', 'anthropic'); return [out.model?.id, ...(role === '3d' ? [] : [out.level])].join(' '); }),
     ['claude-opus-5-6 medium', 'claude-opus-5-6 high', 'claude-sonnet-5-6 low', 'claude-opus-5-6'], 'which are the ones aep route gives');
-  ok(/orchestrates in its own way and leaves the work itself to threads/.test(full) && /\/aep:catchup says what is open/.test(full) && /A thread does the work it was given/.test(full) && /a question about the work goes to the thread that has it, and comes to me only where that thread says it needs me/.test(full), 'they say who does the work, where the conversation gets its facts, and which questions are the human\'s', full);
+  ok(/orchestrates in its own way and leaves the work itself to threads/.test(full) && /one that runs \/aep:catchup what is open/.test(full) && /A thread does the work it was given/.test(full) && /a question about the work goes to the thread that has it, and comes to me where that thread says it needs me/.test(full), 'they say who does the work, where the conversation gets its facts, and which questions are the human\'s', full);
   const record = path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json');
   fs.rmSync(record);
   given('p-models', `${full}\n## Standing rules\n\n- Mine.`);
@@ -7801,23 +7801,27 @@ section('projects', async () => {
   roster('');
   write(repo, '.aep/settings.local.md', '# Settings\n\n- 2026-01-04: Mine alone.\n');
   const liked = aep(mine('p-1'), 'project').text;
-  ok(liked.includes('later one holds.\n\n- 2026-01-02: Say "yes" first.\n- 2026-01-03: Call it "the board" on every page.\n- 2026-01-04: Mine alone.\n\nWhat this project has written down') && modelsOf(liked).length === 0, 'the dated preferences stand there, the home\'s first and this project\'s own last, without the words quoted after them', liked);
+  ok(liked.includes('later one holds.\n\n- 2026-01-02: Say "yes" first.\n- 2026-01-03: Call it "the board" on every page.\n- 2026-01-04: Mine alone.\n\nWhat may merge') && modelsOf(liked).length === 0, 'the dated preferences stand there, the home\'s first and this project\'s own last, without the words quoted after them', liked);
   given('p-liked', `${liked}\n- 2026-02-01: The human wrote this here.`);
   ok(stopsAt('p-liked') === '', 'and are not asked for again while they are the same, whatever the human adds below');
   likes += '- 2026-01-05: No emoji.\n';
   roster('');
   const more = stopsAt('p-liked');
   ok(/how I like to work below, with its list, in place of the one there/.test(more) && /2026-01-05: No emoji/.test(more) && !/paragraph on models|\/aep:show/.test(more) && stopsAt('p-liked') === '', 'a new preference hands that part over, once', more);
-  // What the repository wrote down, by each page's own use-when.
-  const guided = aep(mine('p-1'), 'project').text;
-  write(repo, '.aep/rules/tea.md', '---\nuse-when: "brewing tea, or changing how it is brewed"\n---\n\n# Tea\n');
-  write(repo, '.aep/rules/mine.local.md', '---\nuse-when: "something only I do here"\n---\n\n# Mine\n');
-  const withTea = aep(mine('p-1'), 'project').text;
-  ok(withTea.includes('\n- rules/tea.md: brewing tea, or changing how it is brewed\n') && /^- rules\/version-control\.md: \S/m.test(withTea) && !/mine\.local/.test(withTea), 'the project\'s own pages stand there, each with when it applies, and nobody\'s private one', withTea);
-  given('p-guided', guided);
-  const tea = stopsAt('p-guided');
-  ok(/what this project has written down below, with its list, in place of the one there/.test(tea) && /rules\/tea\.md/.test(tea) && !/paragraph on models|how I like to work|\/aep:show/.test(tea) && stopsAt('p-guided') === '', 'and a new one hands that part over, once', tea);
-  for (const name of ['tea.md', 'mine.local.md']) fs.rmSync(path.join(repo, '.aep', 'rules', name));
+  // Where the conversation reads for itself: the repository on its forge, with no copy of a page.
+  const before = aep(mine('p-1'), 'project').text;
+  ok(!/https:|\{\{|reads what agents here read/.test(before), 'with no remote no address is given', before);
+  given('p-unread', before);
+  const { forgePages } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const from = (url) => { git(repo, 'remote', 'add', 'hub', url); const at = forgePages(repo)?.('a.md') ?? null; git(repo, 'remote', 'remove', 'hub'); return at; };
+  eq(['https://someone:secret@github.com/tea/shop.git', 'git@github.com:tea/shop.git', 'ssh://git@github.com:22/tea/shop', 'https://gitlab.com/tea/pots/shop.git', 'C:/work/shop.git', '/srv/shop.git'].map(from),
+    ['https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://github.com/tea/shop/blob/main/a.md', 'https://gitlab.com/tea/pots/shop/-/blob/main/a.md', null, null], 'a page\'s address comes from the remote, with no sign-in in it, and none from a folder');
+  git(repo, 'remote', 'add', 'hub', 'https://github.com/tea/shop.git');
+  const read3 = aep(mine('p-1'), 'project').text;
+  ok(read3.includes('\n\n- https://github.com/tea/shop/blob/main/AGENTS.md\n- https://github.com/tea/shop/blob/main/.aep/protocol.md\n- https://github.com/tea/shop/blob/main/.aep/index.md\n\n') && /is for the threads/.test(read3), 'with one, the conversation is told where agents start to read, and what there is not for it', read3);
+  const where = stopsAt('p-unread');
+  ok(/add the paragraph on what to read/.test(where) && /index\.md/.test(where) && !/paragraph on models|how I like to work|\/aep:show/.test(where) && stopsAt('p-unread') === '', 'a project that lacks it is offered it, once', where);
+  git(repo, 'remote', 'remove', 'hub');
   likes = Array.from({ length: 200 }, (_, at) => `- 2026-01-02: Preference ${at} ${'x'.repeat(80)}.\n`).join('');
   roster('');
   const many = aep(mine('p-1'), 'project').text;

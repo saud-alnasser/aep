@@ -20,8 +20,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { RUNTIMES, boardFor, detectRuntime, locate, route, threadModels } from './aep.mjs';
-import { EFFORT_CAPS, LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, sessionOf } from './contract.mjs';
+import { RUNTIMES, boardFor, detectRuntime, forgePages, locate, route, threadModels } from './aep.mjs';
+import { EFFORT_CAPS, LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, sessionOf } from './contract.mjs';
 import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, openingOf, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
@@ -272,17 +272,17 @@ const modelLines = (where) => threadModels(where, 'anthropic').map(({ model, lev
 const MODEL_LINE = new RegExp(`^- \\S+ at (?:${EFFORT_CAPS.join('|')}) effort: .+$`, 'gm');
 const modelsIn = (text) => (text.match(MODEL_LINE) ?? []).map((line) => line.trim()).sort().join('\n');
 
-/** How much of a project's instructions, 16,000 characters at most, a list may take, so that the human's own words fit too. */
-const MOST = { preferences: 5000, guides: 3000 };
+/** How much of a project's instructions, 16,000 characters at most, the human's preferences may take. */
+const PREFERENCES_MAX = 6000;
 
-/** As many of the lines as fit, the last ones first, with how many were left out. */
-const fitting = (lines, most, where) => {
+/** The lines that fit, the last ones first, with how many were left out. */
+const fitting = (lines) => {
   let [size, from] = [0, lines.length];
-  while (from > 0 && size + lines[from - 1].length < most) {
+  while (from > 0 && size + lines[from - 1].length < PREFERENCES_MAX) {
     from -= 1;
     size += lines[from].length + 1;
   }
-  return [...(from ? [`- ${from} more, which a thread reads in ${where}`] : []), ...lines.slice(from)].join('\n');
+  return [...(from ? [`- ${from} more, which a thread reads in the settings`] : []), ...lines.slice(from)].join('\n');
 };
 const aepOf = (where) => path.join(where.main, ...where.aepRel.split('/'));
 
@@ -294,17 +294,13 @@ const preferenceLines = (where) => fitting([homeSettings(aepHome()), path.join(a
   if (!fs.existsSync(file)) return [];
   const body = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/^\uFEFF?---\n[\s\S]*?\n---[ \t]*(?:\n|$)/, '');
   return (body.match(/^[-*] \d{4}-\d\d-\d\d: .+(?:\n[ \t]+\S.*)*/gm) ?? []).map((item) => `- ${item.slice(2).replace(/\s+/g, ' ').replace(/([.!?)]) "[^"]*"$/, '$1').trim()}`);
-}), MOST.preferences, 'the settings');
+}));
 
-/** What the repository wrote down for its agents, each page with the moment it applies; one person's own files are not the project's. */
-const guideLines = (where) => fitting(['references', 'contexts', 'rules'].flatMap((dir) => {
-  const folder = path.join(aepOf(where), dir);
-  return (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : []).filter((name) => name.endsWith('.md') && !isLocalFile(name)).map((name) => `${dir}/${name}`);
-}).concat('product.md').flatMap((name) => {
-  const file = path.join(aepOf(where), ...name.split('/'));
-  const when = fs.existsSync(file) ? readArtifact(file).fields['use-when'] : null;
-  return when ? [`- ${name}: ${String(when).replace(/\s+/g, ' ').trim()}`] : [];
-}), MOST.guides, '.aep/index.md');
+/** Where a conversation with no clone starts to read, as any agent here does: the entrypoint, the rules, then the index of every page. */
+const pageLines = (where) => {
+  const at = forgePages(where.main);
+  return at ? ['AGENTS.md', `${where.aepRel}/protocol.md`, `${where.aepRel}/index.md`].filter((name) => fs.existsSync(path.join(where.main, ...name.split('/')))).map((name) => `- ${at(name)}`).join('\n') : '';
+};
 
 /** The list a text gives below the line that opens with `words`. */
 const listBelow = (words) => (text) => {
@@ -315,11 +311,11 @@ const listBelow = (words) => (text) => {
   return rest.slice(0, end < 0 ? rest.length : end).join('\n');
 };
 
-/** The parts filled in from the human's settings and the repository, each a paragraph and its list: the list as it is today, and as a text has it. */
+/** The parts filled in, each a paragraph and its list: the list as it is today, and as a text has it. */
 const PARTS = {
+  pages: { called: 'the paragraph on what to read', lines: pageLines, among: listBelow('The project\'s own conversation reads') },
   models: { called: 'the paragraph on models', lines: modelLines, among: modelsIn },
   preferences: { called: 'the paragraph on how I like to work', lines: preferenceLines, among: listBelow('How I like to work') },
-  guides: { called: 'the paragraph on what this project has written down', lines: guideLines, among: listBelow('What this project has written down') },
 };
 const partOf = (name, where) => {
   const lines = PARTS[name].lines(where);

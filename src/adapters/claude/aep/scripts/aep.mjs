@@ -285,6 +285,21 @@ export function resolveBase(repo) {
 }
 
 /**
+ * Where a page of this repository's default branch is read on its forge, for whoever has no
+ * clone: a function from its path to its address, or null with no remote on a forge.
+ */
+export function forgePages(repo) {
+  const remote = primaryRemote(repo);
+  const url = remote && git(repo, ['remote', 'get-url', remote], { allowFail: true });
+  // A sign-in written into the address stays here.
+  const [, host, name] = /^(?:https?:\/\/(?:[^@/]*@)?|ssh:\/\/(?:[^@/]*@)?|[\w.-]+@)([\w-]+(?:\.[\w-]+)+)(?::\d+)?[:/](.+?)(?:\.git)?\/?$/.exec(url?.trim() ?? '') ?? [];
+  const base = resolveBase(repo);
+  if (!name || !base) return null;
+  const branch = base.startsWith(`${remote}/`) ? base.slice(remote.length + 1) : base;
+  return (page) => `https://${host}/${name}${/gitlab/i.test(host) ? '/-' : ''}/blob/${branch}/${page}`;
+}
+
+/**
  * The one door to the forge: `gh`, or the Node script `AEP_GH` names, which is
  * how the suite stands a fake forge in. It never prompts, and gives up after
  * `timeout`. `missing` is true where no `gh` is installed.
