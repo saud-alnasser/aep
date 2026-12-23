@@ -4233,10 +4233,10 @@ function headSeen(where, number, tip, shown = pullRequest(where, number).pr?.hea
   return seen;
 }
 
-/** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
-function requiredChecks(where, number) {
+/** The pull request's required checks, or all of them: `{ list }` (empty where there are none), or `{ error }`. */
+function checksOn(where, number, { all = false } = {}) {
   // gh exits 8 while checks are pending and 1 when one failed, printing the JSON either way.
-  const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket,link,description']);
+  const answer = forge(where.repo, ['pr', 'checks', String(number), ...(all ? [] : ['--required']), '--json', 'name,state,bucket,link,description']);
   const list = parseJson(answer.stdout);
   if (Array.isArray(list)) return { list };
   if (/no (required )?checks reported/i.test(`${answer.stderr} ${answer.stdout}`)) return { list: [] };
@@ -4244,15 +4244,15 @@ function requiredChecks(where, number) {
 }
 
 /**
- * Whether the forge never started these required checks for want of credit, by
- * its own word on each: an Actions job of this repository that failed with no
- * step run, and an annotation saying payments or the spending limit stopped it.
- * Anything else, one it cannot read included, is a check that failed.
+ * Which of these checks failed because the forge never started them for want of
+ * credit, by its own word on each: an Actions job of this repository that failed
+ * with no step run, and an annotation saying payments or the spending limit
+ * stopped it. Anything else, one it cannot read included, is a check that failed.
  */
-function neverStarted(where, pr, failing) {
+function neverStarted(where, pr, list) {
   const [, host, slug] = /^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/pull\//.exec(pr.url ?? '') ?? [];
-  if (!slug || failing.length === 0) return false;
-  return failing.every((check) => {
+  if (!slug) return [];
+  return list.filter((check) => ['fail', 'cancel'].includes(check.bucket)).filter((check) => {
     const [, at, of, job] = /^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/actions\/runs\/\d+\/job\/(\d+)/.exec(check.link ?? '') ?? [];
     if (!job || at !== host || of.toLowerCase() !== slug.toLowerCase()) return false;
     const ask = (what) => {
@@ -4676,7 +4676,7 @@ function land(root, args) {
   if (rewrote && !why) {
     return out('waiting', about({ grant, summary: `rewrote the AEP fold of #${pr.number}, which can re-run checks that watch an edit`, next: WAIT_FOR_CHECKS }));
   }
-  const read = requiredChecks(where, pr.number);
+  const read = checksOn(where, pr.number);
   if (read.error) return stopped(read.error, 'fix what gh names, then land again', about({ grant }));
   const named = (buckets) => read.list.filter((check) => buckets.includes(check.bucket)).map((check) => check.name);
   const checks = { required: read.list.length, pending: named(['pending']), failing: named(['fail', 'cancel']) };
@@ -4688,7 +4688,7 @@ function land(root, args) {
   }
   // Out of credit is no verdict on the work: under the human's yes for it, the
   // repository's own gate, which passed above on this head, answers instead.
-  if (!why && checks.failing.length > 0 && neverStarted(where, pr, read.list.filter((check) => ['fail', 'cancel'].includes(check.bucket)))) {
+  if (!why && checks.failing.length > 0 && neverStarted(where, pr, read.list).length === checks.failing.length) {
     checks.never_started = checks.failing;
     const also = grant.bypass && asked ? alsoInTheWay(where, pr, read.list) : null;
     if (grant.bypass && asked && !also) why = `GitHub never started ${checks.failing.join(', ')}, being out of credit; the repository's own gate passed here on what lands`;
@@ -4706,27 +4706,37 @@ function land(root, args) {
       : `read what each check says (checks.said): fix, push, land again. Where its service never ran it (out of credit or quota, an outage), ask the human once, with aep grants ${effort}` }));
   }
 
+  // Nothing requires the other checks, so none of them stops the merge; one that
+  // never ran is said all the same, or it would look like one that failed.
+  const unstarted = why ? [] : neverStarted(where, pr, checksOn(where, pr.number, { all: true }).list ?? []).map((check) => check.name);
+  if (unstarted.length > 0) checks.never_started = unstarted;
+  const UNSTARTED = '- Merged without checks GitHub never started, being out of credit';
+  // Only where nothing is required: the push of a note would run a required check that passed again.
+  const silent = unstarted.length > 0 && checks.required === 0 && !(showAt(where.repo, branch, specRel) ?? '').includes(UNSTARTED);
+
   // A bypass is recorded in the spec before it is used, and the record lands with it.
-  if (why) {
+  if (why || silent) {
     const tree = surfaceOf();
-    appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', `- Merged past the repository's rules: ${why}`);
+    appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', why
+      ? `- Merged past the repository's rules: ${why}`
+      : `${UNSTARTED}, none of them required: ${unstarted.join(', ')}; ${asked ? 'the repository\'s own gate passed here on what lands' : 'this repository sets no gate:, so nothing ran in their place'}`);
     // Only the spec goes in, whatever else is staged in the surface.
     if (git(tree, ['diff', '--name-only', 'HEAD', '--', specRel])) {
-      git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): bypass`, '--', specRel]);
+      git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${why ? 'bypass' : 'checks never started'}`, '--', specRel]);
       try {
         pushBranch(where, branch);
       } catch (error) {
         if (!(error instanceof Stop)) throw error;
-        return stopped(`pushing the bypass record was refused: ${error.message}`, 'fetch the remote branch, merge it in, then land again', about({ grant }));
+        return stopped(`pushing the ${why ? 'bypass record' : 'note of the checks that never started'} was refused: ${error.message}`, 'fetch the remote branch, merge it in, then land again', about({ grant }));
       }
     }
     tip = git(where.repo, ['rev-parse', branch]);
     const seen = remote ? headSeen(where, pr.number, tip) : tip;
     if (seen !== tip) {
-      return out('waiting', about({ grant, checks, head: tip, summary: `recorded the bypass; the forge has not seen ${tip.slice(0, 7)} yet`, next: `land again with --bypass "${why}"` }));
+      return out('waiting', about({ grant, checks, head: tip, summary: `recorded the ${why ? 'bypass' : 'checks that never started'}; the forge has not seen ${tip.slice(0, 7)} yet`, next: why ? `land again with --bypass "${why}"` : 'land again' }));
     }
     grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
-    if (!grant.merge || !grant.bypass) return stopped(`after the bypass record, the grant no longer holds: ${grant.reason}`, 'report it ready; the human merges', about({ grant, head: tip }));
+    if (!grant.merge || (why && !grant.bypass)) return stopped(`after that record, the grant no longer holds: ${grant.reason}`, 'report it ready; the human merges', about({ grant, head: tip }));
   }
 
   const merge = forge(where.repo, ['pr', 'merge', String(pr.number), '--squash', '--match-head-commit', tip, ...(why ? ['--admin'] : [])], { timeout: 120000 });
@@ -4745,7 +4755,7 @@ function land(root, args) {
   const tidy = tidyMerged(where, effort);
   const fields = about({ grant, checks, head: tip, bypass: why ?? undefined });
   if (!tidy) return out('merged', { ...fields, summary: `merged #${pr.number}; the fetched base does not show it yet: land again to tidy` });
-  return mergedOutcome(tidy, { ...fields, already: false, summary: `merged #${pr.number}${why ? ' past the repository\'s rules' : ''}; ${tidy.summary}` });
+  return mergedOutcome(tidy, { ...fields, already: false, summary: `merged #${pr.number}${why ? ' past the repository\'s rules' : ''}${unstarted.length ? `, without ${unstarted.join(', ')}, which GitHub never started: this account is out of credit` : ''}; ${tidy.summary}` });
 }
 
 // --- builder -----------------------------------------------------------------------------
@@ -6179,9 +6189,9 @@ const LET = (acts = []) => [
 ];
 
 /** The question for the human's usual answer for this project's new efforts. */
-function usualQuestion(aepDir) {
+function usualQuestion(aepDir, project = null) {
   const now = usualWord(aepDir);
-  const ask = { question: 'What may each new effort in this project do without asking you again?', header: 'Permissions', multiSelect: false, options: LET() };
+  const ask = { question: `What may each new effort in ${project ? `the project ${project}` : 'this project'} do without asking you again?`, header: 'Permissions', multiSelect: false, options: LET() };
   return {
     for: 'new-efforts', now, into: { kind: 'new-efforts', file: path.join(aepDir, 'settings.local.md') }, ask: { questions: [ask] },
     summary: `new efforts in this project: ${now ? `their usual answer is ${now}` : 'no usual answer yet'}. To ask, give \`ask\` to the question tool as it stands, no answer filled in; the hook writes the option they pick`,
@@ -6233,8 +6243,8 @@ function grants(root, args) {
   const where = locate(root);
   const [name] = args.positional;
   const aepDir = aepIn(where.main, where);
-  if (args.flags['new-efforts']) return usualQuestion(aepDir);
-  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts');
+  if (args.flags['new-efforts']) return usualQuestion(aepDir, args.flags.elsewhere ? where.main.replace(/\\/g, '/') : null);
+  if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts [--elsewhere]');
   const visionFile = path.join(aepDir, 'visions', `${name}.md`);
   const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
   // A vision needs no look at the branches, which is most of the time this takes.
@@ -6635,7 +6645,7 @@ const USAGE = [
   '                                                        counts on, with what is worked of it; alone: what',
   '                                                        finished ones took',
   '  grants <effort|vision> [--for <act>,<act>] [--own]   what the human lets it do without them, and the',
-  '       [--elsewhere] | --new-efforts                    question that asks, which a hook records; --own: one',
+  '       [--elsewhere] | --new-efforts [--elsewhere]      question that asks, which a hook records; --own: one',
   '                                                        effort of a vision, by itself; --elsewhere: asked in',
   '                                                        a session of another repository; --new-efforts:',
   '                                                        their usual answer for this project\'s new efforts',

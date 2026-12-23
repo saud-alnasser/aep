@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.10.1
+
+### Fixed
+
+- **A merge says which checks never ran.** In a repository that requires no check, `aep land` merged
+  past checks GitHub never started because a bill was unpaid, and said nothing. It still merges, and
+  now names them in its report and in the change's own record.
+- **Your usual answer for new changes can be asked from another project.** `aep grants --new-efforts
+  --elsewhere` names the project in the question, and your answer is kept there. Before, the
+  question was refused and nothing was kept.
+
+### Upgrading from 5.10.0
+
+Nothing to do.
+
 ## 5.10.0
 
 AEP works the way your app works. Until now it was at home in T3 Code, and elsewhere it ran

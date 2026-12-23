@@ -42,7 +42,8 @@ const SAME = 'The same as its vision';
 export const STANDING = { [GO]: 'go-on', [MERGE]: 'merge', [ASK]: 'ask' };
 /** How every question ends; another repository's stands just before it. */
 const ENDS = ' do without asking you again?';
-const EVERY = 'What may each new effort in this project do without asking you again?';
+const EACH = 'What may each new effort';
+const EVERY = `${EACH} in this project${ENDS}`;
 
 /**
  * The question for one effort or vision, with `acts` offered beside the merge;
@@ -54,7 +55,7 @@ const EVERY = 'What may each new effort in this project do without asking you ag
 export function questionFor({ project = null, ...rest }) {
   if (project) {
     const plain = questionFor(rest);
-    return { ...plain, question: plain.question.replace(ENDS, ` in the project ${project}${ENDS}`) };
+    return { ...plain, question: rest.every ? plain.question.replace('this project', () => `the project ${project}`) : plain.question.replace(ENDS, () => ` in the project ${project}${ENDS}`) };
   }
   const { effort = null, vision = null, under = null, acts = [], every = false } = rest;
   if (under) {
@@ -101,8 +102,8 @@ export function olderQuestion({ effort = null, vision = null, acts = [] }) {
 export function readQuestion(asked) {
   const [, before, project] = /^(What may .+?) in the project (.+) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
   if (project) {
-    const found = readQuestion({ ...asked, question: `${before}${ENDS}` });
-    return found && !found.every && !found.older ? { ...found, project } : null;
+    const found = readQuestion({ ...asked, question: before === EACH ? EVERY : `${before}${ENDS}` });
+    return found && !found.older ? { ...found, project } : null;
   }
   const asIs = (want) => asked.header === want.header && !asked.multiSelect && asked.options?.length === want.options.length
     && want.options.every((option, i) => asked.options[i].label === option.label && asked.options[i].description === option.description);

@@ -3345,9 +3345,10 @@ if (args[0] === 'api' && (args.at(-1).includes('/actions/jobs/') || args.at(-1).
   pr.isDraft = false;
   save();
 } else if (args[1] === 'checks') {
-  if (state.checks == null) fail("no required checks reported on the '" + state.branch + "' branch");
-  process.stdout.write(JSON.stringify(state.checks));
-  process.exitCode = state.checks.some((c) => c.bucket === 'pending') ? 8 : state.checks.some((c) => c.bucket === 'fail') ? 1 : 0;
+  const shown = args.includes('--required') ? state.checks : state.all ?? state.checks;
+  if (shown == null) fail('no ' + (args.includes('--required') ? 'required ' : '') + "checks reported on the '" + state.branch + "' branch");
+  process.stdout.write(JSON.stringify(shown));
+  process.exitCode = shown.some((c) => c.bucket === 'pending') ? 8 : shown.some((c) => c.bucket === 'fail') ? 1 : 0;
 } else if (args[1] === 'merge') {
   const pinned = args[args.indexOf('--match-head-commit') + 1];
   if (pinned !== head()) fail('Head branch was modified. Review and try the merge again.');
@@ -5837,6 +5838,43 @@ section('no-credit', () => {
   eq((landed.match(/GitHub never started build, being out of credit; the repository's own gate passed here/g) ?? []).length, 1, 'and why is written once, under # Decisions');
 });
 
+section('no-credit-unrequired', () => {
+  // A check nothing requires stops no merge, and one GitHub never started is still written down.
+  const PAID = 'The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the billing section in your settings';
+  const check = (job, name, bucket = 'fail') => ({ name, state: bucket === 'fail' ? 'FAILURE' : 'SUCCESS', bucket, link: `https://github.com/someone/thing/actions/runs/9/job/${job}` });
+  const NOTE = /^- Merged without checks GitHub never started, being out of credit, none of them required: (.*); (.*)$/gm;
+  const unpaid = { steps: [], notes: [PAID] };
+  const landing = (name, state, before = () => {}) => {
+    const { repo, forgeIs, merges, aep } = forgedRepo(name);
+    forgeIs({});
+    draft(repo, 'thing', ['it works'], 'merge: auto\n');
+    const { surface, effort } = aep(repo, 'open', 'thing').out;
+    const spec = path.join(surface, '.aep', 'efforts', effort, 'spec.md');
+    tick(spec);
+    before({ spec, surface });
+    forgeIs({ branch: effort, pr: { number: 1, url: 'https://github.com/someone/thing/pull/1', state: 'OPEN', isDraft: false }, ...state });
+    let r;
+    for (let i = 0; i < 4 && r?.state !== 'merged'; i += 1) r = aep(repo, 'land', effort).out;
+    return { r, merges, notes: [...git(repo, 'show', `hub/main:.aep/efforts/${effort}/spec.md`).matchAll(NOTE)].map((one) => one.slice(1)), commits: git(repo, 'log', '--format=%s', '--all') };
+  };
+  const none = landing('unrequired', { checks: null, all: [check(5, 'build'), check(6, 'lint'), check(7, 'docs', 'pass'), check(8, 'types')], jobs: { 5: unpaid, 6: { steps: [{ name: 'lint' }], notes: [] }, 8: unpaid } });
+  ok(none.r.state === 'merged' && none.merges().length === 1 && !none.merges()[0].includes('--admin') && none.merges()[0].includes('--match-head-commit'), 'with nothing required it merges, and passes no rule to do so', none.r);
+  eq(none.notes, [['build, types', "the repository's own gate passed here on what lands"]], 'the checks that never started are written once, and one that ran and failed is not among them');
+  ok(none.r.checks.never_started?.join() === 'build,types' && /without build, types, which GitHub never started/.test(none.r.summary), 'and land says so', none.r);
+
+  const again = landing('unrequired-again', { checks: null, all: [check(5, 'build')], jobs: { 5: unpaid } }, ({ spec, surface }) => {
+    fs.appendFileSync(spec, '\n# Decisions\n\n- Merged without checks GitHub never started, being out of credit, none of them required: build, types; x\n', 'utf8');
+    git(surface, 'commit', '-q', '-am', 'the note of a run cut short');
+  });
+  eq([again.r.state, again.notes.length], ['merged', 1], 'a run after one that was cut short writes it no second time, though other checks are red by then');
+
+  const some = landing('unrequired-some', { checks: [check(7, 'docs', 'pass')], all: [check(7, 'docs', 'pass'), check(5, 'build')], jobs: { 5: unpaid } });
+  ok(some.r.state === 'merged' && some.notes.length === 0 && !/checks never started/.test(some.commits) && some.r.checks.never_started?.join() === 'build', 'where a required check passed, land says it and pushes nothing, which would run that check again', some.r);
+
+  const fine = landing('unrequired-fine', { checks: null, all: [check(6, 'lint')], jobs: { 6: { steps: [{ name: 'lint' }], notes: [] } } });
+  ok(fine.r.state === 'merged' && fine.notes.length === 0 && fine.r.checks.never_started === undefined, 'and with none of them there is nothing to say', fine.r);
+});
+
 section('standing', async () => {
   // The human's usual answer: asked in the same way, kept by the hook, put into each new spec by open.
   const hook = await import(pathToFileURL(path.join(HOOKS, 'grants.mjs')).href);
@@ -5866,6 +5904,20 @@ section('standing', async () => {
   eq(aep(repo, 'open', 'four').out.merge, 'human', 'a vision answers for its own efforts');
   pick(project.ask.questions, 'Ask me each time');
   draft(repo, 'five');
+  // Asked in a session of another repository, it names this one and is written here alone.
+  const apart = installedRepo('standing-apart');
+  const theirs = path.join(apart, '.aep', 'settings.local.md');
+  const mine = read(path.join(repo, '.aep', 'settings.local.md'));
+  const far = aepIn(apart)(apart, 'grants', '--new-efforts', '--elsewhere').out.ask.questions;
+  const place = /^What may each new effort in the project (.+) do without asking you again\?$/.exec(far[0].question)?.[1];
+  ok(place && !place.includes('\\') && fs.existsSync(path.join(place, '.aep')), 'from another project\'s session the question names the project', far[0].question);
+  eq(far, [hook.questionFor({ every: true, project: place })], 'in the hook\'s own words');
+  eq(guard.decide('AskUserQuestion', { questions: far, answers: { [far[0].question]: 'Go on by itself' } }, { cwd: repo }).decision, 'deny', 'no agent answers it');
+  ok(/is not the main checkout/.test(pick([{ ...far[0], question: far[0].question.replace('standing-apart', 'standing-gone') }], 'Go on by itself')), 'a project that is not there records nothing');
+  ok(/new-efforts: go-on/.test(pick(far, 'Go on by itself')) && field(read(theirs), 'new-efforts') === 'go-on' && read(path.join(repo, '.aep', 'settings.local.md')) === mine, 'the answer goes into that project\'s file, and not into this one\'s');
+  pick(far, 'Go on by itself');
+  eq((read(theirs).match(/^new-efforts:/gm) ?? []).length, 1, 'and answered again, it stands there once');
+
   eq([aep(repo, 'open', 'five').out.merge, field(read(path.join(repo, '.aep', 'settings.local.md')), 'new-efforts')], ['human', 'ask'], 'taken back, the next effort asks');
 
   // Where a usual answer cannot be given.
