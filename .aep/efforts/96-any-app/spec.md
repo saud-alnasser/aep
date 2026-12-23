@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP 5.10, at home in every app
 effort: high
 merge: human
@@ -9,6 +9,7 @@ time: "2h (a new command for starting threads, a record of who runs a vision, th
 reviewed: 4bb239f4778aa5e65666650a386140f072deb7a3
 rounds: 2
 review: "two rounds, 19 Important and 19 Minor, all fixed; the fixes of the second were checked by tests, not by a third"
+took: 2h 41m
 ---
 
 # Outcome
