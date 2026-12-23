@@ -25,7 +25,7 @@ Ask about the human's column only, in at most two rounds:
   or create in the tracker; whether the product calls inside it are yours.
 
 Every question carries your recommended answer, through the runtime's question
-tool (in a Claude project, your report). Told not to ask, write your assumptions into the vision. For a new
+tool, or your report (`[[skills/effort/in-a-project]]`). Told not to ask, write your assumptions into the vision. For a new
 vision, run `/aep:reframe` once, first.
 
 ## 2. Write the vision

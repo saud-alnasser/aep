@@ -21,8 +21,7 @@ not there. Its vision, taste and non-negotiables bind you. Read the human's
 settings if not shown.
 
 Questions belong up front, only about the human's column (vision, users,
-scope, taste, what done means). Ask them together, once (in a Claude
-project, in your report), each
+scope, taste, what done means). Ask them together, once, each
 with your answer, and only where the answer would change what you
 build. Beside them, unless its vision or their usual answer covers it, put the
 question `aep grants <slug>` prints: what it may do without them. If the human
@@ -58,7 +57,7 @@ You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Subtract before you add: remove the dead code and stale references the change touches. Fix root causes. Keep
 the diff on this effort: an unrelated problem goes under `# Needs you`,
-unless their settings say fix it now.
+unless their settings say now.
 
 Load when it applies:
 
@@ -71,6 +70,7 @@ Load when it applies:
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
 | a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
+| a Claude project started this thread | `[[skills/effort/in-a-project]]` |
 | you start a program, or write elsewhere | `[[skills/effort/footprint]]` |
 | a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |

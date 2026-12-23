@@ -64,7 +64,7 @@ tells the rest.
 
 No thread asks the human itself: say in the report what needs them, with what you
 recommend, and the project asks and passes the answer on. Only a grant is asked in the thread.
-Give AEP's own reports whole, in Markdown: the project draws from them (`[[skills/effort/runtimes]]`).
+Give AEP's own reports whole, in Markdown: the project draws from them (`[[skills/effort/in-a-project]]`).
 
 ## Heartbeat
 

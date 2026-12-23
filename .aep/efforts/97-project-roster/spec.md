@@ -9,6 +9,7 @@ allow: []                # the human's answer on 2026-12-23, written by a hook
 time: "1h (one placeholder, one comparison and the start line, with tests in a section that exists; a review round and a release build after), then 3h (the human widened it in talk, from a roster line to the conversation's own cards)"
 reviewed: 283e02303351cc90c09f22d1e05fad07f00b03ad
 rounds: 2
+review: "2 rounds, 8 Important and 9 Nit, all fixed"
 build: 2
 ---
 
@@ -47,15 +48,15 @@ templates ready to use in this version".
 - One person's own files (`.local`) are on no card, save their dated preferences for that project and their usual answer.
 
 # Checks
-- [ ] `aep project` prints the conversation's `AGENTS.md`: what the project is, how work goes, who does what, and how it uses, asks for and cleans up cards, in under 5,000 characters and with no order on how threads are run.
-- [ ] A project's card has its release, what new efforts may do, how work lands, its own preferences, `AGENTS.md` and `product.md` whole, what each rule and context demands and how each reference opens, within 40,000 characters, and nobody's own file.
-- [ ] The guide and the skills card carry the release in their names and take AEP's own pages word for word; the settings card gives each kind of thread the model and level `aep route` picks, and the dated preferences.
-- [ ] A project's thread gives AEP's reports in Markdown with no page, and the cards tell how threads are named and that questions come through the conversation.
-- [ ] The same files give the same stamps, and only the card whose content changed gets another.
-- [ ] At the end of any turn, a thread sends exactly the cards the conversation lacks or has old, once, also after a setting changed by hand, from a second project's folder, and after an upgrade.
-- [ ] Instructions from before the cards are offered the new ones once, with the human's words left alone.
-- [ ] A `Start:` line names the model and level `aep route` picks for that effort.
-- [ ] The Claude projects page, `specs.md`, the README and the changelog say it; the whole suite passes and `aep check` has no failure.
+- [x] `aep project` prints the conversation's `AGENTS.md`: what the project is, how work goes, who does what, and how it uses, asks for and cleans up cards, in under 5,000 characters and with no order on how threads are run: 4,027 characters with this repository's text; section `projects` counts them and refuses words of command
+- [x] A project's card has its release, what new efforts may do, how work lands, its own preferences, `AGENTS.md` and `product.md` whole, what each rule and context demands and how each reference opens, within 40,000 characters, and nobody's own file: section `projects`: with 240 references and a long `AGENTS.md` it stays within 40,000 and says what was shortened; a `.local` page is on none
+- [x] The guide and the skills card carry the release in their names and take AEP's own pages word for word; the settings card gives each kind of thread the model and level `aep route` picks, and the dated preferences: section `projects` compares AEP's pages line by line, the README's three ways in, and each role with `aep route`
+- [x] A project's thread gives AEP's reports in Markdown with no page, and the cards tell how threads are named and that questions come through the conversation: section `projects`: a project's thread gets the Markdown, any other session its page; the names and the questions stand in the guide
+- [x] The same files give the same stamps, and only the card whose content changed gets another: section `projects`: also from a worktree with another AEP, through a linked `.aep/`, and where a setting on no card changed
+- [x] At the end of any turn, a thread sends exactly the cards the conversation lacks or has old, once, also after a setting changed by hand, from a second project's folder, and after an upgrade: section `projects`, through the hook itself: old, lost, none named, put back, upgraded, a second folder; 200,000 random runs by the reviewer found no repeat; three cards arrived in a project byte for byte
+- [x] Instructions from before the cards are offered the new ones once, with the human's words left alone: section `projects`: offered once, however long ago, without the human's words
+- [x] A `Start:` line names the model and level `aep route` picks for that effort: section `projects`
+- [x] The Claude projects page, `specs.md`, the README and the changelog say it; the whole suite passes and `aep check` has no failure: the whole suite, FULLHERE; `aep check` 105 artifacts, 0 failures
 
 # Out of scope
 Changing a thread's model once it runs. Cloud threads. Other apps, where AEP starts the thread or prints its call already.

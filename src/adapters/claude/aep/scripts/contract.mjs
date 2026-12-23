@@ -96,6 +96,7 @@ export const PROTOCOL_FILES = [
   'skills/effort/footprint.md',
   'skills/effort/grants.md',
   'skills/effort/helpers.md',
+  'skills/effort/in-a-project.md',
   'skills/effort/landing.md',
   'skills/effort/levels.md',
   'skills/effort/runtimes.md',

@@ -1651,7 +1651,7 @@ and any line of the protocol, a skill, an agent or a template, fences and
 code spans included, that names a tool only one runtime has (`html_render`,
 T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
 `watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
-Agent tool) outside the runtime pages: the effort skill's `runtimes`, the
+Agent tool) outside the runtime pages: the effort skill's `runtimes` and `in-a-project`, the
 vision skill's `t3code`, `claude-code` and `claude-projects`, the launch and project templates, and the catch-up skill's `timers`.
 Those pages hold each runtime's level, model, thread name, inline visual,
 timer, way past a usage limit and checks wait, each with its fallback: the text
@@ -1710,8 +1710,8 @@ this section with the reason.
 
 The payload: `protocol.md`; sixteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; four agents (`reviewer`,
-`scout`, `lookup`, `builder`); fourteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `service`); the runtime scripts; `.gitignore`.
+`scout`, `lookup`, `builder`); fifteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `project`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
@@ -1719,7 +1719,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `claude-projects`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `in-a-project`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |

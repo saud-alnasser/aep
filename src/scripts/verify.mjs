@@ -7907,6 +7907,8 @@ section('projects', async () => {
   ok(first.guide.name === `aep-${version}` && first.skills.name === `aep-${version}-skills` && first.shop.text.includes(`It runs AEP ${version}, so its guide is the card \`aep-${version}\`.`) && first.guide.text.includes(`\`aep-${version}-skills\`, applies when `), 'a project\'s card names its release and that release\'s guide, and the guide names the release\'s other card', [first.shop.text.slice(0, 600), first.guide.text.slice(0, 900)]);
   const skillPages = listFiles(path.join(repo, '.aep', 'skills')).filter((file) => /^[\w-]+\.md$/.test(file)).map((file) => file.slice(0, -3)).filter((skill) => skill !== 'install').sort();
   eq([...first.guide.text.matchAll(/^- \/aep:([\w-]+): \S/gm)].map((match) => match[1]).sort(), skillPages, 'the guide lists every skill there is, from its own page');
+  const ways = [...read(path.join(REPO, 'README.md')).matchAll(/^ {2}I -- "([^"]+)" --> \w\["<b>\/aep:(\w+)/gm)].map(([, sure, way]) => [sure, way]);
+  ok(ways.length === 3 && ways.every(([sure, way]) => new RegExp(`\\*\\*${sure}: an? ${way}`, 'i').test(first.guide.text)), 'it gives the ways in as the README draws them', ways);
   // Taken over word for word: a heading that is renamed would leave a hole nobody sees.
   const holds = (card, page, ...lines) => lines.every((line) => read(path.join(repo, '.aep', page)).includes(line) && card.text.includes(line));
   ok(holds(first.guide, 'protocol.md', '1. **The repository wins.**', '6. **Stop only for**', '| merging and releasing |', '/aep:effort  spec -> build') && holds(first.guide, 'skills/effort/grants.md', '| `merge: auto` |', '| `allow: [<kinds>]` |')

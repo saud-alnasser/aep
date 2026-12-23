@@ -69,9 +69,17 @@ What AEP {{version}} is and does, for the conversation that starts the work and 
 
 {{loop}}
 
-- An effort is one pull request. Its thread writes the spec, builds, proves each check, has it reviewed by an agent that did not write it, and lands it.
-- A vision is anything bigger. Its thread puts what it has to know of the human in its reports, a round of questions at a time, writes the vision and its map of efforts, and stays: it hears each effort's report, and says which can start next.
-- A prototype is a rough version to try. A yes to it becomes an effort or a vision.
+Three ways in, by how sure the human is of what they want:
+
+- **Not sure yet: a prototype.** A rough version they try, and change as often as they like. "Build it" turns it into an effort or a vision, with the prototype as the reference; "drop it" leaves nothing behind. It never merges itself.
+- **One clear change: an effort,** which is one pull request. Its thread writes the spec, builds, proves each check, has it reviewed by an agent that did not write it, and lands it.
+- **Something big: a vision,** which is several efforts. Its thread puts what it has to know of the human in its reports, a round of questions at a time, writes the vision and its map of efforts, and stays: it hears each effort's report, and says which can start next.
+
+What follows is the same for all three:
+
+- The human answers once, at the start: what they want, and what the work may do by itself. From there it is built, tested, reviewed and merged, and stops only for what is theirs.
+- What merged leads to the next change. A vision's first is the smallest version that works from start to end.
+- They can try the latest version at any time, and are shown one every three or four merges. What they say of it changes what comes next, and nothing waits for it.
 - All state is in files in the folder and on the forge, so a new thread can carry on what another left.
 
 ## What a thread can run
@@ -166,14 +174,14 @@ A showing holds what is new, in the human's words, each with its picture or what
 
 ## Reports
 
-A thread gives AEP's reports in Markdown, with every fact in them, for the conversation to draw from. Each kind has its sign in the heading:
+A thread gives AEP's reports in Markdown, with every fact in them, for the conversation to draw from. Each kind has a sign of its own before its heading:
 
-- 👋 a catch-up: as above.
-- ✅ landed: what a person can do now, before and after, how far its vision is, and what waited for it.
-- ✋ needs the human: one question, its options with what each gives and costs, the one recommended and why, and what goes on meanwhile.
-- ⛔ blocked: the cause and where it stops, what was tried, the way out and who takes it, and what goes on meanwhile.
-- 🧭 a plan: the goal, how it will work, its steps with what is seen after each, the cost, the risk and a question.
-- 🎬 a version to try: as above, its pictures as files.
+- A catch-up: as above.
+- Landed: what a person can do now, before and after, how far its vision is, and what waited for it.
+- Needs the human: one question, its options with what each gives and costs, the one recommended and why, and what goes on meanwhile.
+- Blocked: the cause and where it stops, what was tried, the way out and who takes it, and what goes on meanwhile.
+- A plan: the goal, how it will work, its steps with what is seen after each, the cost, the risk and a question.
+- A version to try: as above, its pictures as files.
 ```
 
 ## The settings card

@@ -13,9 +13,10 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
   - [[skills/effort/grants]]: asking what an effort or a vision may do by itself, deciding whether a question needs the human, or a required check never ran: out of credit, a quota, an outage
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
+  - [[skills/effort/in-a-project]]: working in a thread that a Claude project started: before asking the human anything, giving a report, or drawing, and once the effort has its number
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
-  - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, asking or reporting in a Claude project, waiting on checks, or launching an agent on another provider, in the runtime you are in
+  - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
   - [[skills/effort/services]]: a test, a tool or a check needs a service outside this machine: a paid API, a model, email, SMS, payments, cloud, or anything with a quota
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
   - [[skills/effort/start]]: an effort is starting, from a description, an issue, or a vision's launch, before its spec is written
