@@ -101,4 +101,5 @@ something (`[[skills/learn]]`).
 What was written and merged, which settings changed, what was declined, what
 the human must still do by hand (installing an app, creating a secret, pushing),
 and the next step: `/aep:vision` for anything bigger than one pull request,
-`/aep:effort` for one change.
+`/aep:effort` for one change. Where they work in the Claude app, offer to set its
+project up on this folder (`[[skills/vision/claude-projects]]`).
