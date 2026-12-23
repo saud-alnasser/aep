@@ -1,5 +1,5 @@
 ---
-use-when: "setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in"
+use-when: "setting a level or a model, naming a thread, showing a visual, asking or reporting in a Claude project, waiting on checks, or launching an agent on another provider, in the runtime you are in"
 ---
 
 # Runtimes: one set of rules, each tool's controls

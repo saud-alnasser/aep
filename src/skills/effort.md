@@ -21,7 +21,8 @@ not there. Its vision, taste and non-negotiables bind you. Read the human's
 settings files if not already shown.
 
 Questions belong up front, and only about the human's column (vision, users,
-scope, taste, non-negotiables, what done means). Ask them together, once, each
+scope, taste, non-negotiables, what done means). Ask them together, once (in a Claude
+project, in your report: `[[skills/effort/runtimes]]`), each
 with your recommended answer, and only where the answer would change what you
 build. Beside them, unless its vision or their usual answer covers it, put the
 question `aep grants <slug>` prints: what it may do without them. If the human

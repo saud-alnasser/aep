@@ -79,7 +79,7 @@ export const writtenPage = (parts, pages = 'linked', alone = false) => (pages ==
  */
 export function howToShow(page, { written = false, markdown = true, alone = false, title = '', project = '' } = {}) {
   if (alone && byProject(sessionOf(process.env))) {
-    return `show: ${markdown ? 'the Markdown above, whole and line by line,' : 'the same blocks in Markdown'} in your report, with no page and no artifact: the project's own conversation draws from it, and can open neither. Where the human asked you here, in this thread, draw it here instead, as HTML in a message of its own (skills/effort/runtimes).`;
+    return `show: ${written ? 'run this again without --html, and give the Markdown it prints, whole and line by line,' : markdown ? 'the Markdown above, whole and line by line,' : 'the same blocks in Markdown'} in your report, with no page and no artifact: the project's own conversation draws from it, and can open neither. Where the human asked you here, in this thread, draw it here instead, as HTML in a message of its own (skills/effort/runtimes).`;
   }
   if (alone) {
     // The project's name goes first: a report of one project never takes the place of another's.

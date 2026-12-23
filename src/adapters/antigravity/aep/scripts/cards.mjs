@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { forgePages, threadModels } from './aep.mjs';
-import { CAP_SETTINGS, LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, usualWord } from './contract.mjs';
+import { LOCAL_SETTINGS_FILE, SETTINGS_FILE, SKILLS, aepHome, homeSettings, isLocalFile, readArtifact, rosterDefaults, usualWord } from './contract.mjs';
 import { launchText, openingOf } from './runs.mjs';
 
 /** The settings card's name, which is also how AEP knows instructions that speak of cards. */
@@ -280,7 +280,7 @@ function settingsCard() {
   const preferences = preferencesOf([file]);
   const values = { name: SETTINGS_CARD, models: listed('models', modelLines()), preferences: listed('preferences', preferences) };
   // By the roster and the preferences themselves: two releases that word them differently agree on the stamp.
-  return stamped(SETTINGS_CARD, (stamp) => filled('settings', { ...values, stamp }), JSON.stringify([fields.models, fields.default, ...CAP_SETTINGS.map((key) => fields[key]), preferences]));
+  return stamped(SETTINGS_CARD, (stamp) => filled('settings', { ...values, stamp }), JSON.stringify([fields.models, rosterDefaults(fields), preferences]));
 }
 
 function projectCard(where) {
@@ -306,7 +306,9 @@ function projectCard(where) {
  */
 export function makerOf(where) {
   const folder = path.join(aepOf(where), 'scripts');
-  if (path.relative(folder, shipped('scripts')) === '') return null;
+  if (!fs.existsSync(folder)) return null;
+  // A linked .aep/ has two names for one place, and Node knows its own by the real one.
+  if (path.relative(fs.realpathSync(folder), fs.realpathSync(shipped('scripts'))) === '') return null;
   return fs.existsSync(path.join(folder, 'cards.mjs')) ? path.join(folder, 'aep.mjs') : '';
 }
 

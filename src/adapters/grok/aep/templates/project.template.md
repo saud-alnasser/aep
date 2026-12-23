@@ -28,7 +28,7 @@ The folder runs on AEP, a way of building software with agents that keeps its pl
 
 ## How the work goes
 
-Work starts in one of three ways: a prototype (/aep:prototype), to try an idea before it is built; an effort (/aep:effort), for one change; a vision (/aep:vision), for something bigger. A vision's thread asks me what I want, plans it, and says which efforts can start, each in a thread of its own.
+Work starts in one of three ways: a prototype (/aep:prototype), to try an idea before it is built; an effort (/aep:effort), for one change; a vision (/aep:vision), for something bigger. A vision's thread works out with me what I want, plans it, and says which efforts can start, each in a thread of its own.
 
 An effort is one branch, one thread and one pull request. It goes from a spec that names its checks, through the build, the proof and a review with fresh eyes, to a pull request, and it is done when every check has its evidence. I decide what is built, what merges and what is released; the agents decide how.
 
@@ -70,7 +70,7 @@ What AEP {{version}} is and does, for the conversation that starts the work and 
 {{loop}}
 
 - An effort is one pull request. Its thread writes the spec, builds, proves each check, has it reviewed by an agent that did not write it, and lands it.
-- A vision is anything bigger. Its thread asks the human what they want, writes the vision and its map of efforts, and stays: it hears each effort's report, and says which can start next.
+- A vision is anything bigger. Its thread puts what it has to know of the human in its reports, a round of questions at a time, writes the vision and its map of efforts, and stays: it hears each effort's report, and says which can start next.
 - A prototype is a rough version to try. A yes to it becomes an effort or a vision.
 - All state is in files in the folder and on the forge, so a new thread can carry on what another left.
 
@@ -92,6 +92,14 @@ What AEP {{version}} is and does, for the conversation that starts the work and 
 - Done has evidence: a command and its result, a picture, a case that was followed through. A check that ran and failed is not done. One that its service never ran says nothing about the work.
 - A check marked `human:` is one only the human can judge, such as how something feels. It is left open for them, and the report names it; where they granted small product decisions, it waits for them after the merge and holds nothing up.
 - "Ready" means a pull request the human may merge as it stands; "merged" means it is on the base branch.
+
+## Pages on the web
+
+An address that a search, a page, a card or the human gave usually opens without a question. One that is remembered or put together may wait for the human's yes, and hold up work they expected to go on by itself. So a search comes first. Often needed:
+
+- Claude projects, and how they work: https://code.claude.com/docs/en/claude-projects.md
+- What each release of AEP brought: https://github.com/saud-alnasser/aep/blob/main/CHANGELOG.md
+- AEP itself: https://github.com/saud-alnasser/aep
 
 ## Who decides
 

@@ -7881,6 +7881,8 @@ section('projects', async () => {
   ok(sent(more).join() === 'aep-settings' && /2026-02-01: No emoji/.test(read(today.settings.file)) && stopsAt('c-same') === '', 'a setting changed by hand while a thread works sends the card it stands on, at the end of that turn', more);
   settle('');
   eq([sent(stopsAt('c-same')), sent(stopsAt('c-same'))], [['aep-settings'], []], 'and put back to what the thread named as it started, it goes again: what was sent last is what counts');
+  settle('floor: frontier\n');
+  ok(cards().settings.stamp !== today.settings.stamp, 'a floor in its older place counts as the roster');
   settle('heartbeat: 3h\n');
   ok(cards().settings.stamp === today.settings.stamp && stopsAt('c-same') === '', 'a setting that stands on no card sends none');
   settle('');
@@ -7891,6 +7893,14 @@ section('projects', async () => {
   fs.writeFileSync(itsPage, itsOwn.replaceAll('Applies when:', 'It applies when:'));
   const fromBeside = (...args) => node(path.join(beside, '.aep', 'scripts', 'aep.mjs'), ['project', ...args], { cwd: beside, env: mine('c-same') });
   eq((json(fromBeside('--cards', '--json').stdout)?.cards ?? []).map(({ stamp }) => stamp), Object.values(today).map(({ stamp }) => stamp), 'a worktree with another AEP makes the same cards as its main checkout');
+  // One place under two names: it knows itself, and asks nobody twice.
+  const linked = path.join(tempDir('projects-linked'), 'shop');
+  fs.mkdirSync(linked);
+  git(linked, 'init', '-q', '-b', 'main');
+  fs.symlinkSync(path.join(repo, '.aep'), path.join(linked, '.aep'), 'junction');
+  const viaLink = node(path.join(linked, '.aep', 'scripts', 'aep.mjs'), ['project', '--cards', '--json'], { cwd: linked, env: mine('c-same') });
+  ok(viaLink.code === 0 && json(viaLink.stdout)?.cards?.length === 4, 'a linked .aep/ makes them itself', viaLink);
+  fs.rmdirSync(path.join(linked, '.aep'));
   const maker = path.join(repo, '.aep', 'scripts', 'cards.mjs');
   fs.renameSync(maker, `${maker}.away`);
   const none = [fromBeside('--cards'), fromBeside('--due')];

@@ -335,7 +335,7 @@ that differ. So a setting changed by hand is found as the next turn of any threa
 next thread. What was sent since the thread began is what the conversation has; before that, what it named: a card sent earlier
 and still not named was lost, and goes again. Where no card is named at all, one goes once a week.
 A thread there gives AEP's reports in Markdown, for that conversation to draw from, since it opens no page, and puts its questions there too: only a grant is asked in the thread.
-They say that no cloud thread is used, which no setting of a project forbids.
+The instructions say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
 app, and names whom to tell where another did. From then on the old one launches nothing and

@@ -29,6 +29,8 @@ would have settled.
   the project draws from them in its own chat: explanations, catch-ups and the rest, also several projects
   in one drawing. A thread's question reaches you there too. Only a standing permission is still asked in the
   thread, since AEP takes that from your own click alone.
+- **It stops less to ask before it opens a web page.** Its guide says to search first, and holds the
+  addresses it needs often.
 - **Its threads carry AEP's names,** such as `#12 · CSV export`.
 - **The project's instructions are its entry point.** They say how work goes and how to use the
   cards. They now say too that a question about the work goes to the thread that has it, and comes to

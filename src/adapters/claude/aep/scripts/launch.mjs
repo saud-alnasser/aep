@@ -262,10 +262,11 @@ function savedIn(here, env) {
 
 function project(root, { flags }, env) {
   const { where } = place(root);
-  const maker = flags.cards || flags.due ? makerOf(where) : null;
+  // The one that is asked to make them asks nobody else, whatever it takes itself for.
+  const maker = (flags.cards || flags.due) && !env.AEP_MAKES_CARDS ? makerOf(where) : null;
   if (maker === '') return flags.due ? { code: 0, output: { state: 'none' } } : stop('the main checkout runs a release of AEP that makes no cards. It makes them once 5.10.1 or later has merged there');
   if (maker) {
-    const ran = spawnSync(process.execPath, [maker, 'project', flags.cards ? '--cards' : '--due', '--json'], { cwd: where.main, encoding: 'utf8', windowsHide: true, timeout: 18000, env });
+    const ran = spawnSync(process.execPath, [maker, 'project', flags.cards ? '--cards' : '--due', '--json'], { cwd: path.dirname(aepOf(where)), encoding: 'utf8', windowsHide: true, timeout: flags.due ? 14000 : 60000, env: { ...env, AEP_MAKES_CARDS: '1' } });
     try {
       return { code: ran.status ?? 1, output: JSON.parse(ran.stdout) };
     } catch {
