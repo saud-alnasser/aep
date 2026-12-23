@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.11.0
+
+3D work, mockups and lasting proposals get one look from somebody who did not make them.
+
+### Added
+
+- **A refinement run for 3D and mockups.** Before you first see one, a helper that saw none of the work
+  looks at the pictures against your own words, and names up to three gaps. The agent that made it fixes what it
+  agrees with, once, and shows you before and after with whether it finds the result acceptable. Say "again" for
+  one more run, or "all the way" to go on until nothing that matters is left.
+- **A second view on proposals.** Where an agent is about to recommend something costly to undo, or
+  something that stays, such as a new process or a dependency, the same helper is asked whether it is
+  worth it, and when. It is not told what the agent recommends.
+- **A helper for both, the eye.** In Claude Code and Grok Build it can open files and nothing else, which
+  keeps a look short. It advises: it gives no score, picks no winner, and changes nothing.
+
+### Upgrading from 5.10.2
+
+Nothing to do. If your model list limits models to named roles, `eye` is a new one; where no entry names it, it
+runs on your default.
+
 ## 5.10.2
 
 AEP keeps itself up to date in a Claude project. Its projects say when AEP itself is at fault, and

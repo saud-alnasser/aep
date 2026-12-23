@@ -65,6 +65,7 @@ Load when it applies:
 | --- | --- |
 | the work has UI | `[[skills/effort/ui]]` |
 | its visible part works | `[[skills/show]]`, and go on |
+| 3D, mockup, lasting proposal | `[[skills/effort/fresh-look]]` |
 | a choice will not settle on paper, or the design is novel | `[[skills/effort/sharpen]]` |
 | a fix did not hold | `[[skills/effort/verify]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |

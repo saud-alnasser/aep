@@ -1,5 +1,5 @@
 ---
-use-when: "an effort builds or changes user interface: screens, components, layout, visual style, interaction, or copy"
+use-when: "an effort builds or changes user interface or a 3D scene: screens, components, layout, visual style, interaction, or copy"
 ---
 
 # UI: design it, then prove it in the running app
@@ -62,7 +62,8 @@ label is read.
 Get a rough version working end to end early, and spend most of the time
 looking at it and improving it. Each pass takes the weakest part first, and
 stays only where it beats the old one. Two passes at
-most, unless the human asks for more or a check is not met.
+most, unless the human asks for more or a check is not met. In 3D and
+mockups a fresh look leads the second: `[[skills/effort/fresh-look]]`.
 
 ## Prove it in the running app
 
@@ -74,12 +75,11 @@ it were your product, then look again. A check ticks with a screenshot path.
 ## Keep tests about behaviour
 
 Test what the user can do and see: the action works, the state shows, the error
-is announced. Never pin layout numbers or pixel sizes; they turn every redesign
-into test churn.
+is announced. Never pin layout numbers or pixel sizes.
 
 ## Feedback
 
 When the human reacts to a build, change that build. Their comment belongs to
 this effort, and what they did not mark stays as it was. It becomes a rule only when they say it is a standing principle
 ("always", "never again", "across the app"); then write it in `rules/` as the
-principle, not as the pixel fix.
+principle.

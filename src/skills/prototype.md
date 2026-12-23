@@ -57,7 +57,8 @@ It ends in something the human uses themselves, the way its real users would:
 | a server or a pipeline | send one real thing all the way through |
 | about speed or quality | see it measured beside what there is now |
 
-Use it once yourself, that way, from a clean start. Commit, then:
+Use it once yourself, that way, from a clean start. 3D work and a mockup get one
+fresh look before they are first ready (`[[skills/effort/fresh-look]]`), not after each remark. Commit, then:
 
 ```
 node .aep/scripts/aep.mjs prototype <slug> --ready "<how to try it: a command, an address>"

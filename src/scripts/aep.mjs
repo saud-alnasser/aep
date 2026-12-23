@@ -5871,7 +5871,7 @@ export function route(root, args) {
   const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
   const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
   const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
-  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, lookup, vision, or a specialist such as 3d or ui`);
+  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, eye, scout, lookup, vision, or a specialist such as 3d or ui`);
   const project = projectAgents(aepIn(where.main, where));
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === fields.vision);
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
