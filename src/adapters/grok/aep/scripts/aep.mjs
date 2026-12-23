@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { STANDING, noteStage, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STANDING, noteStage, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, OLD_SETTINGS, SETTINGS_FILE, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -77,12 +77,14 @@ class Stop extends Error {
 
 /** What git said in this scope, by folder and words, or null outside one. */
 let answers = null;
+/** The checkout this command was run in, as git named it, or null. */
+let topSaid = null;
 
 /** Git's questions about refs, commits and settings: the same words give the same answer until something is written. */
 function asksOnly(args) {
   const [command, ...rest] = args[0] === '-c' ? args.slice(2) : args;
   if (command === 'remote') return rest.length === 0;
-  if (command === 'config') return rest.length === 1 || (rest.length === 2 && rest[0].startsWith('--type'));
+  if (command === 'config') return rest.length === 1 || rest.join(' ') === '--list --null' || (rest.length === 2 && rest[0].startsWith('--type'));
   if (command === 'worktree') return rest[0] === 'list';
   // Two commits; the working tree is asked again.
   if (command === 'diff') return rest.some((word) => /^[^-].*\.\./.test(word)) || (!rest.includes('--') && rest.filter((word) => !word.startsWith('-')).length === 2 && rest.some((word) => /^[0-9a-f]{40}$/.test(word)));
@@ -126,10 +128,42 @@ function git(cwd, args, options = {}) {
   const key = JSON.stringify([cwd, args, options.input ?? null]);
   const known = answers.said.get(key);
   if (known && (options.allowFail || known.said !== null)) return known.said;
-  const said = runGit(cwd, args, options);
+  const inConfig = options.allowFail ? fromConfig(cwd, args) : undefined;
+  const said = inConfig === undefined ? runGit(cwd, args, options) : inConfig;
   const settled = SETS.has(args[0]) || (args[0] === 'rev-parse' && (args[1].startsWith('--show-') || (/\/HEAD$/.test(args[2] ?? '') && said && said !== args[2])));
   answers.said.set(key, { said, settled });
   return said;
+}
+
+/**
+ * What `git remote` or `git config <key>` says, read from one listing of the whole
+ * configuration: a command asks four or more of these, and each start of git costs more
+ * than its answer. `undefined` where the listing does not settle it, so git is asked itself.
+ */
+function fromConfig(cwd, args) {
+  const [command, ...rest] = args;
+  const remotes = command === 'remote' && rest.length === 0;
+  const plain = command === 'config' && rest.length === 1 && /^[\w-]+\.(?:[^=\n]*\.)?[\w-]+$/.test(rest[0]);
+  const longPaths = command === 'config' && rest.join(' ') === '--type=bool core.longpaths';
+  if (!remotes && !plain && !longPaths) return undefined;
+  const listed = git(cwd, ['config', '--list', '--null'], { allowFail: true });
+  if (listed === null) return undefined;
+  const entries = listed.split('\0').filter(Boolean).map((entry) => {
+    const at = entry.indexOf('\n');
+    return at < 0 ? [entry, null] : [entry.slice(0, at), entry.slice(at + 1)];
+  });
+  if (remotes) {
+    const keys = entries.flatMap(([key, value]) => { const [, name, part] = /^remote\.([^]+)\.([^.]+)$/.exec(key) ?? []; return name ? [{ name, part, value }] : []; });
+    const named = new Set(keys.map(({ name }) => name));
+    // One without an address, or with a name git refuses, is git's own to list.
+    return [...named].every((name) => /^\w/.test(name) && keys.some((one) => one.name === name && one.part === 'url' && one.value)) ? [...named].sort((a, b) => (a < b ? -1 : 1)).join('\n') : undefined;
+  }
+  // A section and a name have no case, what stands between them has.
+  const key = rest.at(-1).replace(/^[^.]+|[^.]+$/g, (part) => part.toLowerCase());
+  const said = entries.filter(([name]) => name === key).at(-1);
+  if (!said) return null;
+  if (longPaths) return /^(?:true|false)$/.test(said[1] ?? '') ? said[1] : undefined;
+  return said[1] === null ? undefined : said[1].replace(/\s+$/, '');
 }
 
 /** Drops what git said so far in this scope: after a wait, or a program that may have moved a ref, it is asked again. */
@@ -338,9 +372,11 @@ function baseName(base, repo) {
 
 /** The repository this run stands in, its main checkout, and where `.aep/` sits in both. */
 export function locate(root) {
-  const [repo, inner = ''] = git(path.dirname(root), ['rev-parse', '--show-toplevel', '--show-prefix']).split(/\r?\n/);
+  // Where the command was run said it already, for the one just above `root`.
+  const [repo, inner = ''] = topSaid && path.dirname(root) === path.resolve(topSaid) ? [topSaid] : git(path.dirname(root), ['rev-parse', '--show-toplevel', '--show-prefix']).split(/\r?\n/);
   const aepRel = `${inner}${path.basename(root)}`.replace(/\/+$/, '');
-  const main = worktreeList(repo)[0]?.path ?? repo;
+  // The same folder in the same words as everybody asks it by, so that it is asked once.
+  const main = worktreeList(path.resolve(repo))[0]?.path ?? repo;
   return { repo: path.resolve(repo), main, aepRel, root };
 }
 
@@ -775,9 +811,12 @@ function recalled(where, base, copy) {
   };
 }
 
-/** Every branch here and on a remote as last fetched, with its commit. */
-const tipsOf = (where) => new Map((git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
-  .split(/\r?\n/).map((line) => line.split(' ')));
+/** Every branch here and on a remote as last fetched, `[whole name, short name, commit]`: one question for both below. */
+const refsOf = (where) => (git(where.repo, ['for-each-ref', '--format=%(refname) %(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+  .split(/\r?\n/).filter(Boolean).map((line) => line.split(' '));
+
+/** Each of them by its short name, with its commit. */
+const tipsOf = (where) => new Map(refsOf(where).map(([, name, commit]) => [name, commit]));
 
 /** Answers kept in the main checkout's scratch, each under the commits it follows from: `once(name, key, of)` asks again where the key moved, or is null. */
 function keptAnswers(where, name) {
@@ -809,8 +848,7 @@ function keptAnswers(where, name) {
 }
 
 function localBranches(where) {
-  return (git(where.repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { allowFail: true }) ?? '')
-    .split(/\r?\n/).filter(Boolean);
+  return refsOf(where).filter(([whole]) => whole.startsWith('refs/heads/')).map(([, name]) => name);
 }
 
 /** True where `ref` carries the effort's `spec.md`. */
@@ -2848,7 +2886,7 @@ function judgeOf(where, key, surface) {
     return typeof said === 'string' ? said.trim() : '';
   };
   const base = knownBase(where);
-  const command = base ? saidIn((rel) => showAt(where.repo, base, `${where.aepRel}/${rel}`)) : '';
+  const command = base ? saidIn(settingsAt(where, base)) : '';
   const own = surface ? saidIn(readerOf(aepIn(surface, where))) : command;
   return { command, base, ...(own !== command ? { proposed: own } : {}) };
 }
@@ -3030,7 +3068,7 @@ const LONG_REST_MS = 20 * 3600000;
 /** The project's `long:` and when it runs, read from the base as the gate is; `landing` where nothing says. */
 function longOf(where, surface = null) {
   const asked = judgeOf(where, 'long', surface);
-  const when = asked.base ? committedSettings((rel) => showAt(where.repo, asked.base, `${where.aepRel}/${rel}`)).fields['long-when'] : null;
+  const when = asked.base ? committedSettings(settingsAt(where, asked.base)).fields['long-when'] : null;
   return { ...asked, when: when === 'nightly' ? 'nightly' : 'landing' };
 }
 
@@ -4915,6 +4953,33 @@ function showAt(repo, ref, file) {
   return git(repo, ['show', `${ref}:${file}`], { allowFail: true });
 }
 
+/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
+export function settingsAt(where, ref) {
+  const files = [...OLD_SETTINGS, SETTINGS_FILE];
+  const ask = (rel) => showAt(where.repo, ref, `${where.aepRel}/${rel}`);
+  const said = git(where.repo, ['cat-file', '--batch'], { allowFail: true, input: files.map((rel) => `${ref}:${where.aepRel}/${rel}\n`).join('') });
+  // A size counts bytes, so where a letter was no UTF-8 the sizes no longer fit the text.
+  if (said === null || said.includes('\uFFFD')) return ask;
+  const known = new Map();
+  let left = Buffer.from(`${said}\n`, 'utf8');
+  for (const rel of files) {
+    const end = left.indexOf(10);
+    const head = left.toString('utf8', 0, Math.max(end, 0));
+    left = left.subarray(end + 1);
+    if (head === `${ref}:${where.aepRel}/${rel} missing`) {
+      known.set(rel, null);
+      continue;
+    }
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(head)?.[1] ?? NaN);
+    // The last one lost the empty lines it ended with, as every answer of git's does here.
+    if (!Number.isFinite(size) || (left.length <= size && rel !== files.at(-1))) return ask;
+    known.set(rel, left.toString('utf8', 0, size).replace(/\s+$/, ''));
+    left = left.subarray(size + 1);
+  }
+  if (left.toString('utf8').trim()) return ask;
+  return (rel) => (known.has(rel) ? known.get(rel) : ask(rel));
+}
+
 function frontmatterOf(text) {
   const match = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? '');
   return match ? parseFrontmatterBlock(match[1]).fields : {};
@@ -6623,6 +6688,7 @@ const COMMANDS = {
  */
 function rootFromCwd() {
   const top = git(process.cwd(), ['rev-parse', '--show-toplevel'], { allowFail: true });
+  topSaid = top;
   if (top && fs.existsSync(path.join(top, '.aep', 'protocol.md'))) return path.join(path.resolve(top), '.aep');
   return resolveAepRoot(null, import.meta.url);
 }

@@ -17,9 +17,12 @@ one that says how to do its own work does not. Handling the cards is the excepti
 
 Claude gives them to the conversation and to every thread, so they say which of the two they
 speak of. They hold what does not change from week to week. AEP knows them again by the name of
-the settings card. `{{about}}` is what `AGENTS.md` opens with, never a line about AEP.
+the settings card. `{{about}}` is what `AGENTS.md` opens with, never a line about AEP. The first
+and the last line mark AEP's part, so that a new one takes its place and the human's own words stay.
 
 ```instructions
+AEP's part, stamp {{stamp}}. It ends where it says so; what stands outside it is my own.
+
 This project builds {{project}}. It lives on my computer, in {{main}}, and all its work happens there: I use no cloud threads for it.
 
 {{about}}
@@ -33,6 +36,10 @@ Work starts in one of three ways: a prototype (/aep:prototype), to try an idea b
 An effort is one branch, one thread and one pull request. It goes from a spec that names its checks, through the build, the proof and a review with fresh eyes, to a pull request, and it is done when every check has its evidence. I decide what is built, what merges and what is released; the agents decide how.
 
 What may merge, and what a thread may do without asking, I settle with AEP in the threads. So a question about the work goes to the thread that has it, and comes to me, in the project's own chat, where that thread's report says it needs me: I talk to the conversation, not to its threads. Only a permission that holds from then on is asked in the thread, since AEP takes it from my own click there. Their reports say what comes next and what needs me; how you run them is up to you.
+
+## What I am shown
+
+I read the project's own chat, so what teaches me something is drawn there, right in the message: a plan, options, how or why a thing works. Where things are comes from a thread that ran /aep:catchup there, drawn from its report. The card `aep-<release>-skills` has how, also for a version to try.
 
 ## The cards
 
@@ -49,6 +56,9 @@ They stand among this project's shared files, as `cards/<name>.md`. An index in 
 - Where a card is missing or in doubt, any thread at work in that folder can send it: ask it to run `node .aep/scripts/aep.mjs project --cards` and attach what that writes. A project on a release before 5.10.1 has none to send: its threads answer, and /aep:manage in one of them brings it up to date.
 - A card that comes in replaces its file and its line in the index, as it is. Where a project's card then names another release, the cards of a release that no project's card names any more go, with their lines.
 - What a card asks of the agent that does the work is for the threads. What none says, a thread reads in the folder: one that runs /aep:catchup says what is open, what changed and what waits for me.
+- This part renews itself the same way: where it changed, a thread hands over the new one, which takes the place of this one. What I wrote myself stays as it is.
+
+AEP's part ends here.
 ```
 
 ## The guide card
@@ -99,6 +109,7 @@ What follows is the same for all three:
 - Where the effort belongs to a vision, its report goes on to the vision's thread, which plans from it.
 - Done has evidence: a command and its result, a picture, a case that was followed through. A check that ran and failed is not done. One that its service never ran says nothing about the work.
 - A check marked `human:` is one only the human can judge, such as how something feels. It is left open for them, and the report names it; where they granted small product decisions, it waits for them after the merge and holds nothing up.
+- A line that opens with `AEP fault:` is about AEP and not about this project: AEP did something wrong, or stopped work it means to let through. It goes, word for word, where the human's AEP settings send those, once for each fault. Where they name no place, the human hears of it once.
 - "Ready" means a pull request the human may merge as it stands; "merged" means it is on the base branch.
 
 ## Pages on the web
@@ -108,6 +119,10 @@ An address that a search, a page, a card or the human gave usually opens without
 - Claude projects, and how they work: https://code.claude.com/docs/en/claude-projects.md
 - What each release of AEP brought: https://github.com/saud-alnasser/aep/blob/main/CHANGELOG.md
 - AEP itself: https://github.com/saud-alnasser/aep
+
+## A new release of AEP
+
+Told that there is one, a project upgrades itself: one thread there runs `/aep:manage`, at the next pause between efforts and not in the middle of one. It goes on as far as nothing in it is the human's, and its report names what is. Once it has merged, each open effort takes it in at its own thread's next pause.
 
 ## Who decides
 

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.10.1
+**Version:** 5.10.2
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -320,7 +320,7 @@ the threads its own way, and AEP keeps what no app has: the plan, the grants, th
 the merge. In a Claude project the conversation that starts the threads runs in Anthropic's
 cloud and reads nothing here, so the vision's thread plans and names what to start, and the
 project starts it and passes each report back. `aep project` prints the
-project's instructions, that conversation's `AGENTS.md`: what the folder is, how work goes, and how it uses its cards.
+project's instructions, that conversation's `AGENTS.md`: what the folder is, how work goes, how the human is shown things, and how it uses its cards.
 A card is a page of AEP made for that conversation, which reads nothing on this computer; `aep project --cards`
 writes them from the real files, never by hand (13): one for the project, one set for the release of AEP it runs, so
 that projects on different releases each have the right one, and one for the human's settings. They inform and
@@ -329,13 +329,22 @@ A card reports a permission and is none: AEP reads each where the human's answer
 Each thread is given the same instructions, so they name which of the two they speak to.
 The Stop hook keeps both current, since Claude fills in no placeholder and reads no file of this computer. As a turn ends
 in a thread a project started, it has the thread hand over the instructions, with the cards, where the project was told
-nothing of AEP, and once where what it was told is from before the cards. Where the instructions speak of cards, it compares
+nothing of AEP, and once where what it was told is from before the cards. AEP's part of the instructions opens with a stamp
+and ends with a line that says so. Where the saved ones are this folder's and have another stamp than today's, a thread hands over the new text
+as a file, to take the place of AEP's part alone: once, and a second and last time a week later where a thread that began since shows it was not saved. The
+human's own words are around that part, are never repeated, and change no stamp. Where the instructions speak of cards, it compares
 the stamps the conversation named as it started the thread with today's cards, and has the thread send, as files, those
 that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the
 next thread. What was sent since the thread began is what the conversation has; before that, what it named: a card sent earlier
 and still not named was lost, and goes again. Where no card is named at all, one goes once a week.
 A thread there gives AEP's reports in Markdown, for that conversation to draw from, since it opens no page, and puts its questions there too: only a grant is asked in the thread.
 The instructions say that no cloud thread is used, which no setting of a project forbids.
+
+A thread there names a fault of AEP's own, where AEP does other than its pages say or stops work they let through, in one line of
+its report, `AEP fault: …`, with nothing of the project in it; the conversation passes it on where the human's own settings say, and nothing
+is sent by AEP. A wish or one project's friction goes to `friction.md`. Told that a release is out, a project upgrades itself with `/aep:manage` at a
+pause between efforts, asks nothing on the way and names in its report what is the human's; it merges under that project's own grant, and each
+open effort takes it in at its thread's next pause.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
 app, and names whom to tell where another did. From then on the old one launches nothing and
@@ -1434,8 +1443,8 @@ need a thing. Nothing here deletes or ends anything on its own.
   worktree or a builder's, and the containers Docker Compose or a dev container
   started from it. Windows and macOS do not say a program's folder, so the guard
   also records each command left running (in the background, `&`, `nohup`,
-  `Start-Process`), and a program with its words that starts within ten minutes of
-  it and goes to no other folder is on the list, marked as known by its words. Agents, editors, what these start themselves, terminals, and the
+  `Start-Process`), with the session's own program where the runtime names it, and a program with its words that starts within ten minutes of
+  it and goes to no other folder is on the list, marked as known by its words. One that stands under another session is that session's. Agents, editors, what these start themselves, terminals, and the
   asking command with its parents and its pipe are left out. One is ended with
   what it started and nothing else: a program older than its seeming parent was
   never its child, since Windows gives an ended program's number to a new one, and

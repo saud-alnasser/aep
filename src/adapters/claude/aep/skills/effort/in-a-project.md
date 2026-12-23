@@ -16,6 +16,10 @@ what matters.
   the conversation draws from it, and can open neither. A version's pictures go as files.
 - **A drawing** is made here only where they ask in the thread itself: as HTML in a
   message of its own (`post_widget`).
+- **A fault of AEP's own** is one line of the report, `AEP fault: <what was run, what came of it, what
+  should have>`, with its release and nothing of this project in it. It is one where AEP does other than its pages
+  say, or stops work they let through, and you saw it happen. A wish, or friction only this
+  project has, goes to `friction.md`.
 - **The name** is `aep`'s own, with no project before it. Set it by `rename_thread` once the effort
   has a number, or give it in the report.
 

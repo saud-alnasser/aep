@@ -14,7 +14,8 @@ release, or the human asks whether everything is up to date:
 `[[skills/manage/upgrade]]`. It replaces AEP's files, then `aep upgrade` lists
 everything else that still has an older release's shape, whichever upgrade left
 it: the repository's pages, open pull requests and issues, and the human's own
-files. The human says which to update, once, and you update those.
+files. The human says which to update, once, and you update those; told of a
+release by a message, you ask nothing on the way.
 
 To bring a repository to this release as if it had started on it, its pages
 rewritten from the code and its finished efforts in this format:

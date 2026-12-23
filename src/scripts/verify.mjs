@@ -6484,7 +6484,7 @@ section('knowledge', async () => {
   eq(on('src/billing/main.js'), ['contexts/billing.md', 'references/build.md'], 'and the other pages are still found');
 });
 
-section('speed', () => {
+section('speed', async () => {
   // What costs time is starting git, so what is counted is how often, not how long.
   const repo = installedRepo('speed');
   const aep = aepIn(repo);
@@ -6499,8 +6499,34 @@ section('speed', () => {
   const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
   for (const command of ['status', 'board', 'catchup']) {
     const list = asked(script, [command], repo);
-    ok(list.length > 0 && twice(list, /^remote$/) === 0 && list.length < 45, `aep ${command} asks git which remotes there are once, and starts it ${list.length} times`, list);
+    ok(list.length > 0 && !list.some((line) => /^remote$|^config (?!--list)|^show \S+:\.aep\/(?:settings|rules\/)/.test(line)) && twice(list, /^(?:config|cat-file --batch$)/) === 0 && list.length < 25, `aep ${command} asks git its remotes and settings in one go, and starts it ${list.length} times`, list);
   }
+  // Settings in another encoding lose nothing: their size in bytes is not the text's.
+  const { settingsAt } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const latin = makeRepo('speed-latin');
+  fs.mkdirSync(path.join(latin, '.aep'), { recursive: true });
+  const gateIn = (text) => { fs.writeFileSync(path.join(latin, '.aep', 'settings.md'), Buffer.from(text, 'latin1')); git(latin, 'add', '-A'); git(latin, 'commit', '-qm', 'chore: settings'); return /^gate: (.*)$/m.exec(settingsAt({ repo: latin, aepRel: '.aep' }, 'HEAD')('settings.md'))?.[1]; };
+  eq([gateIn('---\nlong: npm run e2e # caf\xe9 \xe9\xe9\xe9\xe9\ngate: npm test'), gateIn('---\nlong: x\ngate: npm test\n---\n')], ['npm test', 'npm test'], 'settings saved in another encoding keep their gate');
+  // Read from one listing, git's configuration says what git itself says of it.
+  const odd = makeRepo('speed-config');
+  const { askingOnce, primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const both = () => { const [alone, once] = [(work) => work(), askingOnce].map((way) => way(() => [primaryRemote(odd), resolveBase(odd)])); return [once, JSON.stringify(alone) === JSON.stringify(once)]; };
+  const says = [both()];
+  for (const name of ['zeta', 'My.Fork', 'beta']) git(odd, 'remote', 'add', name, `https://example.invalid/${name}.git`);
+  says.push(both());
+  git(odd, 'config', 'Checkout.DefaultRemote', 'beta');
+  says.push(both());
+  git(odd, 'config', 'remote.pushDefault', 'My.Fork');
+  says.push(both());
+  git(odd, 'config', '--add', 'remote.pushDefault', 'zeta');
+  says.push(both());
+  git(odd, 'config', 'branch.main.remote', 'My.Fork');
+  says.push(both());
+  git(odd, 'config', 'init.defaultBranch', 'nowhere');
+  git(odd, 'config', 'remote.lost.prune', 'true');
+  fs.appendFileSync(path.join(odd, '.git', 'config'), '[aep]\n\tbare\n');
+  says.push(both());
+  eq(says, [null, null, 'beta', 'My.Fork', 'zeta', 'My.Fork', 'My.Fork'].map((name) => [[name, 'main'], true]), 'and one listing of the configuration gives the remote and the base that asking git each time does');
   const surface = path.join(repo, '.aep', 'worktrees', '1-one');
   const stop = (cwd) => asked(path.join(HOOKS, 'stop.mjs'), [], cwd, JSON.stringify({ cwd, session_id: 's', stop_hook_active: false }));
   eq([stop(surface), stop(repo), stop(path.join(surface, '.aep'))], [[], [], []], 'the Stop hook starts nothing while a check is open, or in the main checkout');
@@ -6882,6 +6908,32 @@ section('footprint', async () => {
   eq(foot.programsIn([surface], strange, { starts: starts.slice(0, 1), effort: '1-tidy' }), [], 'one that goes to another folder, or starts long after, is somebody else\'s');
   ok(foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).every((one) => one.guess), 'and one known by its words says so');
   eq([foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).map((one) => one.id), foot.programsIn([surface], noFolder, { starts, effort: '2-other' }).map((one) => one.id)], [['30', '34'], ['33']], 'where no folder is told, a program is found by the command that left it running, for the effort that ran it last');
+  // Two sessions at once: each has a `sleep 5` of its own, and one whose session ended has nobody above it.
+  const sleeps = [
+    { pid: 60, parent: 1, started: when(0), command: 'claude.exe --output-format stream-json' },
+    { pid: 61, parent: 60, started: when(11), command: 'bash.exe -c "read line; eval $line"' },
+    { pid: 62, parent: 61, started: when(12), command: '"C:\\Program Files\\Git\\usr\\bin\\sleep.exe" 5' },
+    { pid: 70, parent: 1, started: when(0), command: 'claude.exe --output-format stream-json' },
+    { pid: 71, parent: 70, started: when(11), command: 'bash.exe -c "read line; eval $line"' },
+    { pid: 72, parent: 71, started: when(12), command: '"C:\\Program Files\\Git\\usr\\bin\\sleep.exe" 5' },
+    { pid: 80, parent: 999, started: when(12), command: 'sleep 5' },
+  ];
+  const slept = (host) => foot.programsIn([surface], sleeps, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'sleep 5; gh pr checks 1 --watch', ...(host ? { host } : {}) }], effort: '1-tidy' }).map((one) => one.id);
+  eq([slept(60), slept(null)], [['62', '80'], ['62', '72', '80']], 'the same words under another session are that session\'s; what this one left, its shell gone too, is listed, and so is each where the record names no session');
+  const nested = [{ pid: 90, parent: 1, started: when(0), command: 'claude.exe' }, { pid: 91, parent: 90, started: when(1), command: 'codex.exe exec' }, { pid: 92, parent: 91, started: when(11), command: 'bash.exe -c "read line; eval $line"' }, { pid: 93, parent: 92, started: when(12), command: 'node b.js' }];
+  eq(foot.programsIn([surface], nested, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'node b.js', host: 90 }], effort: '1-tidy' }).map((one) => one.id), ['93'], 'one under another app that the session itself runs is the session\'s');
+  const ended = spawnSync(process.execPath, ['-e', '']).pid;
+  const going = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  const twoLeft = path.join(tempDir('footprint-ended'), 'programs.json');
+  fs.writeFileSync(twoLeft, JSON.stringify([ended, going.pid].map((pid) => ({ pid, parent: 999, started: when(12), command: 'node b.js' }))));
+  const usual = process.env.AEP_PROGRAMS;
+  process.env.AEP_PROGRAMS = twoLeft;
+  const stillThere = foot.runningIn([surface], { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'node b.js' }], effort: '1-tidy' }).items.map((one) => one.id);
+  if (usual === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = usual;
+  going.kill();
+  eq(stillThere, [String(going.pid)], 'one known by its words that has ended by then is not listed');
+  const { effortOf } = await load(path.join(HOOKS, 'guard.mjs'));
+  eq(['cd ./.aep/worktrees/*-fix && x', 'cd ./.aep/worktrees/$s', 'cd ./.aep/worktrees/9*/a', 'ls ./.aep/worktrees/9-fix/a', 'ls ./.aep/worktrees/9-fix.b1/a', 'ls .aep/worktrees/9-fix/a'].map((command) => effortOf({ main: repo, top: repo }, repo, command)), [null, null, null, '9-fix', '9-fix', '9-fix'], 'a name the shell still fills in is no effort\'s');
   const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
   hook('Bash', { command: 'node server.js' });
   hook('Bash', { command: 'npm test 2>&1 | tail && echo done' });
@@ -6890,7 +6942,18 @@ section('footprint', async () => {
   hook('Bash', { command: 'node b.js & sleep 1' });
   hook('PowerShell', { command: 'Start-Process node -ArgumentList c.js' });
   eq(startsNow(), [['1-tidy', 'node server.js'], ['1-tidy', 'node b.js & sleep 1'], ['1-tidy', 'Start-Process node -ArgumentList c.js']], 'one left running is');
-
+  const before = read(ledger);
+  const wrote = (pid) => { fs.writeFileSync(ledger, before); node(path.join(HOOKS, 'guard.mjs'), [], { cwd: surface, env: { ...ENV, CLAUDE_PID: pid }, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node d.js', run_in_background: true }, cwd: surface }) }); return json(read(ledger).trim().split('\n').at(-1)); };
+  const [hosted, bare] = [wrote('4242'), wrote('')];
+  eq([hosted.start, hosted.host, bare.start, 'host' in bare], ['node d.js', 4242, 'node d.js', false], 'with the program the session is, where Claude Code names it');
+  fs.writeFileSync(ledger, before);
+  const inherited = process.env.CLAUDE_PID;
+  process.env.CLAUDE_PID = '4242';
+  bridged.judge('codex', { tool_name: 'Bash', tool_input: { command: 'nohup node e.js &' }, cwd: surface });
+  if (inherited === undefined) delete process.env.CLAUDE_PID; else process.env.CLAUDE_PID = inherited;
+  const other = json(read(ledger).trim().split('\n').at(-1));
+  eq([other.start, 'host' in other], ['nohup node e.js &', false], 'and never for another runtime, which only inherited that number');
+  fs.writeFileSync(ledger, before);
   const docker = [{ ID: 'c1', Names: 'db', Image: 'postgres', Labels: `a=b,com.docker.compose.project.working_dir=${surface}` }, { ID: 'c2', Names: 'other', Image: 'redis', Labels: 'com.docker.compose.project.working_dir=/elsewhere' }];
   eq(foot.containersIn([surface], `${docker.map((one) => JSON.stringify(one)).join('\n')}\n`).map((one) => [one.id, one.what]), [['c1', 'db (postgres)']], 'a container Docker started from the worktree is listed, and no other');
 
@@ -7877,15 +7940,55 @@ section('projects', async () => {
   write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
   const record = path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json');
   ok(stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where what the project was told cannot be read, in the human\'s own session, or twice in a turn');
+  const toSave = (reason) => { const file = /^- (\S+) \(the project's instructions, stamp [0-9a-f]{6}\)$/m.exec(reason ?? '')?.[1]; return file ? read(file) : null; };
   const handed = stops('p-fresh');
-  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && handed.reason.endsWith(now.trim()) && (handed.reason.match(/^- \S+ \(card \S+ [0-9a-f]{6}\)$/gm) ?? []).length === 4, 'a fresh project\'s first thread hands it AEP\'s instructions, with the cards', handed);
+  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && toSave(handed.reason) === now && (handed.reason.match(/^- \S+ \(card \S+ [0-9a-f]{6}\)$/gm) ?? []).length === 4, 'a fresh project\'s first thread hands it AEP\'s instructions, with the cards', handed);
   ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
   fs.rmSync(record);
   const renewed = stops('p-older')?.reason ?? '';
-  ok(/from an older AEP/.test(renewed) && /keep every word the human wrote themselves/.test(renewed) && renewed.endsWith(now.trim()) && !/Mine: speak/.test(renewed) && stops('p-older') === null, 'one with the instructions of an older AEP is offered the new ones, with the human\'s own words left to them', renewed);
+  ok(/from an older AEP/.test(renewed) && /keep every word the human wrote themselves/.test(renewed) && toSave(renewed) === now && !/Mine: speak/.test(renewed) && stops('p-older') === null, 'one with the instructions of an older AEP is offered the new ones, with the human\'s own words left to them', renewed);
   write(repo, '.aep/scratch/runs/.instructions.json', JSON.stringify({ ...json(read(record)), told: 0 }));
   ok(stops('p-older') === null && stops('p-reworded') === null, 'one time only, however long ago');
   fs.rmSync(record);
+  // Saved ones renew as the cards do, by their stamp, and only for what AEP itself wrote.
+  const stampOf = (text) => /^AEP's part, stamp ([0-9a-f]{6})\./.exec(text)?.[1];
+  ok(stampOf(now) && now.trimEnd().endsWith("\nAEP's part ends here.") && now === aep(inProject, 'project').text, 'they open with a stamp, end with a line that says so, and the same files give the same');
+  const silent = (id) => !/instructions/.test(stops(id)?.reason ?? '');
+  given('p-mine', `Mine, before.\n\n${now.replace('How the work goes', 'How work goes with me')}\n## Standing rules\n\n- Mine, after.`);
+  ok(silent('p-mine'), 'the human\'s own words, around AEP\'s part and in it, are no change');
+  write(repo, 'AGENTS.md', '# Shop\n\nA shop for tea and cake.\n\n## Start here\n');
+  const next = aep(inProject, 'project').text;
+  given('p-next', next);
+  eq(['p-mine', 'p-next'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['changed', 'cards'], 'saved ones that AEP would write otherwise today are told from today\'s');
+  const anew = stops('p-mine')?.reason ?? '';
+  ok(/would write otherwise today/.test(anew) && toSave(anew) === next && stampOf(next) !== stampOf(now) && /in place of AEP's part/.test(anew) && !/Mine, (?:before|after)/.test(anew), 'a text of AEP\'s that changed is handed over as a file, to take the place of AEP\'s part alone', anew);
+  ok(silent('p-mine') && silent('p-now') && silent('p-next'), 'once, whichever thread that began before stops next');
+  // As 5.10.1 wrote them: the same folder, and no stamp.
+  fs.rmSync(record);
+  given('p-unstamped', now.split('\n').slice(2, -2).join('\n'));
+  ok(toSave(stops('p-unstamped')?.reason) === next, 'those from before they had a stamp are renewed too');
+  const days = (count) => write(repo, '.aep/scratch/runs/.instructions.json', JSON.stringify({ ...json(read(record)), told: Date.now() - count * 86400000 }));
+  const began = (id, count) => { const file = path.join(config, 'projects', 'some-folder', `${id}.jsonl`); const [head, ...rest] = read(file).split('\n'); fs.writeFileSync(file, [JSON.stringify({ ...json(head), timestamp: new Date(Date.now() - count * 86400000).toISOString() }), ...rest].join('\n')); };
+  days(8);
+  began('p-mine', 9);
+  const early = silent('p-mine');
+  began('p-mine', 1);
+  ok(early && toSave(stops('p-mine')?.reason) === next && silent('p-mine'), 'and once more a week later, where a thread that began since shows that they were never saved');
+  days(8);
+  ok(silent('p-mine'), 'and never a third time');
+  const another = now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another').replace(/stamp [0-9a-f]{6}/, 'stamp abcdef');
+  given('p-two', `${another}\n${next}`);
+  given('p-two-after', `${next}\n${another}`);
+  given('p-curly', next.replace("AEP's part, stamp", 'AEP’s part, stamp'));
+  eq(['p-two', 'p-two-after', 'p-curly'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['cards', 'cards', 'cards'], 'the stamp read is this folder\'s own, beside another folder\'s part and in the human\'s own type');
+  given('p-far', now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another'));
+  fs.rmSync(record);
+  ok(silent('p-far'), 'a thread in a second project\'s folder leaves that project\'s instructions alone');
+  write(repo, 'AGENTS.md', agents);
+  fs.rmSync(record, { force: true });
+  const { guide: faults } = Object.fromEntries((aep(inProject, 'project', '--cards', '--json').out.cards ?? []).map((card) => [/^aep-[\d.]+$/.test(card.name) ? 'guide' : card.name, read(card.file)]));
+  const line = /`AEP fault: [^`]+`/;
+  ok(line.test(read(path.join(repo, '.aep', 'skills', 'effort', 'in-a-project.md')).replace(/\s+/g, ' ')) && /opens with `AEP fault:`/.test(faults) && /\/aep:catchup[^]*`aep-<release>-skills`/.test(now), 'a fault of AEP\'s own has one form, on the thread\'s page and in the guide, and the instructions name the card that says how things are shown');
 
   // The cards: made from the files each time, and stamped by what they say.
   const home = tempDir('projects-home');
@@ -8052,7 +8155,7 @@ section('projects', async () => {
   fs.rmSync(record);
   given('c-elsewhere', now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another').replaceAll(name, 'another'));
   const elsewhere = stopsAt('c-elsewhere');
-  ok(sent(elsewhere).includes(name) && !/The text:|instructions from an older/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
+  ok(sent(elsewhere).includes(name) && !/the project's instructions, stamp/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
   fs.rmSync(record, { force: true });
   const shows = (id) => /^show: .*/m.exec(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['page', 'needs', '--input', '-'], { cwd: repo, env: { ...inside(id), CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, input: '{"question":"Which?","options":[{"name":"A","get":"One."}]}' }).stdout)?.[0] ?? '';
   ok(/^show: the Markdown above, whole.*no page and no artifact/.test(shows('p-1')) && /private artifact titled/.test(shows('p-2')), 'a project\'s thread gives a report in Markdown, for the conversation to draw from, and any other shows its page', [shows('p-1'), shows('p-2')]);
