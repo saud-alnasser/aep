@@ -6501,6 +6501,12 @@ section('speed', async () => {
     const list = asked(script, [command], repo);
     ok(list.length > 0 && !list.some((line) => /^remote$|^config (?!--list)|^show \S+:\.aep\/(?:settings|rules\/)/.test(line)) && twice(list, /^(?:config|cat-file --batch$)/) === 0 && list.length < 25, `aep ${command} asks git its remotes and settings in one go, and starts it ${list.length} times`, list);
   }
+  // Settings in another encoding lose nothing: their size in bytes is not the text's.
+  const { settingsAt } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const latin = makeRepo('speed-latin');
+  fs.mkdirSync(path.join(latin, '.aep'), { recursive: true });
+  const gateIn = (text) => { fs.writeFileSync(path.join(latin, '.aep', 'settings.md'), Buffer.from(text, 'latin1')); git(latin, 'add', '-A'); git(latin, 'commit', '-qm', 'chore: settings'); return /^gate: (.*)$/m.exec(settingsAt({ repo: latin, aepRel: '.aep' }, 'HEAD')('settings.md'))?.[1]; };
+  eq([gateIn('---\nlong: npm run e2e # caf\xe9 \xe9\xe9\xe9\xe9\ngate: npm test'), gateIn('---\nlong: x\ngate: npm test\n---\n')], ['npm test', 'npm test'], 'settings saved in another encoding keep their gate');
   // Read from one listing, git's configuration says what git itself says of it.
   const odd = makeRepo('speed-config');
   const { askingOnce, primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
@@ -6914,8 +6920,10 @@ section('footprint', async () => {
   ];
   const slept = (host) => foot.programsIn([surface], sleeps, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'sleep 5; gh pr checks 1 --watch', ...(host ? { host } : {}) }], effort: '1-tidy' }).map((one) => one.id);
   eq([slept(60), slept(null)], [['62', '80'], ['62', '72', '80']], 'the same words under another session are that session\'s; what this one left, its shell gone too, is listed, and so is each where the record names no session');
+  const nested = [{ pid: 90, parent: 1, started: when(0), command: 'claude.exe' }, { pid: 91, parent: 90, started: when(1), command: 'codex.exe exec' }, { pid: 92, parent: 91, started: when(11), command: 'bash.exe -c "read line; eval $line"' }, { pid: 93, parent: 92, started: when(12), command: 'node b.js' }];
+  eq(foot.programsIn([surface], nested, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'node b.js', host: 90 }], effort: '1-tidy' }).map((one) => one.id), ['93'], 'one under another app that the session itself runs is the session\'s');
   const { effortOf } = await load(path.join(HOOKS, 'guard.mjs'));
-  eq(['cd ./.aep/worktrees/*-fix && x', 'cd ./.aep/worktrees/$s', 'cd ./.aep/worktrees/9*/a', 'ls ./.aep/worktrees/9-fix/a', 'ls ./.aep/worktrees/9-fix.b1/a'].map((command) => effortOf({ main: repo, top: repo }, repo, command)), [null, null, null, '9-fix', '9-fix'], 'a name the shell still fills in is no effort\'s');
+  eq(['cd ./.aep/worktrees/*-fix && x', 'cd ./.aep/worktrees/$s', 'cd ./.aep/worktrees/9*/a', 'ls ./.aep/worktrees/9-fix/a', 'ls ./.aep/worktrees/9-fix.b1/a', 'ls .aep/worktrees/9-fix/a'].map((command) => effortOf({ main: repo, top: repo }, repo, command)), [null, null, null, '9-fix', '9-fix', '9-fix'], 'a name the shell still fills in is no effort\'s');
   const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
   hook('Bash', { command: 'node server.js' });
   hook('Bash', { command: 'npm test 2>&1 | tail && echo done' });
@@ -6924,7 +6932,18 @@ section('footprint', async () => {
   hook('Bash', { command: 'node b.js & sleep 1' });
   hook('PowerShell', { command: 'Start-Process node -ArgumentList c.js' });
   eq(startsNow(), [['1-tidy', 'node server.js'], ['1-tidy', 'node b.js & sleep 1'], ['1-tidy', 'Start-Process node -ArgumentList c.js']], 'one left running is');
-
+  const before = read(ledger);
+  const wrote = (pid) => { fs.writeFileSync(ledger, before); node(path.join(HOOKS, 'guard.mjs'), [], { cwd: surface, env: { ...ENV, CLAUDE_PID: pid }, input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'node d.js', run_in_background: true }, cwd: surface }) }); return json(read(ledger).trim().split('\n').at(-1)); };
+  const [hosted, bare] = [wrote('4242'), wrote('')];
+  eq([hosted.start, hosted.host, bare.start, 'host' in bare], ['node d.js', 4242, 'node d.js', false], 'with the program the session is, where Claude Code names it');
+  fs.writeFileSync(ledger, before);
+  const inherited = process.env.CLAUDE_PID;
+  process.env.CLAUDE_PID = '4242';
+  bridged.judge('codex', { tool_name: 'Bash', tool_input: { command: 'nohup node e.js &' }, cwd: surface });
+  if (inherited === undefined) delete process.env.CLAUDE_PID; else process.env.CLAUDE_PID = inherited;
+  const other = json(read(ledger).trim().split('\n').at(-1));
+  eq([other.start, 'host' in other], ['nohup node e.js &', false], 'and never for another runtime, which only inherited that number');
+  fs.writeFileSync(ledger, before);
   const docker = [{ ID: 'c1', Names: 'db', Image: 'postgres', Labels: `a=b,com.docker.compose.project.working_dir=${surface}` }, { ID: 'c2', Names: 'other', Image: 'redis', Labels: 'com.docker.compose.project.working_dir=/elsewhere' }];
   eq(foot.containersIn([surface], `${docker.map((one) => JSON.stringify(one)).join('\n')}\n`).map((one) => [one.id, one.what]), [['c1', 'db (postgres)']], 'a container Docker started from the worktree is listed, and no other');
 
@@ -7945,6 +7964,13 @@ section('projects', async () => {
   const early = silent('p-mine');
   began('p-mine', 1);
   ok(early && toSave(stops('p-mine')?.reason) === next && silent('p-mine'), 'and once more a week later, where a thread that began since shows that they were never saved');
+  days(8);
+  ok(silent('p-mine'), 'and never a third time');
+  const another = now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another').replace(/stamp [0-9a-f]{6}/, 'stamp abcdef');
+  given('p-two', `${another}\n${next}`);
+  given('p-two-after', `${next}\n${another}`);
+  given('p-curly', next.replace("AEP's part, stamp", 'AEP’s part, stamp'));
+  eq(['p-two', 'p-two-after', 'p-curly'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['cards', 'cards', 'cards'], 'the stamp read is this folder\'s own, beside another folder\'s part and in the human\'s own type');
   given('p-far', now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another'));
   fs.rmSync(record);
   ok(silent('p-far'), 'a thread in a second project\'s folder leaves that project\'s instructions alone');

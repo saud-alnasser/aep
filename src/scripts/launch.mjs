@@ -258,8 +258,8 @@ function savedIn(here, env, where) {
   const said = projectSaid(here.session, env);
   if (said === null) return null;
   if (said.includes(SETTINGS_CARD)) {
-    const here = said.includes(`in ${where.main.replace(/\\/g, '/')}, and all its work`);
-    return here && stampIn(said) !== instructionsFor(where).stamp ? 'changed' : 'cards';
+    const stamp = stampIn(said, where);
+    return stamp !== null && stamp !== instructionsFor(where).stamp ? 'changed' : 'cards';
   }
   return /\/aep:(?:vision|effort)\b/.test(said) ? 'older' : 'missing';
 }
@@ -312,8 +312,8 @@ function due(where, saved, here, env) {
   const told = instructionsFor(where);
   const lately = Date.now() - last.told < HANDED_MS;
   // Whoever keeps older instructions has answered, so they are offered the new ones one time. A changed text goes
-  // once too: a thread knows only what was saved as it began, so only one that began later shows that it was lost.
-  const instructions = { missing: !lately, older: !last.offered, changed: last.text !== told.stamp || (!lately && start.at > last.told) }[saved] ?? false;
+  // once too, and a second time where a thread that began later shows that it was lost, or left out on purpose.
+  const instructions = { missing: !lately, older: !last.offered, changed: last.text !== told.stamp || (last.times < 2 && !lately && start.at > last.told) }[saved] ?? false;
   if (['missing', 'older'].includes(saved) && !instructions) return { state: 'none' };
   const all = cardsOf(where);
   const names = /\bcards? \S+ [0-9a-f]{6}\b/i.test(start.words) || all.some((card) => namedIn(start.words, card).length);
@@ -321,7 +321,7 @@ function due(where, saved, here, env) {
   if (!cards.length && !instructions) return { state: 'none' };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify({
-    ...(instructions ? { told: Date.now(), offered: true, text: told.stamp } : { told: last.told, offered: last.offered, text: last.text }),
+    ...(instructions ? { told: Date.now(), offered: true, text: told.stamp, times: last.text === told.stamp ? (last.times ?? 1) + 1 : 1 } : { told: last.told, offered: last.offered, text: last.text, times: last.times }),
     cards: { ...last.cards, ...Object.fromEntries(cards.map(({ name, stamp }) => [name, { stamp, at: Date.now() }])) },
   })}\n`, 'utf8');
   const files = writeCards(where, cards).map(cardLine).join('\n');

@@ -37,7 +37,7 @@ the open ones in, without the project's name or anything private: this repositor
 | stops work in a project, loses something, or lets through what only the human may do | alone, as soon as it is fixed |
 | any other | collected; one release at most every 3 days, and only where something waits |
 
-`git log -1 --format=%cs <remote>/main -- src/stamps.json` says when the last one merged. An upgrade interrupts every project, so
+`git log -1 --format=%cs <remote>/main -- src/protocol.md` says when the last one merged. An upgrade interrupts every project, so
 two small releases where one would do are a fault of ours.
 
 ## Make it

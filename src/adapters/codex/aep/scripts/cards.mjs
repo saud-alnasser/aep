@@ -2,7 +2,8 @@
 // this computer: its instructions, and its cards on each project, each release of AEP, and the settings.
 //
 //   instructionsFor(where)     the project's instructions, filled in, `{ stamp, text }`
-//   stampIn(said)              the stamp of the instructions a project has saved, or ''
+//   stampIn(said, where)       the stamp of this folder's instructions as a project has them saved: '' with
+//                              none, null where they are not this folder's
 //   cardsOf(where)             today's cards, `[{ name, stamp, text }]`: this project's, its release's, the settings'
 //   makerOf(where)             whose scripts make them, where that is another copy of AEP
 //   writeCards(where, cards)   writes them to the scratch, `<name>.md` each, and says where
@@ -50,7 +51,11 @@ export function instructionsFor(where) {
   return { stamp, text: text.trimEnd() };
 }
 
-export const stampIn = (said) => /AEP's part, stamp ([0-9a-f]{6})/.exec(said)?.[1] ?? '';
+/** Read just before the sentence that names the folder: a project may keep the parts of two, and may have set the line in its own type. */
+export function stampIn(said, where) {
+  const at = said.indexOf(`in ${slashed(where.main)}, and all its work`);
+  return at < 0 ? null : [...said.slice(0, at).matchAll(/\bstamp ([0-9a-f]{6})\b/g)].at(-1)?.[1] ?? '';
+}
 
 const skillLines = () => SKILLS.filter((name) => name !== 'install').flatMap((name) => {
   const said = /^# (\/aep:.+)$/m.exec(textOf(shipped('skills', `${name}.md`)))?.[1].trim();

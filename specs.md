@@ -331,7 +331,7 @@ The Stop hook keeps both current, since Claude fills in no placeholder and reads
 in a thread a project started, it has the thread hand over the instructions, with the cards, where the project was told
 nothing of AEP, and once where what it was told is from before the cards. AEP's part of the instructions opens with a stamp
 and ends with a line that says so. Where the saved ones are this folder's and have another stamp than today's, a thread hands over the new text
-as a file, to take the place of AEP's part alone: once, and again a week later only where a thread that began since shows it was not saved. The
+as a file, to take the place of AEP's part alone: once, and a second and last time a week later where a thread that began since shows it was not saved. The
 human's own words are around that part, are never repeated, and change no stamp. Where the instructions speak of cards, it compares
 the stamps the conversation named as it started the thread with today's cards, and has the thread send, as files, those
 that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the

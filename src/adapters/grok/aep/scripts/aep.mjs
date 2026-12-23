@@ -153,10 +153,10 @@ function fromConfig(cwd, args) {
     return at < 0 ? [entry, null] : [entry.slice(0, at), entry.slice(at + 1)];
   });
   if (remotes) {
-    const keys = entries.flatMap(([key]) => { const [, name, part] = /^remote\.([^]+)\.([^.]+)$/.exec(key) ?? []; return name ? [{ name, part }] : []; });
+    const keys = entries.flatMap(([key, value]) => { const [, name, part] = /^remote\.([^]+)\.([^.]+)$/.exec(key) ?? []; return name ? [{ name, part, value }] : []; });
     const named = new Set(keys.map(({ name }) => name));
-    // One without an address is listed by some versions of git and not by others.
-    return [...named].every((name) => keys.some((one) => one.name === name && one.part === 'url')) ? [...named].sort((a, b) => (a < b ? -1 : 1)).join('\n') : undefined;
+    // One without an address, or with a name git refuses, is git's own to list.
+    return [...named].every((name) => /^\w/.test(name) && keys.some((one) => one.name === name && one.part === 'url' && one.value)) ? [...named].sort((a, b) => (a < b ? -1 : 1)).join('\n') : undefined;
   }
   // A section and a name have no case, what stands between them has.
   const key = rest.at(-1).replace(/^[^.]+|[^.]+$/g, (part) => part.toLowerCase());
@@ -4954,11 +4954,12 @@ function showAt(repo, ref, file) {
 }
 
 /** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
-function settingsAt(where, ref) {
+export function settingsAt(where, ref) {
   const files = [...OLD_SETTINGS, SETTINGS_FILE];
   const ask = (rel) => showAt(where.repo, ref, `${where.aepRel}/${rel}`);
   const said = git(where.repo, ['cat-file', '--batch'], { allowFail: true, input: files.map((rel) => `${ref}:${where.aepRel}/${rel}\n`).join('') });
-  if (said === null) return ask;
+  // A size counts bytes, so where a letter was no UTF-8 the sizes no longer fit the text.
+  if (said === null || said.includes('\uFFFD')) return ask;
   const known = new Map();
   let left = Buffer.from(`${said}\n`, 'utf8');
   for (const rel of files) {
@@ -4975,6 +4976,7 @@ function settingsAt(where, ref) {
     known.set(rel, left.toString('utf8', 0, size).replace(/\s+$/, ''));
     left = left.subarray(size + 1);
   }
+  if (left.toString('utf8').trim()) return ask;
   return (rel) => (known.has(rel) ? known.get(rel) : ask(rel));
 }
 

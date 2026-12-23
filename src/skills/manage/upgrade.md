@@ -9,7 +9,7 @@ An effort like any other (`[[skills/effort]]`), in its surface. `<aep>` is where
 the repository's pages under `.aep/` brought to this release without asking. The rest changes only on the human's word.
 
 **Told that a release is out**, wait for a pause between efforts, then go through this without
-stopping: step 3's list goes in the report, less what was declined before.
+stopping: step 3's list goes in the report, less what the last upgrade's spec has as declined.
 
 ## 1. Replace AEP's files
 
@@ -17,7 +17,7 @@ stopping: step 3's list goes in the report, less what was declined before.
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It keeps the repository's files, and prints what it did.
+It keeps the repository's files.
 
 Open efforts carry on. Once this merged, tell each one's thread to merge the base at its next
 pause and read `protocol.md` again; `aep land` does it at the latest.
@@ -49,7 +49,7 @@ Add what no script can judge:
 
 ## 3. Ask once
 
-Show the human the list, numbered, in the report's shape
+Show the list, numbered, in the report's shape
 (`[[skills/write/reports]]`, Needs you): what is old, what it becomes, and which
 you recommend. Show a new product page or roster in full, and each change to
 words outside `.aep/` (an `AGENTS.md`, a body, a global file) as
@@ -84,6 +84,6 @@ Each item says how. In this order:
 
 ## 5. Check and land
 
-Run `aep upgrade` again: what was declined still is there. Then `aep check`, and land
-it. Report what was updated, declined, and waits, then offer the audit
+Run `aep upgrade` again: what was declined still is there, and goes in the spec. `aep check`, then land
+it. Report what was updated, declined and waits, and offer the audit
 (`[[skills/manage/audit]]`).

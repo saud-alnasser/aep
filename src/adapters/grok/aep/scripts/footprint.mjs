@@ -383,8 +383,9 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   const started = (one) => {
     if (one.cwd || !starts.length || !Number.isFinite(at(one))) return false;
     // Two sessions run the same words at once, such as `sleep 5`: the one it stands under tells them apart.
-    const session = above(one.pid).find((up) => isHost(up.command))?.pid;
-    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + STARTED_WITHIN_MS && !(session && entry.host && session !== entry.host) && leftBy(entry, one.command, roots));
+    const up = above(one.pid);
+    const session = up.some((other) => isHost(other.command));
+    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + STARTED_WITHIN_MS && !(session && entry.host && !up.some((other) => other.pid === entry.host)) && leftBy(entry, one.command, roots));
     return mine.length > 0 && mine.reduce((last, entry) => (entry.at >= last.at ? entry : last)).effort === effort;
   };
   const guessed = new Set();
