@@ -100,5 +100,6 @@ Changing the code review. Comparing two versions for the human.
 
 - From review round 1 of build 2, all fixed: the low-disk warning lost that build folder; prototypes made apart did not lead to the rule on one look; more ways to write the folder in a command; and small wording, with two sentences the sweep had cut ("Never fill the three", "Say which it was") put back.
 - From review round 2 of build 2: no Critical or Important. Doubled slashes in the path are read again, and the comment says that any `../` counts. That a leftover of the same name elsewhere is then not listed is accepted: nothing is deleted for it.
+- Worldline's trial, 2026-12-23, six looks: 30 to 45 seconds each where timed, mostly right about details and often new to the maker, and none foresaw the human's biggest objections, which were about taste and the whole. The shape holds; the page now says that a look never delays or replaces showing them early. Its looks took about 80,000 tokens by the makers' estimate, with helpers that could open anything; the eye opens only the pictures, about 7,000, so nothing was added for that.
 
 # Needs you

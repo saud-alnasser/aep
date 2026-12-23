@@ -5224,6 +5224,7 @@ section('woven', async () => {
   eq([...missing(look, ['costly to undo, or adds something lasting', 'not what you recommend', 'is it worth it, and when', 'One look, and none for any other question']), ...missing(eye, ['is it worth doing, and when'])], [], 'a lasting proposal gets one look at whether and when, without the recommendation');
   eq(missing(look, ['Where the runtime starts no helper, look yourself', 'cannot limit a helper to opening files, tell it to open only the pictures']), [], 'a runtime without such a helper has its way');
   eq(['skills/effort.md', 'skills/effort/ui.md', 'skills/effort/helpers.md', 'skills/prototype.md', 'skills/show.md', 'skills/write/reports.md'].filter((rel) => !src(rel).includes('[[skills/effort/fresh-look]]')), [], 'the pages where such work is done lead to the look');
+  ok(/never delays or replaces showing them early/.test(look), 'a look is no reason to show the human later');
   ok(/made by the same artist.*\[\[skills\/effort\/ui\]\]/.test(flat('skills/prototype.md')), 'and prototypes of one product made apart are led to the rule on its look');
   eq([...missing(flat('skills/effort/ui.md'), ['**Everything a person sees in one product looks made by the same artist**', 'one thread holds the look: the piece the human liked is the reference', 'written down before anyone redraws']), ...missing(eye, ['does anything here look as if someone else made it?'])], [], 'one product looks made by the same artist, and the eye asks whether it does');
   const steps = src('skills/effort.md');

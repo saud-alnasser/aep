@@ -6,7 +6,8 @@ use-when: "3D work or a mockup is about to be seen by the human for the first ti
 
 A helper that saw none of the work looks once, and you decide what to do about it. It
 advises: it never edits,
-designs, scores or picks between two versions, which models do badly.
+designs, scores or picks between two versions, which models do badly. It finds details, seldom
+what the human will object to most, so it never delays or replaces showing them early.
 
 | | |
 | --- | --- |
