@@ -4,11 +4,12 @@ use-when: "a repository on AEP 5 declares an older release, or the human asks wh
 
 # Upgrade: the release, then everything an older one left
 
-An effort like any other (`[[skills/effort]]`), in its surface: the project may not
-be the human's alone. `<aep>` is where
+An effort like any other (`[[skills/effort]]`), in its surface. `<aep>` is where
 `[[skills/install]]` says. AEP's files are replaced and
-the repository's pages under `.aep/` brought to this release without asking. The
-rest changes only on the human's word.
+the repository's pages under `.aep/` brought to this release without asking. The rest changes only on the human's word.
+
+**Told that a release is out**, wait for a pause between efforts, then go through this without
+stopping: step 3's list goes in the report, less what was declined before.
 
 ## 1. Replace AEP's files
 
@@ -16,11 +17,10 @@ rest changes only on the human's word.
 node <aep>/scripts/install.mjs --into <surface> --update
 ```
 
-It keeps the repository's files, moves those in a retired folder into this
-release's, and prints what it did.
+It keeps the repository's files, and prints what it did.
 
-Open efforts carry on. Each worktree keeps the old `.aep/` until `aep land`
-merges the upgrade into its branch.
+Open efforts carry on. Once this merged, tell each one's thread to merge the base at its next
+pause and read `protocol.md` again; `aep land` does it at the latest.
 
 ## 2. List what is left
 
@@ -28,7 +28,7 @@ merges the upgrade into its branch.
 node .aep/scripts/aep.mjs upgrade --from <aep>
 ```
 
-It changes nothing, and finds:
+It only finds:
 
 | Where | What it looks for |
 | --- | --- |
@@ -68,14 +68,13 @@ Each item says how. In this order:
    the `--apply` line the list printed. **Each page under `.aep/`** the list names
    is written again from its template and read against the source: every
    requirement, reason and fact stays; its form and AEP's names change, and what AEP
-   now does itself goes. Search the code for a heading before you rename it. A rule this release contradicts is the human's to settle.
-   The pull request says what each page became.
+   now does itself goes. Search the code for a heading before you rename it. A rule this release contradicts is the human's. The pull request says what each became.
 2. **Open efforts**, each in its own surface: `title:` in its spec, then its
    thread gets the name `aep status` prints (`[[skills/effort/runtimes]]`).
    Where another thread works there, send it the line instead of editing.
 3. **The forge.** `aep bodies --apply <numbers>` for the AEP section. For the style, rewrite the part for people from
    `[[templates/pull-request.template]]` or `[[templates/issue.template]]`,
-   keeping every fact and link, and what others added as they wrote it. Never a
+   keeping every fact, link and what others added. Never a
    pull request or issue AEP did not write.
 4. **The human's machine**, last. Those files are shared, and an older release
    reads them differently, so `aep settings --move --home --apply` waits until
@@ -85,7 +84,6 @@ Each item says how. In this order:
 
 ## 5. Check and land
 
-Run `aep upgrade` again: what was approved is gone, and what was declined still is
-there for the next upgrade. Then `aep check`, and land it. Report what
-was updated, what was declined, and what waits, then offer the audit
+Run `aep upgrade` again: what was declined still is there. Then `aep check`, and land
+it. Report what was updated, declined, and waits, then offer the audit
 (`[[skills/manage/audit]]`).

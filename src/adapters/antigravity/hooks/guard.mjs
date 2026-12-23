@@ -1897,7 +1897,8 @@ function leavesRunning(toolName, toolInput, cwd) {
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
 export function effortOf({ main, top, kept }, cwd, command) {
-  const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
+  // A name the shell fills in, as `*-fix` or `$one`, is no effort's.
+  const named = /[\\/]\.aep[\\/]worktrees[\\/]([\w-]+)(?![\w*?$[{-])/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
   if (named || canonical(main) === canonical(top)) return named ?? null;
   // Read from git's own file: this runs before every call, and starting git costs more than the rest of it.
   let head = null;
@@ -1947,7 +1948,9 @@ export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = 
       }
     }
     const effort = rows.length || starts ? effortOf(project, cwd, String(input.command ?? '')) : null;
-    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000) });
+    // Claude Code says which program the session is: what another session starts is under another.
+    const host = Number(process.env.CLAUDE_PID) || null;
+    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000), ...(host ? { host } : {}) });
     if (!rows.length) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.appendFileSync(file, rows.map((row) => `${JSON.stringify({ at: now, effort, by, ...row })}\n`).join(''), 'utf8');

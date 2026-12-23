@@ -6882,6 +6882,20 @@ section('footprint', async () => {
   eq(foot.programsIn([surface], strange, { starts: starts.slice(0, 1), effort: '1-tidy' }), [], 'one that goes to another folder, or starts long after, is somebody else\'s');
   ok(foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).every((one) => one.guess), 'and one known by its words says so');
   eq([foot.programsIn([surface], noFolder, { starts, effort: '1-tidy' }).map((one) => one.id), foot.programsIn([surface], noFolder, { starts, effort: '2-other' }).map((one) => one.id)], [['30', '34'], ['33']], 'where no folder is told, a program is found by the command that left it running, for the effort that ran it last');
+  // Two sessions at once: each has a `sleep 5` of its own, and one whose session ended has nobody above it.
+  const sleeps = [
+    { pid: 60, parent: 1, started: when(0), command: 'claude.exe --output-format stream-json' },
+    { pid: 61, parent: 60, started: when(11), command: 'bash.exe -c "read line; eval $line"' },
+    { pid: 62, parent: 61, started: when(12), command: '"C:\\Program Files\\Git\\usr\\bin\\sleep.exe" 5' },
+    { pid: 70, parent: 1, started: when(0), command: 'claude.exe --output-format stream-json' },
+    { pid: 71, parent: 70, started: when(11), command: 'bash.exe -c "read line; eval $line"' },
+    { pid: 72, parent: 71, started: when(12), command: '"C:\\Program Files\\Git\\usr\\bin\\sleep.exe" 5' },
+    { pid: 80, parent: 999, started: when(12), command: 'sleep 5' },
+  ];
+  const slept = (host) => foot.programsIn([surface], sleeps, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'sleep 5; gh pr checks 1 --watch', ...(host ? { host } : {}) }], effort: '1-tidy' }).map((one) => one.id);
+  eq([slept(60), slept(null)], [['62', '80'], ['62', '72', '80']], 'the same words under another session are that session\'s; what this one left, its shell gone too, is listed, and so is each where the record names no session');
+  const { effortOf } = await load(path.join(HOOKS, 'guard.mjs'));
+  eq(['cd ./.aep/worktrees/*-fix && x', 'cd ./.aep/worktrees/$s', 'cd ./.aep/worktrees/9*/a', 'ls ./.aep/worktrees/9-fix/a', 'ls ./.aep/worktrees/9-fix.b1/a'].map((command) => effortOf({ main: repo, top: repo }, repo, command)), [null, null, null, '9-fix', '9-fix'], 'a name the shell still fills in is no effort\'s');
   const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
   hook('Bash', { command: 'node server.js' });
   hook('Bash', { command: 'npm test 2>&1 | tail && echo done' });
@@ -7877,15 +7891,48 @@ section('projects', async () => {
   write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
   const record = path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json');
   ok(stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where what the project was told cannot be read, in the human\'s own session, or twice in a turn');
+  const toSave = (reason) => { const file = /^- (\S+) \(the project's instructions, stamp [0-9a-f]{6}\)$/m.exec(reason ?? '')?.[1]; return file ? read(file) : null; };
   const handed = stops('p-fresh');
-  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && handed.reason.endsWith(now.trim()) && (handed.reason.match(/^- \S+ \(card \S+ [0-9a-f]{6}\)$/gm) ?? []).length === 4, 'a fresh project\'s first thread hands it AEP\'s instructions, with the cards', handed);
+  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && toSave(handed.reason) === now && (handed.reason.match(/^- \S+ \(card \S+ [0-9a-f]{6}\)$/gm) ?? []).length === 4, 'a fresh project\'s first thread hands it AEP\'s instructions, with the cards', handed);
   ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
   fs.rmSync(record);
   const renewed = stops('p-older')?.reason ?? '';
-  ok(/from an older AEP/.test(renewed) && /keep every word the human wrote themselves/.test(renewed) && renewed.endsWith(now.trim()) && !/Mine: speak/.test(renewed) && stops('p-older') === null, 'one with the instructions of an older AEP is offered the new ones, with the human\'s own words left to them', renewed);
+  ok(/from an older AEP/.test(renewed) && /keep every word the human wrote themselves/.test(renewed) && toSave(renewed) === now && !/Mine: speak/.test(renewed) && stops('p-older') === null, 'one with the instructions of an older AEP is offered the new ones, with the human\'s own words left to them', renewed);
   write(repo, '.aep/scratch/runs/.instructions.json', JSON.stringify({ ...json(read(record)), told: 0 }));
   ok(stops('p-older') === null && stops('p-reworded') === null, 'one time only, however long ago');
   fs.rmSync(record);
+  // Saved ones renew as the cards do, by their stamp, and only for what AEP itself wrote.
+  const stampOf = (text) => /^AEP's part, stamp ([0-9a-f]{6})\./.exec(text)?.[1];
+  ok(stampOf(now) && now.trimEnd().endsWith("\nAEP's part ends here.") && now === aep(inProject, 'project').text, 'they open with a stamp, end with a line that says so, and the same files give the same');
+  const silent = (id) => !/instructions/.test(stops(id)?.reason ?? '');
+  given('p-mine', `Mine, before.\n\n${now.replace('How the work goes', 'How work goes with me')}\n## Standing rules\n\n- Mine, after.`);
+  ok(silent('p-mine'), 'the human\'s own words, around AEP\'s part and in it, are no change');
+  write(repo, 'AGENTS.md', '# Shop\n\nA shop for tea and cake.\n\n## Start here\n');
+  const next = aep(inProject, 'project').text;
+  given('p-next', next);
+  eq(['p-mine', 'p-next'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['changed', 'cards'], 'saved ones that AEP would write otherwise today are told from today\'s');
+  const anew = stops('p-mine')?.reason ?? '';
+  ok(/would write otherwise today/.test(anew) && toSave(anew) === next && stampOf(next) !== stampOf(now) && /in place of AEP's part/.test(anew) && !/Mine, (?:before|after)/.test(anew), 'a text of AEP\'s that changed is handed over as a file, to take the place of AEP\'s part alone', anew);
+  ok(silent('p-mine') && silent('p-now') && silent('p-next'), 'once, whichever thread that began before stops next');
+  // As 5.10.1 wrote them: the same folder, and no stamp.
+  fs.rmSync(record);
+  given('p-unstamped', now.split('\n').slice(2, -2).join('\n'));
+  ok(toSave(stops('p-unstamped')?.reason) === next, 'those from before they had a stamp are renewed too');
+  const days = (count) => write(repo, '.aep/scratch/runs/.instructions.json', JSON.stringify({ ...json(read(record)), told: Date.now() - count * 86400000 }));
+  const began = (id, count) => { const file = path.join(config, 'projects', 'some-folder', `${id}.jsonl`); const [head, ...rest] = read(file).split('\n'); fs.writeFileSync(file, [JSON.stringify({ ...json(head), timestamp: new Date(Date.now() - count * 86400000).toISOString() }), ...rest].join('\n')); };
+  days(8);
+  began('p-mine', 9);
+  const early = silent('p-mine');
+  began('p-mine', 1);
+  ok(early && toSave(stops('p-mine')?.reason) === next && silent('p-mine'), 'and once more a week later, where a thread that began since shows that they were never saved');
+  given('p-far', now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another'));
+  fs.rmSync(record);
+  ok(silent('p-far'), 'a thread in a second project\'s folder leaves that project\'s instructions alone');
+  write(repo, 'AGENTS.md', agents);
+  fs.rmSync(record, { force: true });
+  const { guide: faults } = Object.fromEntries((aep(inProject, 'project', '--cards', '--json').out.cards ?? []).map((card) => [/^aep-[\d.]+$/.test(card.name) ? 'guide' : card.name, read(card.file)]));
+  const line = /`AEP fault: [^`]+`/;
+  ok(line.test(read(path.join(repo, '.aep', 'skills', 'effort', 'in-a-project.md')).replace(/\s+/g, ' ')) && /opens with `AEP fault:`/.test(faults) && /\/aep:catchup[^]*`aep-<release>-skills`/.test(now), 'a fault of AEP\'s own has one form, on the thread\'s page and in the guide, and the instructions name the card that says how things are shown');
 
   // The cards: made from the files each time, and stamped by what they say.
   const home = tempDir('projects-home');
@@ -8052,7 +8099,7 @@ section('projects', async () => {
   fs.rmSync(record);
   given('c-elsewhere', now.replaceAll(repo.replace(/\\/g, '/'), 'C:/work/another').replaceAll(name, 'another'));
   const elsewhere = stopsAt('c-elsewhere');
-  ok(sent(elsewhere).includes(name) && !/The text:|instructions from an older/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
+  ok(sent(elsewhere).includes(name) && !/the project's instructions, stamp/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
   fs.rmSync(record, { force: true });
   const shows = (id) => /^show: .*/m.exec(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['page', 'needs', '--input', '-'], { cwd: repo, env: { ...inside(id), CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, input: '{"question":"Which?","options":[{"name":"A","get":"One."}]}' }).stdout)?.[0] ?? '';
   ok(/^show: the Markdown above, whole.*no page and no artifact/.test(shows('p-1')) && /private artifact titled/.test(shows('p-2')), 'a project\'s thread gives a report in Markdown, for the conversation to draw from, and any other shows its page', [shows('p-1'), shows('p-2')]);

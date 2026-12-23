@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.10.2
+
+AEP keeps itself up to date in a Claude project. Its projects say when AEP itself is at fault, and
+take a new release in by themselves.
+
+### Added
+
+- **A fault of AEP's own has a line of its own.** A thread that sees AEP do something wrong, or stop
+  work it means to let through, says so in one line of its report, `AEP fault: …`. Your project passes it
+  on where your AEP settings say. AEP sends nothing by itself, and a wish stays in `friction.md`.
+- **A project upgrades itself when it is told of a release.** At a pause between changes one thread
+  brings it up to date without stopping to ask, and its report names what only you can decide. It merges
+  only where that project lets changes merge themselves. Changes that are open take the release in after it.
+- **A Claude project's instructions renew themselves.** They carry a stamp, as the cards do. When AEP's
+  part would read differently today, a thread hands over the new one, and your own words stay.
+
+### Changed
+
+- **The instructions say how you are shown things.** Plans, options and explanations are drawn in the
+  project's chat, and where things are comes from a catch-up. Until now only a card said so, and
+  a project could forget it.
+
+### Fixed
+
+- **Landing a change no longer stops on another thread's programs.** Two threads that run the same short
+  command, such as `sleep 5`, were taken for one, so `aep land` and `aep close` asked about programs that were not
+  theirs, again and again. In Claude Code AEP now knows which session a program belongs to.
+
+### Upgrading from 5.10.1
+
+In a Claude project, the first thread that finishes a turn after the upgrade has merged hands over the
+new instructions and cards. Elsewhere there is nothing to do.
+
 ## 5.10.1
 
 A Claude project now knows AEP, your projects and your settings. Its conversation cannot open
