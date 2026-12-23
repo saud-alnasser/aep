@@ -87,6 +87,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[rules/authoring]]: changing anything under src/, the files AEP ships
 - [[rules/claude-code]]: changing what AEP tells an agent, or anything made for Claude Code: hooks, CLAUDE.md, settings, skills, subagents, adapters, guardrails
+- [[rules/releases]]: a fault of AEP is reported, by another project, a thread or the human; or a release of AEP is due, being made, or told to the projects that use it
 - [[rules/review]]: reviewing a diff in this repository
 - [[rules/version-control]]: committing, branching, opening an effort, or preparing work to land
 
@@ -97,10 +98,10 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.10.1): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.10.2): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
 - [[efforts/100-fresh-look/spec]] (accepted)
-- 23 implemented, under efforts/
+- 24 implemented, under efforts/

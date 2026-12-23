@@ -382,7 +382,10 @@ export function programsIn(roots, list, { self = process.pid, starts = [], effor
   };
   const started = (one) => {
     if (one.cwd || !starts.length || !Number.isFinite(at(one))) return false;
-    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + STARTED_WITHIN_MS && leftBy(entry, one.command, roots));
+    // Two sessions run the same words at once, such as `sleep 5`: the one it stands under tells them apart.
+    const up = above(one.pid);
+    const session = up.some((other) => isHost(other.command));
+    const mine = starts.filter((entry) => at(one) >= entry.at - SLACK_MS && at(one) <= entry.at + STARTED_WITHIN_MS && !(session && entry.host && !up.some((other) => other.pid === entry.host)) && leftBy(entry, one.command, roots));
     return mine.length > 0 && mine.reduce((last, entry) => (entry.at >= last.at ? entry : last)).effort === effort;
   };
   const guessed = new Set();
@@ -432,7 +435,9 @@ export function runningIn(folders, { starts = [], effort = null } = {}) {
   const roots = [...new Set(folders.flatMap((dir) => [dir, real(dir)]))];
   const list = programs();
   const containers = process.env.AEP_PROGRAMS ? [] : containersIn(roots, run('docker', ['ps', '--no-trunc', '--format', '{{json .}}'], 5000));
-  return { items: [...programsIn(roots, list ?? [], { starts, effort }), ...containers], unread: list === null };
+  // One known by its words that ended while the list was made may have lost the session above it, and is gone anyway.
+  const found = programsIn(roots, list ?? [], { starts, effort }).filter((one) => !one.guess || alive(Number(one.id)));
+  return { items: [...found, ...containers], unread: list === null };
 }
 
 /** Ends one program with all it started but an editor, an agent or a browser it opened, or one container. True once it is gone, and false where the machine will not say. */

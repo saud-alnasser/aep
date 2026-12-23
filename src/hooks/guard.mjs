@@ -12,7 +12,7 @@
 // AEP repository (each carries a full build, and nothing capped them).
 //
 //   decide(toolName, toolInput, context)  -> { decision: 'allow' | 'ask' | 'deny' | null, reason }
-//   track(toolName, toolInput, { cwd })    -> writes down the temporary files a call will make
+//   track(toolName, toolInput, { cwd, by, host }) -> writes down the temporary files a call will make
 //   node guard.mjs                         PreToolUse hook: reads the event on
 //                                          stdin, prints the hook's answer
 //
@@ -1897,7 +1897,8 @@ function leavesRunning(toolName, toolInput, cwd) {
 
 /** The effort whose work a call is: the one whose worktree it runs in or names, else the one its branch names. */
 export function effortOf({ main, top, kept }, cwd, command) {
-  const named = /[\\/]\.aep[\\/]worktrees[\\/]([^\\/\s"'.]+)/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
+  // A name the shell fills in, as `*-fix` or `$one`, is no effort's.
+  const named = /(?<![\w.-])\.aep[\\/]worktrees[\\/]([\w-]+)(?![\w*?$[{-])/.exec(`${path.resolve(cwd)} ${command}`)?.[1];
   if (named || canonical(main) === canonical(top)) return named ?? null;
   // Read from git's own file: this runs before every call, and starting git costs more than the rest of it.
   let head = null;
@@ -1917,10 +1918,11 @@ const NAMED_AGAIN_MS = 60 * 60 * 1000;
  * Writes down what a call is about to make, and a program it leaves running, in
  * the main checkout's `.aep/scratch/footprint.jsonl`, where `aep footprint`
  * reads it. `by` is the helper that made the call, for whoever decides on the
- * file. Outside an AEP repository it writes nothing, and a record that fails
+ * file, and `host` the program the session is, where the runtime says it: what
+ * another session starts is under another. Outside an AEP repository it writes nothing, and a record that fails
  * never stops a call.
  */
-export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = {}) {
+export function track(toolName, toolInput, { cwd = process.cwd(), by = null, host = null } = {}) {
   try {
     const input = toolInput ?? {};
     const { missing, begun, there } = namedBy(toolName, input, cwd);
@@ -1947,7 +1949,7 @@ export function track(toolName, toolInput, { cwd = process.cwd(), by = null } = 
       }
     }
     const effort = rows.length || starts ? effortOf(project, cwd, String(input.command ?? '')) : null;
-    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000) });
+    if (starts && effort) rows.push({ start: String(input.command).slice(0, 2000), ...(host ? { host } : {}) });
     if (!rows.length) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.appendFileSync(file, rows.map((row) => `${JSON.stringify({ at: now, effort, by, ...row })}\n`).join(''), 'utf8');
@@ -2344,7 +2346,7 @@ function main() {
   const event = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   const cwd = event.cwd || process.cwd();
   const result = decide(event.tool_name, event.tool_input, { cwd });
-  if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null });
+  if (result.decision !== 'deny') track(event.tool_name, event.tool_input, { cwd, by: event.agent_type ?? null, host: Number(process.env.CLAUDE_PID) || null });
   const said = [];
   for (const advice of result.decision === 'deny' ? [] : [() => afterRefusal(cwd, event.session_id ?? null), () => specBehind(event.tool_name, event.tool_input, cwd), () => clock(event.tool_input, { cwd, by: event.agent_type ?? null }), () => watchLoop(event.tool_name, event.tool_input, { cwd, session: event.session_id ?? null })]) {
     try {

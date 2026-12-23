@@ -57,7 +57,8 @@ AEP does; this says why the obvious other choice was turned down.
   lost a `2024-taxes` folder that only stood beside one.
 - **Cargo libraries are never trimmed**: two current versions of one crate share a name.
 - **A program is known by its number and its start time.** Windows gives an ended
-  program's number to another, and a reviewer once closed the human's browser by it.
+  program's number to another, and a reviewer once closed the human's browser by it. The same words
+  under another session are that session's: two threads each ran `sleep 5`, and one could not land.
 - **An original an upgrade copied waits for the merge, and for its words in it.** 4.x kept
   `position/` out of git, so it is the only one. A page of that name proves nothing, nor
   does most of its text: reviews lost a file to an unrelated page, and one private section.

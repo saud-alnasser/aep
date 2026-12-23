@@ -8,11 +8,11 @@ tracker: github
 # The team's: run in every new worktree before work starts. Nothing to install here.
 setup: ""
 # The team's: what a finished change has to pass before it closes or lands, read
-# from main. The fast part of CI, in seconds; the whole suite takes about five
+# from main. The fast part of CI, in seconds; the whole suite takes about eleven
 # minutes on Windows, so run it yourself and let CI require it.
 quick: "node src/scripts/verify.mjs --section <the part you changed>"
 gate: "node src/scripts/manifest.mjs --check && node src/scripts/verify.mjs --section adapters && node .aep/scripts/aep.mjs check"
-# None: the whole suite takes about five minutes, and CI requires it before a merge.
+# None: the whole suite takes about eleven minutes, and CI requires it before a merge.
 long: ""
 # The team's: true where changes are stacked: a new effort branches from the
 # current branch, where the effort's spec or vision grants allow: [stack].

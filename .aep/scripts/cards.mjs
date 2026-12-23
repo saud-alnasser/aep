@@ -1,7 +1,9 @@
 // What a Claude project's own conversation is given of AEP, since it cannot read
 // this computer: its instructions, and its cards on each project, each release of AEP, and the settings.
 //
-//   instructionsFor(where)     the project's instructions, filled in
+//   instructionsFor(where)     the project's instructions, filled in, `{ stamp, text }`
+//   stampIn(said, where)       the stamp of this folder's instructions as a project has them saved: '' with
+//                              none, null where they are not this folder's
 //   cardsOf(where)             today's cards, `[{ name, stamp, text }]`: this project's, its release's, the settings'
 //   makerOf(where)             whose scripts make them, where that is another copy of AEP
 //   writeCards(where, cards)   writes them to the scratch, `<name>.md` each, and says where
@@ -44,7 +46,15 @@ const filled = (fence, values) => launchText(fence, values, 'project').replace(/
 const listed = (fence, lines) => (lines ? filled(fence, { lines }) : '');
 
 export function instructionsFor(where) {
-  return filled('instructions', { project: path.basename(where.main), main: slashed(where.main), about: openingOf(textOf(path.join(where.main, 'AGENTS.md'))) });
+  const values = { project: path.basename(where.main), main: slashed(where.main), about: openingOf(textOf(path.join(where.main, 'AGENTS.md'))) };
+  const { stamp, text } = stamped('instructions', (own) => filled('instructions', { ...values, stamp: own }));
+  return { stamp, text: text.trimEnd() };
+}
+
+/** Read just before the sentence that names the folder: a project may keep the parts of two, and may have set the line in its own type. */
+export function stampIn(said, where) {
+  const at = said.indexOf(`in ${slashed(where.main)}, and all its work`);
+  return at < 0 ? null : [...said.slice(0, at).matchAll(/\bstamp ([0-9a-f]{6})\b/g)].at(-1)?.[1] ?? '';
 }
 
 const skillLines = () => SKILLS.filter((name) => name !== 'install').flatMap((name) => {
@@ -313,6 +323,14 @@ export function makerOf(where) {
 }
 
 export const cardsOf = (where) => [projectCard(where), ...releaseCards(), settingsCard()];
+
+/** Writes the instructions beside the cards, to be sent as they are. */
+export function writeInstructions(where, { text }) {
+  const file = path.join(cardFolder(where), 'project-instructions.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${text}\n`, 'utf8');
+  return slashed(file);
+}
 
 export function writeCards(where, cards) {
   const folder = cardFolder(where);

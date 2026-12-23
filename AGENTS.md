@@ -9,7 +9,7 @@ is for anyone who wants agents to take a vision to merged pull requests.
 Read `.aep/protocol.md`: the rules, who decides what, the loop, and where
 things live. Everything else loads when it applies.
 
-`node src/scripts/verify.mjs` checks a change: about five minutes on Windows, so
+`node src/scripts/verify.mjs` checks a change: about eleven minutes on Windows, so
 run it in the background, with `--section <name>` for one part.
 
 Nothing about the protocol is restated here. A summary in an entrypoint is a
