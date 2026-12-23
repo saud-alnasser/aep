@@ -6,6 +6,7 @@ merge: auto             # the human's usual answer for this project, written by 
 bypass: allowed          # the human's usual answer for this project, written by aep open
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
+time: "1h 30m (a new small page and helper, edits to a few pages, two real looks, one review round and the release build)"
 ---
 
 # Outcome
