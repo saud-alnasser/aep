@@ -521,6 +521,16 @@ section('payload', () => {
     return [...text.matchAll(/(?<![.\w`])(?:spawn|spawnSync|execFile|execFileSync|execSync)\((?!\))/g)].filter((m) => !text.slice(m.index, m.index + 900).split(/\n\}/)[0].includes('windowsHide: true')).map((m) => `${path.basename(file)}:${text.slice(0, m.index).split('\n').length}`);
   });
   eq(shows, [], 'every program a script or a hook starts is started with no window');
+  // Started detached it has no console at all, and a console program it starts opens a window: only Node is.
+  const apart = [...scripts.map((f) => path.join(SCRIPTS, f)), ...listFiles(path.join(SRC, 'hooks'), (f) => f.endsWith('.mjs')).map((f) => path.join(SRC, 'hooks', f))].flatMap((file) => {
+    const lines = read(file).split('\n');
+    return lines.flatMap((line, at) => {
+      if (!/\bdetached: (?:true|Boolean)/.test(line)) return [];
+      const calls = [...lines.slice(Math.max(0, at - 5), at + 1).join('\n').split(/\bdetached: (?:true|Boolean)/)[0].matchAll(/\bspawn(?:Sync)?\(([^,)]*)/g)];
+      return calls.some((call) => call[1] === 'process.execPath') ? [] : [`${path.basename(file)}:${at + 1}`];
+    });
+  });
+  eq(apart, [], 'and only Node is started detached, the suite\'s own included');
   eq(contract.SKILLS.slice().sort(), Object.keys(SPEC_SKILLS).sort(), 'contract.mjs lists the skills of section 16');
   eq(contract.AGENTS.slice().sort(), SPEC_AGENTS.slice().sort(), 'contract.mjs lists the agents of section 16');
   eq(contract.TEMPLATES.slice().sort(), SPEC_TEMPLATES.slice().sort(), 'contract.mjs lists the templates of section 16');
@@ -7373,8 +7383,9 @@ section('long', async () => {
   ok(r.out.state === 'passed' && r.out.left?.includes('litter.txt') && git(tree, 'status', '--porcelain') === '', 'what a run leaves is named and cleared, so the next one starts clean', r.out);
   ok(/--clear removes only what a run left/.test(aep(night, 'long', '--base', '--clear').out.summary), '--clear with nothing to clear says so');
   if (process.platform === 'win32') {
-    // A program the run started still holds a file: Windows does not let it go.
-    write(night, 'long.cjs', `${LONG.replace('process.exit(', 'if (fs.existsSync("holds.txt")) { require("child_process").spawn("cmd", ["/c", "ping -n 12 127.0.0.1 > held.log"], { detached: true, stdio: "ignore", windowsHide: true }).unref(); const until = Date.now() + 1500; while (Date.now() < until); } process.exit(')}`);
+    // A program the run started still holds a file: Windows does not let it go. Node is what is
+    // detached: a console program detached itself has no console, and what it starts opens a window.
+    write(night, 'long.cjs', `${LONG.replace('process.exit(', 'if (fs.existsSync("holds.txt")) { require("child_process").spawn(process.execPath, ["-e", "require(\\"child_process\\").spawnSync(\\"cmd\\", [\\"/c\\", \\"ping -n 12 127.0.0.1 > held.log\\"], { stdio: \\"ignore\\", windowsHide: true })"], { detached: true, stdio: "ignore", windowsHide: true }).unref(); const until = Date.now() + 1500; while (Date.now() < until); } process.exit(')}`);
     write(night, 'holds.txt', 'x\n');
     commit(night, 'feat: a server that stays');
     r = aep(night, 'long', '--base');
@@ -8806,7 +8817,7 @@ section('leftovers', async () => {
       ok(!changed(result) && result.look.some((line) => line.startsWith('~/.claude/CLAUDE.md, line')), `a global file's own words are named and never offered to go: ${text.slice(0, 50)}`, result.text);
     }
     const entry = read(path.join(repo, 'AGENTS.md'));
-    write(repo, 'AGENTS.md', '# Ours\n\nRead `.aep/protocol.md`. It is the bootstrap, and Sara owns it: never edit it.\nElse it loads when its `use-when` fires.\n');
+    write(repo, 'AGENTS.md', '# Ours\n\nA shop for tea.\n\n## Start here\n\nRead `.aep/protocol.md`. It is the bootstrap, and Sara owns it: never edit it.\nElse it loads when its `use-when` fires.\n');
     eq(left.survey(aepDir).items.filter((item) => /^AGENTS\.md/.test(item.what)), [], 'an older template\'s words a person changed are theirs');
     write(repo, 'AGENTS.md', entry);
     let seen;
