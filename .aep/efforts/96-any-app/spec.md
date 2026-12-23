@@ -6,6 +6,8 @@ merge: human
 bypass: never
 allow: []
 time: "2h (a new command for starting threads, a record of who runs a vision, three app pages and their tests, then two review rounds; 5.9 at high took 2h 10m with four builds)"
+reviewed: 4e2842aebccebc967f1e6f8ca8d1137ce1a55070
+rounds: 1
 ---
 
 # Outcome
