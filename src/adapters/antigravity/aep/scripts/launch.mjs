@@ -302,8 +302,8 @@ function due(where, text, saved) {
   } catch { /* never handed over */ }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify({ skills, at: Date.now() })}\n`, 'utf8');
-  if (saved === 'changed') return { state: saved, reason: `AEP's skills changed since this Claude project was told of them, and its conversation cannot read this folder. Give your report again as your last message, and after it the list below in a code block. Ask the project to put it in place of the list of /aep: lines in its project instructions, and to leave every other word there as it is.\n\n${skillLines().join('\n')}` };
-  return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give your report again as your last message, and after it the text below, whole, in a code block. Ask the project to save it as its project instructions, after any words that are there already.\n\n${text}` };
+  if (saved === 'changed') return { state: saved, reason: `AEP's skills changed since this Claude project was told of them, and its conversation cannot read this folder. Give the list below in one message of its own, in a code block, with your report not told again. Ask the project in it to put it in place of the list of /aep: lines in its project instructions, and to leave every other word there as it is.\n\n${skillLines().join('\n')}` };
+  return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give the text below in one message of its own, whole, in a code block, with your report not told again. Ask the project in it to save it as its project instructions, after any words that are there already.\n\n${text}` };
 }
 
 /** What a beat says where another session runs its vision, or null. */

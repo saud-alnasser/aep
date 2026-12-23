@@ -7823,7 +7823,7 @@ else {
   ok(/in place of the list/.test(renewed) && /^- \/aep:show:/m.test(renewed) && !/This project builds/.test(renewed) && stops('p-older') === null, 'where a skill came or went, the list alone is handed over, once', renewed);
   fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
   const handed = stops('p-fresh');
-  ok(handed?.decision === 'block' && /was not told of AEP yet/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
+  ok(handed?.decision === 'block' && /was not told of AEP yet[\s\S]*your report not told again/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
   ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
   eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
