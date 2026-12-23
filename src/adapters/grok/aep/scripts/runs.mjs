@@ -7,6 +7,7 @@
 //   sameRun(run, here)                   whether this session is the one that runs it
 //   byProject(session, env)             whether a Claude project started this session
 //   projectSaid(session, env)           the instructions saved in that project, or null
+//   openingOf(text)                      what a project is, as its AGENTS.md opens
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
 //   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
 //   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
@@ -84,6 +85,17 @@ export function claudeCommand(env = process.env) {
 const OWN = /^(?:T3CODE_|T3_|CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_AGENT_SDK_|AEP_SESSION$|CLAUDE_CODE_(?:SESSION_|CHILD_|ENTRYPOINT|MESSAGING_|TASK_LIST_ID|STARTER_))/;
 
 export const cleanEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([name]) => !OWN.test(name)));
+
+/**
+ * What a project is, in the words its `AGENTS.md` opens with: the first paragraph
+ * before any section, in one line. '' where that is still the template's, is about AEP
+ * and not the project, or is too long to be one.
+ */
+export function openingOf(text) {
+  const top = text.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split(/^##\s/m)[0];
+  const line = (top.split(/\n\s*\n/).map((part) => part.replace(/^#\s.*\n?/, '').trim()).find(Boolean) ?? '').replace(/\s+/g, ' ');
+  return /^[\p{L}\p{N}*`"]/u.test(line) && line.length <= 500 && !/\.aep\/(?:protocol|index|skills)|\/aep:/.test(line) ? line : '';
+}
 
 /** How far into a session's own record its first message stands, and what its project told it. */
 const OPENING = 65536;

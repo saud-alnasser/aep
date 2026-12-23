@@ -50,7 +50,7 @@ the human, and on a yes run it again with `--update --claude-md`. Then:
    code alone: words that mean something else here, traps, where a surprising
    thing lives. No tour of the folders; it can read those. Delete the file where
    there is nothing to say.
-3. Write `AGENTS.md`'s first line, what this repository is, and the command that
+3. Write `AGENTS.md`'s first lines, what this project is and nothing of AEP, and the command that
    checks a change.
 4. Draft `.aep/product.md` from `[[templates/product.template]]`: the stable
    core of the product, about a page, from the README, any visions and any

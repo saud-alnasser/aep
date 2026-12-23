@@ -51,8 +51,9 @@ Start: a new thread, "{{name}}", on my computer, in {{main}}, with this message:
 
 An overview, never orders: how to run its threads is the project's own strength, and each
 thread reads the rules in the folder. What one start or report needs, that report says
-itself, so a release has nothing to change here. `{{about}}` is the first paragraph of
-`AGENTS.md`.
+itself, so a release changes nothing here but `{{skills}}`: each skill by its page's own
+heading, handed over again only when one came or went. `{{about}}` is what `AGENTS.md` opens
+with, never a line about AEP.
 
 ```project
 This project builds {{project}}. It lives on my computer, in {{main}}, and all its work happens there: I use no cloud threads for it.
@@ -61,12 +62,11 @@ This project builds {{project}}. It lives on my computer, in {{main}}, and all i
 
 The folder runs on AEP, a way of building software with agents that keeps its plans, decisions and progress there as files. Every thread reads AGENTS.md and AEP's rules when it starts, so it knows how to work here and only needs to hear what is wanted.
 
+Work starts in one of three ways: a prototype, to try an idea before it is built; an effort, for one change; a vision, for something bigger. A vision's thread asks me what I want, plans it, and says which efforts can start, each in a thread of its own.
+
 What a thread can run:
 
-- /aep:prototype: a rough version of an idea, to try before it is built.
-- /aep:effort: one change, from its plan to tests, review and merge.
-- /aep:vision: something bigger. It asks me what I want, plans it, and says which efforts can start, each in a thread of its own.
-- /aep:catchup: where everything stands. /aep:show: the latest version, to try. /aep:explain: anything, in words and drawn.
+{{skills}}
 
 What may merge, and what a thread may do without asking, I settle with AEP in the threads. Their reports say what comes next and what needs me; how you run them is up to you.
 ```

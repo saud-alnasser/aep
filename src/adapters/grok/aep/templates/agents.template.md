@@ -13,7 +13,7 @@ and carries no AEP frontmatter.
 ```markdown
 # <repository name>
 
-<One or two lines: what this repository is.>
+<One or two lines: what this project is and who it is for. Nothing about AEP.>
 
 ## Start here
 
@@ -31,6 +31,9 @@ Claude Code (2.1.277 and later) reads `AGENTS.md` only where no `CLAUDE.md`
 hides it, so write none, and move the words of one that is there into this file.
 One the human keeps holds the line `@AGENTS.md`, which loads this file. For another
 runtime that reads its own file, that file is one line naming `AGENTS.md`.
+
+The opening lines are also what a Claude project is told the project is
+(`aep project`), so they speak of the product alone.
 
 Point; do not restate the protocol here. A summary in an entrypoint is a second
 copy of the rules, and it is the copy that drifts. Leave out what the agent

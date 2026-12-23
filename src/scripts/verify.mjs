@@ -7781,12 +7781,25 @@ else {
   const now = aep(inProject, 'project').text;
   given('p-now', `Always write in "British" English.\n${now}`);
   given('p-reworded', 'We work with AEP here: /aep:effort for a change.');
+  given('p-older', now.replace(/^- \/aep:show:.*\n/m, ''));
   given('p-none', 'Always write in English.');
   const inside = (id) => ({ ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id });
-  eq(['p-now', 'p-reworded', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['there', 'there', 'missing', null], 'AEP tells whether a project was told of it, in the human\'s own words too');
+  eq(['p-now', 'p-reworded', 'p-older', 'p-none', 'p-1'].map((id) => aep(inside(id), 'project', '--json').out.saved), ['there', 'there', 'changed', 'missing', null], 'AEP tells whether a project was told of it, in the human\'s own words too, and whether its list of skills is today\'s');
+  const skillPages = listFiles(path.join(repo, '.aep', 'skills')).filter((name) => /^[\w-]+\.md$/.test(name)).map((name) => name.slice(0, -3)).filter((name) => name !== 'install').sort();
+  eq([...now.matchAll(/^- \/aep:([\w-]+): \S/gm)].map((match) => match[1]).sort(), skillPages, 'the list is every skill there is, from its own page');
   const agents = read(path.join(repo, 'AGENTS.md'));
   write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
   ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text), 'they say what the project is, from AGENTS.md');
+  const { openingOf } = await load(path.join(SCRIPTS, 'runs.mjs'));
+  eq(['# Shop\nTea.\n\n## Start here\n\nx', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`: the rules.', '# Shop\n\nRead `.aep/protocol.md` first.\n', '# Shop\n\n_Replace this line._\n', ''].map(openingOf), ['Tea.', '', '', '', ''], 'only what AGENTS.md opens with is taken, and never a line about AEP');
+  const { survey } = await load(path.join(SCRIPTS, 'upgrade.mjs'));
+  const asked = () => survey(path.join(repo, '.aep')).items.filter((item) => item.file === 'AGENTS.md');
+  ok(!asked().some((item) => /does not open with/.test(item.what)), 'an upgrade leaves an AGENTS.md that says it alone', asked());
+  write(repo, 'AGENTS.md', '# Shop\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
+  ok(asked().some((item) => /does not open with what this project is/.test(item.what) && /shows the diff to approve/.test(item.how)), 'and asks for the words where they are missing, by a draft', asked());
+  write(repo, '.aep/scratch/upgrade/AGENTS.md', '# Shop\n\nA small shop for tea.\n\n## Start here\n\nRead `.aep/protocol.md`.\n');
+  ok(asked().some((item) => item.diff?.includes('+A small shop for tea.') && /aep upgrade --apply/.test(item.how)), 'which it then shows as a diff, to apply after a yes', asked());
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'upgrade'), { recursive: true });
   write(repo, 'AGENTS.md', agents);
   // The first thread to stop hands them over, once.
   const stops = (id, more = {}) => {
@@ -7795,6 +7808,9 @@ else {
   };
   write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
   ok(stops('p-now') === null && stops('p-reworded') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project was told already, where it cannot be read, in the human\'s own session, or twice in a turn');
+  const renewed = stops('p-older')?.reason ?? '';
+  ok(/in place of the list/.test(renewed) && /^- \/aep:show:/m.test(renewed) && !/This project builds/.test(renewed) && stops('p-older') === null, 'where a skill came or went, the list alone is handed over, once', renewed);
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
   const handed = stops('p-fresh');
   ok(handed?.decision === 'block' && /was not told of AEP yet/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
   ok(stops('p-fresh') === null && stops('p-none') === null, 'once, whichever of its threads stops next');
@@ -7806,7 +7822,7 @@ else {
   r = aep({ ...claude, CLAUDE_CODE_SESSION_ID: 'project-twin' }, 'launch', '2-cart', '--brief');
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
   r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 1800 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2400 && /no cloud threads/.test(r.text) && /\/aep:vision/.test(r.text) && !/\b(?:never|always|must|word for word)\b/i.test(r.text), `the project's instructions are short (${r.text.length} characters), name this folder, and give no orders`, r.text);
   ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
   ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
 

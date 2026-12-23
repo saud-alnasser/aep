@@ -19,9 +19,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { sessionOf } from './contract.mjs';
-import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
+import { SKILLS, sessionOf } from './contract.mjs';
+import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, openingOf, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
@@ -246,23 +247,36 @@ function take(root, { flags, positional: [wanted] }, env) {
   } };
 }
 
-/** What the project is, in the first paragraph of its `AGENTS.md`, or '' where that is still the template's or too long to be one. */
-function aboutOf(where) {
-  let text = '';
+const aboutOf = (where) => {
   try {
-    text = fs.readFileSync(path.join(where.main, 'AGENTS.md'), 'utf8');
-  } catch { /* none: the rest says enough */ }
-  const first = text.replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split(/\n\s*\n/).map((part) => part.trim()).find((part) => part && !part.startsWith('#')) ?? '';
-  const line = first.replace(/\s+/g, ' ');
-  return /^[\p{L}\p{N}*`"]/u.test(line) && line.length <= 500 ? line : '';
-}
+    return openingOf(fs.readFileSync(path.join(where.main, 'AGENTS.md'), 'utf8'));
+  } catch {
+    return '';
+  }
+};
 
-const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where) }).replace(/\n\n+/g, '\n\n');
+/** What a thread can run here: each skill as its own page's heading says it, one a line. A folder AEP is in needs no install. */
+const skillLines = () => SKILLS.filter((name) => name !== 'install').flatMap((name) => {
+  const page = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', `${name}.md`);
+  const said = fs.existsSync(page) ? /^# (\/aep:.+)$/m.exec(fs.readFileSync(page, 'utf8'))?.[1].trim() : null;
+  return said ? [`- ${said}`] : [];
+});
 
-/** Whether this session's project was given AEP's instructions, in whatever words: `there`, `missing`, or null where that cannot be read. The human may reword them, so no wording is held against another. */
+/** The skills a list names, in one order. */
+const named = (text) => [...text.matchAll(/^- \/aep:([\w-]+)/gm)].map((match) => match[1]).sort().join(' ');
+
+const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where), skills: skillLines().join('\n') }).replace(/\n\n+/g, '\n\n');
+
+/**
+ * Whether this session's project was told of AEP: `there` in whatever words, since the
+ * human may reword them; `changed` where it lists skills and one came or went since;
+ * `missing`; or null where that cannot be read.
+ */
 function savedIn(here, env) {
   const said = projectSaid(here.session, env);
-  return said === null ? null : /\/aep:(?:vision|effort)\b/.test(said) ? 'there' : 'missing';
+  if (said === null) return null;
+  if (!/\/aep:(?:vision|effort)\b/.test(said)) return 'missing';
+  return named(said) && named(said) !== named(skillLines().join('\n')) ? 'changed' : 'there';
 }
 
 function project(root, { flags }, env) {
@@ -277,16 +291,18 @@ function project(root, { flags }, env) {
 /** How long a project that was handed the text is left alone, since threads already running never hear that it was saved. */
 const HANDED_MS = 7 * 86400000;
 
-/** What a project's thread is asked before it ends, where the project was given nothing of AEP's; said once, by one thread. */
+/** What a project's thread is asked before it ends, where the project was given nothing of AEP's, or a list of skills that is not today's; said once, by one thread. */
 function due(where, text, saved) {
-  if (saved !== 'missing') return { state: 'none' };
+  if (!['missing', 'changed'].includes(saved)) return { state: 'none' };
   const file = path.join(path.join(where.main, ...where.aepRel.split('/')), 'scratch', 'runs', '.instructions.json');
+  const skills = named(text);
   try {
     const last = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (Date.now() - last.at < HANDED_MS) return { state: 'none' };
+    if (last.skills === skills && Date.now() - last.at < HANDED_MS) return { state: 'none' };
   } catch { /* never handed over */ }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ at: Date.now() })}\n`, 'utf8');
+  fs.writeFileSync(file, `${JSON.stringify({ skills, at: Date.now() })}\n`, 'utf8');
+  if (saved === 'changed') return { state: saved, reason: `AEP's skills changed since this Claude project was told of them, and its conversation cannot read this folder. Give your report again as your last message, and after it the list below in a code block. Ask the project to put it in place of the list of /aep: lines in its project instructions, and to leave every other word there as it is.\n\n${skillLines().join('\n')}` };
   return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give your report again as your last message, and after it the text below, whole, in a code block. Ask the project to save it as its project instructions, after any words that are there already.\n\n${text}` };
 }
 
