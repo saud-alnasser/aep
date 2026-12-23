@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: Two fixes for 5.10.1
 effort: medium
 review: 2 rounds, 7 Important, 1 Pre-existing and 8 Nit; all fixed but one Nit, declined
@@ -10,6 +10,7 @@ product: effort          # the human's answer on 2026-12-23, written by a hook
 allow: []                # the human's answer on 2026-12-23, written by a hook
 reviewed: edd6e1f8e372b378bc121633fa36780dbb823f9a
 rounds: 2
+took: 52m
 ---
 
 # Outcome
