@@ -197,7 +197,7 @@ export function topDirOf(relative) {
 /** The skills. Each is `skills/<name>.md`, and its pages are in the folder beside it. */
 export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain', 'show'];
 
-/** The four agents. A helper is the exception, so there are few kinds of one. */
+/** The five agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'eye', 'scout', 'lookup', 'builder'];
 
 /** The templates, by stem; each ships as `templates/<stem>.template.md`. */
@@ -735,7 +735,7 @@ export function effortRank(value) {
 /**
  * Model tiers and roles. The repository speaks in general terms only: a level
  * (`effort:`), a tier (`model:`, `fast`, `balanced`, `strong` or `frontier`,
- * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, `lookup`, or a
+ * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `eye`, `scout`, `lookup`, or a
  * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
  * is named in a shared file: each person's profile masks the terms onto the
  * models they can reach, so two people on one repository run their own

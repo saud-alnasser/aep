@@ -29,8 +29,8 @@ A spec without `model:` runs the project's default tier, else strong; `aep
 check` refuses `model: fast`, so mechanical work sets `role: mechanical`. Ask for
 frontier only where strong has failed twice on the same problem, or the choice
 is hard to reverse, and say so. Go up on evidence: `xhigh` costs more and
-suits long work; `max` often spends far more for no gain, so nothing goes
-by itself: past `xhigh`, change the approach. A new model starts from the table again, not
+suits long work; `max` often spends more for no gain, so nothing goes
+there by itself: past `xhigh`, change the approach. A new model starts from the table again, not
 its predecessor's level.
 
 ## Who runs at what

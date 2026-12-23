@@ -5182,6 +5182,7 @@ function modelsFor(efforts, project) {
     want('reviewer', roleTier('reviewer', { builder: effort.model }));
   }
   want('reviewer', roleTier('reviewer', { project: project.model }));
+  want('eye', roleTier('eye'));
   want('scout', roleTier('scout'));
   want('lookup', roleTier('lookup'));
   want('vision', roleTier('vision'));

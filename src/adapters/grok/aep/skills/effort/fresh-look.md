@@ -10,7 +10,7 @@ designs, scores or picks between two versions, which models do badly.
 
 | | |
 | --- | --- |
-| **Run it** | on 3D work and mockups, a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
+| **Run it** | on 3D work and mockups (a screen made to be looked at before it is built for real), a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
 | **Leave it out** | for a small change, what a test can judge, any other screen, and while the human gives remarks: then they are the fresh eye |
 
 ## A refinement run: one look, one pass
@@ -21,7 +21,8 @@ designs, scores or picks between two versions, which models do badly.
    human asked for, in their own words; the reference picture; one line on what is
    fixed or faked. Never the code, the plan, what you tried, which attempt this is,
    or what you think of it: a judge that knows the story goes easy on it. In an
-   effort, `aep route <effort> --role eye --log` picks its model; in a prototype it is yours.
+   effort, `aep route <effort> --role eye --log` picks its
+   model; elsewhere, a strong one at medium.
 3. **Judge each gap.** Decline what is wrong or only its taste, with a line of why.
 4. **One pass** on the rest, the second of the two `[[skills/effort/ui]]` allows.
    Picture it again the same way, and undo a change that did not close its gap.

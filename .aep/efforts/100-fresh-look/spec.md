@@ -79,5 +79,7 @@ Changing the code review. Comparing two versions for the human.
 - 5.11.0 and not 5.10.3: a new helper and a new step are a feature.
 - The eye itself, asked about this idea, would have waited for worldline's results. The human had decided by then; the results can still change the details before the release, on 2026-12-26 at the earliest.
 - Trimmed for the word limits: a few reasons in `helpers`, `ui` and `levels`. No rule went.
+- It merges on 2026-12-26 at the earliest, held by hand: merging is the release, at most one every 3 days comes out, and this one is not critical. `rules/releases.md` now says how a feature the human asked for goes out.
+- From review round 1, all fixed: an effort could show 3D work before its look; the changelog said a roster without `eye` runs it on the default, where it runs on the nearest strong model; and five Nits, from what a mockup is to a line on status for the eye's model.
 
 # Needs you

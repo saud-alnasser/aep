@@ -18,8 +18,8 @@
 
 ### Upgrading from 5.10.2
 
-Nothing to do. If your model list limits models to named roles, `eye` is a new one; where no entry names it, it
-runs on your default.
+Nothing to do, unless your model list keeps each model for named roles. `eye` is a new one and needs a strong
+model: until a strong entry's `roles:` names it, the nearest one that is strong or above runs it, and AEP says so.
 
 ## 5.10.2
 
