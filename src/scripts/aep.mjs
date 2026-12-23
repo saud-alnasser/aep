@@ -687,7 +687,10 @@ function effortIndex(where, { fresh = false } = {}) {
       const claim = effortsAddedBy(where, base, name, null);
       const held = (claim ?? []).filter((effort) => specOn(where, name, effort));
       // A spec it adds and does not hold is git not answering: used now, and asked again.
-      return { claim: claim ?? [], late, open: held.filter((effort) => !landed(name, effort, late)), ...(claim === null || held.length < claim.length ? { unsure: true } : {}) };
+      // Late work is an effort's own only where the branch holds it alone and closed it. A
+      // branch that took an older copy in, as a rehearsed merge does, says nothing of it.
+      const own = (effort) => !late.includes(effort) || (claim.length === 1 && specAt(where, effort, name).fields.status === 'implemented');
+      return { claim: claim ?? [], late, open: held.filter((effort) => !landed(name, effort, late) && own(effort)), ...(claim === null || held.length < claim.length ? { unsure: true } : {}) };
     }, (answer) => answer.open.length === 0);
     for (const effort of other.open) {
       if (named.has(effort) || merged.has(effort)) continue;
@@ -720,7 +723,7 @@ function effortsEverOn(where, ref) {
 }
 
 /** Raised when how a branch is judged changes, so an older answer is not used. */
-const RECALL = 3;
+const RECALL = 4;
 
 /**
  * What was already read of each branch, kept in the main checkout's scratch and

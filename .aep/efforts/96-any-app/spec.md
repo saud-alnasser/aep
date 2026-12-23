@@ -37,7 +37,7 @@ Claude Code playbook of 5.9 starts headless `claude -p` runs that nobody can mes
 - What a page says of an app is documented or was tried here, and what is neither is said to be so.
 
 # Checks
-- [x] AEP tells Claude Projects, Claude Code and T3 Code apart, a Claude session started from inside another app included, and says which it found. `detectRuntime`; section apps, "the apps are told apart". A project's thread looks like any session of Claude's, so there `--app claude-projects` says it.
+- [x] AEP tells Claude Projects, Claude Code and T3 Code apart, a Claude session started from inside another app included, and says which it found. `detectRuntime`; section apps, "the apps are told apart". A project's thread is known by how its first message opens, as three real ones showed, and `--app claude-projects` says it where that ever changes.
 - [x] One command gives what a thread for an effort needs in the app at hand: name, folder, model, level and first message; in Claude Code it starts the session itself, and run twice it starts one. `aep launch`; section apps 56/56, run twice, two at once, and a start that failed.
 - [x] A vision is run from one place: opening it in another app takes it over, says what still runs in the old one, and the old one's next beat is told to stop. `aep take`; section apps, taken over both ways, and the old one's beat told to end its timer.
 - [x] An effort begun in one app is carried on in another from its own files, and is not started again while its first thread is still working. Section apps: a thread at work is never doubled, by its session, its name or its folder, nor with `--again`.
@@ -48,7 +48,7 @@ Claude Code playbook of 5.9 starts headless `claude -p` runs that nobody can mes
 - [x] In the Claude app a report, a heartbeat and an explanation are drawn as in T3 Code, as a private page handed over by its file and never written out by the model. Section page 117/117, and one real page created as a private artifact from its file.
 - [x] A thread that can only wait may stop and is not sent back to work by its goal; in T3 Code the message that wakes it sets the goal again. The launch template's goal, `goalAgain`, `aep launch --goal`; sections launch, waits and apps.
 - [x] A heartbeat no longer shows an effort's note once what it said stopped being true. Section catchup 116/116: a landing by squash or by merge commit, another stage, later commits.
-- [ ] human: a small Claude project keeps its threads on this computer and starts one for each effort AEP names.
+- [x] human: a small Claude project keeps its threads on this computer and starts one for each effort AEP names. The human ran it, 2026-12-23; its transcripts show three threads, all on this computer, one per effort, both efforts closed and the report made as a private page. It first sent the `Start:` lines back to the vision's thread, and moving into a worktree asked the human twice; both corrected after, by tests, not by a second live run.
 - [x] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure. The whole suite: 4,541 passed, 0 failed; `aep check`: 0 failures, 0 warnings.
 
 # Out of scope
@@ -60,4 +60,4 @@ Running AEP's guard in Anthropic's cloud. Moving the human's other projects, whi
 - **A session is recognised by its id, then its name in this checkout, then its folder.** Only the last may be a person's own, so it is named and never written to.
 - **No permission mode is passed.** A session AEP starts runs as one the person opens in that folder would.
 - **A thread that can only wait meets its goal.** Being sent back with nothing to do costs a whole reading of the conversation each time. The risk, stopping too soon, is covered by the notice that a session stopped and by the heartbeat.
-- **In a project the coordinator may be a cheaper model.** It starts threads and passes reports on; what is right is decided in the vision's thread and by AEP.
+- **In a project the coordinator runs on the roster's vision model.** It has to follow the instructions exactly, and in the live test even it once sent the `Start:` lines back to the vision's thread. A cheaper one waits until its Usage shows the share is large.

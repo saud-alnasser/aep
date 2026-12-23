@@ -21,11 +21,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
 import { sessionOf } from './contract.mjs';
-import { claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
+import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
-/** The apps by the word `--app` takes. A project's threads look like any session of Claude's, so theirs is always said. */
+/** The apps by the word `--app` takes. */
 const APPS = { ...Object.fromEntries(RUNTIMES.map(({ name, page }) => [page, name])), 'claude-projects': 'Claude Projects', other: OTHER };
 const pageOf = (app) => (app === OTHER ? 'orchestrating' : Object.keys(APPS).find((page) => APPS[page] === app) ?? null);
 /** How long a session just started may be missing from Claude's list. */
@@ -36,7 +36,7 @@ const LISTED = ['Claude Code', 'Claude Projects'];
 const stop = (reason, extra = {}) => ({ code: 1, output: { stop: reason, ...extra, summary: `stopped: ${reason}` } });
 const slashed = (dir) => dir.replace(/\\/g, '/');
 
-/** Whether `app` was said and is not to be seen: a project's session looks like any of Claude's, and another app like none. */
+/** Whether `app` was said and is not to be seen: a project's session may look like any of Claude's, and another app like none. */
 const unseen = (app, seen) => (app === 'Claude Projects' && seen === 'Claude Code') || seen === OTHER;
 
 /** This session as a run knows it: where it runs that already, and nobody says otherwise, in the app that was said then and cannot be seen now. */
@@ -45,7 +45,8 @@ const asRun = (run, here, flags) => (run && !flags.app && run.key && sameRun(run
 /** This session: its app, and what stays the same for its thread. */
 export function hereIs(flags = {}, env = process.env) {
   const runtime = detectRuntime(env);
-  const app = flags.app ? APPS[flags.app] ?? null : runtime?.name ?? OTHER;
+  const seen = runtime?.name === 'Claude Code' && byProject(sessionOf(env), env) ? 'Claude Projects' : runtime?.name ?? OTHER;
+  const app = flags.app ? APPS[flags.app] ?? null : seen;
   const key = app === 'T3 Code' ? env.T3CODE_THREAD_ID || sessionOf(env) : sessionOf(env);
   return { app, key: key ?? null, session: sessionOf(env) };
 }
@@ -123,7 +124,7 @@ function brief(at, effort, values, here, flags, env) {
   const other = known?.key && known.key !== here.key ? threadIn(sessionsIn(env), { key: known.key })?.session : null;
   if (other && !flags.again) return stop(`${effort.effort} has a thread already, "${other.name}", and it is alive: change nothing, and end with that as your report. Only where the human wants it moved to you: --again`);
   const [, ...rest] = launchText('text', { ...values, report: launchText('alone', values) }).split('\n');
-  const text = `You are the thread of ${effort.name}. Name yourself that where you can, and work in ${effort.surface}: enter it (in Claude Code, EnterWorktree with that path), and change nothing in ${values.main} itself.\n${rest.join('\n')}`;
+  const text = `You are the thread of ${effort.name}. Name yourself that where you can, and work in ${effort.surface}: cd there once, alone, and give every other tool full paths in it. Don't use EnterWorktree: it asks the human each time, and that folder is open to you already. Change nothing in ${values.main} itself.\n${rest.join('\n')}`;
   writeThread(at.scratch, effort.effort, { app: here.app, key: here.key, name: effort.name, at: new Date().toISOString() });
   return { code: 0, output: { effort: effort.effort, brief: true, text: `${text}\n`, summary: text } };
 }

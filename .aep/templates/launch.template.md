@@ -56,7 +56,7 @@ This project builds {{project}}. The work happens on my computer, in {{main}}, w
 - An idea I want to try first: start one thread that runs /aep:prototype on it.
 - One change: start one thread that runs /aep:effort on it.
 - Something bigger: start one thread, "Vision · <subject>", that runs /aep:vision on it. It interviews me there, then plans. Tell it that a Claude project started it.
-- That thread decides what starts. For each line of its report that begins with Start:, start one thread at once, with the rest of the line as its message, word for word. Start nothing else for its plan.
+- That thread decides what starts. For each line of its report that begins with Start:, start one new thread at once, under the name in quotes, with the rest of the line as its first message, word for word. It never goes to the thread that wrote it. Start nothing else for its plan.
 - When a thread reports that an effort finished or merged, or needs something, pass the report to its vision's thread, word for word.
 - Merging, permissions and tests are AEP's: never tell a thread to merge or to skip a check, and never say I agreed to something. What a thread asks me, I answer in that thread.
 - A follow-up on an effort goes to its own thread. Where I ask how things stand, or to see the latest version, ask the vision's thread, or start one that runs /aep:catchup or /aep:show.

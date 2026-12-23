@@ -2151,6 +2151,33 @@ section('merged', () => {
   const lateOnBoard = (aep(repo, 'status', '--json').out?.boards?.[0]?.efforts ?? []).find((e) => e.effort === late.effort);
   ok(lateOnBoard?.waiting?.some((line) => /does not carry since its squash merge/.test(line)), 'and it stays on the board, saying what the base lacks', lateOnBoard ?? efforts());
 
+  // Landed, its own branch gone, and another branch still holds its older copy.
+  draft(repo, 'rehearsed');
+  r = aep(repo, 'open', 'rehearsed');
+  const rehearsed = r.out;
+  write(rehearsed.surface, 'rehearsed.txt', 'one\n');
+  commitAll(rehearsed.surface, 'work');
+  git(repo, 'branch', 'trial/rehearsal', rehearsed.effort);
+  git(repo, 'branch', 't3/its-own', rehearsed.effort);
+  tick(path.join(rehearsed.surface, '.aep', 'efforts', rehearsed.effort, 'spec.md'));
+  write(rehearsed.surface, 'rehearsed.txt', 'two\n');
+  commitAll(rehearsed.surface, 'more work');
+  aep(rehearsed.surface, 'close', rehearsed.effort);
+  const closedAt = git(repo, 'rev-parse', rehearsed.effort).trim();
+  git(repo, 'merge', '-q', '--squash', rehearsed.effort);
+  git(repo, 'commit', '-q', '-m', `squash ${rehearsed.effort}`);
+  aep(repo, 'close', rehearsed.effort);
+  ok(!git(repo, 'branch', '--list', rehearsed.effort).includes(rehearsed.effort) && !efforts().includes(rehearsed.effort), 'a landed effort is not reopened by another branch that holds its unfinished copy', efforts());
+  // A runtime's own branch, closed there and committed to after the squash, still is its work.
+  git(repo, 'branch', '-f', 't3/its-own', closedAt);
+  const own = path.join(path.dirname(repo), 'its-own');
+  git(repo, 'worktree', 'add', '-q', own, 't3/its-own');
+  write(own, 'rehearsed.txt', 'three, after the squash\n');
+  commitAll(own, 'work after the squash');
+  ok(efforts().includes(rehearsed.effort), 'while a branch that closed it and went on after the squash still shows', efforts());
+  git(repo, 'worktree', 'remove', '--force', own);
+  git(repo, 'branch', '-D', 't3/its-own', 'trial/rehearsal');
+
   // Squash-merged before close ran: the base carries the spec still
   // `accepted`, and the branch whole. It has merged; nothing is lost.
   // An open effort beside it, opened first (an open sweeps), unmerged, still refuses as before.
@@ -3169,7 +3196,7 @@ section('disk', async () => {
     ok(/long paths/i.test(say('subst X: C:\\src').reason ?? '') && /New-ItemProperty/.test(say('subst X: C:\\src').reason ?? ''), 'the refusal says to turn on long paths, and how');
     const { REASONS } = await load(path.join(HOOKS, 'guard.mjs'));
     // A longer one loses its end, which says what to do, in a runtime that cuts it.
-    for (const kind of ['shape', 'drive', 'worktree', 'isolation', 'enter']) ok(REASONS[kind].length <= 256, `the refusal "${kind}" fits where a runtime cuts it`, REASONS[kind].length);
+    for (const kind of ['shape', 'drive', 'worktree', 'isolation', 'enter', 'move']) ok(REASONS[kind].length <= 256, `the refusal "${kind}" fits where a runtime cuts it`, REASONS[kind].length);
     ok(say('subst X: C:\\src', 'Bash', { visionOf: () => null, allowedAt: () => ['write-outside', 'force-push'] }).decision === 'deny', 'no grant lifts it');
     eq(decide('Agent', { prompt: 'build it', isolation: 'worktree' }, ctx).decision, 'deny', 'the Agent tool\'s worktree isolation is refused in an AEP repository');
     ok(/aep\.mjs builder/.test(decide('Agent', { prompt: 'x', isolation: 'worktree' }, ctx).reason ?? ''), 'naming aep builder for a builder that truly needs one');
@@ -3177,7 +3204,10 @@ section('disk', async () => {
     eq(decide('Agent', { prompt: 'x', isolation: 'worktree' }, { ...ctx, aepRepo: () => false }).decision, null, 'outside an AEP repository it is not the guard\'s');
     eq(decide('EnterWorktree', { name: 'side' }, ctx).decision, 'deny', 'a session making its own worktree is refused in an AEP repository');
     ok(/aep\.mjs open/.test(decide('EnterWorktree', { name: 'side' }, ctx).reason ?? ''), 'naming aep open');
-    eq(decide('EnterWorktree', { path: path.join(project, '.aep', 'worktrees', '7-x') }, ctx).decision, null, 'entering an existing worktree is not');
+    eq(decide('EnterWorktree', { path: path.join(project, '.aep', 'worktrees', '7-x') }, { ...ctx, project: path.join(os.tmpdir(), 'elsewhere') }).decision, null, 'entering an existing worktree from another folder is not');
+    const move = decide('EnterWorktree', { path: path.join(project, '.aep', 'worktrees', '7-x') }, { ...ctx, project });
+    ok(move.decision === 'deny' && /cd there once/.test(move.reason), 'a move inside the session\'s own folder, which would ask the human each time, is answered with cd', move);
+    eq(decide('EnterWorktree', { path: path.join(project, '.claude', 'worktrees', 'x') }, { ...ctx, project }).decision, null, 'and Claude\'s own worktrees are Claude\'s');
   }
 });
 
@@ -7741,13 +7771,20 @@ else {
   r = aep(inProject, 'launch', '2-cart', '--again');
   ok(r.code === 0 && /^Start: /.test(r.out.line) && r.out.line.includes('launch 2-cart --brief') && r.out.line.includes(repo) && started().length === 2, 'there an effort is a line of the report', r.out);
   const thread = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-cart' };
+  // What a project's coordinator starts opens with its word; a person who quotes it does not.
+  const config = tempDir('apps-config');
+  const opens = (id, content) => write(config, `projects/some-folder/${id}.jsonl`, `${JSON.stringify({ type: 'mode' })}\n${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`);
+  opens('p-1', '<relay from="coordinator" session="s" reason="spawn">\n  run it');
+  opens('p-2', 'what is <relay from="coordinator"> for?');
+  const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
+  eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');
   ok(r.code === 0 && r.text.includes(surface('2-cart')) && /Run \/aep:effort on 2-cart/.test(r.text) && !/\/goal|\{\{/.test(r.text), 'which its thread asks AEP the rest of', r.text);
   sessions([...json(read(path.join(bin, 'sessions.json'))), { pid: 3, sessionId: 'project-cart', cwd: repo, name: 'cart', status: 'idle', kind: 'interactive' }]);
   r = aep({ ...claude, CLAUDE_CODE_SESSION_ID: 'project-twin' }, 'launch', '2-cart', '--brief');
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
   r = aep(inProject, 'project');
-  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2000 && /Never start a cloud thread/.test(r.text) && /begins with Start:/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
+  ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2000 && /Never start a cloud thread/.test(r.text) && /begins with Start:, start one new thread/.test(r.text) && /never goes to the thread that wrote it/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
   ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
   ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
 

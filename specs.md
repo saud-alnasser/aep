@@ -1191,7 +1191,9 @@ a commit on the base past the merge base, touching that spec, reads as the
 branch's tip in every file the branch's commits touched, or failing that one
 stamped the spec `implemented` (a squash merge, stamped or not); or when `git cherry`
 finds every commit on the base (a rebase merge); merged efforts leave the board
-and are never re-entered. It refuses a dirty surface or another effort's
+and are never re-entered. Commits made after the squash keep it on the board only from the branch
+named for it, or from one that holds no other effort and closed it: a branch that took an older
+copy in, as a rehearsed merge does, reopens nothing. It refuses a dirty surface or another effort's
 branch. It sweeps first (below). Before it makes a worktree, new or recreated,
 it checks the machine: below `disk-floor` GB free on the drive holding
 `.aep/worktrees/` (default 50) it refuses and makes nothing, below `disk-warn`
@@ -1483,8 +1485,8 @@ a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
 
 **launch.** `launch <effort>` starts the thread of one open effort, or says how, by the app
-it runs in (`--app` where that cannot be seen: a thread of a Claude project looks like any
-other). The name, the folder, the branch, the model and the level come from the effort's
+it runs in (`--app` where that cannot be seen: a thread of a Claude project is known only by how its
+first message opens, which Claude does not document). The name, the folder, the branch, the model and the level come from the effort's
 spec and the roster, the first message from `launch.template`. In Claude Code it runs
 `claude --bg` itself and passes no permission mode; in T3 Code it prints the
 `t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
@@ -1846,7 +1848,9 @@ As Claude Code runs them:
   saying to turn on Windows long paths and how, while it lets `subst X: /D`
   and listing through; `git worktree add` into a `.aep/worktrees/` folder; and,
   in an AEP repository, `isolation: "worktree"` on the Agent and Task tools
-  and `EnterWorktree` making a new worktree.
+  and `EnterWorktree`, whether it makes a new worktree or moves into an effort's inside the
+  session's own folder: Claude Code asks the human for each such move whatever the mode or the
+  rules, and `cd` with full paths needs no move.
   A refusal anywhere in a command line wins over what it would ask. In an
   effort whose spec names a `vision:`, which runs
   unattended, every `ask` is a `deny` instead, its reason saying to record it

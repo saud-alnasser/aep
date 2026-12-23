@@ -9,8 +9,8 @@ in Anthropic's cloud and cannot read this computer; its threads can work here. S
 each does its part: **the project starts and follows, this thread plans, AEP keeps the
 grants, the checks and the merge.**
 
-A thread does not see by itself that a project started it: the project's instructions
-say so, and `--app claude-projects` tells AEP.
+AEP sees that a project started a thread by how its first message opens. Claude does not
+document that, so the commands below say it too, with `--app claude-projects`.
 
 ## Set one up
 
@@ -23,8 +23,9 @@ The human does this once, in the Claude app; give them these steps:
    a second one starts work of its own.
 3. Its settings, General, **Project instructions**: what `node .aep/scripts/aep.mjs project` prints.
 4. There too, **Threads**: the model and level their roster gives a builder. It is one for
-   all, so an effort that needs another says so in its report. **Coordinator**: a cheaper
-   one does, since it starts threads and passes on reports.
+   all, so an effort that needs another says so in its report. **Coordinator**: the
+   model of their roster's vision role. It reads every report and must follow the
+   instructions exactly; a cheaper one only once the project's Usage shows its share is large.
 5. Environment: this folder stands under "Folders Claude can use without asking".
 
 Threads here do not load the project's memory: what should last goes to `.aep/`
@@ -44,10 +45,12 @@ It works in the main checkout, and starts nothing itself:
 3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
    <effort>`, which prints a `Start:` line.
 4. **End your report with those lines, as they stand.** The project's conversation starts
-   one thread for each. End your turn.
+   one new thread for each. End your turn. A `Start:` line sent back to you is not yours to
+   build: tell the project it needs a new thread.
 
-Each new thread asks `aep launch <effort> --brief` what it is, enters the effort's
-worktree, and works as any effort does.
+Each new thread asks `aep launch <effort> --brief` what it is, and works in the effort's
+worktree as any effort does. It goes there with `cd`: Claude's own tool for moving asks the
+human every time, auto mode or not.
 
 ## Collect
 

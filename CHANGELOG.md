@@ -33,10 +33,14 @@ apps by opening it in the other one.
   is shown.
 - **`aep land` waits a few seconds for the forge to show its push**, where it asked to be run
   again.
+- **No question for moving into a change's folder.** Claude asks each time a session moves into a
+  worktree of AEP's, in auto mode too. Threads now work there without that move.
 - **A change that can only wait is left to wait.** The goal its thread starts with counted that
   as giving up, so the thread was sent back to work again and again, each time reading its
   whole conversation. It may now stop once it says what it waits for,
   and in T3 Code the message or answer that wakes it sets the goal again.
+- **A landed change stays landed.** Where another branch still held its older, unfinished copy, as
+  a rehearsed merge does, AEP listed it as open again and waiting for you.
 - **A map's row may be a name alone.** It was counted as a change of its own beside the
   one it named.
 

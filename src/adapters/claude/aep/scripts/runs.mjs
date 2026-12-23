@@ -5,6 +5,7 @@
 //   readRun(scratch, vision), writeRun(scratch, vision, run)          { app, key, name, at }
 //   readThread(scratch, effort), writeThread(scratch, effort, thread)  the same, for an effort's thread
 //   sameRun(run, here)                   whether this session is the one that runs it
+//   byProject(session, env)             whether a Claude project started this session
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
 //   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
 //   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
@@ -16,6 +17,7 @@
 // id, else the session's.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +83,33 @@ export function claudeCommand(env = process.env) {
 const OWN = /^(?:T3CODE_|T3_|CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_AGENT_SDK_|AEP_SESSION$|CLAUDE_CODE_(?:SESSION_|CHILD_|ENTRYPOINT|MESSAGING_|TASK_LIST_ID|STARTER_))/;
 
 export const cleanEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([name]) => !OWN.test(name)));
+
+/** How far into a session's own record its first message stands. */
+const OPENING = 65536;
+
+/**
+ * Whether a Claude project's own conversation started this session. Nothing in the
+ * environment says so; its first message does, which opens as one passed on by the
+ * coordinator. Where Claude keeps or words that otherwise, this is false, and
+ * `--app claude-projects` says it.
+ */
+export function byProject(session, env = process.env) {
+  if (!/^[\w-]+$/.test(session ?? '')) return false;
+  const top = path.join(env.CLAUDE_CONFIG_DIR || path.join(env.USERPROFILE || env.HOME || os.homedir(), '.claude'), 'projects');
+  try {
+    const file = fs.readdirSync(top).map((dir) => path.join(top, dir, `${session}.jsonl`)).find((name) => fs.existsSync(name));
+    if (!file) return false;
+    const open = fs.openSync(file, 'r');
+    try {
+      const start = Buffer.alloc(OPENING);
+      return /"content":"<relay from=\\"coordinator\\"/.test(start.toString('utf8', 0, fs.readSync(open, start, 0, OPENING, 0)));
+    } finally {
+      fs.closeSync(open);
+    }
+  } catch {
+    return false;
+  }
+}
 
 /** Claude's own list of the sessions alive on this machine, whichever app started them, or null where it gives none. */
 export function sessionsIn(env = process.env) {
