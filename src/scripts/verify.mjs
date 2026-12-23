@@ -5858,7 +5858,8 @@ const UNPAID = (() => {
     forge();
     let r;
     for (let i = 0; i < 4 && r?.state !== 'merged'; i += 1) r = aep(repo, 'land', effort).out;
-    return { r, merges, notes: [...git(repo, 'show', `hub/main:.aep/efforts/${effort}/spec.md`).matchAll(NOTE)].map((one) => one.slice(1)), commits: git(repo, 'log', '--format=%s', '--all') };
+    const landed = git(repo, 'show', `hub/main:.aep/efforts/${effort}/spec.md`);
+    return { r, merges, landed, notes: [...landed.matchAll(NOTE)].map((one) => one.slice(1)), commits: git(repo, 'log', '--format=%s', '--all') };
   };
   return { check, unpaid, landing };
 })();
@@ -5896,24 +5897,61 @@ section('no-credit-note', () => {
   eq(left('note-approved', { review: 'APPROVED' }), unwritten, 'an approval a push could take back: land names the check and pushes nothing');
   eq(left('note-awaited', { rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'scan' }] } }] }), unwritten, 'nor where the rules require a check that has not reported');
   eq(left('note-unread', { rules: null }), unwritten, 'nor where nobody can read the rules');
+  eq(left('note-workflows', { rules: [{ type: 'deletion' }, { type: 'workflows' }] }), unwritten, 'nor under a rule of a kind that may require a run');
+});
 
+section('no-credit-cut', () => {
   // Stopped between the writing and the commit: the next run is not held up, and writes its own.
+  const { check, unpaid, landing } = UNPAID;
+  const red = { checks: null, all: [check(5, 'build')], jobs: { 5: unpaid } };
+  // Where land puts a line: under the empty heading the draft has.
+  const noted = (text, line) => text.replace('# Decisions\n', () => `# Decisions\n\n${line}\n`);
   const cut = landing('note-cut', red, ({ spec, forge, land }) => {
     forge({ pr: null });
     land();
-    fs.writeFileSync(spec, `${read(spec).replace(/\n*$/, '\n')}\n# Decisions\n\n- Merged without checks GitHub never started, being out of credit, none of them required: build, types; x\n`, 'utf8');
+    fs.writeFileSync(spec, noted(read(spec), "- Merged without checks GitHub never started, being out of credit, none of them required: build, types; the repository's own gate passed here on what lands"), 'utf8');
   });
   eq([cut.r.state, cut.notes.map(([names]) => names)], ['merged', ['build']], 'a note left uncommitted is written again, once, by the run that merges');
   const own = landing('note-own', red, ({ spec, surface, forge, land }) => {
     forge({ pr: null });
     land();
-    fs.appendFileSync(spec, '\n# Decisions\n\n- Merged without checks GitHub never started, being out of credit, x\n- mine\n', 'utf8');
     forge();
-    const held = land();
-    ok(/uncommitted changes/.test(held.stop ?? '') && /- mine/.test(read(spec)), 'and a line that is not land\'s own is never thrown away', held);
-    git(surface, 'checkout', '-q', '--', '.');
+    const NOTED = "- Merged without checks GitHub never started, being out of credit, none of them required: build; the repository's own gate passed here on what lands";
+    const kept = read(spec);
+    const add = (text) => noted(kept, text);
+    const theirs = {
+      'a line beside it': add(`${NOTED}\n- mine`),
+      'a line that only starts like one': add("- Merged past the repository's rules: the human said so by phone"),
+      'an edit elsewhere': add(NOTED).replace('it works', 'it works well'),
+      'the note moved': `${NOTED}\n${kept}`,
+    };
+    const lost = Object.entries(theirs).filter(([, text]) => {
+      fs.writeFileSync(spec, text, 'utf8');
+      const held = land();
+      return !/uncommitted changes/.test(held.stop ?? '') || read(spec) !== text;
+    }).map(([what]) => what);
+    eq(lost, [], 'and words that are not land\'s own, or not where it puts them, are never thrown away');
+    fs.writeFileSync(spec, add('- staged'), 'utf8');
+    git(surface, 'add', '-A');
+    fs.writeFileSync(spec, add(NOTED), 'utf8');
+    land();
+    ok(/- staged/.test(git(surface, 'show', `:${path.relative(surface, spec).split(path.sep).join('/')}`)), 'nor what is staged');
+    git(surface, 'reset', '-q', '--hard');
   });
   eq(own.r.state, 'merged', 'which lands once it is settled');
+
+  // With no gate: nobody looked for unfinished words, so the note stays out rather than take them along.
+  const half = landing('note-half', red, ({ spec, surface, forge, land }) => {
+    const settings = path.join(surface, '..', '..', 'settings.md');
+    fs.writeFileSync(settings, read(settings).replace(/^gate:.*$/m, 'gate: ""'), 'utf8');
+    git(path.dirname(settings), 'commit', '-q', '-am', 'no gate');
+    git(path.dirname(settings), 'push', '-q', 'hub', 'main');
+    git(surface, 'merge', '-q', '--no-edit', 'main');
+    forge({ pr: null });
+    land();
+    fs.writeFileSync(spec, read(spec).replace('it works', 'it works HALF WRITTEN'), 'utf8');
+  });
+  ok(half.r.state === 'merged' && half.r.checks.never_started?.join() === 'build' && half.notes.length === 0 && !/HALF WRITTEN/.test(half.landed), 'where no gate looked, unfinished words are neither merged nor a new stop', [half.r, half.landed]);
 
   const past = landing('note-bypass', { checks: [check(5, 'build')], all: [check(5, 'build'), check(6, 'lint')], jobs: { 5: unpaid, 6: unpaid } }, undefined, 'merge: auto\nbypass: allowed\n');
   ok(past.r.state === 'merged' && past.r.checks.never_started?.join() === 'build,lint' && /without build, lint, which GitHub never started/.test(past.r.summary) && past.notes.length === 0, 'under a bypass the ones nothing requires are named too', past.r);

@@ -600,19 +600,24 @@ function readSpec(effortDir) {
 /** Appends a line to one `# <heading>` section of a spec, creating the section where missing. */
 function appendToSection(file, heading, line) {
   const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const added = withLine(text, heading, line);
+  if (added !== text) fs.writeFileSync(file, added, 'utf8');
+}
+
+/** `text` with a line at the end of a section, which is made where there is none; as it was where the line stands in it. */
+function withLine(text, heading, line) {
   const lines = text.split('\n');
   const start = lines.findIndex((entry) => new RegExp(`^#\\s+${heading}\\s*$`, 'i').test(entry));
   if (start === -1) {
-    fs.writeFileSync(file, `${text.replace(/\n*$/, '\n')}\n# ${heading}\n\n${line}\n`, 'utf8');
-    return;
+    return `${text.replace(/\n*$/, '\n')}\n# ${heading}\n\n${line}\n`;
   }
-  if (lines.includes(line)) return;
+  if (lines.includes(line)) return text;
   let end = lines.findIndex((entry, index) => index > start && /^#\s/.test(entry));
   if (end === -1) end = lines.length;
   let insert = end;
   while (insert > start + 1 && lines[insert - 1].trim() === '') insert -= 1;
   lines.splice(insert, 0, ...(insert === start + 1 ? ['', line] : [line]));
-  fs.writeFileSync(file, lines.join('\n'), 'utf8');
+  return lines.join('\n');
 }
 
 // --- finding the effort -------------------------------------------------------------
@@ -4278,32 +4283,40 @@ function rulesOf(where, pr) {
 
 /**
  * Whether one more push can cost a pull request nothing: no review counts here,
- * which a push could take back, and the base's rules, read and not guessed,
- * require no check, one that has not reported yet included.
+ * which a push could take back, and the base's rules can be read and are all of
+ * a kind known to require no check, one that has not reported yet included.
  */
 function pushIsFree(where, pr) {
   if (pr.reviewDecision) return false;
   const { rules, branch } = rulesOf(where, pr);
-  return Array.isArray(rules) && Boolean(branch) && !branch.protection?.enabled && !rules.some((rule) => rule?.type === 'required_status_checks');
+  return Array.isArray(rules) && Boolean(branch) && !branch.protection?.enabled && rules.every((rule) => rule?.type !== 'required_status_checks' && MET.includes(rule?.type));
 }
 
-/** How the lines start that land itself writes under `# Decisions`. */
-const LAND_NOTES = { bypass: '- Merged past the repository\'s rules: ', unstarted: '- Merged without checks GitHub never started, being out of credit' };
+/** What land itself writes under `# Decisions`, and how it is known again. */
+const PASSED_HERE = 'the repository\'s own gate passed here on what lands';
+const NO_GATE = 'this repository sets no gate:, so nothing ran in their place';
+const LAND_NOTES = {
+  bypass: '- Merged past the repository\'s rules: ',
+  unstarted: '- Merged without checks GitHub never started, being out of credit, none of them required: ',
+};
 
 /**
- * Takes back a note a run of land wrote and was stopped before it committed, so
- * that the next run is not held up by it and writes its own. Only where the
- * spec differs from its commit in nothing else.
+ * Takes back a note that a run of land wrote and was stopped before it
+ * committed, so that the next run is not held up by it and writes its own. Only
+ * where the file is, to the letter, the commit with that one line put in, in
+ * land's own words or the reason this run gives, and nothing is staged: anything
+ * else may be somebody's.
  */
-function undoCutShort(surface, specRel) {
+function undoCutShort(surface, specRel, why) {
   const file = path.join(surface, specRel);
   const kept = git(surface, ['show', `HEAD:${specRel}`], { allowFail: true });
-  if (kept === null || !fs.existsSync(file)) return;
-  const lines = (text) => text.split(/\r?\n/).filter((line) => line.trim() && !/^#\s+Decisions\s*$/i.test(line));
-  const notes = (list) => list.filter((line) => Object.values(LAND_NOTES).some((start) => line.startsWith(start)));
-  const [now, before] = [lines(fs.readFileSync(file, 'utf8')), lines(kept)];
-  const rest = (list) => list.filter((line) => !notes(list).includes(line)).join('\n');
-  if (notes(now).length > notes(before).length && rest(now) === rest(before)) git(surface, ['checkout', '--quiet', 'HEAD', '--', specRel]);
+  if (kept === null || !fs.existsSync(file) || git(surface, ['diff', '--cached', '--name-only', '--', specRel], { allowFail: true }) !== '') return;
+  const plain = (text) => text.replace(/\r\n/g, '\n').trim();
+  const now = plain(fs.readFileSync(file, 'utf8'));
+  const own = now.split('\n').filter((line) => (line.startsWith(LAND_NOTES.unstarted) && [PASSED_HERE, NO_GATE].some((end) => line.endsWith(`; ${end}`)))
+    || (line.startsWith(`${LAND_NOTES.bypass}GitHub never started `) && line.endsWith(`, being out of credit; ${PASSED_HERE}`))
+    || (why && line === `${LAND_NOTES.bypass}${why}`));
+  if (now !== plain(kept) && own.some((line) => plain(withLine(`${plain(kept)}\n`, 'Decisions', line)) === now)) git(surface, ['checkout', '--quiet', 'HEAD', '--', specRel]);
 }
 
 /** The rules a squash merge of a green pull request meets by itself. */
@@ -4570,7 +4583,7 @@ function land(root, args) {
   const settings = readSettings(root);
   const [wanted] = args.positional;
   if (!wanted) throw new Stop('usage: aep land <effort> [--bypass <why>]');
-  let why = typeof args.flags.bypass === 'string' ? args.flags.bypass.trim() : null;
+  let why = typeof args.flags.bypass === 'string' ? args.flags.bypass.replace(/\s+/g, ' ').trim() : null;
   if (args.flags.bypass !== undefined && !why) throw new Stop('--bypass needs a reason');
 
   // Merged already: what is left of it locally goes.
@@ -4623,7 +4636,7 @@ function land(root, args) {
   // a review fix. The gate answers for the head that lands, and costs nothing
   // where it has passed on this tree.
   const asked = gateOf(where).command;
-  if (holder) undoCutShort(holder.path, specRel);
+  if (holder) undoCutShort(holder.path, specRel, why);
   if (asked) {
     const remembered = gateRemembered(where, effort, gateKeys(where, effort, asked, { tree: where.repo, ref: branch }), true);
     // The worktree is what gets judged and the branch's tip is what lands: an
@@ -4726,7 +4739,7 @@ function land(root, args) {
   if (!why && checks.failing.length > 0 && neverStarted(where, pr, read.list).length === checks.failing.length) {
     checks.never_started = checks.failing;
     const also = grant.bypass && asked ? alsoInTheWay(where, pr, read.list) : null;
-    if (grant.bypass && asked && !also) why = `GitHub never started ${checks.failing.join(', ')}, being out of credit; the repository's own gate passed here on what lands`;
+    if (grant.bypass && asked && !also) why = `GitHub never started ${checks.failing.join(', ')}, being out of credit; ${PASSED_HERE}`;
     else {
       return out('failing', about({ grant, checks, summary: `GitHub never started ${checks.failing.join(', ')}: this account is out of credit${also ? `; beside that, ${also}` : ''}`, next: also
         ? 'a bypass passes every rule at once, so look at that one first: wait for it, or leave the pull request ready and ask where it wants a person; where nothing else holds it, land --bypass "<why>"'
@@ -4752,12 +4765,16 @@ function land(root, args) {
   const silent = !why && unstarted.length > 0 && checks.required === 0 && pushIsFree(where, pr)
     && !(showAt(where.repo, branch, specRel) ?? '').includes(LAND_NOTES.unstarted);
 
+  // Where no gate: is set nothing above looked: a commit of the note would take somebody's unfinished words with it.
+  const note = why ? `${LAND_NOTES.bypass}${why}` : `${LAND_NOTES.unstarted}${unstarted.join(', ')}; ${asked ? PASSED_HERE : NO_GATE}`;
+  const half = (why || silent) && holder && git(holder.path, ['diff', '--name-only', 'HEAD', '--', specRel], { allowFail: true });
+  if (half && why) return stopped(`${specRel} has uncommitted changes, which the record of the bypass would take with it`, 'commit or remove them, then land again', about({ grant, checks }));
+
   // A bypass is recorded in the spec before it is used, and the record lands with it.
-  if (why || silent) {
+  if (why || (silent && !half)) {
     const tree = surfaceOf();
-    appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', why
-      ? `${LAND_NOTES.bypass}${why}`
-      : `${LAND_NOTES.unstarted}, none of them required: ${unstarted.join(', ')}; ${asked ? 'the repository\'s own gate passed here on what lands' : 'this repository sets no gate:, so nothing ran in their place'}`);
+    appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', note);
+    askAgain();
     // Only the spec goes in, whatever else is staged in the surface.
     if (git(tree, ['diff', '--name-only', 'HEAD', '--', specRel])) {
       git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${why ? 'bypass' : 'checks never started'}`, '--', specRel]);
@@ -4769,6 +4786,7 @@ function land(root, args) {
       }
     }
     tip = git(where.repo, ['rev-parse', branch]);
+    if (why && !(showAt(where.repo, tip, specRel) ?? '').includes(note)) return stopped('the record of the bypass is not in the spec, so nothing was merged past the rules', 'see that no other land runs on this effort, then land again', about({ grant, checks }));
     const seen = remote ? headSeen(where, pr.number, tip) : tip;
     if (seen !== tip) {
       return out('waiting', about({ grant, checks, head: tip, summary: `recorded the ${why ? 'bypass' : 'checks that never started'}; the forge has not seen ${tip.slice(0, 7)} yet`, next: why ? `land again with --bypass "${why}"` : 'land again' }));
