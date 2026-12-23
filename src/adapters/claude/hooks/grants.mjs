@@ -220,7 +220,7 @@ export function record(event) {
     }
     if (place.kind === 'kept') {
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
-      fs.writeFileSync(place.file, `${JSON.stringify(fields)}\n`, 'utf8');
+      fs.writeFileSync(place.file, `${JSON.stringify(place.effort ? { effort: place.effort, ...fields } : fields)}\n`, 'utf8');
     } else {
       // One kept from before there was a draft is no longer their last word.
       if (wanted.effort) fs.rmSync(path.join(project.main, '.aep', 'scratch', wanted.effort.replace(/^\d+-/, ''), 'grants.json'), { force: true });
@@ -235,7 +235,7 @@ export function record(event) {
       vision: 'It holds now for every effort of the vision: tell any that waits to go on.',
       spec: 'Commit the spec with your next commit and push it, since a merge reads it from the pushed branch.',
       draft: 'aep open carries it into the effort.',
-      kept: 'aep open puts it in the spec, so leave these fields as the template has them.',
+      kept: place.effort ? `No checkout has its branch, so it holds once you run aep open ${place.effort}, which puts it in the spec, and push the branch.` : 'aep open puts it in the spec, so leave these fields as the template has them.',
     }[place.kind];
     said.push(`Recorded by a hook from the human's answer, in ${place.file}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }

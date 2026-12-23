@@ -2,7 +2,7 @@
 status: accepted
 title: A fresh look for designs and proposals
 effort: medium
-build: 2
+build: 3
 merge: auto             # the human's usual answer for this project, written by aep open
 bypass: allowed          # the human's usual answer for this project, written by aep open
 product: effort           # the human's usual answer for this project, written by aep open
@@ -74,6 +74,7 @@ set of rules from it before anyone redrew, and one thread that holds the look.
 - [ ] It lands on 2026-12-26 or later, three days after 5.10.2: open until that day, so that `land` waits for it
 - [x] The page on UI says that everything in one product looks made by the same artist, and what to do where parts are made apart; the look gets the product's other pieces and asks whether anything looks made by someone else: `skills/effort/ui.md`, `skills/effort/fresh-look.md` and `agents/eye.md`; assertions in `woven`
 - [x] `aep status` does not list a folder the project's own commands build into, beside the worktrees, as nobody's, and still lists one that no command names: section `kept`, for seven ways a command writes it, and where the disk runs low it is still named; the assertions fail with the fix taken out
+- [x] The human's answer on what an effort may do is kept where no worktree has its branch, grants nothing by itself, and `aep open` puts it in the spec; run twice it changes nothing: section `grants`, whose assertions fail with the script as it was
 
 # Out of scope
 Every other screen or page an effort builds: the human named 3D and mockups. Judging motion or feel.
@@ -101,5 +102,6 @@ Changing the code review. Comparing two versions for the human.
 - From review round 1 of build 2, all fixed: the low-disk warning lost that build folder; prototypes made apart did not lead to the rule on one look; more ways to write the folder in a command; and small wording, with two sentences the sweep had cut ("Never fill the three", "Say which it was") put back.
 - From review round 2 of build 2: no Critical or Important. Doubled slashes in the path are read again, and the comment says that any `../` counts. That a leftover of the same name elsewhere is then not listed is accepted: nothing is deleted for it.
 - Worldline's trial, 2026-12-23, six looks: 30 to 45 seconds each where timed, mostly right about details and often new to the maker, and none foresaw the human's biggest objections, which were about taste and the whole. The shape holds; the page now says that a look never delays or replaces showing them early. Its looks took about 80,000 tokens by the makers' estimate, with helpers that could open anything; the eye opens only the pictures, about 7,000, so nothing was added for that.
+- Build 3 takes in a second fault another project reported: a picked answer was lost for an effort whose branch no worktree had checked out. Judged real, reproduced in a test: a person answers twice for nothing. The answer goes where one given before a draft already goes, so there is no new command or setting.
 
 # Needs you

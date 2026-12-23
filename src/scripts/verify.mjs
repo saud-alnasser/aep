@@ -5664,6 +5664,31 @@ section('grants', async () => {
   pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Go on by itself');
   const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
   ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
+  // With no checkout on its branch, though another branch of it has one, the answer is kept and open puts it in the spec.
+  draft(repo, 'away', ['a'], 'allow:\n  - release\n');
+  const away = aep(repo, 'open', 'away').out;
+  const awaySpec = path.join(away.surface, '.aep', 'efforts', away.effort, 'spec.md');
+  git(away.surface, 'checkout', '-q', '-b', `${away.effort}.second`);
+  const awayAsk = aep(repo, 'grants', away.effort).out;
+  const awayKept = path.join(repo, '.aep', 'scratch', 'away', 'grants.json');
+  const heard = pick(awayAsk.ask?.questions ?? [], 'Go on by itself');
+  ok(/Recorded by a hook/.test(heard) && heard.includes(`aep open ${away.effort}`) && fs.existsSync(awayKept), 'an answer for an effort no checkout has the branch of is kept', [awayAsk, heard]);
+  eq(aep(repo, 'grants', away.effort).out.merge, null, 'and grants nothing until it is in the spec');
+  git(away.surface, 'checkout', '-q', away.effort);
+  const back = aep(repo, 'open', away.effort).out;
+  eq([fieldsOf(awaySpec), back.answered, fs.existsSync(awayKept), git(away.surface, 'status', '--porcelain')], [['auto', 'allowed', '[]'], 'committed', false, ''], 'opening it puts the answer in its spec, committed');
+  const headThen = git(away.surface, 'rev-parse', 'HEAD');
+  const again = aep(repo, 'open', away.effort).out;
+  eq([again.answered ?? null, git(away.surface, 'rev-parse', 'HEAD')], [null, headThen], 'and opening it again changes nothing');
+  git(away.surface, 'checkout', '-q', `${away.effort}.second`);
+  pick(awayAsk.ask?.questions ?? [], 'Merge when checks pass');
+  pick(awayAsk.ask?.questions ?? [], 'Ask me each time');
+  git(away.surface, 'checkout', '-q', away.effort);
+  const wordsNow = `${read(awaySpec)}\nMore words.\n`;
+  fs.writeFileSync(awaySpec, wordsNow, 'utf8');
+  const unsaved = aep(repo, 'open', away.effort).out;
+  ok(fieldsOf(awaySpec)[0] === 'human' && /More words/.test(read(awaySpec)) && /commit it/.test(unsaved.answered) && git(away.surface, 'rev-parse', 'HEAD') === headThen, 'the last answer holds, and words not yet committed stay their writer\'s', unsaved);
+
   // A finished one takes no answer.
   write(repo, '.aep/efforts/8-eight/spec.md', '---\nstatus: implemented\n---\n\n# Checks\n\n- [x] a: b\n');
   ok(/8-eight is finished/.test(aep(repo, 'grants', '8-eight').out.stop) && /Nothing was recorded for 8-eight: 8-eight is finished/.test(pick([hook.questionFor({ effort: '8-eight' })], 'Merge when checks pass')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'eight')), 'a finished effort takes no answer');
