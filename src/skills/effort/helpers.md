@@ -18,7 +18,7 @@ the work yourself.
 | scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
 | lookup | a fact stands written somewhere you can name, and fetching it would fill your context: a page, a long log | `[[agents/lookup]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
-| eye | 3D work, a mockup or a lasting proposal wants a new perspective | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
+| eye | 3D work, a mockup or a lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
 Do not use a helper:
@@ -37,12 +37,12 @@ At most three helpers at once.
 Work that repeats (the same edit across many files, a rename, a migration of
 many records, a check run by hand again and again) gets a script or codemod
 before it gets hands. Write it, run it on two cases, read the diff, then run it
-on all. Keep it in the commit when the repository will need it again.
+on all. Commit it if it will be needed again.
 
 A script or lifecycle step that changes state converges: rerun after a crash,
 restart or retry, it reads what exists, applies only the difference, and
 leaves nothing the next run cannot recognize as stale (write to a temporary
-path, then rename).
+path, then rename). Ask what happens if it runs twice.
 
 Each runs at its own reasoning effort, never above the cap: a builder at the
 effort's level and tier, a reviewer at high on strong, an eye at medium on

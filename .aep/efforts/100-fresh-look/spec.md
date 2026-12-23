@@ -52,15 +52,15 @@ double-checking; `prototype.md` leaves the review out.
 - Where a runtime cannot start a helper, or cannot limit its tools, the page says what to do instead.
 
 # Checks
-- [ ] The pages say when a look runs and when it does not: 3D work and mockups, once, before the human first sees them; not for small changes, what a test can judge, or while the human is giving remarks
-- [ ] They say what the look gets, what it is not told, and what it returns: up to three gaps, each with where it is, and what to leave alone, or that nothing is worth another pass
-- [ ] After the pass the maker says whether the result is acceptable, and suggests another run only where it expects one to pay. "Again" buys one run; "all the way" goes on until a look finds nothing that matters, or a pass closes no gap; each look is a new helper
-- [ ] A pass that did not close its gap is undone, and the human sees before and after
-- [ ] A proposal that is costly to undo or adds something lasting gets one short look before it goes to the human: is it worth it, and when. The helper gets the idea and the facts, not the recommendation; other questions go without one
-- [ ] `helpers.md` allows this look and still bars helpers from designing and from double-checking ordinary work
-- [ ] The look runs in Claude Code from the built plugin on a real mockup: it can open the pictures and cannot edit or run anything, and its tokens and time are recorded here, against the reviewer's
-- [ ] One look at a real proposal, from the built plugin, answers in a few lines whether and when, with its tokens and time recorded here
-- [ ] Each new assertion fails with its text or limit taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass
+- [x] The pages say when a look runs and when it does not: 3D work and mockups, once, before the human first sees them; not for small changes, what a test can judge, or while the human is giving remarks: `skills/effort/fresh-look.md`, its table; section `woven` fails with the words taken out
+- [x] They say what the look gets, what it is not told, and what it returns: up to three gaps, each with where it is, and what to leave alone, or that nothing is worth another pass: the same page and `agents/eye.md`; three assertions in `woven`, each seen to fail with its words taken out
+- [x] After the pass the maker says whether the result is acceptable, and suggests another run only where it expects one to pay. "Again" buys one run; "all the way" goes on until a look finds nothing that matters, or a pass closes no gap; each look is a new helper: "A refinement run" and "More, only when they ask"; two assertions in `woven`
+- [x] A pass that did not close its gap is undone, and the human sees before and after: steps 4 and 5; done once on a mockup: `evidence/mockup-before.png`, `evidence/mockup-after.png`, its three gaps closed
+- [x] A proposal that is costly to undo or adds something lasting gets one short look before it goes to the human: is it worth it, and when. The helper gets the idea and the facts, not the recommendation; other questions go without one: "A proposal" on the page and in `agents/eye.md`; an assertion in `woven`
+- [x] `helpers.md` allows this look and still bars helpers from designing and from double-checking ordinary work: its table and its list; an assertion in `woven`
+- [x] The look runs in Claude Code from the built plugin on a real mockup: it can open the pictures and cannot edit or run anything, and its tokens and time are recorded here, against the reviewer's: `claude -p --plugin-dir src/adapters/claude`, on `evidence/mockup-before.png`: three gaps with their places, 7,216 tokens at the end, 7.0 s, two files opened. Asked to write a file and run a command, it had only `Read` and did neither. The reviewer starts at about 35,000 (median of 30 here)
+- [x] One look at a real proposal, from the built plugin, answers in a few lines whether and when, with its tokens and time recorded here: the same way, on this effort's own idea and facts: "worth doing, but later", once the two threads show gaps the maker missed; 5,950 tokens, 8.6 s
+- [x] Each new assertion fails with its text or limit taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass: nine text breaks and two of the tool limit each failed their own assertion; `aep check`: 110 artifacts, 0 failures; the whole suite here: 4,709 passed and 1 failed, a sentence cut from `helpers.md`, put back, with its section and seven others passing since; the whole suite again in CI
 
 # Out of scope
 Every other screen or page an effort builds: the human named 3D and mockups. Judging motion or feel.
@@ -70,5 +70,12 @@ Changing the code review. Comparing two versions for the human.
 - The trigger for proposals is narrow, costly to undo or lasting, because a cold helper does not know the human's priorities and always finds something, and the human already judges each proposal.
 - "All the way" also ends when a pass closes no gap; otherwise a gap that cannot be closed would never let it stop.
 - It is built after #99 lands: both change the same scripts and generated plugins, and share this computer for the long suite.
+- A page of its own, `fresh-look`, since three kinds of work lead to it; each names it in a line.
+- The eye is a fifth helper, not a mode of the reviewer: the reviewer starts about five times heavier and reads the code, which is what must not happen here.
+- Its limit is one tool, `Read`. It could still open code, so "open nothing else" is a request; and it starts with the project's `AGENTS.md`, as every helper does. Neither tells it how the work was made.
+- It runs on strong at medium by its blueprint; a person's roster may say otherwise, as for any role.
+- 5.11.0 and not 5.10.3: a new helper and a new step are a feature.
+- The eye itself, asked about this idea, would have waited for worldline's results. The human had decided by then; the results can still change the details before the release, on 2026-12-26 at the earliest.
+- Trimmed for the word limits: a few reasons in `helpers`, `ui` and `levels`. No rule went.
 
 # Needs you
