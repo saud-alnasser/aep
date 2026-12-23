@@ -8,8 +8,8 @@ bypass: allowed          # the human's usual answer for this project, written by
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
 time: "1h 30m (a new small page and helper, edits to a few pages, two real looks, one review round and the release build)"
-reviewed: dacc3a8f261030db6d46a4b544b97e3d1a96eac7
-rounds: 2
+reviewed: 9f1ad5b6c1d28a3db703052379eb6f88c242a962
+rounds: 1
 review: "4 rounds over two builds, 5 Important and 16 Nit; all fixed, one Nit in part: a leftover elsewhere with the same name as a build folder is not listed"
 ---
 
