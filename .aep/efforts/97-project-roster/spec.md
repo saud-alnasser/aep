@@ -50,6 +50,7 @@ templates ready to use in this version".
 - [ ] `aep project` prints the conversation's `AGENTS.md`: what the project is, how work goes, who does what, and how it uses, asks for and cleans up cards, in under 5,000 characters and with no order on how threads are run.
 - [ ] A project's card has its release, what new efforts may do, how work lands, its own preferences, `AGENTS.md` and `product.md` whole, what each rule and context demands and how each reference opens, within 40,000 characters, and nobody's own file.
 - [ ] The guide and the skills card carry the release in their names and take AEP's own pages word for word; the settings card gives each kind of thread the model and level `aep route` picks, and the dated preferences.
+- [ ] A project's thread gives AEP's reports in Markdown with no page, and the cards tell how threads are named and that questions come through the conversation.
 - [ ] The same files give the same stamps, and only the card whose content changed gets another.
 - [ ] At the end of any turn, a thread sends exactly the cards the conversation lacks or has old, once, also after a setting changed by hand, from a second project's folder, and after an upgrade.
 - [ ] Instructions from before the cards are offered the new ones once, with the human's words left alone.
@@ -65,7 +66,11 @@ Changing a thread's model once it runs. Cloud threads. Other apps, where AEP sta
 - **A stamp named at the start, compared at the end of each turn.** A thread cannot see the project's memory, so what the conversation names is the only thing a script can compare. The end of a turn is the one moment every thread has; one at the start would only move the message earlier, since a thread reads the real files itself.
 - **Cards go as files.** Retyping a long page costs usage and can change a word. The trial arrived byte for byte.
 - **One guide for each release.** The newest for all was built first; a thread of an older project would have been answered by another process. The conversation removes a release's cards when no project's card names it.
-- **Settings on a card of their own, stamped by the settings file.** Two releases word it differently, and would otherwise replace each other's without end.
+- **Settings on a card of their own, stamped by the roster and the preferences.** Two releases word it differently, and would otherwise replace each other's without end.
+- **The main checkout's scripts make a project's cards,** whichever worktree asks. Two copies of AEP on one project replaced each other's at every turn, as the review found. So an upgrade's cards come once it has merged.
+- **A project's thread reports in Markdown, and the conversation draws.** The human: "make when we use claude projects theads use the md fallbacks and you use the eplain based on it". A drawing made in a thread would be written out again to be shown in the chat.
+- **Questions reach the human through the conversation.** The human: "I don't want to talk to any thread, just you." A thread's question stands in its report. A grant is still asked in the thread, since only their own click there is one; a card of the conversation's for it is for a later release.
+- **AEP's thread names as they are,** with no project before them: the human turned that down.
 - **Rules by what they demand.** Whole pages were tried and read by the conversation as its user: most was for the agent that builds. A page's shape tells the two apart: how a section opens, its tables and its points stay; the reasons and the code are left on the page.
 - **A permission for the whole project is the usual answer AEP has** (`aep grants --new-efforts`), told on the card. No new kind, and none for one app alone: what may merge is about the repository, not about where the work was started.
 - **No check of what a card says of who may read the repository but once a week**, since it asks GitHub; what was told last stands when offline.

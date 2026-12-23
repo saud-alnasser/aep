@@ -61,14 +61,14 @@ patterns; one act to a command. A workflow (`ultracode`) runs only when the huma
 
 A thread is named as `aep open` and `aep status` say: its effort's number, or
 its vision, then the subject in general words, `#12 · CSV export`. The subject
-is the `title:`. Set it at the start and when that changes, never for a step or a state. `aep review`, `close` and `land` print it as `thread`: match it.
+is the `title:`. Set it at the start and when that changes, never for a state. `aep review`, `close` and `land` print it as `thread`: match it.
 
 | Tool | Set it |
 | --- | --- |
 | T3 Code | `title` at `t3_thread_launch`; later and for your own thread, `t3_thread_update` with `action: "rename"` |
 | Claude Code | AEP's hook, as a session starts in the worktree, unless the person named it; `claude --name "<name>"` at launch |
 | a Claude project's thread | `rename_thread`, once its effort has a number |
-| Codex | none found: say the name in your first line |
+| Codex | none: say it in your first line |
 
 ## A visual in the chat
 
@@ -86,7 +86,7 @@ No render: the text bars (`[[skills/write/visuals]]`).
 The human talks to the project's conversation, not to its threads. Put a question
 in your report, as `aep page needs` words it; the answer comes back to you. Only a grant
 is asked here. AEP's reports go in whole, in Markdown: the conversation draws from them.
-Asked here by the human, draw as HTML in a message (`post_widget`).
+Asked here, draw as HTML in a message (`post_widget`).
 
 ## Waiting on a pull request's checks
 

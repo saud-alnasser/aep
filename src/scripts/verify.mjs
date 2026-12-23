@@ -7840,7 +7840,7 @@ section('projects', async () => {
   // What the project is gives way last, and says so; a page for each of many still fits.
   const bulk = Array.from({ length: 240 }, (_, at) => `references/many-${at}.md`);
   for (const file of bulk) write(repo, `.aep/${file}`, `---\nuse-when: "${'when it comes up '.repeat(10)}"\n---\n\n# ${file}\n\nWords.\n`);
-  write(repo, 'AGENTS.md', `# Shop\n\nA small shop for tea.\n\n${long('What it is')}`);
+  write(repo, 'AGENTS.md', `# Shop\n\nA small shop for tea.\n\n${long('What it is').split('\n## Part 60')[0]}`);
   const packed = cards().shop.text;
   ok(packed.length <= 40000 && /And \d+ more, which \.aep\/index\.md in the folder lists\./.test(packed) && /\(AGENTS\.md, beside \.aep\/\)\n\nShortened here for want of room[^#]*### Part 0\n\nWhat it is 0\./.test(packed), `the size holds with more pages than fit (${packed.length} characters), and a shortened AGENTS.md says so`, packed.slice(0, 3000));
   for (const file of bulk) fs.rmSync(path.join(repo, '.aep', file));

@@ -25,13 +25,18 @@ would have settled.
 
 ### Changed
 
+- **You talk to the project, and it draws for you.** Its threads give AEP's reports in Markdown, and
+  the project draws from them in its own chat: explanations, catch-ups and the rest, also several projects
+  in one drawing. A thread's question reaches you there too. Only a standing permission is still asked in the
+  thread, since AEP takes that from your own click alone.
+- **Its threads carry AEP's names,** such as `#12 · CSV export`.
 - **The project's instructions are its entry point.** They say how work goes and how to use the
   cards. They now say too that a question about the work goes to the thread that has it, and comes to
   you only where that thread needs you. How the project runs its threads stays its own.
 
 ### Upgrading from 5.10.0
 
-Nothing to do. The first thread that finishes a turn gives the project the new instructions to save, in place
+Merge the upgrade; cards are made once 5.10.1 is on the main checkout. The first thread that finishes a turn after that gives the project the new instructions to save, in place
 of AEP's old ones and beside your own words, and sends the cards.
 
 ## 5.10.0
