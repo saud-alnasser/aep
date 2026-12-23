@@ -49,7 +49,7 @@ Claude Code playbook of 5.9 starts headless `claude -p` runs that nobody can mes
 - [x] A thread that can only wait may stop and is not sent back to work by its goal; in T3 Code the message that wakes it sets the goal again. The launch template's goal, `goalAgain`, `aep launch --goal`; sections launch, waits and apps.
 - [x] A heartbeat no longer shows an effort's note once what it said stopped being true. Section catchup 116/116: a landing by squash or by merge commit, another stage, later commits.
 - [x] human: a small Claude project keeps its threads on this computer and starts one for each effort AEP names. The human ran it, 2026-12-23; its transcripts show three threads, all on this computer, one per effort, both efforts closed and the report made as a private page. It first sent the `Start:` lines back to the vision's thread, and moving into a worktree asked the human twice; both corrected after, by tests, not by a second live run.
-- [x] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure. The whole suite: 4,541 passed, 0 failed; `aep check`: 0 failures, 0 warnings.
+- [x] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure. The whole suite: 4,551 passed, 0 failed; `aep check`: 0 failures, 0 warnings.
 
 # Out of scope
 Running AEP's guard in Anthropic's cloud. Moving the human's other projects, which follows the merge.
