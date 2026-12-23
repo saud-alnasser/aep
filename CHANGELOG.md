@@ -21,6 +21,8 @@ take a new release in by themselves.
 - **The instructions say how you are shown things.** Plans, options and explanations are drawn in the
   project's chat, and where things are comes from a catch-up. Until now only a card said so, and
   a project could forget it.
+- **AEP's commands are quicker.** They ask git several things in one go that they asked one by one. `aep status`
+  here went from 2.1 to 1.3 seconds on Windows, and starts git 16 times in place of 22.
 
 ### Fixed
 

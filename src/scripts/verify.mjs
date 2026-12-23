@@ -6484,7 +6484,7 @@ section('knowledge', async () => {
   eq(on('src/billing/main.js'), ['contexts/billing.md', 'references/build.md'], 'and the other pages are still found');
 });
 
-section('speed', () => {
+section('speed', async () => {
   // What costs time is starting git, so what is counted is how often, not how long.
   const repo = installedRepo('speed');
   const aep = aepIn(repo);
@@ -6499,8 +6499,28 @@ section('speed', () => {
   const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
   for (const command of ['status', 'board', 'catchup']) {
     const list = asked(script, [command], repo);
-    ok(list.length > 0 && twice(list, /^remote$/) === 0 && list.length < 45, `aep ${command} asks git which remotes there are once, and starts it ${list.length} times`, list);
+    ok(list.length > 0 && !list.some((line) => /^remote$|^config (?!--list)|^show \S+:\.aep\/(?:settings|rules\/)/.test(line)) && twice(list, /^(?:config|cat-file --batch$)/) === 0 && list.length < 25, `aep ${command} asks git its remotes and settings in one go, and starts it ${list.length} times`, list);
   }
+  // Read from one listing, git's configuration says what git itself says of it.
+  const odd = makeRepo('speed-config');
+  const { askingOnce, primaryRemote, resolveBase } = await load(path.join(SCRIPTS, 'aep.mjs'));
+  const both = () => { const [alone, once] = [(work) => work(), askingOnce].map((way) => way(() => [primaryRemote(odd), resolveBase(odd)])); return [once, JSON.stringify(alone) === JSON.stringify(once)]; };
+  const says = [both()];
+  for (const name of ['zeta', 'My.Fork', 'beta']) git(odd, 'remote', 'add', name, `https://example.invalid/${name}.git`);
+  says.push(both());
+  git(odd, 'config', 'Checkout.DefaultRemote', 'beta');
+  says.push(both());
+  git(odd, 'config', 'remote.pushDefault', 'My.Fork');
+  says.push(both());
+  git(odd, 'config', '--add', 'remote.pushDefault', 'zeta');
+  says.push(both());
+  git(odd, 'config', 'branch.main.remote', 'My.Fork');
+  says.push(both());
+  git(odd, 'config', 'init.defaultBranch', 'nowhere');
+  git(odd, 'config', 'remote.lost.prune', 'true');
+  fs.appendFileSync(path.join(odd, '.git', 'config'), '[aep]\n\tbare\n');
+  says.push(both());
+  eq(says, [null, null, 'beta', 'My.Fork', 'zeta', 'My.Fork', 'My.Fork'].map((name) => [[name, 'main'], true]), 'and one listing of the configuration gives the remote and the base that asking git each time does');
   const surface = path.join(repo, '.aep', 'worktrees', '1-one');
   const stop = (cwd) => asked(path.join(HOOKS, 'stop.mjs'), [], cwd, JSON.stringify({ cwd, session_id: 's', stop_hook_active: false }));
   eq([stop(surface), stop(repo), stop(path.join(surface, '.aep'))], [[], [], []], 'the Stop hook starts nothing while a check is open, or in the main checkout');
