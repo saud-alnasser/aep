@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { STANDING, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STANDING, noteStage, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -59,7 +59,7 @@ import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
-import { readRun } from './runs.mjs';
+import { goalAgain, readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
@@ -4067,7 +4067,8 @@ export function wakeMessage(where, item, base = knownBase(where)) {
     const landing = landingOf(where, name, base);
     return `${specAt(where, name, base).title} has landed${landing ? ` as ${landing.id}` : ''}`;
   });
-  return `${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
+  const goal = goalAgain(path.join(aepIn(where.main, where), 'scratch'), item.effort);
+  return `${goal}${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
 }
 
 /** Adds to a landing's outcome whom it wakes, and ends the landed effort's own wait. */
@@ -4216,7 +4217,6 @@ function pullRequest(where, which) {
   return { error: `gh pr view ${which} failed: ${lastLines(answer.stderr || answer.stdout || answer.error)}` };
 }
 
-/** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
 /** The head the forge shows of a pull request: `tip` as soon as it does, since it is a moment behind a push, else what it still shows. */
 function headSeen(where, number, tip, shown = pullRequest(where, number).pr?.headRefOid) {
   let seen = shown;
@@ -4228,6 +4228,7 @@ function headSeen(where, number, tip, shown = pullRequest(where, number).pr?.hea
   return seen;
 }
 
+/** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
 function requiredChecks(where, number) {
   // gh exits 8 while checks are pending and 1 when one failed, printing the JSON either way.
   const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket,link,description']);
@@ -4846,7 +4847,10 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().map((name) => {
     const artifact = readArtifact(path.join(dir, name));
     const slug = name.replace(/\.md$/, '');
-    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat, mine });
+    const run = readRun(path.join(aepDir, 'scratch'), slug);
+    // There the app says when a thread stops, so a timer is only the human's own wish.
+    const told = ['Claude Code', 'Claude Projects'].includes(run?.app);
+    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat, mine, on: !told || heartbeat !== undefined || mine !== undefined });
     return {
       slug,
       status: artifact.fields.status ?? null,
@@ -4858,8 +4862,8 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
       prototype: typeof artifact.fields.prototype === 'string' && artifact.fields.prototype ? artifact.fields.prototype : null,
       merge: artifact.fields.merge === 'auto' ? 'auto' : 'human',
       heartbeat: beat.every,
-      beat: { ...beat, last: lastBeat(aepDir, `vision.${slug}`, beat) },
-      run: readRun(path.join(aepDir, 'scratch'), slug),
+      beat: { ...beat, ...(told && !beat.minutes ? { told: true } : {}), last: lastBeat(aepDir, `vision.${slug}`, beat) },
+      run,
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -5289,6 +5293,7 @@ function sizeText(item) {
 
 /** A heartbeat in words, with a missed one said: `, heartbeat every 30m, last at 13:00`. */
 function beatWords(beat) {
+  if (beat?.told) return ', no heartbeat: its app says when a thread stops';
   if (!beat?.minutes) return ', no heartbeat';
   const last = beat.last ? `, last at ${clock(beat.last.at)}${beat.last.overdue ? ': overdue, arm its timer again' : beat.last.timer === 'pause' ? ', paused until work runs again' : ''}` : '';
   return `, heartbeat every ${beat.every}${beat.wake === 'off' ? ', waking off' : ''}${last}`;
@@ -6027,12 +6032,21 @@ function note(root, args) {
   const text = words.join(' ').replace(/\s+/g, ' ').trim();
   if (!name || !text) throw new Stop('usage: aep note <effort> "<what it is doing now>"');
   if (text.length > NOTE_MAX) throw new Stop(`a note is one line, ${NOTE_MAX} characters at most; this is ${text.length}`);
-  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
-  const effort = pickEffort(known, name);
-  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
-  const { fields, body } = readSpec(path.join(root, 'efforts', effort));
-  const moved = [fields.status, fields.stage, fields.build, checksOf(body).ticked].join(' ');
-  const file = path.join(mainAep(root), 'scratch', effort, 'now.md');
+  // From the effort's own worktree, or the main checkout, where a vision's thread works: only a surface elsewhere is asked of git.
+  const main = mainAep(root);
+  const listed = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
+  const [trees, aepName] = [path.join(main, 'worktrees'), path.basename(main)];
+  let [effort, at] = [pickEffort(listed(path.join(root, 'efforts')), name), root];
+  if (!effort && (effort = pickEffort(listed(trees), name))) at = path.join(trees, effort, aepName);
+  if (!effort || !fs.existsSync(path.join(at, 'efforts', effort))) {
+    const { efforts } = boardFor(path.dirname(main));
+    effort = pickEffort(efforts.filter((one) => one.surface).map((one) => one.effort), name);
+    if (!effort) throw new Stop(`no open effort is named ${name}`);
+    at = path.join(efforts.find((one) => one.effort === effort).surface, aepName);
+  }
+  const { fields, body } = readSpec(path.join(at, 'efforts', effort));
+  const moved = `${noteStage(fields)} ${checksOf(body).ticked}`;
+  const file = path.join(main, 'scratch', effort, 'now.md');
   const stat = fs.statSync(file, { throwIfNoEntry: false });
   const [, before] = stat ? fs.readFileSync(file, 'utf8').split('\n') : [];
   const wait = stat && before === moved ? NOTE_EVERY_MS - (Date.now() - stat.mtimeMs) : 0;
@@ -6630,9 +6644,9 @@ const USAGE = [
   '         [--to <session>] [--environment <id>]          Code it starts the session, elsewhere it prints what',
   '                                                        starts one; never twice while one is there',
   '         --brief                                        what the thread itself is told',
-  '  take <vision> [--app <app>]                           run a vision from this session, in this app, and',
-  '                                                        whom to tell; --app: t3code, claude-code or',
-  '                                                        claude-projects, where AEP cannot see it',
+  '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
+  '                                                        whom to tell; --app: t3code, claude-code,',
+  '                                                        claude-projects or other, where AEP cannot see it',
   '  project                                               the instructions a Claude project is given',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',

@@ -75,10 +75,12 @@ export const writtenPage = (parts, pages = 'linked', alone = false) => (pages ==
  * path it costs nothing, and written out it costs its words. Either way it is
  * the page that is shown.
  */
-export function howToShow(page, { written = false, markdown = true, alone = false, title = '' } = {}) {
+export function howToShow(page, { written = false, markdown = true, alone = false, title = '', project = '' } = {}) {
   if (alone) {
-    const named = title.replace(/ · \d\d:\d\d$/, '');
-    return `show: publish ${written ? 'the page below' : page} as it stands, a private artifact titled "${named}", over the last one of that title where there is one${written ? '' : ' (publish_files takes it by its path, as index.html, so it costs no writing; you know what it says)'}. Give its link with one line on what it says. ${markdown ? 'Only without a tool that publishes, the Markdown above, copied line by line.' : 'Only without a tool that publishes, the same blocks in Markdown.'}`;
+    // The project's name goes first: a report of one project never takes the place of another's.
+    const plain = title.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    const named = [project, plain.replace(/ · \d\d:\d\d(?= · |$)/, '').replace(/"/g, "'")].filter(Boolean).join(' · ');
+    return `show: publish ${written ? 'the page below' : page} as it stands, a private artifact titled "${named}", over the last one of that title where it is theirs and only they can open it, else a new one${written ? '' : ' (publish_files takes it by its path, as index.html, so it costs no writing; you know what it says)'}. Give its link with one line on what it says. ${written ? '' : 'Where the path is refused, run this again with --html and publish the page it prints. '}${markdown ? 'Only without a tool that publishes, the Markdown above, copied line by line.' : 'Only without a tool that publishes, the same blocks in Markdown.'}`;
   }
   if (written) return 'show: the page below, passed whole as the html, not as a path. It is what the human reads, so never swap it for text to save usage.';
   return `show: ${page} by its path, unread. Where a path is refused, run this again with --html and pass the short page it prints; never swap it for text to save usage. ${markdown ? 'Only a runtime that shows no page at all gets the Markdown above, copied line by line.' : 'Only a runtime that shows no page at all gets the same blocks in Markdown.'}`;

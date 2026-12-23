@@ -39,8 +39,9 @@ End your turn. A report, a "needs:" or a notice wakes you. Then reconcile from t
 branch, and answer with `SendMessage` to the session's name. A session the list does
 not show has ended: `aep launch <effort>` brings it back. A notice without a report
 means it stopped early: read `claude logs <id>`, and send it "carry on" with what it
-needs. Once an effort merged, `claude stop <id>` and `claude rm <id>` end its session
-and take it off the list; only those you launched.
+needs. Once an effort merged and `aep close` tidied it, `claude stop <id>` and `claude rm <id>` end
+its session and take it off the list; only those you launched, and never sooner: `rm` may
+take a worktree with it.
 
 Your answer is no permission: a prompt open in a session is answered there, with
 `claude attach <id>`. Grants (`[[skills/effort/grants]]`) are read from the files, so
@@ -59,6 +60,8 @@ set `heartbeat:` themselves.
   `aep launch <effort>` for each brings it back.
 - **A usage limit** stops a background session until somebody writes to it. This
   session carries on by itself where its app is set to; its first act is then "carry on" to each of them.
+- **A message held back**: a session in another permission mode may wait for the human before
+  it reads one. Its notice and `aep status` still tell how it stands.
 - **The app's list**: the documentation does not say whether its sidebar or the phone shows
   a background session. `claude agents` always does.
 - **This session** is one the human opened, never a background one: Claude keeps those from

@@ -31,9 +31,9 @@ here instead.
 
 It works in the main checkout, and starts nothing itself:
 
-1. `aep take <slug> --app claude-projects`.
-2. The interview, the vision and the map, as ever: the human answers in this
-   thread.
+1. A new vision: the interview, the vision and the map, as ever; the human answers in
+   this thread. One that exists: read it.
+2. `aep take <slug> --app claude-projects`, once its file is there.
 3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
    <effort>`, which prints a `Start:` line.
 4. **End your report with those lines, as they stand.** The project's conversation starts

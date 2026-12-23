@@ -196,7 +196,7 @@ export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'le
 export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
 /** The templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
+export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'launch', 'service'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
@@ -599,6 +599,9 @@ export function timeWords({ time = null, took = null, worked = null } = {}) {
   if (!spent) return `${spanWords(last.ms)} set${moved}`;
   return `${done ? 'took ' : ''}${spanWords(spent)} of ${spanWords(last.ms)}${moved}`;
 }
+
+/** The state of its effort that `aep note` keeps beside a note: past it, the note speaks of something else. */
+export const noteStage = (fields) => [fields.status, fields.stage, fields.build].join(' ');
 
 export function heartbeatMinutes(value) {
   if (value === 'off') return 0;

@@ -329,7 +329,9 @@ has, and goes on from its own files wherever it is opened next. So a project mov
 apps with `/aep:vision <slug>` in the other one, and nothing is done twice.
 
 Where the provider supports a completion condition (Claude Code's `/goal`), the
-launch prompt starts with one built from the effort's checks. Claude Code takes
+launch prompt starts with one built from the effort's checks, which an effort that can only
+wait also meets: else each stop sends it back to work with nothing to do. A met goal is cleared, so in T3 Code the message that
+wakes the thread sets it again. Claude Code takes
 the whole message after `/goal` as the condition and refuses more than 4,000
 characters, so the prompt stays short and the brief lives in the draft spec and
 the vision file; only a message sets a goal, never the effort itself. Every
@@ -343,7 +345,8 @@ effort's commander: the effort, launched or taken over, sends it what it needs
 mid-run and carries on; the vision answers from the human's grants in the
 vision file, or asks the human once and records the answer there. Under a grant
 the effort reports once `aep land` has closed it and again once it merged. The
-vision session waits without polling and keeps a heartbeat (below): it ends its
+vision session waits without polling and keeps a heartbeat (below) where its app does not
+itself say when a thread stops: it ends its
 turn and a message or a beat wakes it, it begins every turn by reconciling from `aep status`, the
 forge and the threads rather than from the message that woke it, and
 `/aep:vision <slug>` picks it up if a thread dies before reporting. Each
@@ -367,7 +370,8 @@ or lets a user do, within its vision and done-checks): the effort decides them a
 human would, the vision those that touch several, the effort records each with its reason under `# Decisions`, and
 the next report lists them so the human can reverse any; scope beyond the
 vision and its done-checks stays the human's. While efforts run, the vision
-thread keeps a heartbeat (11.14). Before each beat's report it notes every
+thread keeps a heartbeat (11.14), except in Claude Code and in a Claude project, which tell
+it when a thread stops. Before each beat's report it notes every
 thread's state, relays what landed (reports, whom a merge wakes, the board)
 and launches what became ready.
 Every effort has creative freedom inside its outcome and may propose one thing
@@ -876,7 +880,7 @@ the state as it finds it.
 what changed since the last one, how each effort stands, what needs the human,
 what stopped. `aep catchup` writes it from the repository, as Markdown and as a
 small page. For each effort it fills in what is done (its commits since the last
-report), now (its `aep note`, with the time) and next (its first open check), so
+report), now (its `aep note`, with the time, only while it is true) and next (its first open check), so
 no thread is read for them; what the agent gives stands before each. What files
 cannot know (how each thread stands, the decisions in words) the agent gives as
 JSON, never as HTML; a state it leaves out is said to be unknown, and a percentage is shown only where
@@ -888,7 +892,7 @@ it, short (`1h`) or whole:
 
 | Choice | Values | Default |
 | --- | --- | --- |
-| `every` | at least `10m`, or `off` | `30m` for a vision, off for one effort |
+| `every` | at least `10m`, or `off` | `30m` for a vision, off for one effort, and for a vision run in Claude Code or a Claude project |
 | `wake` | `on`, `off` | `on` |
 | `report` | `changes`, `always` | `changes`: a beat where nothing changed is one line |
 
@@ -1137,6 +1141,9 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
 | `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--clear] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
+| `launch <effort> [--app <app>] [--environment <id>] [--to <session>] [--again] [--brief]` | starts the thread of an open effort, or prints how its app does; `--brief` tells a thread its app started what to do |
+| `take <vision> [--app <app>] [--environment <id>]` | this session runs the vision from now on, and whom to tell |
+| `project` | the instructions of a Claude project on this repository |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <7d or date>] [--session <id>] [--json]` | measures runs |
 | `usage --hours [<effort>] [--project <dir>] [--since <7d or date>] [--json]` | where the hours of its threads went, and the bottleneck |
@@ -1480,12 +1487,18 @@ spec and the roster, the first message from `launch.template`. In Claude Code it
 `claude --bg` itself and passes no permission mode; in T3 Code it prints the
 `t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
 `Start:` line, and `--brief` gives the thread that line made its instructions. Run again it
-starts nothing twice: a session at work or idle in that folder is named, and one that ended is
-carried on (`--bg --resume`). What was started is kept in `.aep/scratch/<effort>/thread.json`;
+starts nothing twice, and one lock keeps two commands from starting the same effort. Its
+thread is known by its session, else by the effort's name, else by the folder it works in,
+and `known_by` says which, since a folder may hold somebody's own session. The `state` is
+`started`, `to start`, `working`, `there` (idle), `resumed` (one that ended, carried on with
+`--bg --resume`), `starting` (another command has it), `not seen` (given in an app whose
+threads AEP cannot list) or `to run here`: in any other app the vision's session runs its
+efforts itself. A session of Claude's gets a model of Anthropic's or none; with no roster no
+model is named. What was started is kept in `.aep/scratch/<effort>/thread.json`;
 `--again` starts a new one where that thread is known to be gone. It refuses for a vision
 another session runs.
 
-**take.** `take <vision>` writes `.aep/scratch/runs/<vision>.json`: the app, the session and
+**take.** `take <vision>` (`--environment` in T3 Code, for the way back) writes `.aep/scratch/runs/<vision>.json`: the app, the session and
 when. It prints whom to tell what, each effort's thread and how it stands, and the page to
 read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewhere says only
 to end that timer.
@@ -1571,8 +1584,11 @@ again, or twice at once, it finds the one that runs, also where its record was
 lost, unless `--port` put it on another port. What an effort's git history says
 is read once and kept until a branch or the base moves.
 
-What a model adds is one line an effort, by `aep note`, which the command
-rations; the guard refuses an agent's other writes under `.aep/scratch/board/`
+What a model adds is one line an effort, by `aep note`, from its worktree or the main checkout. A note stops being shown, on the
+board and in a report, once an effort it names has landed after it, its effort reached another
+stage, or work was committed an hour or more after it; a beat then names it, for the one who
+knows to replace it, and shows what the beat itself says of a running thread. The command
+rations notes; the guard refuses an agent's other writes under `.aep/scratch/board/`
 or to an effort's note, by a file tool or a shell redirect, and no
 timer or heartbeat touches the board.
 

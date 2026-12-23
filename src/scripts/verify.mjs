@@ -1064,6 +1064,8 @@ section('launch', () => {
     'the T3 launch prompt makes reporting back to the vision thread, by both ids, the effort\'s last action', prompt);
   ok(/do not wait again/.test(t3) && /\/aep:vision <slug>/.test(t3), 'vision/t3code.md ends the turn on a timeout without `next`, and names the fallback');
   ok(/the report-back\s+paragraph again/.test(t3), 'vision/t3code.md repeats the report-back when it answers a thread');
+  ok(!/\{\{/.test(prompt.split('\n')[0].replaceAll('{{effort}}', '')), 'and its first line needs only the effort\'s name, so a wake can say it again');
+  ok(/^\/goal [^\n]*Or it waits: its last message names what for, [^\n]*nothing else of it can be done until then\.$/m.test(prompt), 'a thread that can only wait may stop, and is not sent back to work over and over', prompt);
   ok(/SendMessage/.test(message('claude-code')) && /Your last message is your report/.test(message('alone')), 'in Claude Code the effort writes to the vision\'s session, and with nobody to write to its last message is the report');
   ok(/names a thread or session to report to,\s+sending the report there is your last action/.test(read(path.join(SRC, 'skills', 'effort.md'))),
     'effort.md makes a report-back the launch names its last action');
@@ -1079,7 +1081,7 @@ section('launch', () => {
   ok(/Never create, watch or merge an effort's pull request/.test(vision) && /never poll\. Where your app's page\s+has a heartbeat \(`\[\[skills\/catchup\]\]`\), arm it at the first launch/.test(vision) && /Never copy a grant into it/.test(vision),
     'vision.md: no pull request of an effort, no polling but a heartbeat, drafts never copy the grants');
   const orchestrating = read(path.join(SRC, 'skills', 'vision', 'orchestrating.md'));
-  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/grants\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /## Progress is derived/.test(orchestrating),
+  ok(/## The vision commands its efforts/.test(orchestrating) && /Grants \(`\[\[skills\/effort\/grants\]\]`\) live in the vision file's\s+frontmatter/.test(orchestrating) && /holds the plan and the grants, never progress/.test(orchestrating.replace(/\s+/g, ' ')),
     'vision/orchestrating.md: the vision commands, grants live in its file, progress is derived');
   const landing = read(path.join(SRC, 'skills', 'effort', 'landing.md'));
   ok(/aep\.mjs land <effort>/.test(landing) && /`bypass: allowed`/.test(read(path.join(SRC, 'skills', 'effort', 'grants.md'))) && landing.includes('[[skills/effort/grants]]') && /never arms an auto-merge/.test(landing),
@@ -5025,7 +5027,7 @@ section('effort', async () => {
   const runtimes = read(path.join(SRC, 'skills', 'effort', 'runtimes.md'));
   for (const tool of ['Claude Code, a session', 'Claude Code, a sub-agent', 'T3 Code, a thread', 'T3 Code, another provider', 'Codex', '| none |']) ok(runtimes.includes(tool), `the runtimes page maps the scale and the tiers to ${tool}`);
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
-  ok(/## A visual in the chat/.test(runtimes) && /never swap it for text to save usage\. Without any\s+render, the text bars carry it/.test(runtimes) && /`path` in a full-access thread, else as `html`, from `--html`/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` name one runtime's tools/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
+  ok(/## A visual in the chat/.test(runtimes) && /never text instead\. Without any\s+render, the text bars carry it/.test(runtimes) && /`path` in a full-access thread, else as `html`, from `--html`/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` name one runtime's tools/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
   ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout or a lookup at medium on\s+fast, the vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
@@ -5051,7 +5053,7 @@ section('effort', async () => {
   const effortSkill = read(path.join(SRC, 'skills', 'effort.md'));
   ok(effortSkill.includes('[[skills/effort/sharpen]]') && effortSkill.includes('[[skills/effort/levels]]'), 'the effort skill sharpens and sets the level when it drafts');
   const visionSkill = read(path.join(SRC, 'skills', 'vision.md'));
-  ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /at its level/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
+  ok(visionSkill.includes('[[skills/effort/sharpen]]') && /`effort:` \(`\[\[skills\/effort\/levels\]\]`\)/.test(visionSkill) && /aep launch/.test(visionSkill) && /`\/aep:reframe` once/.test(visionSkill), 'the vision skill sharpens drafts, fills effort:, launches at the level and offers reframe');
   const running = read(path.join(SRC, 'skills', 'vision', 'running.md'));
   ok(/`product: vision`/.test(running) && /one thing more/.test(running) && /Each costly step runs once/.test(running) && !/both\s+rounds/.test(running) && /## The heartbeat/.test(running) && /every 30 minutes or as `heartbeat:` in `\.aep\/settings\.local\.md` says/.test(running) && running.includes('[[skills/catchup]]') && /Relay what landed/.test(running) && /Launch what became ready/.test(running), 'the running page carries product calls, the extra, costly steps and the heartbeat');
   const timers = read(path.join(SRC, 'skills', 'catchup', 'timers.md'));
@@ -5403,6 +5405,41 @@ section('catchup', async () => {
   ok(/- \*\*Done:\*\* \d+ commits?, the last: write every row\n- \*\*Now:\*\* checking the header row \(\d\d:\d\d\)\n- \*\*Next:\*\* it exports\n/.test(filled), 'a beat fills in done from the commits since the last, now from the agent\'s note and next from the first open check', filled);
   const better = node(script, ['catchup', 'alpha', '--beat', '--input', '-'], { cwd: repo, input: '{"efforts":{"1-csv-export":{"thread":"running","now":"in its own words"}}}' }).stdout;
   ok(/\*\*Now:\*\* in its own words/.test(better) && /\*\*Next:\*\* it exports/.test(better), 'what the agent gives stands before each', better);
+
+  // A note nobody took back: it is shown while it is true, and named for its replacement once it is not.
+  const nowOf = (input = '{}') => {
+    const said = node(script, ['catchup', 'alpha', '--beat', '--input', '-'], { cwd: repo, input }).stdout;
+    return [/\*\*Now:\*\* (.*)/.exec(said)?.[1]?.replace(/ \(.*\)$/, '') ?? null, /^left out, as no longer true: (.*?)\. Say/m.exec(said)?.[1] ?? null];
+  };
+  const noteFile = path.join(repo, '.aep', 'scratch', '1-csv-export', 'now.md');
+  const says = (text, ago = 0) => {
+    fs.rmSync(noteFile, { force: true });
+    const said = aep(repo, 'note', '1-csv-export', text);
+    const when = new Date(Date.now() - ago);
+    fs.utimesSync(noteFile, when, when);
+    return said;
+  };
+  r = says('waiting for #41 to land', 5 * MIN);
+  ok(r.code === 0 && r.out.kept === true, 'a note is written from the main checkout too', r.out);
+  eq(nowOf(), ['waiting for #41 to land', null], 'what it waits for has not landed: it is shown');
+  const held = git(repo, 'branch', '--show-current').trim();
+  write(repo, '.aep/efforts/41-parser/spec.md', '---\nstatus: implemented\ntitle: The parser\n---\n\n# Outcome\n\nIt parses.\n');
+  git(repo, 'add', '.aep/efforts/41-parser');
+  git(repo, 'commit', '-q', '-m', 'feat: the parser (#41)');
+  eq(nowOf(), [null, 'the note of 1-csv-export (#41 has landed since)'], `once it landed on ${held}, the note is left out, and the thread of the vision told`);
+  eq(nowOf('{"efforts":{"1-csv-export":{"thread":"running","why":"runs the full suite"}}}'), ['runs the full suite', null], 'what a beat says of a running thread stands in its place');
+  says('reads what #41 gave');
+  eq(nowOf(), ['reads what #41 gave', null], 'a note written after that landing is true');
+  eq(nowOf('{"efforts":{"1-csv-export":{"thread":"waiting","why":"a check in CI"}}}')[0], null, 'under a wait the beat words itself, no note says otherwise');
+  says('writes the rows', 3 * 60 * MIN);
+  eq(nowOf()[1], 'the note of 1-csv-export (more was committed since)', 'work committed hours after a note says it is over');
+  says('plans the columns');
+  const noteSpec = path.join(opened.out.surface, '.aep', 'efforts', '1-csv-export', 'spec.md');
+  const noteSpecText = read(noteSpec);
+  fs.writeFileSync(noteSpec, noteSpecText.replace('title: CSV export', 'title: CSV export\nstage: review'), 'utf8');
+  eq(nowOf()[1], 'the note of 1-csv-export (it reached another stage since)', 'and so does another stage');
+  fs.writeFileSync(noteSpec, noteSpecText, 'utf8');
+  says('checking the header row');
 
   // The timer: one general message from the template, for a vision and for an effort.
   const armed = json(run(repo, 'alpha', '--timer', '--json').stdout);
@@ -7418,6 +7455,10 @@ section('waits', async () => {
   git(repo, 'commit', '-qm', 'feat: the api (#1)');
   r = aep(repo, 'close', '1-api');
   const [wake] = r.out.wakes ?? [];
+  ok(/^#1 · The api has landed/.test(wake?.message ?? ''), 'a thread AEP did not start with a goal is told no goal', wake);
+  write(repo, '.aep/scratch/2-page/thread.json', JSON.stringify({ app: 'T3 Code', goal: true, name: 'x', at: new Date().toISOString() }));
+  ok(/^\/goal Effort 2-page is closed by [^\n]*Or it waits: [^\n]*\n\n#1 · The api has landed/.test(aep(repo, 'close', '1-api').out.wakes?.[0]?.message ?? ''), 'one that was gets it back, since it ended when the thread went to wait', aep(repo, 'close', '1-api').out);
+  fs.rmSync(path.join(repo, '.aep', 'scratch', '2-page', 'thread.json'));
   ok(r.out.wakes?.length === 1 && wake.effort === '2-page' && wake.thread === '#2 · The page' && /#1 · The api has landed as [0-9a-f]+\. 2-page waited for it, for: the list endpoint\. Run aep wait 2-page --done, merge main in, then: draw the list/.test(wake.message) && /word for word/.test(r.out.next), 'once it landed, tidying it gives the message that wakes who waited', r.out);
   ok(aep(repo, 'close', '1-api').out.wakes?.length === 1 || aep(repo, 'wait').out.waits?.some((item) => item.effort === '2-page' && item.over), 'and until that one goes on, it is still said');
   report = beat(json(aep(repo, 'status', '--json').text)?.[0]?.efforts ?? json(aep(repo, 'status', '--json').text).boards?.[0]?.efforts ?? [], {});
@@ -7651,7 +7692,7 @@ else {
   ok(r.out.state === 'resumed' && started().length === 2 && started()[1].args.includes('--resume') && flag(started()[1], '--resume').endsWith('-full'), 'one that ended goes on as itself', { out: r.out, last: started()[1] });
   write(bin, 'mute', '');
   r = aep(claude, 'launch', '1-list');
-  ok(r.out.state === 'there' && started().length === 2, 'where Claude gives no list, what AEP wrote down still keeps a second one from starting', r.out);
+  ok(r.out.state === 'not seen' && started().length === 2, 'where Claude gives no list, what AEP wrote down still keeps a second one from starting', r.out);
   fs.rmSync(path.join(bin, 'mute'));
 
   // One place runs a vision, and another takes it over.
@@ -7660,7 +7701,7 @@ else {
   ok(r.code === 1 && /is run from Claude Code/.test(r.out.stop) && /aep take shop/.test(r.out.stop), 'another app starts nothing for it', r.out);
   r = aep(t3, 'take', 'shop');
   ok(r.code === 0 && r.out.app === 'T3 Code' && r.out.was?.app === 'Claude Code' && r.out.tell[0].to === 'Vision shop' && /End its heartbeat/.test(r.out.tell[0].message), 'until it takes the vision over, which says whom to tell', r.out);
-  ok(r.out.tell.some((item) => /send every report/.test(item.message)) && r.out.threads.find((item) => item.effort === '1-list')?.state === 'busy' && r.out.page === 'skills/vision/t3code.md', 'the efforts at work are named, and told where to report', r.out);
+  ok(r.out.tell.some((item) => /give every report/.test(item.message)) && r.out.threads.find((item) => item.effort === '1-list')?.state === 'busy' && r.out.page === 'skills/vision/t3code.md', 'the efforts at work are named, and told where to report', r.out);
   ok(aep(t3, 'take', 'shop').out.already === true, 'taken twice, it is the same');
   ok(aep(claude, 'launch', '2-cart').code === 1, 'and the first app starts nothing for it any more');
   r = aep(claude, 'catchup', 'shop', '--beat');
@@ -7669,6 +7710,7 @@ else {
 
   // T3 Code: the whole call, for the agent to give.
   ok(aep(t3, 'launch', '2-cart').code === 1, 'in T3 Code the way back needs the environment');
+  ok(!/give every report/.test(aep(t3, 'take', 'shop').text), 'and nobody is told twice');
   r = aep(t3, 'launch', '2-cart', '--environment', 'env-1');
   const call = r.out.t3_thread_launch;
   ok(r.code === 0 && call?.title === r.out.name && call.workspaceStrategy.type === 'existing_worktree' && call.workspaceStrategy.branch === '2-cart' && call.modelSelection.options.effort === 'high' && call.delegatedFrom.threadId === 'thread-1' && call.delegatedFrom.environmentId === 'env-1', 'in T3 Code it prints the call, linked back to the vision\'s thread', r.out);
@@ -7680,7 +7722,8 @@ else {
   const inProject = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-vision' };
   r = aep(inProject, 'take', 'shop', '--app', 'claude-projects');
   ok(r.out.app === 'Claude Projects' && r.out.page === 'skills/vision/claude-projects.md', 'a Claude project is said, since its threads look like any other', r.out);
-  r = aep(inProject, 'launch', '2-cart');
+  ok(aep(inProject, 'launch', '2-cart').out.state === 'not seen', 'an effort given in T3 Code is looked for there first');
+  r = aep(inProject, 'launch', '2-cart', '--again');
   ok(r.code === 0 && /^Start: /.test(r.out.line) && r.out.line.includes('launch 2-cart --brief') && r.out.line.includes(repo) && started().length === 2, 'there an effort is a line of the report', r.out);
   const thread = { ...claude, CLAUDE_CODE_SESSION_ID: 'project-cart' };
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');
@@ -7690,7 +7733,83 @@ else {
   ok(r.code === 1 && /has a thread already/.test(r.out.stop), 'a second thread for the same effort is told to stop', r.out);
   r = aep(inProject, 'project');
   ok(r.code === 0 && r.text.includes(repo.replace(/\\/g, '/')) && r.text.length < 2000 && /Never start a cloud thread/.test(r.text) && /begins with Start:/.test(r.text), `the project's instructions are short (${r.text.length} characters) and name this folder`, r.text);
-  ok(aep(claude, 'take', 'nobody').code === 1 && aep(bare, 'take', 'shop').code === 1, 'a vision nobody has, or an app AEP does not know, is refused');
+  ok(aep(claude, 'take', 'nobody').code === 1 && aep(claude, 'take', 'shop', '--app', 'nowhere').code === 1, 'a vision nobody has, or a word for no app, is refused');
+  ok(aep(inProject, 'take', 'shop').out.app === 'Claude Projects', 'a project\'s vision stays one when its session takes it again and does not say so');
+
+  // Any other app: the vision's own session runs its efforts.
+  const other = { ...bare, AEP_SESSION: 'other-session', CLAUDE_CODE_EXECPATH: path.join(bin, 'claude.mjs') };
+  r = aep(other, 'take', 'shop');
+  ok(r.code === 0 && r.out.app === 'another app' && r.out.page === 'skills/vision/orchestrating.md' && r.out.tell.some((item) => /last message/.test(item.message)), 'an app AEP does not know takes the vision too', r.out);
+  draft(repo, 'pay', ['it works'], 'title: The pay\nvision: shop\neffort: high\n');
+  aep(other, 'open', 'pay', '--vision', 'shop');
+  r = aep(other, 'launch', '3-pay');
+  ok(r.out.state === 'to run here' && /Run \/aep:effort on 3-pay/.test(r.out.message) && started().length === 2, 'and is told to run each effort itself', r.out);
+
+  // How a thread is known, and by what it is not.
+  aep(claude, 'take', 'shop');
+  const vision = { pid: 9, sessionId: 'vision-session', cwd: repo, name: 'Vision shop', status: 'busy', kind: 'interactive' };
+  const at = (cwd, name, more = {}) => ({ pid: 5, id: 'aaaaaaaa', sessionId: 'aaaaaaaa-full', cwd, name, status: 'idle', kind: 'interactive', ...more });
+  const thread3 = path.join(repo, '.aep', 'scratch', '3-pay', 'thread.json');
+  const fresh = () => { fs.rmSync(thread3, { force: true }); };
+  fresh();
+  const named = aep(claude, 'status', '--json').out.boards[0].efforts.find((item) => item.effort === '3-pay').name;
+  sessions([vision, at(repo, named)]);
+  r = aep(claude, 'launch', '3-pay');
+  ok(r.out.state === 'there' && r.out.known_by === 'name' && started().length === 2, 'a thread that never entered the worktree is known by its name', r.out);
+  sessions([vision, at(surface('3-pay'), 'my own look')]);
+  r = aep(claude, 'launch', '3-pay');
+  ok(r.out.state === 'there' && r.out.known_by === 'folder' && /--again/.test(r.out.summary) && started().length === 2, 'a session known only by its folder is named as maybe somebody\'s own', r.out);
+  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 3, 'and --again starts the thread beside it');
+  fresh();
+  sessions([vision, at(surface('1-list'), 'elsewhere', { status: 'busy' })]);
+  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 4, 'one in another effort\'s worktree is not taken for it');
+
+  // Two at once, and one that died while it held the lock.
+  fresh();
+  sessions([vision]);
+  const lock = path.join(path.dirname(thread3), 'launch.lock');
+  fs.writeFileSync(lock, '1');
+  r = aep(claude, 'launch', '3-pay');
+  ok(r.code === 0 && r.out.state === 'starting' && started().length === 4, 'while another command starts it, nothing is started', r.out);
+  const old = new Date(Date.now() - 10 * 60000);
+  fs.utimesSync(lock, old, old);
+  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 5 && !fs.existsSync(lock), 'a lock of a command that died is passed, and none is left');
+
+  // Given in T3 Code, looked for from Claude Code.
+  write(repo, '.aep/scratch/3-pay/thread.json', JSON.stringify({ app: 'T3 Code', key: null, name: named, at: new Date().toISOString() }));
+  sessions([vision]);
+  r = aep(claude, 'launch', '3-pay');
+  ok(r.code === 0 && r.out.state === 'not seen' && /carried on in Claude Code/.test(r.out.summary) && started().length === 5, 'a thread in an app AEP cannot list is looked for there, never doubled', r.out);
+  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 6, 'until its end is known');
+
+  // Whatever the roster holds, a session of Claude's runs a model of Claude's; with no roster, none is named.
+  const last = () => started().at(-1).args;
+  const roster = write(tempDir('apps-home'), '.aep/settings.md', '---\nmodels:\n  - { id: other-large, provider: elsewhere, tier: strong, cost: 1 }\n---\n');
+  const home = path.dirname(path.dirname(roster));
+  const away = { USERPROFILE: home, HOME: home };
+  fresh();
+  sessions([vision]);
+  r = aep({ ...claude, ...away }, 'launch', '3-pay');
+  ok(r.out.state === 'started' && !last().includes('--model') && !last().includes('other-large'), 'a roster with none of Anthropic\'s names no model to Claude', { out: r.out, last: last() });
+  aep({ ...t3, ...away }, 'take', 'shop');
+  fs.writeFileSync(roster, '# Settings\n');
+  fresh();
+  sessions([vision]);
+  r = aep({ ...t3, ...away }, 'launch', '3-pay', '--environment', 'env-1');
+  ok(r.code === 0 && !('model' in r.out.t3_thread_launch.modelSelection) && /your own model/.test(r.out.summary), 'nor to T3 Code where there is no roster', r.out);
+
+  // The app says when a thread stops, so no timer is asked for there, unless the human set one.
+  aep(claude, 'take', 'shop');
+  const timer = () => /^timer:.*$/m.exec(aep(claude, 'catchup', 'shop', '--beat').text)?.[0] ?? '';
+  eq(timer(), '', 'in Claude Code a beat asks for no timer');
+  ok(/its app says when a thread stops/.test(aep(claude, 'status').text), 'and status says why there is none');
+  const beats = path.join(repo, '.aep', 'scratch', 'catchup', 'vision.shop.json');
+  const record = json(read(beats));
+  fs.writeFileSync(beats, JSON.stringify({ ...record, beat: { ...record.beat, at: Date.now() - 86400000, timer: 'pause' } }));
+  const told = json(node(path.join(HOOKS, 'session.mjs'), [], { cwd: repo, env: claude, input: JSON.stringify({ cwd: repo }) }).stdout)?.hookSpecificOutput?.additionalContext ?? '';
+  ok(/vision shop/.test(told) && !/heartbeat is (paused|overdue)/.test(told), 'and a session that starts there is not sent to set one', told);
+  write(repo, '.aep/settings.local.md', '---\nheartbeat: 1h\n---\n');
+  ok(/^timer: /.test(timer()), 'one the human set is kept', aep(claude, 'catchup', 'shop', '--beat').text);
 });
 
 section('latest', async () => {
@@ -9384,7 +9503,14 @@ section('page', async () => {
   const inClaude = (input, ...args) => node(script, args, { cwd: repo, input, env: { ...ENV, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } });
   r = inClaude('{"can":"Saved."}', 'page', 'landed', 'csv-export', '--input', '-');
   const own = read(/^show: publish (.*?\.html) as it stands, a private artifact titled "[^"\n]+"/m.exec(r.stdout)?.[1] ?? '');
-  ok(/^html\{background:/m.test(own) && /data-theme=dark/.test(own) && !/(?:href|src)="http|url\(http/.test(own) && /Saved\./.test(own) && !/--html/.test(r.stdout), 'in the Claude app the page is handed over as a file, whole, to open by itself', [r, own.slice(0, 400)]);
+  ok(/^html\{background:/m.test(own) && /data-theme=dark/.test(own) && !/(?:href|src)="http|url\(http/.test(own) && /Saved\./.test(own) && /Where the path is refused, run this again with --html/.test(r.stdout) && !/run this again with --html/.test(inClaude('{"can":"Saved."}', 'page', 'landed', 'csv-export', '--html', '--input', '-').stdout), 'in the Claude app the page is handed over as a file, whole, to open by itself', [r, own.slice(0, 400)]);
+  r = inClaude('{"can":"Saved.","title":"Tables \\"by\\" row & column"}', 'page', 'landed', 'csv-export', '--input', '-');
+  const titled = /a private artifact titled "([^"\n]+)"/.exec(r.stdout)?.[1] ?? '';
+  ok(titled.startsWith(`${path.basename(repo)} · `) && titled.includes("Tables 'by' row & column") && /only they can open it, else a new one/.test(r.stdout), 'under a title that starts with its project, so no other project\'s page is replaced', r);
+  const shot = write(repo, '.aep/scratch/shots/a.png', 'a picture');
+  const { picturesIn } = await load(path.join(SCRIPTS, 'page.mjs'));
+  const withPicture = picturesIn(`<img src="${path.resolve(shot).split(path.sep).join("/")}"> <img src="other">`, [shot]);
+  ok(withPicture.includes(`src="data:image/png;base64,${Buffer.from('a picture').toString('base64')}"`) && withPicture.includes('src="other"'), 'and its pictures are in it, since it can read no file of this machine', withPicture);
   ok(!/^html\{background:/m.test(kept), 'and in a chat it has no ground of its own');
   const beat = /titled "([^"]+)"/.exec(inClaude('{}', 'catchup', 'alpha').stdout)?.[1] ?? '';
   ok(/Catch-up/.test(beat) && /Tables/.test(beat) && !/\d\d:\d\d/.test(beat), 'its title is the same each time, so a report takes the place of its last one', beat);

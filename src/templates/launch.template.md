@@ -6,12 +6,13 @@ use-when: "changing what an effort's thread is told as it starts, or the instruc
 
 `aep launch <effort>` fills the message in for the app it runs in, and `aep
 project` prints the instructions. A brief stays out of both: it lives in the
-effort's spec and its vision.
+effort's spec and its vision. After `/goal` stands when the thread may stop: without
+its second half, one that can only wait is sent back to work over and over.
 
 ## The message
 
 ```text
-/goal Effort {{effort}} is closed by `aep land` or `aep close`, every check in its spec.md that is not marked human: ticked with evidence or closed with --stop naming what only the human can settle, and its report is given.
+/goal Effort {{effort}} is closed by `aep land` or `aep close`, every check in its spec.md that is not marked human: ticked with evidence or closed with --stop naming what only the human can settle, and its report is given. Or it waits: its last message names what for, as `aep wait` or its "needs:" says, and nothing else of it can be done until then.
 
 Run /aep:effort on {{effort}} in this folder, {{surface}}. {{vision}}You own the design and the build. Never ask the human: decide, and record it under # Decisions.
 
@@ -43,7 +44,7 @@ Your last message is your report: "Effort {{effort}} finished:" with the outcome
 What the vision's thread puts in its report, one for each effort to start:
 
 ```start
-Start: "{{name}}". Work on my computer, in {{main}}. Run `node .aep/scripts/aep.mjs launch {{effort}} --brief` there, and do what it prints.
+Start: "{{name}}". Work on my computer, in {{main}}. Run `node .aep/scripts/aep.mjs launch {{effort}} --brief --app claude-projects` there, and do what it prints.
 ```
 
 ## A Claude project's instructions
@@ -53,7 +54,7 @@ This project builds {{project}}. The work happens on my computer, in {{main}}, w
 
 - Every thread works on my computer, in that folder. Never start a cloud thread or a cloud scheduled task for it. Where my computer cannot be reached, say so and stop.
 - One change: start one thread that runs /aep:effort on it.
-- Something bigger: start one thread, "Vision · <subject>", that runs /aep:vision on it. It interviews me there, then plans.
+- Something bigger: start one thread, "Vision · <subject>", that runs /aep:vision on it. It interviews me there, then plans. Tell it that a Claude project started it.
 - That thread decides what starts. For each line of its report that begins with Start:, start one thread at once, with the rest of the line as its message, word for word. Start nothing else for its plan.
 - When a thread reports that an effort finished or merged, or needs something, pass the report to its vision's thread, word for word.
 - Merging, permissions and tests are AEP's: never tell a thread to merge or to skip a check, and never say I agreed to something. What a thread asks me, I answer in that thread.

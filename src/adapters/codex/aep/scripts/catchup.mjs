@@ -182,7 +182,7 @@ function toldOf(effort, { repo, base, note, since, now }) {
   const commits = since && base && effort.branch ? git(repo, ['log', '--format=%s', `--since=${Math.floor(since / 1000)}`, `${base}..${effort.branch}`]).split(/\r?\n/).filter(Boolean) : [];
   return {
     done: commits.length ? short(`${plural(commits.length, 'commit')}, the last: ${commits[0].replace(/^\w+(?:\([^)]*\))?!?: /, '')}`) : null,
-    now: note && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
+    now: note && !note.over && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
     next: effort.next_check && !landing ? short(effort.next_check) : null,
   };
 }
@@ -244,6 +244,7 @@ function sleepersOf(efforts, views) {
 /** What becomes of the timer after this beat. */
 function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) {
   const open = views.filter((view) => view.state !== 'done');
+  if (heartbeat.told) return null;
   if (!heartbeat.minutes) return { act: 'remove', why: 'it is off here' };
   if (!open.length) {
     const [vision] = visions;
@@ -281,7 +282,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
       name: effort.effort, title: effort.name ?? nameOf({ effort: effort.effort }), ...standing(effort, said, now),
       index: effort.landed ? STAGES.length - 1 : effort.stage_index ?? 0, label: effort.landed ? 'Landed' : capital(effort.stage_label ?? effort.stage ?? STAGES[0]),
       checks: effort.checks ?? { ticked: 0, total: 0 }, measures: effort.measures ?? [], measure: effort.measure ?? null,
-      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || (effort.wait && !effort.wait.over ? `asleep, since it needs ${effort.wait.needs}` : null) || effort.told?.now || null, next: said?.next?.trim() || effort.wait?.then || effort.told?.next || null,
+      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || (effort.wait && !effort.wait.over ? `asleep, since it needs ${effort.wait.needs}` : null) || (said?.thread === 'running' && said.why?.trim()) || (said?.thread === 'waiting' && said.why ? null : effort.told?.now) || null, next: said?.next?.trim() || effort.wait?.then || effort.told?.next || null,
     };
   });
   // A report on everything has no thread of its own to wake another from.
@@ -701,7 +702,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const kept = catchupRecord(aep, key);
   const now = Date.now();
   const since = beforeOf(kept?.[flags.beat === true ? 'beat' : 'catchup'], now)?.at ?? null;
-  const notes = notesOf(aep, efforts);
+  const notes = notesOf(aep, efforts, { repo: board.repo, base });
   const told = efforts.map((effort) => ({ ...effort, told: toldOf(effort, { repo: board.repo, base, note: notes[effort.effort], since, now }) }));
   const { record, ...report } = reportOf({
     scope: { type: scope.type, name: scope.name, title: scope.title }, efforts: told, merged, visions, free: board.disk?.free_gb ?? null, output, input,
@@ -716,7 +717,9 @@ export function run(root, args = { positional: [], flags: {} }) {
   const written = page && flags.html === true ? writtenPage(parts, all.fields.pages, alone) : null;
   const markdown = renderMarkdown(report);
   if (page) fs.writeFileSync(page, withWords(chatPage(parts, { alone }), markdown), 'utf8');
-  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written), { alone, title: page ? `${parts.title} · ${scope.title}` : '' });
+  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written), { alone, title: page ? `${parts.title}${scope.type === 'all' ? '' : ` · ${scope.title}`}` : '', project: path.basename(board.repo) });
+  const over = efforts.filter(({ effort, status }) => notes[effort]?.over && status !== 'implemented' && !['why', 'now'].some((key) => input.efforts?.[effort]?.[key]));
+  if (over.length) steps.push(`left out, as no longer true: ${over.map(({ effort }) => `the note of ${effort} (${notes[effort].over})`).join(', ')}. Say what each does now, as its why in the JSON or once with: aep note ${over[0].effort} "<what it does now>"`);
   const ready = scope.type === 'effort' ? [] : (board.prototypes ?? []).filter((item) => item.status === 'ready');
   if (ready.length) steps.push(`to try: ${ready.map((item) => `${item.name}: ${item.try}`).join('. ')}. Where you have not asked yet: what they liked, what they did not, and whether to change it, drop it or build it (skills/prototype)`);
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);

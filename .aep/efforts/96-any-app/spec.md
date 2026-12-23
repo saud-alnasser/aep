@@ -45,6 +45,8 @@ Claude Code playbook of 5.9 starts headless `claude -p` runs that nobody can mes
 - [ ] `aep land` waits for the forge to see its own push instead of asking for another run.
 - [ ] A real vision-shaped run in Claude Code on this machine: two efforts started, one messaged, both reported.
 - [ ] In the Claude app a report, a heartbeat and an explanation are drawn as in T3 Code, as a private page handed over by its file and never written out by the model.
+- [ ] A thread that can only wait may stop and is not sent back to work by its goal; in T3 Code the message that wakes it sets the goal again.
+- [ ] A heartbeat no longer shows an effort's note once what it said stopped being true.
 - [ ] human: a small Claude project keeps its threads on this computer and starts one for each effort AEP names.
 - [ ] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure.
 

@@ -19,6 +19,7 @@ use-when: "reviewing a diff in this repository"
 - What deletes: worktree removal, the long tests' worktree, `aep prototype --drop`, build output, branch tidying, the
   installer's retirement of old files, and the originals an upgrade brought in.
 - `src/scripts/aep.mjs land`: it pushes and merges.
+- `src/scripts/launch.mjs`: it starts sessions that spend the plan, and a wrong match starts two on one effort.
 
 ## Skip
 

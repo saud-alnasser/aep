@@ -27,8 +27,16 @@ apps by opening it in the other one.
 
 ### Changed
 
+- **A heartbeat no longer repeats what stopped being true.** A change's own line, such as "waiting
+  for #41", is left out once #41 has landed, the change moved to another stage or more was
+  committed. The vision's thread is told which to say again, and what it says of a running change
+  is shown.
 - **`aep land` waits a few seconds for the forge to show its push**, where it asked to be run
   again.
+- **A change that can only wait is left to wait.** The goal its thread starts with counted that
+  as giving up, so the thread was sent back to work again and again, each time reading its
+  whole conversation. It may now stop once it says what it waits for,
+  and in T3 Code the message that wakes it sets the goal again.
 - **A map's row may be a name alone.** It was counted as a change of its own beside the
   one it named.
 

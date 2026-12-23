@@ -15,7 +15,7 @@ First read this thread's `environmentId` from `t3_environment_read` (no argument
 its thread id AEP reads from `T3CODE_THREAD_ID`. Never invent one: without both,
 drop `delegatedFrom` and the report-back, and tell the human each finished
 effort needs `/aep:vision <slug>` here. Say once that this thread runs the vision:
-`aep take <slug>`.
+`aep take <slug> --environment <environmentId>`.
 
 After `aep open <slug> --vision <vision>`:
 
@@ -28,10 +28,10 @@ beside `model` in `modelSelection`. The title is the effort's name, the workspac
 existing worktree with its `branch` (without it, T3's pull request features stay off
 for that thread), the model and level its spec's, and the message the one every thread of a
 vision is given (`[[templates/launch.template]]`), with the way back to this
-thread. Change none of it. Launch every ready effort in the same turn. Where it says an effort was given
+thread. Change nothing else; without a roster it names no model, so give your own. Launch every ready effort in the same turn. Where it says an effort was given
 before, look for its name in `t3_thread_list` first.
 
-For other providers, drop the word `/goal`, which takes at most 4,000 characters.
+Where its model is another provider's and the message still starts with `/goal`, drop that word.
 
 ## Who owns a pull request
 

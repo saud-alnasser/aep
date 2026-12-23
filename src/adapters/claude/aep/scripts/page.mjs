@@ -155,6 +155,14 @@ const amount = (name, done, of) => `<p class="w"><span>${inline(name)}</span><sm
 /** A picture by its file, which the page's reader brings in: with / between its folders, the form each takes. */
 const fileOf = (file) => path.resolve(file).split(path.sep).join('/');
 const attr = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** A page that opens by itself can read no file of this machine, so there a picture is in the page. */
+const PICTURE_TYPES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp' };
+const inPage = (file) => {
+  const type = PICTURE_TYPES[path.extname(file).toLowerCase()];
+  return type ? `data:image/${type};base64,${fs.readFileSync(file).toString('base64')}` : fileOf(file);
+};
+/** Every picture of a page, moved into it. */
+export const picturesIn = (html, files) => files.reduce((page, file) => page.replaceAll(`src="${attr(fileOf(file))}"`, () => `src="${inPage(file)}"`), html);
 const picture = (file, alt) => `<img src="${attr(fileOf(file))}" alt="${attr(alt)}" style="display:block;width:100%;height:auto;border-radius:8px">`;
 const pictureWords = (file, alt) => `![${cell(alt).replace(/[[\]]/g, '')}](<${fileOf(file)}>)`;
 /** What was printed, in a fence longer than any it holds. */
@@ -442,7 +450,8 @@ export function run(root, args = { positional: [], flags: {} }) {
     if (kind === 'landed' && !facts.title) return stop('landed is about one effort: name it');
     ({ parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
   }
-  const html = chatPage(parts, { alone });
+  const pictures = kind === 'version' ? (given.new ?? []).flatMap((item) => [item.picture, item.before]).filter(Boolean) : [];
+  const html = alone ? picturesIn(chatPage(parts, { alone }), pictures) : chatPage(parts);
   // Written out by the agent, a page would hold each picture letter by letter: they go in the message, by their files.
   const below = kind === 'version' && flags.html === true ? picturesOf(given) : '';
   if (below) parts = reportPage(kind, given, { ...shown.version, ...(given.title ? { title: given.title } : {}), apart: true }).parts;
@@ -450,7 +459,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   fs.mkdirSync(path.dirname(page), { recursive: true });
   fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
   const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages, alone) : null;
-  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown), alone, title: parts.title })];
+  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown), alone, title: parts.title, project: path.basename(locate(root).main) })];
   if (below) steps.push('under it: the pictures at the end here, copied into your message as they stand');
   if (shown) {
     const old = given.new.filter((item) => item.picture && fs.statSync(item.picture).mtimeMs < Date.parse(shown.version.made));

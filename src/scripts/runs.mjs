@@ -6,7 +6,10 @@
 //   readThread(scratch, effort), writeThread(scratch, effort, thread)  the same, for an effort's thread
 //   sameRun(run, here)                   whether this session is the one that runs it
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
-//   sessionAt(sessions, dir, { except, key })  the live session of a thread, or null
+//   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
+//   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
+//   launchText(kind, values)            one text of the launch template, filled in
+//   goalAgain(scratch, effort)          the goal that ended when the effort's thread went to wait, or ''
 //
 // Each is one file in the main checkout's scratch, one machine's knowledge and
 // never committed. `key` is what stays the same for a thread: T3 Code's thread
@@ -15,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const runFile = (scratch, vision) => path.join(scratch, 'runs', `${vision}.json`);
 const threadFile = (scratch, effort) => path.join(scratch, effort, 'thread.json');
@@ -39,13 +43,37 @@ export const writeRun = (scratch, vision, run) => write(runFile(scratch, vision)
 export const readThread = (scratch, effort) => read(threadFile(scratch, effort));
 export const writeThread = (scratch, effort, thread) => write(threadFile(scratch, effort), thread);
 
-/** Whether `here` runs it. A session with no id of its own is given the benefit of the doubt. */
-export const sameRun = (run, here) => !run || !here?.key || !run.key || (run.key === here.key && (!here.app || run.app === here.app));
+/** One text of the launch template, by the word its fence carries, filled in. */
+export function launchText(kind, values) {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'launch.template.md');
+  const found = new RegExp(`\`\`\`${kind}\\n([\\s\\S]*?)\\n\`\`\``).exec(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+  return found[1].replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
+}
+
+/**
+ * A goal ends when its thread may wait, so the message that wakes the thread sets
+ * it again, where a message can: in a T3 Code thread that was started with one.
+ */
+export function goalAgain(scratch, effort) {
+  const thread = readThread(scratch, effort);
+  return thread?.app === 'T3 Code' && thread.goal ? `${launchText('text', { effort }).split('\n')[0]}\n\n` : '';
+}
+
+/** Whether `here` runs it: the same thread, by either of its ids, or where one of them has none, the same app. */
+export const sameRun = (run, here) => !run || (run.key && here.key ? run.key === here.key || Boolean(run.session && run.session === here.session) : run.app === here.app);
 
 /** The `claude` this session came from, else the one on the path; one that is a script is run by Node. */
 export function claudeCommand(env = process.env) {
   const at = env.CLAUDE_CODE_EXECPATH;
   if (at && fs.existsSync(at)) return /\.[cm]?js$/.test(at) ? [process.execPath, at] : [at];
+  // Installed by npm on Windows it is a .cmd, which starts only through a shell: the script behind it does without.
+  if (process.platform === 'win32') {
+    for (const dir of (env.Path ?? env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
+      if (fs.existsSync(path.join(dir, 'claude.exe'))) return [path.join(dir, 'claude.exe')];
+      const script = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+      if (fs.existsSync(path.join(dir, 'claude.cmd')) && fs.existsSync(script)) return [process.execPath, script];
+    }
+  }
   return ['claude'];
 }
 
@@ -72,9 +100,44 @@ const norm = (dir) => {
   return process.platform === 'win32' ? at.toLowerCase() : at;
 };
 
-/** The live session of a thread: the one its record names, else the one that works in `dir`, the busy one where there are several. */
-export function sessionAt(sessions, dir, { except = null, key = null } = {}) {
+const within = (dir, top) => norm(dir) === norm(top) || norm(dir).startsWith(`${norm(top)}/`);
+
+/**
+ * The live session of an effort's thread: `{ session, by }`, or null. By its
+ * `key`, else by the effort's own `name`, else by the `folder` it works in, which
+ * may as well be a person's own: `by` says which. A folder that holds the other
+ * efforts' worktrees, `trees`, is not where those are worked on. `except` is the session that asks.
+ */
+export function threadIn(sessions, { key = null, name = null, dir = null, trees = null, except = null } = {}) {
   const alive = (sessions ?? []).filter((item) => item.pid && (!except || item.sessionId !== except));
-  const here = alive.filter((item) => (key && (item.sessionId === key || item.id === key)) || (dir && (norm(item.cwd) === norm(dir) || norm(item.cwd).startsWith(`${norm(dir)}/`))));
-  return here.find((item) => item.status === 'busy') ?? here[0] ?? null;
+  const busiest = (list) => list.find((item) => item.status === 'busy') ?? list[0] ?? null;
+  const found = {
+    key: key && alive.filter((item) => item.sessionId === key || item.id === key),
+    name: name && alive.filter((item) => item.name === name),
+    folder: dir && alive.filter((item) => within(item.cwd, dir) && !(trees && within(item.cwd, trees) && !within(dir, trees))),
+  };
+  for (const [by, list] of Object.entries(found)) if (list && list.length) return { session: busiest(list), by };
+  return null;
+}
+
+/** How long a start may take at most: past it, the lock is of a command that died. */
+const START_MS = 3 * 60000;
+
+/** Runs `act` while no other command starts the same effort, or returns null where one does. */
+export function oneAtATime(scratch, effort, act) {
+  const file = path.join(scratch, effort, 'launch.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const held = fs.statSync(file, { throwIfNoEntry: false });
+  if (held && Date.now() - held.mtimeMs > START_MS) fs.rmSync(file, { force: true });
+  try {
+    fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
+  } catch (error) {
+    if (['EEXIST', 'EPERM', 'EACCES'].includes(error.code)) return null;
+    throw error;
+  }
+  try {
+    return act();
+  } finally {
+    fs.rmSync(file, { force: true, maxRetries: 3 });
+  }
 }
