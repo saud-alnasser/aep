@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: A Claude project knows your settings
 effort: medium
 merge: auto              # the human's answer on 2026-12-23, written by a hook
@@ -11,6 +11,7 @@ reviewed: 283e02303351cc90c09f22d1e05fad07f00b03ad
 rounds: 2
 review: "2 rounds, 8 Important and 9 Nit; all fixed but one Nit in part: a digest still flattens nested lists"
 build: 2
+took: 1h 43m
 ---
 
 # Outcome

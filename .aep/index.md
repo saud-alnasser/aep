@@ -102,5 +102,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/97-project-roster/spec]] (accepted)
-- 22 implemented, under efforts/
+- 23 implemented, under efforts/
