@@ -2205,7 +2205,7 @@ function ownModel(input, context) {
 }
 
 /** The question `aep grants` prints, which only a person answers. */
-const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+(?: of the vision \S+)?|each new effort in this project)(?: in the project .+?)? do without asking you again\?/;
+const GRANTS_QUESTION = /What may (?:every effort of the vision \S+|effort \S+(?: of the vision \S+)?|each new effort in (?:this project|the project .+?))(?: in the project .+?)? do without asking you again\?/;
 
 /** Whether a call answers that question in the human's place: with the answer filled in, through a tool that answers another thread's, or by running the hook that writes it down. */
 function answersForThem(toolName, input, cwd) {
