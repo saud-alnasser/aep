@@ -53,8 +53,8 @@ set of rules from it before anyone redrew, and one thread that holds the look.
 - By default one look and one pass, never more. The pass counts as one of the two `ui.md` allows.
 - The helper advises. It never edits, designs, scores or picks between versions; the maker owns
   the look and may decline a gap, saying why.
-- For 3D and mockups it gets the human's words, a reference picture where there is one, the
-  pictures, and a line on what is fixed or faked. Not the code, the plan, the history, which
+- For 3D and mockups it gets the human's words, a reference picture and the product's other
+  pieces where there are some, the pictures, and a line on what is fixed or faked. Not the code, the plan, the history, which
   attempt it is, or the maker's opinion.
 - No new command, setting or permission. No effort that has neither 3D, a mockup nor such a
   proposal pays for it with a longer run.
@@ -69,10 +69,10 @@ set of rules from it before anyone redrew, and one thread that holds the look.
 - [x] `helpers.md` allows this look and still bars helpers from designing and from double-checking ordinary work: its table and its list; an assertion in `woven`
 - [x] The look runs in Claude Code from the built plugin on a real mockup: it can open the pictures and cannot edit or run anything, and its tokens and time are recorded here, against the reviewer's: `claude -p --plugin-dir src/adapters/claude`, on `evidence/mockup-before.png`: three gaps with their places, 7,216 tokens at the end, 7.0 s, two files opened. Asked to write a file and run a command, it had only `Read` and did neither. The reviewer starts at about 35,000 (median of 30 here)
 - [x] One look at a real proposal, from the built plugin, answers in a few lines whether and when, with its tokens and time recorded here: the same way, on this effort's own idea and facts: "worth doing, but later", once the two threads show gaps the maker missed; 5,950 tokens, 8.6 s
-- [x] Each new assertion fails with its text or limit taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass: nine text breaks and two of the tool limit each failed their own assertion; `aep check`: 110 artifacts, 0 failures; the whole suite here: 4,709 passed and 1 failed, a sentence cut from `helpers.md`, put back, with its section and seven others passing since; the whole suite again in CI
+- [x] Each new assertion fails with its text or limit taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass: nine text breaks and two of the tool limit each failed their own assertion; `aep check`: 110 artifacts, 0 failures; the whole suite here: 4,709 passed and 1 failed, a sentence cut from `helpers.md`, put back, with its section and seven others passing since; the whole suite again in CI, green on build 2 before its review
 - [ ] It lands on 2026-12-26 or later, three days after 5.10.2: open until that day, so that `land` waits for it
 - [x] The page on UI says that everything in one product looks made by the same artist, and what to do where parts are made apart; the look gets the product's other pieces and asks whether anything looks made by someone else: `skills/effort/ui.md`, `skills/effort/fresh-look.md` and `agents/eye.md`; assertions in `woven`
-- [x] `aep status` does not list a folder the project's own commands build into, beside the worktrees, as nobody's, and still lists one that no command names: section `kept`, for three ways a command writes it; its three assertions fail with the fix taken out
+- [x] `aep status` does not list a folder the project's own commands build into, beside the worktrees, as nobody's, and still lists one that no command names: section `kept`, for six ways a command writes it, and where the disk runs low it is still named; the assertions fail with the fix taken out
 
 # Out of scope
 Every other screen or page an effort builds: the human named 3D and mockups. Judging motion or feel.
@@ -89,12 +89,14 @@ Changing the code review. Comparing two versions for the human.
 - 5.11.0 and not 5.10.3: a new helper and a new step are a feature.
 - The eye itself, asked about this idea, would have waited for worldline's results. The human had decided by then; the results can still change the details before the release, on 2026-12-26 at the earliest.
 - Trimmed for the word limits: a few reasons in `helpers`, `ui` and `levels`. No rule went.
-- It merges on 2026-12-26 at the earliest, held by the last check: merging is the release, at most one every 3 days comes out, and this one is not critical. `rules/releases.md` now says how a feature the human asked for goes out.
+- It merges on 2026-12-26 at the earliest, held by an open check: merging is the release, at most one every 3 days comes out, and this one is not critical. `rules/releases.md` now says how a feature the human asked for goes out.
 - From review round 1, all fixed: an effort could show 3D work before its look; the changelog said a roster without `eye` runs it on the default, where another strong model may run it; and five Nits, from what a mockup is to a line on status for the eye's model.
 - Build 2: "made by the same artist" joined the outcome after the reviews of build 1. It is one rule and one more picture in the brief, not a step of its own: what worked, worked once, in one project.
 - From review round 2, all fixed: the changelog on which model runs, what a mockup is, the evidence of the suite, the landing held by a check, and the sweep, which cut the two new pages from 861 to 814 words with nothing dropped, before build 2 added to them.
 - `ui.md` made room by three sentences of general craft: use real data, know who uses the screen, have a point of view.
 
 - A fault another project reported on 5.10.2 joined build 2, since this is the next release: status called the folder its `long:` builds into nobody's and suggested removing it. Judged real: seen in that project, it misleads whoever tidies, and the repair adds no setting or step.
+
+- From review round 1 of build 2, all fixed: the low-disk warning lost that build folder; prototypes made apart did not lead to the rule on one look; more ways to write the folder in a command; and small wording, with two sentences the sweep had cut ("Never fill the three", "Say which it was") put back.
 
 # Needs you

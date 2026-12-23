@@ -1627,7 +1627,7 @@ the disk it uses, what it reaches outside itself included and named, read
 within 90 seconds, 25 at most for one folder. Below `disk-warn` the warning
 names the three worktrees or leftovers that use the most. A folder beside the worktrees
 that `setup:`, `quick:`, `gate:` or `long:` names, as in `--target-dir ../_long`, is the
-project's own and no leftover. What needs the human
+project's own and no leftover, though it still counts among what uses the most. What needs the human
 waits on them. The session hook reads the same board without sweeping or
 sizing, and its warning points to `status`.
 

@@ -5217,13 +5217,14 @@ section('woven', async () => {
   const eye = flat('agents/eye.md');
   const missing = (text, parts) => parts.filter((part) => !text.includes(part));
   eq(missing(look, ['on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype\'s too, once, when your own first pass is done and before the human first sees it', 'for a small change, what a test can judge, any other screen, and while the human gives remarks']), [], 'a fresh look runs once on 3D work and mockups, and on nothing else that is seen');
-  eq(missing(look, ['what the human asked for, in their own words; the reference picture; one of the product\'s other pieces', 'one line on what is fixed or faked', 'Never the code, the plan, what you tried, which attempt this is, or what you think of it', 'it never edits, designs, scores or picks between two versions']), [], 'the helper gets the pictures and their words, not the story, and only advises');
+  eq(missing(look, ['what the human asked for, in their own words; the reference picture; the product\'s other pieces', 'one line on what is fixed or faked', 'Never the code, the plan, what you tried, which attempt this is, or what you think of it', 'it never edits, designs, scores or picks between two versions']), [], 'the helper gets the pictures and their words, not the story, and only advises');
   eq(missing(eye, ['Open nothing else: no code, no plan, no history', '**Up to three gaps**', '**Leave alone**', 'where it is in the picture', '"Nothing is worth another pass" is a full answer', 'Give no score']), [], 'the eye returns up to three gaps with their place, what to leave alone, or nothing');
   eq(missing(look, ['Decline what is wrong or only its taste', '**One pass** on the rest, the second of the two', 'undo a change that did not close its gap', 'before and after, whether you find it acceptable', 'another run only where you expect it to pay', 'Then stop.']), [], 'the maker does one pass, undoes what closed no gap, says whether it is acceptable, and stops');
   eq(missing(look, ['## More, only when they ask', '**"Again"**: one more run', 'until a look finds nothing that matters, or a pass closes no gap', 'Each look is a new helper, told nothing of the ones before']), [], 'more runs are the human\'s to ask for, and all the way has an end');
   eq([...missing(look, ['costly to undo, or adds something lasting', 'not what you recommend', 'is it worth it, and when', 'One look, and none for any other question']), ...missing(eye, ['is it worth doing, and when'])], [], 'a lasting proposal gets one look at whether and when, without the recommendation');
   eq(missing(look, ['Where the runtime starts no helper, look yourself', 'cannot limit a helper to opening files, tell it to open only the pictures']), [], 'a runtime without such a helper has its way');
   eq(['skills/effort.md', 'skills/effort/ui.md', 'skills/effort/helpers.md', 'skills/prototype.md', 'skills/show.md', 'skills/write/reports.md'].filter((rel) => !src(rel).includes('[[skills/effort/fresh-look]]')), [], 'the pages where such work is done lead to the look');
+  ok(/made by the same artist.*\[\[skills\/effort\/ui\]\]/.test(flat('skills/prototype.md')), 'and prototypes of one product made apart are led to the rule on its look');
   eq([...missing(flat('skills/effort/ui.md'), ['**Everything a person sees in one product looks made by the same artist**', 'one thread holds the look: the piece the human liked is the reference', 'written down before anyone redraws']), ...missing(eye, ['does anything here look as if someone else made it?'])], [], 'one product looks made by the same artist, and the eye asks whether it does');
   const steps = src('skills/effort.md');
   ok(/lasting proposal: first \|/.test(steps) && steps.indexOf('[[skills/effort/fresh-look]]') < steps.indexOf('`[[skills/show]]`, and go on') && /fresh look before their first showing/.test(src('skills/show.md')), 'and an effort looks before it shows');
@@ -6262,16 +6263,20 @@ section('kept', async () => {
   ok(disk.every((item) => /remove it only where nothing in it is somebody's/.test(item.reason)), 'and nothing is told to be removed unread', disk);
 
   // A build folder one of the project's own commands names, from a worktree beside it.
-  write(trees, '_long/debug/x', 'x');
+  write(trees, '_long/debug/x', 'x'.repeat(3 * 1024 * 1024));
   write(trees, '_other/x', 'x');
   const settings = path.join(repo, '.aep', 'settings.md');
   const left = () => aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason)).map((item) => path.basename(item.path)).filter((name) => name.startsWith('_')).sort();
   eq(left(), ['_long', '_other'], 'two folders no command names are leftovers');
   const plainSettings = read(settings);
-  for (const command of ['cargo test --target-dir ../_long -- --test-threads=1', 'cargo test --target-dir="../_long"', 'cargo test --target-dir ../_long/debug']) {
+  for (const command of ['cargo test --target-dir ../_long -- --test-threads=1', 'cargo test --target-dir="../_long"', 'cargo test --target-dir ../_long/debug', 'bash -c "cargo test --target-dir ../_long"', 'cd crates/app && cargo test --target-dir ../../../_long', `cargo test --target-dir ${path.join(trees, '_long')}`]) {
     fs.writeFileSync(settings, plainSettings.replace(/^long:.*\n/m, '').replace(/\n---\n/, `\nlong: ${command}\n---\n`), 'utf8');
     eq(left(), ['_other'], `one that long: builds into is the project's, and one beside it still nobody's: ${command}`);
   }
+  const low = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env: { ...ENV, AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999' } }).stdout);
+  ok(low?.boards?.[0]?.disk?.warnings?.some((line) => /Using the most: .*the project's build folder .*_long/.test(line)), 'and where the disk runs low, what it takes is still named', low?.boards?.[0]?.disk?.warnings);
+  fs.writeFileSync(settings, plainSettings.replace(/^long:.*\n/m, '').replace(/\n---\n/, '\nlong: cargo test --target-dir ../_longer _long\n---\n'), 'utf8');
+  eq(left(), ['_long', '_other'], 'a longer name, or the bare word, names another folder');
   fs.writeFileSync(settings, plainSettings, 'utf8');
 
   // The log of a gate that failed.

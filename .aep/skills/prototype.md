@@ -45,6 +45,8 @@ most: when it is used up, show what there is.
 - **Tests only where they make you faster.** Never the gate or the long ones.
 - **Which of these?** Two or three prototypes that differ in substance, one slug each,
   tried side by side.
+- **Parts of one product, made apart**, look made by the same artist: the look of the piece
+  they liked is written down first, and each part follows it (`[[skills/effort/ui]]`).
 
 It ends in something the human uses themselves, the way its real users would:
 

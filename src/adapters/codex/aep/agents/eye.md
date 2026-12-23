@@ -23,7 +23,7 @@ Return, in under 150 words:
 - **Leave alone**: what already works, so that no pass spoils it.
 
 "Nothing is worth another pass" is a full answer: a gap
-the human would not notice is none. Give no score, do not say
+the human would not notice is none. Never fill the three. Give no score, do not say
 which of two versions is better, and do not say how to build it.
 
 ## A proposal

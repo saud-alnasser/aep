@@ -18,8 +18,9 @@ designs, scores or picks between two versions, which models do badly.
 1. **Picture it** as the human will see it, one to three pictures, from the
    reference's angle and size where there is one. Keep them.
 2. **Send `[[agents/eye]]`** the pictures by path, and in its brief only: what the
-   human asked for, in their own words; the reference picture; one of the
-   product's other pieces, since one seen alone hides that they do not match; one line on
+   human asked for, in their own words; the reference picture; the
+   product's other pieces, one or two, the one they liked first, since a piece seen alone
+   hides that they do not match; one line on
    what is fixed or faked. Never the code, the plan, what you tried, which attempt this is,
    or what you think of it: a judge that knows the story goes easy on it. In an
    effort, `aep route <effort> --role eye --log` picks its
@@ -35,7 +36,7 @@ designs, scores or picks between two versions, which models do badly.
 
 - **"Again"**: one more run.
 - **"All the way"**: run after run, until a look finds nothing that matters, or a
-  pass closes no gap.
+  pass closes no gap. Say which it was.
 
 Each look is a new helper, told nothing of the ones before. Commit each pass, so
 an earlier version they liked better is still there.

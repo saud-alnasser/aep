@@ -5241,12 +5241,13 @@ function amountOf(items) {
   return sizeText({ size_bytes: bytes, size_gb: gbOf(bytes), size_partial: sizedItems.some((item) => item.size_partial) });
 }
 
-/** The worktrees and leftovers using the most disk, largest first, as the end of a warning. */
-function culprits(efforts, leftovers) {
+/** The worktrees, leftovers and the project's own build folders using the most disk, largest first, as the end of a warning. */
+function culprits(efforts, leftovers, builds = []) {
   const users = [
     ...efforts.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: item.effort, ...item })),
     ...efforts.flatMap((item) => item.builders ?? []).filter((item) => item.size_bytes !== undefined).map((item) => ({ name: path.basename(item.path), ...item })),
     ...leftovers.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `left on disk ${item.path}`, ...item })),
+    ...builds.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `the project's build folder ${item.path}`, ...item })),
   ].filter((item) => item.size_bytes > 0).sort((a, b) => b.size_bytes - a.size_bytes).slice(0, 3);
   if (users.length === 0) return '';
   return `. Using the most: ${users.map((item) => `${item.name}${sizeText(item)}`).join(', ')}`;
@@ -5278,15 +5279,16 @@ function strays(dir, trees) {
 
 /**
  * Whether one of the project's own commands (`setup:`, `quick:`, `gate:`,
- * `long:`) names the folder `at`, or one in it, as a worktree beside it would:
- * `--target-dir ../_long` is then the project's, and nobody's leftover.
+ * `long:`) names the folder `at`, or one in it, as a worktree beside it would,
+ * however the command wraps it: `--target-dir ../_long` is then the project's,
+ * and nobody's leftover. A path a script of its own holds cannot be seen.
  */
 function namedByCommands(where, at) {
-  const from = path.join(worktreesDir(where), 'any');
+  const slashed = (text) => (windowsLike() ? text.replace(/\\/g, '/').toLowerCase() : text);
+  const names = [`../${path.relative(worktreesDir(where), at)}`, at].map(slashed);
   return ['setup', 'quick', 'gate', 'long'].map((key) => judgeOf(where, key, where.main))
-    .flatMap((asked) => [asked.command, asked.proposed ?? ''])
-    .flatMap((command) => [...command.matchAll(/"([^"]*)"|'([^']*)'|[^\s="']+/g)].map((word) => word[1] ?? word[2] ?? word[0]))
-    .some((word) => inside(path.resolve(from, word), at));
+    .flatMap((asked) => [asked.command, asked.proposed ?? '']).map(slashed)
+    .some((command) => names.some((name) => command.split(name).slice(1).some((rest) => !/^[\w.-]/.test(rest))));
 }
 
 /**
@@ -5298,6 +5300,8 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const dir = worktreesDir(where);
   const gate = diskGate(dir, settings.disk);
   const leftovers = [];
+  // What the project's own commands build into, beside the worktrees: no leftover, but it takes room.
+  const builds = [];
   const seen = new Set();
   const add = (at, reason, extra = {}) => {
     if (seen.has(norm(at))) return;
@@ -5323,7 +5327,10 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
   }
   if (fs.existsSync(dir)) {
-    for (const at of strays(dir, trees).filter((item) => !namedByCommands(where, item))) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    for (const at of strays(dir, trees)) {
+      if (namedByCommands(where, at)) builds.push(at);
+      else add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    }
   }
   const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));
@@ -5334,7 +5341,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const known = offered.length + leftovers.filter((item) => item.stays).length;
   const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
-    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
+    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers, builds.map((at) => ({ path: at, ...sized(at) }))) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
     leftovers.length > known ? `${leftovers.length - known} folder${leftovers.length - known > 1 ? 's' : ''} belong${leftovers.length - known > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
