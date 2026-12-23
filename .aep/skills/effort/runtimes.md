@@ -12,7 +12,7 @@ control, take the fallback.
 ## A skill's command, and the roles
 
 These pages write a command as Claude Code takes it. Say it to the human as
-your own runtime does.
+yours does.
 
 | Tool | A skill's command | The roles |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ is the `title:`. Set it at the start and when that changes, never for a step or 
 | Claude Code, app or terminal | a private artifact: `publish_files` with the file `aep` names, as `index.html`, over the last one of that title (`list_artifacts` has its `slug` and version), then its link. An explanation too: `aep page explain --input <file>` first. Without that tool, the Markdown |
 | any other | its own inline render, if it has one |
 
-A written-out page is short: never swap it for text. Without any
+A written-out page is short: never text instead. Without any
 render, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks
