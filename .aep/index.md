@@ -13,6 +13,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
   - [[skills/effort/grants]]: asking what an effort or a vision may do by itself, deciding whether a question needs the human, or a required check never ran: out of credit, a quota, an outage
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
+  - [[skills/effort/in-a-project]]: working in a thread that a Claude project started: before asking the human anything, giving a report, or drawing, and once the effort has its number
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
@@ -71,8 +72,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/drive.template]]: writing or repairing a project's drive page, the recipe agents follow to run the real app and capture evidence
 - [[templates/heartbeat.template]]: setting a heartbeat's timer, or saying what a beat also does in this project, for every project, or for one vision or effort
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
-- [[templates/launch.template]]: changing what an effort's thread is told as it starts, or the instructions a Claude project is given
+- [[templates/launch.template]]: changing what an effort's thread is told as it starts
 - [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
+- [[templates/project.template]]: changing what a Claude project is told of AEP: its instructions, the guide card, or a project's card
 - [[templates/prototype.template]]: writing a prototype's record, prototype.md
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on
@@ -100,4 +102,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- 22 implemented, under efforts/
+- 23 implemented, under efforts/

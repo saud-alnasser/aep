@@ -9,8 +9,8 @@ in Anthropic's cloud and cannot read this computer; its threads can work here. S
 each does its part: **the project starts and follows, this thread plans, AEP keeps the
 grants, the checks and the merge.**
 
-AEP sees that a project started a thread by how its first message opens. Claude does not
-document that, so the commands below say it too, with `--app claude-projects`.
+AEP knows a project's thread by how its first message opens, which Claude does not
+document, so the commands below say it too, with `--app claude-projects`.
 
 ## Set one up
 
@@ -22,30 +22,29 @@ Once, by the human, in the Claude app:
    repository, which would invite cloud threads, and no goal: the vision holds it, and
    a second one starts work of its own.
 3. In the project's own chat: "Start a thread on my computer, in <this folder>: where does
-   it stand?" As the first thread stops, AEP has it hand the project its instructions to save:
-   an overview, no orders. By hand: what `node .aep/scripts/aep.mjs project`
-   prints, under General, **Project instructions**.
-4. Its settings, General, **Threads**: the model and level their roster gives a builder. It is one for
-   all, so an effort that needs another says so in its report. **Coordinator**: the
-   model of their roster's vision role. A cheaper one
-   once Usage shows its share is large.
+   it stand?" As the first thread stops, AEP has it hand the project its instructions to save,
+   an overview without orders, and its cards (`[[templates/project.template]]`). By hand: what
+   `node .aep/scripts/aep.mjs project` prints, under General, **Project instructions**.
+4. Its settings, General, **Threads**: their roster's builder. **Coordinator**: its vision
+   role; a cheaper one once Usage shows its share is large.
 5. Environment: this folder stands under "Folders Claude can use without asking".
 
-Threads here do not load its memory: what should last goes to `.aep/`
-(`[[skills/learn]]`).
+**Cards** are its own AEP, written from the real files. Asked for one, run
+`aep project --cards` and attach what it writes; AEP says when one is out of date.
 
-Nothing in a project forbids a cloud thread; the instructions ask for none. A thread
-here shows a laptop. One that does not is stopped, and its work done here.
+Threads here do not load its memory: what lasts goes to `.aep/` (`[[skills/learn]]`).
+
+Nothing forbids a cloud thread; the instructions ask for none. Stop one that shows no laptop,
+and do its work here.
 
 ## This thread
 
 It works in the main checkout, and starts nothing itself:
 
-1. A new vision: the interview, the vision and the map, as ever; the human answers in
-   this thread. One that exists: read it.
+1. A new vision: interview, vision and map, a round of questions to a report. One that exists: read it.
 2. `aep take <slug> --app claude-projects`, once its file is there.
 3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
-   <effort>`, which prints a `Start:` line.
+   <effort>`, which prints a `Start:` line with the effort's own model and level.
 4. **End your report with those lines, as they stand.** Ask for each
    one's report back here. End your turn. A `Start:` line sent back to you is not yours to
    build: tell the project it needs a new thread.
@@ -63,9 +62,9 @@ and the project carries it over. What waits for a prompt in a thread, only the h
 click there settles. Where nothing arrives, the human says "carry on" here: the state
 tells the rest.
 
-Report in a few lines: the project's conversation reads every one, on the same plan. A
-report the human should see is a page (`[[skills/effort/runtimes]]`): give its link,
-which the project passes on, and never the page's words again.
+No thread asks the human itself: say in the report what needs them, with what you
+recommend, and the project asks and passes the answer on. Only a grant is asked in the thread.
+Give AEP's own reports whole, in Markdown: the project draws from them (`[[skills/effort/in-a-project]]`).
 
 ## Heartbeat
 
@@ -75,7 +74,7 @@ project: its scheduled tasks run in the cloud.
 
 ## What bites
 
-- **The computer asleep, or the app closed**: its threads stop until it is back.
+- **Computer asleep, or app closed**: its threads stop until it is back.
 - **Auto-fix**: a thread that opened a pull request may be woken by its checks and
   its comments, and pushes fixes. It is the effort's own thread, so that is its work;
   `aep land` still decides the merge.

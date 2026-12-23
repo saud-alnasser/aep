@@ -18,14 +18,14 @@ references that apply, and the code to change. If it comes from a vision, read i
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
-settings files if not already shown.
+settings if not shown.
 
-Questions belong up front, and only about the human's column (vision, users,
+Questions belong up front, only about the human's column (vision, users,
 scope, taste, non-negotiables, what done means). Ask them together, once, each
-with your recommended answer, and only where the answer would change what you
+with your recommended answer, and only where it would change what you
 build. Beside them, unless its vision or their usual answer covers it, put the
 question `aep grants <slug>` prints: what it may do without them. If the human
-said not to ask, write your assumptions in the spec, keep `merge: human`, and
+said not to ask, write assumptions in the spec, keep `merge: human`, and
 go. What comes up later waits for the report.
 
 ## 2. Spec and open
@@ -69,12 +69,13 @@ Load when it applies:
 | a fix did not hold | `[[skills/effort/verify]]` |
 | part of the work could run in parallel, or repeats | `[[skills/effort/helpers]]` |
 | the work turns harder or easier than its level or tier | `[[skills/effort/levels]]` |
-| a level, a model, a thread's name or a visual, in your runtime | `[[skills/effort/runtimes]]` |
+| a level, model, thread's name or visual | `[[skills/effort/runtimes]]` |
+| a Claude project started this thread | `[[skills/effort/in-a-project]]` |
 | you start a program, or write elsewhere | `[[skills/effort/footprint]]` |
 | a test or tool calls an outside service | `[[skills/effort/services]]` |
 | the human asks where it stands, or a `heartbeat:` is set | `[[skills/catchup]]` |
 | which tests to run when | `[[skills/effort/tests]]` |
-| it needs another effort's work, or a merge conflicts | `[[skills/effort/waiting]]` |
+| it needs another effort's work, or merges conflict | `[[skills/effort/waiting]]` |
 | a question comes up, or a check never ran | `[[skills/effort/grants]]` |
 
 Commit as you go, in the repository's convention, the spec with it: what is

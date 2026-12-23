@@ -35,6 +35,7 @@ export const PAYLOAD_SCRIPTS = [
   'shown.mjs',
   'waits.mjs',
   'runs.mjs',
+  'cards.mjs',
   'launch.mjs',
   'footprint.mjs',
   'carry.mjs',

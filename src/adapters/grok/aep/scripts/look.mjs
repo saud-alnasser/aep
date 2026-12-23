@@ -12,6 +12,8 @@
 // release has shipped is never changed or removed. A page passed by its path
 // carries its style itself (`chatPage`), as does each where `pages: whole` is set.
 
+import { sessionOf } from './contract.mjs';
+import { byProject } from './runs.mjs';
 import crypto from 'node:crypto';
 import { SLIM_ALL, chatPage } from './glass.mjs';
 import { SKETCHES, sketch } from './sketches.mjs';
@@ -76,6 +78,9 @@ export const writtenPage = (parts, pages = 'linked', alone = false) => (pages ==
  * the page that is shown.
  */
 export function howToShow(page, { written = false, markdown = true, alone = false, title = '', project = '' } = {}) {
+  if (alone && byProject(sessionOf(process.env))) {
+    return `show: ${written ? 'run this again without --html, and give the Markdown it prints, whole and line by line,' : markdown ? 'the Markdown above, whole and line by line,' : 'the same blocks in Markdown'} in your report, with no page and no artifact: the project's own conversation draws from it, and can open neither. Where the human asked you here, in this thread, draw it here instead, as HTML in a message of its own (skills/effort/in-a-project).`;
+  }
   if (alone) {
     // The project's name goes first: a report of one project never takes the place of another's.
     const plain = title.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

@@ -17,8 +17,9 @@
 // `aep footprint --when-ticked` then lists the temporary files and programs the
 // effort left, and the session is sent back to remove each or say who needs it. A
 // hook that cannot help stays out of the way: every failure of its own is
-// silence, and `aep close` still refuses. In a Claude project that was not told
-// of AEP, the first thread to stop hands it that text.
+// silence, and `aep close` still refuses. In a Claude project's thread it first
+// compares what the project was told of AEP with today's files (`aep project --due`), and has the
+// thread hand over what is missing or out of date.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,7 +101,7 @@ function projectStarted(file) {
   }
 }
 
-/** Has one thread of a Claude project hand it AEP's instructions, where it was given none. True where it did. */
+/** Has a thread of a Claude project hand it AEP's instructions or the cards it lacks as they are today. True where it did. */
 function handOver(input, cwd) {
   if (input.stop_hook_active || typeof input.transcript_path !== 'string' || !projectStarted(input.transcript_path)) return false;
   let top = path.resolve(cwd);

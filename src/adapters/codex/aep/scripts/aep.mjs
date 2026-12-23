@@ -285,6 +285,22 @@ export function resolveBase(repo) {
 }
 
 /**
+ * Where a page of this repository's default branch is read on its forge, for whoever has no
+ * clone: a function from its path to its address, or null with no remote on a forge.
+ */
+export function forgePages(repo) {
+  const remote = primaryRemote(repo);
+  const url = remote && git(repo, ['remote', 'get-url', remote], { allowFail: true });
+  // A sign-in written into the address stays here.
+  const [, host, name] = /^(?:https?:\/\/(?:[^@/]*@)?|ssh:\/\/(?:[^@/]*@)?|[\w.-]+@)([\w-]+(?:\.[\w-]+)+)(?::\d+)?[:/](.+?)(?:\.git)?\/?$/.exec(url?.trim() ?? '') ?? [];
+  const base = resolveBase(repo);
+  // What is no plain path may hold a sign-in in a form of its own.
+  if (!base || !/^[\w.~/-]+$/.test(name ?? '')) return null;
+  const branch = base.startsWith(`${remote}/`) ? base.slice(remote.length + 1) : base;
+  return (page) => `https://${host}/${name}${/gitlab/i.test(host) ? '/-' : ''}/blob/${branch}/${page}`;
+}
+
+/**
  * The one door to the forge: `gh`, or the Node script `AEP_GH` names, which is
  * how the suite stands a fake forge in. It never prompts, and gives up after
  * `timeout`. `missing` is true where no `gh` is installed.
@@ -5542,7 +5558,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due', 'cards'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -5711,6 +5727,62 @@ function fold(root, args) {
   };
 }
 
+/** The model and level of one job, as every caller works them out: `{ pick, level, levelOf, alone }`. */
+function jobOf(roster, options, { tier, spec = null, cap, wantedLevel = null }) {
+  const { role } = options;
+  const pick = routeModel(roster, { ...options, tier });
+  const levelOf = (one) => roleLevel(role, { spec, cap: cap.level, model: one.model?.level, floor: cap.floor });
+  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
+  // Frontier asked for where the model that serves strong serves it too: the
+  // most that model can do is the frontier, so it runs as high as
+  // no person has to ask for.
+  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
+  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
+  if (alone && effortRank(level) < effortRank(most)) level = most;
+  return { pick, level, levelOf, alone };
+}
+
+/** What a thread of each fixed role is for, as a person would ask for it; a specialist's is its own word. */
+const THREAD_KINDS = {
+  builder: 'an effort, a prototype, and whatever is not named here',
+  vision: 'a vision',
+  reviewer: 'a review',
+  scout: 'a question that searching and reading answers',
+  mechanical: 'edits that follow a pattern and that a check verifies',
+  lookup: 'fetching one thing that is written down',
+};
+
+/**
+ * The model and level each kind of thread runs at, for an app that picks them
+ * before the thread exists: `[{ model, level, kinds }]`, by the human's roster
+ * as `route` reads it, with only what `provider` serves. The fixed roles, then
+ * each specialist the roster names, then what a gate opens. Empty with no roster.
+ * With `where`, as that project's own cap and tier change them.
+ */
+export function threadModels(provider, where = null) {
+  const roster = modelRoster();
+  const project = where ? projectAgents(aepIn(where.main, where)) : {};
+  const cap = effortCap({ project });
+  const reach = providerReach({ list: provider });
+  const specialists = [...new Set(roster.entries.flatMap((entry) => [...entry.roles, ...Object.keys(entry.levels ?? {})]))].filter((role) => role !== 'any' && !ROLES[role] && isRole(role));
+  const wanted = [
+    ...[...Object.keys(THREAD_KINDS), ...specialists].map((role) => ({ role, when: roster.entries.find((entry) => entry.rare && entry.roles.includes(role))?.when[0] ?? null, kind: THREAD_KINDS[role] ?? `${role} work` })),
+    // A gate that only names a role is said by that role's own line.
+    ...roster.entries.filter((entry) => entry.rare).flatMap((entry) => entry.when.filter((line) => !/^role is\b/i.test(line)).map((line) => ({ role: 'builder', when: line, only: entry.id, kind: line.replace(/\s+/g, ' ').trim() }))),
+  ];
+  const found = new Map();
+  for (const { role, when = null, only = null, kind } of wanted) {
+    const { pick, level } = jobOf(roster, { role, when, reach }, { tier: roleTier(role, { project: project.model }), cap });
+    // With nothing of the provider's to run, the route names another's all the same.
+    if (!pick.model || !reach.reachable(pick.model.provider) || (only && pick.model.id !== only)) continue;
+    const at = pick.raise ? levelUp(level, cap.level) : level;
+    const key = `${pick.model.id} ${at}`;
+    if (!found.has(key)) found.set(key, { model: pick.model.id, level: at, kinds: [] });
+    found.get(key).kinds.push(kind);
+  }
+  return [...found.values()];
+}
+
 /**
  * `aep route <effort>` picks the model for one job by the human's roster: the
  * role's blueprint (`--role`, else the spec's `role:`, else builder) sets the
@@ -5764,15 +5836,9 @@ export function route(root, args) {
   // A launch that failed on access or billing: that model sits out, and its fallback runs.
   const failed = (flag('failed') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
   const options = { role, when: trigger, avoid: avoidEntry, reach, failed };
-  let pick = routeModel(roster, { ...options, tier });
-  const levelOf = (one) => roleLevel(role, { spec: fields.effort, cap: cap.level, model: one.model?.level, floor: cap.floor });
-  let level = wantedLevel ? levelWithin(wantedLevel, { cap: cap.level, floor: cap.floor }) : levelOf(pick);
-  // Frontier asked for where the model that serves strong serves it too: the
-  // most that model can do is the frontier, so it runs as high as
-  // no person has to ask for.
-  const alone = tier === 'frontier' && !wantedLevel && pick.model && pick.model.id === routeModel(roster, { ...options, tier: 'strong' }).model?.id;
-  const most = effortRank(cap.level) > effortRank(UNASKED_TOP) ? UNASKED_TOP : cap.level;
-  if (alone && effortRank(level) < effortRank(most)) level = most;
+  const job = jobOf(roster, options, { tier, spec: fields.effort, cap, wantedLevel });
+  const { levelOf, alone } = job;
+  let { pick, level } = job;
   let step = null;
   if (escalate) {
     const ran = { tier, level: flag('level') ? levelWithin(flag('level'), { cap: cap.level }) : level };
@@ -6719,7 +6785,8 @@ const USAGE = [
   '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
   '                                                        whom to tell; --app: t3code, claude-code,',
   '                                                        claude-projects or other, where AEP cannot see it',
-  '  project                                               the instructions a Claude project is given',
+  '  project [--cards]                                     the instructions a Claude project is given; --cards:',
+  '                                                        writes the cards it keeps, to be sent to it',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
   '        [--escalate <why>] [--avoid <model>]            model that can run now, else its fallback; --when',

@@ -2,6 +2,40 @@
 
 ## 5.10.1
 
+A Claude project now knows AEP, your projects and your settings. Its conversation cannot open
+your computer, so it ran every thread on one default model, and asked you what AEP or a thread
+would have settled.
+
+### Added
+
+- **Cards: an AEP of its own for a Claude project.** Short pages it opens when they apply,
+  written by AEP from the real files. One for each project: what it is, what its rules demand, and what
+  you want there. One set for the release of AEP that project runs: how the work flows, how to read a
+  report, who decides what, and how to explain, catch you up and show a version in the project's
+  chat. One for your settings: the model and effort for each kind of thread, and how you like to work.
+- **They keep themselves current.** Each card has a stamp. As a thread finishes a turn, AEP compares
+  the project's cards with your files and has the thread send what changed, also after an edit
+  you made by hand. `aep project --cards` writes them at any time.
+- **Projects on different releases work side by side.** Each project's card names its release, and
+  the project goes by the guide of that one.
+- **The project knows what you already allowed.** A project's card tells your usual answer for new
+  changes there, such as merging themselves, so you are not asked again for what you granted.
+- **Each change names its own model.** The `Start:` line a vision gives the project now carries
+  the model and effort of that one change.
+
+### Changed
+
+- **You talk to the project, and it draws for you.** Its threads give AEP's reports in Markdown, and
+  the project draws from them in its own chat: explanations, catch-ups and the rest, also several projects
+  in one drawing. A thread's question reaches you there too. Only a standing permission is still asked in the
+  thread, since AEP takes that from your own click alone.
+- **It stops less to ask before it opens a web page.** Its guide says to search first, and holds the
+  addresses it needs often.
+- **Its threads carry AEP's names,** such as `#12 · CSV export`.
+- **The project's instructions are its entry point.** They say how work goes and how to use the
+  cards. They now say too that a question about the work goes to the thread that has it, and comes to
+  you only where that thread needs you. How the project runs its threads stays its own.
+
 ### Fixed
 
 - **A merge says which checks never ran.** In a repository that requires no check, `aep land` merged
@@ -13,7 +47,9 @@
 
 ### Upgrading from 5.10.0
 
-Nothing to do.
+In a Claude project, cards are made once the upgrade has merged into your main checkout. The first
+thread that finishes a turn after that gives the project the new instructions to save, in place of
+AEP's old ones and beside your own words, and sends the cards. Elsewhere there is nothing to do.
 
 ## 5.10.0
 

@@ -4,7 +4,7 @@
 //   node .aep/scripts/aep.mjs launch <effort> [--to <session>] [--environment <id>] [--app <app>] [--again] [--brief]
 //   node .aep/scripts/aep.mjs launch <effort> --goal
 //   node .aep/scripts/aep.mjs take <vision> [--app <app>] [--environment <id>]
-//   node .aep/scripts/aep.mjs project [--due]
+//   node .aep/scripts/aep.mjs project [--cards | --due]
 //
 // Who starts a thread is the app's: in Claude Code this command runs `claude
 // --bg`; in T3 Code it prints what `t3_thread_launch` takes; in a Claude
@@ -21,8 +21,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { SKILLS, sessionOf } from './contract.mjs';
-import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, openingOf, projectSaid, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
+import { SETTINGS_CARD, aepOf, cardsOf, instructionsFor, makerOf, namedIn, writeCards } from './cards.mjs';
+import { sessionOf } from './contract.mjs';
+import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, startOf, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
@@ -180,7 +181,7 @@ function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   }
   if (app === 'Claude Projects') {
     keep({ key: known?.app === app && !flags.again ? known.key : null });
-    const line = launchText('start', values);
+    const line = launchText('start', { ...values, on: base.model ? `on ${base.model} at ${base.level} effort, ` : '' });
     return { code: 0, output: { ...base, state: 'to start', line, summary: `end your report with this line, as it stands, and the project's own conversation starts the thread: ${line}${before}` } };
   }
   if (app !== 'Claude Code') {
@@ -247,63 +248,93 @@ function take(root, { flags, positional: [wanted] }, env) {
   } };
 }
 
-const aboutOf = (where) => {
-  try {
-    return openingOf(fs.readFileSync(path.join(where.main, 'AGENTS.md'), 'utf8'));
-  } catch {
-    return '';
-  }
-};
-
-/** What a thread can run here: each skill as its own page's heading says it, one a line. A folder AEP is in needs no install. */
-const skillLines = () => SKILLS.filter((name) => name !== 'install').flatMap((name) => {
-  const page = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', `${name}.md`);
-  const said = fs.existsSync(page) ? /^# (\/aep:.+)$/m.exec(fs.readFileSync(page, 'utf8'))?.[1].trim() : null;
-  return said ? [`- ${said}`] : [];
-});
-
-/** The skills a list names, in one order. */
-const named = (text) => [...text.matchAll(/^- \/aep:([\w-]+)/gm)].map((match) => match[1]).sort().join(' ');
-
-const instructionsFor = (where) => launchText('project', { project: path.basename(where.main), main: slashed(where.main), about: aboutOf(where), skills: skillLines().join('\n') }).replace(/\n\n+/g, '\n\n');
-
 /**
- * Whether this session's project was told of AEP: `there` in whatever words, since the
- * human may reword them; `changed` where it lists skills and one came or went since;
- * `missing`; or null where that cannot be read.
+ * What this session's project was told of AEP: `missing`, nothing; `older`, instructions
+ * from before there were cards, or whose human took that part out; `cards`; or null where
+ * that cannot be read. The human may have put any of it in their own words.
  */
 function savedIn(here, env) {
   const said = projectSaid(here.session, env);
   if (said === null) return null;
-  if (!/\/aep:(?:vision|effort)\b/.test(said)) return 'missing';
-  return named(said) && named(said) !== named(skillLines().join('\n')) ? 'changed' : 'there';
+  if (said.includes(SETTINGS_CARD)) return 'cards';
+  return /\/aep:(?:vision|effort)\b/.test(said) ? 'older' : 'missing';
 }
 
 function project(root, { flags }, env) {
   const { where } = place(root);
-  const text = instructionsFor(where);
+  // The one that is asked to make them asks nobody else, whatever it takes itself for.
+  const maker = (flags.cards || flags.due) && !env.AEP_MAKES_CARDS ? makerOf(where) : null;
+  if (maker === '') return flags.due ? { code: 0, output: { state: 'none' } } : stop('the main checkout runs a release of AEP that makes no cards. It makes them once 5.10.1 or later has merged there');
+  if (maker) {
+    const ran = spawnSync(process.execPath, [maker, 'project', flags.cards ? '--cards' : '--due', '--json'], { cwd: path.dirname(aepOf(where)), encoding: 'utf8', windowsHide: true, timeout: flags.due ? 14000 : 60000, env: { ...env, AEP_MAKES_CARDS: '1' } });
+    try {
+      return { code: ran.status ?? 1, output: JSON.parse(ran.stdout) };
+    } catch {
+      return flags.due ? { code: 0, output: { state: 'none' } } : stop(`the main checkout's own scripts made no cards: ${ran.stderr || 'they gave no answer'}`);
+    }
+  }
+  if (flags.cards) {
+    const cards = writeCards(where, cardsOf(where));
+    return { code: 0, output: { cards, next: SEND, summary: `${cards.map(cardLine).join('\n')}\n${SEND}` } };
+  }
   const here = hereIs(flags, env);
   const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(here, env) : null;
-  if (flags.due) return { code: 0, output: due(where, text, saved) };
+  if (flags.due) return { code: 0, output: due(where, saved, here, env) };
+  const text = instructionsFor(where);
   return { code: 0, output: { text: `${text}\n`, characters: text.length, saved, summary: text } };
 }
 
-/** How long a project that was handed the text is left alone, since threads already running never hear that it was saved. */
+const cardLine = ({ name, stamp, file }) => `- ${file} (card ${name} ${stamp})`;
+/** How a card reaches the project's conversation, whoever asked for it. */
+const SEND = 'Send each file as it is, attached to a message to the project (in a Claude project\'s thread: SendUserFile, then the path it gives, attached to that message). Say in it: each replaces cards/<its name>.md among the project\'s shared files, and its line in the index: its stamp, and when it applies, from the card\'s second line. Where a project\'s card names another release of AEP than before, the cards of a release that no project\'s card names any more go. Where no file can be attached, give its text whole in a code block.';
+
+/** How long what was handed over is taken to have arrived, where nothing says that it did not: the human may leave it out on purpose. */
 const HANDED_MS = 7 * 86400000;
 
-/** What a project's thread is asked before it ends, where the project was given nothing of AEP's, or a list of skills that is not today's; said once, by one thread. */
-function due(where, text, saved) {
-  if (!['missing', 'changed'].includes(saved)) return { state: 'none' };
-  const file = path.join(path.join(where.main, ...where.aepRel.split('/')), 'scratch', 'runs', '.instructions.json');
-  const skills = named(text);
+/**
+ * What a project's thread is asked as a turn of it ends: to hand over the instructions,
+ * where the project has none that speak of cards, and each card its conversation does not
+ * have as it is today. Every thread's every turn asks, so a file changed by hand is found
+ * by the next one to end, in whatever app or session it was changed.
+ */
+function due(where, saved, here, env) {
+  if (saved === null) return { state: 'none' };
+  const file = path.join(where.main, ...where.aepRel.split('/'), 'scratch', 'runs', '.instructions.json');
+  let last = {};
   try {
-    const last = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (last.skills === skills && Date.now() - last.at < HANDED_MS) return { state: 'none' };
+    last = JSON.parse(fs.readFileSync(file, 'utf8')) ?? {};
   } catch { /* never handed over */ }
+  // Whoever keeps older instructions has answered, so they are offered the new ones one time.
+  const instructions = saved === 'missing' ? !(Date.now() - last.told < HANDED_MS) : saved === 'older' && !last.offered;
+  if (saved !== 'cards' && !instructions) return { state: 'none' };
+  const all = cardsOf(where);
+  const start = startOf(here.session, env);
+  const names = /\bcards? \S+ [0-9a-f]{6}\b/i.test(start.words) || all.some((card) => namedIn(start.words, card).length);
+  const cards = all.filter((card) => instructions || lacks(card, last.cards?.[card.name], { ...start, names }));
+  if (!cards.length) return { state: 'none' };
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ skills, at: Date.now() })}\n`, 'utf8');
-  if (saved === 'changed') return { state: saved, reason: `AEP's skills changed since this Claude project was told of them, and its conversation cannot read this folder. Give the list below in one message of its own, in a code block, with your report not told again. Ask the project in it to put it in place of the list of /aep: lines in its project instructions, and to leave every other word there as it is.\n\n${skillLines().join('\n')}` };
-  return { state: saved, reason: `This Claude project was not told of AEP yet, and its conversation cannot read this folder. Give the text below in one message of its own, whole, in a code block, with your report not told again. Ask the project in it to save it as its project instructions, after any words that are there already.\n\n${text}` };
+  fs.writeFileSync(file, `${JSON.stringify({
+    ...(instructions ? { told: Date.now(), offered: true } : { told: last.told, offered: last.offered }),
+    cards: { ...last.cards, ...Object.fromEntries(cards.map(({ name, stamp }) => [name, { stamp, at: Date.now() }])) },
+  })}\n`, 'utf8');
+  const files = writeCards(where, cards).map(cardLine).join('\n');
+  if (!instructions) return { state: 'cards', reason: `A card this Claude project keeps is not today's, and its conversation cannot read this folder. Do this in one message of its own, with your report not told again:\n\n${files}\n\n${SEND}` };
+  const how = saved === 'missing'
+    ? ['was not told of AEP yet', 'save it as its project instructions, after any words that are there already']
+    : ['has instructions from an older AEP', 'put it in its project instructions in place of what AEP wrote there, and keep every word the human wrote themselves, as it is'];
+  return { state: saved, reason: `This Claude project ${how[0]}, and its conversation cannot read this folder. In one message of its own, with your report not told again, give it the text at the end of this, whole, in a code block, and ask it to ${how[1]}. With it go its cards:\n\n${files}\n\n${SEND}\n\nThe text:\n\n${instructionsFor(where)}` };
+}
+
+/**
+ * Whether the project's conversation lacks a card as it is today. What was sent to it since
+ * this thread began is what it has. Before that, it is what it named as it started the
+ * thread: a card sent earlier and still not named was lost, so it goes again. Where it named
+ * no card at all, one goes once a week.
+ */
+function lacks(card, last, { words, at, names }) {
+  if (last && names && !(last.at <= at)) return last.stamp !== card.stamp;
+  if (namedIn(words, card).includes(card.stamp)) return false;
+  return names || last?.stamp !== card.stamp || !(Date.now() - last.at < HANDED_MS);
 }
 
 /** What a beat says where another session runs its vision, or null. */

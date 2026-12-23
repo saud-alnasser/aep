@@ -320,10 +320,22 @@ the threads its own way, and AEP keeps what no app has: the plan, the grants, th
 the merge. In a Claude project the conversation that starts the threads runs in Anthropic's
 cloud and reads nothing here, so the vision's thread plans and names what to start, and the
 project starts it and passes each report back. `aep project` prints the
-project's instructions: an overview of what the folder holds and what a thread can run, with no orders,
-and its list of skills from their own pages, since running threads is the project's own work and what a start or a report needs stands in that report.
-Where a thread stops in a project that was told nothing of AEP, the Stop hook has it hand them over, once,
-for the project to save; where a skill came or went since, the list alone. They say that no cloud thread is used, which no setting of a project forbids.
+project's instructions, that conversation's `AGENTS.md`: what the folder is, how work goes, and how it uses its cards.
+A card is a page of AEP made for that conversation, which reads nothing on this computer; `aep project --cards`
+writes them from the real files, never by hand (13): one for the project, one set for the release of AEP it runs, so
+that projects on different releases each have the right one, and one for the human's settings. They inform and
+never order, since running threads is the project's own work, and what a start or a report needs stands in that report.
+A card reports a permission and is none: AEP reads each where the human's answer was written.
+Each thread is given the same instructions, so they name which of the two they speak to.
+The Stop hook keeps both current, since Claude fills in no placeholder and reads no file of this computer. As a turn ends
+in a thread a project started, it has the thread hand over the instructions, with the cards, where the project was told
+nothing of AEP, and once where what it was told is from before the cards. Where the instructions speak of cards, it compares
+the stamps the conversation named as it started the thread with today's cards, and has the thread send, as files, those
+that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the
+next thread. What was sent since the thread began is what the conversation has; before that, what it named: a card sent earlier
+and still not named was lost, and goes again. Where no card is named at all, one goes once a week.
+A thread there gives AEP's reports in Markdown, for that conversation to draw from, since it opens no page, and puts its questions there too: only a grant is asked in the thread.
+The instructions say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
 app, and names whom to tell where another did. From then on the old one launches nothing and
@@ -1498,7 +1510,7 @@ first message opens, which Claude does not document). The name, the folder, the 
 spec and the roster, the first message from `launch.template`. In Claude Code it runs
 `claude --bg` itself and passes no permission mode; in T3 Code it prints the
 `t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
-`Start:` line, and `--brief` gives the thread that line made its instructions. Run again it
+`Start:` line with the effort's model and level, and `--brief` gives the thread that line made its instructions. Run again it
 starts nothing twice, and one lock keeps two commands from starting the same effort. Its
 thread is known by its session, else by its name inside this checkout, else by the folder it works in,
 and `known_by` says which, since a folder may hold somebody's own session. The `state` is
@@ -1515,8 +1527,20 @@ when. It prints whom to tell what, each effort's thread and how it stands, and t
 read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewhere says only
 to end that timer.
 
-**project.** `project` prints the instructions of a Claude project on this repository, from
-the template, with this computer's folder in them.
+**project.** `project` prints the instructions of a Claude project on this repository, from `project.template`, with this
+computer's folder and the opening of `AGENTS.md` in them. `--cards` writes the cards to `.aep/scratch/cards/<name>.md` and
+says how they are sent. A card opens with its name, its stamp and when it applies. The project's holds what the
+human lets new efforts do there (`new-efforts`), whether GitHub shows the repository to everybody, asked once a week, the settings
+of how work lands, the dated preferences of the team's and the person's own settings, `AGENTS.md` and `product.md` whole, each
+rule and context by what its sections demand (how they open, their tables and their points), and each reference by its first lines, never a
+`.local` file: up to 40,000 characters, the longest page giving way first and those two last. `aep-<release>` is the guide of the release this
+script is of, and `aep-<release>-skills` what the conversation can do of explain, catch-up and show; both take sections of AEP's own pages
+word for word. `aep-settings` has one line for each model and level: the fixed roles, each specialist the roster names and
+each `only-when:` line, picked as `route` picks them, among what a Claude thread can run; and the home's dated preferences,
+without the words quoted after them, up to 6,000 characters, the first ones counted in a line where they do not fit. A stamp is the first six
+characters of the hash of the card's words; the settings card's is of the roster and the preferences, so that two releases that word it
+differently do not replace each other's. A worktree has its main checkout's scripts make the cards, so two copies of AEP on one project
+never do either; a main checkout on a release before 5.10.1 makes none.
 
 **fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
 closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
@@ -1627,8 +1651,8 @@ and any line of the protocol, a skill, an agent or a template, fences and
 code spans included, that names a tool only one runtime has (`html_render`,
 T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
 `watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
-Agent tool) outside the runtime pages: the effort skill's `runtimes`, the
-vision skill's `t3code`, `claude-code` and `claude-projects`, the launch template, and the catch-up skill's `timers`.
+Agent tool) outside the runtime pages: the effort skill's `runtimes` and `in-a-project`, the
+vision skill's `t3code`, `claude-code` and `claude-projects`, the launch and project templates, and the catch-up skill's `timers`.
 Those pages hold each runtime's level, model, thread name, inline visual,
 timer, way past a usage limit and checks wait, each with its fallback: the text
 signs for a visual, a beat at the start of a turn where there is no timer. Exits non-zero on errors.
@@ -1686,8 +1710,8 @@ this section with the reason.
 
 The payload: `protocol.md`; sixteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; four agents (`reviewer`,
-`scout`, `lookup`, `builder`); fourteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `service`); the runtime scripts; `.gitignore`.
+`scout`, `lookup`, `builder`); fifteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `project`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
@@ -1695,7 +1719,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `claude-projects`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
+| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `in-a-project`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
@@ -1874,10 +1898,11 @@ As Claude Code runs them:
   a line of that list has no answer.
   A failing gate sends the session back with the end of the output. After three
   failures in a row it lets the session stop and tells the human. A gate that
-  ran out of time only warns. It is silent outside an effort, mid-build, with
+  ran out of time only warns. The gate is silent outside an effort, mid-build, with
   no `gate:`, on a pass, and while any background task still runs, a dev server
   left up included. It looks at the session's own directory, so a session that
-  works in the worktree from elsewhere meets the gate at `close`. Until an effort's
+  works in the worktree from elsewhere meets the gate at `close`. In a thread a Claude project started it
+  first runs `aep project --due`, in or outside an effort, and sends the thread back once a turn to hand over what that names. Until an effort's
   close is committed, `aep gate` and `aep close` run it over a current `.aep/index.md`; the close
   commits that index, and otherwise the old one is put back.
 
