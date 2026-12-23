@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP keeps itself current
 effort: medium
 time: "3h (three small changes in code that has tests, pages, two review rounds and one sweep of the suite)"
@@ -9,6 +9,7 @@ product: effort           # the human's usual answer for this project, written b
 reviewed: 7ca368cf852c93d9651f04bb1df24d8f24b4d4d3
 rounds: 2
 review: 2 rounds, 5 Important, 1 Pre-existing and 7 Nit; all fixed
+took: 51m
 ---
 
 # Outcome

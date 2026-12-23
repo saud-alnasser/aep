@@ -103,5 +103,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/99-keeps-itself-current/spec]] (accepted)
-- 23 implemented, under efforts/
+- 24 implemented, under efforts/
