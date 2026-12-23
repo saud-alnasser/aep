@@ -51,7 +51,9 @@ and the project carries it over. What waits for a prompt in a thread, only the h
 click there settles. Where nothing arrives, the human says "carry on" here: the state
 tells the rest.
 
-Report in a few lines: the project's conversation reads every one, on the same plan.
+Report in a few lines: the project's conversation reads every one, on the same plan. A
+report the human should see is a page (`[[skills/effort/runtimes]]`): give its link,
+which the project passes on, and never the page's words again.
 
 ## Heartbeat
 

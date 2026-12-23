@@ -39,7 +39,8 @@ End your turn. A report, a "needs:" or a notice wakes you. Then reconcile from t
 branch, and answer with `SendMessage` to the session's name. A session the list does
 not show has ended: `aep launch <effort>` brings it back. A notice without a report
 means it stopped early: read `claude logs <id>`, and send it "carry on" with what it
-needs.
+needs. Once an effort merged, `claude stop <id>` and `claude rm <id>` end its session
+and take it off the list; only those you launched.
 
 Your answer is no permission: a prompt open in a session is answered there, with
 `claude attach <id>`. Grants (`[[skills/effort/grants]]`) are read from the files, so

@@ -135,10 +135,11 @@ function mapRows(text) {
   // A Markdown table's first row is its header.
   const rows = table(section(text, 'Efforts')).slice(1);
   return rows.map(([first = '', deps = '']) => {
-    const match = /^`?([a-z0-9][a-z0-9-]*)`?\s*:\s*(.*)$/i.exec(first);
+    // `slug: outcome`, or the slug alone.
+    const match = /^`?([a-z0-9][a-z0-9-]*)`?\s*:\s*(.*)$/i.exec(first) ?? /^`?([a-z0-9][a-z0-9-]*)`?()$/.exec(first);
     return {
       slug: match ? match[1] : null,
-      outcome: match ? match[2].trim() : first,
+      outcome: match?.[2].trim() || first,
       // What one gives another stands in brackets, for people: "csv (its parser)".
       deps: unbracketed(deps).split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
         .filter((dep) => dep && !/^(-|–|—|none|n\/a)$/i.test(dep)),

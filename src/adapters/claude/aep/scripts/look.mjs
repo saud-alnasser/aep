@@ -64,15 +64,22 @@ export const lean = (body) => body
   .replace(/(<\w+ class="w">)<span>([^<]*)<\/span>/g, '$1$2').replace(/(<\/small>)<span>([^<]*)<\/span>(<\/li>)/g, '$1$2$3')
   .replace(/>\n+</g, '><').trim();
 
-/** A page for an agent to write out: linked to the look, or whole where the settings say `pages: whole`. */
-export const writtenPage = (parts, pages = 'linked') => (pages === 'whole' ? chatPage(parts) : `${LINKED}\n${lean(parts.body)}\n`);
+/** The app whose pages open by themselves: it publishes one privately, and loads no style from elsewhere. */
+export const opensAlone = (app) => app === 'Claude Code';
+
+/** A page for an agent to write out: linked to the look, or whole where the settings say `pages: whole` or the page opens alone. */
+export const writtenPage = (parts, pages = 'linked', alone = false) => (pages === 'whole' || alone ? chatPage(parts, { alone }) : `${LINKED}\n${lean(parts.body)}\n`);
 
 /**
  * What the agent does with a page, in the one wording every script has: by its
  * path it costs nothing, and written out it costs its words. Either way it is
  * the page that is shown.
  */
-export function howToShow(page, { written = false, markdown = true } = {}) {
+export function howToShow(page, { written = false, markdown = true, alone = false, title = '' } = {}) {
+  if (alone) {
+    const named = title.replace(/ · \d\d:\d\d$/, '');
+    return `show: publish ${written ? 'the page below' : page} as it stands, a private artifact titled "${named}", over the last one of that title where there is one${written ? '' : ' (publish_files takes it by its path, as index.html, so it costs no writing; you know what it says)'}. Give its link with one line on what it says. ${markdown ? 'Only without a tool that publishes, the Markdown above, copied line by line.' : 'Only without a tool that publishes, the same blocks in Markdown.'}`;
+  }
   if (written) return 'show: the page below, passed whole as the html, not as a path. It is what the human reads, so never swap it for text to save usage.';
   return `show: ${page} by its path, unread. Where a path is refused, run this again with --html and pass the short page it prints; never swap it for text to save usage. ${markdown ? 'Only a runtime that shows no page at all gets the Markdown above, copied line by line.' : 'Only a runtime that shows no page at all gets the same blocks in Markdown.'}`;
 }

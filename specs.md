@@ -311,8 +311,22 @@ printed surface running the effort skill, using the runtime's native mechanism:
 | Runtime | One effort runs as |
 | --- | --- |
 | T3 Code | a top-level thread bound to the effort's worktree and branch (`t3_thread_launch`, `existing_worktree`) |
-| Claude Code CLI | a background headless session in the surface (`claude -p`) |
+| Claude Code, the app or a terminal | a background session of Claude's own in the surface (`claude --bg`), which takes messages |
+| a Claude project | a thread the project's own conversation starts, on this computer, from a `Start:` line of the vision's report |
 | any other | the vision session itself, one effort after another |
+
+`aep launch <effort>` gives what the app at hand needs (13), so the app starts and follows
+the threads its own way, and AEP keeps what no app has: the plan, the grants, the checks and
+the merge. In a Claude project the conversation that starts the threads runs in Anthropic's
+cloud and reads nothing here, so the vision's thread plans and names what to start, and the
+project starts it and passes each report back. `aep project` prints the instructions a
+person pastes into one; they ask for no cloud thread, which no setting of a project forbids.
+
+**One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
+app, and names whom to tell where another did. From then on the old one launches nothing and
+the next beat of its timer says to end it. An effort already at work stays in the thread it
+has, and goes on from its own files wherever it is opened next. So a project moves between
+apps with `/aep:vision <slug>` in the other one, and nothing is done twice.
 
 Where the provider supports a completion condition (Claude Code's `/goal`), the
 launch prompt starts with one built from the effort's checks. Claude Code takes
@@ -322,7 +336,8 @@ the vision file; only a message sets a goal, never the effort itself. Every
 launch links back to the vision session and tells the effort to report there as
 its last action, whatever the outcome: under T3 Code, `delegatedFrom` with the
 vision thread's environment and thread ids, and a queued `t3_thread_send` to
-that thread; under the Claude Code CLI, the background session's exit. A
+that thread; in Claude Code, a message to the vision's session, which also asks once to
+be told when the effort's session stops, in place of a timer. A
 later answer sent to an effort carries the same report-back. The vision is the
 effort's commander: the effort, launched or taken over, sends it what it needs
 mid-run and carries on; the vision answers from the human's grants in the
@@ -615,7 +630,8 @@ for anything larger. A report of status, a plan, a comparison or a catch-up
 leads with one small visual shown in the chat itself where the runtime can
 (T3 Code's `html_render`, per the effort skill's `runtimes` page), with text
 beside it that says the key points in words (a visual never replaces the
-text), never a separate site or link; the style's text signs (11.15) elsewhere. A report is formatted as Markdown (short headings, bold key
+text), never a separate site; where the runtime shows no page in the chat but keeps a
+private one for the person (Claude's artifacts), that page and its link; the style's text signs (11.15) elsewhere. A report is formatted as Markdown (short headings, bold key
 words, bullet lists, a table for a comparison, a fenced code block for a
 command, path or code, a callout for what most needs the human, long or
 sensitive detail folded, plain bold where neither renders); a commit message
@@ -1457,6 +1473,26 @@ merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and
 `next`. Other forges land by the landing page's steps.
 
+**launch.** `launch <effort>` starts the thread of one open effort, or says how, by the app
+it runs in (`--app` where that cannot be seen: a thread of a Claude project looks like any
+other). The name, the folder, the branch, the model and the level come from the effort's
+spec and the roster, the first message from `launch.template`. In Claude Code it runs
+`claude --bg` itself and passes no permission mode; in T3 Code it prints the
+`t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
+`Start:` line, and `--brief` gives the thread that line made its instructions. Run again it
+starts nothing twice: a session at work or idle in that folder is named, and one that ended is
+carried on (`--bg --resume`). What was started is kept in `.aep/scratch/<effort>/thread.json`;
+`--again` starts a new one where that thread is known to be gone. It refuses for a vision
+another session runs.
+
+**take.** `take <vision>` writes `.aep/scratch/runs/<vision>.json`: the app, the session and
+when. It prints whom to tell what, each effort's thread and how it stands, and the page to
+read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewhere says only
+to end that timer.
+
+**project.** `project` prints the instructions of a Claude project on this repository, from
+the template, with this computer's folder in them.
+
 **fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
 closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
 of `key: value` lines, the keys `fold` (the layout number), `effort`, `vision`,
@@ -1564,7 +1600,7 @@ code spans included, that names a tool only one runtime has (`html_render`,
 T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
 `watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
 Agent tool) outside the runtime pages: the effort skill's `runtimes`, the
-vision skill's `t3code` and `claude-code`, and the catch-up skill's `timers`.
+vision skill's `t3code`, `claude-code` and `claude-projects`, the launch template, and the catch-up skill's `timers`.
 Those pages hold each runtime's level, model, thread name, inline visual,
 timer, way past a usage limit and checks wait, each with its fallback: the text
 signs for a visual, a beat at the start of a turn where there is no timer. Exits non-zero on errors.
@@ -1622,15 +1658,15 @@ this section with the reason.
 
 The payload: `protocol.md`; sixteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
 `handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; four agents (`reviewer`,
-`scout`, `lookup`, `builder`); thirteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
-`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `service`); the runtime scripts; `.gitignore`.
+`scout`, `lookup`, `builder`); fourteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
+`rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
 `rules/version-control.md`, `contexts/repository.md`, the label set, and the forge automation when offered.
 
 | Skill | Pages |
 | --- | --- |
-| vision | `t3code`, `claude-code`, `orchestrating`, `running`, `iteration` |
+| vision | `t3code`, `claude-code`, `claude-projects`, `orchestrating`, `running`, `iteration` |
 | effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
 | catchup | `timers` |
 | review | `survey` |

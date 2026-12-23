@@ -23,9 +23,6 @@ your own runtime does.
 
 ## Reasoning level
 
-Claude and Codex use AEP's three words. `xhigh` and `max` exist only above a
-raised cap, where the tool offers them.
-
 | Tool | Set it |
 | --- | --- |
 | Claude Code, a session | `claude --effort <level>` at launch; in a session, the `/effort` slider (`s` applies it to this session only) |
@@ -34,8 +31,8 @@ raised cap, where the tool offers them.
 | Codex | `model_reasoning_effort` in `config.toml`, or `codex -c model_reasoning_effort=<level>` at launch |
 | none | nothing to set: work to the level's depth |
 
-Set your own session to the spec's level when you start; where only the launcher
-can, it does.
+`aep launch` sets the level, the model and the name of a thread it starts. Set your own
+level when you start, where you can.
 
 ## Model
 
@@ -53,10 +50,8 @@ Pass the model `aep route` picked from the human's roster
 
 Without a cross-provider launch, run the tier on your own provider.
 
-To propose a roster, ask each runtime: T3 Code's
-`orchestrator_capabilities` lists providers and models; Claude Code
-takes a family name (`opus`) or a full id, and `/model` lists them; Codex says
-in `codex --help`.
+To propose a roster, ask each runtime: T3 Code's `orchestrator_capabilities`, Claude
+Code's `/model` (it takes `opus` or a full id), `codex --help`.
 
 ### Claude Code sub-agents
 
@@ -69,10 +64,7 @@ one: the plugin's reviewer carries high, its scout and lookup medium. Leave `CLA
 
 Its auto mode judges a call by reading it, so write edits and deletes it can read:
 the edit tool, not a script that rewrites files; full literal paths, not variables or
-patterns; one act to a command.
-
-A workflow (`ultracode`) runs only when the human asks, each agent on the model
-and level `aep route` picks.
+patterns; one act to a command. A workflow (`ultracode`) runs only when the human asks.
 
 ## A thread's name
 
@@ -91,10 +83,10 @@ is the `title:`. Set it at the start and when that changes, never for a step or 
 | Runtime | Show it |
 | --- | --- |
 | T3 Code | `html_render`, `height` 1000: a script's page by its `path` in a full-access thread, else as `html`, from `--html`; an explanation straight into `html`, with no `html_preview` |
-| Claude Code in a terminal | none |
+| Claude Code, app or terminal | a private artifact: `publish_files` with the file `aep` names, as `index.html`, over the last one of that title (`list_artifacts` has its `slug` and version), then its link. An explanation too: `aep page explain --input <file>` first. Without that tool, the Markdown |
 | any other | its own inline render, if it has one |
 
-A written-out page is short: never swap it for text to save usage. Without any
+A written-out page is short: never swap it for text. Without any
 render, the text bars carry it (`[[skills/write/visuals]]`).
 
 ## Waiting on a pull request's checks

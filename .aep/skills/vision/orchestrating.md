@@ -5,7 +5,7 @@ use-when: "a vision's efforts are launched, run in parallel, kept mergeable, or 
 # Orchestrating a vision
 
 `aep status`, the forge and the threads are the whole state; read them each
-turn.
+turn. The vision file holds the plan and the grants, never progress.
 
 ## The launch question
 
@@ -19,7 +19,7 @@ each part with your recommended answer:
 - **Start them?** All that are ready now (recommend it); later; or one by one.
 
 Every effort inherits what they grant. Later: stop, and say how to start: `/aep:vision #<parent issue>` or
-`/aep:vision <slug>`. One by one: each starts with `/aep:effort <slug>`, straight
+`/aep:vision <slug>`. One by one: each with `/aep:effort <slug>`, straight
 to work (`[[skills/effort/start]]`). If the human said not to ask,
 launch with `merge: human` unless they granted more.
 
@@ -41,19 +41,14 @@ path>" in its first message, for the same.
 
 ## Starting or resuming
 
-`/aep:vision <slug>`, or `/aep:vision #<parent issue>` (its `AEP` fold names
-the vision file), in any session: read the state, ask the launch question if
-this session has not, and carry on from the vision's launch step.
-
-One session runs a vision at a time. `aep take <slug>`, first thing, makes it this
-one, also in another app than before: that is all a move takes. Send the messages it prints: the old
-thread ends its timer, and the efforts at work go on where they are and report here.
-An effort moves too only where the human wants it: tell its thread to stop, then
-`aep launch <effort> --again`.
+In any session, `aep take <slug>` first: one session runs a vision at a time, and this
+makes it this one, from another app too. Send the messages it prints: the old thread ends
+its timer, and efforts at work go on where they are and report here. Move one only where
+the human wants it: its thread stops, then `aep launch <effort> --again`. Then read the
+state, ask the launch question if this session has not, and carry on.
 
 `/aep:vision #<n>` reads the issue as `[[skills/effort/start]]` does, then
-takes the first case that fits (the `AEP` fold, or a bare HTML comment from
-5.1 to 5.3).
+takes the first case that fits.
 
 - **Closed**: say so and stop.
 - **Its fold names a vision**: resume that vision.
@@ -82,19 +77,12 @@ An effort is ready to launch when:
 - It is not nearly the same work as a running one; sharing some files is fine
   (`[[skills/effort/waiting]]`).
 
-Launch every ready one at once, up to `vision-threads` where set, assigning each sub-issue to the human
-running the vision. Tell the human what waits.
+Launch every ready one at once, up to `vision-threads` where set, its sub-issue assigned to the human. Tell the human what waits.
 
 ## Parallel efforts stay mergeable
 
 When a pull request merges, tidy it (`aep close <effort>`), and send what its
-`wakes` names. The others take the base in when landing. Without `allow: [stack]`, dependents launch only after their
-dependency merged, so nothing merges out of order.
-
-## Progress is derived
-
-`aep status` lists each vision's merged and open efforts. The vision file holds
-the plan and the grants, never progress.
+`wakes` names. The others take the base in when landing.
 
 ## Until done
 

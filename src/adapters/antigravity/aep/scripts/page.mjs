@@ -17,13 +17,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { boardFor, copyLatest, endCopy, knownBase, latestCopy, locate } from './aep.mjs';
+import { boardFor, copyLatest, endCopy, detectRuntime, knownBase, latestCopy, locate } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
 import { settingsOf, timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
-import { howToShow, writtenPage } from './look.mjs';
+import { howToShow, opensAlone, writtenPage } from './look.mjs';
 import { keepShown, versionOf } from './shown.mjs';
 import { SKETCHES, draw, flow } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
@@ -427,30 +427,30 @@ export function run(root, args = { positional: [], flags: {} }) {
   }
   const problems = kind === 'explain' ? bodyProblems(given) : inputProblems(kind, given);
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
-  let html;
+  const alone = opensAlone(detectRuntime()?.name);
   let parts;
   let markdown = null;
   if (kind === 'explain') {
     parts = { title: /<h([12])>([\s\S]*?)<\/h\1>/.exec(given)[2].replace(/<[^>]*>/g, ''), body: given.trim() };
-    html = chatPage(parts);
   } else if (kind === 'version') {
     const { version } = shown;
     if (!given.start && !version.start) return stop('--input: start is missing: how they start it, a command or an address');
-    ({ html, parts, markdown } = reportPage(kind, given, { ...version, ...(given.title ? { title: given.title } : {}) }));
+    ({ parts, markdown } = reportPage(kind, given, { ...version, ...(given.title ? { title: given.title } : {}) }));
   } else {
     const facts = name || kind === 'landed' ? factsOf(path.dirname(root), root, name, kind) : {};
     if (facts.stop) return stop(facts.stop);
     if (kind === 'landed' && !facts.title) return stop('landed is about one effort: name it');
-    ({ html, parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
+    ({ parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
   }
+  const html = chatPage(parts, { alone });
   // Written out by the agent, a page would hold each picture letter by letter: they go in the message, by their files.
   const below = kind === 'version' && flags.html === true ? picturesOf(given) : '';
   if (below) parts = reportPage(kind, given, { ...shown.version, ...(given.title ? { title: given.title } : {}), apart: true }).parts;
   const page = path.join(root, 'scratch', 'pages', `${kind}.html`);
   fs.mkdirSync(path.dirname(page), { recursive: true });
   fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
-  const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages) : null;
-  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown) })];
+  const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages, alone) : null;
+  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown), alone, title: parts.title })];
   if (below) steps.push('under it: the pictures at the end here, copied into your message as they stand');
   if (shown) {
     const old = given.new.filter((item) => item.picture && fs.statSync(item.picture).mtimeMs < Date.parse(shown.version.made));

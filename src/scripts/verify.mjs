@@ -203,6 +203,8 @@ const ENV = {
   AEP_PROGRAMS: path.join(TMP, 'programs.json'),
 };
 fs.writeFileSync(ENV.AEP_PROGRAMS, '[]\n', 'utf8');
+// The app the suite is started from is not the one a test is about: it names its own.
+for (const name of Object.keys(ENV)) if (/^(?:T3|CLAUDECODE$|CLAUDE_CODE_)/.test(name)) delete ENV[name];
 delete ENV.CLAUDE_PROJECT_DIR;
 delete ENV.CLAUDE_PLUGIN_ROOT;
 delete ENV.AEP_WINDOWS_STATE;
@@ -7519,6 +7521,8 @@ section('waits', async () => {
   const { mapOf } = await import(pathToFileURL(path.join(repo, '.aep', 'scripts', 'board.mjs')).href);
   write(repo, 'map.md', '# Efforts\n\n| Effort | Needs |\n| --- | --- |\n| csv: the parser | - |\n| list: the list | csv (its parse() function and its types), look (colours (dark too)) |\n');
   eq(mapOf({ file: path.join(repo, 'map.md'), merged: ['1-csv'] }, [], ['1-csv']).find((row) => row.slug === 'list').deps, ['csv', 'look'], 'brackets within what a map says an effort needs are no efforts');
+  write(repo, 'bare.md', '# Efforts\n\n| Effort | Needs |\n| --- | --- |\n| list | |\n| Some words of a plan | |\n');
+  eq(mapOf({ file: path.join(repo, 'bare.md'), merged: [], slug: 'x' }, [{ effort: '1-list', vision: 'x' }], []).map((row) => [row.slug, row.effort]), [['list', '1-list'], [null, null]], 'a row may be a name alone, and words are not one');
 
   // Brought in by hand and never ended, a wait is over all the same.
   aep(repo, 'wait', '2-page', '--for', '4-twin', '--needs', 'x', '--then', 'y');
@@ -9376,6 +9380,16 @@ section('page', async () => {
   ok(/^<!doctype html>\n<!-- For an agent, all this page says:/.test(kept), 'its file opens with the words for an agent');
   eq([run('{"can":"Saved."}', 'landed', 'csv-export').stdout, read(file)], [r.stdout, kept], 'run again it says and writes the same');
   ok(git(repo, 'status', '--porcelain').split('\n').every((line) => !/pages/.test(line)), 'and it is never committed');
+  // The Claude app opens a page by itself: whole, with a ground and room at its edges, and nothing it may not load.
+  const inClaude = (input, ...args) => node(script, args, { cwd: repo, input, env: { ...ENV, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } });
+  r = inClaude('{"can":"Saved."}', 'page', 'landed', 'csv-export', '--input', '-');
+  const own = read(/^show: publish (.*?\.html) as it stands, a private artifact titled "[^"\n]+"/m.exec(r.stdout)?.[1] ?? '');
+  ok(/^html\{background:/m.test(own) && /data-theme=dark/.test(own) && !/(?:href|src)="http|url\(http/.test(own) && /Saved\./.test(own) && !/--html/.test(r.stdout), 'in the Claude app the page is handed over as a file, whole, to open by itself', [r, own.slice(0, 400)]);
+  ok(!/^html\{background:/m.test(kept), 'and in a chat it has no ground of its own');
+  const beat = /titled "([^"]+)"/.exec(inClaude('{}', 'catchup', 'alpha').stdout)?.[1] ?? '';
+  ok(/Catch-up/.test(beat) && /Tables/.test(beat) && !/\d\d:\d\d/.test(beat), 'its title is the same each time, so a report takes the place of its last one', beat);
+  r = inClaude('<section><h2>One</h2><p>It waits.</p></section>', 'page', 'explain', '--input', '-', '--html');
+  ok(/show: publish the page below/.test(r.stdout) && !r.stdout.includes('jsdelivr'), 'written out it is whole there too', r);
   r = run('{"question":"Which?"}', 'needs', '--html');
   ok(r.code === 0 && r.stdout.startsWith('--- for you') && !/^### /m.test(r.stdout) && r.stdout.includes(`--- the page ---\n${look.LINKED}\n`) && /Which\?/.test(r.stdout), 'a report on no effort needs no name, and --html prints the page alone', r);
   eq(run('{"question":"Which?"}', 'needs', '--html').stdout, r.stdout, 'the same when run again');

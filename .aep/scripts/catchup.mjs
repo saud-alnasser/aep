@@ -36,12 +36,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
+import { boardFor, detectRuntime, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
 import { circleIn } from './waits.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
-import { howToShow, writtenPage } from './look.mjs';
+import { howToShow, opensAlone, writtenPage } from './look.mjs';
 import { dueToShow } from './shown.mjs';
 import { runElsewhere } from './launch.mjs';
 import { draw } from './sketches.mjs';
@@ -544,9 +544,9 @@ export function pageOf(report) {
 }
 
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
-function stepsOf(report, page, added = [], written = false) {
+function stepsOf(report, page, added = [], written = false, alone = null) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = [`${page ? howToShow(page, { written }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
+  const lines = [`${page ? howToShow(page, { written, ...alone }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   const { due, stuck, hub, circle } = report.sleep;
   if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].message}`);
@@ -712,10 +712,11 @@ export function run(root, args = { positional: [], flags: {} }) {
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`, 'utf8');
   const page = report.quiet ? null : file.replace(/\.json$/, '.html');
   const parts = page ? pageOf(report) : null;
-  const written = page && flags.html === true ? writtenPage(parts, all.fields.pages) : null;
+  const alone = opensAlone(detectRuntime()?.name);
+  const written = page && flags.html === true ? writtenPage(parts, all.fields.pages, alone) : null;
   const markdown = renderMarkdown(report);
-  if (page) fs.writeFileSync(page, withWords(chatPage(parts), markdown), 'utf8');
-  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written));
+  if (page) fs.writeFileSync(page, withWords(chatPage(parts, { alone }), markdown), 'utf8');
+  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written), { alone, title: page ? `${parts.title} · ${scope.title}` : '' });
   const ready = scope.type === 'effort' ? [] : (board.prototypes ?? []).filter((item) => item.status === 'ready');
   if (ready.length) steps.push(`to try: ${ready.map((item) => `${item.name}: ${item.try}`).join('. ')}. Where you have not asked yet: what they liked, what they did not, and whether to change it, drop it or build it (skills/prototype)`);
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);
