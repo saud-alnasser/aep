@@ -5281,10 +5281,11 @@ function strays(dir, trees) {
  * Whether one of the project's own commands (`setup:`, `quick:`, `gate:`,
  * `long:`) names the folder `at`, or one in it, as a worktree beside it would,
  * however the command wraps it: `--target-dir ../_long` is then the project's,
- * and nobody's leftover. A path a script of its own holds cannot be seen.
+ * and nobody's leftover. Any `../` before the name counts, since a command may
+ * first go further in. A path a script of its own holds cannot be seen.
  */
 function namedByCommands(where, at) {
-  const slashed = (text) => (windowsLike() ? text.replace(/\\/g, '/').toLowerCase() : text);
+  const slashed = (text) => (windowsLike() ? text.replace(/\\/g, '/').toLowerCase() : text).replace(/\/{2,}/g, '/');
   const names = [`../${path.relative(worktreesDir(where), at)}`, at].map(slashed);
   return ['setup', 'quick', 'gate', 'long'].map((key) => judgeOf(where, key, where.main))
     .flatMap((asked) => [asked.command, asked.proposed ?? '']).map(slashed)

@@ -6269,7 +6269,7 @@ section('kept', async () => {
   const left = () => aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason)).map((item) => path.basename(item.path)).filter((name) => name.startsWith('_')).sort();
   eq(left(), ['_long', '_other'], 'two folders no command names are leftovers');
   const plainSettings = read(settings);
-  for (const command of ['cargo test --target-dir ../_long -- --test-threads=1', 'cargo test --target-dir="../_long"', 'cargo test --target-dir ../_long/debug', 'bash -c "cargo test --target-dir ../_long"', 'cd crates/app && cargo test --target-dir ../../../_long', `cargo test --target-dir ${path.join(trees, '_long')}`]) {
+  for (const command of ['cargo test --target-dir ../_long -- --test-threads=1', 'cargo test --target-dir="../_long"', 'cargo test --target-dir ../_long/debug', 'cargo test --target-dir ..//_long', 'bash -c "cargo test --target-dir ../_long"', 'cd crates/app && cargo test --target-dir ../../../_long', `cargo test --target-dir ${path.join(trees, '_long')}`]) {
     fs.writeFileSync(settings, plainSettings.replace(/^long:.*\n/m, '').replace(/\n---\n/, `\nlong: ${command}\n---\n`), 'utf8');
     eq(left(), ['_other'], `one that long: builds into is the project's, and one beside it still nobody's: ${command}`);
   }

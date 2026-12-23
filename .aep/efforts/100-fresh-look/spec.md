@@ -10,6 +10,7 @@ allow: []
 time: "1h 30m (a new small page and helper, edits to a few pages, two real looks, one review round and the release build)"
 reviewed: dacc3a8f261030db6d46a4b544b97e3d1a96eac7
 rounds: 2
+review: "4 rounds over two builds, 5 Important and 16 Nit; all fixed, one Nit in part: a leftover elsewhere with the same name as a build folder is not listed"
 ---
 
 # Outcome
@@ -72,7 +73,7 @@ set of rules from it before anyone redrew, and one thread that holds the look.
 - [x] Each new assertion fails with its text or limit taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass: nine text breaks and two of the tool limit each failed their own assertion; `aep check`: 110 artifacts, 0 failures; the whole suite here: 4,709 passed and 1 failed, a sentence cut from `helpers.md`, put back, with its section and seven others passing since; the whole suite again in CI, green on build 2 before its review
 - [ ] It lands on 2026-12-26 or later, three days after 5.10.2: open until that day, so that `land` waits for it
 - [x] The page on UI says that everything in one product looks made by the same artist, and what to do where parts are made apart; the look gets the product's other pieces and asks whether anything looks made by someone else: `skills/effort/ui.md`, `skills/effort/fresh-look.md` and `agents/eye.md`; assertions in `woven`
-- [x] `aep status` does not list a folder the project's own commands build into, beside the worktrees, as nobody's, and still lists one that no command names: section `kept`, for six ways a command writes it, and where the disk runs low it is still named; the assertions fail with the fix taken out
+- [x] `aep status` does not list a folder the project's own commands build into, beside the worktrees, as nobody's, and still lists one that no command names: section `kept`, for seven ways a command writes it, and where the disk runs low it is still named; the assertions fail with the fix taken out
 
 # Out of scope
 Every other screen or page an effort builds: the human named 3D and mockups. Judging motion or feel.
@@ -98,5 +99,6 @@ Changing the code review. Comparing two versions for the human.
 - A fault another project reported on 5.10.2 joined build 2, since this is the next release: status called the folder its `long:` builds into nobody's and suggested removing it. Judged real: seen in that project, it misleads whoever tidies, and the repair adds no setting or step.
 
 - From review round 1 of build 2, all fixed: the low-disk warning lost that build folder; prototypes made apart did not lead to the rule on one look; more ways to write the folder in a command; and small wording, with two sentences the sweep had cut ("Never fill the three", "Say which it was") put back.
+- From review round 2 of build 2: no Critical or Important. Doubled slashes in the path are read again, and the comment says that any `../` counts. That a leftover of the same name elsewhere is then not listed is accepted: nothing is deleted for it.
 
 # Needs you

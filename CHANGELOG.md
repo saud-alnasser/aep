@@ -23,7 +23,7 @@
 
 - **`aep status` no longer calls a project's own build folder a leftover.** Where `setup:`, `quick:`, `gate:` or
   `long:` in the settings builds into a folder beside the worktrees, status listed it as belonging to
-  nobody and suggested removing it. Where the path is in a script that the command runs, status cannot know.
+  nobody and suggested removing it. Write it as `../<folder>` or in full: a path inside a script that the command runs is one status cannot see.
 
 ### Upgrading from 5.10.2
 
