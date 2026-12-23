@@ -7,6 +7,8 @@ bypass: never
 product: human
 allow: []
 time: "1h (one placeholder, one comparison and the start line, with tests in a section that exists; a review round and a release build after)"
+reviewed: 0f61d595cd67f68a80b490e9dfabcc599b663ffa
+rounds: 1
 ---
 
 # Outcome
