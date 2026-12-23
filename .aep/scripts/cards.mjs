@@ -32,7 +32,7 @@ const OPENING_MAX = 280;
 const POINT_MAX = 200;
 
 const slashed = (dir) => dir.replace(/\\/g, '/');
-const aepOf = (where) => path.join(where.main, ...where.aepRel.split('/'));
+export const aepOf = (where) => path.join(where.main, ...where.aepRel.split('/'));
 const cardFolder = (where) => path.join(aepOf(where), 'scratch', 'cards');
 const shipped = (...parts) => path.join(path.dirname(fileURLToPath(import.meta.url)), '..', ...parts);
 const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') : '');

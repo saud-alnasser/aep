@@ -1154,7 +1154,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `check [--root <tree>] [--json]` | validates the tree |
 | `catchup [<vision or effort>\|all] [--beat] [--timer] [--input <file\|->] [--html] [--json]` | where things are, as one short report; `--beat` for a heartbeat's; `--timer` prints its timer's title, interval and message (11.14); `--html` prints the page to write out in place of the Markdown (11.15) |
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
-| `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here |
+| `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts [--elsewhere]` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here, with `--elsewhere` too |
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
 | `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--clear] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
@@ -1493,7 +1493,12 @@ that ran no step and carries GitHub's own annotation that payments failed or the
 limit was reached, the repository's `gate:` passed on this head, and nothing else stands
 in the way, since `--admin` passes every rule at once: no review is wanted, every required
 check has reported, the branch's rules can be read and hold no other kind, and none takes an approval back at a
-push, which the note of the reason is. After a push it waits up
+push, which the note of the reason is. A check nothing requires stops no merge; those GitHub
+never started, by the same proof, are named in `checks.never_started` and in `summary`, under a bypass too. Before the
+merge they are also written under `# Decisions`, once, where that push is free: the base's rules can be read and
+are all of a kind that requires no check, no review counts, which a push could take back, and the spec has no
+uncommitted words. A note a run was cut short before committing is taken back by the next, which writes its own,
+where the file is the commit and that one line to the letter. After a push it waits up
 to six seconds for the forge to show it. Then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and

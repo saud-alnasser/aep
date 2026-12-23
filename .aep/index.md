@@ -96,10 +96,10 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.10.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.10.1): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
 - [[efforts/97-project-roster/spec]] (accepted)
-- 21 implemented, under efforts/
+- 22 implemented, under efforts/

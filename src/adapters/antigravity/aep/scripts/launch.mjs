@@ -21,7 +21,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { SETTINGS_CARD, cardsOf, instructionsFor, makerOf, namedIn, writeCards } from './cards.mjs';
+import { SETTINGS_CARD, aepOf, cardsOf, instructionsFor, makerOf, namedIn, writeCards } from './cards.mjs';
 import { sessionOf } from './contract.mjs';
 import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, startOf, threadIn, writeRun, writeThread } from './runs.mjs';
 

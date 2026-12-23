@@ -36,10 +36,20 @@ would have settled.
   cards. They now say too that a question about the work goes to the thread that has it, and comes to
   you only where that thread needs you. How the project runs its threads stays its own.
 
+### Fixed
+
+- **A merge says which checks never ran.** In a repository that requires no check, `aep land` merged
+  past checks GitHub never started because a bill was unpaid, and said nothing. It still merges, and
+  now names them in its report and in the change's own record.
+- **Your usual answer for new changes can be asked from another project.** `aep grants --new-efforts
+  --elsewhere` names the project in the question, and your answer is kept there. Before, the
+  question was refused and nothing was kept.
+
 ### Upgrading from 5.10.0
 
-Merge the upgrade; cards are made once 5.10.1 is on the main checkout. The first thread that finishes a turn after that gives the project the new instructions to save, in place
-of AEP's old ones and beside your own words, and sends the cards.
+In a Claude project, cards are made once the upgrade has merged into your main checkout. The first
+thread that finishes a turn after that gives the project the new instructions to save, in place of
+AEP's old ones and beside your own words, and sends the cards. Elsewhere there is nothing to do.
 
 ## 5.10.0
 

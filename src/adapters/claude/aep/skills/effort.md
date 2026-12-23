@@ -18,15 +18,15 @@ references that apply, and the code to change. If it comes from a vision, read i
 gives its absolute path, otherwise it is `.aep/visions/<slug>.md` in the main
 checkout (`repo` in `aep status`), or the parent issue's body where the file is
 not there. Its vision, taste and non-negotiables bind you. Read the human's
-settings files if not already shown.
+settings if not shown.
 
-Questions belong up front, and only about the human's column (vision, users,
-scope, taste, non-negotiables, what done means). Ask them together, once (in a Claude
-project, in your report: `[[skills/effort/runtimes]]`), each
-with your recommended answer, and only where the answer would change what you
+Questions belong up front, only about the human's column (vision, users,
+scope, taste, what done means). Ask them together, once (in a Claude
+project, in your report), each
+with your answer, and only where the answer would change what you
 build. Beside them, unless its vision or their usual answer covers it, put the
 question `aep grants <slug>` prints: what it may do without them. If the human
-said not to ask, write your assumptions in the spec, keep `merge: human`, and
+said not to ask, write assumptions in the spec, keep `merge: human`, and
 go. What comes up later waits for the report.
 
 ## 2. Spec and open
