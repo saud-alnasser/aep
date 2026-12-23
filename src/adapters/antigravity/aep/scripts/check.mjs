@@ -133,10 +133,10 @@ export function checkOutsideWrites(root) {
  * so AEP runs the same under any provider or app; a runtime's tools, and what
  * to do where one is missing, live here.
  */
-export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md', 'skills/catchup/timers.md'];
+export const RUNTIME_PAGES = ['skills/effort/runtimes.md', 'skills/vision/t3code.md', 'skills/vision/claude-code.md', 'skills/vision/claude-projects.md', 'skills/catchup/timers.md', 'templates/launch.template.md'];
 
 /** Tool names only one runtime has: its MCP tools, its harness's own, and their raw prefix. */
-export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|(?:list|delete)_scheduled_tasks?|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_RETRY_WATCHDOG|autoContinueAtUsageLimit)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
+export const RUNTIME_TOOLS = /\b(?:html_render|html_preview|publish_files|list_artifacts|t3_[a-z_]+|delegate_task|orchestrator_capabilities|schedule_task|(?:list|delete)_scheduled_tasks?|watch_pull_request|link_pull_requests?|link_issue|send_to_user|request_secret|ScheduleWakeup|CronCreate|run_in_background|mcp__[\w-]+|Agent tool|modelSelection|model_reasoning_effort|CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_CODE_RETRY_WATCHDOG|autoContinueAtUsageLimit)\b|(?<![\w./:-])\/(?:loop|effort|model)\b(?![\w/.-])|\b(?:claude|codex)(?: -p)? (?:--effort|--model|-c|-m)\b/;
 
 /** Lines outside the runtime pages that name a runtime-only tool, fences and code spans included. */
 export function checkRuntimeNeutral(root) {

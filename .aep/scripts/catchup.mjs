@@ -36,13 +36,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
+import { boardFor, detectRuntime, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
 import { circleIn } from './waits.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
-import { howToShow, writtenPage } from './look.mjs';
+import { howToShow, opensAlone, writtenPage } from './look.mjs';
 import { dueToShow } from './shown.mjs';
+import { runElsewhere } from './launch.mjs';
 import { draw } from './sketches.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
@@ -181,7 +182,7 @@ function toldOf(effort, { repo, base, note, since, now }) {
   const commits = since && base && effort.branch ? git(repo, ['log', '--format=%s', `--since=${Math.floor(since / 1000)}`, `${base}..${effort.branch}`]).split(/\r?\n/).filter(Boolean) : [];
   return {
     done: commits.length ? short(`${plural(commits.length, 'commit')}, the last: ${commits[0].replace(/^\w+(?:\([^)]*\))?!?: /, '')}`) : null,
-    now: note && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
+    now: note && !note.over && !landing ? `${short(note.text)} (${clock(note.at, now)})` : null,
     next: effort.next_check && !landing ? short(effort.next_check) : null,
   };
 }
@@ -234,15 +235,17 @@ function sleepersOf(efforts, views) {
   const circle = list.map((item) => circleIn(list, item.effort, item.left)).find(Boolean) ?? null;
   return {
     circle,
-    due: waits.filter((effort) => view(effort.effort)?.due).map((effort) => ({ name: effort.effort, message: effort.wait.message })),
+    due: waits.filter((effort) => view(effort.effort)?.due).map((effort) => ({ name: effort.effort, message: effort.wait.message, plain: effort.wait.plain ?? effort.wait.message })),
     stuck: waits.map((effort) => ({ name: effort.effort, gone: effort.wait.gone, down: effort.wait.left.filter(down) })).filter((item) => item.gone.length || item.down.length),
     hub: hub ? { name: hub.name, title: hub.title, waits: asleep.map((effort) => ({ name: effort.effort, needs: effort.wait.needs })) } : null,
   };
 }
 
 /** What becomes of the timer after this beat. */
-function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) {
+function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, last, now }) {
   const open = views.filter((view) => view.state !== 'done');
+  // One armed before, by an older release or in another app, is ended once.
+  if (heartbeat.told) return ['keep', 'once', 'pause'].includes(last?.timer) ? { act: 'remove', why: 'its app says when a thread stops' } : null;
   if (!heartbeat.minutes) return { act: 'remove', why: 'it is off here' };
   if (!open.length) {
     const [vision] = visions;
@@ -280,7 +283,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
       name: effort.effort, title: effort.name ?? nameOf({ effort: effort.effort }), ...standing(effort, said, now),
       index: effort.landed ? STAGES.length - 1 : effort.stage_index ?? 0, label: effort.landed ? 'Landed' : capital(effort.stage_label ?? effort.stage ?? STAGES[0]),
       checks: effort.checks ?? { ticked: 0, total: 0 }, measures: effort.measures ?? [], measure: effort.measure ?? null,
-      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || (effort.wait && !effort.wait.over ? `asleep, since it needs ${effort.wait.needs}` : null) || effort.told?.now || null, next: said?.next?.trim() || effort.wait?.then || effort.told?.next || null,
+      time: effort.time ?? null, output: output?.efforts[effort.effort] ?? null, asks: effort.landed ? [] : asksOf(effort), done: said?.done?.trim() || effort.told?.done || null, now: said?.now?.trim() || (effort.wait && !effort.wait.over ? `asleep, since it needs ${effort.wait.needs}` : null) || (said?.thread === 'running' && said.why?.trim()) || (said?.thread === 'waiting' && said.why ? null : effort.told?.now) || null, next: said?.next?.trim() || effort.wait?.then || effort.told?.next || null,
     };
   });
   // A report on everything has no thread of its own to wake another from.
@@ -308,7 +311,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   const room = threads === null ? ready.length : Math.max(0, threads - busy);
   const sleep = sleepersOf(efforts, views);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
-  let timer = beat ? timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) : null;
+  let timer = beat ? timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, last, now }) : null;
   // A timer that was paused, or held one wake-up, has no interval to keep.
   const was = !last ? null : now - last.at < SAME_MS && !['pause', 'once'].includes(last.timer) ? last.was ?? null : last.timer ?? null;
   if (timer?.act === 'keep' && ['pause', 'once'].includes(was)) timer = { act: 'set', why: was === 'once' ? 'it held one wake-up' : 'it was paused' };
@@ -543,12 +546,12 @@ export function pageOf(report) {
 }
 
 /** What the agent does after the report, apart from it: the page to show, whom to wake, what to launch, what the project adds, the timer. */
-function stepsOf(report, page, added = [], written = false) {
+function stepsOf(report, page, added = [], written = false, alone = null) {
   const of = (act) => report.resume.filter((item) => item.act === act).map((item) => item.name);
-  const lines = [`${page ? howToShow(page, { written }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
+  const lines = [`${page ? howToShow(page, { written, ...alone }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   const { due, stuck, hub, circle } = report.sleep;
-  if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].message}`);
+  if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].plain}`);
   else for (const item of due) lines.push(report.kind === 'heartbeat' && report.wake !== 'off' ? `wake: ${item.name}, whose wait is over, unless it runs already; send it, word for word: ${item.message}` : `its wait is over: ${item.name}; on the human's word, send it: ${item.message}`);
   if (circle) lines.push(`a circle: ${circle.join(' waits for ')}, so none goes on. Have one copy in what it needs, cut that loose to land first, or do it after, then aep wait ${circle[0]} --done`);
   for (const item of stuck) lines.push(`stuck: ${item.name} waits for ${[...item.gone.map((name) => `${name}, which is neither open nor landed`), ...item.down.map((name) => `${name}, whose thread is down`)].join(' and ')}: see to that one first, or have it wait no longer (aep wait ${item.name} --done)`);
@@ -671,6 +674,9 @@ export function run(root, args = { positional: [], flags: {} }) {
       return stop(`--input could not be read as JSON: ${error.message}`);
     }
   }
+  // Moved to another app, its old thread's timer may beat on: it must start and wake nobody.
+  const elsewhere = flags.beat === true && scope.type === 'vision' ? runElsewhere(path.join(aep, 'scratch'), scope.name) : null;
+  if (elsewhere) return { code: 0, output: { elsewhere, text: `${elsewhere}\n`, summary: elsewhere } };
   const efforts = board.efforts.filter((effort) => scope.type === 'all' || (scope.type === 'vision' ? effort.vision === scope.name : effort.effort === scope.name));
   const merged = scope.type === 'vision' ? (scope.vision.merged ?? []).filter((effort) => !open.includes(effort)) : scope.type === 'effort' ? landed.filter((effort) => effort === scope.name) : landed;
   const problems = inputProblems(input, [...efforts.map((effort) => effort.effort), ...merged]);
@@ -697,7 +703,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const kept = catchupRecord(aep, key);
   const now = Date.now();
   const since = beforeOf(kept?.[flags.beat === true ? 'beat' : 'catchup'], now)?.at ?? null;
-  const notes = notesOf(aep, efforts);
+  const notes = notesOf(aep, efforts, { repo: board.repo, base });
   const told = efforts.map((effort) => ({ ...effort, told: toldOf(effort, { repo: board.repo, base, note: notes[effort.effort], since, now }) }));
   const { record, ...report } = reportOf({
     scope: { type: scope.type, name: scope.name, title: scope.title }, efforts: told, merged, visions, free: board.disk?.free_gb ?? null, output, input,
@@ -708,10 +714,13 @@ export function run(root, args = { positional: [], flags: {} }) {
   fs.writeFileSync(file, `${JSON.stringify(record, null, 1)}\n`, 'utf8');
   const page = report.quiet ? null : file.replace(/\.json$/, '.html');
   const parts = page ? pageOf(report) : null;
-  const written = page && flags.html === true ? writtenPage(parts, all.fields.pages) : null;
+  const alone = opensAlone(detectRuntime()?.name);
+  const written = page && flags.html === true ? writtenPage(parts, all.fields.pages, alone) : null;
   const markdown = renderMarkdown(report);
-  if (page) fs.writeFileSync(page, withWords(chatPage(parts), markdown), 'utf8');
-  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written));
+  if (page) fs.writeFileSync(page, withWords(chatPage(parts, { alone }), markdown), 'utf8');
+  const steps = stepsOf(report, page, addedTo(scope, aep, scope.type === 'vision' ? path.join(aep, 'visions', `${scope.name}.md`) : efforts[0]?.surface && path.join(efforts[0].surface, ...rel.split('/'), 'efforts', scope.name, 'spec.md')), Boolean(written), { alone, title: page ? `${parts.title}${scope.type === 'all' ? '' : ` · ${scope.title}`}` : '', project: path.basename(board.repo) });
+  const over = efforts.filter(({ effort, status }) => notes[effort]?.over && status !== 'implemented' && !['why', 'now'].some((key) => input.efforts?.[effort]?.[key]));
+  if (over.length) steps.push(`left out, as no longer true: ${over.map(({ effort }) => `the note of ${effort} (${notes[effort].over})`).join(', ')}. Say what each does now, as its why in the JSON or once with: aep note ${over[0].effort} "<what it does now>"`);
   const ready = scope.type === 'effort' ? [] : (board.prototypes ?? []).filter((item) => item.status === 'ready');
   if (ready.length) steps.push(`to try: ${ready.map((item) => `${item.name}: ${item.try}`).join('. ')}. Where you have not asked yet: what they liked, what they did not, and whether to change it, drop it or build it (skills/prototype)`);
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);

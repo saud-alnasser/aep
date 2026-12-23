@@ -1,80 +1,83 @@
 ---
-use-when: "running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session"
+use-when: "running /aep:vision in Claude Code, its desktop app or a terminal, outside a Claude project, to run each effort in a session of its own on this machine"
 ---
 
 # Vision in Claude Code
 
-Without T3 Code there is no sidebar of threads, so each effort runs as its own
-headless Claude Code session in its own worktree. The vision session launches
-them, keeps working, and is notified when each one exits.
+One session, this one, runs the vision. Each effort is a background session of
+Claude's own, in its own worktree on this machine: Claude keeps it, lists it and
+carries messages both ways. In another runtime without threads, run the efforts
+as the last part says.
+
+Say first that this session runs it: `aep take <slug>`. It names whom to tell
+where another app ran it until now.
 
 ## Launch one effort
 
-After `aep open <slug> --vision <vision>` printed `surface`, start a background
-shell command (the Bash tool with `run_in_background: true`) in that surface:
-
 ```
-claude -p "/goal Effort <effort> is closed with aep close, every check in its
-spec.md that is not marked human: ticked with evidence or closed with --stop naming
-what only the human can settle, and the last message is the report: the outcome, the pull request
-URL or branch, and # Needs you.
-
-Run /aep:effort on <effort> in this worktree. Read the vision first:
-<main checkout>/.aep/visions/<vision>.md. You own the design and the build. Do
-not ask anything mid-run: decide, record it under # Decisions, and put what
-only the human can settle under # Needs you."
+node .aep/scripts/aep.mjs launch <effort>
 ```
 
-`/goal` must be the first thing in the prompt. Claude Code takes everything
-after it as both the completion condition and the first instruction, refuses
-more than 4,000 characters, and keeps the session working until a separate
-model judges the condition met. So the prompt stays this short: the brief
-lives in the draft spec and the vision file. Pass `--name` with the name `aep
-open` printed, `--effort <level>`, the
-spec's `effort:`, or the cap where the spec is above it, and `--model` with
-the roster's model for its tier (`[[skills/effort/levels]]`). Check
-`claude --help` on this machine for the flags that set the permission mode and
-output format, and pass the human's current mode, never a broader one. Where
-they work in auto mode, say so with `--permission-mode auto`: a headless session
-does not take it from their settings, and what its classifier refuses there is
-refused for that one action, so the run goes on. Add `--max-budget-usd` or
-`--max-turns` where the human wants a ceiling. A session in the cloud has
-neither a plugin installed for the user nor their `~/.claude/` settings, so
-AEP's guard and its gate hook are absent there: keep it to efforts whose branch
-a ruleset protects. Set
-`CLAUDE_CODE_RETRY_WATCHDOG=1` in the command's environment, so the run waits
-out a usage limit by itself; while it waits it is waiting, not stopped. Arm the
-heartbeat (`[[skills/catchup]]`) in the vision session with
-`/loop <heartbeat> <message>`, both from `aep catchup <slug> --timer`. Write
-the session's output to `<main checkout>/.aep/scratch/<effort>.log`, outside the
-surface, because the tidy after a merge removes the surface.
+after `aep open <slug> --vision <vision>`. It starts the session under its name,
+in its surface, on the model and at the level its spec asks for, and gives it what
+every thread of a vision is told (`[[templates/launch.template]]`). Launch every
+ready effort at once. Run again it starts nothing twice: it says whose session has
+the effort, or carries on one that ended, with all it knew.
 
-Launch every ready effort at once. The harness re-invokes you when each
-background command exits, so the exit is the report-back; do not poll or sleep.
-If this session ends first, `/aep:vision <slug>` in a new one picks the vision
-up from its state.
+It passes no permission mode, so the session starts as one the human opens in that
+folder would. Never pass a broader one. What the runtime refuses it, it sends here.
+
+Then do what `next` says: `SendMessage` with `notify_when_idle` and no message, once
+for each. That one notice is what replaces a timer: you are told when the session
+stops, whether or not it reported. It lasts twelve hours, so ask again where one
+runs longer.
 
 ## Collect
 
-When a session exits, read its log's final report and the effort's `spec.md` on
-its branch. Answer a `# Needs you` entry you can settle by running `aep open <effort>` from
-the main checkout (it re-enters the worktree, or recreates it at the same path
-if it is gone), then resuming that session there with the
-answer (`claude --help` lists how to continue a session by id), or starting a
-new one. Run either as a background command with its own log, as at launch, so
-its exit wakes you again.
+End your turn. A report, a "needs:" or a notice wakes you. Then reconcile from the state
+(`aep status`, the forge, `claude agents --json`), read the effort's `spec.md` on its
+branch, and answer with `SendMessage` to the session's name. A session the list does
+not show has ended: `aep launch <effort>` brings it back. A notice without a report
+means it stopped early: read `claude logs <id>`, and send it "carry on" with what it
+needs. Once an effort merged and `aep close` tidied it, `claude stop <id>` and `claude rm <id>` end
+its session and take it off the list; only those you launched, and never sooner: `rm` may
+take a worktree with it.
 
-## When headless sessions are not available
+Your answer is no permission: a prompt open in a session is answered there, with
+`claude attach <id>`. Grants (`[[skills/effort/grants]]`) are read from the files, so
+most need none.
 
-Run the efforts yourself, one after another, each through `[[skills/effort]]`,
-in dependency order. This is slower but uses the same files, so the human can
-move any effort to T3 Code or another session at any point with
-`aep open <effort>`.
+## Heartbeat
+
+Arm no timer: the notices do its work, at no cost while nothing happens. Run one beat
+(`aep catchup <slug> --beat --input -`) when you come back after a restart, a
+usage limit or a night. Arm `/loop` (`[[skills/catchup/timers]]`) only where the human
+set `heartbeat:` themselves.
+
+## What bites
+
+- **A restart of the computer** ends the sessions, and none starts again by itself:
+  `aep launch <effort>` for each brings it back.
+- **A usage limit** stops a background session until somebody writes to it. This
+  session carries on by itself where its app is set to; its first act is then "carry on" to each of them.
+- **A message held back**: a session in another permission mode may wait for the human before
+  it reads one. Its notice and `aep status` still tell how it stands.
+- **The app's list**: the documentation does not say whether its sidebar or the phone shows
+  a background session. `claude agents` always does.
+- **This session** is one the human opened, never a background one: Claude keeps those from
+  writing in the main checkout, where the vision file is.
+- **In Anthropic's cloud** a session has none of AEP's hooks. Keep to efforts whose
+  branch a ruleset protects, and leave their merge to the human.
+
+## Without background sessions
+
+Run the efforts yourself, one after another, each through `[[skills/effort]]`, in
+dependency order. The files are the same, so any of them can move to another app
+at any point.
 
 ## Helpers inside an effort
 
-These are sub-agents of the effort's session (the Agent tool), never more
-sessions. See `[[skills/effort/helpers]]`. Claude Code's own `isolation:
-"worktree"` branches from the default branch, not the effort branch, and the
-guard refuses it in an AEP repository, so a builder works in the effort's
-surface on files nobody else is touching instead.
+These are sub-agents of the effort's session, never more sessions
+(`[[skills/effort/helpers]]`). Claude Code's own `isolation: "worktree"` branches
+from the default branch, and the guard refuses it: a builder works in the effort's
+surface, on files nobody else is touching.

@@ -1,5 +1,57 @@
 # Changelog
 
+## 5.10.0
+
+AEP works the way your app works. Until now it was at home in T3 Code, and elsewhere it ran
+changes nobody could talk to. Now each app starts and follows the threads its own way, AEP
+keeps the plan, the permissions, the checks and the merge, and you move a project between
+apps by opening it in the other one.
+
+### Added
+
+- **In the Claude app and Claude Code, every change is a session of its own** on your
+  computer. The vision's session starts them, writes to them, and is told when one stops, so no
+  timer runs and nothing is spent while they work.
+- **In a Claude project, the project starts the threads.** The vision's thread plans and names
+  what to start; the project's conversation starts each one on your computer and passes on what
+  it reports. A fresh project needs no setup text: its first thread hands it AEP's instructions
+  to save. They are an overview, so how to run its threads stays the project's own, and only the
+  list of skills in them is renewed, when one came or went. `aep project` prints them, to paste by hand.
+- **`aep launch`** starts a change's thread, or prints how, for the app at hand: the name, the
+  folder, the model, the level and the first message. Run twice it starts one, and one that ended
+  goes on with all it knew.
+- **`aep take`: move between apps at any time.** `/aep:vision <name>` in the other app takes the
+  vision over. The old app is told to stop, its timer ends itself, and a change already at work
+  is left where it is.
+- **Drawn reports in the Claude app.** Heartbeats, reports, plans and explanations open there
+  as a private page of yours, beside the chat or on your phone. The script draws them and hands
+  over the file, so the page costs no writing.
+
+### Changed
+
+- **A heartbeat no longer repeats what stopped being true.** A change's own line, such as "waiting
+  for #41", is left out once #41 has landed, the change moved to another stage or more was
+  committed. The vision's thread is told which to say again, and what it says of a running change
+  is shown.
+- **`aep land` waits a few seconds for the forge to show its push**, where it asked to be run
+  again.
+- **No question for moving into a change's folder.** Claude asks each time a session moves into a
+  worktree of AEP's, in auto mode too. Threads now work there without that move.
+- **A change that can only wait is left to wait.** The goal its thread starts with counted that
+  as giving up, so the thread was sent back to work again and again, each time reading its
+  whole conversation. It may now stop once it says what it waits for,
+  and in T3 Code the message or answer that wakes it sets the goal again.
+- **A landed change stays landed.** Where another branch still held its older, unfinished copy, as
+  a rehearsed merge does, AEP listed it as open again and waiting for you.
+- **A map's row may be a name alone.** It was counted as a change of its own beside the
+  one it named.
+
+### Upgrading from 5.9.0
+
+Nothing to do in T3 Code. In Claude Code, let changes that run headless finish, or open them
+again with `aep launch <change>`. To try the Claude app, open the vision there; to go back, open
+it in T3 Code.
+
 ## 5.9.0
 
 Try an idea in an hour or two, before it is built for real; and what is built for real

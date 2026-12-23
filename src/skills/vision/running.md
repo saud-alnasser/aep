@@ -71,7 +71,8 @@ to their settings.
 ## The heartbeat
 
 While efforts run, the vision keeps a heartbeat: the catch-up report on a
-timer, every 30 minutes or as `heartbeat:` in `.aep/settings.local.md` says.
+timer, every 30 minutes or as `heartbeat:` in `.aep/settings.local.md` says. An app
+that itself says when a thread stops needs no timer: its page says so.
 `[[skills/catchup]]` is the whole of it: the report, arming the timer, and who
 may be woken. What a vision adds, on each beat and on every wake between them,
 before the report:

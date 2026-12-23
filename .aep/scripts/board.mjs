@@ -60,7 +60,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { boardFor, knownBase } from './aep.mjs';
-import { EFFORT_CAPS, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, stripLocal } from './contract.mjs';
+import { EFFORT_CAPS, OLD_HOME_SETTINGS, SETTINGS_FILE, STAGES, aepHome, noteStage, readArtifact, stripLocal } from './contract.mjs';
 import { dayOf, escape, renderPage, visionTitle } from './board-render.mjs';
 import { drawnOf, end, start } from './board-serve.mjs';
 
@@ -135,10 +135,11 @@ function mapRows(text) {
   // A Markdown table's first row is its header.
   const rows = table(section(text, 'Efforts')).slice(1);
   return rows.map(([first = '', deps = '']) => {
-    const match = /^`?([a-z0-9][a-z0-9-]*)`?\s*:\s*(.*)$/i.exec(first);
+    // `slug: outcome`, or the slug alone.
+    const match = /^`?([a-z0-9][a-z0-9-]*)`?\s*:\s*(.*)$/i.exec(first) ?? /^`?([a-z0-9][a-z0-9-]*)`?()$/.exec(first);
     return {
       slug: match ? match[1] : null,
-      outcome: match ? match[2].trim() : first,
+      outcome: match?.[2].trim() || first,
       // What one gives another stands in brackets, for people: "csv (its parser)".
       deps: unbracketed(deps).split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
         .filter((dep) => dep && !/^(-|–|—|none|n\/a)$/i.test(dep)),
@@ -269,16 +270,53 @@ function branchTimes(repo) {
   return times;
 }
 
-/** What each open effort said it is doing now (`aep note`), with when it said it. */
-export function notesOf(aep, efforts) {
+/** How long after a note work may still be committed that the note speaks of. */
+const NOTE_HOLDS_MS = 60 * 60000;
+
+/**
+ * What each open effort said it is doing now (`aep note`), with when it said it.
+ * `over` says why a note is not true any more: what it names has landed since,
+ * its effort reached another stage, or work was committed an hour or more after it.
+ * Nobody takes a note back, so what is over is told apart here and never shown as now.
+ */
+export function notesOf(aep, efforts, { repo = null, base = null } = {}) {
   const notes = {};
-  for (const { effort } of efforts) {
+  const rel = repo ? path.relative(repo, aep).split(path.sep).join('/') : '.aep';
+  for (const { effort, surface } of efforts) {
     const file = path.join(aep, 'scratch', effort, 'now.md');
     const stat = fs.statSync(file, { throwIfNoEntry: false });
-    const text = stat ? fs.readFileSync(file, 'utf8').split('\n')[0].trim() : '';
-    if (text) notes[effort] = { text, at: Math.round(stat.mtimeMs) };
+    const [text = '', stood = ''] = stat ? fs.readFileSync(file, 'utf8').split('\n').map((line) => line.trimEnd()) : [];
+    if (!text.trim()) continue;
+    notes[effort] = { text: text.trim(), at: Math.round(stat.mtimeMs) };
+    const spec = surface && path.join(surface, ...rel.split('/'), 'efforts', effort, 'spec.md');
+    // The last word there is the ticks, which move many times within one stage.
+    if (stood && spec && fs.existsSync(spec) && stood.replace(/ \S+$/, '') !== noteStage(readArtifact(spec).fields)) notes[effort].over = 'it reached another stage since';
+  }
+  const open = Object.values(notes).filter((note) => !note.over);
+  if (!repo || !base || !open.length) return notes;
+  const landed = landedSince(repo, base, rel, Math.min(...open.map((note) => note.at)));
+  for (const { effort, branch } of efforts) {
+    const note = notes[effort];
+    if (!note || note.over) continue;
+    const gone = landed.find((item) => item.at > note.at && item.effort !== effort && (new RegExp(`#${/^\d+/.exec(item.effort)?.[0] ?? 'none'}(?!\\d)`).test(note.text) || note.text.split(/[^\w-]+/).includes(item.effort)));
+    if (gone) note.over = `#${gone.effort.split('-')[0]} has landed since`;
+    else if (branch && Date.now() - note.at > NOTE_HOLDS_MS) {
+      const last = Number(git(repo, ['log', '-1', '--first-parent', '--format=%ct', `${base}..${branch}`, '--', '.', `:(exclude)${rel}`]) ?? 0) * 1000;
+      if (last > note.at + NOTE_HOLDS_MS) note.over = 'more was committed since';
+    }
   }
   return notes;
+}
+
+/** The efforts that landed on the base since a time, each with when. */
+function landedSince(repo, base, aepRel, since) {
+  const out = [];
+  let at = 0;
+  for (const line of (git(repo, ['log', '--first-parent', '-m', '--no-renames', '--diff-filter=A', '--format=@%ct', '--name-only', `--since=${Math.floor(since / 1000)}`, base, '--', `:(glob)${aepRel}/efforts/*/spec.md`]) ?? '').split(/\r?\n/)) {
+    if (line.startsWith('@')) at = Number(line.slice(1)) * 1000;
+    else if (line) out.push({ effort: path.posix.basename(path.posix.dirname(line)), at });
+  }
+  return out;
 }
 
 // --- the project hook ----------------------------------------------------------
@@ -577,7 +615,7 @@ export async function run(root, args = { positional: [], flags: {} }) {
     escape,
   };
   const hook = hookSections(path.join(aep, 'board.mjs'), context);
-  const view = viewOf({ board, repo, now, base, baseSha, commits, win, visions, times: branchTimes(repo), notes: notesOf(aep, board.efforts), hook });
+  const view = viewOf({ board, repo, now, base, baseSha, commits, win, visions, times: branchTimes(repo), notes: Object.fromEntries(Object.entries(notesOf(aep, board.efforts, { repo, base })).filter(([, note]) => !note.over)), hook });
   const wrote = [];
   const write = (dir, html) => {
     const file = path.join(dir, 'index.html');

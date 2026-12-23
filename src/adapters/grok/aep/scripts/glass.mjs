@@ -173,9 +173,9 @@ export const laidOut = (body) => body
  * and a `<draw is="phone">` its sketch with the words in it. No page has a key to
  * its colours, and none hides what it says behind something to press.
  */
-export function chatPage({ title, body }) {
+export function chatPage({ title, body }, { alone = false } = {}) {
   const out = laidOut(body);
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>\n${slim(out)}\n</style>\n${out}\n</html>\n`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>\n${slim(out)}${alone ? `\n${ALONE}` : ''}\n</style>\n${out}\n</html>\n`;
 }
 
 /**
@@ -201,6 +201,9 @@ export function road({ stages, efforts, next = 0, landed = 0, since = '', most =
   }).join('');
   return `<ol class="road" aria-label="Where the work is">${end('next', 'Up next', next, 'n')}${stops}${end('landed', 'Landed', landed, 'g', since)}</ol>`;
 }
+
+/** What a page needs where it is opened by itself and not inside a chat: a ground, room at its edges, and the light or dark its viewer names. */
+const ALONE = 'html{background:light-dark(#f3f6fa,#0f1620)}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}body{max-width:800px;margin:0 auto;padding:clamp(16px,4vw,40px)}';
 
 /** The letter a chat page has for a state. */
 export const SHORT = { done: 'g', running: 'b', waiting: 'y', stopped: 'r', todo: 'n' };

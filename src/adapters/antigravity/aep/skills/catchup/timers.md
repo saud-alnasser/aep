@@ -18,7 +18,8 @@ timer.
 | Tool | Arm it |
 | --- | --- |
 | T3 Code | `schedule_task`, below; it runs while T3 Code is open |
-| Claude Code | `/loop <interval> <message>`: it ends with the session, comes back on `--resume`, runs up to half its interval late, and expires after 30 days |
+| Claude Code | for a vision none, unless the human set `heartbeat:`: the notices its page asks for do it. Else `/loop <interval> <message>`: it ends with the session, comes back on `--resume`, runs up to half its interval late, and expires after 30 days |
+| a Claude project | none: the project follows its threads |
 | Codex, and any other | none: beat at the start of a turn when `aep status` says one is overdue. For a vision that runs unattended, recommend T3 Code |
 
 No timer on this machine runs while it sleeps.
@@ -47,6 +48,7 @@ Each tool carries its own threads on when the limit resets. The heartbeat
 | T3 Code | "Resume after usage limits" in its settings, off until the human turns it on: ask once. It gives up on a reset more than a day old |
 | Claude Code, open | by itself (`autoContinueAtUsageLimit`, on by default), where the reset is within 24 hours and the session stays open; after a long sleep it needs Enter. It stops after three resets in a row, and a Remote Control or background session never starts it |
 | Claude Code, `claude -p` | `CLAUDE_CODE_RETRY_WATCHDOG=1` in its environment; a spend limit still ends the run |
+| a Claude project | by itself, unless "Continue threads automatically when usage limits reset" is off in its settings |
 | Codex alone | not by itself: `codex queue --thread <id> --message "carry on" --resume`, once the `resets_at` in the session's newest `rate_limits` under `~/.codex/sessions/` has passed |
 
 Read 2026-12-20: https://code.claude.com/docs/en/interactive-mode,

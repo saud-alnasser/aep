@@ -51,9 +51,9 @@ sketches, so you write what it says and nothing else:
 <footer>What else it noticed is a note to you.</footer></section>
 ```
 
-Where it takes a file by its path, or `aep settings` says `pages: whole`, give
-the same without the first line to `node .aep/scripts/aep.mjs page explain
---input -`: it checks it and says what to pass. Without HTML at all, write the same blocks in Markdown: a table with
+Where a page is shown from a file or opens by itself, or `aep settings` says
+`pages: whole`, give the same without the first line to `node .aep/scripts/aep.mjs
+page explain --input -`: it checks it and says how to show it. Without HTML at all, write the same blocks in Markdown: a table with
 *Before* and *After*, or a small sketch in a fenced block.
 
 ## The parts

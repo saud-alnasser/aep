@@ -48,7 +48,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { STANDING, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
+import { STANDING, noteStage, sessionVision, usualWord, visionThreads, EFFORT_CAPS, TIME_SAYS, spanOf, spanWords, timeWords, timesOf, workedOn, UNASKED_TOP, outsideFences, isMain, mainAep, aepFoldLast, escalateModel, rosterLimits, aepHome, capAskPlace, heartbeatOf, lastBeat, measuresOf, MODEL_TIERS, ROLES, effortStage, levelUp, providerReach, stageLabel, effortCap, effortCapNotice, effortRank, homeLine, homeReport, isModelTier, isRole, capOf, levelWithin, modelRoster, roleMinimum, tierRank, projectAgents, settingsOf, committedSettings, readerOf, roleLevel, roleTier, routeModel, rosterText, parseFold, parseFrontmatterBlock, readArtifact, renderFold, resolveAepRoot, stripLocal, withFold } from './contract.mjs';
 import { amountBar, clock, colours, inMarkdown, nameOf, paint, stageStrip } from './style.mjs';
 import { writeIndex } from './index.mjs';
 import { effortOfBody } from './reconcile.mjs';
@@ -59,6 +59,7 @@ import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
+import { goalAgain, readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
@@ -400,8 +401,11 @@ export const RUNTIME_SETUP = [
  */
 export const RUNTIMES = [
   {
+    // A session of Claude's own that was started from a T3 Code thread keeps its
+    // variables, and is Claude Code all the same: its entry point says so.
     name: 'T3 Code',
     page: 't3code',
+    unless: (env) => env.CLAUDECODE === '1' && Boolean(env.CLAUDE_CODE_ENTRYPOINT) && env.CLAUDE_CODE_ENTRYPOINT !== 't3-code',
     detect: [{ env: 'T3CODE_THREAD_ID' }, { env: 'CLAUDE_CODE_ENTRYPOINT', equals: 't3-code' }, { prefix: 'T3_ACP_MCP_' }, { prefix: 'T3_MCP_' }],
     session: ['T3CODE_THREAD_ID', 'CLAUDE_CODE_SESSION_ID'],
   },
@@ -423,7 +427,7 @@ export function detectRuntime(env = process.env) {
     const value = env[rule.env];
     return rule.equals === undefined ? Boolean(value) : value === rule.equals;
   };
-  const runtime = RUNTIMES.find((entry) => entry.detect.some(hit));
+  const runtime = RUNTIMES.find((entry) => entry.detect.some(hit) && !entry.unless?.(env));
   if (!runtime) return null;
   const sessionVar = runtime.session.find((name) => env[name]);
   return { name: runtime.name, page: runtime.page, session: sessionVar ? env[sessionVar] : null };
@@ -683,7 +687,10 @@ function effortIndex(where, { fresh = false } = {}) {
       const claim = effortsAddedBy(where, base, name, null);
       const held = (claim ?? []).filter((effort) => specOn(where, name, effort));
       // A spec it adds and does not hold is git not answering: used now, and asked again.
-      return { claim: claim ?? [], late, open: held.filter((effort) => !landed(name, effort, late)), ...(claim === null || held.length < claim.length ? { unsure: true } : {}) };
+      // Late work is an effort's own only where the branch holds it alone and closed it. A
+      // branch that took an older copy in, as a rehearsed merge does, says nothing of it.
+      const own = (effort) => !late.includes(effort) || (claim.length === 1 && specAt(where, effort, name).fields.status === 'implemented');
+      return { claim: claim ?? [], late, open: held.filter((effort) => !landed(name, effort, late) && own(effort)), ...(claim === null || held.length < claim.length ? { unsure: true } : {}) };
     }, (answer) => answer.open.length === 0);
     for (const effort of other.open) {
       if (named.has(effort) || merged.has(effort)) continue;
@@ -716,7 +723,7 @@ function effortsEverOn(where, ref) {
 }
 
 /** Raised when how a branch is judged changes, so an older answer is not used. */
-const RECALL = 3;
+const RECALL = 4;
 
 /**
  * What was already read of each branch, kept in the main checkout's scratch and
@@ -4053,17 +4060,20 @@ function woken(where, effort) {
   const index = effortIndex(where);
   const wakes = waitsIn(where, index, base).filter((item) => item.landed.includes(effort)).map((item) => ({
     effort: item.effort, thread: specAt(where, item.effort, branchOr(index, item.effort) ?? base).title, landed: item.landed, left: item.left,
-    ...(item.over ? { message: wakeMessage(where, item, base) } : {}),
+    ...(item.over ? { message: wakeMessage(where, item, base).message } : {}),
   }));
   return wakes.length ? wakes : null;
 }
 
+/** What wakes the thread of one whose wait is over: `plain`, and `message`, with its goal again where it had one. */
 export function wakeMessage(where, item, base = knownBase(where)) {
   const landed = item.landed.map((name) => {
     const landing = landingOf(where, name, base);
     return `${specAt(where, name, base).title} has landed${landing ? ` as ${landing.id}` : ''}`;
   });
-  return `${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
+  const goal = goalAgain(path.join(aepIn(where.main, where), 'scratch'), item.effort);
+  const plain = `${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
+  return { plain, message: goal ? `${goal} ${plain}` : plain };
 }
 
 /** Adds to a landing's outcome whom it wakes, and ends the landed effort's own wait. */
@@ -4210,6 +4220,17 @@ function pullRequest(where, which) {
   if (answer.missing) return { error: 'gh is not installed. Install it and sign in (gh auth login), or land by hand' };
   if (/no (open )?pull requests? found/i.test(`${answer.stderr} ${answer.stdout}`)) return { none: true };
   return { error: `gh pr view ${which} failed: ${lastLines(answer.stderr || answer.stdout || answer.error)}` };
+}
+
+/** The head the forge shows of a pull request: `tip` as soon as it does, since it is a moment behind a push, else what it still shows. */
+function headSeen(where, number, tip, shown = pullRequest(where, number).pr?.headRefOid) {
+  let seen = shown;
+  for (let tries = 0; seen !== tip && tries < 6; tries += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    askAgain();
+    seen = pullRequest(where, number).pr?.headRefOid ?? seen;
+  }
+  return seen;
 }
 
 /** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
@@ -4628,11 +4649,7 @@ function land(root, args) {
 
   // What was pushed is what the forge must be judging; it takes a moment to see a push.
   let tip = git(where.repo, ['rev-parse', branch]);
-  for (let tries = 0; remote && pr.headRefOid !== tip && tries < 4; tries += 1) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
-    askAgain();
-    pr.headRefOid = pullRequest(where, pr.number).pr?.headRefOid ?? pr.headRefOid;
-  }
+  if (remote) pr.headRefOid = headSeen(where, pr.number, tip, pr.headRefOid);
   if (remote && pr.headRefOid !== tip) {
     return out('waiting', about({ summary: `the forge still shows ${String(pr.headRefOid).slice(0, 7)} as the head of #${pr.number}, not the pushed ${tip.slice(0, 7)}`, next: 'land again in a moment' }));
   }
@@ -4704,8 +4721,8 @@ function land(root, args) {
       }
     }
     tip = git(where.repo, ['rev-parse', branch]);
-    const seen = pullRequest(where, pr.number).pr?.headRefOid;
-    if (remote && seen !== tip) {
+    const seen = remote ? headSeen(where, pr.number, tip) : tip;
+    if (seen !== tip) {
       return out('waiting', about({ grant, checks, head: tip, summary: `recorded the bypass; the forge has not seen ${tip.slice(0, 7)} yet`, next: `land again with --bypass "${why}"` }));
     }
     grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
@@ -4835,7 +4852,10 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().map((name) => {
     const artifact = readArtifact(path.join(dir, name));
     const slug = name.replace(/\.md$/, '');
-    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat, mine });
+    const run = readRun(path.join(aepDir, 'scratch'), slug);
+    // There the app says when a thread stops, so a timer is only the human's own wish.
+    const told = ['Claude Code', 'Claude Projects'].includes(run?.app);
+    const beat = heartbeatOf(artifact.fields.heartbeat, { settings: heartbeat, mine, on: !told || heartbeat !== undefined || mine !== undefined });
     return {
       slug,
       status: artifact.fields.status ?? null,
@@ -4847,7 +4867,8 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
       prototype: typeof artifact.fields.prototype === 'string' && artifact.fields.prototype ? artifact.fields.prototype : null,
       merge: artifact.fields.merge === 'auto' ? 'auto' : 'human',
       heartbeat: beat.every,
-      beat: { ...beat, last: lastBeat(aepDir, `vision.${slug}`, beat) },
+      beat: { ...beat, ...(told && !beat.minutes ? { told: true } : {}), last: lastBeat(aepDir, `vision.${slug}`, beat) },
+      run,
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -4904,7 +4925,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const onBase = (name, of) => kept.once(name, tips.get(stageBase) ? `${tips.get(stageBase)} ${where.aepRel}` : null, of);
   const lastOf = new Map((index.size ? git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads'], { allowFail: true }) ?? '' : '')
     .split(/\r?\n/).filter(Boolean).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
-  const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? { message: wakeMessage(where, item, stageBase) } : {}) }]));
+  const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? wakeMessage(where, item, stageBase) : {}) }]));
   for (const effort of [...index.keys()].sort()) {
     let branch;
     try {
@@ -5277,6 +5298,7 @@ function sizeText(item) {
 
 /** A heartbeat in words, with a missed one said: `, heartbeat every 30m, last at 13:00`. */
 function beatWords(beat) {
+  if (beat?.told) return ', no heartbeat: its app says when a thread stops';
   if (!beat?.minutes) return ', no heartbeat';
   const last = beat.last ? `, last at ${clock(beat.last.at)}${beat.last.overdue ? ': overdue, arm its timer again' : beat.last.timer === 'pause' ? ', paused until work runs again' : ''}` : '';
   return `, heartbeat every ${beat.every}${beat.wake === 'off' ? ', waking off' : ''}${last}`;
@@ -5303,7 +5325,7 @@ function renderBoard(boards, colour = colours()) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${beatWords(vision.beat)})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${vision.run ? `, run from ${vision.run.app}` : ''}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
@@ -5454,7 +5476,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -5638,7 +5660,7 @@ function fold(root, args) {
  * asks for another model; `--log` records the pick in the effort's local log,
  * never a shared file.
  */
-function route(root, args) {
+export function route(root, args) {
   const where = locate(root);
   const [name] = args.positional;
   const effort = name ? pickEffort([...effortIndex(where).keys()], name) : null;
@@ -6015,12 +6037,21 @@ function note(root, args) {
   const text = words.join(' ').replace(/\s+/g, ' ').trim();
   if (!name || !text) throw new Stop('usage: aep note <effort> "<what it is doing now>"');
   if (text.length > NOTE_MAX) throw new Stop(`a note is one line, ${NOTE_MAX} characters at most; this is ${text.length}`);
-  const known = fs.existsSync(path.join(root, 'efforts')) ? fs.readdirSync(path.join(root, 'efforts')) : [];
-  const effort = pickEffort(known, name);
-  if (!effort) throw new Stop(`no effort named ${name} is in this checkout: run it in the effort's own worktree`);
-  const { fields, body } = readSpec(path.join(root, 'efforts', effort));
-  const moved = [fields.status, fields.stage, fields.build, checksOf(body).ticked].join(' ');
-  const file = path.join(mainAep(root), 'scratch', effort, 'now.md');
+  // From the effort's own worktree, or the main checkout, where a vision's thread works: only a surface elsewhere is asked of git.
+  const main = mainAep(root);
+  const listed = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
+  const [trees, aepName] = [path.join(main, 'worktrees'), path.basename(main)];
+  let [effort, at] = [pickEffort(listed(path.join(root, 'efforts')), name), root];
+  if (!effort && (effort = pickEffort(listed(trees), name))) at = path.join(trees, effort, aepName);
+  if (!effort || !fs.existsSync(path.join(at, 'efforts', effort))) {
+    const { efforts } = boardFor(path.dirname(main));
+    effort = pickEffort(efforts.filter((one) => one.surface).map((one) => one.effort), name);
+    if (!effort) throw new Stop(`no open effort is named ${name}`);
+    at = path.join(efforts.find((one) => one.effort === effort).surface, aepName);
+  }
+  const { fields, body } = readSpec(path.join(at, 'efforts', effort));
+  const moved = `${noteStage(fields)} ${checksOf(body).ticked}`;
+  const file = path.join(main, 'scratch', effort, 'now.md');
   const stat = fs.statSync(file, { throwIfNoEntry: false });
   const [, before] = stat ? fs.readFileSync(file, 'utf8').split('\n') : [];
   const wait = stat && before === moved ? NOTE_EVERY_MS - (Date.now() - stat.mtimeMs) : 0;
@@ -6477,8 +6508,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
   if (command === 'usage') return usage(rest);
   if (command === 'word') return word(rest);
   if (['board', 'catchup', 'page'].includes(command)) return pageCommand(`${command}.mjs`, rest, cwdRoot);
+  if (['launch', 'take', 'project'].includes(command)) return pageCommand('launch.mjs', rest, cwdRoot, command);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'launch', 'take', 'project', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   removals.clear();
   try {
@@ -6522,7 +6554,7 @@ function withRemovals(output) {
  * `board`, `catchup` and `page` are each the script of their name, imported
  * only when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
  */
-async function pageCommand(file, argv, cwdRoot) {
+async function pageCommand(file, argv, cwdRoot, command) {
   let args;
   try {
     args = parseArgs(argv);
@@ -6533,7 +6565,7 @@ async function pageCommand(file, argv, cwdRoot) {
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href);
-  return askingOnce(() => build(root, args));
+  return askingOnce(() => build(root, args, command));
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -6613,6 +6645,15 @@ const USAGE = [
   '                                                        name, they tried it',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
+  '  launch <effort> [--app <app>] [--again]               start its thread, the way this app does: in Claude',
+  '         [--to <session>] [--environment <id>]          Code it starts the session, elsewhere it prints what',
+  '                                                        starts one; never twice while one is there',
+  '         --brief                                        what the thread itself is told',
+  '         --goal                                         the line an answer to one that waited starts with',
+  '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
+  '                                                        whom to tell; --app: t3code, claude-code,',
+  '                                                        claude-projects or other, where AEP cannot see it',
+  '  project                                               the instructions a Claude project is given',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
   '        [--escalate <why>] [--avoid <model>]            model that can run now, else its fallback; --when',
@@ -6648,7 +6689,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade', 'launch', 'project'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

@@ -33,7 +33,8 @@ EOF
 ```
 
 `thread` is running, waiting, ended, stopped or failed; `by` is limit, human or
-error; a wait is `limit` with its `resets`, `human`, or in `why` what else. Leave
+error; a wait is `limit` with its `resets`, `human`, or in `why` what else. Of a running one,
+`why` says what it does, in place of an older note. Leave
 out what you do not know: the report says so, and wakes nobody on it. Word a
 decision the same from beat to beat. Add
 `done`, `now` or `next` only where you know better than the files. Give every decision its
@@ -71,8 +72,8 @@ the other settings files, choice by choice. A single effort has one only where i
 spec says so. `every` and `off` from the human are written there; a "never" or
 "always" for every project goes to `~/.aep/settings.md`.
 
-**Arm it** when a vision's first effort launches, or an effort's spec asks for
-one, the way `[[skills/catchup/timers]]` says. Look for this thread's timer
+**Arm it** when a vision's first effort launches, where your app needs one, or an
+effort's spec asks, the way `[[skills/catchup/timers]]` says. Look for this thread's timer
 first and change that one; two timers report twice. Then run the first beat
 at once, so a beat that never comes is noticed.
 
@@ -91,8 +92,8 @@ A paused timer beats no more: when you launch, merge or get the answer it waited
 for, run a beat yourself, and it says to set the interval again.
 
 A beat repeated after a restart does nothing twice. Between beats, never poll.
-A timer can die with its session: when a session starts, or `aep status` says
-a heartbeat is overdue, arm it again.
+A timer can die with its session: when `aep status` says a heartbeat is
+overdue, arm it again.
 
 ## Waking a thread
 

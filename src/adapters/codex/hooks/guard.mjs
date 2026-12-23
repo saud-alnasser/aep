@@ -36,7 +36,7 @@ const MERGE_TOOL = /(^|_)(merge_pull_request|pull_request_merge|merge_merge_requ
 const AGENT_TOOLS = new Set(['Agent', 'Task']);
 
 /** What the guard refuses outright, never asks: no grant and no answer makes them fine. */
-const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'board', 'nameless', 'answer', 'model']);
+const REFUSED = new Set(['drive', 'worktree', 'isolation', 'enter', 'move', 'board', 'nameless', 'answer', 'model']);
 
 function refused(found) {
   return Boolean(found) && REFUSED.has(typeof found === 'string' ? found : found.kind);
@@ -60,6 +60,7 @@ export const REASONS = {
   drive: 'Refused: a mapped letter outlives its build. Turn on Windows long paths instead, once, as an administrator: New-ItemProperty -Path HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force',
   worktree: 'Only aep open and aep builder make worktrees under .aep/worktrees/, since they check the disk first. Work in the effort\'s own, on files nobody else touches; where a builder needs its own: node .aep/scripts/aep.mjs builder <effort>',
   isolation: 'A sub-agent here gets no worktree of its own: it would branch from the wrong place. Let it work in the effort\'s worktree, on files nobody else touches; where it needs its own, run node .aep/scripts/aep.mjs builder <effort> and brief it with that path.',
+  move: 'Claude asks the human before each such move, and no permission rule stops it. You need none: this session may write in that folder already. cd there once, as a command of its own, and give every other tool full paths in it.',
   enter: 'A session here makes no worktree of its own: AEP does, checking the disk first. Work in the effort\'s, which node .aep/scripts/aep.mjs open <effort> makes or names; a builder that needs its own: node .aep/scripts/aep.mjs builder <effort>',
   board: 'Refused: no model draws the board. It is made from the repository by node .aep/scripts/aep.mjs board, and --serve keeps it live, at no cost. Say what an effort is doing in one line with aep note; what the project adds goes in .aep/board.mjs.',
   nameless: 'Name the temporary file yourself, so it is on the list of what this effort made: a path under this worktree\'s .aep/scratch/, or, where it must be in the OS temp folder, a folder you name there.',
@@ -2292,6 +2293,12 @@ function judge(toolName, toolInput = {}, context = {}) {
     // A new worktree for this session, outside what aep open and aep builder make.
     ctx = resolveContext(context);
     found = ctx.aepRepo(ctx.cwd) ? 'enter' : null;
+  } else if (toolName === 'EnterWorktree') {
+    // An effort's own folder, inside the one this session was opened in.
+    ctx = resolveContext(context);
+    const to = canonical(path.resolve(ctx.cwd, input.path));
+    const home = ctx.project ?? process.env.CLAUDE_PROJECT_DIR;
+    found = home && /\/\.aep\/worktrees\/[^/]+$/.test(to) && inside(to, canonical(home)) && ctx.aepRepo(ctx.cwd) ? 'move' : null;
   } else if (AGENT_TOOLS.has(toolName) && String(input.isolation ?? '').toLowerCase() === 'worktree') {
     ctx = resolveContext(context);
     found = ctx.aepRepo(ctx.cwd) ? 'isolation' : null;

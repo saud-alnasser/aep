@@ -17,13 +17,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { boardFor, copyLatest, endCopy, knownBase, latestCopy, locate } from './aep.mjs';
+import { boardFor, copyLatest, endCopy, detectRuntime, knownBase, latestCopy, locate } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
 import { settingsOf, timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
-import { howToShow, writtenPage } from './look.mjs';
+import { howToShow, opensAlone, writtenPage } from './look.mjs';
 import { keepShown, versionOf } from './shown.mjs';
 import { SKETCHES, draw, flow } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
@@ -155,6 +155,14 @@ const amount = (name, done, of) => `<p class="w"><span>${inline(name)}</span><sm
 /** A picture by its file, which the page's reader brings in: with / between its folders, the form each takes. */
 const fileOf = (file) => path.resolve(file).split(path.sep).join('/');
 const attr = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** A page that opens by itself can read no file of this machine, so there a picture is in the page. */
+const PICTURE_TYPES = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.gif': 'gif', '.webp': 'webp' };
+const inPage = (file) => {
+  const type = PICTURE_TYPES[path.extname(file).toLowerCase()];
+  return type ? `data:image/${type};base64,${fs.readFileSync(file).toString('base64')}` : fileOf(file);
+};
+/** Every picture of a page, moved into it. */
+export const picturesIn = (html, files) => files.reduce((page, file) => page.replaceAll(`src="${attr(fileOf(file))}"`, () => `src="${inPage(file)}"`), html);
 const picture = (file, alt) => `<img src="${attr(fileOf(file))}" alt="${attr(alt)}" style="display:block;width:100%;height:auto;border-radius:8px">`;
 const pictureWords = (file, alt) => `![${cell(alt).replace(/[[\]]/g, '')}](<${fileOf(file)}>)`;
 /** What was printed, in a fence longer than any it holds. */
@@ -427,30 +435,31 @@ export function run(root, args = { positional: [], flags: {} }) {
   }
   const problems = kind === 'explain' ? bodyProblems(given) : inputProblems(kind, given);
   if (problems.length) return stop(`--input: ${problems.join('; ')}`);
-  let html;
+  const alone = opensAlone(detectRuntime()?.name);
   let parts;
   let markdown = null;
   if (kind === 'explain') {
     parts = { title: /<h([12])>([\s\S]*?)<\/h\1>/.exec(given)[2].replace(/<[^>]*>/g, ''), body: given.trim() };
-    html = chatPage(parts);
   } else if (kind === 'version') {
     const { version } = shown;
     if (!given.start && !version.start) return stop('--input: start is missing: how they start it, a command or an address');
-    ({ html, parts, markdown } = reportPage(kind, given, { ...version, ...(given.title ? { title: given.title } : {}) }));
+    ({ parts, markdown } = reportPage(kind, given, { ...version, ...(given.title ? { title: given.title } : {}) }));
   } else {
     const facts = name || kind === 'landed' ? factsOf(path.dirname(root), root, name, kind) : {};
     if (facts.stop) return stop(facts.stop);
     if (kind === 'landed' && !facts.title) return stop('landed is about one effort: name it');
-    ({ html, parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
+    ({ parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
   }
+  const pictures = kind === 'version' ? (given.new ?? []).flatMap((item) => [item.picture, item.before]).filter(Boolean) : [];
+  const html = alone ? picturesIn(chatPage(parts, { alone }), pictures) : chatPage(parts);
   // Written out by the agent, a page would hold each picture letter by letter: they go in the message, by their files.
   const below = kind === 'version' && flags.html === true ? picturesOf(given) : '';
   if (below) parts = reportPage(kind, given, { ...shown.version, ...(given.title ? { title: given.title } : {}), apart: true }).parts;
   const page = path.join(root, 'scratch', 'pages', `${kind}.html`);
   fs.mkdirSync(path.dirname(page), { recursive: true });
   fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
-  const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages) : null;
-  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown) })];
+  const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages, alone) : null;
+  const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown), alone, title: parts.title, project: path.basename(locate(root).main) })];
   if (below) steps.push('under it: the pictures at the end here, copied into your message as they stand');
   if (shown) {
     const old = given.new.filter((item) => item.picture && fs.statSync(item.picture).mtimeMs < Date.parse(shown.version.made));

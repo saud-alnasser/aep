@@ -12,6 +12,7 @@
 
 [Quick start](#-quick-start) •
 [How it works](#-how-it-works) •
+[Your app](#-in-the-app-you-like) •
 [Watch it work](#-watch-it-work) •
 [Make it yours](#%EF%B8%8F-make-it-yours) •
 [Specification](specs.md) •
@@ -85,7 +86,7 @@ commit it.
 **🤖 Any agent**
 
 Claude Code, Codex, Antigravity and Grok Build (a plugin each), and any other
-that reads `AGENTS.md`.
+that reads `AGENTS.md`. Start in one app, go on in the next.
 
 </td>
 </tr>
@@ -361,6 +362,45 @@ truly needs another sleeps, and costs nothing until the landing wakes it (`aep w
 
 ---
 
+## 🔀 In the app you like
+
+AEP starts and follows threads the way your app does it. The plan, what each change may do,
+the checks and the merge are files in your repository, so they are the same everywhere.
+
+| You work in | Each change runs as | You hear about it from |
+| --- | --- | --- |
+| **T3 Code** | a thread of its own | the vision's thread, with a heartbeat |
+| **The Claude app or a terminal** | a background session of Claude's, on your computer | the vision's session, told when one stops |
+| **A Claude project** | a thread the project starts, on your computer | the project's own conversation |
+| **Any other** | one after another in the same session | that session |
+
+**To move, open the vision in the other app:** `/aep:vision <name>`. It takes over there, says
+what still runs in the old app and tells that one to stop starting work. A change already
+under way finishes where it is, or goes on from its files where you open it next.
+
+<details>
+<summary><b>Set up a Claude project that works on your computer</b></summary>
+
+<br>
+
+A project's own conversation runs in Anthropic's cloud; its threads can work on your
+computer, with your files, your tools and AEP's checks.
+
+1. In the Claude app, Settings, Code: turn on remote control for new sessions, and add the
+   repository's folder.
+2. Make a project, and add no repository to it: that would invite threads in the cloud.
+3. Paste what `node .aep/scripts/aep.mjs project` prints into its instructions.
+4. Ask the project for what you want. It starts a thread for the plan, you answer the
+   interview there, and it starts one thread for each change the plan names.
+
+Keep the computer on and the app open: the threads stop with it. A project's settings
+cannot forbid a cloud thread, so the instructions ask for none; a thread on your computer
+shows a laptop.
+
+</details>
+
+---
+
 ## 👀 Watch it work
 
 <table>
@@ -389,7 +429,9 @@ The catch-up on a timer. It also gets a stopped thread going again.
 </tr>
 </table>
 
-They share one style with pull requests and issues, so you learn it once.
+They are drawn: in the chat where your app shows pages there, and in the Claude app as a
+private page you open beside the chat or on your phone. They share one style with pull
+requests and issues, so you learn it once.
 Progress is a row of cells you can count, and a state is a word in its colour:
 
 | You see | It means |

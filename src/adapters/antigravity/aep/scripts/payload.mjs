@@ -34,6 +34,8 @@ export const PAYLOAD_SCRIPTS = [
   'gate.mjs',
   'shown.mjs',
   'waits.mjs',
+  'runs.mjs',
+  'launch.mjs',
   'footprint.mjs',
   'carry.mjs',
   'settings.mjs',

@@ -70,4 +70,5 @@ AEP does; this says why the obvious other choice was turned down.
 - **A timer's message comes from a template**, and what is special to a project stands in
   a file the beat reads, so a change there needs no new timer.
 - **A written-out page links to one public file, named by its content.** An old page keeps
-  its look, and an agent writes a third of the text.
+  its look, and an agent writes a third of the text. In the Claude app a page may load nothing
+  from outside, so there the file carries its style and pictures, and is sent by its path.
