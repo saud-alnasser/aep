@@ -71,8 +71,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/drive.template]]: writing or repairing a project's drive page, the recipe agents follow to run the real app and capture evidence
 - [[templates/heartbeat.template]]: setting a heartbeat's timer, or saying what a beat also does in this project, for every project, or for one vision or effort
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
-- [[templates/launch.template]]: changing what an effort's thread is told as it starts, or the instructions a Claude project is given
+- [[templates/launch.template]]: changing what an effort's thread is told as it starts
 - [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
+- [[templates/project.template]]: changing what a Claude project is told of AEP: its instructions, the guide card, or a project's card
 - [[templates/prototype.template]]: writing a prototype's record, prototype.md
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request
 - [[templates/reference.template]]: recording how a tool behaves, pinned to the version it was verified on

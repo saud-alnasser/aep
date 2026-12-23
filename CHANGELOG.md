@@ -2,34 +2,37 @@
 
 ## 5.10.1
 
-A Claude project now knows AEP, your repository and your settings. Its conversation cannot open
+A Claude project now knows AEP, your projects and your settings. Its conversation cannot open
 your computer, so it ran every thread on one default model, and asked you what AEP or a thread
 would have settled.
 
 ### Added
 
-- **A Claude project reads your repository's own pages.** Its instructions say where they stand on
-  GitHub: `AGENTS.md`, AEP's rules and the index. It reads what applies, as any agent does, so
-  nothing is copied and nothing goes stale. Where it cannot open a private one, a thread reads it out.
-- **Your models in its instructions.** `aep project` lists the model and effort for each kind of
-  thread, filled in from `~/.aep/settings.md`: a change, a vision, a review, a question, a
-  lookup, and each specialist you named.
-- **How you like to work, there too:** the dated preferences from your settings.
-- **Both follow your settings.** When you change them, the next thread that stops asks the
-  project to replace that part, and nothing else in its instructions.
+- **Cards: an AEP of its own for a Claude project.** Short pages it opens when they apply,
+  written by AEP from the real files. One for each project: what it is, what its rules demand, and what
+  you want there. One set for the release of AEP that project runs: how the work flows, how to read a
+  report, who decides what, and how to explain, catch you up and show a version in the project's
+  chat. One for your settings: the model and effort for each kind of thread, and how you like to work.
+- **They keep themselves current.** Each card has a stamp. As a thread finishes a turn, AEP compares
+  the project's cards with your files and has the thread send what changed, also after an edit
+  you made by hand. `aep project --cards` writes them at any time.
+- **Projects on different releases work side by side.** Each project's card names its release, and
+  the project goes by the guide of that one.
+- **The project knows what you already allowed.** A project's card tells your usual answer for new
+  changes there, such as merging themselves, so you are not asked again for what you granted.
 - **Each change names its own model.** The `Start:` line a vision gives the project now carries
   the model and effort of that one change.
 
 ### Changed
 
-- **Questions go to the thread that knows.** The instructions now say that the work is the
-  threads', and that a question about it comes to you only where a thread needs you. How the
-  project runs its threads stays its own.
+- **The project's instructions are its entry point.** They say how work goes and how to use the
+  cards. They now say too that a question about the work goes to the thread that has it, and comes to
+  you only where that thread needs you. How the project runs its threads stays its own.
 
 ### Upgrading from 5.10.0
 
-Nothing to do. A project that has AEP's instructions is offered the new parts once. For the rest
-of the new text, save what `aep project` prints, and keep any words of your own.
+Nothing to do. The first thread that finishes a turn gives the project the new instructions to save, in place
+of AEP's old ones and beside your own words, and sends the cards.
 
 ## 5.10.0
 

@@ -320,19 +320,20 @@ the threads its own way, and AEP keeps what no app has: the plan, the grants, th
 the merge. In a Claude project the conversation that starts the threads runs in Anthropic's
 cloud and reads nothing here, so the vision's thread plans and names what to start, and the
 project starts it and passes each report back. `aep project` prints the
-project's instructions: an overview of what the folder holds and what a thread can run, with no orders,
-and its list of skills from their own pages, since running threads is the project's own work and what a
-start or a report needs stands in that report. Three parts are filled in here. The first gives the addresses of
-`AGENTS.md`, the protocol and the index on the forge, where the conversation reads for itself what every
-agent here reads, so no page has a second copy; it reads them to know the project and keep to its rules, and what they
-ask of the agent that does the work is the threads'. The other two are what no forge has: the model and level
-of each kind of thread from the human's roster, and their dated preferences. Each thread is given the same text, so it
-names which of the two it speaks to.
-Where a thread stops in a project that was told nothing of AEP, the Stop hook has it hand them over, once,
-for the project to save; where a skill came or went since, or a filled-in part changed, that part alone.
-Claude fills in no placeholder and reads no file of this computer, so that is how the saved text follows the
-settings. Instructions that have AEP's list of skills and lack one of the parts are offered it one time only,
-and ones in the human's own words are left alone.
+project's instructions, that conversation's `AGENTS.md`: what the folder is, how work goes, and how it uses its cards.
+A card is a page of AEP made for that conversation, which reads nothing on this computer; `aep project --cards`
+writes them from the real files, never by hand (13): one for the project, one set for the release of AEP it runs, so
+that projects on different releases each have the right one, and one for the human's settings. They inform and
+never order, since running threads is the project's own work, and what a start or a report needs stands in that report.
+A card reports a permission and is none: AEP reads each where the human's answer was written.
+Each thread is given the same instructions, so they name which of the two they speak to.
+The Stop hook keeps both current, since Claude fills in no placeholder and reads no file of this computer. As a turn ends
+in a thread a project started, it has the thread hand over the instructions, with the cards, where the project was told
+nothing of AEP, and once where what it was told is from before the cards. Where the instructions speak of cards, it compares
+the stamps the conversation named as it started the thread with today's cards, and has the thread send, as files, those
+that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the
+next thread. A card handed over after the thread began is not asked for again; one from before that is still not named was
+lost, and goes again; where no card is named at all, once a week.
 They say that no cloud thread is used, which no setting of a project forbids.
 
 **One session runs a vision at a time.** `aep take <vision>` says that this one does, in this
@@ -1520,14 +1521,19 @@ when. It prints whom to tell what, each effort's thread and how it stands, and t
 read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewhere says only
 to end that timer.
 
-**project.** `project` prints the instructions of a Claude project on this repository, from
-the template, with this computer's folder in them. Its `{{models}}` is one line for each model and
-level: the fixed roles, each specialist the roster names and each `only-when:` line, picked as `route`
-picks them, among what a Claude thread can run. Its `{{preferences}}` are the dated lines of the home's, the
-team's and the person's own settings, in that order, without the words quoted after them, up to 6,000 characters,
-the first ones counted in a line where they do not fit: Claude takes 16,000 in all, and the human's own words stand
-there too. Its `{{pages}}` come from the primary remote and the default branch, with no sign-in the remote's
-address holds. A part with nothing in it is left out.
+**project.** `project` prints the instructions of a Claude project on this repository, from `project.template`, with this
+computer's folder and the opening of `AGENTS.md` in them. `--cards` writes the cards to `.aep/scratch/cards/<name>.md` and
+says how they are sent. A card opens with its name, its stamp and when it applies. The project's holds what the
+human lets new efforts do there (`new-efforts`), whether GitHub shows the repository to everybody, asked once a week, the settings
+of how work lands, the dated preferences of the team's and the person's own settings, `AGENTS.md` and `product.md` whole, each
+rule and context by what its sections demand (how they open, their tables and their points), and each reference by its first lines, never a
+`.local` file: up to 40,000 characters, the longest page giving way first. `aep-<release>` is the guide of the release this
+script is of, and `aep-<release>-skills` what the conversation can do of explain, catch-up and show; both take sections of AEP's own pages
+word for word. `aep-settings` has one line for each model and level: the fixed roles, each specialist the roster names and
+each `only-when:` line, picked as `route` picks them, among what a Claude thread can run; and the home's dated preferences,
+without the words quoted after them, up to 6,000 characters, the first ones counted in a line where they do not fit. A stamp is the first six
+characters of the hash of the card's words; the settings card's is of the settings file, so that two releases that word it
+differently do not replace each other's.
 
 **fold.** The `AEP` fold that ends a pull request or issue body, layout 1: a
 closed `<details><summary>AEP</summary>` block holding one fenced `aep` block
@@ -1639,7 +1645,7 @@ code spans included, that names a tool only one runtime has (`html_render`,
 T3 Code's `t3_*` tools, `delegate_task`, `schedule_task`,
 `watch_pull_request`, `ScheduleWakeup`, `run_in_background`, `mcp__*`, the
 Agent tool) outside the runtime pages: the effort skill's `runtimes`, the
-vision skill's `t3code`, `claude-code` and `claude-projects`, the launch template, and the catch-up skill's `timers`.
+vision skill's `t3code`, `claude-code` and `claude-projects`, the launch and project templates, and the catch-up skill's `timers`.
 Those pages hold each runtime's level, model, thread name, inline visual,
 timer, way past a usage limit and checks wait, each with its fallback: the text
 signs for a visual, a beat at the start of a turn where there is no timer. Exits non-zero on errors.

@@ -5491,7 +5491,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due', 'cards'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -5690,10 +5690,11 @@ const THREAD_KINDS = {
  * before the thread exists: `[{ model, level, kinds }]`, by the human's roster
  * as `route` reads it, with only what `provider` serves. The fixed roles, then
  * each specialist the roster names, then what a gate opens. Empty with no roster.
+ * With `where`, as that project's own cap and tier change them.
  */
-export function threadModels(where, provider) {
+export function threadModels(provider, where = null) {
   const roster = modelRoster();
-  const project = projectAgents(aepIn(where.main, where));
+  const project = where ? projectAgents(aepIn(where.main, where)) : {};
   const cap = effortCap({ project });
   const reach = providerReach({ list: provider });
   const specialists = [...new Set(roster.entries.flatMap((entry) => [...entry.roles, ...Object.keys(entry.levels ?? {})]))].filter((role) => role !== 'any' && !ROLES[role] && isRole(role));
@@ -6717,7 +6718,8 @@ const USAGE = [
   '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
   '                                                        whom to tell; --app: t3code, claude-code,',
   '                                                        claude-projects or other, where AEP cannot see it',
-  '  project                                               the instructions a Claude project is given',
+  '  project [--cards]                                     the instructions a Claude project is given; --cards:',
+  '                                                        writes the cards it keeps, to be sent to it',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
   '        [--escalate <why>] [--avoid <model>]            model that can run now, else its fallback; --when',

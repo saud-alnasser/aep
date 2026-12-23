@@ -73,7 +73,8 @@ looks real. No list of files, tests or commits.
 
 Show the page where your runtime can (`[[skills/effort/runtimes]]`), by its path and
 unread. Where that is refused, `--html` prints a page without its pictures, and the
-pictures apart, for your message under it. Else copy the Markdown line by line. Then stop for a prototype, and
+pictures apart, for your message under it. Else copy the Markdown line by line. In a Claude project,
+attach the pictures as files too: its own conversation shows them. Then stop for a prototype, and
 go on with the work for anything else.
 
 ## 4. What they say

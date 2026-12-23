@@ -22,14 +22,15 @@ Once, by the human, in the Claude app:
    repository, which would invite cloud threads, and no goal: the vision holds it, and
    a second one starts work of its own.
 3. In the project's own chat: "Start a thread on my computer, in <this folder>: where does
-   it stand?" As the first thread stops, AEP has it hand the project its instructions to save:
-   an overview, no orders. By hand: what `node .aep/scripts/aep.mjs project`
-   prints, under General, **Project instructions**. It links the pages the
-   project reads for itself, and holds their roster and preferences, handed over again as they
-   change; in a shared project they may take those out.
+   it stand?" As the first thread stops, AEP has it hand the project its instructions to save,
+   an overview without orders, and its cards (`[[templates/project.template]]`). By hand: what
+   `node .aep/scripts/aep.mjs project` prints, under General, **Project instructions**.
 4. Its settings, General, **Threads**: their roster's builder. **Coordinator**: its vision
    role; a cheaper one once Usage shows its share is large.
 5. Environment: this folder stands under "Folders Claude can use without asking".
+
+**Cards** are its own AEP, written from the real files. Asked for one, run
+`aep project --cards` and attach what it writes; AEP says when one is out of date.
 
 Threads here do not load its memory: what lasts goes to `.aep/` (`[[skills/learn]]`).
 

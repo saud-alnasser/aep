@@ -389,10 +389,11 @@ computer, with your files, your tools and AEP's checks.
 1. In the Claude app, Settings, Code: turn on remote control for new sessions, and add the
    repository's folder.
 2. Make a project, and add no repository to it: that would invite threads in the cloud.
-3. Paste what `node .aep/scripts/aep.mjs project` prints into its instructions. It says
-   where the project reads your repository's own pages on GitHub, and holds what is not there:
-   the models you chose for each kind of thread, and how you like to work. When you change
-   those, a thread hands the project the new list.
+3. Paste what `node .aep/scripts/aep.mjs project` prints into its instructions. They tell the
+   project how work goes here, and how to use its cards: short pages AEP writes for it from
+   your real files. One is on each project, one on the release of AEP it runs, and one on your
+   models and how you like to work. When any of that changes, the next thread to finish a turn
+   sends the project the new card.
 4. Ask the project for what you want. It starts a thread for the plan, you answer the
    interview there, and it starts one thread for each change the plan names.
 

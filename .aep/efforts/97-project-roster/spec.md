@@ -13,10 +13,10 @@ build: 2
 ---
 
 # Outcome
-A Claude project's conversation manages as its owner would have it, though it cannot read their
-computer. Its instructions say where it reads AEP and the project's own pages on the forge, and hold what is
-not there, the owner's roster and preferences, filled in from their settings and handed over again by
-themselves when those change. It takes a question about the work to its thread before the owner; how it orchestrates stays its own. A vision's `Start:` line names the one effort's own model and level.
+A Claude project's conversation has an AEP of its own, though it cannot read its owner's computer: instructions that are its
+`AGENTS.md`, and cards AEP writes from the real files, one for each project, a set for each release of AEP, and one for the
+owner's settings and roster. Each has a stamp, and a thread sends the new one as soon as a file behind it changed. They inform it and leave how it
+orchestrates to it. A vision's `Start:` line names the one effort's own model and level.
 
 # Context
 The human, 2026-12-23, in the Claude project: "there's a settings of aep that i have like a
@@ -31,22 +31,28 @@ are missing so you know why i think that cannot be resolved like that"; and of r
 each repos aep from url and have things that needed from local in instructions as {{}}", "follow the agents.md but not
 affectied by it". For 5.10.1, beside another effort's fixes. Read 2026-12-23,
 https://code.claude.com/docs/en/claude-projects.md: instructions reach the conversation and each
-new thread, up to 16,000 characters; the page names no variable, import or sync from a file. So AEP
-fills the placeholders before the text is saved, and tells when it is out of date.
+new thread, up to 16,000 characters; the page names no variable, import or sync from a file. Then, the same day:
+"find a better way efficent and clever and easy and persistant and consisnant"; "the card needs to be very through and
+the instructions of the project needs to be {{}}"; "so why cards not become your way aep for you not for threads"; "and instruction act like your agnets.md
+for you"; "aep needs to be mechancile update your cards so don't get stale if someting changes local"; "your own aep special
+for you that don't get in your best stringth as orchtraor"; of catch-up, explain and show, that the conversation should "use
+it"; of projects on two releases, "guide guides towards cards of aep that have same v"; and "make cards template and instructions all pre-made and
+templates ready to use in this version".
 
 # Constraints
-- The instructions stay an overview: how threads are run is the project's own (effort 96).
+- Cards and instructions inform; a line that tells the conversation how to do its own work does not belong, except on handling the cards.
 - The human's own words in the saved instructions are never replaced or repeated.
 - No shared file names a model; only what is printed on this machine does.
-- A part with nothing in the settings is left out, and with no roster the `Start:` line is as it was.
+- A card reports a permission and never is one.
+- One person's own files (`.local`) are on no card, save their dated preferences for that project and their usual answer.
 
 # Checks
-- [ ] `aep project` gives each kind of thread its model and level, as `aep route` picks them from the roster, with only models a Claude thread can run; a changed roster changes the text, and no roster leaves it out.
-- [ ] It gives the dated preferences of the home, the team and the person for this project, later ones last, and stays within what Claude takes.
-- [ ] It says where the conversation reads `AGENTS.md`, the rules and the index on the forge, with no copy of a page, no sign-in from the remote's address, and what those pages ask of a worker left to the threads; with no forge it says nothing of it.
-- [ ] It says who does the work and that a question about it goes to its thread first, without ordering how threads are run.
-- [ ] A thread that stops in a project whose saved list is not the settings' hands over that part alone, once; the same list, or instructions in the human's own words, hands over nothing.
-- [ ] Instructions saved by 5.10, with none of the parts in them, are given them once, and never again where the human leaves one out.
+- [ ] `aep project` prints the conversation's `AGENTS.md`: what the project is, how work goes, who does what, and how it uses, asks for and cleans up cards, in under 5,000 characters and with no order on how threads are run.
+- [ ] A project's card has its release, what new efforts may do, how work lands, its own preferences, `AGENTS.md` and `product.md` whole, what each rule and context demands and how each reference opens, within 40,000 characters, and nobody's own file.
+- [ ] The guide and the skills card carry the release in their names and take AEP's own pages word for word; the settings card gives each kind of thread the model and level `aep route` picks, and the dated preferences.
+- [ ] The same files give the same stamps, and only the card whose content changed gets another.
+- [ ] At the end of any turn, a thread sends exactly the cards the conversation lacks or has old, once, also after a setting changed by hand, from a second project's folder, and after an upgrade.
+- [ ] Instructions from before the cards are offered the new ones once, with the human's words left alone.
 - [ ] A `Start:` line names the model and level `aep route` picks for that effort.
 - [ ] The Claude projects page, `specs.md`, the README and the changelog say it; the whole suite passes and `aep check` has no failure.
 
@@ -54,11 +60,14 @@ fills the placeholders before the text is saved, and tells when it is out of dat
 Changing a thread's model once it runs. Cloud threads. Other apps, where AEP starts the thread or prints its call already.
 
 # Decisions
-- **Filled in here, then saved.** Claude resolves no placeholder, so `aep project` does, and the Stop hook that already renews the list of skills compares each filled-in part too. No timer, and nothing is spent while nothing changed.
-- **Preferences stand in the text; what changes daily is asked for.** A preference is read at every decision and changes seldom; open work is stale within the hour, so a thread's catch-up gives it when it is needed.
-- **The project's conversation reads the pages themselves, on the forge.** The first build copied an explanation of AEP and a list of the guides into the text. The human doubted it, and rightly: a copy is a second home that drifts, and the conversation can open a public repository. Build 2 replaces both with three addresses; only what no forge has is filled in.
-- **The table of models stays beside the `Start:` line.** A start line needs an effort, and what the human asks for in the chat has none yet; the table is `aep route`'s own answer for each kind.
-- **A lasting wish is written in the folder by a thread, not in the project's memory.** Every thread and app reads it there, and it comes back into the instructions by the same road.
-- **The words quoted after a preference are left out.** They are evidence of who said it, and cost every thread tokens.
-- **A part somebody took out is offered once.** Leaving it out is an answer.
+- **Cards, not a copy in the instructions, links or a mirror.** Built and turned down in turn: AEP explained in the instructions (always loaded, and it drifts), links to the pages on GitHub (private repositories cannot be read), and a private published copy of every project (the human: too much, and nothing they want to approve).
+- **The cards are the conversation's own AEP.** An entry point, an index in its memory, and a page opened when it applies, as AEP works for an agent in the folder.
+- **A stamp named at the start, compared at the end of each turn.** A thread cannot see the project's memory, so what the conversation names is the only thing a script can compare. The end of a turn is the one moment every thread has; one at the start would only move the message earlier, since a thread reads the real files itself.
+- **Cards go as files.** Retyping a long page costs usage and can change a word. The trial arrived byte for byte.
+- **One guide for each release.** The newest for all was built first; a thread of an older project would have been answered by another process. The conversation removes a release's cards when no project's card names it.
+- **Settings on a card of their own, stamped by the settings file.** Two releases word it differently, and would otherwise replace each other's without end.
+- **Rules by what they demand.** Whole pages were tried and read by the conversation as its user: most was for the agent that builds. A page's shape tells the two apart: how a section opens, its tables and its points stay; the reasons and the code are left on the page.
+- **A permission for the whole project is the usual answer AEP has** (`aep grants --new-efforts`), told on the card. No new kind, and none for one app alone: what may merge is about the repository, not about where the work was started.
+- **No check of what a card says of who may read the repository but once a week**, since it asks GitHub; what was told last stands when offline.
+- **The words quoted after a preference are left out.** They are evidence of who said it.
 - **The text speaks of "the project's conversation", not "you".** Claude gives it to every thread too, and one told to do no work would do none.

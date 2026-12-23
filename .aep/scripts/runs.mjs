@@ -11,7 +11,7 @@
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
 //   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
 //   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
-//   launchText(kind, values)            one text of the launch template, filled in
+//   launchText(kind, values, template)  one text of the launch template, or of another, filled in
 //   goalAgain(scratch, effort)          the goal, one line, that ended when the effort's thread went to wait, or ''
 //
 // Each is one file in the main checkout's scratch, one machine's knowledge and
@@ -47,9 +47,9 @@ export const writeRun = (scratch, vision, run) => write(runFile(scratch, vision)
 export const readThread = (scratch, effort) => read(threadFile(scratch, effort));
 export const writeThread = (scratch, effort, thread) => write(threadFile(scratch, effort), thread);
 
-/** One text of the launch template, by the word its fence carries, filled in. */
-export function launchText(kind, values) {
-  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'launch.template.md');
+/** One text of the launch template, or of another, by the word its fence carries, filled in. */
+export function launchText(kind, values, template = 'launch') {
+  const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', `${template}.template.md`);
   const found = new RegExp(`\`\`\`${kind}\\n([\\s\\S]*?)\\n\`\`\``).exec(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
   return found[1].replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
 }
@@ -127,6 +127,13 @@ function recordOf(session, bytes, env) {
  * `--app claude-projects` says it.
  */
 export const byProject = (session, env = process.env) => /"content":"<relay from=\\"coordinator\\"/.test(recordOf(session, OPENING, env));
+
+/** What a Claude project's conversation started this session with, and when, in milliseconds: `{ words, at }`, the words '' and the time NaN where that cannot be read. */
+export function startOf(session, env = process.env) {
+  const line = recordOf(session, TOLD, env).split('\n').find((item) => /"content":"<relay from=\\"coordinator\\"/.test(item)) ?? '';
+  const text = /"content":"((?:[^"\\]|\\.)*)"/.exec(line)?.[1] ?? '';
+  return { words: text.replace(/\\[nrt]/g, ' ').replace(/\\(.)/g, '$1'), at: Date.parse(/"timestamp":"([^"]+)"/.exec(line)?.[1] ?? '') };
+}
 
 /** The instructions saved in the project that started this session, as it was given them; '' where it was given none, null where that cannot be read. */
 export function projectSaid(session, env = process.env) {
