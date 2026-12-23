@@ -3,11 +3,11 @@ status: accepted
 title: Two fixes for 5.10.1
 effort: medium
 review: 2 rounds, 7 Important, 1 Pre-existing and 8 Nit; all fixed but one Nit, declined
-time: "1h (two small changes in code that has tests, one review round, the release build)"
-merge: human
-bypass: never
-product: human
-allow: []
+time: "1h (two small changes in code that has tests, one review round, the release build), then 1h 45m (two review rounds found seven real faults in how the note is written, each fixed and tested)"
+merge: auto              # the human's answer on 2026-12-23, written by a hook
+bypass: allowed          # the human's answer on 2026-12-23, written by a hook
+product: effort          # the human's answer on 2026-12-23, written by a hook
+allow: []                # the human's answer on 2026-12-23, written by a hook
 reviewed: edd6e1f8e372b378bc121633fa36780dbb823f9a
 rounds: 2
 ---
@@ -32,7 +32,7 @@ The human asked for both in 5.10.1.
 - [x] With no required check, `aep land` writes the checks GitHub never started under `# Decisions` once, however often it runs, and merges without `--admin`; one that ran and failed is not named as never started: sections `no-credit-unrequired` 6 of 6, `no-credit-note` 4 of 4 and `no-credit-cut` 7 of 7, and `no-credit` and `land` still pass (20, 76)
 - [x] `aep grants --new-efforts --elsewhere` names its project, and the hook writes the answer in that project's `settings.local.md` and nowhere else; no agent can answer it: section `standing` passed 23 of 23, `grants` 58 of 58
 - [x] Each new test fails with its fix taken out: the old scripts and hook fail 3 of 6 and 3 of 13; the old guard alone fails "no agent answers it"; without the look for an earlier note, "writes it no second time" fails
-- [ ] `specs.md`, the grants page and the changelog say it; the whole suite and `aep check` pass
+- [x] `specs.md`, the grants page and the changelog say it; the whole suite and `aep check` pass: the whole suite passed in CI (`integration`) on 7f77401; `aep check`: 102 artifacts, 0 failures, 0 warnings
 
 # Out of scope
 How a required check is judged. The project instructions, which effort 97 changes.
