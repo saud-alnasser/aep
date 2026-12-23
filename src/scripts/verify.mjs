@@ -8040,7 +8040,7 @@ section('projects', async () => {
   fs.symlinkSync(path.join(repo, '.aep'), path.join(linked, '.aep'), 'junction');
   const viaLink = node(path.join(linked, '.aep', 'scripts', 'aep.mjs'), ['project', '--cards', '--json'], { cwd: linked, env: mine('c-same') });
   ok(viaLink.code === 0 && json(viaLink.stdout)?.cards?.length === 4, 'a linked .aep/ makes them itself', viaLink);
-  fs.rmdirSync(path.join(linked, '.aep'));
+  fs.unlinkSync(path.join(linked, '.aep'));
   const maker = path.join(repo, '.aep', 'scripts', 'cards.mjs');
   fs.renameSync(maker, `${maker}.away`);
   const none = [fromBeside('--cards'), fromBeside('--due')];
