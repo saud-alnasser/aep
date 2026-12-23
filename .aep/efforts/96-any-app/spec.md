@@ -8,6 +8,7 @@ allow: []
 time: "2h (a new command for starting threads, a record of who runs a vision, three app pages and their tests, then two review rounds; 5.9 at high took 2h 10m with four builds)"
 reviewed: 4bb239f4778aa5e65666650a386140f072deb7a3
 rounds: 2
+review: "two rounds, 19 Important and 19 Minor, all fixed; the fixes of the second were checked by tests, not by a third"
 ---
 
 # Outcome
