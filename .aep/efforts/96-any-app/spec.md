@@ -36,19 +36,27 @@ Claude Code playbook of 5.9 starts headless `claude -p` runs that nobody can mes
 - What a page says of an app is documented or was tried here, and what is neither is said to be so.
 
 # Checks
-- [ ] AEP tells Claude Projects, Claude Code and T3 Code apart, a Claude session started from inside another app included, and says which it found.
-- [ ] One command gives what a thread for an effort needs in the app at hand: name, folder, model, level and first message; in Claude Code it starts the session itself, and run twice it starts one.
-- [ ] A vision is run from one place: opening it in another app takes it over, says what still runs in the old one, and the old one's next beat is told to stop.
-- [ ] An effort begun in one app is carried on in another from its own files, and is not started again while its first thread is still working.
-- [ ] In Claude Code the vision is told when a session stops, with no timer waking the model for it.
-- [ ] The text a Claude project needs is printed ready to paste, names this computer's folder, and is short.
-- [ ] `aep land` waits for the forge to see its own push instead of asking for another run.
-- [ ] A real vision-shaped run in Claude Code on this machine: two efforts started, one messaged, both reported.
-- [ ] In the Claude app a report, a heartbeat and an explanation are drawn as in T3 Code, as a private page handed over by its file and never written out by the model.
-- [ ] A thread that can only wait may stop and is not sent back to work by its goal; in T3 Code the message that wakes it sets the goal again.
-- [ ] A heartbeat no longer shows an effort's note once what it said stopped being true.
+- [x] AEP tells Claude Projects, Claude Code and T3 Code apart, a Claude session started from inside another app included, and says which it found. `detectRuntime`; section apps, "the apps are told apart". A project's thread looks like any session of Claude's, so there `--app claude-projects` says it.
+- [x] One command gives what a thread for an effort needs in the app at hand: name, folder, model, level and first message; in Claude Code it starts the session itself, and run twice it starts one. `aep launch`; section apps 56/56, run twice, two at once, and a start that failed.
+- [x] A vision is run from one place: opening it in another app takes it over, says what still runs in the old one, and the old one's next beat is told to stop. `aep take`; section apps, taken over both ways, and the old one's beat told to end its timer.
+- [x] An effort begun in one app is carried on in another from its own files, and is not started again while its first thread is still working. Section apps: a thread at work is never doubled, by its session, its name or its folder, nor with `--again`.
+- [x] In Claude Code the vision is told when a session stops, with no timer waking the model for it. `notify_when_idle`, tried here with two real sessions; no timer is asked for there, section apps.
+- [x] The text a Claude project needs is printed ready to paste, names this computer's folder, and is short. `aep project`, 1,400 characters; section apps.
+- [x] `aep land` waits for the forge to see its own push instead of asking for another run. `headSeen` in `aep land`; section land.
+- [x] A real vision-shaped run in Claude Code on this machine: two efforts started, one messaged, both reported. Two sessions started by `aep launch`, one messaged while idle and woken, both reported in under a minute; stopped and removed after.
+- [x] In the Claude app a report, a heartbeat and an explanation are drawn as in T3 Code, as a private page handed over by its file and never written out by the model. Section page 117/117, and one real page created as a private artifact from its file.
+- [x] A thread that can only wait may stop and is not sent back to work by its goal; in T3 Code the message that wakes it sets the goal again. The launch template's goal, `goalAgain`, `aep launch --goal`; sections launch, waits and apps.
+- [x] A heartbeat no longer shows an effort's note once what it said stopped being true. Section catchup 116/116: a landing by squash or by merge commit, another stage, later commits.
 - [ ] human: a small Claude project keeps its threads on this computer and starts one for each effort AEP names.
-- [ ] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure.
+- [x] The README, `specs.md`, the changelog and `verify.mjs` cover it, the whole suite passes, and `aep check` has no failure. The whole suite: 4,541 passed, 0 failed; `aep check`: 0 failures, 0 warnings.
 
 # Out of scope
 Running AEP's guard in Anthropic's cloud. Moving the human's other projects, which follows the merge.
+
+# Decisions
+- **The app starts the threads, AEP says what with.** Each app already lists, follows and wakes its own sessions, and a second watcher spends the plan for nothing.
+- **The files are the hand-over.** The vision and the specs are the same in every app, so moving needs one record of who runs a vision and no export.
+- **A session is recognised by its id, then its name in this checkout, then its folder.** Only the last may be a person's own, so it is named and never written to.
+- **No permission mode is passed.** A session AEP starts runs as one the person opens in that folder would.
+- **A thread that can only wait meets its goal.** Being sent back with nothing to do costs a whole reading of the conversation each time. The risk, stopping too soon, is covered by the notice that a session stopped and by the heartbeat.
+- **In a project the coordinator may be a cheaper model.** It starts threads and passes reports on; what is right is decided in the vision's thread and by AEP.
