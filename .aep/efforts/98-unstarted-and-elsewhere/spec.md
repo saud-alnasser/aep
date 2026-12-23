@@ -28,8 +28,8 @@ The human asked for both in 5.10.1.
 - The hook still records only the exact question, picked by a person.
 
 # Checks
-- [x] With no required check, `aep land` writes the checks GitHub never started under `# Decisions` once, however often it runs, and merges without `--admin`; one that ran and failed is not named as never started: section `no-credit-unrequired` passed 6 of 6, and `no-credit` and `land` still pass (20, 76)
-- [x] `aep grants --new-efforts --elsewhere` names its project, and the hook writes the answer in that project's `settings.local.md` and nowhere else; no agent can answer it: section `standing` passed 21 of 21, `grants` 58 of 58
+- [x] With no required check, `aep land` writes the checks GitHub never started under `# Decisions` once, however often it runs, and merges without `--admin`; one that ran and failed is not named as never started: sections `no-credit-unrequired` 6 of 6 and `no-credit-note` 8 of 8, and `no-credit` and `land` still pass (20, 76)
+- [x] `aep grants --new-efforts --elsewhere` names its project, and the hook writes the answer in that project's `settings.local.md` and nowhere else; no agent can answer it: section `standing` passed 23 of 23, `grants` 58 of 58
 - [x] Each new test fails with its fix taken out: the old scripts and hook fail 3 of 6 and 3 of 13; the old guard alone fails "no agent answers it"; without the look for an earlier note, "writes it no second time" fails
 - [ ] `specs.md`, the grants page and the changelog say it; the whole suite and `aep check` pass
 
@@ -37,7 +37,9 @@ The human asked for both in 5.10.1.
 How a required check is judged. The project instructions, which effort 97 changes.
 
 # Decisions
-- The note goes into the spec only where the repository requires no check. Elsewhere its push would run a passed required check again, and with the bill unpaid that one would then never start: there land names them in its report alone.
+- The note goes into the spec only where its push is free: the base's rules can be read and require no check, and no review counts there. A push would run a required check again, or take an approval back. Elsewhere land names the checks in its report alone.
+- A note a stopped run left uncommitted is taken back by the next, where the spec holds nothing else new; the note of a bypass had the same fault and is covered too.
+- Declined from the review: asking GitHub about every red check costs up to two calls each, but stopping at the first would leave some unnamed.
 - One that ran and failed, where nothing requires it, still stops no merge, as before.
 - Asked for another project, the question says "in the project <folder>" in place of "in this project", so nobody reads it as this one.
 - The guard knew the question by its words, so it learned the new ones too: otherwise an agent could have answered it.

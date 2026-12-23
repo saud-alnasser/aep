@@ -4266,6 +4266,46 @@ function neverStarted(where, pr, list) {
   });
 }
 
+/** The rules of a pull request's base branch, and the branch itself with its older protection; null for each the forge does not say. */
+function rulesOf(where, pr) {
+  const [, host, slug] = /^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/pull\//.exec(pr.url ?? '') ?? [];
+  const ask = (what) => {
+    const answer = slug ? forge(where.repo, ['api', '--hostname', host, `repos/${slug}/${what}`]) : { ok: false };
+    return answer.ok ? parseJson(answer.stdout) : null;
+  };
+  return { rules: ask(`rules/branches/${pr.baseRefName}?per_page=100`), branch: ask(`branches/${pr.baseRefName}`) };
+}
+
+/**
+ * Whether one more push can cost a pull request nothing: no review counts here,
+ * which a push could take back, and the base's rules, read and not guessed,
+ * require no check, one that has not reported yet included.
+ */
+function pushIsFree(where, pr) {
+  if (pr.reviewDecision) return false;
+  const { rules, branch } = rulesOf(where, pr);
+  return Array.isArray(rules) && Boolean(branch) && !branch.protection?.enabled && !rules.some((rule) => rule?.type === 'required_status_checks');
+}
+
+/** How the lines start that land itself writes under `# Decisions`. */
+const LAND_NOTES = { bypass: '- Merged past the repository\'s rules: ', unstarted: '- Merged without checks GitHub never started, being out of credit' };
+
+/**
+ * Takes back a note a run of land wrote and was stopped before it committed, so
+ * that the next run is not held up by it and writes its own. Only where the
+ * spec differs from its commit in nothing else.
+ */
+function undoCutShort(surface, specRel) {
+  const file = path.join(surface, specRel);
+  const kept = git(surface, ['show', `HEAD:${specRel}`], { allowFail: true });
+  if (kept === null || !fs.existsSync(file)) return;
+  const lines = (text) => text.split(/\r?\n/).filter((line) => line.trim() && !/^#\s+Decisions\s*$/i.test(line));
+  const notes = (list) => list.filter((line) => Object.values(LAND_NOTES).some((start) => line.startsWith(start)));
+  const [now, before] = [lines(fs.readFileSync(file, 'utf8')), lines(kept)];
+  const rest = (list) => list.filter((line) => !notes(list).includes(line)).join('\n');
+  if (notes(now).length > notes(before).length && rest(now) === rest(before)) git(surface, ['checkout', '--quiet', 'HEAD', '--', specRel]);
+}
+
 /** The rules a squash merge of a green pull request meets by itself. */
 const MET = ['required_status_checks', 'pull_request', 'deletion', 'non_fast_forward', 'required_linear_history', 'creation'];
 
@@ -4276,13 +4316,7 @@ const MET = ['required_status_checks', 'pull_request', 'deletion', 'non_fast_for
  */
 function alsoInTheWay(where, pr, list) {
   if (['REVIEW_REQUIRED', 'CHANGES_REQUESTED'].includes(pr.reviewDecision)) return 'a person\'s review is still wanted';
-  const [, host, slug] = /^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/pull\//.exec(pr.url ?? '') ?? [];
-  const ask = (what) => {
-    const answer = forge(where.repo, ['api', '--hostname', host, `repos/${slug}/${what}`]);
-    return answer.ok ? parseJson(answer.stdout) : null;
-  };
-  const rules = ask(`rules/branches/${pr.baseRefName}?per_page=100`);
-  const branch = ask(`branches/${pr.baseRefName}`);
+  const { rules, branch } = rulesOf(where, pr);
   if (!Array.isArray(rules) || !branch) return `the rules of ${pr.baseRefName} could not be read`;
   if (branch.protection?.enabled) return `${pr.baseRefName} has branch protection, which says less than a ruleset of what it wants`;
   const odd = rules.filter((rule) => !MET.includes(rule?.type) || rule.parameters?.required_review_thread_resolution
@@ -4589,6 +4623,7 @@ function land(root, args) {
   // a review fix. The gate answers for the head that lands, and costs nothing
   // where it has passed on this tree.
   const asked = gateOf(where).command;
+  if (holder) undoCutShort(holder.path, specRel);
   if (asked) {
     const remembered = gateRemembered(where, effort, gateKeys(where, effort, asked, { tree: where.repo, ref: branch }), true);
     // The worktree is what gets judged and the branch's tip is what lands: an
@@ -4708,18 +4743,21 @@ function land(root, args) {
 
   // Nothing requires the other checks, so none of them stops the merge; one that
   // never ran is said all the same, or it would look like one that failed.
-  const unstarted = why ? [] : neverStarted(where, pr, checksOn(where, pr.number, { all: true }).list ?? []).map((check) => check.name);
+  const every = checksOn(where, pr.number, { all: true });
+  const unstarted = [...new Set(neverStarted(where, pr, every.list ?? []).map((check) => check.name))];
   if (unstarted.length > 0) checks.never_started = unstarted;
-  const UNSTARTED = '- Merged without checks GitHub never started, being out of credit';
-  // Only where nothing is required: the push of a note would run a required check that passed again.
-  const silent = unstarted.length > 0 && checks.required === 0 && !(showAt(where.repo, branch, specRel) ?? '').includes(UNSTARTED);
+  const without = every.error ? '; the checks nothing requires could not be read'
+    : unstarted.length ? `, without ${unstarted.join(', ')}, which GitHub never started: this account is out of credit` : '';
+  // The note is itself a push, so it is left out where that could run a check again or take an approval back.
+  const silent = !why && unstarted.length > 0 && checks.required === 0 && pushIsFree(where, pr)
+    && !(showAt(where.repo, branch, specRel) ?? '').includes(LAND_NOTES.unstarted);
 
   // A bypass is recorded in the spec before it is used, and the record lands with it.
   if (why || silent) {
     const tree = surfaceOf();
     appendToSection(path.join(aepIn(tree, where), 'efforts', effort, 'spec.md'), 'Decisions', why
-      ? `- Merged past the repository's rules: ${why}`
-      : `${UNSTARTED}, none of them required: ${unstarted.join(', ')}; ${asked ? 'the repository\'s own gate passed here on what lands' : 'this repository sets no gate:, so nothing ran in their place'}`);
+      ? `${LAND_NOTES.bypass}${why}`
+      : `${LAND_NOTES.unstarted}, none of them required: ${unstarted.join(', ')}; ${asked ? 'the repository\'s own gate passed here on what lands' : 'this repository sets no gate:, so nothing ran in their place'}`);
     // Only the spec goes in, whatever else is staged in the surface.
     if (git(tree, ['diff', '--name-only', 'HEAD', '--', specRel])) {
       git(tree, ['commit', '--quiet', '--only', '-m', `docs(${effort}): ${why ? 'bypass' : 'checks never started'}`, '--', specRel]);
@@ -4755,7 +4793,7 @@ function land(root, args) {
   const tidy = tidyMerged(where, effort);
   const fields = about({ grant, checks, head: tip, bypass: why ?? undefined });
   if (!tidy) return out('merged', { ...fields, summary: `merged #${pr.number}; the fetched base does not show it yet: land again to tidy` });
-  return mergedOutcome(tidy, { ...fields, already: false, summary: `merged #${pr.number}${why ? ' past the repository\'s rules' : ''}${unstarted.length ? `, without ${unstarted.join(', ')}, which GitHub never started: this account is out of credit` : ''}; ${tidy.summary}` });
+  return mergedOutcome(tidy, { ...fields, already: false, summary: `merged #${pr.number}${why ? ' past the repository\'s rules' : ''}${without}; ${tidy.summary}` });
 }
 
 // --- builder -----------------------------------------------------------------------------
@@ -6194,7 +6232,7 @@ function usualQuestion(aepDir, project = null) {
   const ask = { question: `What may each new effort in ${project ? `the project ${project}` : 'this project'} do without asking you again?`, header: 'Permissions', multiSelect: false, options: LET() };
   return {
     for: 'new-efforts', now, into: { kind: 'new-efforts', file: path.join(aepDir, 'settings.local.md') }, ask: { questions: [ask] },
-    summary: `new efforts in this project: ${now ? `their usual answer is ${now}` : 'no usual answer yet'}. To ask, give \`ask\` to the question tool as it stands, no answer filled in; the hook writes the option they pick`,
+    summary: `new efforts in ${project ? `the project ${project}` : 'this project'}: ${now ? `their usual answer is ${now}` : 'no usual answer yet'}. To ask, give \`ask\` to the question tool as it stands, no answer filled in; the hook writes the option they pick`,
   };
 }
 
@@ -6291,7 +6329,7 @@ function grants(root, args) {
     options: [...(from ? [{ label: 'The same as its vision', description: `It may do what ${from} lets all of its efforts do.` }] : []), ...LET(acts)],
   };
   // Asked from a session in another repository, whose hook would look there: the question says where.
-  if (args.flags.elsewhere) ask.question = ask.question.replace(' do without', ` in the project ${where.main.replace(/\\/g, '/')} do without`);
+  if (args.flags.elsewhere) ask.question = ask.question.replace(' do without', () => ` in the project ${where.main.replace(/\\/g, '/')} do without`);
   const refused = effort ? refusedOf(aepDir, effort) : [];
   // What this answer does not reach, so nobody takes a yes back and believes it gone.
   const alone = vision ? ownYes(where, vision) : [];

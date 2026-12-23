@@ -51,7 +51,7 @@ credit or quota, or the service is down. It can be any of them: the forge's own
 runners, another CI, a preview host, a scanner. Under `bypass: allowed`, `land`
 passes GitHub's own by itself. For any other, read what the check says and its
 page. A bypass passes every rule at once, so see first that no review or other check
-is still wanted. Where nothing is required, `land` merges and notes in the spec which
-of GitHub's own never started. Where the service itself says it never ran, and what it would have checked
+is still wanted. Where the service itself says it never ran, and what it would have checked
 passes here, `land --bypass "<the service, and its own words>"`. One that ran and
 failed is a failure, always. Tell the human once, at the end, which bill waits.
+What nothing requires stops no merge: `land` names those GitHub never started.

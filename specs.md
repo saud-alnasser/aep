@@ -1482,9 +1482,10 @@ limit was reached, the repository's `gate:` passed on this head, and nothing els
 in the way, since `--admin` passes every rule at once: no review is wanted, every required
 check has reported, the branch's rules can be read and hold no other kind, and none takes an approval back at a
 push, which the note of the reason is. A check nothing requires stops no merge; those GitHub
-never started, by the same proof, are named in `checks.never_started` and in `summary`, and, where the
-repository requires none at all, once under `# Decisions` before the merge. Where a required one passed the note is left out,
-since its push would run that check again. After a push it waits up
+never started, by the same proof, are named in `checks.never_started` and in `summary`, under a bypass too. Before the
+merge they are also written under `# Decisions`, once, where that push is free: the base's rules can be read and
+require no check, and no review counts, which a push could take back. A note a run was cut short
+before committing is taken back by the next, which writes its own. After a push it waits up
 to six seconds for the forge to show it. Then it
 merges with `gh pr merge --squash --match-head-commit <head>` (`--admin` under
 a bypass) and tidies. It prints `state`, the pull request, `summary` and

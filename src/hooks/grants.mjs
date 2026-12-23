@@ -103,7 +103,7 @@ export function readQuestion(asked) {
   const [, before, project] = /^(What may .+?) in the project (.+) do without asking you again\?$/.exec(asked?.question ?? '') ?? [];
   if (project) {
     const found = readQuestion({ ...asked, question: before === EACH ? EVERY : `${before}${ENDS}` });
-    return found && !found.older ? { ...found, project } : null;
+    return found && !found.older && found.every === (before === EACH) ? { ...found, project } : null;
   }
   const asIs = (want) => asked.header === want.header && !asked.multiSelect && asked.options?.length === want.options.length
     && want.options.every((option, i) => asked.options[i].label === option.label && asked.options[i].description === option.description);
