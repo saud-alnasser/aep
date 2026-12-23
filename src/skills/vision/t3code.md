@@ -54,7 +54,8 @@ thread that failed or stopped mid-run to carry on. Read each new report
 (`t3_thread_read`) and the effort's `spec.md` on its branch; answer a "needs:"
 from the grants or by asking the human (`[[skills/vision/orchestrating]]`).
 Answer a thread with `t3_thread_send`, ending with the report-back
-paragraph again; where its worktree is gone, `aep open <effort>` from the main
+paragraph again, and starting with the line `aep launch <effort> --goal` prints, if any: its goal
+ended as it went to wait. Where its worktree is gone, `aep open <effort>` from the main
 checkout first. Name a thread to the human by its `link`.
 
 Arm the heartbeat (`[[skills/catchup]]`) as `[[skills/catchup/timers]]` says.

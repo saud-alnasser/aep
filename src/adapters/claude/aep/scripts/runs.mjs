@@ -9,7 +9,7 @@
 //   threadIn(sessions, thread)          the live session of an effort's thread, and what it was known by, or null
 //   oneAtATime(scratch, effort, act)    `act()`, while no other command starts that effort
 //   launchText(kind, values)            one text of the launch template, filled in
-//   goalAgain(scratch, effort)          the goal that ended when the effort's thread went to wait, or ''
+//   goalAgain(scratch, effort)          the goal, one line, that ended when the effort's thread went to wait, or ''
 //
 // Each is one file in the main checkout's scratch, one machine's knowledge and
 // never committed. `key` is what stays the same for a thread: T3 Code's thread
@@ -56,7 +56,7 @@ export function launchText(kind, values) {
  */
 export function goalAgain(scratch, effort) {
   const thread = readThread(scratch, effort);
-  return thread?.app === 'T3 Code' && thread.goal ? `${launchText('text', { effort }).split('\n')[0]}\n\n` : '';
+  return thread?.app === 'T3 Code' && thread.goal ? launchText('text', { effort }).split('\n')[0] : '';
 }
 
 /** Whether `here` runs it: the same thread, by either of its ids, or where one of them has none, the same app. */
@@ -104,16 +104,17 @@ const within = (dir, top) => norm(dir) === norm(top) || norm(dir).startsWith(`${
 
 /**
  * The live session of an effort's thread: `{ session, by }`, or null. By its
- * `key`, else by the effort's own `name`, else by the `folder` it works in, which
+ * `key`, else by one of the `names` it goes by, inside this checkout, `home`, since
+ * another project's effort may be called the same; else by the `folder` it works in, which
  * may as well be a person's own: `by` says which. A folder that holds the other
  * efforts' worktrees, `trees`, is not where those are worked on. `except` is the session that asks.
  */
-export function threadIn(sessions, { key = null, name = null, dir = null, trees = null, except = null } = {}) {
+export function threadIn(sessions, { key = null, names = [], home = null, dir = null, trees = null, except = null } = {}) {
   const alive = (sessions ?? []).filter((item) => item.pid && (!except || item.sessionId !== except));
   const busiest = (list) => list.find((item) => item.status === 'busy') ?? list[0] ?? null;
   const found = {
     key: key && alive.filter((item) => item.sessionId === key || item.id === key),
-    name: name && alive.filter((item) => item.name === name),
+    name: alive.filter((item) => names.includes(item.name) && [home, dir].some((top) => top && within(item.cwd, top))),
     folder: dir && alive.filter((item) => within(item.cwd, dir) && !(trees && within(item.cwd, trees) && !within(dir, trees))),
   };
   for (const [by, list] of Object.entries(found)) if (list && list.length) return { session: busiest(list), by };
@@ -128,7 +129,22 @@ export function oneAtATime(scratch, effort, act) {
   const file = path.join(scratch, effort, 'launch.lock');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const held = fs.statSync(file, { throwIfNoEntry: false });
-  if (held && Date.now() - held.mtimeMs > START_MS) fs.rmSync(file, { force: true });
+  if (held && Date.now() - held.mtimeMs > START_MS) {
+    // Moved away first: of two that find it stale, only one moves it, and the other finds a new one.
+    const aside = `${file}.${process.pid}`;
+    try {
+      fs.renameSync(file, aside);
+      const moved = fs.statSync(aside);
+      if (Date.now() - moved.mtimeMs <= START_MS) {
+        fs.renameSync(aside, file);
+        return null;
+      }
+    } catch {
+      return null;
+    } finally {
+      fs.rmSync(aside, { force: true });
+    }
+  }
   try {
     fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
   } catch (error) {
@@ -138,6 +154,7 @@ export function oneAtATime(scratch, effort, act) {
   try {
     return act();
   } finally {
-    fs.rmSync(file, { force: true, maxRetries: 3 });
+    // Only its own: one that took too long may find another's here.
+    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === String(process.pid)) fs.rmSync(file, { force: true, maxRetries: 3 });
   }
 }

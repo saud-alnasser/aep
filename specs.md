@@ -330,8 +330,10 @@ apps with `/aep:vision <slug>` in the other one, and nothing is done twice.
 
 Where the provider supports a completion condition (Claude Code's `/goal`), the
 launch prompt starts with one built from the effort's checks, which an effort that can only
-wait also meets: else each stop sends it back to work with nothing to do. A met goal is cleared, so in T3 Code the message that
-wakes the thread sets it again. Claude Code takes
+wait also meets: else each stop sends it back to work with nothing to do. A met goal is
+cleared, so in T3 Code the message that wakes the thread, and the vision's answer to a "needs:"
+(`launch --goal`), set it again; Claude Code runs no command from another session's message,
+and there the notice that a session stopped does that work. Claude Code takes
 the whole message after `/goal` as the condition and refuses more than 4,000
 characters, so the prompt stays short and the brief lives in the draft spec and
 the vision file; only a message sets a goal, never the effort itself. Every
@@ -1141,7 +1143,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
 | `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--clear] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
-| `launch <effort> [--app <app>] [--environment <id>] [--to <session>] [--again] [--brief]` | starts the thread of an open effort, or prints how its app does; `--brief` tells a thread its app started what to do |
+| `launch <effort> [--app <app>] [--environment <id>] [--to <session>] [--again] [--brief \| --goal]` | starts the thread of an open effort, or prints how its app does; `--brief` tells a thread its app started what to do |
 | `take <vision> [--app <app>] [--environment <id>]` | this session runs the vision from now on, and whom to tell |
 | `project` | the instructions of a Claude project on this repository |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
@@ -1488,14 +1490,14 @@ spec and the roster, the first message from `launch.template`. In Claude Code it
 `t3_thread_launch` call, linked back to the vision's thread; in a Claude project it prints a
 `Start:` line, and `--brief` gives the thread that line made its instructions. Run again it
 starts nothing twice, and one lock keeps two commands from starting the same effort. Its
-thread is known by its session, else by the effort's name, else by the folder it works in,
+thread is known by its session, else by its name inside this checkout, else by the folder it works in,
 and `known_by` says which, since a folder may hold somebody's own session. The `state` is
 `started`, `to start`, `working`, `there` (idle), `resumed` (one that ended, carried on with
 `--bg --resume`), `starting` (another command has it), `not seen` (given in an app whose
 threads AEP cannot list) or `to run here`: in any other app the vision's session runs its
 efforts itself. A session of Claude's gets a model of Anthropic's or none; with no roster no
 model is named. What was started is kept in `.aep/scratch/<effort>/thread.json`;
-`--again` starts a new one where that thread is known to be gone. It refuses for a vision
+`--again` starts a new one where that thread is known to be gone, and never beside one at work. It refuses for a vision
 another session runs.
 
 **take.** `take <vision>` (`--environment` in T3 Code, for the way back) writes `.aep/scratch/runs/<vision>.json`: the app, the session and

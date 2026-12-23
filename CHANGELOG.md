@@ -36,7 +36,7 @@ apps by opening it in the other one.
 - **A change that can only wait is left to wait.** The goal its thread starts with counted that
   as giving up, so the thread was sent back to work again and again, each time reading its
   whole conversation. It may now stop once it says what it waits for,
-  and in T3 Code the message that wakes it sets the goal again.
+  and in T3 Code the message or answer that wakes it sets the goal again.
 - **A map's row may be a name alone.** It was counted as a change of its own beside the
   one it named.
 

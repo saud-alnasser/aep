@@ -2,6 +2,7 @@
 // from one app to another, and prints what a Claude project is told.
 //
 //   node .aep/scripts/aep.mjs launch <effort> [--to <session>] [--environment <id>] [--app <app>] [--again] [--brief]
+//   node .aep/scripts/aep.mjs launch <effort> --goal
 //   node .aep/scripts/aep.mjs take <vision> [--app <app>] [--environment <id>]
 //   node .aep/scripts/aep.mjs project
 //
@@ -20,21 +21,26 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
 import { sessionOf } from './contract.mjs';
-import { claudeCommand, cleanEnv, launchText, oneAtATime, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
+import { claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, readRun, readThread, sameRun, sessionsIn, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
 /** The apps by the word `--app` takes. A project's threads look like any session of Claude's, so theirs is always said. */
 const APPS = { ...Object.fromEntries(RUNTIMES.map(({ name, page }) => [page, name])), 'claude-projects': 'Claude Projects', other: OTHER };
 const pageOf = (app) => (app === OTHER ? 'orchestrating' : Object.keys(APPS).find((page) => APPS[page] === app) ?? null);
+/** How long a session just started may be missing from Claude's list. */
+const JUST_MS = 60000;
 /** The apps whose threads are in Claude's own list of sessions, so one that is not there has ended. */
 const LISTED = ['Claude Code', 'Claude Projects'];
 
 const stop = (reason, extra = {}) => ({ code: 1, output: { stop: reason, ...extra, summary: `stopped: ${reason}` } });
 const slashed = (dir) => dir.replace(/\\/g, '/');
 
-/** This session as a run knows it: where it runs that already, and nobody says otherwise, in the app that was said then. */
-const asRun = (run, here, flags) => (run && !flags.app && run.key && sameRun(run, here) ? { ...here, app: run.app } : here);
+/** Whether `app` was said and is not to be seen: a project's session looks like any of Claude's, and another app like none. */
+const unseen = (app, seen) => (app === 'Claude Projects' && seen === 'Claude Code') || seen === OTHER;
+
+/** This session as a run knows it: where it runs that already, and nobody says otherwise, in the app that was said then and cannot be seen now. */
+const asRun = (run, here, flags) => (run && !flags.app && run.key && sameRun(run, here) && unseen(run.app, here.app) ? { ...here, app: run.app } : here);
 
 /** This session: its app, and what stays the same for its thread. */
 export function hereIs(flags = {}, env = process.env) {
@@ -65,13 +71,15 @@ function takeRun({ aep, scratch }, vision, here, name) {
 const myName = (sessions, here, fallback) => sessions?.find((item) => item.sessionId === here.session)?.name ?? fallback;
 
 /**
- * An effort's thread as far as it can be told: `{ live, by, known, seen }`. `seen` is
+ * An effort's thread as far as it can be told: `{ live, by, known, seen, other }`. `seen` is
  * false where one was started that no list here would show, so its silence means nothing.
+ * `other` is a session in its folder that is not its thread: none was started, or that one ended.
  */
 function threadOf(at, effort, sessions, here) {
   const known = readThread(at.scratch, effort.effort);
-  const found = threadIn(sessions, { key: known?.key === here.session ? null : known?.key, name: effort.name, dir: effort.surface, trees: path.join(at.aep, 'worktrees'), except: here.session });
-  return { live: found?.session ?? null, by: found?.by ?? null, known, seen: Boolean(found) || !known || (sessions !== null && LISTED.includes(known.app) && Boolean(known.key)) };
+  const found = threadIn(sessions, { key: known?.key === here.session ? null : known?.key, names: [effort.name, known?.name].filter(Boolean), home: at.where.main, dir: effort.surface, trees: path.join(at.aep, 'worktrees'), except: here.session });
+  const listed = sessions !== null && LISTED.includes(known?.app) && Boolean(known.key);
+  return { live: found?.session ?? null, by: found?.by ?? null, known, seen: Boolean(found) || !known || listed, other: found?.by === 'folder' && (!known || listed) };
 }
 
 /** The way a report reaches the session that runs the vision, for a thread in `from`. */
@@ -95,6 +103,10 @@ function launch(root, { flags, positional: [wanted] }, env) {
   const here = hereIs(flags, env);
   if (!here.app) return stop(`--app is one of ${Object.keys(APPS).join(', ')}`);
   // Asked for by the thread itself, which its app has already started.
+  if (flags.goal) {
+    const goal = goalAgain(at.scratch, effort.effort);
+    return { code: 0, output: { effort: effort.effort, goal: goal || null, ...(goal ? { text: `${goal}\n` } : {}), summary: goal ? 'start your answer with this line, so that the thread has its goal again' : `${effort.effort} was started with no goal a message can set again` } };
+  }
   if (flags.brief) return brief(at, effort, values, here, flags, env);
   const run = vision ? readRun(at.scratch, vision.slug) : null;
   if (!sameRun(run, here)) {
@@ -120,11 +132,11 @@ function brief(at, effort, values, here, flags, env) {
 function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   const { app } = here;
   const sessions = sessionsIn(env);
-  const { live, by, known, seen } = threadOf(at, effort, sessions, here);
+  const { live, by, known, seen, other } = threadOf(at, effort, sessions, here);
   const its = live?.name ?? known?.name ?? effort.name;
   const answer = (state, summary) => ({ code: 0, output: { effort: effort.effort, state, thread: its, app: known?.app ?? null, ...(by ? { known_by: by } : {}), summary } });
-  const own = by === 'folder' ? '. It is known only by the folder it works in: where it is somebody\'s own and not this effort\'s thread, launch with --again' : '';
-  if (live?.status === 'busy' && !(by === 'folder' && flags.again)) {
+  const own = other ? '. It is known only by the folder it works in: where it is somebody\'s own and not this effort\'s thread, launch with --again' : '';
+  if (live?.status === 'busy' && !(other && flags.again)) {
     return answer('working', `"${its}" is working on ${effort.effort} now, so nothing was started. Send it a message where it needs one${own || '. To move the work away from it, have it stop first'}`);
   }
   if (live && !flags.again) {
@@ -133,6 +145,10 @@ function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   // In T3 Code the thread list is the agent's to read, and the answer below says to.
   if (!live && !seen && !flags.again && !(known.app === app && ['T3 Code', 'Claude Projects'].includes(app))) {
     return answer('not seen', `"${its}" was given ${effort.effort} in ${known.app}, ${new Date(known.at).toLocaleString()}, and AEP cannot see from here whether it works, so nothing was started. Look for it there. Where it is gone, or has stopped after you told it "${handedOver(effort, app)}", launch with --again`);
+  }
+  // One started a moment ago may not be on the list yet.
+  if (!live && !flags.again && app === 'Claude Code' && known?.app === app && Date.now() - Date.parse(known.at) < JUST_MS && !(sessions ?? []).some((item) => [item.id, item.sessionId].includes(known.key))) {
+    return answer('starting', `"${its}" was started less than a minute ago and is not on Claude's list yet, so nothing was started. Launch again in a minute`);
   }
   if (vision && !run) takeRun(at, vision, here, myName(sessions, here, vision.name));
   // A session of Claude's runs a model of Anthropic's, whatever else the roster has.
@@ -149,7 +165,7 @@ function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   if (app === 'T3 Code') {
     // Only a thread of Claude's takes a goal; another provider's reads the word as text.
     const goal = !model?.provider || /anthropic|claude/i.test(model.provider);
-    keep({ goal: goal && Boolean(model?.provider) });
+    keep({ goal });
     return { code: 0, output: {
       ...base, state: 'to start',
       t3_thread_launch: {
@@ -177,7 +193,7 @@ function begin(root, at, { effort, vision, run, here, values, flags, env }) {
   const started = spawnSync(program, words, { cwd: effort.surface, encoding: 'utf8', timeout: 90000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: cleanEnv(env) });
   const said = `${started.stdout ?? ''}${started.stderr ?? ''}`.trim();
   // Its answer may be cut off or worded anew, and the session be there all the same.
-  const id = /backgrounded\s+\S+\s+([0-9a-f]{6,})/.exec(said)?.[1] ?? threadIn(sessionsIn(env), { name: effort.name, except: here.session })?.session.sessionId ?? null;
+  const id = /backgrounded\s+\S+\s+([0-9a-f]{6,})/.exec(said)?.[1] ?? threadIn(sessionsIn(env)?.filter((item) => !(sessions ?? []).some((old) => old.sessionId === item.sessionId)), { names: [effort.name], dir: effort.surface })?.session.sessionId ?? null;
   if (!id) return stop(`claude --bg did not start it: ${started.error?.message ?? (said.split(/\r?\n/).slice(-3).join(' ') || `exit ${started.status}`)}`, { message });
   keep({ key: id });
   return { code: 0, output: {
@@ -206,8 +222,10 @@ function take(root, { flags, positional: [wanted] }, env) {
   takeRun(at, vision, here, name);
   const moved = Boolean(was) && !self;
   const threads = at.board.efforts.filter((effort) => effort.vision === vision.slug).map((effort) => {
-    const { live, known, seen } = threadOf(at, effort, sessions, here);
-    return { effort: effort.effort, thread: live?.name ?? known?.name ?? null, app: known?.app ?? null, state: live ? live.status ?? 'alive' : !known ? 'none known' : seen ? 'ended' : 'AEP cannot see it' };
+    const { live, by, known, seen, other } = threadOf(at, effort, sessions, here);
+    // A session that only stands in its folder may be the person's own: named, and never told anything.
+    if (other) return { effort: effort.effort, thread: known?.name ?? null, app: known?.app ?? null, state: known ? 'ended' : 'none known', in_its_folder: live.name };
+    return { effort: effort.effort, thread: (by !== 'folder' && known?.app !== 'T3 Code' ? live?.name : null) ?? known?.name ?? live?.name ?? null, app: known?.app ?? null, state: live ? live.status ?? 'alive' : !known ? 'none known' : seen ? 'ended' : 'AEP cannot see it' };
   });
   const ended = moved && LISTED.includes(was.app) && sessions !== null && !threadIn(sessions, { key: was.key ?? was.session });
   const environment = typeof flags.environment === 'string' ? flags.environment : null;

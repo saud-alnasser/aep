@@ -312,7 +312,7 @@ export function notesOf(aep, efforts, { repo = null, base = null } = {}) {
 function landedSince(repo, base, aepRel, since) {
   const out = [];
   let at = 0;
-  for (const line of (git(repo, ['log', '--no-renames', '--diff-filter=A', '--format=@%ct', '--name-only', `--since=${Math.floor(since / 1000)}`, base, '--', `:(glob)${aepRel}/efforts/*/spec.md`]) ?? '').split(/\r?\n/)) {
+  for (const line of (git(repo, ['log', '--first-parent', '-m', '--no-renames', '--diff-filter=A', '--format=@%ct', '--name-only', `--since=${Math.floor(since / 1000)}`, base, '--', `:(glob)${aepRel}/efforts/*/spec.md`]) ?? '').split(/\r?\n/)) {
     if (line.startsWith('@')) at = Number(line.slice(1)) * 1000;
     else if (line) out.push({ effort: path.posix.basename(path.posix.dirname(line)), at });
   }

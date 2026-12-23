@@ -235,16 +235,17 @@ function sleepersOf(efforts, views) {
   const circle = list.map((item) => circleIn(list, item.effort, item.left)).find(Boolean) ?? null;
   return {
     circle,
-    due: waits.filter((effort) => view(effort.effort)?.due).map((effort) => ({ name: effort.effort, message: effort.wait.message })),
+    due: waits.filter((effort) => view(effort.effort)?.due).map((effort) => ({ name: effort.effort, message: effort.wait.message, plain: effort.wait.plain ?? effort.wait.message })),
     stuck: waits.map((effort) => ({ name: effort.effort, gone: effort.wait.gone, down: effort.wait.left.filter(down) })).filter((item) => item.gone.length || item.down.length),
     hub: hub ? { name: hub.name, title: hub.title, waits: asleep.map((effort) => ({ name: effort.effort, needs: effort.wait.needs })) } : null,
   };
 }
 
 /** What becomes of the timer after this beat. */
-function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) {
+function timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, last, now }) {
   const open = views.filter((view) => view.state !== 'done');
-  if (heartbeat.told) return null;
+  // One armed before, by an older release or in another app, is ended once.
+  if (heartbeat.told) return ['keep', 'once', 'pause'].includes(last?.timer) ? { act: 'remove', why: 'its app says when a thread stops' } : null;
   if (!heartbeat.minutes) return { act: 'remove', why: 'it is off here' };
   if (!open.length) {
     const [vision] = visions;
@@ -310,7 +311,7 @@ export function reportOf({ scope, efforts, merged = [], visions = [], free = nul
   const room = threads === null ? ready.length : Math.max(0, threads - busy);
   const sleep = sleepersOf(efforts, views);
   const counts = Object.fromEntries(Object.keys(STATES).map((state) => [state, views.filter((view) => view.state === state && !view.unknown).length]));
-  let timer = beat ? timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, now }) : null;
+  let timer = beat ? timerFor({ efforts, views, scope, visions, heartbeat, resume, ready, last, now }) : null;
   // A timer that was paused, or held one wake-up, has no interval to keep.
   const was = !last ? null : now - last.at < SAME_MS && !['pause', 'once'].includes(last.timer) ? last.was ?? null : last.timer ?? null;
   if (timer?.act === 'keep' && ['pause', 'once'].includes(was)) timer = { act: 'set', why: was === 'once' ? 'it held one wake-up' : 'it was paused' };
@@ -550,7 +551,7 @@ function stepsOf(report, page, added = [], written = false, alone = null) {
   const lines = [`${page ? howToShow(page, { written, ...alone }) : 'show: the report above, copied line by line.'} What you did comes after it.`];
   const landed = report.changes.filter((change) => change.state === 'done' && change.name).map((change) => change.name);
   const { due, stuck, hub, circle } = report.sleep;
-  if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].message}`);
+  if (report.scope.type === 'effort' && due.length) lines.push(`go on: ${due[0].plain}`);
   else for (const item of due) lines.push(report.kind === 'heartbeat' && report.wake !== 'off' ? `wake: ${item.name}, whose wait is over, unless it runs already; send it, word for word: ${item.message}` : `its wait is over: ${item.name}; on the human's word, send it: ${item.message}`);
   if (circle) lines.push(`a circle: ${circle.join(' waits for ')}, so none goes on. Have one copy in what it needs, cut that loose to land first, or do it after, then aep wait ${circle[0]} --done`);
   for (const item of stuck) lines.push(`stuck: ${item.name} waits for ${[...item.gone.map((name) => `${name}, which is neither open nor landed`), ...item.down.map((name) => `${name}, whose thread is down`)].join(' and ')}: see to that one first, or have it wait no longer (aep wait ${item.name} --done)`);

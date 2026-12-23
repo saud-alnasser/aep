@@ -5430,6 +5430,19 @@ section('catchup', async () => {
   eq(nowOf('{"efforts":{"1-csv-export":{"thread":"running","why":"runs the full suite"}}}'), ['runs the full suite', null], 'what a beat says of a running thread stands in its place');
   says('reads what #41 gave');
   eq(nowOf(), ['reads what #41 gave', null], 'a note written after that landing is true');
+  // Merged with a merge commit, its own commits are older than the note; the merge is not.
+  git(repo, 'checkout', '-q', '-b', '42-lexer');
+  write(repo, '.aep/efforts/42-lexer/spec.md', '---\nstatus: implemented\ntitle: The lexer\n---\n\n# Outcome\n\nIt lexes.\n');
+  git(repo, 'add', '.aep/efforts/42-lexer');
+  const long = new Date(Date.now() - 2 * 86400000).toISOString();
+  spawnSync('git', ['commit', '-q', '-m', 'feat: the lexer'], { cwd: repo, windowsHide: true, env: { ...ENV, GIT_COMMITTER_DATE: long, GIT_AUTHOR_DATE: long } });
+  git(repo, 'checkout', '-q', held);
+  says('waiting for #42', 5 * MIN);
+  eq(nowOf()[0], 'waiting for #42', 'a wait for one still on its branch is shown');
+  git(repo, 'merge', '-q', '--no-ff', '-m', 'Merge the lexer', '42-lexer');
+  git(repo, 'branch', '-D', '42-lexer');
+  eq(nowOf()[1], 'the note of 1-csv-export (#42 has landed since)', 'and is over once a merge commit brought it');
+  says('reads what #41 gave');
   eq(nowOf('{"efforts":{"1-csv-export":{"thread":"waiting","why":"a check in CI"}}}')[0], null, 'under a wait the beat words itself, no note says otherwise');
   says('writes the rows', 3 * 60 * MIN);
   eq(nowOf()[1], 'the note of 1-csv-export (more was committed since)', 'work committed hours after a note says it is over');
@@ -7457,7 +7470,8 @@ section('waits', async () => {
   const [wake] = r.out.wakes ?? [];
   ok(/^#1 · The api has landed/.test(wake?.message ?? ''), 'a thread AEP did not start with a goal is told no goal', wake);
   write(repo, '.aep/scratch/2-page/thread.json', JSON.stringify({ app: 'T3 Code', goal: true, name: 'x', at: new Date().toISOString() }));
-  ok(/^\/goal Effort 2-page is closed by [^\n]*Or it waits: [^\n]*\n\n#1 · The api has landed/.test(aep(repo, 'close', '1-api').out.wakes?.[0]?.message ?? ''), 'one that was gets it back, since it ended when the thread went to wait', aep(repo, 'close', '1-api').out);
+  ok(/^\/goal Effort 2-page is closed by [^\n]*Or it waits: [^\n]* #1 · The api has landed/.test(aep(repo, 'close', '1-api').out.wakes?.[0]?.message ?? ''), 'one that was gets it back, since it ended when the thread went to wait', aep(repo, 'close', '1-api').out);
+  ok(!/go on: \/goal/.test(aep(repo, 'catchup', '2-page', '--beat').text) && /go on: #1/.test(aep(repo, 'catchup', '2-page', '--beat').text), 'and its own beat says it without', aep(repo, 'catchup', '2-page', '--beat').text);
   fs.rmSync(path.join(repo, '.aep', 'scratch', '2-page', 'thread.json'));
   ok(r.out.wakes?.length === 1 && wake.effort === '2-page' && wake.thread === '#2 · The page' && /#1 · The api has landed as [0-9a-f]+\. 2-page waited for it, for: the list endpoint\. Run aep wait 2-page --done, merge main in, then: draw the list/.test(wake.message) && /word for word/.test(r.out.next), 'once it landed, tidying it gives the message that wakes who waited', r.out);
   ok(aep(repo, 'close', '1-api').out.wakes?.length === 1 || aep(repo, 'wait').out.waits?.some((item) => item.effort === '2-page' && item.over), 'and until that one goes on, it is still said');
@@ -7647,6 +7661,7 @@ const list = () => JSON.parse(fs.readFileSync(file, 'utf8'));
 const [first, ...rest] = process.argv.slice(2);
 if (first === 'agents') { if (fs.existsSync(new URL('mute', here))) process.exit(1); process.stdout.write(JSON.stringify(list())); }
 else {
+  if (fs.existsSync(new URL('broken', here))) { console.error('not signed in'); process.exit(1); }
   const said = (flag) => { const at = process.argv.indexOf(flag); return at < 0 ? null : process.argv[at + 1]; };
   const resumed = said('--resume');
   const id = resumed ? resumed.slice(0, 8) : String(10000000 + list().length);
@@ -7756,13 +7771,24 @@ else {
   sessions([vision, at(repo, named)]);
   r = aep(claude, 'launch', '3-pay');
   ok(r.out.state === 'there' && r.out.known_by === 'name' && started().length === 2, 'a thread that never entered the worktree is known by its name', r.out);
+  sessions([vision, at(path.join(tempDir('apps-clone'), 'repo'), named, { status: 'busy' })]);
+  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 3, 'one of that name in another checkout is not');
+  fresh();
   sessions([vision, at(surface('3-pay'), 'my own look')]);
+  aep(other, 'take', 'shop');
+  r = aep(claude, 'take', 'shop');
+  ok(!r.out.tell.some((item) => item.to === 'my own look') && r.out.threads.find((item) => item.effort === '3-pay')?.in_its_folder === 'my own look', 'and is named, never written to, when the vision moves', r.out);
   r = aep(claude, 'launch', '3-pay');
-  ok(r.out.state === 'there' && r.out.known_by === 'folder' && /--again/.test(r.out.summary) && started().length === 2, 'a session known only by its folder is named as maybe somebody\'s own', r.out);
-  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 3, 'and --again starts the thread beside it');
+  ok(r.out.state === 'there' && r.out.known_by === 'folder' && /--again/.test(r.out.summary) && started().length === 3, 'a session known only by its folder is named as maybe somebody\'s own', r.out);
+  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 4, 'and --again starts the thread beside it');
+  // The same folder, where a thread was given it: renamed or not, one at work is never doubled.
+  write(repo, '.aep/scratch/3-pay/thread.json', JSON.stringify({ app: 'T3 Code', key: null, name: named, at: new Date().toISOString() }));
+  sessions([vision, at(surface('3-pay'), 'renamed since', { status: 'busy' })]);
+  r = aep(claude, 'launch', '3-pay', '--again');
+  ok(r.out.state === 'working' && started().length === 4, 'a thread at work under another name is never doubled, not even with --again', r.out);
   fresh();
   sessions([vision, at(surface('1-list'), 'elsewhere', { status: 'busy' })]);
-  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 4, 'one in another effort\'s worktree is not taken for it');
+  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 5, 'one in another effort\'s worktree is not taken for it');
 
   // Two at once, and one that died while it held the lock.
   fresh();
@@ -7770,17 +7796,28 @@ else {
   const lock = path.join(path.dirname(thread3), 'launch.lock');
   fs.writeFileSync(lock, '1');
   r = aep(claude, 'launch', '3-pay');
-  ok(r.code === 0 && r.out.state === 'starting' && started().length === 4, 'while another command starts it, nothing is started', r.out);
+  ok(r.code === 0 && r.out.state === 'starting' && started().length === 5, 'while another command starts it, nothing is started', r.out);
   const old = new Date(Date.now() - 10 * 60000);
   fs.utimesSync(lock, old, old);
-  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 5 && !fs.existsSync(lock), 'a lock of a command that died is passed, and none is left');
+  ok(aep(claude, 'launch', '3-pay').out.state === 'started' && started().length === 6 && !fs.existsSync(lock), 'a lock of a command that died is passed, and none is left');
+  sessions([vision]);
+  r = aep(claude, 'launch', '3-pay');
+  ok(r.out.state === 'starting' && started().length === 6, 'one started a moment ago and not listed yet is not started again', r.out);
+  // A start that fails, beside an idle session of the same name.
+  sessions([vision, at(repo, named)]);
+  write(bin, 'broken', '');
+  r = aep(claude, 'launch', '3-pay', '--again');
+  ok(r.code === 1 && /not signed in/.test(r.out.stop), 'a start that failed is said, not taken for the old session', r.out);
+  fs.rmSync(path.join(bin, 'broken'));
 
   // Given in T3 Code, looked for from Claude Code.
   write(repo, '.aep/scratch/3-pay/thread.json', JSON.stringify({ app: 'T3 Code', key: null, name: named, at: new Date().toISOString() }));
   sessions([vision]);
   r = aep(claude, 'launch', '3-pay');
-  ok(r.code === 0 && r.out.state === 'not seen' && /carried on in Claude Code/.test(r.out.summary) && started().length === 5, 'a thread in an app AEP cannot list is looked for there, never doubled', r.out);
-  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 6, 'until its end is known');
+  ok(r.code === 0 && r.out.state === 'not seen' && /carried on in Claude Code/.test(r.out.summary) && started().length === 6, 'a thread in an app AEP cannot list is looked for there, never doubled', r.out);
+  ok(aep(claude, 'launch', '3-pay', '--again').out.state === 'started' && started().length === 7, 'until its end is known');
+  write(repo, '.aep/scratch/3-pay/thread.json', JSON.stringify({ app: 'T3 Code', key: null, goal: true, name: named, at: new Date().toISOString() }));
+  ok(/^\/goal Effort 3-pay [^\n]*until then\.\n$/.test(aep(claude, 'launch', '3-pay', '--goal').text) && aep(claude, 'launch', '1-list', '--goal').out.goal === null, 'the goal an answer sets again is printed for a thread of T3 Code that had one');
 
   // Whatever the roster holds, a session of Claude's runs a model of Claude's; with no roster, none is named.
   const last = () => started().at(-1).args;
@@ -7801,6 +7838,9 @@ else {
   // The app says when a thread stops, so no timer is asked for there, unless the human set one.
   aep(claude, 'take', 'shop');
   const timer = () => /^timer:.*$/m.exec(aep(claude, 'catchup', 'shop', '--beat').text)?.[0] ?? '';
+  eq([timer(), timer()].map((line) => /^timer: remove/.test(line)), [true, false], 'one that T3 Code\'s beats left is ended, once');
+  const kept = path.join(repo, '.aep', 'scratch', 'catchup', 'vision.shop.json');
+  fs.rmSync(kept);
   eq(timer(), '', 'in Claude Code a beat asks for no timer');
   ok(/its app says when a thread stops/.test(aep(claude, 'status').text), 'and status says why there is none');
   const beats = path.join(repo, '.aep', 'scratch', 'catchup', 'vision.shop.json');

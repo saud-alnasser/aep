@@ -4057,18 +4057,20 @@ function woken(where, effort) {
   const index = effortIndex(where);
   const wakes = waitsIn(where, index, base).filter((item) => item.landed.includes(effort)).map((item) => ({
     effort: item.effort, thread: specAt(where, item.effort, branchOr(index, item.effort) ?? base).title, landed: item.landed, left: item.left,
-    ...(item.over ? { message: wakeMessage(where, item, base) } : {}),
+    ...(item.over ? { message: wakeMessage(where, item, base).message } : {}),
   }));
   return wakes.length ? wakes : null;
 }
 
+/** What wakes the thread of one whose wait is over: `plain`, and `message`, with its goal again where it had one. */
 export function wakeMessage(where, item, base = knownBase(where)) {
   const landed = item.landed.map((name) => {
     const landing = landingOf(where, name, base);
     return `${specAt(where, name, base).title} has landed${landing ? ` as ${landing.id}` : ''}`;
   });
   const goal = goalAgain(path.join(aepIn(where.main, where), 'scratch'), item.effort);
-  return `${goal}${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
+  const plain = `${landed.join('; ')}. ${item.effort} waited for it, for: ${item.needs}. Run aep wait ${item.effort} --done, merge ${base} in, then: ${item.then}`;
+  return { plain, message: goal ? `${goal} ${plain}` : plain };
 }
 
 /** Adds to a landing's outcome whom it wakes, and ends the landed effort's own wait. */
@@ -4920,7 +4922,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const onBase = (name, of) => kept.once(name, tips.get(stageBase) ? `${tips.get(stageBase)} ${where.aepRel}` : null, of);
   const lastOf = new Map((index.size ? git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads'], { allowFail: true }) ?? '' : '')
     .split(/\r?\n/).filter(Boolean).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
-  const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? { message: wakeMessage(where, item, stageBase) } : {}) }]));
+  const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? wakeMessage(where, item, stageBase) : {}) }]));
   for (const effort of [...index.keys()].sort()) {
     let branch;
     try {
@@ -5471,7 +5473,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -6644,6 +6646,7 @@ const USAGE = [
   '         [--to <session>] [--environment <id>]          Code it starts the session, elsewhere it prints what',
   '                                                        starts one; never twice while one is there',
   '         --brief                                        what the thread itself is told',
+  '         --goal                                         the line an answer to one that waited starts with',
   '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
   '                                                        whom to tell; --app: t3code, claude-code,',
   '                                                        claude-projects or other, where AEP cannot see it',
