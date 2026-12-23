@@ -59,6 +59,7 @@ import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
+import { readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
   DEFAULTS, LONG_PATHS_COMMAND, actual, clearTree, diskGate, diskLimits, driveLetters, judgeTarget, longPathsEnabled,
@@ -400,8 +401,11 @@ export const RUNTIME_SETUP = [
  */
 export const RUNTIMES = [
   {
+    // A session of Claude's own that was started from a T3 Code thread keeps its
+    // variables, and is Claude Code all the same: its entry point says so.
     name: 'T3 Code',
     page: 't3code',
+    unless: (env) => env.CLAUDECODE === '1' && Boolean(env.CLAUDE_CODE_ENTRYPOINT) && env.CLAUDE_CODE_ENTRYPOINT !== 't3-code',
     detect: [{ env: 'T3CODE_THREAD_ID' }, { env: 'CLAUDE_CODE_ENTRYPOINT', equals: 't3-code' }, { prefix: 'T3_ACP_MCP_' }, { prefix: 'T3_MCP_' }],
     session: ['T3CODE_THREAD_ID', 'CLAUDE_CODE_SESSION_ID'],
   },
@@ -423,7 +427,7 @@ export function detectRuntime(env = process.env) {
     const value = env[rule.env];
     return rule.equals === undefined ? Boolean(value) : value === rule.equals;
   };
-  const runtime = RUNTIMES.find((entry) => entry.detect.some(hit));
+  const runtime = RUNTIMES.find((entry) => entry.detect.some(hit) && !entry.unless?.(env));
   if (!runtime) return null;
   const sessionVar = runtime.session.find((name) => env[name]);
   return { name: runtime.name, page: runtime.page, session: sessionVar ? env[sessionVar] : null };
@@ -4213,6 +4217,17 @@ function pullRequest(where, which) {
 }
 
 /** The pull request's required checks: `{ list }` (empty where none are required), or `{ error }`. */
+/** The head the forge shows of a pull request: `tip` as soon as it does, since it is a moment behind a push, else what it still shows. */
+function headSeen(where, number, tip, shown = pullRequest(where, number).pr?.headRefOid) {
+  let seen = shown;
+  for (let tries = 0; seen !== tip && tries < 6; tries += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    askAgain();
+    seen = pullRequest(where, number).pr?.headRefOid ?? seen;
+  }
+  return seen;
+}
+
 function requiredChecks(where, number) {
   // gh exits 8 while checks are pending and 1 when one failed, printing the JSON either way.
   const answer = forge(where.repo, ['pr', 'checks', String(number), '--required', '--json', 'name,state,bucket,link,description']);
@@ -4628,11 +4643,7 @@ function land(root, args) {
 
   // What was pushed is what the forge must be judging; it takes a moment to see a push.
   let tip = git(where.repo, ['rev-parse', branch]);
-  for (let tries = 0; remote && pr.headRefOid !== tip && tries < 4; tries += 1) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
-    askAgain();
-    pr.headRefOid = pullRequest(where, pr.number).pr?.headRefOid ?? pr.headRefOid;
-  }
+  if (remote) pr.headRefOid = headSeen(where, pr.number, tip, pr.headRefOid);
   if (remote && pr.headRefOid !== tip) {
     return out('waiting', about({ summary: `the forge still shows ${String(pr.headRefOid).slice(0, 7)} as the head of #${pr.number}, not the pushed ${tip.slice(0, 7)}`, next: 'land again in a moment' }));
   }
@@ -4704,8 +4715,8 @@ function land(root, args) {
       }
     }
     tip = git(where.repo, ['rev-parse', branch]);
-    const seen = pullRequest(where, pr.number).pr?.headRefOid;
-    if (remote && seen !== tip) {
+    const seen = remote ? headSeen(where, pr.number, tip) : tip;
+    if (seen !== tip) {
       return out('waiting', about({ grant, checks, head: tip, summary: `recorded the bypass; the forge has not seen ${tip.slice(0, 7)} yet`, next: `land again with --bypass "${why}"` }));
     }
     grant = pullRequestGrants(where, remote, pr.baseRefOid, tip);
@@ -4848,6 +4859,7 @@ function visionsOf(aepDir, { heartbeat, mine } = {}) {
       merge: artifact.fields.merge === 'auto' ? 'auto' : 'human',
       heartbeat: beat.every,
       beat: { ...beat, last: lastBeat(aepDir, `vision.${slug}`, beat) },
+      run: readRun(path.join(aepDir, 'scratch'), slug),
     };
   }).filter((vision) => vision.status !== 'done');
 }
@@ -5303,7 +5315,7 @@ function renderBoard(boards, colour = colours()) {
     for (const vision of board.visions ?? []) {
       const lowered = board.effort_cap && vision.effort_cap && vision.effort_cap !== board.effort_cap.level ? `, efforts capped at ${vision.effort_cap}` : '';
       const calls = vision.product === 'vision' ? ', product calls are the vision\'s' : '';
-      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${beatWords(vision.beat)})`);
+      out.push(`  vision ${vision.slug}${vision.title ? `: ${vision.title}` : ''} (${vision.status ?? 'no status'}${lowered}${calls}${vision.threads ? `, at most ${vision.threads} thread${vision.threads === 1 ? '' : 's'} at once` : ''}${vision.run ? `, run from ${vision.run.app}` : ''}${beatWords(vision.beat)})`);
       const merged = vision.merged ?? [];
       const open = vision.open ?? [];
       if (merged.length || open.length) out.push(`    merged ${merged.length ? merged.join(', ') : 'none'}; open ${open.length ? open.join(', ') : 'none'}`);
@@ -5454,7 +5466,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -5638,7 +5650,7 @@ function fold(root, args) {
  * asks for another model; `--log` records the pick in the effort's local log,
  * never a shared file.
  */
-function route(root, args) {
+export function route(root, args) {
   const where = locate(root);
   const [name] = args.positional;
   const effort = name ? pickEffort([...effortIndex(where).keys()], name) : null;
@@ -6477,8 +6489,9 @@ export async function run(argv, { cwdRoot = null } = {}) {
   if (command === 'usage') return usage(rest);
   if (command === 'word') return word(rest);
   if (['board', 'catchup', 'page'].includes(command)) return pageCommand(`${command}.mjs`, rest, cwdRoot);
+  if (['launch', 'take', 'project'].includes(command)) return pageCommand('launch.mjs', rest, cwdRoot, command);
   if (!COMMANDS[command]) {
-    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
+    return { code: 2, output: { stop: `unknown command "${command ?? ''}". Expected: ${[...Object.keys(COMMANDS), 'usage', 'board', 'catchup', 'page', 'launch', 'take', 'project', 'word'].join(', ')}`, summary: 'stopped: unknown command' } };
   }
   removals.clear();
   try {
@@ -6522,7 +6535,7 @@ function withRemovals(output) {
  * `board`, `catchup` and `page` are each the script of their name, imported
  * only when asked for, like `usage`. Its `run(root, args)` returns `{ code, output }`.
  */
-async function pageCommand(file, argv, cwdRoot) {
+async function pageCommand(file, argv, cwdRoot, command) {
   let args;
   try {
     args = parseArgs(argv);
@@ -6533,7 +6546,7 @@ async function pageCommand(file, argv, cwdRoot) {
   const root = cwdRoot ?? (args.flags.root ? resolveAepRoot(args.flags.root, null) : rootFromCwd());
   if (!root) return { code: 2, output: { stop: 'no .aep/ found here. Run from inside a repository that has one', summary: 'stopped: no .aep/ found' } };
   const { run: build } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), file)).href);
-  return askingOnce(() => build(root, args));
+  return askingOnce(() => build(root, args, command));
 }
 
 const HELP = ['help', '--help', '-h'];
@@ -6613,6 +6626,14 @@ const USAGE = [
   '                                                        name, they tried it',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
+  '  launch <effort> [--app <app>] [--again]               start its thread, the way this app does: in Claude',
+  '         [--to <session>] [--environment <id>]          Code it starts the session, elsewhere it prints what',
+  '                                                        starts one; never twice while one is there',
+  '         --brief                                        what the thread itself is told',
+  '  take <vision> [--app <app>]                           run a vision from this session, in this app, and',
+  '                                                        whom to tell; --app: t3code, claude-code or',
+  '                                                        claude-projects, where AEP cannot see it',
+  '  project                                               the instructions a Claude project is given',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',
   '        [--escalate <why>] [--avoid <model>]            model that can run now, else its fallback; --when',
@@ -6648,7 +6669,7 @@ async function main() {
   if (!result.printed) {
     const { text, ...rest } = result.output;
     const human = result.help
-      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade'].includes(argv[0]) && !argv.includes('--json') && text);
+      || (['status', 'catchup', 'page', 'check', 'bodies', 'settings', 'upgrade', 'launch', 'project'].includes(argv[0]) && !argv.includes('--json') && text);
     process.stdout.write(human ? text : `${JSON.stringify(text === undefined ? result.output : rest, null, 2)}\n`);
   }
   process.exitCode = result.code;

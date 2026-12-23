@@ -46,7 +46,8 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
 - [[skills/show]]: a version is ready to be seen or tried: a prototype, a vision's product every three or four merges, an effort whose visible part first works; or the human asks to see or try the latest version
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
-  - [[skills/vision/claude-code]]: running /aep:vision in the Claude Code CLI or another runtime without T3 Code threads, to run each effort in its own session
+  - [[skills/vision/claude-code]]: running /aep:vision in Claude Code, its desktop app or a terminal, outside a Claude project, to run each effort in a session of its own on this machine
+  - [[skills/vision/claude-projects]]: running /aep:vision in a thread of a Claude project, or the human wants a project on this repository, or to move a vision into or out of one
   - [[skills/vision/iteration]]: starting or growing the project's kit of debug and test tools, choosing between a unit test, an automated run and an agent driving the app, or making tools that several agents use at once
   - [[skills/vision/orchestrating]]: a vision's efforts are launched, run in parallel, kept mergeable, or the vision is started or resumed with /aep:vision <slug> or /aep:vision #<parent issue>
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
@@ -70,6 +71,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[templates/drive.template]]: writing or repairing a project's drive page, the recipe agents follow to run the real app and capture evidence
 - [[templates/heartbeat.template]]: setting a heartbeat's timer, or saying what a beat also does in this project, for every project, or for one vision or effort
 - [[templates/issue.template]]: writing the body of an issue: a roadmap item, a vision's parent issue, or the issue an effort opens for
+- [[templates/launch.template]]: changing what an effort's thread is told as it starts, or the instructions a Claude project is given
 - [[templates/product.template]]: writing the product's own vision, the optional page above the milestone visions
 - [[templates/prototype.template]]: writing a prototype's record, prototype.md
 - [[templates/pull-request.template]]: writing or finalising the body of an effort's pull request or merge request

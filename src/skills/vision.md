@@ -74,18 +74,18 @@ For each effort that page finds ready:
    (add `--number <n> --issue` for its sub-issue; `--on <effort>` stacks on
    an unmerged dependency only under the vision's `allow: [stack]`). Note
    `name`, `surface` and `branch`.
-3. Start one thread or session for it, under that name, in that surface, at its level, running
-   `/aep:effort` on it, the way your runtime's page says:
-   `[[skills/vision/t3code]]` or `[[skills/vision/claude-code]]`.
+3. `aep launch <effort>`, which starts its thread the way your app does, or prints
+   what does. Your app's page says the rest: `[[skills/vision/t3code]]`,
+   `[[skills/vision/claude-code]]`, or `[[skills/vision/claude-projects]]` in a
+   Claude project.
 
 Launch them at once, each told to report back here last. Without a way to start
 threads, run them yourself in dependency order, through `[[skills/effort]]`.
 
 ## 5. Collect
 
-End your turn and let each report wake you; never poll. A heartbeat
-(`[[skills/catchup]]`) checks every thread on a timer: arm it at the first
-launch. `[[skills/vision/running]]` covers what a beat relays, thread levels,
+End your turn and let each report wake you; never poll. Where your app's page
+has a heartbeat (`[[skills/catchup]]`), arm it at the first launch. `[[skills/vision/running]]` covers what a beat relays, thread levels,
 product calls, the board, and new direction.
 Begin every turn by reconciling from the state (`aep status`, the forge, the
 threads), whatever woke you, so a lost wake costs nothing. If a thread dies

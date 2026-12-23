@@ -45,6 +45,12 @@ path>" in its first message, for the same.
 the vision file), in any session: read the state, ask the launch question if
 this session has not, and carry on from the vision's launch step.
 
+One session runs a vision at a time. `aep take <slug>`, first thing, makes it this
+one, also in another app than before: that is all a move takes. Send the messages it prints: the old
+thread ends its timer, and the efforts at work go on where they are and report here.
+An effort moves too only where the human wants it: tell its thread to stop, then
+`aep launch <effort> --again`.
+
 `/aep:vision #<n>` reads the issue as `[[skills/effort/start]]` does, then
 takes the first case that fits (the `AEP` fold, or a bare HTML comment from
 5.1 to 5.3).

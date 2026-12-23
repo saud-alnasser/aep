@@ -4,7 +4,8 @@ use-when: "setting a level or a model, naming a thread, showing a visual, waitin
 
 # Runtimes: one set of rules, each tool's controls
 
-Only this page, the vision's (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`)
+Only this page, the vision's (`[[skills/vision/t3code]]`, `[[skills/vision/claude-code]]`,
+`[[skills/vision/claude-projects]]`)
 and `[[skills/catchup/timers]]` name one runtime's tools. Where yours lacks a
 control, take the fallback.
 

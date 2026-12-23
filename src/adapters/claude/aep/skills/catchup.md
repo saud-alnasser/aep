@@ -71,8 +71,8 @@ the other settings files, choice by choice. A single effort has one only where i
 spec says so. `every` and `off` from the human are written there; a "never" or
 "always" for every project goes to `~/.aep/settings.md`.
 
-**Arm it** when a vision's first effort launches, or an effort's spec asks for
-one, the way `[[skills/catchup/timers]]` says. Look for this thread's timer
+**Arm it** when a vision's first effort launches, where your app needs one, or an
+effort's spec asks, the way `[[skills/catchup/timers]]` says. Look for this thread's timer
 first and change that one; two timers report twice. Then run the first beat
 at once, so a beat that never comes is noticed.
 

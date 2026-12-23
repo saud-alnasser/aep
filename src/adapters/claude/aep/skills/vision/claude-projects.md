@@ -1,0 +1,72 @@
+---
+use-when: "running /aep:vision in a thread of a Claude project, or the human wants a project on this repository, or to move a vision into or out of one"
+---
+
+# Vision in a Claude project
+
+A Claude project is one conversation that starts threads and follows them. It runs
+in Anthropic's cloud and cannot read this computer; its threads can work here. So
+each does its part: **the project starts and follows, this thread plans, AEP keeps the
+grants, the checks and the merge.**
+
+A thread does not see by itself that a project started it: the project's instructions
+say so, and `--app claude-projects` tells AEP.
+
+## Set one up
+
+The human does this once, in the Claude app; give them these steps:
+
+1. Settings, Code: **Use Remote Control from your phone and other devices** on
+   "Continue and start new sessions", and this folder under **Folders**.
+2. Projects, **New project**, with no repository added: one would invite cloud threads.
+3. The project's settings, Instructions: what `node .aep/scripts/aep.mjs project` prints.
+4. There too: the model and level for new threads, the ones their roster gives a builder.
+   A project has one for all, so an effort that needs another says so in its report.
+
+Nothing in a project forbids a cloud thread; the instructions ask for none. A thread
+on this computer shows a laptop. One that does not is stopped, and its work done
+here instead.
+
+## This thread
+
+It works in the main checkout, and starts nothing itself:
+
+1. `aep take <slug> --app claude-projects`.
+2. The interview, the vision and the map, as ever: the human answers in this
+   thread.
+3. `aep open <slug> --vision <vision>` for every ready effort, then `aep launch
+   <effort>`, which prints a `Start:` line.
+4. **End your report with those lines, as they stand.** The project's conversation starts
+   one thread for each. End your turn.
+
+Each new thread asks `aep launch <effort> --brief` what it is, enters the effort's
+worktree, and works as any effort does.
+
+## Collect
+
+The project passes on what a thread reports. On each: reconcile from the state
+(`aep status`, the forge), do what landing asks, and report again, with a `Start:` line for
+what became ready. For one that needs something, answer in the report, by the effort's name,
+and the project carries it over. What waits for a prompt in a thread, only the human's
+click there settles. Where nothing arrives, the human says "carry on" here: the state
+tells the rest.
+
+Report in a few lines: the project's conversation reads every one, on the same plan.
+
+## Heartbeat
+
+None: the project follows its threads and says when one stops, and it continues them
+after a usage limit unless the human turned that off. Never schedule one in a
+project: its scheduled tasks run in the cloud.
+
+## What bites
+
+- **The computer asleep, or the app closed**: its threads stop until it is back.
+- **Auto-fix**: a thread that opened a pull request may be woken by its checks and
+  its comments, and pushes fixes. It is the effort's own thread, so that is its work;
+  `aep land` still decides the merge.
+- **A worktree the project made** for a thread is fine: `aep open` works in the one it stands in.
+
+## In and out
+
+`/aep:vision <slug>` in the other app takes the vision over (`[[skills/vision/orchestrating]]`).

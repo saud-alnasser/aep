@@ -43,6 +43,7 @@ import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
 import { howToShow, writtenPage } from './look.mjs';
 import { dueToShow } from './shown.mjs';
+import { runElsewhere } from './launch.mjs';
 import { draw } from './sketches.mjs';
 import { STAGES, aepHome, catchupFile, catchupRecord, heartbeatOf, settingsOf, spanWords } from './contract.mjs';
 import { HEADINGS, STATES, amountBar, clock, inMarkdown, nameOf, stageBar } from './style.mjs';
@@ -671,6 +672,9 @@ export function run(root, args = { positional: [], flags: {} }) {
       return stop(`--input could not be read as JSON: ${error.message}`);
     }
   }
+  // Moved to another app, its old thread's timer may beat on: it must start and wake nobody.
+  const elsewhere = flags.beat === true && scope.type === 'vision' ? runElsewhere(path.join(aep, 'scratch'), scope.name) : null;
+  if (elsewhere) return { code: 0, output: { elsewhere, text: `${elsewhere}\n`, summary: elsewhere } };
   const efforts = board.efforts.filter((effort) => scope.type === 'all' || (scope.type === 'vision' ? effort.vision === scope.name : effort.effort === scope.name));
   const merged = scope.type === 'vision' ? (scope.vision.merged ?? []).filter((effort) => !open.includes(effort)) : scope.type === 'effort' ? landed.filter((effort) => effort === scope.name) : landed;
   const problems = inputProblems(input, [...efforts.map((effort) => effort.effort), ...merged]);

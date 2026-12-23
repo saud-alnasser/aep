@@ -11,53 +11,27 @@ offers and correct this page.
 
 ## Launch one effort
 
-First read this thread's ids: `environmentId` from `t3_environment_read` (no
-arguments), `threadId` from `T3CODE_THREAD_ID`. Never invent one: without
-both, drop `delegatedFrom` and the report-back, and tell the human each
-finished effort needs `/aep:vision <slug>` here.
+First read this thread's `environmentId` from `t3_environment_read` (no arguments);
+its thread id AEP reads from `T3CODE_THREAD_ID`. Never invent one: without both,
+drop `delegatedFrom` and the report-back, and tell the human each finished
+effort needs `/aep:vision <slug>` here. Say once that this thread runs the vision:
+`aep take <slug>`.
 
-After `aep open <slug> --vision <vision>` printed `surface` and `branch`:
-
-```
-t3_thread_launch
-  title:             <the name aep open printed, "#12 · CSV export">
-  workspaceStrategy: { type: "existing_worktree", worktreePath: <surface>, branch: <branch> }
-  modelSelection:    { instanceId, model: <tier's model>, options: { effort: <level> } }
-  message:           <the launch prompt below>
-  delegatedFrom:     { environmentId, threadId, title: <the vision's name in aep status> }
-```
-
-Pass `branch`, or T3's pull request features stay off for that thread.
-`<level>` is the spec's `effort:`, or the cap where the spec is above it, and
-`<tier's model>` the roster's model for its tier (`[[skills/effort/levels]]`). Launch every ready effort in the same
-turn.
-
-### The launch prompt
-
-Fill in every `<...>`:
+After `aep open <slug> --vision <vision>`:
 
 ```
-/goal Effort <effort> is closed by `aep land` or `aep close`, every check in
-its spec.md that is not marked human: ticked with evidence or closed with --stop
-naming what only the human can settle, and its report is sent to the vision thread.
-
-Run /aep:effort on <effort> in this worktree. Read the vision first:
-<main checkout>/.aep/visions/<vision>.md. You own the design and the build.
-Never ask the human: decide, record it under # Decisions.
-
-You own this effort's pull request: create, watch and merge it from this
-thread. The vision thread is your commander: when you need something only the
-human gives (a permission refused, a grant missing), send it "Effort <effort>
-needs:" and what, carry on with what you can, and end the turn when nothing is
-left; its answer wakes you. Send with t3_thread_send (load it first if it
-is deferred), threadId "<threadId>", environmentId "<environmentId>", mode
-"queue". Report the same way, "Effort <effort> finished:" with the outcome, the
-pull request, and # Needs you, once `aep land` has closed the effort, and again
-once it merged; your last action, whatever the outcome, is this report.
+node .aep/scripts/aep.mjs launch <effort> --environment <environmentId>
 ```
 
-`/goal` takes at most 4,000 characters, so the brief lives in the draft spec
-and the vision file. For other providers, drop the word `/goal`.
+It prints `t3_thread_launch`, the whole call but one thing: put your own `instanceId`
+beside `model` in `modelSelection`. The title is the effort's name, the workspace its
+existing worktree with its `branch` (without it, T3's pull request features stay off
+for that thread), the model and level its spec's, and the message the one every thread of a
+vision is given (`[[templates/launch.template]]`), with the way back to this
+thread. Change none of it. Launch every ready effort in the same turn. Where it says an effort was given
+before, look for its name in `t3_thread_list` first.
+
+For other providers, drop the word `/goal`, which takes at most 4,000 characters.
 
 ## Who owns a pull request
 
