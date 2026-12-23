@@ -5476,7 +5476,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 

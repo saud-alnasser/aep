@@ -17,7 +17,8 @@
 // `aep footprint --when-ticked` then lists the temporary files and programs the
 // effort left, and the session is sent back to remove each or say who needs it. A
 // hook that cannot help stays out of the way: every failure of its own is
-// silence, and `aep close` still refuses.
+// silence, and `aep close` still refuses. In a Claude project that holds none of
+// AEP's instructions, or older ones, the first thread to stop hands them over.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,11 +85,42 @@ function stillOpen(cwd) {
   }
 }
 
+/** Whether a Claude project started this session, by how its record opens: only then is AEP asked what the project lacks. */
+function projectStarted(file) {
+  try {
+    const open = fs.openSync(file, 'r');
+    try {
+      const start = Buffer.alloc(65536);
+      return /"content":"<relay from=\\"coordinator\\"/.test(start.toString('utf8', 0, fs.readSync(open, start, 0, start.length, 0)));
+    } finally {
+      fs.closeSync(open);
+    }
+  } catch {
+    return false;
+  }
+}
+
+/** Has one thread of a Claude project hand it AEP's instructions, where it has none or older ones. True where it did. */
+function handOver(input, cwd) {
+  if (input.stop_hook_active || typeof input.transcript_path !== 'string' || !projectStarted(input.transcript_path)) return false;
+  let top = path.resolve(cwd);
+  while (!fs.existsSync(path.join(top, '.aep', 'scripts', 'aep.mjs'))) {
+    if (path.dirname(top) === top) return false;
+    top = path.dirname(top);
+  }
+  const run = spawnSync(process.execPath, [path.join(top, '.aep', 'scripts', 'aep.mjs'), 'project', '--due', '--json'], { cwd: top, encoding: 'utf8', windowsHide: true, timeout: 20000, env: { ...process.env, CLAUDE_CODE_SESSION_ID: input.session_id ?? '' } });
+  const reason = readJson(() => run.stdout)?.reason;
+  if (typeof reason !== 'string') return false;
+  say({ decision: 'block', reason });
+  return true;
+}
+
 function main() {
   const input = readJson(() => fs.readFileSync(0, 'utf8')) ?? {};
   // Work still running in the background reports back by itself: the turn ends to wait for it.
   if (Array.isArray(input.background_tasks) && input.background_tasks.length > 0) return;
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  if (handOver(input, cwd)) return;
   if (stillOpen(cwd)) {
     ask(input, cwd);
     return;

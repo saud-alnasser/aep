@@ -7788,11 +7788,18 @@ else {
   write(repo, 'AGENTS.md', '# Shop\n\nA small shop\nfor tea.\n\n## Start here\n');
   ok(/\nA small shop for tea\.\n/.test(aep(inProject, 'project').text) && aep(inside('p-now'), 'project', '--json').out.saved === 'current', 'they say what the project is, from AGENTS.md, and its new wording alone makes them no older');
   write(repo, 'AGENTS.md', agents);
-  r = aep(inside('p-old'), 'take', 'shop');
-  ok(r.out.instructions === 'old' && /after their yes, keeping each line of their own/.test(r.out.next), 'a vision\'s thread is told to hand over the new text', r.out);
-  ok(!('instructions' in aep(inside('p-old'), 'take', 'shop').out) && !('instructions' in aep(inside('p-old'), 'take', 'shop').out), 'once, however often it takes the vision again');
-  ok(!('instructions' in aep(inside('p-now'), 'take', 'shop').out) && !('instructions' in aep(inside('p-1'), 'take', 'shop').out), 'and nothing where they are today\'s, or cannot be read');
-  aep(inProject, 'take', 'shop', '--app', 'claude-projects');
+  // The first thread to stop hands them over, once.
+  const stops = (id, more = {}) => {
+    const said = node(path.join(HOOKS, 'stop.mjs'), [], { cwd: repo, env: inside(id), input: JSON.stringify({ cwd: repo, session_id: id, transcript_path: path.join(config, 'projects', 'some-folder', `${id}.jsonl`), hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'Done.', ...more }) }).stdout;
+    return said ? json(said) : null;
+  };
+  write(config, 'projects/some-folder/p-fresh.jsonl', `${JSON.stringify({ type: 'user', message: { role: 'user', content: '<relay from="coordinator" session="s">\n  run it' } })}\n${JSON.stringify({ type: 'attachment', attachment: { type: 'prompt_snapshot', text: 'nothing of a project' } })}\n`);
+  ok(stops('p-now') === null && stops('p-1') === null && stops('p-2') === null && stops('p-fresh', { stop_hook_active: true }) === null, 'nothing is handed over where the project holds today\'s, where it cannot be read, in the human\'s own session, or twice in a turn');
+  const handed = stops('p-fresh');
+  ok(handed?.decision === 'block' && /has no instructions of AEP's yet/.test(handed.reason) && handed.reason.endsWith(now.trim()), 'a fresh project\'s first thread hands it AEP\'s instructions', handed);
+  ok(stops('p-fresh') === null && stops('p-old') === null, 'once, whichever of its threads stops next');
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'runs', '.instructions.json'));
+  ok(/holds an older text[\s\S]*they said yes, keeping every line of their own/.test(stops('p-old')?.reason ?? ''), 'and an older text is renewed after the human\'s yes');
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));
   eq(['p-1', 'p-2', 'p-3'].map((id) => hereIs({}, { ...claude, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id }).app), ['Claude Projects', 'Claude Code', 'Claude Code'], 'a thread a project started is known by how its first message opens');
   r = aep(thread, 'launch', '2-cart', '--brief', '--app', 'claude-projects');

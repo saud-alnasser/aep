@@ -4,7 +4,7 @@
 //   node .aep/scripts/aep.mjs launch <effort> [--to <session>] [--environment <id>] [--app <app>] [--again] [--brief]
 //   node .aep/scripts/aep.mjs launch <effort> --goal
 //   node .aep/scripts/aep.mjs take <vision> [--app <app>] [--environment <id>]
-//   node .aep/scripts/aep.mjs project
+//   node .aep/scripts/aep.mjs project [--due]
 //
 // Who starts a thread is the app's: in Claude Code this command runs `claude
 // --bg`; in T3 Code it prints what `t3_thread_launch` takes; in a Claude
@@ -62,8 +62,8 @@ const pick = (list, wanted, key) => list.find((item) => item[key] === wanted)
   ?? list.find((item) => item[key].startsWith(`${wanted}-`)) ?? list.find((item) => item[key].replace(/^\d+-/, '') === wanted) ?? null;
 
 /** Writes down that this session runs a vision, for `aep open` and the beat too. */
-function takeRun({ aep, scratch }, vision, here, name, told = null) {
-  writeRun(scratch, vision.slug, { app: here.app, key: here.key, session: here.session ?? null, name, at: new Date().toISOString(), ...(told ? { told } : {}) });
+function takeRun({ aep, scratch }, vision, here, name) {
+  writeRun(scratch, vision.slug, { app: here.app, key: here.key, session: here.session ?? null, name, at: new Date().toISOString() });
   if (!here.session || !/^[\w-]+$/.test(here.session)) return;
   const file = path.join(aep, 'scratch', 'sessions', `${here.session}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -221,12 +221,7 @@ function take(root, { flags, positional: [wanted] }, env) {
   // The same session under another app's word is the same session: nobody is told of it.
   const self = Boolean(was) && sameRun(was, here);
   const again = self && was.app === here.app;
-  // Said once to a session, since what it was given as it started never changes for it.
-  const text = instructionsFor(at.where);
-  const print = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
-  const saved = here.app === 'Claude Projects' ? savedIn(at.where, here, text, env) : null;
-  const instructions = saved && saved !== 'current' && !(self && was.told === print) ? saved : null;
-  takeRun(at, vision, here, name, instructions ? print : self ? was.told : null);
+  takeRun(at, vision, here, name);
   const moved = Boolean(was) && !self;
   const threads = at.board.efforts.filter((effort) => effort.vision === vision.slug).map((effort) => {
     const { live, by, known, seen, other } = threadOf(at, effort, sessions, here);
@@ -241,12 +236,11 @@ function take(root, { flags, positional: [wanted] }, env) {
     ...threads.filter((item) => item.thread && !['ended', 'none known'].includes(item.state)).map((item) => ({ to: item.thread, app: item.app, message: `${vision.slug} is run from ${here.app} now. Go on with your work as it is; from now on give every report and every "needs:" ${reportWay(item.app, here, name, environment)}.` })),
   ];
   return { code: 0, output: {
-    vision: vision.slug, app: here.app, page: `skills/vision/${pageOf(here.app)}.md`, was: moved ? was : null, already: again, threads, tell, ...(instructions ? { instructions } : {}),
+    vision: vision.slug, app: here.app, page: `skills/vision/${pageOf(here.app)}.md`, was: moved ? was : null, already: again, threads, tell,
     summary: again ? `${vision.slug} is already run from here, in ${here.app}` : `${vision.slug} is run from here now, in ${here.app}${moved ? `; until now it was run from ${was.app}${was.name ? `, in "${was.name}"` : ''}${ended ? ', whose session has ended' : ''}` : ''}`,
     next: [
       here.app === 'Claude Code' && !listed ? `name this session "${name}" first, since that is where reports are sent` : null,
       tell.length ? 'send each message in tell, word for word: to a session of Claude\'s on this machine with SendMessage, to a T3 Code thread from T3 Code; one you cannot reach, give the human' : null,
-      instructions ? `this project's instructions ${instructions === 'old' ? 'are from another release of AEP\'s' : 'lack AEP\'s'}: end your report with what aep project prints, whole and in a code block, and ask the project to show the human what changes, and to save it as its project instructions after their yes, keeping each line of their own` : null,
       threads.length ? 'efforts whose thread works or is idle go on where they are; launch only what has none or has ended, and look in its own app for one AEP cannot see' : null,
       `read ${`skills/vision/${pageOf(here.app)}.md`}, then carry on from the state`,
     ].filter(Boolean).join('; '),
@@ -275,13 +269,33 @@ function savedIn(where, here, text, env) {
   const about = plain(aboutOf(where));
   const held = plain(said);
   if (text.split('\n').map(plain).every((line) => !line || line === about || held.includes(line))) return 'current';
-  return /\bfollows? AEP,/.test(said) ? 'old' : 'missing';
+  return /\bfollows? AEP[,:]/.test(said) ? 'old' : 'missing';
 }
 
 function project(root, { flags }, env) {
   const { where } = place(root);
   const text = instructionsFor(where);
-  return { code: 0, output: { text: `${text}\n`, characters: text.length, saved: savedIn(where, hereIs(flags, env), text, env), summary: text } };
+  const here = hereIs(flags, env);
+  const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(where, here, text, env) : null;
+  if (flags.due) return { code: 0, output: due(where, text, saved) };
+  return { code: 0, output: { text: `${text}\n`, characters: text.length, saved, summary: text } };
+}
+
+/** How long a project that was handed the text is left alone, since threads already running never hear that it was saved. */
+const HANDED_MS = 7 * 86400000;
+
+/** What a project's thread is asked before it ends, where the project holds no instructions of AEP's or older ones; said once for a text, by one thread. */
+function due(where, text, saved) {
+  if (!['old', 'missing'].includes(saved)) return { state: 'none' };
+  const file = path.join(path.join(where.main, ...where.aepRel.split('/')), 'scratch', 'runs', '.instructions.json');
+  const print = crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);
+  try {
+    const last = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (last.print === print && Date.now() - last.at < HANDED_MS) return { state: 'none' };
+  } catch { /* never handed over */ }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ print, at: Date.now() })}\n`, 'utf8');
+  return { state: saved, reason: `This Claude project ${saved === 'old' ? 'holds an older text of AEP\'s instructions' : 'has no instructions of AEP\'s yet'}, and its conversation cannot read them here. Give your report again as your last message, and after it the text below, whole, in a code block. Ask the project to save it as its project instructions${saved === 'old' ? ' in place of AEP\'s older text' : ''}: at once where it has none, else after it showed the human what changes and they said yes, keeping every line of their own.\n\n${text}` };
 }
 
 /** What a beat says where another session runs its vision, or null. */

@@ -116,10 +116,12 @@ function recordOf(session, bytes, env) {
  */
 export const byProject = (session, env = process.env) => /"content":"<relay from=\\"coordinator\\"/.test(recordOf(session, OPENING, env));
 
-/** The instructions saved in the project that started this session, as it was given them, or null where that cannot be read. */
+/** The instructions saved in the project that started this session, as it was given them; '' where it was given none, null where that cannot be read. */
 export function projectSaid(session, env = process.env) {
-  const block = /<coordinator-context nonce=\\"(\w+)\\"[^>]*>(.*?)<\/coordinator-context nonce=\\"\1\\"/.exec(recordOf(session, TOLD, env));
-  if (!block) return null;
+  const record = recordOf(session, TOLD, env);
+  const block = /<coordinator-context nonce=\\"(\w+)\\"[^>]*>(.*?)<\/coordinator-context nonce=\\"\1\\"/.exec(record);
+  // The line that holds what the session was told is there, and nothing of a project's in it.
+  if (!block) return /"type":"prompt_snapshot"[^\n]*\n/.test(record) && !record.includes('<coordinator-context') ? '' : null;
   try {
     // Claude gives them with <, > and & written as in HTML.
     const plain = { lt: '<', gt: '>', quot: '"', amp: '&' };

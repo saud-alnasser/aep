@@ -14,9 +14,9 @@ apps by opening it in the other one.
   timer runs and nothing is spent while they work.
 - **In a Claude project, the project starts the threads.** The vision's thread plans and names
   what to start; the project's conversation starts each one on your computer and passes on what
-  it reports. `aep project` prints the project's instructions: ask the project to fetch and save
-  them, or paste them. When a later release changes them, the vision's thread sends the new text
-  and the project saves it after your yes.
+  it reports. A fresh project needs no setup text: its first thread hands it AEP's instructions
+  to save, and hands it the new text when a release changes them. `aep project` prints them, to paste
+  by hand.
 - **`aep launch`** starts a change's thread, or prints how, for the app at hand: the name, the
   folder, the model, the level and the first message. Run twice it starts one, and one that ended
   goes on with all it knew.
