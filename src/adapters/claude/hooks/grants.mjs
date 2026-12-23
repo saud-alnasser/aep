@@ -182,12 +182,28 @@ function placeOf(names, project) {
   return said?.into ? { ...said.into, for: said.for, still: said.still, under: said.under ?? null } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
+/** What has `branch` though no checkout shows it: a rebase or a bisect under way in some worktree, or null. */
+function busyWith(common, branch) {
+  const linked = path.join(common, 'worktrees');
+  const dirs = [common, ...(fs.existsSync(linked) ? fs.readdirSync(linked).map((name) => path.join(linked, name)) : [])];
+  const says = (dir, file) => {
+    try {
+      return fs.readFileSync(path.join(dir, file), 'utf8').trim().replace(/^refs\/heads\//, '') === branch;
+    } catch {
+      return false;
+    }
+  };
+  if (dirs.some((dir) => says(dir, 'rebase-merge/head-name') || says(dir, 'rebase-apply/head-name'))) return 'rebase';
+  return dirs.some((dir) => says(dir, 'BISECT_START')) ? 'bisect' : null;
+}
+
 /**
  * Commits an answer into the spec on a branch no checkout has, with no worktree
- * made for it. Returns why it could not, or null. `git branch -f` refuses a
- * branch some worktree holds after all, or is rebasing.
+ * made for it. Returns why it could not, or null. The branch moves only from
+ * the commit that was read, so nothing made meanwhile is lost, and not while a
+ * rebase or a bisect has it, which would put it back.
  */
-function commitOn({ branch, file }, fields, main) {
+function commitOn({ branch, spec: file }, fields, main) {
   const index = path.join(os.tmpdir(), `aep-grants-${process.pid}-${Date.now()}`);
   const git = (args, input) => {
     const ran = spawnSync('git', args, { cwd: main, input, encoding: 'utf8', windowsHide: true, timeout: 20000, env: { ...process.env, GIT_INDEX_FILE: index } });
@@ -196,6 +212,8 @@ function commitOn({ branch, file }, fields, main) {
   };
   try {
     const ref = `refs/heads/${branch}`;
+    const busy = busyWith(git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(), branch);
+    if (busy) return `${branch} is in the middle of a ${busy}`;
     const head = git(['rev-parse', '--verify', ref]).trim();
     const before = git(['cat-file', 'blob', `${head}:${file}`]);
     const text = withGrants(before, fields);
@@ -203,10 +221,10 @@ function commitOn({ branch, file }, fields, main) {
     if (text === before) return null;
     const blob = git(['hash-object', '-w', '--stdin'], text).trim();
     git(['read-tree', head]);
-    git(['update-index', '--cacheinfo', `100644,${blob},${file}`]);
-    const made = git(['commit-tree', git(['write-tree']).trim(), '-p', head, '-m', `docs(${branch}): what the human lets it do`]).trim();
-    if (git(['rev-parse', '--verify', ref]).trim() !== head) return `${branch} moved meanwhile`;
-    git(['branch', '--force', branch, made]);
+    git(['update-index', '--cacheinfo', `${/^\d+/.exec(git(['ls-tree', '--full-tree', head, '--', file]))?.[0] ?? '100644'},${blob},${file}`]);
+    const signs = spawnSync('git', ['config', '--type=bool', 'commit.gpgsign'], { cwd: main, encoding: 'utf8', windowsHide: true }).stdout?.trim() === 'true';
+    const made = git(['commit-tree', ...(signs ? ['-S'] : []), git(['write-tree']).trim(), '-p', head, '-m', `docs(${branch}): what the human lets it do`]).trim();
+    git(['update-ref', '-m', 'aep: what the human lets it do', ref, made, head]);
     return null;
   } catch (error) {
     return error.message;
@@ -252,6 +270,8 @@ export function record(event) {
       said.push(`Nothing was recorded for ${name}: ${place.stop ?? (vision ? `${name} is a vision, and the question was about an effort` : 'there is no such vision')}.${wanted.project ? '' : ' Where it is another repository\'s, ask with what aep grants <name> --elsewhere prints there.'}`);
       continue;
     }
+    // One kept from before there was a spec is no longer their last word.
+    const unkeep = () => wanted.effort && fs.rmSync(path.join(project.main, '.aep', 'scratch', wanted.effort.replace(/^\d+-/, ''), 'grants.json'), { force: true });
     if (place.kind === 'kept') {
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
       fs.writeFileSync(place.file, `${JSON.stringify(fields)}\n`, 'utf8');
@@ -261,9 +281,9 @@ export function record(event) {
         said.push(`Nothing was recorded for ${name}: ${failed}. Run aep open ${place.for}, then ask again.`);
         continue;
       }
+      unkeep();
     } else {
-      // One kept from before there was a draft is no longer their last word.
-      if (wanted.effort) fs.rmSync(path.join(project.main, '.aep', 'scratch', wanted.effort.replace(/^\d+-/, ''), 'grants.json'), { force: true });
+      unkeep();
       const text = withGrants(fs.readFileSync(place.file, 'utf8'), fields);
       if (text === null) {
         said.push(`Nothing was recorded: ${place.file} has no frontmatter. Fix it, then ask again.`);
@@ -274,11 +294,11 @@ export function record(event) {
     const next = {
       vision: 'It holds now for every effort of the vision: tell any that waits to go on.',
       spec: 'Commit the spec with your next commit and push it, since a merge reads it from the pushed branch.',
-      branch: `No checkout has ${place.branch}, so it is committed there. Push that branch, since a merge reads it from the pushed one.`,
+      branch: `No checkout has ${place.branch}, so it is committed there. Push that branch, since a merge reads it from the pushed one; where the remote's is ahead, bring that in first.`,
       draft: 'aep open carries it into the effort.',
       kept: 'aep open puts it in the spec, so leave these fields as the template has them.',
     }[place.kind];
-    said.push(`Recorded by a hook from the human's answer, in ${place.file}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
+    said.push(`Recorded by a hook from the human's answer, in ${place.file ?? `${place.spec} on ${place.branch}`}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }
   return said.length ? said.join('\n') : null;
 }

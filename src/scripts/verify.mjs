@@ -5674,7 +5674,10 @@ section('grants', async () => {
   git(away.surface, 'checkout', '-q', '-b', second);
   const [first, others] = [git(repo, 'rev-parse', away.effort), awayText()];
   const awayAsk = aep(repo, 'grants', away.effort).out?.ask?.questions ?? [hook.questionFor({ effort: away.effort, acts: ['release'] })];
+  write(repo, '.aep/scratch/away/grants.json', '{"merge":"auto","bypass":"allowed"}');
   const heard = pick(awayAsk, 'Go on by itself');
+  ok(!fs.existsSync(path.join(repo, '.aep', 'scratch', 'away', 'grants.json')), 'and one kept from before it had a spec goes, since it is no longer the last word');
+  eq(aep(repo, 'grants', away.effort).out.into?.file ?? null, null, 'and a hook of an older release gets no file to write in some other checkout');
   ok(/Recorded by a hook/.test(heard) && /Push that branch/.test(heard), 'an answer for an effort whose branch no checkout has is recorded', heard);
   eq([awayLines(), aep(repo, 'grants', away.effort).out.merge], [['auto', 'allowed', '[]'], 'spec'], 'in the spec on its branch, where it holds at once');
   eq([git(repo, 'rev-parse', `${away.effort}~1`), git(repo, 'diff', '--name-only', `${away.effort}~1`, away.effort), git(away.surface, 'status', '--porcelain'), git(repo, 'rev-parse', second)], [first, awayRel, '', first], 'as one commit of that file alone, no checkout or other branch touched');
@@ -5746,6 +5749,13 @@ section('grants', async () => {
   pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Go on by itself');
   pick(aep(repo, 'grants', under.effort, '--own').out.ask.questions, 'The same as its vision');
   git(under.surface, 'checkout', '-q', under.effort);
+  // A folder deleted by hand leaves git's record of it: that is no checkout either.
+  git(repo, 'worktree', 'add', '-q', '-b', '77-gone', path.join(repo, '.aep', 'worktrees', '77-gone'), 'main');
+  write(repo, '.aep/worktrees/77-gone/.aep/efforts/77-gone/spec.md', '---\nstatus: accepted\nvision: alpha\n---\n\n# Checks\n\n- [ ] a\n');
+  git(path.join(repo, '.aep', 'worktrees', '77-gone'), 'add', '-A');
+  git(path.join(repo, '.aep', 'worktrees', '77-gone'), 'commit', '-q', '-m', 'a spec');
+  fs.rmSync(path.join(repo, '.aep', 'worktrees', '77-gone'), { recursive: true, force: true });
+  ok(/Recorded/.test(pick(aep(repo, 'grants', '77-gone', '--own').out.ask.questions, 'Go on by itself')) && /77-gone/.test(aep(repo, 'grants', 'alpha').out.still ?? ''), 'an effort whose folder was deleted by hand takes an answer, and the vision\'s names its yes');
   // What nobody would read is not kept.
   git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
   ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');

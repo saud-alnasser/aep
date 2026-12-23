@@ -10,7 +10,7 @@ allow: []
 time: "1h 30m (a new small page and helper, edits to a few pages, two real looks, one review round and the release build), then 2h (two faults other projects reported, each with its review)"
 reviewed: eb9bc43c1644909731a6c18fdb8ed0b1d25978cd
 rounds: 2
-review: "4 rounds over two builds, 5 Important and 16 Nit; all fixed, one Nit in part: a leftover elsewhere with the same name as a build folder is not listed"
+review: "6 rounds over three builds, 2 Critical, 12 Important and 24 Nit; all fixed but one Nit, and one in part: a leftover elsewhere with the same name as a build folder is not listed"
 ---
 
 # Outcome
@@ -103,6 +103,7 @@ Changing the code review. Comparing two versions for the human.
 - From review round 2 of build 2: no Critical or Important. Doubled slashes in the path are read again, and the comment says that any `../` counts. That a leftover of the same name elsewhere is then not listed is accepted: nothing is deleted for it.
 - Worldline's trial, 2026-12-23, six looks: 30 to 45 seconds each where timed, mostly right about details and often new to the maker, and none foresaw the human's biggest objections, which were about taste and the whole. The shape holds; the page now says that a look never delays or replaces showing them early. Its looks took about 80,000 tokens by the makers' estimate, with helpers that could open anything; the eye opens only the pictures, about 7,000, so nothing was added for that.
 - Build 3 takes in a second fault another project reported: a picked answer was lost for an effort whose branch no worktree had checked out. Judged real, reproduced in a test: a person answers twice for nothing. The hook commits the answer on the effort's branch, so there is no new command or setting.
-- From review round 1 of build 3 (2 Critical, 3 Important, 3 Nit): the first repair kept the answer in a file until the effort opened, and an old yes could come back after a no, or reach another effort of the same name. It was taken out whole; with nothing kept beside the spec, none of the eight is left.
+- From review round 1 of build 3 (2 Critical, 3 Important, 3 Nit): the first repair kept the answer in a file until the effort opened, and an old yes could come back after a no, or reach another effort of the same name. It was taken out whole; what replaced it keeps nothing beside the spec.
+- From round 2 of build 3 (4 Important, 5 Nit), all fixed but one: an older kept answer goes when a newer one is recorded, an older hook gets no file to write in the wrong place, a folder deleted by hand is no checkout, and the vision's question reads all branches in one go. Not done: a vision's answer does not name an effort whose branch has another name and no checkout, since finding those would read every branch each time.
 
 # Needs you

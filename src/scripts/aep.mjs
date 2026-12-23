@@ -4953,31 +4953,35 @@ function showAt(repo, ref, file) {
   return git(repo, ['show', `${ref}:${file}`], { allowFail: true });
 }
 
-/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
-export function settingsAt(where, ref) {
-  const files = [...OLD_SETTINGS, SETTINGS_FILE];
-  const ask = (rel) => showAt(where.repo, ref, `${where.aepRel}/${rel}`);
-  const said = git(where.repo, ['cat-file', '--batch'], { allowFail: true, input: files.map((rel) => `${ref}:${where.aepRel}/${rel}\n`).join('') });
+/** The text of each `<ref>:<path>`, null for one that is not there, read in one go; null where git's answer cannot be told apart. */
+function blobsAt(repo, names) {
+  const said = git(repo, ['cat-file', '--batch'], { allowFail: true, input: names.map((name) => `${name}\n`).join('') });
   // A size counts bytes, so where a letter was no UTF-8 the sizes no longer fit the text.
-  if (said === null || said.includes('\uFFFD')) return ask;
+  if (said === null || said.includes('\uFFFD')) return null;
   const known = new Map();
   let left = Buffer.from(`${said}\n`, 'utf8');
-  for (const rel of files) {
+  for (const name of names) {
     const end = left.indexOf(10);
     const head = left.toString('utf8', 0, Math.max(end, 0));
     left = left.subarray(end + 1);
-    if (head === `${ref}:${where.aepRel}/${rel} missing`) {
-      known.set(rel, null);
+    if (head === `${name} missing`) {
+      known.set(name, null);
       continue;
     }
     const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(head)?.[1] ?? NaN);
     // The last one lost the empty lines it ended with, as every answer of git's does here.
-    if (!Number.isFinite(size) || (left.length <= size && rel !== files.at(-1))) return ask;
-    known.set(rel, left.toString('utf8', 0, size).replace(/\s+$/, ''));
+    if (!Number.isFinite(size) || (left.length <= size && name !== names.at(-1))) return null;
+    known.set(name, left.toString('utf8', 0, size).replace(/\s+$/, ''));
     left = left.subarray(size + 1);
   }
-  if (left.toString('utf8').trim()) return ask;
-  return (rel) => (known.has(rel) ? known.get(rel) : ask(rel));
+  return left.toString('utf8').trim() ? null : known;
+}
+
+/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
+export function settingsAt(where, ref) {
+  const at = (rel) => `${ref}:${where.aepRel}/${rel}`;
+  const known = blobsAt(where.repo, [...OLD_SETTINGS, SETTINGS_FILE].map(at));
+  return (rel) => (known?.has(at(rel)) ? known.get(at(rel)) : showAt(where.repo, ref, `${where.aepRel}/${rel}`));
 }
 
 function frontmatterOf(text) {
@@ -6456,7 +6460,7 @@ function grants(root, args) {
   if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts [--elsewhere]');
   const visionFile = path.join(aepDir, 'visions', `${name}.md`);
   const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
-  // A vision needs no look at the branches, which is most of the time this takes.
+  // A vision needs no look at how far each branch is, which is most of the time this takes.
   const index = vision ? new Map() : effortIndex(where);
   const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
   if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
@@ -6484,12 +6488,13 @@ function grants(root, args) {
   }
   // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
   // Without one, the branch itself, where the hook commits it: an answer kept beside it could come back after a newer one.
+  // It names no `file`: a hook older than this would write one in whatever checkout it stands in.
   const branch = open ? branchFrom(index, effort) : null;
   const held = open ? holderOf(where, branch)?.path : null;
   const surface = held && fs.existsSync(held) ? held : null;
   const into = vision ? { kind: 'vision', file: visionFile }
     : surface ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
-      : open ? { kind: 'branch', branch, file: `${where.aepRel}/efforts/${effort}/spec.md` }
+      : open ? { kind: 'branch', branch, spec: `${where.aepRel}/efforts/${effort}/spec.md` }
         : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
   const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
@@ -6522,9 +6527,13 @@ const saysYes = (fields) => fields.merge === 'auto' || ['effort', 'vision'].incl
 /** The open efforts of a vision whose own spec lets them do something, read in their checkouts, or on the branch where none has it. */
 function ownYes(where, vision) {
   const found = new Set();
-  const trees = worktreeList(where.repo);
+  // A record whose folder was deleted by hand is no checkout.
+  const trees = worktreeList(where.repo).filter((tree) => fs.existsSync(tree.path));
   const own = (name, fields) => fields.vision === vision && fields.status !== 'implemented' && saysYes(fields) && found.add(name);
-  for (const name of specsOn(where, localBranches(where).filter((item) => EFFORT_DIR.test(item) && !trees.some((tree) => tree.branch === item)))) own(name, frontmatterOf(specText(where, name, name) ?? ''));
+  const alone = localBranches(where).filter((item) => EFFORT_DIR.test(item) && !trees.some((tree) => tree.branch === item));
+  const at = (name) => `refs/heads/${name}:${where.aepRel}/efforts/${name}/spec.md`;
+  const texts = alone.length ? blobsAt(where.repo, alone.map(at)) : null;
+  for (const name of alone) own(name, frontmatterOf((texts ? texts.get(at(name)) : showAt(where.repo, name, `${where.aepRel}/efforts/${name}/spec.md`)) ?? ''));
   for (const tree of trees) {
     const dir = path.join(aepIn(tree.path, where), 'efforts');
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
