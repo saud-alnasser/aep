@@ -7,6 +7,8 @@ bypass: allowed          # the human's usual answer for this project, written by
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
 time: "1h 30m (a new small page and helper, edits to a few pages, two real looks, one review round and the release build)"
+reviewed: 0116e66d5c8737d8dc92324e2b417c10cffccad8
+rounds: 1
 ---
 
 # Outcome
