@@ -5,8 +5,11 @@ use-when: "a fault of AEP is reported, by another project, a thread or the human
 # Faults and releases
 
 The human, 2026-12-23: projects report what is wrong with AEP, this one judges it, fixes it, releases
-it and tells them, and they upgrade themselves. The human hears of it only where something is theirs.
-This project changes no other.
+it and tells them, and they upgrade themselves. This project changes no other.
+
+**The human is asked about one thing only:** an idea worth having that goes against AEP's intent or its
+general way, or adds an entirely new process to it. It is asked once, in a release's report, and holds no
+release up. Fixes, what is turned down, order, timing and releases are decided here.
 
 ## Judge a fault first
 
@@ -17,8 +20,8 @@ then ask in this order; the first no turns it down:
 | --- | --- |
 | Can it be made to happen again, or shown in the source? | not a fault yet: ask for what was run and what came |
 | Would it hit any project, not one project's setup or taste? | a rule or a setting in that project |
-| Does the fix keep AEP's intent, its rules, `product.md` and what the human chose before (`[[contexts/decisions]]`)? | the human's to decide, asked once, in a release's report |
-| Is the fix a repair, with no new feature, command, setting or step? | turned down; it can come back as an effort the human asks for |
+| Does the fix keep AEP's intent, its rules, `product.md` and what the human chose before (`[[contexts/decisions]]`)? | turned down, or the human's where it is worth asking |
+| Is the fix a repair, with no new feature, command, setting or step? | turned down; a new process worth having is the human's |
 | Is it worth its words and its code in every project? | turned down |
 
 A wish, or friction that only one project has, is turned down with its reason, in the answer to
@@ -37,7 +40,7 @@ the open ones in, without the project's name or anything private: this repositor
 | stops work in a project, loses something, or lets through what only the human may do | alone, as soon as it is fixed |
 | any other | collected; one release at most every 3 days, and only where something waits |
 
-`git log -1 --format=%cs <remote>/main -- src/protocol.md` says when the last one merged. An upgrade interrupts every project, so
+`git log -1 -G'^version:' --format=%cs <remote>/main -- src/protocol.md` says when the last one merged. An upgrade interrupts every project, so
 two small releases where one would do are a fault of ours.
 
 ## Make it

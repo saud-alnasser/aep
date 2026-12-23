@@ -435,7 +435,9 @@ export function runningIn(folders, { starts = [], effort = null } = {}) {
   const roots = [...new Set(folders.flatMap((dir) => [dir, real(dir)]))];
   const list = programs();
   const containers = process.env.AEP_PROGRAMS ? [] : containersIn(roots, run('docker', ['ps', '--no-trunc', '--format', '{{json .}}'], 5000));
-  return { items: [...programsIn(roots, list ?? [], { starts, effort }), ...containers], unread: list === null };
+  // One known by its words that ended while the list was made may have lost the session above it, and is gone anyway.
+  const found = programsIn(roots, list ?? [], { starts, effort }).filter((one) => !one.guess || alive(Number(one.id)));
+  return { items: [...found, ...containers], unread: list === null };
 }
 
 /** Ends one program with all it started but an editor, an agent or a browser it opened, or one container. True once it is gone, and false where the machine will not say. */

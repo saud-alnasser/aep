@@ -6922,6 +6922,16 @@ section('footprint', async () => {
   eq([slept(60), slept(null)], [['62', '80'], ['62', '72', '80']], 'the same words under another session are that session\'s; what this one left, its shell gone too, is listed, and so is each where the record names no session');
   const nested = [{ pid: 90, parent: 1, started: when(0), command: 'claude.exe' }, { pid: 91, parent: 90, started: when(1), command: 'codex.exe exec' }, { pid: 92, parent: 91, started: when(11), command: 'bash.exe -c "read line; eval $line"' }, { pid: 93, parent: 92, started: when(12), command: 'node b.js' }];
   eq(foot.programsIn([surface], nested, { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'node b.js', host: 90 }], effort: '1-tidy' }).map((one) => one.id), ['93'], 'one under another app that the session itself runs is the session\'s');
+  const ended = spawnSync(process.execPath, ['-e', '']).pid;
+  const going = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  const twoLeft = path.join(tempDir('footprint-ended'), 'programs.json');
+  fs.writeFileSync(twoLeft, JSON.stringify([ended, going.pid].map((pid) => ({ pid, parent: 999, started: when(12), command: 'node b.js' }))));
+  const usual = process.env.AEP_PROGRAMS;
+  process.env.AEP_PROGRAMS = twoLeft;
+  const stillThere = foot.runningIn([surface], { starts: [{ at: Date.parse(when(10)), effort: '1-tidy', start: 'node b.js' }], effort: '1-tidy' }).items.map((one) => one.id);
+  if (usual === undefined) delete process.env.AEP_PROGRAMS; else process.env.AEP_PROGRAMS = usual;
+  going.kill();
+  eq(stillThere, [String(going.pid)], 'one known by its words that has ended by then is not listed');
   const { effortOf } = await load(path.join(HOOKS, 'guard.mjs'));
   eq(['cd ./.aep/worktrees/*-fix && x', 'cd ./.aep/worktrees/$s', 'cd ./.aep/worktrees/9*/a', 'ls ./.aep/worktrees/9-fix/a', 'ls ./.aep/worktrees/9-fix.b1/a', 'ls .aep/worktrees/9-fix/a'].map((command) => effortOf({ main: repo, top: repo }, repo, command)), [null, null, null, '9-fix', '9-fix', '9-fix'], 'a name the shell still fills in is no effort\'s');
   const startsNow = () => read(ledger).trim().split('\n').map(json).filter((entry) => entry?.start).map((entry) => [entry.effort, entry.start]);
