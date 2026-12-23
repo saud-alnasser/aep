@@ -21,9 +21,9 @@
 
 ### Fixed
 
-- **Your answer is kept where an effort has no worktree at that moment.** Asked what several efforts may do at
+- **Your answer counts where an effort has no worktree at that moment.** Asked what several efforts may do at
   once, you could pick an option and have it lost for one whose branch no worktree had checked out. Now it is
-  kept, and `aep open` puts it in that effort's spec.
+  written on that branch.
 - **`aep status` no longer calls a project's own build folder a leftover.** Where `setup:`, `quick:`, `gate:` or
   `long:` in the settings builds into a folder beside the worktrees, status listed it as belonging to
   nobody and suggested removing it. Write it as `../<folder>` or in full: a path inside a script that the command runs is one status cannot see.

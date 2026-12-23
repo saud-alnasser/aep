@@ -19,6 +19,7 @@
 // recorded nowhere. The guard refuses an answer that comes from an agent.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { effortOf, projectOf } from './guard.mjs';
@@ -181,6 +182,39 @@ function placeOf(names, project) {
   return said?.into ? { ...said.into, for: said.for, still: said.still, under: said.under ?? null } : { stop: said?.stop ?? 'aep grants gave no answer' };
 }
 
+/**
+ * Commits an answer into the spec on a branch no checkout has, with no worktree
+ * made for it. Returns why it could not, or null. `git branch -f` refuses a
+ * branch some worktree holds after all, or is rebasing.
+ */
+function commitOn({ branch, file }, fields, main) {
+  const index = path.join(os.tmpdir(), `aep-grants-${process.pid}-${Date.now()}`);
+  const git = (args, input) => {
+    const ran = spawnSync('git', args, { cwd: main, input, encoding: 'utf8', windowsHide: true, timeout: 20000, env: { ...process.env, GIT_INDEX_FILE: index } });
+    if (ran.status !== 0) throw new Error((ran.stderr || ran.error?.message || `git ${args[0]} failed`).trim());
+    return ran.stdout;
+  };
+  try {
+    const ref = `refs/heads/${branch}`;
+    const head = git(['rev-parse', '--verify', ref]).trim();
+    const before = git(['cat-file', 'blob', `${head}:${file}`]);
+    const text = withGrants(before, fields);
+    if (text === null) return `${file} on ${branch} has no frontmatter`;
+    if (text === before) return null;
+    const blob = git(['hash-object', '-w', '--stdin'], text).trim();
+    git(['read-tree', head]);
+    git(['update-index', '--cacheinfo', `100644,${blob},${file}`]);
+    const made = git(['commit-tree', git(['write-tree']).trim(), '-p', head, '-m', `docs(${branch}): what the human lets it do`]).trim();
+    if (git(['rev-parse', '--verify', ref]).trim() !== head) return `${branch} moved meanwhile`;
+    git(['branch', '--force', branch, made]);
+    return null;
+  } catch (error) {
+    return error.message;
+  } finally {
+    fs.rmSync(index, { force: true });
+  }
+}
+
 /** Records the answers of one call; returns what to tell the agent, or null where AEP asked nothing. */
 export function record(event) {
   const said = [];
@@ -220,7 +254,13 @@ export function record(event) {
     }
     if (place.kind === 'kept') {
       fs.mkdirSync(path.dirname(place.file), { recursive: true });
-      fs.writeFileSync(place.file, `${JSON.stringify(place.effort ? { effort: place.effort, ...fields } : fields)}\n`, 'utf8');
+      fs.writeFileSync(place.file, `${JSON.stringify(fields)}\n`, 'utf8');
+    } else if (place.kind === 'branch') {
+      const failed = commitOn(place, fields, project.main);
+      if (failed) {
+        said.push(`Nothing was recorded for ${name}: ${failed}. Run aep open ${place.for}, then ask again.`);
+        continue;
+      }
     } else {
       // One kept from before there was a draft is no longer their last word.
       if (wanted.effort) fs.rmSync(path.join(project.main, '.aep', 'scratch', wanted.effort.replace(/^\d+-/, ''), 'grants.json'), { force: true });
@@ -234,8 +274,9 @@ export function record(event) {
     const next = {
       vision: 'It holds now for every effort of the vision: tell any that waits to go on.',
       spec: 'Commit the spec with your next commit and push it, since a merge reads it from the pushed branch.',
+      branch: `No checkout has ${place.branch}, so it is committed there. Push that branch, since a merge reads it from the pushed one.`,
       draft: 'aep open carries it into the effort.',
-      kept: place.effort ? `No checkout has its branch, so it holds once you run aep open ${place.effort}, which puts it in the spec, and push the branch.` : 'aep open puts it in the spec, so leave these fields as the template has them.',
+      kept: 'aep open puts it in the spec, so leave these fields as the template has them.',
     }[place.kind];
     said.push(`Recorded by a hook from the human's answer, in ${place.file}:${fields.grants ? ` grants: ${fields.grants},` : ''} merge: ${fields.merge}, bypass: ${fields.bypass},${fields.product ? ` product: ${fields.product},` : ''} allow: [${fields.allow.join(', ')}]. Never edit these lines yourself. ${next}${place.still && fields.merge !== 'auto' ? ` Tell them this too: ${place.still}` : ''}`);
   }

@@ -1841,8 +1841,8 @@ As Claude Code runs them:
   writes `merge:`, `bypass:`, `product:` and `allow:` into the vision file, the open spec, the draft, or,
   before there is one, a file `aep open` takes it from, each line saying whose it is. `aep
   grants` names the place (`into`): the checkout that has the effort's branch, whatever its
-  folder is called; where no checkout has it, a file kept under the effort's name, which grants
-  nothing until `aep open` puts it in the spec; none for a finished effort, or for one only the remote has; and for a vision's effort the
+  folder is called; where no checkout has it, the branch itself, on which the hook commits the
+  spec with the answer; none for a finished effort, or for one only the remote has; and for a vision's effort the
   vision, whose grants hold for all of its efforts and whose question is the one asked. An
   effort with a yes of its own is asked about by itself, so that it can be taken back, and
   each answer says where the other still allows something. The first option is "Go on by

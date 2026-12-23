@@ -2193,30 +2193,6 @@ function linkVision(where, settings, effort, branch, slug, ask) {
   return { ...(!moves ? { asks: true } : slug === 'none' ? { left: now } : { vision: slug }), linked: clean ? 'committed' : 'commit it with the spec\'s other changes' };
 }
 
-/**
- * Puts the answer a hook kept for this open effort, given while no worktree had
- * its branch, into its spec, and commits it there. The kept file goes last, so a run cut
- * short is finished by the next. One that names no effort was kept before it
- * was known here, and `open` asks for it again.
- */
-function takeAnswer(where, settings, effort, branch) {
-  const slug = effort.replace(/^\d+-/, '');
-  const from = path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json');
-  if (!fs.existsSync(from) || parseJson(fs.readFileSync(from, 'utf8'))?.effort !== effort) return {};
-  const { surface } = reenter(where, settings, effort, branch);
-  const rel = `${where.aepRel}/efforts/${effort}/spec.md`;
-  const file = path.join(surface, ...rel.split('/'));
-  const clean = !dirtyPaths(surface).includes(rel);
-  const text = fs.readFileSync(file, 'utf8');
-  const next = withKept(text, keptGrants(where, slug));
-  if (next !== text) {
-    fs.writeFileSync(file, next, 'utf8');
-    if (clean) git(surface, ['commit', '--quiet', '--only', '-m', `docs(${effort}): what the human lets it do`, '--', rel]);
-  }
-  fs.rmSync(from);
-  return { answered: clean ? 'committed' : 'commit it with the spec\'s other changes' };
-}
-
 function open(root, args) {
   const where = locate(root);
   const settings = readSettings(root);
@@ -2228,10 +2204,8 @@ function open(root, args) {
   const named = args.flags.vision;
   if (named !== undefined && named !== 'none' && !VISION_SLUG.test(String(named))) throw new Stop(`${named} is not a vision's slug; --vision none keeps an effort out of any`);
   if (existing) {
-    const took = takeAnswer(where, settings, existing, branchFrom(index, existing));
     const linked = linkVision(where, settings, existing, branchFrom(index, existing), named, args.flags.ask === true);
-    const out = { ...reenter(where, settings, existing, branchFrom(index, existing)), ...linked, ...took };
-    if (took.answered) out.summary = `${out.summary}. What the human answered while it had no checkout is in its spec now${took.answered === 'committed' ? '' : ', to commit with its other changes'}; push its branch, since a merge reads the spec there`;
+    const out = { ...reenter(where, settings, existing, branchFrom(index, existing)), ...linked };
     if (linked.vision) {
       const may = mayWords(where, readArtifact(path.join(out.surface, where.aepRel, 'efforts', existing, 'spec.md')).fields);
       out.may = may;
@@ -2287,7 +2261,9 @@ function open(root, args) {
   const kept = keptGrants(where, slug);
   if (kept) {
     const file = path.join(draft, 'spec.md');
-    fs.writeFileSync(file, withKept(fs.readFileSync(file, 'utf8'), kept), 'utf8');
+    // A list of lines goes with the field it stood under.
+    const plain = fs.readFileSync(file, 'utf8').replace(/^(allow:)[^\n]*\n(?:(?:[ \t]*(?:#[^\n]*)?\r?\n)*[ \t]*- [^\n]*\n)+/m, '$1 []\n');
+    fs.writeFileSync(file, Object.entries(kept).reduce((text, [field, value]) => setField(text, field, value), plain), 'utf8');
     fs.rmSync(path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json'));
   }
   const draftFields = readArtifact(path.join(draft, 'spec.md')).fields;
@@ -6507,14 +6483,14 @@ function grants(root, args) {
     if (taken) throw new Stop(`${effort} is ${taken}, which is finished, or open on the remote alone. Open that one first, or give new work another slug`);
   }
   // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
-  // Without one it is kept under the effort's name, and `aep open` puts it in the spec: an answer is never lost.
-  const held = open ? holderOf(where, branchFrom(index, effort))?.path : null;
+  // Without one, the branch itself, where the hook commits it: an answer kept beside it could come back after a newer one.
+  const branch = open ? branchFrom(index, effort) : null;
+  const held = open ? holderOf(where, branch)?.path : null;
   const surface = held && fs.existsSync(held) ? held : null;
-  const keep = { kind: 'kept', file: path.join(aepDir, 'scratch', slug ?? '', 'grants.json') };
   const into = vision ? { kind: 'vision', file: visionFile }
     : surface ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
-      : open ? { ...keep, effort }
-        : draft ? { kind: 'draft', file: draft } : keep;
+      : open ? { kind: 'branch', branch, file: `${where.aepRel}/efforts/${effort}/spec.md` }
+        : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
   const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
   if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
@@ -6543,15 +6519,17 @@ function grants(root, args) {
 /** Whether a spec's or a vision's own fields let it do anything without the human. */
 const saysYes = (fields) => fields.merge === 'auto' || ['effort', 'vision'].includes(fields.product) || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
 
-/** The open efforts of a vision whose own spec lets them do something, read in their checkouts. */
+/** The open efforts of a vision whose own spec lets them do something, read in their checkouts, or on the branch where none has it. */
 function ownYes(where, vision) {
   const found = new Set();
-  for (const tree of worktreeList(where.repo)) {
+  const trees = worktreeList(where.repo);
+  const own = (name, fields) => fields.vision === vision && fields.status !== 'implemented' && saysYes(fields) && found.add(name);
+  for (const name of specsOn(where, localBranches(where).filter((item) => EFFORT_DIR.test(item) && !trees.some((tree) => tree.branch === item)))) own(name, frontmatterOf(specText(where, name, name) ?? ''));
+  for (const tree of trees) {
     const dir = path.join(aepIn(tree.path, where), 'efforts');
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
-      const { fields } = readSpec(path.join(dir, name));
-      if (fields.vision === vision && fields.status !== 'implemented' && saysYes(fields)) found.add(name);
+      own(name, readSpec(path.join(dir, name)).fields);
     }
   }
   return [...found].sort();
@@ -6570,13 +6548,7 @@ export function refusedOf(aepDir, effort) {
     .filter((row) => row?.effort === effort && row.what && row.at > week).map(({ what, reason }) => ({ what, reason }));
 }
 
-/** A spec with a kept answer's fields set; a list of lines goes with the field it stood under. */
-function withKept(text, kept) {
-  const plain = text.replace(/^(allow:)[^\n]*\n(?:(?:[ \t]*(?:#[^\n]*)?\r?\n)*[ \t]*- [^\n]*\n)+/m, '$1 []\n');
-  return Object.entries(kept).reduce((now, [field, value]) => setField(now, field, value), plain);
-}
-
-/** The answer a hook kept for an effort that had no spec to write in yet, or no checkout, or null. */
+/** The answer a hook kept for an effort that had no spec yet, or null. */
 function keptGrants(where, slug) {
   const file = path.join(aepIn(where.main, where), 'scratch', slug, 'grants.json');
   const said = fs.existsSync(file) ? parseJson(fs.readFileSync(file, 'utf8')) : null;
@@ -6584,7 +6556,6 @@ function keptGrants(where, slug) {
   const theirs = (value) => `${value.padEnd(16)} # the human's answer, written by a hook`;
   const decides = ['effort', 'human'].includes(said.product) ? { product: theirs(said.product) } : {};
   return {
-    ...(['own', 'vision'].includes(said.grants) ? { grants: theirs(said.grants) } : {}),
     ...decides,
     merge: theirs(said.merge === 'auto' ? 'auto' : 'human'),
     bypass: theirs(said.bypass === 'allowed' ? 'allowed' : 'never'),

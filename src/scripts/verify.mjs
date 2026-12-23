@@ -5664,30 +5664,43 @@ section('grants', async () => {
   pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Go on by itself');
   const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
   ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
-  // With no checkout on its branch, though another branch of it has one, the answer is kept and open puts it in the spec.
+  // With no checkout on its branch, though another branch of it has one, the answer is committed on the branch.
   draft(repo, 'away', ['a'], 'allow:\n  - release\n');
   const away = aep(repo, 'open', 'away').out;
-  const awaySpec = path.join(away.surface, '.aep', 'efforts', away.effort, 'spec.md');
-  git(away.surface, 'checkout', '-q', '-b', `${away.effort}.second`);
-  const awayAsk = aep(repo, 'grants', away.effort).out;
-  const awayKept = path.join(repo, '.aep', 'scratch', 'away', 'grants.json');
-  const heard = pick(awayAsk.ask?.questions ?? [], 'Go on by itself');
-  ok(/Recorded by a hook/.test(heard) && heard.includes(`aep open ${away.effort}`) && fs.existsSync(awayKept), 'an answer for an effort no checkout has the branch of is kept', [awayAsk, heard]);
-  eq(aep(repo, 'grants', away.effort).out.merge, null, 'and grants nothing until it is in the spec');
+  const second = `${away.effort}.second`;
+  const awayRel = `.aep/efforts/${away.effort}/spec.md`;
+  const awayText = (ref = away.effort) => git(repo, 'show', `${ref}:${awayRel}`);
+  const awayLines = (ref) => ['merge', 'bypass', 'allow'].map((field) => new RegExp(`^${field}: +(\\S.*?) *(#|$)`, 'm').exec(awayText(ref))?.[1] ?? null);
+  git(away.surface, 'checkout', '-q', '-b', second);
+  const [first, others] = [git(repo, 'rev-parse', away.effort), awayText()];
+  const awayAsk = aep(repo, 'grants', away.effort).out?.ask?.questions ?? [hook.questionFor({ effort: away.effort, acts: ['release'] })];
+  const heard = pick(awayAsk, 'Go on by itself');
+  ok(/Recorded by a hook/.test(heard) && /Push that branch/.test(heard), 'an answer for an effort whose branch no checkout has is recorded', heard);
+  eq([awayLines(), aep(repo, 'grants', away.effort).out.merge], [['auto', 'allowed', '[]'], 'spec'], 'in the spec on its branch, where it holds at once');
+  eq([git(repo, 'rev-parse', `${away.effort}~1`), git(repo, 'diff', '--name-only', `${away.effort}~1`, away.effort), git(away.surface, 'status', '--porcelain'), git(repo, 'rev-parse', second)], [first, awayRel, '', first], 'as one commit of that file alone, no checkout or other branch touched');
+  const body = (text) => text.slice(text.indexOf('\n---', 4));
+  eq(body(awayText()), body(others), 'and the spec under it is as it was');
+  const headThen = git(repo, 'rev-parse', away.effort);
+  pick(awayAsk, 'Go on by itself');
+  eq(git(repo, 'rev-parse', away.effort), headThen, 'recorded twice it changes nothing');
+  pick(awayAsk, 'Ask me each time');
+  eq([awayLines(), aep(repo, 'grants', away.effort).out.merge], [['human', 'never', '[]'], null], 'and a later no holds at once too');
+  // A rebase holds its branch, though no checkout shows it: there nothing is written, and it is said.
+  const change = (text) => {
+    write(away.surface, 'clash.txt', text);
+    git(away.surface, 'add', 'clash.txt');
+    git(away.surface, 'commit', '-q', '-m', text);
+  };
   git(away.surface, 'checkout', '-q', away.effort);
-  const back = aep(repo, 'open', away.effort).out;
-  eq([fieldsOf(awaySpec), back.answered, fs.existsSync(awayKept), git(away.surface, 'status', '--porcelain')], [['auto', 'allowed', '[]'], 'committed', false, ''], 'opening it puts the answer in its spec, committed');
-  const headThen = git(away.surface, 'rev-parse', 'HEAD');
-  const again = aep(repo, 'open', away.effort).out;
-  eq([again.answered ?? null, git(away.surface, 'rev-parse', 'HEAD')], [null, headThen], 'and opening it again changes nothing');
-  git(away.surface, 'checkout', '-q', `${away.effort}.second`);
-  pick(awayAsk.ask?.questions ?? [], 'Merge when checks pass');
-  pick(awayAsk.ask?.questions ?? [], 'Ask me each time');
+  change('mine');
+  git(away.surface, 'checkout', '-q', '-b', 'clash', 'HEAD~1');
+  change('theirs');
   git(away.surface, 'checkout', '-q', away.effort);
-  const wordsNow = `${read(awaySpec)}\nMore words.\n`;
-  fs.writeFileSync(awaySpec, wordsNow, 'utf8');
-  const unsaved = aep(repo, 'open', away.effort).out;
-  ok(fieldsOf(awaySpec)[0] === 'human' && /More words/.test(read(awaySpec)) && /commit it/.test(unsaved.answered) && git(away.surface, 'rev-parse', 'HEAD') === headThen, 'the last answer holds, and words not yet committed stay their writer\'s', unsaved);
+  spawnSync('git', ['rebase', 'clash'], { cwd: away.surface, encoding: 'utf8' });
+  const during = git(repo, 'rev-parse', away.effort);
+  const refused = pick(awayAsk, 'Go on by itself');
+  ok(/Nothing was recorded for/.test(refused) && git(repo, 'rev-parse', away.effort) === during, 'a branch in the middle of a rebase is left alone, and the agent hears that nothing was recorded', refused);
+  git(away.surface, 'rebase', '--abort');
 
   // A finished one takes no answer.
   write(repo, '.aep/efforts/8-eight/spec.md', '---\nstatus: implemented\n---\n\n# Checks\n\n- [x] a: b\n');
@@ -5726,6 +5739,13 @@ section('grants', async () => {
   pick(aep(repo, 'grants', own.effort, '--own').out.ask.questions, 'The same as its vision');
   eq(now(), ['vision alpha', 'vision alpha', 'vision alpha', { merge: true, bypass: true }], 'and given back, it has what the vision has');
   ok(fieldsOf(ownSpec)[0] === 'human' && aep(own.surface, 'check').code === 0, 'its spec says so, and the check reads it');
+  // An effort of the vision with no checkout: its own answer is on its branch, and the vision's says it still stands.
+  git(under.surface, 'checkout', '-q', '-b', `${under.effort}.second`);
+  pick(aep(repo, 'grants', under.effort, '--own').out.ask.questions, 'Go on by itself');
+  ok(aep(repo, 'grants', under.effort).out.ask.questions[0].question.includes(' of the vision alpha') && new RegExp(`${under.effort}.* yes of `).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'one with no checkout keeps its own answer too, and the vision\'s says so');
+  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Go on by itself');
+  pick(aep(repo, 'grants', under.effort, '--own').out.ask.questions, 'The same as its vision');
+  git(under.surface, 'checkout', '-q', under.effort);
   // What nobody would read is not kept.
   git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
   ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');
