@@ -70,7 +70,7 @@ function whereOnBase(repo, commit, ref, copy) {
   const behind = Number(git(repo, ['rev-list', '--count', `HEAD..${commit}`]) || 0);
   const on = git(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
   if (behind && on && (ref === on || ref.endsWith(`/${on}`)) && git(repo, ['merge-base', 'HEAD', commit]) === head && !git(repo, ['status', '--porcelain', '-uno'])) return `the main checkout, ${repo}, is ${behind} commit${behind === 1 ? '' : 's'} behind it: git -C "${repo}" merge --ff-only ${ref}`;
-  if (copy?.sha === commit) return `in its copy, ${copy.path}`;
+  if (copy?.sha === commit && copy.renew()) return `in its copy, ${copy.path}`;
   return `the main checkout, ${repo}, holds other work: run this again with --copy, which gives it a folder of its own`;
 }
 

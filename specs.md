@@ -1041,9 +1041,14 @@ open effort's own branch, else the default branch as last fetched, in the main c
 that is it or can be fast-forwarded to it, else in a copy, which `--copy`
 makes: one worktree, `.aep/worktrees/latest`, moved on for each version and never a second. The
 disk floor, `setup:`, the trimming of Cargo's output and the removal of what it built outside
-itself hold for it as for any worktree of AEP's. It is never moved while something runs from it or
-over what somebody wrote there. A sweep removes it a day after it was last asked for, once nothing
-runs from it, and `--end` removes it at once. It names what landed since
+itself hold for it as for any worktree of AEP's. It is never moved or removed while something runs
+from it, a program that only stands in it included (on macOS only one whose command names the
+folder is seen), or over a file git sees that its commit does not have. `--clear` with either sets
+it back to its commit first, for an agent that looked; commits no branch has stay even then. A
+sweep removes it a day after it was last asked for or named as the place to run, and `--end`
+removes it at once. `.aep/scratch/latest.json` says who makes, moves or removes it, so two
+commands never work on it together, and only one whose checkout and `setup:` both finished is
+named; run again after a crash, the same command finishes it, or names the files that are gone. It names what landed since
 they last saw it and how it was started then: a showing of the project is one of each vision, kept in `.aep/scratch/shown.json`. With
 `--input` it draws the page, refuses one where nothing is seen or a picture is not there,
 names a picture older than the version, and keeps what was shown. The same version again is
@@ -1114,7 +1119,7 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `board [--out <dir>] [--share <dir>] [--serve [--port <n>]] [--end]` | writes the progress board, one self-contained page; the same page with nothing local in it, to publish; keeps it live on this machine; ends that |
 | `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here |
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
-| `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
+| `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--clear] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
 | `note <effort> <words>` | one line on the effort's lane of the board, 140 characters, one in ten minutes unless the effort moved on |
 | `usage [--project <dir>] [--since <7d or date>] [--session <id>] [--json]` | measures runs |

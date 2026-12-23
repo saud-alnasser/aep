@@ -30,7 +30,8 @@ node .aep/scripts/aep.mjs page version [<name>]
 `prototype/<slug>` is a prototype, also where an effort has its name. It says which commit is the latest, where to run it, how it was started last time, and what
 landed that they have not seen. Where the main checkout holds other work, `--copy` makes the one
 copy AEP keeps, moves it on each time, and removes it with what it built a day after it was last
-asked for. Never make one yourself, and never keep an older version. Build and start that commit, in exactly the way you will
+asked for. It stays while something runs from it, so end what you started. Where files are in its
+way, look at them; `--clear` removes what only running it left. Never make one yourself, and never keep an older version. Build and start that commit, in exactly the way you will
 tell them to: a command that worked on your last build proves nothing about theirs. Where it does not
 start, that is the work now, not something to show.
 

@@ -7615,13 +7615,48 @@ section('latest', async () => {
   ok(at('--copy').code === 0 && git(latest, 'rev-parse', 'HEAD') === git(repo, 'rev-parse', 'main'), 'another version takes its place, so there is only ever one');
   git(repo, 'branch', '-f', 'main', landed);
   git(repo, 'branch', '-D', 'landed');
-  // What it built outside itself goes with it, a day later.
-  const old = new Date(Date.now() - 25 * 3600 * 1000);
-  fs.utimesSync(path.join(latest, '.git'), old, old);
+  at('--copy');
+  // A day later it goes, though never from under a program that only stands in it.
+  const age = () => {
+    const old = new Date(Date.now() - 25 * 3600 * 1000);
+    fs.utimesSync(path.join(latest, '.git'), old, old);
+  };
+  age();
+  ok(at().stdout.includes('in its copy') && Date.now() - fs.statSync(path.join(latest, '.git')).mtimeMs < 3600 * 1000, 'being told to run it there counts its day again');
+  const server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000); console.log(1)'], { cwd: latest, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  await new Promise((done) => server.stdout.once('data', done));
+  age();
+  const kept = aep(repo, 'status', '--json').out.boards[0].swept.kept;
+  git(repo, 'branch', '-f', 'main', 'main~1');
+  r = at('--copy');
+  git(repo, 'branch', '-f', 'main', landed);
+  if (process.platform !== 'darwin') ok(fs.existsSync(path.join(latest, 'app.txt')) && kept.some((item) => /something runs from it/.test(item.reason)) && r.code === 1 && /an older version still runs from/.test(r.stdout) && !fs.existsSync(`${latest}.aside`), 'a product that runs from it is never moved or removed under it', [kept, r]);
+  const ended = new Promise((done) => server.once('exit', done));
+  server.kill();
+  await ended;
+  const record = path.join(repo, '.aep', 'scratch', 'latest.json');
+  const said = JSON.parse(read(record));
+  write(repo, '.aep/scratch/latest.json', JSON.stringify({ ...said, state: 'making', pid: process.pid }));
+  aep(repo, 'status', '--json');
+  r = at('--copy');
+  ok(fs.existsSync(path.join(latest, 'app.txt')) && r.code === 1 && /another session is making it ready/.test(r.stdout) && /with --copy/.test(at().stdout), 'nor while another session makes it ready, which is not a place to run it from yet', r);
+  // Cut short, it is not taken for ready, and one word sets it right.
+  write(repo, '.aep/scratch/latest.json', JSON.stringify({ ...said, state: 'making', pid: 2 ** 30 }));
+  fs.rmSync(path.join(latest, 'app.txt'));
+  r = at('--copy');
+  ok(r.code === 1 && /files of it are gone.*--clear/.test(r.stdout) && at('--copy', '--clear').code === 0 && fs.existsSync(path.join(latest, 'app.txt')), 'one whose making was cut short is never named as ready, and --clear sets it right', r);
+  age();
   const gone = aep(repo, 'status', '--json').out;
   ok(!fs.existsSync(latest) && !/worktrees.latest/.test(git(repo, 'worktree', 'list')), 'a day after it was last asked for, it is gone', [gone.boards[0].swept, gone.boards[0].disk?.leftovers]);
-  at('--copy');
-  ok(at('--end').code === 0 && !fs.existsSync(latest) && at('--end').code === 0, 'or at once when asked, which twice is no fault');
+  const team = path.join(repo, '.aep', 'settings.md');
+  const teams = read(team);
+  fs.writeFileSync(team, teams.replace(/^setup:.*$/m, 'setup: "exit 3"'), 'utf8');
+  r = at('--copy');
+  ok(r.code === 1 && /setup: failed in .*exit 3/.test(r.stdout) && !/in its copy/.test(at().stdout), 'a failed setup is said, and the version is not ready', r);
+  fs.writeFileSync(team, teams, 'utf8');
+  ok(at('--copy').code === 0, 'once setup is right, the same command finishes it');
+  write(latest, 'log.txt', 'x\n');
+  ok(at('--end').code === 1 && fs.existsSync(latest) && at('--end', '--clear').code === 0 && !fs.existsSync(latest) && at('--end').code === 0, 'or at once when asked, which twice is no fault');
   r = node(script, ['page', 'version', 'alpha', '--copy'], { cwd: repo, env: { ...ENV, AEP_DISK_FLOOR: '900000' } });
   ok(r.code === 1 && /below disk-floor/.test(r.stdout + r.stderr) && !fs.existsSync(latest), 'below the project\'s disk floor none is made', r);
 });

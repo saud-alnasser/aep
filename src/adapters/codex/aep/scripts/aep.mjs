@@ -3228,7 +3228,7 @@ function spareLong(where, { effort, surface, file, key, command, why }) {
 // run builds only what changed since the last. So has the latest version, to
 // try, where the main checkout holds other work: one folder, moved on each time.
 const LONG_TREE = { name: 'long-tests', of: "the long tests' worktree" };
-const COPY_TREE = { name: 'latest', of: 'the copy of the latest version' };
+const COPY_TREE = { name: 'latest', of: 'the copy of the latest version', reuse: true };
 /** How long after it was last asked for that copy stays, in ms: a day. */
 const COPY_STAYS = 24 * 3600 * 1000;
 
@@ -3247,33 +3247,158 @@ const lostWith = (where, tree) => !git(where.repo, ['for-each-ref', '--count=1',
 const keptTree = (where, { name }) => worktreeList(where.repo).find((tree) => same(tree.path, path.join(worktreesDir(where), name)) && !tree.prunable) ?? null;
 const longTree = (where) => keptTree(where, LONG_TREE);
 
-/** The copy of the latest version, or null: `{ path, sha }`. */
-export function latestCopy(repo) {
-  const where = locate(path.join(repo, '.aep'));
-  const tree = keptTree(where, COPY_TREE);
-  return tree && fs.existsSync(tree.path) ? { path: tree.path, sha: git(tree.path, ['rev-parse', 'HEAD']) } : null;
+// What is being done with that copy, or was: `{ state: making | ready | removing, sha, pid }`.
+// Whoever makes, moves or removes it says so first, under the lock, so a sweep
+// and a session that wants it never work on it at once; and only one that was
+// finished is ever named as the place to run the version from.
+const copyFile = (where) => path.join(scratchOf(where), 'latest.json');
+
+function readCopy(where) {
+  try {
+    const said = JSON.parse(fs.readFileSync(copyFile(where), 'utf8'));
+    return said && typeof said === 'object' ? said : {};
+  } catch {
+    return {};
+  }
 }
 
-/** Whether a program or a container runs from a folder; null where the machine will not say. */
+function writeCopy(where, said) {
+  const file = copyFile(where);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify(said), 'utf8');
+  fs.renameSync(`${file}.${process.pid}`, file);
+}
+
+/** Another command at work on it now, in words, or null. */
+function copyBusy(said) {
+  if (!['making', 'removing'].includes(said.state) || said.pid === process.pid || !alive(said.pid)) return null;
+  return said.state === 'making' ? 'another session is making it ready' : 'it is being removed';
+}
+
+const copyHead = (tree) => git(tree.path, ['rev-parse', 'HEAD'], { allowFail: true });
+
+/** The copy of the latest version, or null: `{ path, sha, renew }`. `renew` counts its day from now, and is false where it is going. */
+export function latestCopy(aep) {
+  const where = locate(aep);
+  const tree = keptTree(where, COPY_TREE);
+  const ready = () => {
+    const said = readCopy(where);
+    return fs.existsSync(tree.path) && said.state === 'ready' && said.sha === copyHead(tree);
+  };
+  if (!tree || !ready()) return null;
+  return { path: tree.path, sha: copyHead(tree), renew: () => withLock(where, () => ready() && touchCopy(tree.path)) };
+}
+
+/**
+ * Whether a program or a container runs from a folder; null where the machine
+ * will not say. A program started in it need not name it, as `npm start` does
+ * not: Windows refuses to rename a folder one stands in, and Linux says where
+ * each stands. Call it under the lock.
+ */
 function runsFrom(dir) {
   const said = programsRunningIn([dir]);
-  return said.items.length ? true : said.unread ? null : false;
+  if (said.items.length) return true;
+  if (process.platform === 'win32') {
+    const aside = asideOf(dir);
+    // A scanner can hold it for a moment, so more than one refusal counts.
+    for (let turn = 0; ; turn += 1) {
+      try {
+        fs.renameSync(dir, aside);
+        break;
+      } catch {
+        if (turn === 4) return true;
+        Atomics.wait(lockPause, 0, 0, 100);
+      }
+    }
+    putBack(dir);
+  } else if (process.platform === 'linux') {
+    const real = actual(dir);
+    for (const pid of fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
+      try {
+        if (inside(fs.readlinkSync(`/proc/${pid}/cwd`), real)) return true;
+      } catch { /* ended, or another person's */ }
+    }
+  }
+  return said.unread ? null : false;
 }
 
-/** `aep page version --copy`: that copy at `sha`, made or moved there, its setup run. */
-export function copyLatest(repo, sha) {
-  const where = locate(path.join(repo, '.aep'));
-  const old = keptTree(where, COPY_TREE);
-  const here = old && fs.existsSync(old.path) && git(old.path, ['rev-parse', 'HEAD']) === sha;
-  // At that version already: what the running product wrote there is no reason to refuse it.
-  if (here && dirtyPaths(old.path).length) {
-    touchCopy(old.path);
-    return old.path;
+const asideOf = (dir) => `${dir}.aside`;
+
+/** Ends the rename above, also one a crash cut short; a scanner can hold the folder for a moment. */
+function putBack(dir) {
+  for (let turn = 0; fs.existsSync(asideOf(dir)) && !fs.existsSync(dir); turn += 1) {
+    try {
+      fs.renameSync(asideOf(dir), dir);
+    } catch (error) {
+      if (turn > 100) throw new Stop(`${asideOf(dir)} could not be named ${path.basename(dir)} again (${error.code}): close what holds it, and run this again`);
+      Atomics.wait(lockPause, 0, 0, 50);
+    }
   }
-  if (old && !here && runsFrom(old.path)) throw new Stop(`an older version still runs from ${old.path}: where that is yours, end it; where the human is trying it, let them finish. Then run this again`, { surface: old.path });
-  const surface = keptTreeAt(where, readSettings(aepIn(where.main, where)), sha, COPY_TREE);
+}
+
+const COPY_CLEAR = 'Look at it: where it is only what running it left, the same command with --clear removes that first';
+
+/** `aep page version --copy`: that copy at `sha`, made or moved there, its setup run. */
+export function copyLatest(aep, sha, { clear = false } = {}) {
+  const where = locate(aep);
+  const surface = path.join(worktreesDir(where), COPY_TREE.name);
+  const claim = () => {
+    putBack(surface);
+    const said = readCopy(where);
+    const busy = copyBusy(said);
+    if (busy) throw new Stop(`${COPY_TREE.of} ${surface}: ${busy}. Run this again in a moment`, { surface });
+    const tree = keptTree(where, COPY_TREE);
+    const there = tree && fs.existsSync(surface);
+    if (there && said.state === 'ready' && said.sha === sha && copyHead(tree) === sha && !clear) {
+      // What the running product wrote there is no reason to refuse it.
+      touchCopy(surface);
+      return true;
+    }
+    if (there && said.state !== 'removing') {
+      const at = copyHead(tree) === sha;
+      if (!at && runsFrom(surface) !== false) throw new Stop(`an older version still runs from ${surface}, or the machine will not say: where that is yours, end it; where the human is trying it, let them finish. Then run this again`, { surface });
+      if (clear) clearCopy(where, tree);
+      const held = heldTree(where, tree);
+      // At that commit nothing is moved, so only a checkout cut short is in the way: files that are gone.
+      const short = at && !tree.branch && /^.?D/m.test(git(surface, ['status', '--porcelain'], { allowFail: true }) ?? ' D');
+      if (held && (!at || short)) throw new Stop(`${COPY_TREE.of} ${surface} cannot ${at ? 'be used: files of it are gone' : `move on: ${held}`}. ${COPY_CLEAR}`, { surface });
+      touchCopy(surface);
+    }
+    writeCopy(where, { state: 'making', sha, pid: process.pid });
+    return said.state === 'removing' && there ? tree : false;
+  };
+  const going = withLock(where, claim);
+  if (going === true) return surface;
+  if (going) {
+    // Its removal was cut short: that ends first.
+    const result = retireTree(where, going);
+    if (!result.removed) {
+      writeCopy(where, { state: 'removing' });
+      throw new Stop(unfinished(surface, result), { surface });
+    }
+  }
+  const setup = {};
+  try {
+    keptTreeAt(where, readSettings(aepIn(where.main, where)), sha, COPY_TREE, setup);
+  } catch (error) {
+    // No longer at work on it; what is there is not ready.
+    writeCopy(where, { state: 'unready', sha });
+    throw error;
+  }
+  if (setup.ran && !setup.ok) {
+    writeCopy(where, { state: 'unready', sha });
+    throw new Stop(`setup: failed in ${surface} (exit ${setup.status}), so the version is not ready to run: ${setup.command}\n${setup.tail}`, { surface });
+  }
   touchCopy(surface);
+  writeCopy(where, { state: 'ready', sha });
   return surface;
+}
+
+/** Sets it back to its commit, once somebody looked and said so. Commits no branch has, and a branch, stay. */
+function clearCopy(where, tree) {
+  if (tree.branch || lostWith(where, tree)) return;
+  const { stays } = clearedAfter(tree.path, copyHead(tree));
+  if (stays) throw new Stop(`${tree.path} could not be cleared: ${stays}`, { surface: tree.path });
 }
 
 /** Counts its day from now. */
@@ -3282,19 +3407,37 @@ function touchCopy(surface) {
   try {
     fs.utimesSync(path.join(surface, '.git'), now, now);
   } catch { /* its day runs from when it was made */ }
+  return true;
 }
 
 /** Removes that copy with all it built, or says why it stays; `idle`: only once nobody has asked for it in a day. */
-export function endCopy(where, { idle = false } = {}) {
-  const tree = keptTree(where, COPY_TREE);
-  if (!tree || !fs.existsSync(tree.path)) return null;
-  if (idle && Date.now() - fs.statSync(path.join(tree.path, '.git')).mtimeMs < COPY_STAYS) return null;
-  if (standing(tree.path)) return { surface: tree.path, removed: false, why: 'this command runs inside it' };
-  const held = heldTree(where, tree);
-  if (held) return { surface: tree.path, removed: false, why: held };
-  if (runsFrom(tree.path) !== false) return { surface: tree.path, removed: false, why: 'something runs from it, or the machine will not say' };
-  const result = retireTree(where, tree);
-  return { surface: tree.path, removed: result.removed, letters: result.letters, ...(result.removed ? {} : { why: unfinished(tree.path, result) }) };
+export function endCopy(where, { idle = false, clear = false } = {}) {
+  const surface = path.join(worktreesDir(where), COPY_TREE.name);
+  if (!fs.existsSync(surface) && !fs.existsSync(asideOf(surface))) return null;
+  const stays = (why) => ({ surface, removed: false, why });
+  const judged = withLock(where, () => {
+    putBack(surface);
+    const tree = keptTree(where, COPY_TREE);
+    if (!tree || !fs.existsSync(surface)) return null;
+    const said = readCopy(where);
+    const busy = copyBusy(said);
+    if (idle && (busy || Date.now() - fs.statSync(path.join(surface, '.git')).mtimeMs < COPY_STAYS)) return null;
+    if (busy) return stays(busy);
+    if (standing(surface)) return stays('this command runs inside it');
+    if (runsFrom(surface) !== false) return stays('something runs from it, or the machine will not say');
+    if (said.state !== 'removing') {
+      if (clear) clearCopy(where, tree);
+      const held = heldTree(where, tree);
+      if (held) return stays(`${held}. Look at it: where it is only what running it left, aep page version --end --clear removes it too`);
+    }
+    writeCopy(where, { state: 'removing', pid: process.pid });
+    return { tree };
+  });
+  if (!judged?.tree) return judged;
+  const result = retireTree(where, judged.tree);
+  if (result.removed) fs.rmSync(copyFile(where), { force: true });
+  else writeCopy(where, { state: 'removing' });
+  return { surface, removed: result.removed, letters: result.letters, ...(result.removed ? {} : { why: unfinished(surface, result) }) };
 }
 
 function endLongTree(where) {
@@ -3420,15 +3563,15 @@ function longOnBase(where, settings, { again, clear }) {
   };
 }
 
-/** A worktree kept for the base at `tip`, made or moved there; refused where it holds anything that is not its own. */
-function keptTreeAt(where, settings, tip, kept) {
+/** A worktree kept for the base at `tip`, made or moved there; refused where it holds anything that is not its own. What `setup:` said goes into `setup`. */
+function keptTreeAt(where, settings, tip, kept, setup = {}) {
   const surface = path.join(worktreesDir(where), kept.name);
   const tree = keptTree(where, kept);
   if (tree) {
     const held = heldTree(where, tree);
-    if (held) throw new Stop(`${kept.of} ${surface} cannot move on: ${held}. Look at it, then run this again`, { surface });
-    git(surface, ['checkout', '--quiet', '--detach', tip]);
-    warm(where, settings, surface, { whenChanged: true });
+    if (held && !(kept.reuse && git(surface, ['rev-parse', 'HEAD']) === tip)) throw new Stop(`${kept.of} ${surface} cannot move on: ${held}. Look at it, then run this again`, { surface });
+    if (!held) git(surface, ['checkout', '--quiet', '--detach', tip]);
+    Object.assign(setup, warm(where, settings, surface, { whenChanged: true }));
     return surface;
   }
   preflight(where, settings, surface);
@@ -3440,7 +3583,7 @@ function keptTreeAt(where, settings, tip, kept) {
   fs.mkdirSync(path.dirname(surface), { recursive: true });
   dropRemoving(where, surface);
   git(where.main, ['worktree', 'add', '--quiet', '--detach', surface, tip]);
-  warm(where, settings, surface);
+  Object.assign(setup, warm(where, settings, surface));
   return surface;
 }
 
@@ -6411,7 +6554,8 @@ const USAGE = [
   '        --input <file|-> [--html] [--json]              (explain: HTML) and what the repository says',
   '  page version [<prototype|effort|vision>]              the latest version to try, with its pictures;',
   '        [--input <file|->]                              without --input, which it is and what is new in it;',
-  '        --copy | --end                                  a folder to run it from | removes that folder',
+  '        --copy | --end [--clear]                        a folder to run it from | removes that folder;',
+  '                                                        --clear: with what running it left there',
   '  open <slug|effort> [--number <n>] [--vision <v>]      create an effort, or re-enter it; without --vision',
   '       [--on <effort>] [--issue] [--ask]                it is the session\'s vision\'s, --vision none: nobody\'s;',
   '                                                        --ask: the human wants to be asked, whatever',
