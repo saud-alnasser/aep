@@ -1,6 +1,6 @@
 ---
 status: accepted
-title: A fresh look for 3D, mockups and proposals
+title: A fresh look for designs and proposals
 effort: medium
 merge: auto             # the human's usual answer for this project, written by aep open
 bypass: allowed          # the human's usual answer for this project, written by aep open
