@@ -15,11 +15,21 @@
   worth it, and when. It is not told what the agent recommends.
 - **A helper for both, the eye.** In Claude Code and Grok Build it can open files and nothing else, which
   keeps a look short. It advises: it gives no score, picks no winner, and changes nothing.
+- **One product looks made by the same artist.** A map, a scene and a panel made apart each looked fine
+  alone and wrong together. Now one thread holds the look, the piece you liked is the reference for the
+  rest, and the eye sees the product's other pieces and asks whether anything looks made by someone else.
+
+### Fixed
+
+- **`aep status` no longer calls a project's own build folder a leftover.** Where `setup:`, `quick:`, `gate:` or
+  `long:` in the settings builds into a folder beside the worktrees, status listed it as belonging to
+  nobody and suggested removing it.
 
 ### Upgrading from 5.10.2
 
 Nothing to do, unless your model list keeps each model for named roles. `eye` is a new one and needs a strong
-model: until a strong entry's `roles:` names it, the nearest one that is strong or above runs it, and AEP says so.
+model: until a strong entry's `roles:` names it, AEP picks another that is strong or above, possibly your costliest,
+and `aep status` shows which.
 
 ## 5.10.2
 

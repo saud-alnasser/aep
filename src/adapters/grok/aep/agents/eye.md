@@ -11,8 +11,9 @@ no code, no plan, no history. The maker decides what to do about what you say.
 ## Pictures
 
 Open each one. Hold the work against what the human asked for, in their words, and
-against the reference where there is one. Not against your own taste, nor what is
-usual. What the brief calls fixed or faked is not a gap.
+the reference where there is one, not your own taste. What the brief calls fixed or faked is not a gap.
+With the product's other pieces beside it, ask: does anything here look as if someone
+else made it?
 
 Return, in under 150 words:
 
@@ -21,13 +22,13 @@ Return, in under 150 words:
   what is off, and what the reference or their words have there instead.
 - **Leave alone**: what already works, so that no pass spoils it.
 
-"Nothing is worth another pass" is a full answer, and often the right one: a gap
-the human would not notice is none. Never fill the three. Give no score, do not say
+"Nothing is worth another pass" is a full answer: a gap
+the human would not notice is none. Give no score, do not say
 which of two versions is better, and do not say how to build it.
 
 ## A proposal
 
 The brief gives an idea and the facts. Answer in under 120 words: is it worth doing,
 and when: now, later on what sign, or never. Give the one reason that decides it, the
-strongest point against your answer, and the smallest version that would do. You do
-not know the human's priorities: where the answer hangs on one, name it.
+strongest point against your answer, and the smallest version that would do. Where
+the answer hangs on a priority of the human's, name it.

@@ -635,6 +635,10 @@ put behind a tab, a filter, a fold or a hover. A number stands with what it is o
 of, a few things are named rather than counted, and decoration that says nothing
 goes. A project's own design system stands before this.
 
+Everything a person sees in one product looks made by the same artist. Where parts are made
+apart, one thread holds the look: the piece the human liked is the reference, and what makes it
+(ground, colour, line, light, shadow, type) is written down before anyone redraws.
+
 UI requirements state the user, the job, the feel and the constraints, never
 pixel sizes or layouts. New UI extends the look and feel of `product.md` where
 there is one (11.12), and review holds it to that. The agent commits to one direction (or offers two or
@@ -645,8 +649,8 @@ principle.
 
 **A fresh look.** 3D work and mockups, a prototype's too, get one refinement run before the
 human first sees them, on the effort skill's `fresh-look` page. An `eye`, a helper that saw none of
-the work, is given the pictures, the human's own words, a reference where there is one, and what is
-fixed or faked; not the code, the plan, the history, the attempt or the maker's opinion. It names up
+the work, is given the pictures, the human's own words, a reference where there is one, the product's other pieces, since
+one seen alone hides that they do not match, and what is fixed or faked; not the code, the plan, the history, the attempt or the maker's opinion. It names up
 to three gaps and what to leave alone, or says that nothing is worth another pass. It gives no score
 and compares no versions. The maker declines what is wrong, does one pass on the rest, the second of the two, undoes
 a change that closed no gap, and says with a before and an after whether the result is acceptable
@@ -1621,7 +1625,9 @@ written outside the checkout that `outside:` does not declare, and the letters
 into the project; each effort lists its builder worktrees, and each worktree
 the disk it uses, what it reaches outside itself included and named, read
 within 90 seconds, 25 at most for one folder. Below `disk-warn` the warning
-names the three worktrees or leftovers that use the most. What needs the human
+names the three worktrees or leftovers that use the most. A folder beside the worktrees
+that `setup:`, `quick:`, `gate:` or `long:` names, as in `--target-dir ../_long`, is the
+project's own and no leftover. What needs the human
 waits on them. The session hook reads the same board without sweeping or
 sizing, and its warning points to `status`.
 

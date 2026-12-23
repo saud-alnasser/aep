@@ -5277,6 +5277,19 @@ function strays(dir, trees) {
 }
 
 /**
+ * Whether one of the project's own commands (`setup:`, `quick:`, `gate:`,
+ * `long:`) names the folder `at`, or one in it, as a worktree beside it would:
+ * `--target-dir ../_long` is then the project's, and nobody's leftover.
+ */
+function namedByCommands(where, at) {
+  const from = path.join(worktreesDir(where), 'any');
+  return ['setup', 'quick', 'gate', 'long'].map((key) => judgeOf(where, key, where.main))
+    .flatMap((asked) => [asked.command, asked.proposed ?? ''])
+    .flatMap((command) => [...command.matchAll(/"([^"]*)"|'([^']*)'|[^\s="']+/g)].map((word) => word[1] ?? word[2] ?? word[0]))
+    .some((word) => inside(path.resolve(from, word), at));
+}
+
+/**
  * The disk part of the board. With `sizes`, it also finds the build output
  * closed efforts left outside their worktrees, and below the warning mark
  * names what uses the most.
@@ -5310,7 +5323,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
   }
   if (fs.existsSync(dir)) {
-    for (const at of strays(dir, trees)) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    for (const at of strays(dir, trees).filter((item) => !namedByCommands(where, item))) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
   }
   const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));

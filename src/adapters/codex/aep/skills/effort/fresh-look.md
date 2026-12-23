@@ -4,22 +4,23 @@ use-when: "3D work or a mockup is about to be seen by the human for the first ti
 
 # A fresh look: a new perspective, once
 
-You stop seeing what you have looked at for an hour. A helper that saw none of the
-work looks once, and you decide what to do about it. It advises: it never edits,
+A helper that saw none of the work looks once, and you decide what to do about it. It
+advises: it never edits,
 designs, scores or picks between two versions, which models do badly.
 
 | | |
 | --- | --- |
-| **Run it** | on 3D work and mockups (a screen made to be looked at before it is built for real), a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
+| **Run it** | on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
 | **Leave it out** | for a small change, what a test can judge, any other screen, and while the human gives remarks: then they are the fresh eye |
 
 ## A refinement run: one look, one pass
 
 1. **Picture it** as the human will see it, one to three pictures, from the
-   reference's angle and size where there is one. Keep them: they are the before.
+   reference's angle and size where there is one. Keep them.
 2. **Send `[[agents/eye]]`** the pictures by path, and in its brief only: what the
-   human asked for, in their own words; the reference picture; one line on what is
-   fixed or faked. Never the code, the plan, what you tried, which attempt this is,
+   human asked for, in their own words; the reference picture; one of the
+   product's other pieces, since one seen alone hides that they do not match; one line on
+   what is fixed or faked. Never the code, the plan, what you tried, which attempt this is,
    or what you think of it: a judge that knows the story goes easy on it. In an
    effort, `aep route <effort> --role eye --log` picks its
    model; elsewhere, a strong one at medium.
@@ -34,7 +35,7 @@ designs, scores or picks between two versions, which models do badly.
 
 - **"Again"**: one more run.
 - **"All the way"**: run after run, until a look finds nothing that matters, or a
-  pass closes no gap. Say which it was.
+  pass closes no gap.
 
 Each look is a new helper, told nothing of the ones before. Commit each pass, so
 an earlier version they liked better is still there.
@@ -42,10 +43,9 @@ an earlier version they liked better is still there.
 ## A proposal
 
 Where what you recommend is costly to undo, or adds something lasting (a process, a
-dependency, a public contract), send the same helper the idea and the facts in your
-brief, not what you recommend, and ask two things: is it worth it, and when. It does
-not know the human's priorities, so weigh its answer, change what it is right about,
-and give the human your proposal with its view in one line where it differs from yours.
+dependency, a public contract), send the same helper the idea and the facts, not what you
+recommend, and ask two things: is it worth it, and when. Weigh the answer, since it does not
+know the human's priorities, and give its view in one line where it differs from yours.
 One look, and none for any other question.
 
 ## Without such a helper
