@@ -4,8 +4,7 @@ use-when: "an effort is starting, from a description, an issue, or a vision's la
 
 # Where an effort starts
 
-Before the spec, settle two things: which issue this is, if any, and whether it
-is one effort at all.
+Before the spec, settle which issue this is, if any, and whether it is one effort.
 
 ## From a vision's launch
 
@@ -63,7 +62,14 @@ Then the first case that fits:
   (`gh issue edit <n> --add-assignee @me`), read it as your brief (a vision's
   sub-issue names its vision), and open with `--number <n> --issue`.
 
+## From a prototype
+
+Its second interview was this effort's (`[[skills/prototype]]`): ask nothing. The
+prototype is a reference beside the work, never its base.
+
 ## From a description: `/aep:effort <request>`
+
+Where they are not sure what they want, offer a prototype first.
 
 Where `tracker:` is on, search open issues before anything else, two or three
 searches on the request's key terms:

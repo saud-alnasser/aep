@@ -46,10 +46,9 @@ section.
 Where a choice in the task can be settled by trying it, the spec says to try
 it: build the smallest version of each option outside the product's code
 paths, measure or look, and choose from what you saw. Keep the answer, with
-what decided it, under `# Decisions`, and delete the prototype.
+what decided it, under `# Decisions`; delete the trial. What the human has to try: `[[skills/prototype]]`.
 
-A choice no experiment can settle (taste, product direction, what users
-should get) is not yours. Put it under `# Needs you` with your recommendation,
+A choice no experiment settles (taste, product direction) is not yours. Put it under `# Needs you` with your recommendation,
 or, under a vision that granted its product calls, send it to the vision
 thread.
 

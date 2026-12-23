@@ -5,10 +5,11 @@
 // The agent gives the words and names the sketches (`sketches.mjs`), this gives
 // the look: the colours, the bars, the drawings, and every fact the repository
 // already holds. So each kind looks the same every time and costs its words
-// alone. `landed`, `needs`, `blocked` and `plan` take JSON and are drawn whole, as
+// alone. `landed`, `needs`, `blocked`, `plan` and `version` take JSON and are drawn whole, as
 // a page and as Markdown (`KINDS` lists their fields; text may hold `code` and
 // **bold**). `explain` takes the HTML of a page's body, written to
-// `skills/explain.md`, and only the look and the checks are added.
+// `skills/explain.md`, and only the look and the checks are added. `version` without
+// `--input` says which version is the latest and what they have not seen of it.
 //
 // The page is written to `.aep/scratch/pages/` of this checkout, one a kind,
 // over the last one.
@@ -16,26 +17,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { boardFor, knownBase } from './aep.mjs';
+import { boardFor, copyLatest, endCopy, knownBase, latestCopy, locate } from './aep.mjs';
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
 import { settingsOf, timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
 import { howToShow, writtenPage } from './look.mjs';
+import { keepShown, versionOf } from './shown.mjs';
 import { SKETCHES, draw, flow } from './sketches.mjs';
 import { HEADINGS, amountBar, inMarkdown, nameOf, straysOf } from './style.mjs';
 
 /**
  * What each kind takes: `!` a field it needs, a list of the fields its items have,
  * the words a field may be, `sketch` the name of one, or `sketches` a row of up to
- * five, each `"phone: You book"`, with `!` first at the one where it breaks.
+ * five, each `"phone: You book"`, with `!` first at the one where it breaks, and
+ * `picture` a file of one.
  */
 export const KINDS = {
   landed: { title: '', can: '!', before: '', beforeDrawn: 'sketches', after: '', afterDrawn: 'sketches', note: '' },
   needs: { title: '', question: '!', drawn: 'sketches', options: { name: '!', get: '!', cost: '', more: '', draw: 'sketch' }, recommend: '', why: '', meanwhile: '' },
   blocked: { title: '', cause: '!', drawn: 'sketches', tried: { what: '!', result: '!' }, out: '!', by: ['you', 'agent'], meanwhile: '' },
   plan: { title: '', goal: '!', drawn: 'sketches', steps: { name: '!', does: '!', see: '', draw: 'sketch' }, cost: '', risk: '', question: '' },
+  version: { title: '', new: { name: '!', does: '!', picture: 'picture', before: 'picture', prints: '' }, start: '', faked: '', question: '' },
 };
 /** The most steps a plan has, and the most ideas one explanation holds. */
 const MOST = 7;
@@ -61,6 +65,8 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
       if (rule === '!') problems.push(`${where}${key} is missing`);
     } else if (rule === 'sketch') {
       if (!SKETCHES.includes(value)) problems.push(`${where}${key} is "${value}", no sketch: ${SKETCHES.join(', ')}`);
+    } else if (rule === 'picture') {
+      if (typeof value !== 'string' || !/\.(?:png|jpe?g|webp|gif)$/i.test(value) || !fs.existsSync(value)) problems.push(`${where}${key} is "${value}", no picture there: a png, jpg, webp or gif file`);
     } else if (rule === 'sketches') {
       if (!Array.isArray(value) || !value.length || value.length > ROW) problems.push(`${where}${key} is a list of 1 to ${ROW}, each "phone: its words"`);
       else problems.push(...value.filter((item) => !drawnOf(item)).map((item) => `${where}${key} has "${item}", which is no "<sketch>: its words". The sketches: ${SKETCHES.join(', ')}`));
@@ -71,6 +77,11 @@ export function inputProblems(kind, input, fields = KINDS[kind], where = '') {
     else if (Array.isArray(rule) && !rule.includes(value)) problems.push(`${where}${key} is "${value}", one of: ${rule.join(', ')}`);
   }
   if (!where && kind === 'needs' && !problems.length && input.recommend && !(input.options ?? []).some((option) => option.name === input.recommend)) problems.push(`recommend is "${input.recommend}", which is no option's name`);
+  if (!where && kind === 'version' && !problems.length) {
+    if (!input.new) problems.push('new is missing: what they can do now that they could not, each with a name and what it does');
+    else if (!input.new.some((item) => item.picture || item.prints)) problems.push('nothing here is seen: give a picture of it running, or what it prints, for one of new at least');
+    for (const item of input.new ?? []) if (item.before && !item.picture) problems.push(`new, ${item.name}: before needs picture, how it looks now`);
+  }
   if (!where && kind === 'landed' && !problems.length) {
     if (!input.before !== !input.after) problems.push(`${input.before ? 'after' : 'before'} is missing: the two are shown side by side`);
     for (const [drawn, words] of [['beforeDrawn', 'before'], ['afterDrawn', 'after']]) if (input[drawn] && !input[words]) problems.push(`${drawn} needs ${words}, its words`);
@@ -124,9 +135,9 @@ export function bodyProblems(body) {
   return problems;
 }
 
-// --- the four kinds ------------------------------------------------------------------------
+// --- the five kinds ------------------------------------------------------------------------
 
-const callout = (kind, lines) => [`> [!${kind}]`, ...lines.map((line) => (line ? `> ${line}` : '>'))];
+const callout = (kind, lines) => [`> [!${kind}]`, ...lines.flatMap((text) => String(text ?? '').split(/\r?\n/)).map((line) => (line ? `> ${line}` : '>'))];
 const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
 const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
 const badge = (tone, text) => `<u class="${tone}">${inline(text.charAt(0).toUpperCase() + text.slice(1))}</u>`;
@@ -141,6 +152,23 @@ const rowWords = (given) => (given ? given.map(drawnOf).map(({ label, broken }) 
 /** Things one under another: its name, what is said of it, and its state at the right. */
 const table = (rows) => `<div class="table"><table><tbody>${rows.map(([name, text, state]) => `<tr><th>${inline(name)}</th><td>${inline(text)}</td><td>${state}</td></tr>`).join('')}</tbody></table></div>`;
 const amount = (name, done, of) => `<p class="w"><span>${inline(name)}</span><small><b>${done}</b> of ${of}</small></p>${bar(done, of, `${inline(name).replace(/<[^>]*>/g, '')}: ${done} of ${of}`, { most: 40 })}`;
+/** A picture by its file, which the page's reader brings in: with / between its folders, the form each takes. */
+const fileOf = (file) => path.resolve(file).split(path.sep).join('/');
+const attr = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const picture = (file, alt) => `<img src="${attr(fileOf(file))}" alt="${attr(alt)}" style="display:block;width:100%;height:auto;border-radius:8px">`;
+const pictureWords = (file, alt) => `![${cell(alt).replace(/[[\]]/g, '')}](<${fileOf(file)}>)`;
+/** What was printed, in a fence longer than any it holds. */
+const fenced = (text) => {
+  const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map(([run]) => run.length + 1)));
+  return [fence, text, fence];
+};
+/** What each version is, said on its page, and what the work does while they try it. */
+const VERSIONS = {
+  prototype: { is: 'A rough version, to decide with. It is never merged.', asks: 'What did you like, and what not? Shall I change it, drop it, or build it for real?', then: 'It waits for you.' },
+  effort: { is: 'This change so far, not merged yet.', asks: 'Is this what you had in mind?', then: 'The work goes on while you try it. Say what to change at any time.' },
+  vision: { is: 'The latest version, with all that has landed.', asks: 'Is this still right?', then: 'The work goes on while you try it. What you say changes what comes next.' },
+};
+VERSIONS.project = VERSIONS.vision;
 const header = (tone, kind, title, line) => `<header class="s ${tone}"><h1>${HEADINGS[kind]} ${title}</h1>${line}</header>`;
 
 /** Each kind drawn from what the agent gave and what the repository says: `{ title, body, markdown }`. */
@@ -234,9 +262,42 @@ export const DRAW = {
       ],
     };
   },
+  version(input, { title, kind = 'project', short = '', at = '', landed = [], first = true, start = null, apart = false }) {
+    const name = `Try it${title ? ` \u00b7 ${title}` : ''}`;
+    const says = VERSIONS[kind];
+    const how = input.start ?? start;
+    const which = [short, at.slice(0, 16).replace('T', ' ')].filter(Boolean).join(', ');
+    const since = first ? 'Landed so far' : 'Landed since you last saw it';
+    const names = landed.map((effort) => nameOf({ effort }));
+    const listed = names.length > MOST ? [...names.slice(0, MOST - 1), `and ${names.length - MOST + 1} more`] : names;
+    return {
+      title: name,
+      body: [
+        header(kind === 'prototype' ? 'y' : 'g', 'version', inline(name), `<p class="on">${says.is}</p>${which ? `<p><small>Version ${inline(which)}</small></p>` : ''}`),
+        ...input.new.map((item) => section(inline(item.name), `<p>${inline(item.does)}</p>${apart && item.picture ? '<p><small>Its picture is below.</small></p>' : item.before ? `<div class="k"><div class="s old"><b class="t">Before</b>${picture(item.before, `${item.name}, before`)}</div><div class="s g"><b class="t">Now</b>${picture(item.picture, `${item.name}, now`)}</div></div>` : item.picture ? picture(item.picture, item.name) : ''}${item.prints ? `<div class="s n"><pre style="overflow-x:auto">${attr(item.prints)}</pre></div>` : ''}`)),
+        section('Start it', `<div class="s n"><p>${inline(how)}</p></div>${input.faked ? `<p><b>Not real yet:</b> ${inline(input.faked)}</p>` : ''}`),
+        ...(listed.length ? [section(since, `<ul class="ticks">${listed.map((item) => `<li class="g">${inline(item)}</li>`).join('')}</ul>`)] : []),
+        `<div class="call y"><b class="t">What do you think?</b><p>${inline(input.question ?? says.asks)}</p><p><small>${says.then}</small></p></div>`,
+      ],
+      markdown: [
+        `### ${HEADINGS.version} ${name}`, '', `**${says.is}**${which ? ` Version ${which}.` : ''}`, '',
+        ...input.new.flatMap((item) => [`#### ${item.name}`, '', item.does, '',
+          ...(item.before ? ['| Before | Now |', '| --- | --- |', `| ${pictureWords(item.before, `${item.name}, before`)} | ${pictureWords(item.picture, `${item.name}, now`)} |`, ''] : item.picture ? [pictureWords(item.picture, item.name), ''] : []),
+          ...(item.prints ? [...fenced(item.prints), ''] : [])]),
+        `**Start it:** ${how}`, '',
+        ...(input.faked ? [`**Not real yet:** ${input.faked}`, ''] : []),
+        ...(listed.length ? [`**${since}:** ${listed.join('; ')}`, ''] : []),
+        ...callout('IMPORTANT', [input.question ?? says.asks, '', says.then]),
+      ],
+    };
+  },
 };
 
-/** One of the four kinds whole: its page, what that is made of, and the same in Markdown. */
+/** The pictures of a version by themselves, for the message under a page that cannot hold them. */
+export const picturesOf = (input) => input.new.filter((item) => item.picture).flatMap((item) => [`**${item.name}**`, '',
+  ...(item.before ? ['| Before | Now |', '| --- | --- |', `| ${pictureWords(item.before, `${item.name}, before`)} | ${pictureWords(item.picture, `${item.name}, now`)} |`] : [pictureWords(item.picture, item.name)]), '']).join('\n').trim();
+
+/** One of the five kinds whole: its page, what that is made of, and the same in Markdown. */
 export function reportPage(kind, input, facts = {}) {
   const { title, body, markdown } = DRAW[kind](input, facts);
   const parts = { title: inline(title).replace(/<[^>]*>/g, ''), body: body.join('\n') };
@@ -291,11 +352,71 @@ function factsOf(top, root, name, kind) {
   return facts;
 }
 
+/** Which version `name` is at: a prototype's, an effort's, a vision's, or with no name the project's. */
+function versionFor(top, root, name) {
+  const board = boardFor(top);
+  const rel = path.relative(git(top, ['rev-parse', '--show-toplevel']).trim() || top, root).split(path.sep).join('/') || '.aep';
+  const aep = path.join(board.repo, ...rel.split('/'));
+  const base = knownBase({ repo: board.repo });
+  const rough = (board.prototypes ?? []).find((item) => name && [item.prototype, item.branch].includes(name));
+  const visions = board.visions.map((vision) => ({ key: `vision ${vision.slug}`, merged: vision.merged ?? [] }));
+  const project = (title) => ({ kind: 'project', key: 'project', title, ref: base, visions });
+  // What is built for real comes before the prototype it has its name from; prototype/<slug> is always the prototype.
+  let scope = project(null);
+  let other = null;
+  if (name && name !== rough?.branch) {
+    const open = board.efforts.map((effort) => effort.effort);
+    const landed = (base ? git(board.repo, ['ls-tree', '--name-only', base, `${rel}/efforts/`]) : '').split(/\r?\n/).filter(Boolean).map((line) => path.posix.basename(line)).filter((effort) => !open.includes(effort));
+    const found = scopeOf(board, landed, name, top);
+    if (!found && !rough) return { stop: `no vision, effort or prototype is named ${name}. Here: ${[...board.visions.map((vision) => vision.slug), ...open, ...(board.prototypes ?? []).map((item) => item.prototype)].join(', ') || 'none'}` };
+    if (found?.type === 'vision') scope = { kind: 'vision', key: `vision ${found.name}`, title: found.title, ref: base, merged: board.visions.find((vision) => vision.slug === found.name)?.merged ?? [] };
+    else if (found?.type === 'effort') {
+      const here = board.efforts.find((effort) => effort.effort === found.name);
+      scope = here ? { kind: 'effort', key: `effort ${found.name}`, title: found.title, ref: here.branch, folder: here.surface, open: `aep open ${found.name}` } : project(found.title);
+    }
+    other = found ? rough : null;
+  }
+  if (rough && !other) scope = { kind: 'prototype', key: `prototype ${rough.prototype}`, title: rough.name, ref: rough.branch, folder: rough.surface, open: `aep prototype ${rough.prototype}`, start: rough.try };
+  if (!scope.ref) return { stop: 'no default branch was found, so nothing says which version is the latest' };
+  const version = versionOf(board.repo, aep, scope, latestCopy(aep));
+  return version ? { aep, version, other: other?.branch ?? null } : { stop: `${scope.ref} has no commit to show` };
+}
+
 export function run(root, args = { positional: [], flags: {} }) {
   const stop = (reason) => ({ code: 1, output: { stop: reason, summary: `stopped: ${reason}` } });
   const { flags, positional: [kind, name] } = args;
   const kinds = [...Object.keys(KINDS), 'explain'];
   if (!kinds.includes(kind)) return stop(`aep page <kind> --input <file|->, where kind is one of ${kinds.join(', ')}`);
+  let shown = null;
+  if (kind === 'version') {
+    shown = versionFor(path.dirname(root), root, name);
+    if (shown.stop) return stop(shown.stop);
+    if (flags.end === true) {
+      const ended = endCopy(locate(shown.aep), { clear: flags.clear === true });
+      return ended && !ended.removed ? stop(`${ended.surface} stays: ${ended.why}`) : { code: 0, output: { removed: Boolean(ended), summary: ended ? `removed ${ended.surface}, with what it built` : 'the latest version has no copy here' } };
+    }
+    if (flags.copy === true) {
+      if (!['project', 'vision'].includes(shown.version.kind)) return stop(`it runs ${shown.version.where}: --copy is for the default branch`);
+      try {
+        const surface = copyLatest(shown.aep, shown.version.commit, { clear: flags.clear === true });
+        shown.version.where = `in its copy, ${surface}, which goes by itself a day after it was last asked for`;
+      } catch (error) {
+        return stop(error.message);
+      }
+    }
+    if (typeof flags.input !== 'string') {
+      const { version } = shown;
+      const text = [
+        `${version.title ?? 'The project'}: ${version.short}, ${version.at.slice(0, 16).replace('T', ' ')}${version.kind === 'vision' || version.kind === 'project' ? ', the default branch as last fetched' : `, ${version.ref}`}`,
+        `- to run: ${version.where}`,
+        ...(version.start ? [`- started last time with: ${version.start}`] : []),
+        ...(version.landed.length ? [`- ${version.first ? 'landed, none of it shown to them yet' : 'landed since they last saw it'}: ${version.landed.join('; ')}`] : []),
+        ...(shown.other ? [`- a prototype has this name too: aep page version ${shown.other}`] : []),
+        `- next: start it, take its pictures, then aep page version${name ? ` ${name}` : ''} --input <file|-> (skills/show)`,
+      ].join('\n');
+      return { code: 0, output: { version, text: `${text}\n`, summary: `the latest version is ${version.short}` } };
+    }
+  }
   if (typeof flags.input !== 'string') return stop(kind === 'explain' ? 'give the page\'s body as HTML: --input <file|->' : `give ${Object.keys(KINDS[kind]).join(', ')} as JSON: --input <file|->`);
   let given;
   try {
@@ -312,24 +433,38 @@ export function run(root, args = { positional: [], flags: {} }) {
   if (kind === 'explain') {
     parts = { title: /<h([12])>([\s\S]*?)<\/h\1>/.exec(given)[2].replace(/<[^>]*>/g, ''), body: given.trim() };
     html = chatPage(parts);
+  } else if (kind === 'version') {
+    const { version } = shown;
+    if (!given.start && !version.start) return stop('--input: start is missing: how they start it, a command or an address');
+    ({ html, parts, markdown } = reportPage(kind, given, { ...version, ...(given.title ? { title: given.title } : {}) }));
   } else {
     const facts = name || kind === 'landed' ? factsOf(path.dirname(root), root, name, kind) : {};
     if (facts.stop) return stop(facts.stop);
     if (kind === 'landed' && !facts.title) return stop('landed is about one effort: name it');
     ({ html, parts, markdown } = reportPage(kind, given, { ...facts, ...(given.title ? { title: given.title } : {}) }));
   }
+  // Written out by the agent, a page would hold each picture letter by letter: they go in the message, by their files.
+  const below = kind === 'version' && flags.html === true ? picturesOf(given) : '';
+  if (below) parts = reportPage(kind, given, { ...shown.version, ...(given.title ? { title: given.title } : {}), apart: true }).parts;
   const page = path.join(root, 'scratch', 'pages', `${kind}.html`);
   fs.mkdirSync(path.dirname(page), { recursive: true });
   fs.writeFileSync(page, withWords(html, markdown ?? wordsIn(laidOut(given))), 'utf8');
   const written = flags.html === true ? writtenPage(parts, settingsOf(root).fields.pages) : null;
   const steps = [howToShow(page, { written: Boolean(written), markdown: Boolean(markdown) })];
+  if (below) steps.push('under it: the pictures at the end here, copied into your message as they stand');
+  if (shown) {
+    const old = given.new.filter((item) => item.picture && fs.statSync(item.picture).mtimeMs < Date.parse(shown.version.made));
+    if (old.length) steps.push(`older than this version, so take ${old.length === 1 ? 'it' : 'them'} again from it running: ${old.map((item) => item.picture).join(', ')}`);
+    steps.push(shown.version.kind === 'prototype' ? 'then: wait for what they say' : 'then: go on with the work, their silence holds nothing up');
+    keepShown(shown.aep, shown.version, given.start ?? shown.version.start);
+  }
   const said = `--- for you, not for the report ---\n${steps.join('\n')}\n`;
   return {
     code: 0,
     output: {
       page, markdown, steps, summary: `the page is ${page}`,
       // The page and the Markdown say the same, so only the one asked for is printed.
-      text: written ? `${said}\n--- the page ---\n${written}` : `${markdown ? `${markdown}\n\n` : ''}${said}`,
+      text: written ? `${said}\n--- the page ---\n${written}${below ? `\n--- its pictures, for your message ---\n${below}\n` : ''}` : `${markdown ? `${markdown}\n\n` : ''}${said}`,
     },
   };
 }

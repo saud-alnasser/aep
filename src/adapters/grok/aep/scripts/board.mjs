@@ -123,6 +123,13 @@ function names(dir, slug) {
   return rest === slug;
 }
 
+/** Text without what stands in brackets, brackets in brackets included. */
+function unbracketed(text) {
+  let left = text;
+  while (/\([^()]*\)/.test(left)) left = left.replace(/\([^()]*\)/g, '');
+  return left.replace(/\(.*$/, '').replace(/\)/g, '');
+}
+
 /** A vision's `# Efforts` table: `{ slug, outcome, deps }` per row. */
 function mapRows(text) {
   // A Markdown table's first row is its header.
@@ -132,7 +139,8 @@ function mapRows(text) {
     return {
       slug: match ? match[1] : null,
       outcome: match ? match[2].trim() : first,
-      deps: deps.split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
+      // What one gives another stands in brackets, for people: "csv (its parser)".
+      deps: unbracketed(deps).split(/,|;|\band\b/).map((dep) => dep.trim().replace(/[`#]/g, '').trim())
         .filter((dep) => dep && !/^(-|–|—|none|n\/a)$/i.test(dep)),
     };
   });
@@ -365,6 +373,8 @@ function waitingOf(board) {
   for (const effort of board.efforts) {
     if ((effort.waiting ?? []).length) groups.push({ name: effort.effort, code: true, items: effort.waiting });
   }
+  const ready = (board.prototypes ?? []).filter((item) => item.status === 'ready');
+  if (ready.length) groups.push({ name: 'To try', items: ready.map((item) => `${item.name}${item.question ? `: ${homeless(item.question)}` : ''}`) });
   const disk = board.disk?.warnings ?? [];
   if (disk.length) groups.push({ name: 'Disk', items: disk });
   const cap = (board.effort_cap?.problems ?? []).map(homeless);

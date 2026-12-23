@@ -72,16 +72,20 @@ export const PROTOCOL_FILES = [
   'scripts/footprint.mjs',
   'scripts/gate.mjs',
   'scripts/glass.mjs',
+  'scripts/hours.mjs',
   'scripts/index.mjs',
   'scripts/look.mjs',
   'scripts/page.mjs',
   'scripts/reconcile.mjs',
   'scripts/settings.mjs',
+  'scripts/shown.mjs',
   'scripts/sketches.mjs',
   'scripts/style.mjs',
+  'scripts/tests.mjs',
   'scripts/upgrade.mjs',
   'scripts/usage.mjs',
   'scripts/validate.mjs',
+  'scripts/waits.mjs',
   'skills/catchup.md',
   'skills/catchup/timers.md',
   'skills/ci.md',
@@ -95,9 +99,11 @@ export const PROTOCOL_FILES = [
   'skills/effort/services.md',
   'skills/effort/sharpen.md',
   'skills/effort/start.md',
+  'skills/effort/tests.md',
   'skills/effort/tracker.md',
   'skills/effort/ui.md',
   'skills/effort/verify.md',
+  'skills/effort/waiting.md',
   'skills/explain.md',
   'skills/handoff.md',
   'skills/install.md',
@@ -113,10 +119,12 @@ export const PROTOCOL_FILES = [
   'skills/manage/fresh.md',
   'skills/manage/upgrade-4.md',
   'skills/manage/upgrade.md',
+  'skills/prototype.md',
   'skills/reframe.md',
   'skills/repo.md',
   'skills/review.md',
   'skills/review/survey.md',
+  'skills/show.md',
   'skills/vision.md',
   'skills/vision/claude-code.md',
   'skills/vision/iteration.md',
@@ -132,6 +140,7 @@ export const PROTOCOL_FILES = [
   'templates/heartbeat.template.md',
   'templates/issue.template.md',
   'templates/product.template.md',
+  'templates/prototype.template.md',
   'templates/pull-request.template.md',
   'templates/reference.template.md',
   'templates/rule.template.md',
@@ -176,30 +185,14 @@ export function topDirOf(relative) {
   return parts.length > 1 ? parts[0] : null;
 }
 
-/** The fourteen skills, and the pages each loads when they apply. */
-export const SKILLS = ['vision', 'effort', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain'];
-export const SKILL_PAGES = {
-  vision: ['t3code', 'claude-code', 'orchestrating', 'running', 'iteration'],
-  effort: ['helpers', 'ui', 'tracker', 'landing', 'start', 'levels', 'runtimes', 'sharpen', 'verify'],
-  catchup: ['timers'],
-  review: ['survey'],
-  learn: ['product-docs', 'home', 'models', 'roster', 'routing'],
-  handoff: [],
-  write: ['visuals', 'reports'],
-  install: [],
-  manage: ['upgrade', 'upgrade-4', 'fresh', 'audit'],
-  labels: [],
-  ci: [],
-  repo: [],
-  reframe: [],
-  explain: [],
-};
+/** The skills. Each is `skills/<name>.md`, and its pages are in the folder beside it. */
+export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain', 'show'];
 
 /** The four agents. A helper is the exception, so there are few kinds of one. */
 export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
 
-/** The ten templates, by stem; each ships as `templates/<stem>.template.md`. */
-export const TEMPLATES = ['spec', 'vision', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
+/** The templates, by stem; each ships as `templates/<stem>.template.md`. */
+export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'service'];
 
 /**
  * Protocol paths earlier releases shipped and what replaced each, as `.aep/`-relative file paths.
@@ -239,7 +232,6 @@ export const RETIRED = {
   'skills/plan/depth.md': 'skills/effort.md',
   'skills/plan/design-it-twice.md': 'skills/effort.md',
   'skills/prose.md': 'skills/write.md',
-  'skills/prototype.md': 'skills/effort/sharpen.md',
   'skills/prototype/logic.md': 'skills/effort/sharpen.md',
   'skills/prototype/ui.md': 'skills/effort/ui.md',
   'skills/prune.md': 'skills/manage.md',
@@ -268,7 +260,6 @@ export const RETIRED = {
   'templates/mode.template.md': null,
   'templates/plan.template.md': 'templates/spec.template.md',
   'templates/protocol.template.md': 'protocol.md',
-  'templates/prototype.template.md': 'skills/effort/sharpen.md',
   'templates/research.template.md': 'templates/reference.template.md',
   'templates/review.template.md': 'skills/review.md',
   'templates/skill.template.md': null,
@@ -284,6 +275,18 @@ export const RETIRED = {
  * write its own note at, so the path alone does not say whose the file is.
  */
 const RETIRED_PAGE_HASHES = new Set([
+  '68b7c4f6bc0743c6d0f80b4d882210eb6b9b9fae947bf06601710bceb70fd800', // prototype/logic
+  'ca79eb2356079675b4b69ae9282c3649f36bc0afd3183c15dd98f67decec8906', // prototype/logic
+  'dfb91e3f0dd99ad69bf9f1474648de8657470c0040e92dca14a8c0dd1954b114', // prototype/logic
+  'e5d09475bd097d9d0afa3bd5c9465382d9389f04994a6ea38ffedb50521f8d9f', // prototype/logic
+  'efefcfc51db3908b0ad5641574883cc72599fce54916b8de66a797e6c31be354', // prototype/logic
+  '1873d6b38edc072d0a97cdabe7c1da8cbe6efc4ba3bd57d3217ecea6c0aed608', // prototype/ui
+  '27fc0f6d2a07fe640c56f19f9b67f71e61a268db5f4236f83afd07eb66719f4d', // prototype/ui
+  '3d61756c237c9450360ade57be5248f6b3987f3d8eaa61d7d515ab12e6bc102d', // prototype/ui
+  '467e6280bbde8998c6bb229bae68131fab2ed6073f0502853766588466c200ff', // prototype/ui
+  '78b2f27236ab0c375833b32dbb3cd57fd2fd522871055f3a3176ccc6bd480618', // prototype/ui
+  'a782dd506dc89fa1235708feb4c17cf0e1ab6cda28cf6c2474ad3c9a0c2d2de7', // prototype/ui
+  'edd279dda2d511d6957fd37ff8d43ef18f7c5734d1251e924e9674f6f440662d', // prototype/ui
   '4923df4b21c781a01bb913e4d0b6175b2d5505e91d370a9212d78f3e8231c7d9', // effort/conflicts
   'd3580ce110eb02fe4a28843f8d27ec0ea78496356994dea73da9eaeeda0ddd60', // effort/debugging
   'e1af6f6175154653f6ffa1c8dd1eaae9e990f418373d64f880216d900e5974c1',
@@ -792,7 +795,9 @@ export const OLD_HOME_SETTINGS = 'profile.md';
 export const OLD_SETTINGS = ['rules/agents.md', 'rules/version-control.md'];
 
 /** What only the team sets: how work lands, what judges it, and what a build here needs. */
-export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'gate', 'stack', 'outside', 'long-paths'];
+export const TEAM_SETTINGS = ['tracker', 'base', 'setup', 'quick', 'gate', 'long', 'long-when', 'stack', 'outside', 'long-paths'];
+/** When the long tests run: before each piece of work lands, or apart from it, on what has landed. */
+export const LONG_WHEN = ['landing', 'nightly'];
 /** How a page that is written out has its look: linked to the public one, the default, or carried whole. */
 export const PAGES = ['linked', 'whole'];
 /** What fits a machine, so the home may set it for every project. */
@@ -833,6 +838,12 @@ export function visionThreads(fields) {
 export function badThreads(fields, where) {
   const said = fields?.['vision-threads'];
   return said === undefined || THREADS.test(String(said)) ? null : `vision-threads in ${where} is ignored: it is how many threads a vision runs at once, 0 for no limit`;
+}
+
+/** What is wrong with a `long-when:`, or null. */
+export function badLongWhen(fields, where) {
+  const said = fields?.['long-when'];
+  return said === undefined || said === '' || LONG_WHEN.includes(said) ? null : `long-when in ${where} is "${said}", neither of ${LONG_WHEN.join(', ')}, so the long tests hold each landing`;
 }
 
 /** A `cap:` that says no level, which would lift the ceiling in silence, or null. */
@@ -920,7 +931,7 @@ export function committedSettings(read) {
       fields[key] = value;
       from[key] = rel;
     }
-    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`), badThreads(artifact.fields, `.aep/${rel}`));
+    problems.push(capWithoutLevel(artifact.fields, `.aep/${rel}`), badHeartbeat(artifact.fields, `.aep/${rel}`), badThreads(artifact.fields, `.aep/${rel}`), badLongWhen(artifact.fields, `.aep/${rel}`));
     if (rel !== SETTINGS_FILE) continue;
     problems.push(...artifact.errors.map((error) => `.aep/${rel} frontmatter, ${error}`));
     for (const [key, why] of Object.entries(NOT_SETTINGS)) if (said[key] !== undefined) problems.push(`${key} in .aep/${rel} is ignored: ${why}`);

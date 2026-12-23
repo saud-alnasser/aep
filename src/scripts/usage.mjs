@@ -2,7 +2,11 @@
 // active time, and the sub-agents it ran.
 //
 //   node .aep/scripts/usage.mjs [--project <dir>] [--since <date>] [--session <id>] [--json]
+//   node .aep/scripts/usage.mjs --hours [<effort>] [--project <dir>] [--since <7d|date>] [--json]
 //   (also: aep usage …)
+//
+// `--hours` is the other question: where the hours went, and so where the
+// bottleneck is. `hours.mjs` answers it, from the same transcripts.
 //
 // Claude Code keeps one transcript per session at
 // `~/.claude/projects/<mangled project path>/<session>.jsonl`, and each
@@ -25,6 +29,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import { isMain } from './contract.mjs';
+import { sinceOf, whereHours } from './hours.mjs';
 
 export const WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 };
 export const GAP_MS = 10 * 60 * 1000;
@@ -249,7 +254,7 @@ export async function summarize(files) {
 export class OptionError extends Error {}
 
 function parseArgs(argv) {
-  const options = { project: null, since: null, session: null, json: false };
+  const options = { project: null, since: null, session: null, json: false, hours: false, effort: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = () => {
@@ -259,14 +264,17 @@ function parseArgs(argv) {
       return argv[i];
     };
     if (arg === '--json') options.json = true;
+    else if (arg === '--hours') options.hours = true;
+    else if (!arg.startsWith('-') && options.effort === null) options.effort = arg;
     else if (arg.startsWith('--project')) options.project = value();
     else if (arg.startsWith('--since')) options.since = value();
     else if (arg.startsWith('--session')) options.session = value();
     else throw new OptionError(`unknown option ${arg}`);
   }
+  if (options.effort !== null && !options.hours) throw new OptionError(`${options.effort} is no option: with --hours it names the effort the hours are of`);
   if (options.since !== null) {
-    const at = Date.parse(options.since);
-    if (Number.isNaN(at)) throw new OptionError(`--since needs a date, as in 2026-12-01; got ${options.since}`);
+    const at = sinceOf(options.since);
+    if (Number.isNaN(at)) throw new OptionError(`--since needs a date, as in 2026-12-01, or a time back, as in 7d; got ${options.since}`);
     options.sinceMs = at;
   }
   return options;
@@ -314,6 +322,11 @@ function table(report) {
 export async function run(argv = process.argv.slice(2)) {
   const options = parseArgs(argv);
   const project = path.resolve(options.project ?? process.cwd());
+  if (options.hours) {
+    const { text, ...report } = await whereHours({ project, effort: options.effort, since: options.sinceMs ?? 0 });
+    process.stdout.write(options.json ? `${JSON.stringify(report, null, 2)}\n` : text);
+    return report;
+  }
   const dirs = transcriptDirs(project);
   let sessions = dirs.flatMap(sessionsIn);
   if (options.session) sessions = sessions.filter((s) => s.id === options.session || s.id.startsWith(options.session));

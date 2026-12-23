@@ -116,7 +116,9 @@ that reads `AGENTS.md`.
 | --- | --- |
 | `/aep:effort fix the date shown on invoices` | one change, as one pull request |
 | `/aep:effort #42` | the same, from an open issue |
+| `/aep:prototype a ring menu for the inventory` | a rough version to try first, then built properly if you like it |
 | `/aep:vision a page where tenants pay their rent` | something bigger: an interview, a map of changes, then each one built |
+| `/aep:show` | the latest version, in pictures, and how to start it |
 | `/aep:catchup` | where everything is, and what needs you |
 
 Codex writes these as `$aep:effort`, and Antigravity as `/aep-effort`.
@@ -146,8 +148,43 @@ install and update.
 
 ## 🧩 How it works
 
-Every change takes the same five steps. In every drawing, yellow is yours, green
-is finished, red is where work stops and says why, and the rest is the agent's.
+There are three ways in, by how sure you are of what you want. In every drawing, yellow is
+yours, green is finished, red is where work stops and says why, and the rest is the agent's.
+
+```mermaid
+flowchart TD
+  I["You have an idea"]:::you
+  I -- "not sure yet" --> P["<b>/aep:prototype</b><br/>a rough version"]:::you
+  I -- "one clear change" --> E["<b>/aep:effort</b>"]:::you
+  I -- "something big" --> V["<b>/aep:vision</b>"]:::you
+  P --> T["You try it, and say<br/>what to change"]:::you
+  T -- "change it" --> P
+  T -- "build it" --> Q
+  T -- "drop it" --> X["Gone. Nothing of it<br/>ever merged"]:::done
+  E --> Q["<b>You answer once</b><br/>what you want, and what<br/>it may do by itself"]:::you
+  V --> Q
+  Q --> B["Built, tested, reviewed"]
+  B --> M["Merged"]:::done
+  M -- "the next change" --> B
+  M -. "the latest version,<br/>to try at any time" .-> S["You try it, and steer"]:::you
+  S -. "changes what comes next" .-> B
+  classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
+```
+
+The dotted lines never hold the work up. A vision's first change is the smallest version that
+works from start to end. After that, every three or four merges, you get pictures of what is
+new, the product as it is to try, and one question: is this still right? The work goes on
+while you do. A single change shows you its visible part the same way, and `/aep:show` gives you
+the latest at any time.
+
+A prototype is only for deciding. When you like it, a second interview turns it into a change
+or a vision, with the prototype beside it as the reference. The real one gets a design of its
+own, and AEP refuses to merge a prototype.
+
+### One change
+
+Every change takes the same steps.
 
 ```mermaid
 flowchart LR
@@ -218,13 +255,14 @@ flowchart TD
 flowchart TD
   A["/aep:vision"]:::you --> B["Interview: what it is for,<br/>what done looks like, your taste"]:::you
   B --> C["Write the vision and<br/>its map of efforts"]
-  C --> D{"Launch now? May efforts<br/>merge themselves?"}:::you
+  C --> D{"Start now? What may it<br/>do by itself?"}:::you
   D -- later --> P["Stop. /aep:vision #40<br/>picks it up"]
   D -- yes --> E["Launch every effort that is ready,<br/>each in its own thread"]
   E --> H["Wait for reports, with a heartbeat<br/>that checks every thread"]
   H -- "a thread stopped" --> R["Tell it to carry on"] --> H
   H -- "an effort merged" --> F{"Is everything in<br/>Done when true?"}
   F -- no --> E
+  F -. "every three or four merges" .-> T["You try the latest version.<br/>The work goes on"]:::you
   F -- yes --> G["Report, and close the vision"]:::done
   classDef you fill:#fde68a,stroke:#b45309,color:#1c1917
   classDef done fill:#bbf7d0,stroke:#15803d,color:#14532d
@@ -297,6 +335,27 @@ Nothing is forgotten on your machine either. A hook writes down the temporary fi
 an agent makes, and `aep footprint` lists them with the servers and containers still
 running from the change's folder. The agent removes each one or says who still needs
 it, and the change cannot close until every line has an answer.
+
+</details>
+
+<details>
+<summary><b>How it stays fast</b>: three speeds of tests, and no needless waiting</summary>
+
+<br>
+
+| Tests | Run | For |
+| --- | --- | --- |
+| `quick:` | after each fix | the part being worked on |
+| `gate:` | once, on the finished change | everything that must pass before it lands |
+| `long:` | when `long-when:` says | what takes an hour or more |
+
+`long-when: landing` runs the long ones before each change lands, for a project where a merge is
+production. `long-when: nightly` runs them on what landed, and holds nobody up. At install the
+agent reads what a merge does in your project, and asks you once with a recommendation.
+
+Changes run side by side, also where they share files: whoever lands second merges. One that
+truly needs another sleeps, and costs nothing until the landing wakes it (`aep wait`).
+`aep usage --hours` shows where the hours went, and what held things up most.
 
 </details>
 
@@ -402,7 +461,7 @@ One file name in three places. The later one wins.
 | File | Whose | For example |
 | --- | --- | --- |
 | `~/.aep/settings.md` | yours, in every project | your models, the cap, "plain words, please" |
-| `.aep/settings.md` | the team's, committed | the gate, the tracker, the base branch |
+| `.aep/settings.md` | the team's, committed | the three speeds of tests, the tracker, the base branch |
 | `.aep/settings.local.md` | yours, in this project, never committed | a lower cap, "don't touch billing this week" |
 
 Values go on top, dated one-line preferences below. Say a preference in chat, and
@@ -410,7 +469,10 @@ your agent writes it where it belongs.
 
 ```markdown
 ---
+quick: npm test -- --changed
 gate: npm test
+long: npm run test:e2e
+long-when: nightly
 base: main
 ---
 
@@ -501,6 +563,8 @@ A project needs `AGENTS.md` alone, since every coding agent reads it.
 | --- | --- |
 | `/aep:vision` | something bigger than one pull request, and running its efforts |
 | `/aep:effort` | one change, from request to a branch ready to merge |
+| `/aep:prototype` | a rough version you try before anything is built for real |
+| `/aep:show` | the latest version: pictures of what is new, and how to try it |
 | `/aep:catchup` | where things are, now or on a timer |
 | `/aep:review` | a fresh reviewer over a change |
 | `/aep:explain` | anything explained in a few words and drawn |

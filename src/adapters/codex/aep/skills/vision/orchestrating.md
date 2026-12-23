@@ -73,16 +73,16 @@ An effort is ready to launch when:
   one (`--on`).
 - Nobody claimed it (its sub-issue assigned to someone else, or a pull
   request open that is not yours). One of yours whose thread died is relaunched.
-- It shares no files with a running effort.
+- It is not nearly the same work as a running one; sharing some files is fine
+  (`[[skills/effort/waiting]]`).
 
-Launch every ready one at once, up to `vision-threads` where it is set, assigning each sub-issue to the human
+Launch every ready one at once, up to `vision-threads` where set, assigning each sub-issue to the human
 running the vision. Tell the human what waits.
 
 ## Parallel efforts stay mergeable
 
-When a pull request merges, tidy it (`aep close <effort>`), then have every
-unmerged effort that depends on it or shares its area land again, which brings
-it up to date. Without `allow: [stack]`, dependents launch only after their
+When a pull request merges, tidy it (`aep close <effort>`), and send what its
+`wakes` names. The others take the base in when landing. Without `allow: [stack]`, dependents launch only after their
 dependency merged, so nothing merges out of order.
 
 ## Progress is derived

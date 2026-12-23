@@ -10,7 +10,7 @@ use-when: "changing anything under src/, the files AEP ships"
 
 `node src/scripts/verify.mjs` is the only thing that catches a broken build
 here. A change that adds a checkable claim without an assertion is untested by
-construction. The full run takes about ten minutes on Windows, so run it in the background,
+construction. The full run takes about five minutes on Windows, so run it in the background,
 and one section (`--section <name>`) while you work.
 
 ## Confirm a new guard would fire

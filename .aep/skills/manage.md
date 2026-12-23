@@ -53,7 +53,11 @@ delete each, in one commit, and list what went.
 node .aep/scripts/aep.mjs usage [--since <date>] [--session <id>]
 ```
 
-Reports weighted tokens, active time and sub-agents per session from Claude
+Where work feels slow, `aep usage --hours [<effort>] --since 7d` says where the hours
+of its threads went (the model, tests, waiting, AEP itself) and which is the
+bottleneck. Show it before you propose a cure.
+
+Without `--hours` it reports weighted tokens, active time and sub-agents per session from Claude
 Code's transcripts. Use it to compare releases, to find which efforts cost the
 most, and to decide what AEP should stop doing. Weights: input 1, cache write
 1.25, cache read 0.1, output 5.

@@ -175,8 +175,10 @@ function checkArtifact(root, file, out) {
     }
   } else if (isVision) {
     if (!VISION_STATUSES.includes(fields.status)) out.fail(rel, `a vision declares status, one of: ${VISION_STATUSES.join(', ')}`);
+  } else if (/^prototypes\/[^/]+\/prototype\.md$/.test(rel.replace(/^\.aep\//, ''))) {
+    if (!['building', 'ready'].includes(fields.status)) out.fail(rel, 'a prototype declares status: building or ready');
   } else if (fields.status !== undefined && !history) {
-    out.fail(rel, 'status is legal only on an effort spec.md or a vision');
+    out.fail(rel, 'status is legal only on an effort spec.md, a vision or a prototype');
   }
   if ((isSpec || isVision) && fields.merge !== undefined && !MERGE_MODES.includes(fields.merge)) {
     out.fail(rel, `merge is "${fields.merge}", one of: ${MERGE_MODES.join(', ')}`);

@@ -494,7 +494,7 @@ export function endFamily(pid, list = onMachine() ?? onMachine(60000) ?? [], spa
   }
 }
 
-function alive(pid) {
+export function alive(pid) {
   try {
     process.kill(pid, 0);
   } catch {
@@ -557,9 +557,9 @@ export function deleteFiles(items) {
 }
 
 /** AEP's own files on an effort, which mean nothing once it merged. By name: anything else there is somebody's. */
-const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'stop.json', 'log.md'];
-/** The logs of gates that failed, as `runGate` names them. */
-const FAILED_LOG = /^gate-failed-[\d-]+\.log$/;
+const OWN = ['now.md', 'time.json', 'gate.json', 'gate.log', 'long.json', 'long.log', 'long.beat', 'long.end', 'wait.json', 'stop.json', 'log.md'];
+/** The logs of gates and long tests that failed, as `runGate` names them. */
+const FAILED_LOG = /^(?:gate|long)-failed-[\d-]+\.log$/;
 
 /**
  * What a merged effort still has, kept or without an answer, once AEP's own

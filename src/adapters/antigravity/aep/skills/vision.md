@@ -4,8 +4,8 @@ use-when: "the human wants something bigger than one pull request: a product, a 
 
 # /aep:vision: from vision to merged work
 
-You turn the human's vision into efforts and drive them to finished pull
-requests. Ask what only the human can answer, once, up front. Then run.
+You turn the human's vision into efforts and drive them to merged work.
+Ask once, then run.
 
 ## 1. Interview
 
@@ -13,7 +13,9 @@ Read the repository first: `index.md`, `product.md`, the product documents
 (`[[skills/learn/product-docs]]`), existing visions, open efforts
 (`aep status`), the human's settings, and the issue the vision started from, if
 any. 
-Then ask about the human's column only, in at most two rounds:
+Where only trying can settle what it should be, offer a prototype first
+(`[[skills/prototype]]`); a vision that comes from one has had its interview there.
+Ask about the human's column only, in at most two rounds:
 
 - **Vision**: what this is for, and who it is for.
 - **Done**: what must be true, observably, when the vision is met.
@@ -23,16 +25,14 @@ Then ask about the human's column only, in at most two rounds:
   or create in the tracker; whether the product calls inside it are yours.
 
 Every question carries your recommended answer, through the runtime's question
-tool when it has one. If the human said
-not to ask, write your assumptions into the vision and proceed. For a new
+tool. Told not to ask, write your assumptions into the vision. For a new
 vision, run `/aep:reframe` once, before you write it.
 
 ## 2. Write the vision
 
 Write `.aep/visions/<slug>.md` from `[[templates/vision.template]]`: vision, done
 when, taste, non-negotiables, and the effort map. One page. It is the brief
-every effort reads, so write it to inspire, not to prescribe:
-outcomes and the feel, never layouts or implementations. It stays in the main
+every effort reads: outcomes and the feel, never layouts or implementations. It stays in the main
 checkout. Offer to commit it to the base
 branch, recommended where others will work its efforts.
 
@@ -43,10 +43,12 @@ A standing preference the human states goes to their settings
 ## 3. Map the efforts
 
 Cut the vision into efforts, each one pull request that a reviewer can hold in
-their head and that leaves the product working. Prefer fewer, coherent efforts
-to many thin ones; never split one design across efforts. Efforts that change
-the same files are not parallel: chain them, or make them one. Write the map,
-with each effort's dependencies, into the vision's `# Efforts` table. Where
+their head. The first makes the
+thinnest whole the human can try, start to end, however plain; the rest make its parts
+real. Prefer fewer, coherent efforts; never split one design across them. An effort waits for
+another only where it needs what that one makes; two that share some files run side
+by side (`[[skills/effort/waiting]]`). Write the map, with what each needs, into
+the vision's `# Efforts` table. Where
 the project has no iteration kit, propose an early effort that starts it; else
 efforts grow it (`[[skills/vision/iteration]]`).
 
@@ -91,12 +93,11 @@ before it reports, `/aep:vision <slug>` picks the vision up from its state.
 Never create, watch or merge an effort's pull request; the effort owns it.
 When one reports, read its report and its spec:
 
-- **Merged**, or closed under `allow: [stack]`: bring the efforts it touches
-  up to date, and launch every effort it unblocked.
+- **Merged**, or closed under `allow: [stack]`: wake what waited for it, launch
+  what it unblocked.
 - **Needs you**: answer it from the vision if you can; gather what only the
   human can answer, and ask it together.
-- **Stopped or failed**: read why. Relaunch with what it needs, or re-cut the
-  map. One stuck effort never stalls the others.
+- **Stopped or failed**: read why, then relaunch with what it needs, or re-cut the map.
 
 Keep going until the vision is done, as the page says, or blocked on the
 human.
@@ -105,7 +106,7 @@ human.
 
 One last message. Lead with the result against `# Done when`. Then each effort:
 its pull request or branch, and what it delivered, in a line. Then what needs the
-human, each asked as a question with what it is for and your recommendation; what
+human, each asked as a question with your recommendation; what
 to try first; the order to merge the rest; and the small decisions made, each with
 how to undo it. Set the vision's
 `status: done` when its done-checks pass, and close its parent issue if any;

@@ -121,6 +121,11 @@ function boardLines(board, top) {
     if (effort.next) parts.push(`next: ${effort.next}`);
     lines.push(`- ${parts.filter(Boolean).join('; ')}`);
   }
+  for (const item of Array.isArray(board?.prototypes) ? board.prototypes : []) {
+    if (typeof item?.name !== 'string') continue;
+    const here = item.surface && same(item.surface, top);
+    lines.push(`- ${item.name}: ${item.status === 'ready' ? `the human can try it: ${item.try}` : item.status === 'built from' ? `${item.used_by.join(', ')} built from it` : 'being built'}; ${here ? 'surface: this session\'s directory; it follows skills/prototype, not an effort\'s rules, and never merges' : `surface ${item.surface ?? 'none'}`}`);
+  }
   const left = Array.isArray(board?.to_try) ? board.to_try.filter((item) => item?.effort && Array.isArray(item.checks)) : [];
   if (left.length) lines.push(`- merged, and waiting for the human to try: ${left.map((item) => `${item.effort}: ${item.checks.join('; ')}`).join('. ')} (aep tried <effort> once they have)`);
   // The disk, where it needs attention: low space, long paths off, what
@@ -210,6 +215,12 @@ function homeSettings(home) {
 
 /** The main checkout of the one at `top`: a person's own file for the project is kept there once, not per worktree. */
 function mainCheckout(top) {
+  if (!mains.has(top)) mains.set(top, askedMain(top));
+  return mains.get(top);
+}
+
+const mains = new Map();
+function askedMain(top) {
   try {
     const result = spawnSync('git', ['-C', top, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true });
     const common = result.status === 0 ? path.resolve(result.stdout.trim()) : '';

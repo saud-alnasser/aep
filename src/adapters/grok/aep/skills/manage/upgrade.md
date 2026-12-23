@@ -28,7 +28,7 @@ merges the upgrade into its branch.
 node .aep/scripts/aep.mjs upgrade --from <aep>
 ```
 
-It changes nothing, and finds what any upgrade left:
+It changes nothing, and finds:
 
 | Where | What it looks for |
 | --- | --- |
@@ -36,7 +36,7 @@ It changes nothing, and finds what any upgrade left:
 | the forge | open pull requests and issues AEP wrote, with an older AEP section or in an older style; missing labels |
 | the human's machine | `~/.aep/profile.md`, the model roster, preferences about one project, global instructions files with an old name, or that do not lead to AEP; Claude Code settings that hold an agent back |
 
-Then add what a script cannot judge:
+Add what no script can judge:
 
 - the changelog's upgrade notes for each release in between;
 - under "worth a look", each page whose code moved on: reread it, and list what
@@ -44,7 +44,8 @@ Then add what a script cannot judge:
   where they say nothing more;
 - heartbeat timers whose title or message is not what `aep catchup <name>
   --timer` prints, and threads without the name `aep status` gives;
-- the folders outside the checkout `aep status` names, for `outside:`.
+- the folders outside the checkout `aep status` names, for `outside:`;
+- which tests run when (`[[skills/effort/tests]]`).
 
 ## 3. Ask once
 

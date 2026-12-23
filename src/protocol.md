@@ -1,5 +1,5 @@
 ---
-version: 5.8.5
+version: 5.9.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -73,10 +73,11 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 ```
 /aep:vision  interview -> vision -> effort map -> launch each effort in its own thread -> collect
 /aep:effort  spec -> build -> verify -> review -> close
+/aep:prototype  rough version -> effort or vision
+/aep:show  latest version, to try
 ```
 
-`vision` is for anything bigger than one pull request; `effort` is one pull
-request. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
+`effort` is one pull request, `vision` anything bigger. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 
@@ -108,7 +109,7 @@ moment they apply.
 Load by applicability, never by existence. Read `index.md`, then the rules,
 contexts and references whose `use-when` matches the work, then the source.
 A link that does not resolve is
-repaired or reported, never invented.
+repaired or reported.
 
 ## The command line
 
@@ -127,7 +128,7 @@ AEP may be named.
 
 ## Ownership
 
-AEP's files, the tree's first line, are installed verbatim and replaced by
+AEP's files, the tree's first line, are replaced by
 upgrades, which touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
 an edit to them.
 

@@ -1,5 +1,64 @@
 # Changelog
 
+## 5.9.0
+
+Try an idea in an hour or two, before it is built for real; and what is built for real
+finishes sooner. Over two days in one large project, half of every thread's time went to
+waiting and to tests that said nothing new. This release goes after both, and after AEP's own
+commands, which took close to half a minute there.
+
+### Added
+
+- **`/aep:prototype`: try it before it is built.** A short interview, then a rough version you
+  use yourself: play it, run it, write a small program in it. No spec, full tests, review or pull
+  request. Say what to change as often as you like. When you want it built, a second interview
+  turns it into one effort or a vision, with the prototype beside it as the reference. The real
+  one gets a design of its own and takes only the parts that already meet the standard. A
+  prototype itself never merges: AEP refuses work that carries its commits.
+- **`/aep:show`: the latest version, the same way every time.** Pictures of what is new taken
+  from it running, one way to start it, what is not real yet, and one question: screens of an
+  app, moments of a game, what a command prints. A prototype waits for your answer; a vision
+  and a single change go on while you look. Ask for it at any time. There is only ever one
+  version on your disk: your main folder where it is free, else one copy that is moved on each
+  time, and goes with all it built a day after it was last used, unless it still runs or somebody
+  changed files in it.
+- **A vision shows you the whole early.** Its first effort is the thinnest version that works from
+  start to end, and every three or four merges you are shown the latest version. The work never waits for you to
+  try it.
+- **Three speeds of tests, set by the project.** `quick:` after each fix, `gate:` once on the
+  finished change, `long:` for what takes hours. `long-when:` says when the long ones run:
+  `landing`, before each change lands, for a project where a merge is production; or
+  `nightly`, on what landed, holding nobody up.
+- **`aep long`** runs them and remembers the pass for what a change does, so somebody else's
+  merge does not cost you a second run, and a result counts even where the command was cut off. `aep long --base` runs them on what landed, only where
+  something did, and a failure lists what landed since they last passed.
+- **One educated question.** At an install or an upgrade the agent reads what a merge does in
+  the project, times its tests, and asks once with a recommendation. `aep settings --tests`
+  gives it the facts.
+- **A thread that waits for another sleeps.** `aep wait` keeps what it needs and what it does
+  then, and the landing gives the message that wakes it. The catch-up says who sleeps, who may go
+  on, and when everything waits for one. A sleeping thread takes no place.
+- **Where the hours went.** `aep usage --hours` splits a project's or a change's time into the
+  model, tests, waiting, AEP and the rest, and names the bottleneck.
+
+### Changed
+
+- **Sharing files is no reason to wait.** Changes run side by side, and whoever lands second
+  merges and writes how. Only a real need waits, and it is named. Two that are nearly the same
+  work are pointed out.
+- **A conflict in `.aep/index.md` settles itself.**
+- **AEP asks git once.** `aep may` and `aep route` went from about 27 seconds to half a
+  second in a project with many branches, and under five on the first run after something moved.
+  Nothing is deleted on a remembered answer.
+- **The board and the catch-up are quicker too**, in a project with many branches: about 1.3
+  seconds where it was 1.9, and 4.4 where it was 7.8 on the first look after a merge.
+- **An agent that watches git in a loop is told of `aep wait`**, once. The loop still runs.
+
+### Upgrading from 5.8.5
+
+Say which tests run when: `aep upgrade` lists it, and the agent asks one question. Until then,
+nothing changes: with no `long:`, nothing waits for long tests.
+
 ## 5.8.5
 
 Two faults of 5.8.4, found within an hour of its release.
