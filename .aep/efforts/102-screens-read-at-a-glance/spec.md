@@ -7,6 +7,8 @@ merge: auto             # the human's usual answer for this project, written by 
 bypass: allowed          # the human's usual answer for this project, written by aep open
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
+reviewed: c10bffa7a5f90455ef48c4cb08af8af3f7f25586
+rounds: 1
 ---
 
 # Outcome
