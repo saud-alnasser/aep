@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP keeps the habits for you
 effort: medium
 time: "2h (one new script with its tests, two short pages, small edits to a few others, one review round and the long suite twice)"
@@ -12,6 +12,7 @@ measures:
 reviewed: 2612eeaf05cdc91333f9eda5cff11ba1a5ab4ff8
 rounds: 2
 review: 2 rounds, 9 Important, 10 Nit and 1 older fault, all fixed
+took: 1h 46m
 ---
 
 # Outcome
