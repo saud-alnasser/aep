@@ -9,6 +9,7 @@ allow: []
 time: "2h 30m (a new kind of note with its public report and tests, a gate repair, page edits, two review rounds and the long suite twice)"
 reviewed: e85c6ec58088b746a753f0b99f06ad28f699140a
 rounds: 2
+review: 2 rounds, 10 Important and 10 Nit, all fixed
 ---
 
 # Outcome
@@ -57,26 +58,24 @@ and run the gate again, stopped at 540 s.
 - The human hears of theirs at most once a week, counted together with every other offer.
 
 # Checks
-- [ ] A finished effort is asked once for what slowed it, with the open complaints shown so that a repeat is given as one; a third complaint of one effort is refused; "none" is kept and not asked again
-- [ ] The same complaint from another effort counts up, from the same effort it does not; the list stands worst first
-- [ ] The project's own reach the report as one line each, and the guide card tells the conversation to hand them out without the human; without one, agents are told of a repeated one between other work
-- [ ] AEP's own: with no yes nothing is posted and one question asks for it, showing the text; with a yes one issue is made; where one exists, a thumbs-up and no text; run twice it posts once; against a stand-in for GitHub
-- [ ] Where the person's settings say where an `AEP fault:` goes, nothing is posted and no question is raised, whatever they answered before: the line is given to pass on, a test that fails without it
-- [ ] A report with the project's own name, a path of this computer, an email address or another project's name is refused, each by a test
-- [ ] The human's own: raised after a second effort met it, once a week at most among all offers, twice at most without an answer; after a no never again, also as its count grows, and agents are told to leave it out
-- [ ] An unpaid check on GitHub that they answered no to is no longer told in each landing's report
-- [ ] `aep gate --limit` past 540 s passes on the whole tree after a tick, and `aep close` and `aep land` go by that pass, or run with the same limit: a test that fails without the fix
-- [ ] This repository's own rule says where its reports are read, when, and how one is judged
-- [ ] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass
-- [ ] The release's sweep: one costly or wordy part measured before and after, with nothing it does changed
+- [x] A finished effort is asked once for what slowed it, with the open complaints shown so that a repeat is given as one; a third complaint of one effort is refused; "none" is kept and not asked again: section `slowed`: `land` and a stopped `close` ask, an answer or none ends it, a third is refused
+- [x] The same complaint from another effort counts up, from the same effort it does not; the list stands worst first: section `slowed`: by the words, the name and the effort's short name; worst first
+- [x] The project's own reach the report as one line each, and the guide card tells the conversation to hand them out without the human; without one, agents are told of a repeated one between other work: section `slowed`: the `Slowed by:` line, the guide card's words, and the cleanup at two efforts
+- [x] AEP's own: with no yes nothing is posted and one question asks for it, showing the text; with a yes one issue is made; where one exists, a thumbs-up and no text; run twice it posts once; against a stand-in for GitHub: section `slowed` against a stand-in: no yes posts nothing, one issue after a cut and a second run, a thumbs-up with no text; two runs at once made one issue (first review, through the installed command)
+- [x] Where the person's settings say where an `AEP fault:` goes, nothing is posted and no question is raised, whatever they answered before: the line is given to pass on, a test that fails without it: section `slowed`: home and local file, five ways of writing it, also after a kept yes
+- [x] A report with the project's own name, a path of this computer, an email address or another project's name is refused, each by a test: section `slowed`: 17 forms of a name refused, and 8 everyday phrases let through
+- [x] The human's own: raised after a second effort met it, once a week at most among all offers, twice at most without an answer; after a no never again, also as its count grows, and agents are told to leave it out: section `slowed`: 120 days without an answer, 400 days after a no with 29 efforts
+- [x] An unpaid check on GitHub that they answered no to is no longer told in each landing's report: section `slowed`: the landing notes it and says to leave it out
+- [x] `aep gate --limit` past 540 s passes on the whole tree after a tick, and `aep close` and `aep land` go by that pass, or run with the same limit: a test that fails without the fix: section `gate`: fails with the repair taken out; the Stop hook keeps its own limit
+- [x] This repository's own rule says where its reports are read, when, and how one is judged: `rules/releases.md`, "Where they come from"; read by the first review
+- [x] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass: over 40 faults put in, each caught; the whole suite 4,909 of 4,910, its one failure a line of a page, put right and its section run again, and once more whole on GitHub before the merge; `aep check` 0 failures
+- [x] The release's sweep: one costly or wordy part measured before and after, with nothing it does changed: the pages every effort reads: `later` from 742 to under 700 words and `effort` from 905 to 900 with all they say kept, `protocol` one word longer than before the feature; `aep check` 0 failures
 
 # Out of scope
 Posting a real report from here. Fixing what the first complaints name. Forges other than GitHub for AEP's own
 reports. What "Cut AEP's token use" finds, unless the human picks it for this release.
 
 # Decisions
-Built so far: the gate repair in `src/scripts/aep.mjs` with its test. The rest is designed, not written:
-
 - **A third kind of note in `later.mjs`**, `aep later slowed "<what>" --cost "<cost>" --by <effort> --fix project|aep|human`;
   a known note's name in place of the words counts it up, once an effort; `slowed none --by <effort>` is an answer. A third is refused.
 - **Asked by `land` (ready, merged) and by `close`**, in `withLater`, until answered: the line shows the worst open ones, and
@@ -87,9 +86,14 @@ Built so far: the gate repair in `src/scripts/aep.mjs` with its test. The rest i
   `land` notes a check GitHub never started by itself, in fixed words, so the report leaves it out (`grants.md`, `services.md`).
 - **AEP's own**, a new `report.mjs`: a line naming `AEP fault` in the home or local settings is the place, so nothing is
   posted or asked. Else the yes or no lies in `~/.aep/reports.json`. The script writes the issue from `--run`, `--came` and
-  `--should`, refuses with `privateIn` and the project's own names, lists like issues first, then `--same <n>` (a thumbs-up)
+  `--should`, refuses with `privateIn`, the project's, its efforts' and its branches' names, lists like issues first, then `--same <n>` (a thumbs-up)
   or `--new`. A random mark in the body, kept in the note before posting, makes a second run post nothing.
 - **A thumbs-up, not a comment**: it counts people, is safe to repeat, and puts no text in public.
 - **A longer `--limit` judges every file and is kept with the pass**: no new setting, and close and land need no flag.
+
+- **Names are matched exactly, from git's own list**, after a pattern for effort names refused "a 10-day-old lock". A neighbour
+  project's name counts only as written, since `web-app` is also two everyday words.
+- **The question for reports is counted over all projects**, twice at most: one per project would be the nagging the human named.
+- **Released before the three days are over**: the human, 2026-12-24, "do it make the release and release it now".
 
 # Needs you

@@ -21,8 +21,8 @@ what matters.
 - **What slowed the effort** (`[[skills/effort/later]]`): a `Slowed by:` line goes in the report as printed, and
   so does a `for later:` that names what slows agents. The conversation hands out those fixes; start none yourself.
 - **A fault of AEP's own**, where AEP does other than its pages say, stops work they let through or costs time, and you
-  saw it happen, goes through `aep later report`. Where that prints an `AEP fault:` line, it goes in the report
-  as it is, with nothing of this project in it.
+  saw it happen, goes through `aep later report`. Where that prints `AEP fault: <what was run; what came of it; what
+  should have>`, with its release, that line goes in the report as it is, with nothing of this project in it.
 - **The name** is `aep`'s own, with no project before it. Set it by `rename_thread` once the effort
   has a number, or give it in the report.
 
