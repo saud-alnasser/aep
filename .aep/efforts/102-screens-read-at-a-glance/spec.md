@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: Screens read at a glance
 effort: medium
 time: "1h 30m (words on two pages and one helper, two trial looks, one review round and the long suite)"
@@ -10,6 +10,7 @@ allow: []
 reviewed: 9d9e45495bfd897827d1b248c6274e199fa033f8
 rounds: 2
 review: 2 rounds, 7 Important and 10 Nit, all fixed; 1 older fault, fixed
+took: 44m
 ---
 
 # Outcome

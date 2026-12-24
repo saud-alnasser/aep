@@ -106,5 +106,4 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/102-screens-read-at-a-glance/spec]] (accepted)
-- 26 implemented, under efforts/
+- 27 implemented, under efforts/
