@@ -1,5 +1,5 @@
 ---
-use-when: "an effort needs something another one makes, two efforts change the same files, a merge of the base conflicts, or everything seems to wait for one effort"
+use-when: "an effort needs something another one makes, two efforts change the same files, a merge of the base conflicts, everything seems to wait for one effort, or several are open and one has to go first"
 ---
 
 # Waiting for another effort, and merging beside one
@@ -39,6 +39,20 @@ the base in, see that it gives what you waited for, and go on.
 
 When your own landing prints `wakes`, send each thread its message, word for word.
 Merged by hand, on the forge? `aep close <effort>` tidies and prints them.
+
+## What goes first
+
+Nothing stands still while other work is ready, and nothing is started in place of finishing:
+
+1. What others wait for.
+2. What is nearly done: merge what is ready before opening more.
+3. What is ready to start, side by side where it is independent. It is never held back to save usage.
+
+Pause an effort only where it truly has to wait, never because another looks better. Leave it
+so that it resumes cheaply: committed, its spec ticked as far as proven, and `aep wait` or `aep note`
+saying what comes next. Come back as soon as it can go on: every one started is finished, or the human
+is told why not. More paused than moving means too much was started: open nothing new until
+some have landed. One heavy build or test at a time where they share a computer.
 
 ## Second to land
 

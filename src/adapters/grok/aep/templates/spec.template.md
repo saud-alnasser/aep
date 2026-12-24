@@ -47,6 +47,7 @@ Hard limits only: compatibility, performance budgets, things that must not chang
 # Checks
 - [ ] Each one runnable or observable by someone else.
 - [ ] Ticked as `- [x] <check>: <evidence>`, the evidence in one line.
+- [ ] Where people wait for what this changes: how long it took before and takes now, measured the same way.
 - [ ] human: one only the human can try, such as how it feels on their device.
 
 # Out of scope
@@ -63,6 +64,13 @@ The owner's significant choices, one line of why each. Filled while building.
 # Needs you
 What only the human can settle or run. Empty means nothing.
 ```
+
+**Speed.** Where the change touches something people wait for (a page, a start, a search, a
+command), set a target without being asked: measure today's, and put the target in `measures:` with
+`at-most:`. The check is that it was measured, never that the target was met. Missed after one
+fix of the biggest cause, it goes into the report with its numbers and the work lands: a target never
+holds anything up. Slower than before is a regression, and is fixed. Where measuring would take longer
+than the change, leave it out.
 
 The design inside the outcome is the owner's: creative freedom, not a
 prescription. Write UI checks as outcomes the user sees ("the balance is readable at a glance

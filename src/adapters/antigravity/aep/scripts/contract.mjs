@@ -56,6 +56,7 @@ export const REPOSITORY_ROOT_FILES = ['index.md', 'friction.md', 'product.md', '
 export const PROTOCOL_FILES = [
   '.gitignore',
   'agents/builder.md',
+  'agents/eye.md',
   'agents/lookup.md',
   'agents/reviewer.md',
   'agents/scout.md',
@@ -74,7 +75,9 @@ export const PROTOCOL_FILES = [
   'scripts/gate.mjs',
   'scripts/glass.mjs',
   'scripts/hours.mjs',
+  'scripts/incoming.mjs',
   'scripts/index.mjs',
+  'scripts/later.mjs',
   'scripts/launch.mjs',
   'scripts/look.mjs',
   'scripts/page.mjs',
@@ -94,11 +97,14 @@ export const PROTOCOL_FILES = [
   'skills/ci.md',
   'skills/effort.md',
   'skills/effort/footprint.md',
+  'skills/effort/fresh-look.md',
   'skills/effort/grants.md',
   'skills/effort/helpers.md',
   'skills/effort/in-a-project.md',
   'skills/effort/landing.md',
+  'skills/effort/later.md',
   'skills/effort/levels.md',
+  'skills/effort/routines.md',
   'skills/effort/runtimes.md',
   'skills/effort/services.md',
   'skills/effort/sharpen.md',
@@ -195,8 +201,8 @@ export function topDirOf(relative) {
 /** The skills. Each is `skills/<name>.md`, and its pages are in the folder beside it. */
 export const SKILLS = ['vision', 'effort', 'prototype', 'catchup', 'review', 'learn', 'handoff', 'write', 'install', 'manage', 'labels', 'ci', 'repo', 'reframe', 'explain', 'show'];
 
-/** The four agents. A helper is the exception, so there are few kinds of one. */
-export const AGENTS = ['reviewer', 'scout', 'lookup', 'builder'];
+/** The five agents. A helper is the exception, so there are few kinds of one. */
+export const AGENTS = ['reviewer', 'eye', 'scout', 'lookup', 'builder'];
 
 /** The templates, by stem; each ships as `templates/<stem>.template.md`. */
 export const TEMPLATES = ['spec', 'vision', 'prototype', 'reference', 'context', 'rule', 'pull-request', 'issue', 'agents', 'product', 'drive', 'heartbeat', 'launch', 'project', 'service'];
@@ -733,7 +739,7 @@ export function effortRank(value) {
 /**
  * Model tiers and roles. The repository speaks in general terms only: a level
  * (`effort:`), a tier (`model:`, `fast`, `balanced`, `strong` or `frontier`,
- * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `scout`, `lookup`, or a
+ * cheapest first) and a role, the kind of work (`builder`, `reviewer`, `eye`, `scout`, `lookup`, or a
  * specialist such as `3d`, `ui`, `systems`, `writing`). No model or provider
  * is named in a shared file: each person's profile masks the terms onto the
  * models they can reach, so two people on one repository run their own
@@ -755,6 +761,7 @@ export const REVIEW_ROUNDS = 2;
 export const ROLES = {
   builder: { tier: 'effort', level: 'effort', min: 'balanced' },
   reviewer: { tier: 'strong', level: 'high', atLeast: 'builder', min: 'strong' },
+  eye: { tier: 'strong', level: 'medium', min: 'strong' },
   scout: { tier: 'fast', level: 'medium', min: 'fast' },
   lookup: { tier: 'fast', level: 'medium', min: 'fast' },
   mechanical: { tier: 'fast', level: 'medium', min: 'fast' },

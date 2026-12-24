@@ -42,6 +42,7 @@ import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
 import { SHORT, bar, chatPage, road, withWords } from './glass.mjs';
 import { howToShow, opensAlone, writtenPage } from './look.mjs';
+import { laterLines } from './later.mjs';
 import { dueToShow } from './shown.mjs';
 import { runElsewhere } from './launch.mjs';
 import { draw } from './sketches.mjs';
@@ -726,6 +727,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);
   if (unseen) steps.push(unseen);
   if (report.kind === 'heartbeat') steps.push(...permissionsOf(scope, board, efforts, aep));
+  if (!report.quiet) steps.push(...laterLines(aep, `catchup ${key}`));
   return {
     code: 0,
     output: {

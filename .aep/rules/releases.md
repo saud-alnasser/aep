@@ -45,8 +45,9 @@ two small releases where one would do are a fault of ours.
 
 ## Make it
 
-One effort, a patch release: the fixes, each with a test that fails without it. Then **one sweep** over what
-AEP costs, last: the slowest or the wordiest part, measured before and after, with nothing it does changed.
+One effort. A patch release holds fixes, each with a test that fails without it; a feature the human asked for
+is a minor one, and takes the waiting fixes in. Neither lands before its day, whatever its grant. Then **one sweep** over what
+AEP costs, last: the slowest or the wordiest part, for a feature the words it adds, measured before and after, with nothing it does changed.
 It merges under this project's own grant.
 
 ## Finish it before anybody is told

@@ -59,6 +59,8 @@ import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
+import { incoming } from './incoming.mjs';
+import { later, laterLines, noticeUsers } from './later.mjs';
 import { goalAgain, readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -306,7 +308,8 @@ export function primaryRemote(repo) {
  */
 export function resolveBase(repo) {
   const remote = primaryRemote(repo);
-  const head = remote && git(repo, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`], { allowFail: true });
+  // The list of branches says where a remote's HEAD points; where it does not name it, git is asked.
+  const head = remote && (refsOf({ repo }).find(([whole]) => whole === `refs/remotes/${remote}/HEAD`)?.[3] || git(repo, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`], { allowFail: true }));
   // Some git versions echo the symref back rather than failing when it is unset.
   if (head && head !== `${remote}/HEAD`) return head;
   const configured = git(repo, ['config', 'init.defaultBranch'], { allowFail: true });
@@ -698,14 +701,15 @@ function effortIndex(where, { fresh = false } = {}) {
   // Asked once for every branch: which of them holds the spec of the effort it
   // is named for, and which efforts each base ever had. An effort no commit of
   // the base touched has not merged into it in any way, so nothing more is
-  // asked of its branch.
+  // asked of its branch. Where every branch is remembered, neither is this.
   const own = specsOn(where, refs.filter((name) => !name.includes('/')));
-  const had = new Map([...new Set([base, copy])].filter(Boolean).map((ref) => [ref, effortsEverOn(where, ref)]));
+  let had = null;
+  const everOn = () => (had ??= new Map([...new Set([base, copy])].filter(Boolean).map((ref) => [ref, effortsEverOn(where, ref)])));
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
   const landed = (branch, effort, late) => {
     let squashed = false;
-    for (const [ref, ever] of had) {
+    for (const [ref, ever] of everOn()) {
       if (ever && !ever.has(effort)) continue;
       const seen = {};
       const how = mergedHow(where, ref, branch, effort, seen);
@@ -770,6 +774,8 @@ function specsOn(where, branches) {
   const lines = (said ?? '').split(/\r?\n/);
   // An answer cut short says nothing of the rest, so each is asked by itself.
   if (lines.length !== branches.length) return new Set(branches.filter((name) => specOn(where, name, name)));
+  // Each is asked about by itself further on, and this has answered it.
+  for (const [at, name] of branches.entries()) answers?.said.set(JSON.stringify([where.repo, onRef(where, name, name), null]), { said: lines[at] === 'blob' ? '' : null, settled: false });
   return new Set(branches.filter((_, at) => lines[at] === 'blob'));
 }
 
@@ -811,9 +817,12 @@ function recalled(where, base, copy) {
   };
 }
 
-/** Every branch here and on a remote as last fetched, `[whole name, short name, commit]`: one question for both below. */
-const refsOf = (where) => (git(where.repo, ['for-each-ref', '--format=%(refname) %(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
-  .split(/\r?\n/).filter(Boolean).map((line) => line.split(' '));
+/**
+ * Every branch here and on a remote as last fetched: `[whole name, short name, commit, where a
+ * remote's HEAD points, last commit in words]`. One question for all that asks about branches.
+ */
+const refsOf = ({ repo }) => (git(repo, ['for-each-ref', '--format=%(refname)%00%(refname:short)%00%(objectname)%00%(symref:short)%00%(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+  .split(/\r?\n/).filter(Boolean).map((line) => line.split('\0'));
 
 /** Each of them by its short name, with its commit. */
 const tipsOf = (where) => new Map(refsOf(where).map(([, name, commit]) => [name, commit]));
@@ -853,7 +862,12 @@ function localBranches(where) {
 
 /** True where `ref` carries the effort's `spec.md`. */
 function specOn(where, ref, effort) {
-  return git(where.repo, ['cat-file', '-e', `${ref}:${where.aepRel}/efforts/${effort}/spec.md`], { allowFail: true }) !== null;
+  return git(where.repo, onRef(where, ref, effort), { allowFail: true }) !== null;
+}
+
+/** The question whether `ref` carries that file. */
+function onRef(where, ref, effort) {
+  return ['cat-file', '-e', `${ref}:${where.aepRel}/efforts/${effort}/spec.md`];
 }
 
 /**
@@ -2519,7 +2533,7 @@ function remoteCopyOf(where) {
 }
 
 function remoteRefExists(where, remote) {
-  return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
+  return refsOf(where).some(([whole]) => whole === `refs/remotes/${remote}`) || git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
 }
 
 /** The base as the last fetch saw it: its remote copy where git has one, else the local base. Reads only `where.repo`. */
@@ -3054,6 +3068,26 @@ function gate(root, args) {
     return { effort, ...gated, stop: reason, summary: `stopped: ${reason}` };
   }
   return { effort, ...gated, summary: `${effort}: the gate \`${gated.command}\` ${gated.remembered ? 'already passed on this tree' : `passed in ${gated.seconds} s`}${note}` };
+}
+
+/**
+ * A landing's outcome with what is noted for later and due now, and the one
+ * question worth the human's attention, where there is one. It is an extra: whatever fails here, the landing stands.
+ */
+function withLater(run) {
+  return (root, args) => {
+    const outcome = run(root, args);
+    if (!['ready', 'merged'].includes(outcome?.state)) return outcome;
+    try {
+      const where = locate(root);
+      const aep = aepIn(where.main, where);
+      if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; });
+      const lines = laterLines(aep, outcome.effort);
+      return lines.length ? { ...outcome, next: [outcome.next, ...lines].filter(Boolean).join('; ') } : outcome;
+    } catch {
+      return outcome;
+    }
+  };
 }
 
 // --- land --------------------------------------------------------------------------------
@@ -3720,11 +3754,10 @@ function tryOf(text, fields) {
 
 /** Every branch under the prototypes' name. One without a record is somebody's own, or half made. */
 function prototypeBranches(where, uses = null) {
-  const refs = git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', `refs/heads/${PROTOTYPES}`], { allowFail: true });
-  if (!refs) return [];
+  const refs = refsOf(where).filter(([whole]) => whole.startsWith(`refs/heads/${PROTOTYPES}`));
+  if (!refs.length) return [];
   const from = uses ?? builtFrom(where);
-  return refs.split(/\r?\n/).filter(Boolean).map((line) => {
-    const [branch, tip] = line.split(' ');
+  return refs.map(([, branch, tip]) => {
     const slug = branch.slice(PROTOTYPES.length);
     const tree = worktreeList(where.repo).find((item) => item.branch === branch && !item.prunable);
     const local = tree ? path.join(tree.path, ...prototypeRel(where, slug).split('/'), 'prototype.md') : null;
@@ -4953,31 +4986,35 @@ function showAt(repo, ref, file) {
   return git(repo, ['show', `${ref}:${file}`], { allowFail: true });
 }
 
-/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
-export function settingsAt(where, ref) {
-  const files = [...OLD_SETTINGS, SETTINGS_FILE];
-  const ask = (rel) => showAt(where.repo, ref, `${where.aepRel}/${rel}`);
-  const said = git(where.repo, ['cat-file', '--batch'], { allowFail: true, input: files.map((rel) => `${ref}:${where.aepRel}/${rel}\n`).join('') });
+/** The text of each `<ref>:<path>`, null for one that is not there, read in one go; null where git's answer cannot be told apart. */
+function blobsAt(repo, names) {
+  const said = git(repo, ['cat-file', '--batch'], { allowFail: true, input: names.map((name) => `${name}\n`).join('') });
   // A size counts bytes, so where a letter was no UTF-8 the sizes no longer fit the text.
-  if (said === null || said.includes('\uFFFD')) return ask;
+  if (said === null || said.includes('\uFFFD')) return null;
   const known = new Map();
   let left = Buffer.from(`${said}\n`, 'utf8');
-  for (const rel of files) {
+  for (const name of names) {
     const end = left.indexOf(10);
     const head = left.toString('utf8', 0, Math.max(end, 0));
     left = left.subarray(end + 1);
-    if (head === `${ref}:${where.aepRel}/${rel} missing`) {
-      known.set(rel, null);
+    if (head === `${name} missing`) {
+      known.set(name, null);
       continue;
     }
     const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(head)?.[1] ?? NaN);
     // The last one lost the empty lines it ended with, as every answer of git's does here.
-    if (!Number.isFinite(size) || (left.length <= size && rel !== files.at(-1))) return ask;
-    known.set(rel, left.toString('utf8', 0, size).replace(/\s+$/, ''));
+    if (!Number.isFinite(size) || (left.length <= size && name !== names.at(-1))) return null;
+    known.set(name, left.toString('utf8', 0, size).replace(/\s+$/, ''));
     left = left.subarray(size + 1);
   }
-  if (left.toString('utf8').trim()) return ask;
-  return (rel) => (known.has(rel) ? known.get(rel) : ask(rel));
+  return left.toString('utf8').trim() ? null : known;
+}
+
+/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
+export function settingsAt(where, ref) {
+  const at = (rel) => `${ref}:${where.aepRel}/${rel}`;
+  const known = blobsAt(where.repo, [...OLD_SETTINGS, SETTINGS_FILE].map(at));
+  return (rel) => (known?.has(at(rel)) ? known.get(at(rel)) : showAt(where.repo, ref, `${where.aepRel}/${rel}`));
 }
 
 function frontmatterOf(text) {
@@ -5070,8 +5107,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const tips = tipsOf(where);
   const kept = keptAnswers(where, 'board.json');
   const onBase = (name, of) => kept.once(name, tips.get(stageBase) ? `${tips.get(stageBase)} ${where.aepRel}` : null, of);
-  const lastOf = new Map((index.size ? git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads'], { allowFail: true }) ?? '' : '')
-    .split(/\r?\n/).filter(Boolean).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
+  const lastOf = new Map(refsOf(where).filter(([whole]) => whole.startsWith('refs/heads/')).map(([, name, , , last]) => [name, last]));
   const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? wakeMessage(where, item, stageBase) : {}) }]));
   for (const effort of [...index.keys()].sort()) {
     let branch;
@@ -5182,6 +5218,7 @@ function modelsFor(efforts, project) {
     want('reviewer', roleTier('reviewer', { builder: effort.model }));
   }
   want('reviewer', roleTier('reviewer', { project: project.model }));
+  want('eye', roleTier('eye'));
   want('scout', roleTier('scout'));
   want('lookup', roleTier('lookup'));
   want('vision', roleTier('vision'));
@@ -5240,12 +5277,13 @@ function amountOf(items) {
   return sizeText({ size_bytes: bytes, size_gb: gbOf(bytes), size_partial: sizedItems.some((item) => item.size_partial) });
 }
 
-/** The worktrees and leftovers using the most disk, largest first, as the end of a warning. */
-function culprits(efforts, leftovers) {
+/** The worktrees, leftovers and the project's own build folders using the most disk, largest first, as the end of a warning. */
+function culprits(efforts, leftovers, builds = []) {
   const users = [
     ...efforts.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: item.effort, ...item })),
     ...efforts.flatMap((item) => item.builders ?? []).filter((item) => item.size_bytes !== undefined).map((item) => ({ name: path.basename(item.path), ...item })),
     ...leftovers.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `left on disk ${item.path}`, ...item })),
+    ...builds.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `the project's build folder ${item.path}`, ...item })),
   ].filter((item) => item.size_bytes > 0).sort((a, b) => b.size_bytes - a.size_bytes).slice(0, 3);
   if (users.length === 0) return '';
   return `. Using the most: ${users.map((item) => `${item.name}${sizeText(item)}`).join(', ')}`;
@@ -5276,6 +5314,21 @@ function strays(dir, trees) {
 }
 
 /**
+ * Whether one of the project's own commands (`setup:`, `quick:`, `gate:`,
+ * `long:`) names the folder `at`, or one in it, as a worktree beside it would,
+ * however the command wraps it: `--target-dir ../_long` is then the project's,
+ * and nobody's leftover. Any `../` before the name counts, since a command may
+ * first go further in. A path a script of its own holds cannot be seen.
+ */
+function namedByCommands(where, at) {
+  const slashed = (text) => (windowsLike() ? text.replace(/\\/g, '/').toLowerCase() : text).replace(/\/{2,}/g, '/');
+  const names = [`../${path.relative(worktreesDir(where), at)}`, at].map(slashed);
+  return ['setup', 'quick', 'gate', 'long'].map((key) => judgeOf(where, key, where.main))
+    .flatMap((asked) => [asked.command, asked.proposed ?? '']).map(slashed)
+    .some((command) => names.some((name) => command.split(name).slice(1).some((rest) => !/^[\w.-]/.test(rest))));
+}
+
+/**
  * The disk part of the board. With `sizes`, it also finds the build output
  * closed efforts left outside their worktrees, and below the warning mark
  * names what uses the most.
@@ -5284,6 +5337,8 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const dir = worktreesDir(where);
   const gate = diskGate(dir, settings.disk);
   const leftovers = [];
+  // What the project's own commands build into, beside the worktrees: no leftover, but it takes room.
+  const builds = [];
   const seen = new Set();
   const add = (at, reason, extra = {}) => {
     if (seen.has(norm(at))) return;
@@ -5309,7 +5364,10 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
   }
   if (fs.existsSync(dir)) {
-    for (const at of strays(dir, trees)) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    for (const at of strays(dir, trees)) {
+      if (namedByCommands(where, at)) builds.push(at);
+      else add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    }
   }
   const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));
@@ -5320,7 +5378,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const known = offered.length + leftovers.filter((item) => item.stays).length;
   const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
-    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
+    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers, builds.map((at) => ({ path: at, ...sized(at) }))) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
     leftovers.length > known ? `${leftovers.length - known} folder${leftovers.length - known > 1 ? 's' : ''} belong${leftovers.length - known > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
@@ -5401,7 +5459,8 @@ const triedSoFar = (where) => (fs.existsSync(triedFile(where)) ? parseJson(fs.re
 /** The checks merged efforts left for the human to try, as `{ effort, checks }`, less those they have tried. */
 function toTry(where, ref = knownBase(where), once = (name, of) => of()) {
   if (!ref) return [];
-  const out = once('to try', () => git(where.repo, ['grep', '-I', '-i', '-E', '^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
+  // Each spec's status is asked for too: git says nothing found the way it says it failed, and only an answer is kept.
+  const out = once('to try', () => git(where.repo, ['grep', '-I', '-i', '-E', '^status:|^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
   const left = new Map();
   for (const line of out.split(/\r?\n/)) {
     const [, effort, check] = /\/efforts\/([^/:]+)\/spec\.md:\s*- \[ \] human:\s*(.+)$/i.exec(line) ?? [];
@@ -5871,7 +5930,7 @@ export function route(root, args) {
   const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
   const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
   const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
-  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, lookup, vision, or a specialist such as 3d or ui`);
+  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, eye, scout, lookup, vision, or a specialist such as 3d or ui`);
   const project = projectAgents(aepIn(where.main, where));
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === fields.vision);
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
@@ -6434,7 +6493,7 @@ function grants(root, args) {
   if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts [--elsewhere]');
   const visionFile = path.join(aepDir, 'visions', `${name}.md`);
   const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
-  // A vision needs no look at the branches, which is most of the time this takes.
+  // A vision needs no look at how far each branch is, which is most of the time this takes.
   const index = vision ? new Map() : effortIndex(where);
   const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
   if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
@@ -6461,11 +6520,15 @@ function grants(root, args) {
     if (taken) throw new Stop(`${effort} is ${taken}, which is finished, or open on the remote alone. Open that one first, or give new work another slug`);
   }
   // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
-  const surface = open ? holderOf(where, branchFrom(index, effort))?.path : null;
-  if (open && (!surface || !fs.existsSync(surface))) throw new Stop(`${effort} has no checkout to write an answer in: open it first, aep open ${effort}`);
+  // Without one, the branch itself, where the hook commits it: an answer kept beside it could come back after a newer one.
+  // It names no `file`: a hook older than this would write one in whatever checkout it stands in.
+  const branch = open ? branchFrom(index, effort) : null;
+  const held = open ? holderOf(where, branch)?.path : null;
+  const surface = held && fs.existsSync(held) ? held : null;
   const into = vision ? { kind: 'vision', file: visionFile }
-    : open ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
-      : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
+    : surface ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
+      : open ? { kind: 'branch', branch, spec: `${where.aepRel}/efforts/${effort}/spec.md` }
+        : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
   const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
   if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
@@ -6494,15 +6557,21 @@ function grants(root, args) {
 /** Whether a spec's or a vision's own fields let it do anything without the human. */
 const saysYes = (fields) => fields.merge === 'auto' || ['effort', 'vision'].includes(fields.product) || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
 
-/** The open efforts of a vision whose own spec lets them do something, read in their checkouts. */
+/** The open efforts of a vision whose own spec lets them do something, read in their checkouts, or on the branch where none has it. */
 function ownYes(where, vision) {
   const found = new Set();
-  for (const tree of worktreeList(where.repo)) {
+  // A record whose folder was deleted by hand is no checkout.
+  const trees = worktreeList(where.repo).filter((tree) => fs.existsSync(tree.path));
+  const own = (name, fields) => fields.vision === vision && fields.status !== 'implemented' && saysYes(fields) && found.add(name);
+  const alone = localBranches(where).filter((item) => EFFORT_DIR.test(item) && !trees.some((tree) => tree.branch === item));
+  const at = (name) => `refs/heads/${name}:${where.aepRel}/efforts/${name}/spec.md`;
+  const texts = alone.length ? blobsAt(where.repo, alone.map(at)) : null;
+  for (const name of alone) own(name, frontmatterOf((texts ? texts.get(at(name)) : showAt(where.repo, name, `${where.aepRel}/efforts/${name}/spec.md`)) ?? ''));
+  for (const tree of trees) {
     const dir = path.join(aepIn(tree.path, where), 'efforts');
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
-      const { fields } = readSpec(path.join(dir, name));
-      if (fields.vision === vision && fields.status !== 'implemented' && saysYes(fields)) found.add(name);
+      own(name, readSpec(path.join(dir, name)).fields);
     }
   }
   return [...found].sort();
@@ -6661,7 +6730,7 @@ const COMMANDS = {
   route,
   open: swept(open, 'before'),
   close: swept(withWakes((root, args) => close(root, args)), 'after'),
-  land: withWakes(land),
+  land: withLater(withWakes(land)),
   gate,
   long,
   wait,
@@ -6677,6 +6746,8 @@ const COMMANDS = {
   grants,
   may,
   tried,
+  later: (root, args) => { const where = locate(root); return later(aepIn(where.main, where), args); },
+  incoming: (root, args) => { const where = locate(root); return incoming({ repo: where.main, aep: aepIn(where.main, where), forge: (asked, input = null) => forge(where.main, asked, { input }) }, args); },
   prototype,
   upgrade,
 };
@@ -6841,6 +6912,12 @@ const USAGE = [
   '                                                        it stands: what the hook at a turn\'s end shows',
   '  tried [<effort>]                                      what merged work left for the human to try; with a',
   '                                                        name, they tried it',
+  '  later [chore <what>|hard <what> --tried <why>]        what is noted for later; adds a chore seen on the way,',
+  '        [try <note>|done <note>]                        or what was too hard; one try with a newer model; off',
+  '        [users <n> --from <where>]                      the list; how many use this; the human\'s answer to a',
+  '        [yes|no logs|routines [--which <name>,...]]     question. A landing and a catch-up say what is due',
+  '  incoming [<n> --post <file> --commit <sha>]           pull requests of others with no review yet, for the',
+  '                                                        weekly routine; --post: puts yours on one, in public',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  launch <effort> [--app <app>] [--again]               start its thread, the way this app does: in Claude',

@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.10.2
+**Version:** 5.12.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -577,14 +577,15 @@ spec has its `time:` alone.
 | scout | a wide read-only question that would flood the owner's context | `scout` |
 | lookup | a fact written in a place the owner can name, whose fetching would flood that context | `lookup` |
 | reviewer | the built effort needs eyes that did not write it (11.5) | `reviewer` |
+| eye | 3D work, a mockup or a lasting proposal, before the human first sees it (11.6) | `eye` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
 At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
-double-check the owner's work, per checklist item, or for design and UI. A
-builder works in the effort's surface on files it owns and does not commit; the
+double-check the owner's work, per checklist item, or to design; an eye only says what it
+sees. A builder works in the effort's surface on files it owns and does not commit; the
 owner commits. A lookup quotes what it finds with its place and judges nothing, so the
 sender can check it and the cheapest model can do it; what needs a judgement goes back, or
-to a scout. The reviewer, the scout and the lookup only read: where the runtime can deny
+to a scout. The reviewer, the eye, the scout and the lookup only read: where the runtime can deny
 an agent tools, theirs deny the tools that edit files and start agents, so the
 limit is not only a request.
 
@@ -639,6 +640,10 @@ put behind a tab, a filter, a fold or a hover. A number stands with what it is o
 of, a few things are named rather than counted, and decoration that says nothing
 goes. A project's own design system stands before this.
 
+Everything a person sees in one product looks made by the same artist. Where parts are made
+apart, one thread holds the look: the piece the human liked is the reference, and what makes it
+(ground, colour, line, light, shadow, type) is written down before anyone redraws.
+
 UI requirements state the user, the job, the feel and the constraints, never
 pixel sizes or layouts. New UI extends the look and feel of `product.md` where
 there is one (11.12), and review holds it to that. The agent commits to one direction (or offers two or
@@ -646,6 +651,27 @@ three only when the human asked to choose), checks every touched state in the
 running app with screenshots, and never pins layout numbers in tests. Feedback
 on a build stays in its effort unless the human states it as a standing
 principle.
+
+**A fresh look.** 3D work and mockups, a prototype's too, get one refinement run before the
+human first sees them, on the effort skill's `fresh-look` page. An `eye`, a helper that saw none of
+the work, is given the pictures, the human's own words, a reference where there is one, the product's other pieces, since
+one seen alone hides that they do not match, and what is fixed or faked; not the code, the plan, the history, the attempt or the maker's opinion. It names up
+to three gaps and what to leave alone, or says that nothing is worth another pass. It gives no score
+and compares no versions. The maker declines what is wrong, does one pass on the rest, the second of the two, undoes
+a change that closed no gap, and says with a before and an after whether the result is acceptable
+and whether another run would pay. More runs come only from the human: "again" is one, and "all the way"
+goes on until a look finds nothing that matters or a pass closes no gap, each look by a new helper. No other
+screen gets one, nor a small change, what a test can judge, or work the human is giving remarks on.
+
+A proposal that is costly to undo or adds something lasting gets one such look before it goes to
+the human: whether it is worth it, and when. The helper is not told what the owner recommends.
+
+The reasons, from research read on 2026-12-23. A critic that sees the rendered page raised scores, and
+its first round gave 63 to 80% of what three gave, at about a third of the tokens (arXiv 2604.05839, scored by a model).
+Models pick the better of two real screens little above chance and lean to one position (arXiv 2505.05026),
+so the eye names gaps and picks nothing. A judge that shares the maker's history drifts from what
+people think (arXiv 2407.04549, on essays). No study found compares a fresh critic with the maker's own second
+look on visual work, judged by people: that part is a judgement, kept small for it.
 
 ### 11.7 Product documents
 
@@ -699,25 +725,25 @@ the human can see. A spec's `effort:` is AEP's own scale, `low`, `medium`,
 page: high for designing or building a system, tuning a model, migrating data
 or a bug whose cause is unknown; medium for tooling, CI, docs, polish and
 follow-ups; low for mechanical changes. The effort's own session and its
-builders run at that level, a reviewer at high, a scout, a lookup and the vision
+builders run at that level, a reviewer at high, an eye, a scout, a lookup and the vision
 thread at medium. The effort skill's `runtimes` page maps the scale to each tool
 (Claude Code's `--effort` and `/effort`, its Agent tool's `effort` parameter,
 T3 Code's `modelSelection.options.effort`, Codex's `model_reasoning_effort`,
 and none), and is the explicit instruction Claude Code's Agent tool needs
 before it sets a sub-agent's effort or model. The Claude Code plugin's
-reviewer, scout and lookup carry `effort:` in their definitions as a fallback.
+reviewer, eye, scout and lookup carry `effort:` in their definitions as a fallback.
 
 Shared files speak only in general terms, so a repository reads the same to
 every collaborator on every runtime: a level, a model tier (`fast`, `balanced`,
 `strong` or `frontier`, cheapest first) and a role. A role is a blueprint with a default tier and
 level, and a minimum tier: a builder runs at the effort's tier and level, a
-reviewer strong at high and never below the builder it reviews, a scout, a lookup and
+reviewer strong at high and never below the builder it reviews, an eye strong at medium, a scout, a lookup and
 a `mechanical` role fast at medium, the vision thread strong at medium;
 specialists (`3d`, `ui`, `plan`, `writing`, an open vocabulary the learn
 skill's `models` page documents) run strong at the effort's level. A model
 choice must never be a cause of failure, so cost comes second: only the scout, the
 lookup and the mechanical role (edits a check verifies) may run on `fast`; a builder
-or a specialist runs `balanced` only where its spec asks; the reviewer's and
+or a specialist runs `balanced` only where its spec asks; the reviewer's, the eye's and
 the vision's minimum is `strong`; and `aep check` refuses `model: fast` in a
 spec, a vision or a project rule; mechanical work says `role: mechanical`. A spec may set `model:` (a tier), `role:` (the builder's
 specialty) and `build:` (11.5); `aep check` rejects any other value, and warns
@@ -1637,7 +1663,9 @@ written outside the checkout that `outside:` does not declare, and the letters
 into the project; each effort lists its builder worktrees, and each worktree
 the disk it uses, what it reaches outside itself included and named, read
 within 90 seconds, 25 at most for one folder. Below `disk-warn` the warning
-names the three worktrees or leftovers that use the most. What needs the human
+names the three worktrees or leftovers that use the most. A folder beside the worktrees
+that `setup:`, `quick:`, `gate:` or `long:` names, as in `--target-dir ../_long`, is the
+project's own and no leftover, though it still counts among what uses the most. What needs the human
 waits on them. The session hook reads the same board without sweeping or
 sizing, and its warning points to `status`.
 
@@ -1756,8 +1784,8 @@ this section with the reason.
 ## 16. What ships
 
 The payload: `protocol.md`; sixteen skills (`vision`, `effort`, `prototype`, `catchup`, `review`, `learn`,
-`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; four agents (`reviewer`,
-`scout`, `lookup`, `builder`); fifteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
+`handoff`, `write`, `install`, `manage`, `labels`, `ci`, `repo`, `reframe`, `explain`, `show`) with their pages; five agents (`reviewer`,
+`eye`, `scout`, `lookup`, `builder`); fifteen templates (`spec`, `vision`, `prototype`, `reference`, `context`,
 `rule`, `pull-request`, `issue`, `agents`, `product`, `drive`, `heartbeat`, `launch`, `project`, `service`); the runtime scripts; `.gitignore`.
 Seeds, written only where missing: `AGENTS.md`, `settings.md` (not where an
 earlier release's rules still hold settings; the run says how to move them),
@@ -1766,7 +1794,7 @@ earlier release's rules still hold settings; the run says how to move them),
 | Skill | Pages |
 | --- | --- |
 | vision | `t3code`, `claude-code`, `claude-projects`, `orchestrating`, `running`, `iteration` |
-| effort | `helpers`, `ui`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `in-a-project`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
+| effort | `helpers`, `ui`, `fresh-look`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `in-a-project`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting` |
 | catchup | `timers` |
 | review | `survey` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
@@ -1797,11 +1825,11 @@ path outside its folder.
 | --- | --- | --- | --- | --- |
 | manifest | `.claude-plugin/plugin.json` | `plugin.json`, Agent Plugins 1.0.0 with Codex's part under `com.openai` | `plugin.json` | `plugin.json` |
 | a skill | `/aep:effort` | `$aep:effort` | `/aep-effort` | `/aep:effort` |
-| agents | four | none: a Codex plugin cannot carry them, so the skills name the role files | four | four |
+| agents | five | none: a Codex plugin cannot carry them, so the skills name the role files | five | five |
 | hooks | native | through the bridge (18.1), once the human trusts them | through the bridge | through the bridge, less the session's start |
 
-In Claude Code and Grok Build `reviewer`, `scout` and `lookup` deny the tools that edit
-files or start agents. In Claude Code `ci`, `labels` and `repo` start only when
+In Claude Code and Grok Build `reviewer`, `eye`, `scout` and `lookup` deny the tools that edit
+files or start agents, and `eye` is given the one that opens a file and no other. In Claude Code `ci`, `labels` and `repo` start only when
 the human types them (`disable-model-invocation`), so their descriptions cost no session
 anything; `install` and `manage` stay open to the agent, which offers them.
 
@@ -1851,7 +1879,8 @@ As Claude Code runs them:
   writes `merge:`, `bypass:`, `product:` and `allow:` into the vision file, the open spec, the draft, or,
   before there is one, a file `aep open` takes it from, each line saying whose it is. `aep
   grants` names the place (`into`): the checkout that has the effort's branch, whatever its
-  folder is called; none for a finished effort, or for one only the remote has; and for a vision's effort the
+  folder is called; where no checkout has it, the branch itself, on which the hook commits the
+  spec with the answer; none for a finished effort, or for one only the remote has; and for a vision's effort the
   vision, whose grants hold for all of its efforts and whose question is the one asked. An
   effort with a yes of its own is asked about by itself, so that it can be taken back, and
   each answer says where the other still allows something. The first option is "Go on by
@@ -2218,7 +2247,7 @@ upgrade notes.
   the effort until every line has one;
 - a session that starts in an effort's worktree is given its name, and one a person
   named is left;
-- `reviewer`, `scout` and `lookup` deny editing and starting agents, and the setup skills
+- `reviewer`, `eye`, `scout` and `lookup` deny editing and starting agents, and the setup skills
   start only when typed;
 - an install or upgrade adds no git deny rule, and the guardrails merge into settings that exist, twice without a change, and
   write nothing on a dry run or over a file that does not parse;

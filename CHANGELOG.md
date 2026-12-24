@@ -37,6 +37,40 @@ only to what needs you, once.
 Nothing to do. In a Claude project, the first thread that finishes a turn after the upgrade hands over the new
 cards.
 
+## 5.11.0
+
+3D work, mockups and lasting proposals get one look from somebody who did not make them.
+
+### Added
+
+- **A refinement run for 3D and mockups.** Before you first see one, a helper that saw none of the work
+  looks at the pictures against your own words, and names up to three gaps. The agent that made it fixes what it
+  agrees with, once, and shows you before and after with whether it finds the result acceptable. Say "again" for
+  one more run, or "all the way" to go on until nothing that matters is left.
+- **A second view on proposals.** Where an agent is about to recommend something costly to undo, or
+  something that stays, such as a new process or a dependency, the same helper is asked whether it is
+  worth it, and when. It is not told what the agent recommends.
+- **A helper for both, the eye.** In Claude Code and Grok Build it can open files and nothing else, which
+  keeps a look short. It advises: it gives no score, picks no winner, and changes nothing.
+- **One product looks made by the same artist.** A map, a scene and a panel made apart each looked fine
+  alone and wrong together. Now one thread holds the look, the piece you liked is the reference for the
+  rest, and the eye sees the product's other pieces and asks whether anything looks made by someone else.
+
+### Fixed
+
+- **Your answer counts where an effort has no worktree at that moment.** Asked what several efforts may do at
+  once, you could pick an option and have it lost for one whose branch no worktree had checked out. Now it is
+  written on that branch.
+- **`aep status` no longer calls a project's own build folder a leftover.** Where `setup:`, `quick:`, `gate:` or
+  `long:` in the settings builds into a folder beside the worktrees, status listed it as belonging to
+  nobody and suggested removing it. Write it as `../<folder>` or in full: a path inside a script that the command runs is one status cannot see.
+
+### Upgrading from 5.10.2
+
+Nothing to do, unless your model list keeps each model for named roles. `eye` is a new one and needs a strong
+model: until a strong entry's `roles:` names it, AEP picks another that is strong or above, possibly your costliest,
+and `aep status` shows which.
+
 ## 5.10.2
 
 AEP keeps itself up to date in a Claude project. Its projects say when AEP itself is at fault, and

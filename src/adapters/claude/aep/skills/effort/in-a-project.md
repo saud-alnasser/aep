@@ -12,6 +12,8 @@ what matters.
   to and what you recommend (`aep page needs` words one). The answer comes back to you in
   their words. Until then do what does not depend on it. Only a grant is asked in the
   thread itself, by the question tool, since AEP takes it from their own click.
+- **An `offer:`** that AEP prints goes last in the report, as one question with what you
+  recommend (`[[skills/effort/later]]`). The answer comes back to a thread, which keeps it.
 - **AEP's reports** go in whole, in the Markdown it prints, with no page and no artifact:
   the conversation draws from it, and can open neither. A version's pictures go as files.
 - **A drawing** is made here only where they ask in the thread itself: as HTML in a

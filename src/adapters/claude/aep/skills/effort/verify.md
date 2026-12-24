@@ -77,4 +77,4 @@ When two fixes have failed the same check, stop fixing. Write down the premise
 both fixes shared ("the cache is invalidated on save"), and test that premise
 directly, on its own, before a third fix. When the third fails too, a fresh helper
 one tier or level up tries once (`[[skills/effort/helpers]]`). Only then is it
-stuck: record it, and go on with the rest.
+stuck: note it (`[[skills/effort/later]]`), and go on with the rest.

@@ -21,7 +21,7 @@ import { boardFor, copyLatest, endCopy, detectRuntime, knownBase, latestCopy, lo
 import { mapOf } from './board.mjs';
 import { inline } from './board-render.mjs';
 import { scopeOf } from './catchup.mjs';
-import { settingsOf, timeWords, workedOn } from './contract.mjs';
+import { measuresOf, parseFrontmatterBlock, settingsOf, timeWords, workedOn } from './contract.mjs';
 import { bar, chatPage, laidOut, withWords, wordsIn } from './glass.mjs';
 import { howToShow, opensAlone, writtenPage } from './look.mjs';
 import { keepShown, versionOf } from './shown.mjs';
@@ -181,7 +181,7 @@ const header = (tone, kind, title, line) => `<header class="s ${tone}"><h1>${HEA
 
 /** Each kind drawn from what the agent gave and what the repository says: `{ title, body, markdown }`. */
 export const DRAW = {
-  landed(input, { title, checks = [], time = null, vision = null, unblocks = [] }) {
+  landed(input, { title, checks = [], measures = [], time = null, vision = null, unblocks = [] }) {
     const name = `Landed \u00b7 ${title}`;
     const compared = input.before && input.after;
     const done = checks.filter((check) => check.done).length;
@@ -191,6 +191,7 @@ export const DRAW = {
         header('g', 'landed', inline(name), `<p class="on">${inline(input.can)}</p>${vision ? `<div>${amount(`Landed in ${vision.title}`, vision.merged, vision.total)}</div>` : ''}`),
         ...(compared ? [section('What changed', `<div class="k">${card('old', 'Before', input.before, row(input.beforeDrawn, 'n'))}${card('g', 'Now', input.after, row(input.afterDrawn, 'g'))}</div>`)] : []),
         ...(checks.length ? [section('How it was checked', `<div class="s n"><div>${amount('Checks', done, checks.length)}</div><ul class="ticks">${checks.map((check) => `<li${check.done ? ' class="g"' : ''}>${inline(check.text)}${check.done ? '' : ' <small>not met</small>'}</li>`).join('')}</ul>${time ? `<p class="w"><span>Time</span><small>${inline(time)}</small></p>` : ''}</div>`)] : []),
+        ...(measures.length ? [section('What was measured', table(measures.map((item) => [item.name, item.value, item.target ? badge(item.met === false ? 'y' : item.met ? 'g' : 'n', `${item.met === false ? 'missed' : item.met ? 'met' : 'target'}: ${item.kind} ${item.target}`) : ''])))] : []),
         ...(unblocks.length ? [section('What waited for it', table(unblocks.map((item) => [item.title, item.outcome ?? '', badge(item.running ? 'b' : 'n', item.running ? 'running' : 'ready to start')])))] : []),
         ...(input.note ? [`<p>${inline(input.note)}</p>`] : []),
       ],
@@ -199,6 +200,7 @@ export const DRAW = {
         ...(vision ? [`${inMarkdown(amountBar(vision.merged, vision.total))} ${vision.merged} of ${vision.total} landed in ${vision.title}`, ''] : []),
         ...(compared ? ['| Before | Now |', '| --- | --- |', `| ${cell(input.before)} | ${cell(input.after)} |`, ...(input.beforeDrawn || input.afterDrawn ? [`| ${cell(rowWords(input.beforeDrawn))} | ${cell(rowWords(input.afterDrawn))} |`] : []), ''] : []),
         ...(checks.length ? [`${inMarkdown(amountBar(done, checks.length))} ${done} of ${plural(checks.length, 'check')} met`, ''] : []),
+        ...(measures.length ? [...measures.map((item) => `- **${item.name}:** ${item.value}${item.target ? `, ${item.met === false ? 'missed its target of ' : item.met ? 'met its target of ' : 'target '}${item.kind} ${item.target}` : ''}`), ''] : []),
         ...(time ? [`- **Time:** ${time}`, ''] : []),
         ...unblocks.map((item) => `- **Unblocks:** ${item.title}, ${item.running ? 'running' : 'ready to start'}`), ...(unblocks.length ? [''] : []),
         ...(input.note ? [input.note] : []),
@@ -346,7 +348,7 @@ function factsOf(top, root, name, kind) {
   const spec = at && fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : git(board.repo, ['show', `${here?.branch ?? base}:${file}`]);
   const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(spec)?.[1] ?? '';
   const field = (name) => new RegExp(`^${name}:[ \\t]*(\\S.*)$`, 'm').exec(head)?.[1].replace(/^(["'])(.*)\1\s*$/, '$2').trim() ?? null;
-  const facts = { title: here ? scope.title : nameOf({ effort: scope.name, title: field('title') }), checks: checksIn(spec), time: timeWords({ time: field('time'), took: field('took'), worked: workedOn(path.join(board.repo, ...rel.split('/')), scope.name) }), unblocks: [] };
+  const facts = { title: here ? scope.title : nameOf({ effort: scope.name, title: field('title') }), checks: checksIn(spec), measures: measuresOf(parseFrontmatterBlock(head).fields).measures, time: timeWords({ time: field('time'), took: field('took'), worked: workedOn(path.join(board.repo, ...rel.split('/')), scope.name) }), unblocks: [] };
   for (const vision of board.visions) {
     const rows = mapOf(vision, board.efforts, landed);
     const row = rows.find((item) => item.effort === scope.name);

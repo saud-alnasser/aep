@@ -17,7 +17,7 @@ Visions, specs, rules and every brief speak only in these:
 | --- | --- | --- |
 | level | `effort:` `low` to `max` | how hard to think (`[[skills/effort/levels]]`) |
 | tier | `model:` `fast`, `balanced`, `strong`, `frontier` | how capable a model the job needs, cheapest first; `balanced` is the rung between, for well-specified work a check verifies end to end; `frontier` is for what strong failed twice, a decision hard to reverse, or a spec that asks |
-| role | `role:`, or a dispatch's role | the kind of work: `builder`, `reviewer`, `scout`, `lookup`, `mechanical`, `vision`, or a specialist such as `3d`, `ui`, `plan`, `debug`, `writing` |
+| role | `role:`, or a dispatch's role | the kind of work: `builder`, `reviewer`, `eye`, `scout`, `lookup`, `mechanical`, `vision`, or a specialist such as `3d`, `ui`, `plan`, `debug`, `writing` |
 
 The roles are an open vocabulary: name a new specialist in one lowercase word
 when the work needs one. No model or provider name goes in a shared file;
@@ -30,6 +30,7 @@ own roster's ids appear in their text.
 | --- | --- | --- | --- |
 | builder | the effort's (`model:`, else the project's, else strong) | the effort's | balanced |
 | reviewer | strong, and never below the builder it reviews | high | strong |
+| eye | strong | medium | strong |
 | scout | fast | medium | fast |
 | lookup | fast | medium | fast |
 | mechanical | fast | medium | fast |

@@ -60,7 +60,7 @@ explicitly ask for it, and this is that instruction: on every dispatch of an
 AEP agent, pass `effort` at its level, lowered to the cap
 (`[[skills/effort/levels]]`), and `model` as `aep route` picked it. A sub-agent given
 none runs at its parent's, unless its definition sets
-one: the plugin's reviewer carries high, its scout and lookup medium. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it wins.
+one: the plugin's reviewer carries high, its eye, scout and lookup medium. Leave `CLAUDE_CODE_EFFORT_LEVEL` unset: it wins.
 
 Its auto mode judges a call by reading it, so write edits and deletes it can read:
 the edit tool, not a script that rewrites files; full literal paths, not variables or

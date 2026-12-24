@@ -617,6 +617,9 @@ section('adapters', async () => {
     const first = /^.*?\.(?=\s|$)/.exec(lead)[0];
     ok(String(claudeFields(`agents/${name}.md`).description).startsWith(first), `the plugin's ${name} is described by its whole first sentence`, claudeFields(`agents/${name}.md`).description);
   }
+  // The eye opens pictures and nothing else, which is also what keeps it light.
+  for (const id of ['claude', 'grok']) eq(SPEC_AGENTS.map((name) => [name, contract.readArtifact(path.join(SRC, 'adapters', id, 'agents', `${name}.md`)).fields.tools]).filter(([, tools]) => tools !== undefined), [['eye', 'Read']], `${id}: the eye is given the tool that opens a file and no other, and no other agent is limited so`);
+  eq(['eye'].map((role) => [contract.roleTier(role, { spec: 'balanced', builder: 'balanced' }), contract.roleLevel(role), contract.roleLevel(role, { cap: 'low' })]), [['strong', 'medium', 'low']], 'an eye runs on strong at medium, within the cap');
   for (const name of Object.keys(SPEC_SKILLS)) {
     eq(String(claudeFields(`skills/${name}/SKILL.md`)['disable-model-invocation'] ?? 'false'), String(['ci', 'labels', 'repo'].includes(name)), `the plugin's /aep:${name} is ${['ci', 'labels', 'repo'].includes(name) ? 'started by the human alone' : 'one the model may start'}`);
   }
@@ -4704,7 +4707,7 @@ section('effort', async () => {
   ok(/the level floor, medium, cancels low:/.test(limitsOf(ROSTER_542)), 'a level floor that cancels low is named');
   ok(/claude-opus-5-6 asks for xhigh, above the cap, high/.test(limitsOf(ROSTER_580.replace('level: max', 'level: high').replace('reviewer: high', 'reviewer: xhigh'))), 'a level above the cap is named');
   const sonnetFirst = '---\ndefault:\n  model: { id: s }\nmodels:\n  - id: s\n    provider: anthropic\n    tier: balanced\n    fills: [fast, balanced]\n  - id: o\n    provider: anthropic\n    tier: strong\n    roles: [ui]\n  - id: f\n    provider: anthropic\n    tier: frontier\n    only-when: [strong failed twice]\n---\n';
-  ok(/only a gated model serves builder at strong, reviewer at strong, vision at strong/.test(limitsOf(sonnetFirst)), 'roles only a gated model serves are named');
+  ok(/only a gated model serves builder at strong, reviewer at strong, eye at strong, vision at strong/.test(limitsOf(sonnetFirst)), 'roles only a gated model serves are named');
   const general = limitsOf(sonnetFirst.replace('    roles: [ui]\n', '    levels: { ui: high }\n'));
   ok(!/only a gated model/.test(general), 'a model with levels for one role and no roles: serves every role', general);
 
@@ -4945,7 +4948,7 @@ section('effort', async () => {
   ok(/efforts are capped at medium \(lowered by this project's settings\)/.test(text), 'status says a project lowered the cap', text);
   ok(/rules\/agents\.md: cap medium, model frontier for specs without one/.test(text), 'status says the project\'s own settings', text);
   ok(/easy-thing[^\n]*effort medium, model frontier/.test(text), 'an effort without model: runs the project\'s default tier', text);
-  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; scout fast \u2192 claude-opus at strong; lookup fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
+  ok(/Models, your roster: claude-opus \(claude\): strong\n/.test(text) && /builder frontier \u2192 claude-opus at strong; reviewer frontier \u2192 claude-opus at strong; eye strong \u2192 claude-opus(?: at strong)?; scout fast \u2192 claude-opus at strong; lookup fast \u2192 claude-opus at strong; vision strong \u2192 claude-opus/.test(text), 'status says the roster and the model each role and tier in use maps to', text);
   ok(/Waiting on you:[\s\S]*no model in your settings serves builder at frontier or above: claude-opus, at strong, runs instead/.test(text) && !/no model roster in your settings/.test(text), 'status lists each gap as waiting on the human', text);
   ok(/Overrides in force: AEP_HOME moves the home; a roster of 1 model, from your settings/.test(text), 'status lists every override in force', text);
   const homeBoard = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env }).stdout)?.boards?.[0];
@@ -5061,7 +5064,7 @@ section('effort', async () => {
 
   // The Claude Code plugin carries the fixed levels; a builder inherits its effort's.
   const agentFields = (name) => contract.readArtifact(path.join(SRC, 'adapters', 'claude', 'agents', `${name}.md`)).fields;
-  eq([agentFields('reviewer').effort, agentFields('scout').effort, agentFields('lookup').effort, agentFields('builder').effort], ['high', 'medium', 'medium', undefined], 'the plugin\'s reviewer runs at high, its scout and lookup at medium, its builder at its effort\'s level');
+  eq([agentFields('reviewer').effort, agentFields('eye').effort, agentFields('scout').effort, agentFields('lookup').effort, agentFields('builder').effort], ['high', 'medium', 'medium', 'medium', undefined], 'the plugin\'s reviewer runs at high, its eye, scout and lookup at medium, its builder at its effort\'s level');
 
   // The shipped text carries the table, the mapping, the cap and the credits.
   const levels = read(path.join(SRC, 'skills', 'effort', 'levels.md'));
@@ -5071,7 +5074,7 @@ section('effort', async () => {
   ok(/this is that\s+instruction: on every dispatch of an\s+AEP agent, pass `effort` at its level, lowered to the cap[\s\S]{0,60}and `model` as `aep route` picked it/.test(runtimes), 'the runtimes page is the explicit instruction Claude Code\'s Agent tool needs, for level and model');
   ok(/## A visual in the chat/.test(runtimes) && /never text instead\. Without any\s+render, the text bars carry it/.test(runtimes) && /`path` in a full-access thread, else as `html`, from `--html`/.test(runtimes) && /`\[\[skills\/catchup\/timers\]\]` name one runtime's tools/.test(runtimes) && /beat at the start of a turn when `aep status` says one is overdue/.test(read(path.join(SRC, 'skills', 'catchup', 'timers.md'))) && /`watch_pull_request`/.test(runtimes), 'the runtimes page holds the visual, the timer and the checks wait, each with its fallback');
   ok(!/t3_thread|Agent tool/.test(levels) && /`\[\[skills\/effort\/runtimes\]\]` says how each tool sets a level and a model/.test(levels), 'the levels page names no tool and points to the runtimes page');
-  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, a scout or a lookup at medium on\s+fast, the vision thread at medium on strong/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
+  ok(/\| the work \| level \| tier \|/i.test(levels) && /a builder at its effort's, a reviewer at high on\s+strong and never below the builder it reviews, an eye or the vision thread at medium\s+on strong, a scout or a lookup at medium on fast/.test(levels) && /Fast and balanced never review or\s+design/.test(levels), 'the levels page gives each kind of work a level and a tier, and each role its blueprint');
   ok(/its role's blueprint, then the caps, then the\s+roster's mask \(`aep route`, which picks the model and logs it\), then the\s+runtime/.test(levels), 'the levels page launches every agent in one order: blueprint, caps, mask, runtime');
   const models = read(path.join(SRC, 'skills', 'learn', 'models.md'));
   ok(/\| level \|/.test(models) && /\| tier \| `model:` `fast`, `balanced`, `strong`, `frontier` \|/.test(models) && /an open vocabulary/.test(models) && /No model or provider name goes in a shared file/.test(models), 'the models page documents the shared vocabulary, open for roles');
@@ -5210,6 +5213,23 @@ section('woven', async () => {
   ok(['**A short explanation**, two or three plain sentences', '**One drawing**, of the kind that fits the idea', '**A footnote**, one sentence', 'Seven are the most', '**A colour has one meaning**', '**It needs no key and no press.**', '**Reach for sketches first.**', 'never a limit', '| yes or no, one fact, a status, "done" | words alone |', '| one idea they did not know | one small drawing', 'A page is written once too: no draft, no preview, and nothing told again in words after it', 'the same blocks in Markdown'].every((part) => explain.includes(part)) && [flat('protocol.md'), write, visuals, patterns].every((text) => text.includes('[[skills/explain]]')), 'an idea is explained in a few sentences and drawn as fits it, with a footnote, in the one look, and the protocol says so');
   ok(/A picture stays a picture/.test(src('skills/effort/sharpen.md')) && /list where they do not match up before you build/.test(flat('skills/effort/sharpen.md')) && /what the request does not mark stays as it was/.test(flat('skills/effort/sharpen.md')) && /what they did not mark stays as it was/.test(flat('skills/effort/ui.md')), 'a picture is handed on as it is, sources that disagree are named, and what is not marked stays');
   ok(/Get a rough version working end to end early/.test(flat('skills/effort/ui.md')) && /Two passes at most/.test(flat('skills/effort/ui.md')) && /measure first and fix the biggest cause/.test(flat('skills/effort/verify.md')) && /Never run a passing test again/.test(flat('skills/effort/verify.md')) && /No check is dropped, weakened or skipped to fit it/.test(flat('skills/effort/sharpen.md')) && /^time: "2h \(<why>\)" /m.test(src('templates/spec.template.md')) && /every control and what it does/.test(flat('templates/drive.template.md')), 'visual work starts rough, speed work starts from a measure, a time closes no check, and a drive page lists the controls');
+  const look = flat('skills/effort/fresh-look.md');
+  const eye = flat('agents/eye.md');
+  const missing = (text, parts) => parts.filter((part) => !text.includes(part));
+  eq(missing(look, ['on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype\'s too, once, when your own first pass is done and before the human first sees it', 'for a small change, what a test can judge, any other screen, and while the human gives remarks']), [], 'a fresh look runs once on 3D work and mockups, and on nothing else that is seen');
+  eq(missing(look, ['what the human asked for, in their own words; the reference picture; the product\'s other pieces', 'one line on what is fixed or faked', 'Never the code, the plan, what you tried, which attempt this is, or what you think of it', 'it never edits, designs, scores or picks between two versions']), [], 'the helper gets the pictures and their words, not the story, and only advises');
+  eq(missing(eye, ['Open nothing else: no code, no plan, no history', '**Up to three gaps**', '**Leave alone**', 'where it is in the picture', '"Nothing is worth another pass" is a full answer', 'Give no score']), [], 'the eye returns up to three gaps with their place, what to leave alone, or nothing');
+  eq(missing(look, ['Decline what is wrong or only its taste', '**One pass** on the rest, the second of the two', 'undo a change that did not close its gap', 'before and after, whether you find it acceptable', 'another run only where you expect it to pay', 'Then stop.']), [], 'the maker does one pass, undoes what closed no gap, says whether it is acceptable, and stops');
+  eq(missing(look, ['## More, only when they ask', '**"Again"**: one more run', 'until a look finds nothing that matters, or a pass closes no gap', 'Each look is a new helper, told nothing of the ones before']), [], 'more runs are the human\'s to ask for, and all the way has an end');
+  eq([...missing(look, ['costly to undo, or adds something lasting', 'not what you recommend', 'is it worth it, and when', 'One look, and none for any other question']), ...missing(eye, ['is it worth doing, and when'])], [], 'a lasting proposal gets one look at whether and when, without the recommendation');
+  eq(missing(look, ['Where the runtime starts no helper, look yourself', 'cannot limit a helper to opening files, tell it to open only the pictures']), [], 'a runtime without such a helper has its way');
+  eq(['skills/effort.md', 'skills/effort/ui.md', 'skills/effort/helpers.md', 'skills/prototype.md', 'skills/show.md', 'skills/write/reports.md'].filter((rel) => !src(rel).includes('[[skills/effort/fresh-look]]')), [], 'the pages where such work is done lead to the look');
+  ok(/never delays or replaces showing them early/.test(look), 'a look is no reason to show the human later');
+  ok(/made by the same artist.*\[\[skills\/effort\/ui\]\]/.test(flat('skills/prototype.md')), 'and prototypes of one product made apart are led to the rule on its look');
+  eq([...missing(flat('skills/effort/ui.md'), ['**Everything a person sees in one product looks made by the same artist**', 'one thread holds the look: the piece the human liked is the reference', 'written down before anyone redraws']), ...missing(eye, ['does anything here look as if someone else made it?'])], [], 'one product looks made by the same artist, and the eye asks whether it does');
+  const steps = src('skills/effort.md');
+  ok(/lasting proposal: first \|/.test(steps) && steps.indexOf('[[skills/effort/fresh-look]]') < steps.indexOf('`[[skills/show]]`, and go on') && /fresh look before their first showing/.test(src('skills/show.md')), 'and an effort looks before it shows');
+  eq(missing(flat('skills/effort/helpers.md'), ['to double-check your own work', 'to design, UI included. One mind owns the look and the architecture; an eye only says what it sees']), [], 'helpers still never design or double-check');
   ok(!/html_render/.test(read(path.join(SRC, 'protocol.md'))), 'the runtime-specific part stays out of the protocol');
   ok(!/one to three/.test(src('skills/effort/sharpen.md')) && !/vocabulary of the context/.test(src('skills/reframe.md')) && /`aep word`/.test(src('skills/reframe.md')), 'no page puts the human\'s words into a context or a spec; reframe\'s go to the word list');
   ok(!/# Words/.test(src('templates/spec.template.md')), 'the spec template adds no words section');
@@ -5644,6 +5664,47 @@ section('grants', async () => {
   pick(aep(repo, 'grants', '2-late').out.ask.questions, 'Go on by itself');
   const at = (tree) => /^bypass: (\w+)/m.exec(read(path.join(repo, '.aep', 'worktrees', tree, '.aep', 'efforts', '2-late', 'spec.md')))?.[1] ?? null;
   ok(at('zz-rt') === 'allowed' && at('6-six') !== 'allowed', 'the answer goes to the effort\'s own checkout', [at('zz-rt'), at('6-six')]);
+  // With no checkout on its branch, though another branch of it has one, the answer is committed on the branch.
+  draft(repo, 'away', ['a'], 'allow:\n  - release\n');
+  const away = aep(repo, 'open', 'away').out;
+  const second = `${away.effort}.second`;
+  const awayRel = `.aep/efforts/${away.effort}/spec.md`;
+  const awayText = (ref = away.effort) => git(repo, 'show', `${ref}:${awayRel}`);
+  const awayLines = (ref) => ['merge', 'bypass', 'allow'].map((field) => new RegExp(`^${field}: +(\\S.*?) *(#|$)`, 'm').exec(awayText(ref))?.[1] ?? null);
+  git(away.surface, 'checkout', '-q', '-b', second);
+  const [first, others] = [git(repo, 'rev-parse', away.effort), awayText()];
+  const awayAsk = aep(repo, 'grants', away.effort).out?.ask?.questions ?? [hook.questionFor({ effort: away.effort, acts: ['release'] })];
+  write(repo, '.aep/scratch/away/grants.json', '{"merge":"auto","bypass":"allowed"}');
+  const heard = pick(awayAsk, 'Go on by itself');
+  ok(!fs.existsSync(path.join(repo, '.aep', 'scratch', 'away', 'grants.json')), 'and one kept from before it had a spec goes, since it is no longer the last word');
+  eq(aep(repo, 'grants', away.effort).out.into?.file ?? null, null, 'and a hook of an older release gets no file to write in some other checkout');
+  ok(/Recorded by a hook/.test(heard) && /Push that branch/.test(heard), 'an answer for an effort whose branch no checkout has is recorded', heard);
+  eq([awayLines(), aep(repo, 'grants', away.effort).out.merge], [['auto', 'allowed', '[]'], 'spec'], 'in the spec on its branch, where it holds at once');
+  eq([git(repo, 'rev-parse', `${away.effort}~1`), git(repo, 'diff', '--name-only', `${away.effort}~1`, away.effort), git(away.surface, 'status', '--porcelain'), git(repo, 'rev-parse', second)], [first, awayRel, '', first], 'as one commit of that file alone, no checkout or other branch touched');
+  const body = (text) => text.slice(text.indexOf('\n---', 4));
+  eq(body(awayText()), body(others), 'and the spec under it is as it was');
+  const headThen = git(repo, 'rev-parse', away.effort);
+  pick(awayAsk, 'Go on by itself');
+  eq(git(repo, 'rev-parse', away.effort), headThen, 'recorded twice it changes nothing');
+  pick(awayAsk, 'Ask me each time');
+  eq([awayLines(), aep(repo, 'grants', away.effort).out.merge], [['human', 'never', '[]'], null], 'and a later no holds at once too');
+  // A rebase holds its branch, though no checkout shows it: there nothing is written, and it is said.
+  const change = (text) => {
+    write(away.surface, 'clash.txt', text);
+    git(away.surface, 'add', 'clash.txt');
+    git(away.surface, 'commit', '-q', '-m', text);
+  };
+  git(away.surface, 'checkout', '-q', away.effort);
+  change('mine');
+  git(away.surface, 'checkout', '-q', '-b', 'clash', 'HEAD~1');
+  change('theirs');
+  git(away.surface, 'checkout', '-q', away.effort);
+  spawnSync('git', ['rebase', 'clash'], { cwd: away.surface, encoding: 'utf8' });
+  const during = git(repo, 'rev-parse', away.effort);
+  const refused = pick(awayAsk, 'Go on by itself');
+  ok(/Nothing was recorded for/.test(refused) && git(repo, 'rev-parse', away.effort) === during, 'a branch in the middle of a rebase is left alone, and the agent hears that nothing was recorded', refused);
+  git(away.surface, 'rebase', '--abort');
+
   // A finished one takes no answer.
   write(repo, '.aep/efforts/8-eight/spec.md', '---\nstatus: implemented\n---\n\n# Checks\n\n- [x] a: b\n');
   ok(/8-eight is finished/.test(aep(repo, 'grants', '8-eight').out.stop) && /Nothing was recorded for 8-eight: 8-eight is finished/.test(pick([hook.questionFor({ effort: '8-eight' })], 'Merge when checks pass')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'eight')), 'a finished effort takes no answer');
@@ -5681,6 +5742,20 @@ section('grants', async () => {
   pick(aep(repo, 'grants', own.effort, '--own').out.ask.questions, 'The same as its vision');
   eq(now(), ['vision alpha', 'vision alpha', 'vision alpha', { merge: true, bypass: true }], 'and given back, it has what the vision has');
   ok(fieldsOf(ownSpec)[0] === 'human' && aep(own.surface, 'check').code === 0, 'its spec says so, and the check reads it');
+  // An effort of the vision with no checkout: its own answer is on its branch, and the vision's says it still stands.
+  git(under.surface, 'checkout', '-q', '-b', `${under.effort}.second`);
+  pick(aep(repo, 'grants', under.effort, '--own').out.ask.questions, 'Go on by itself');
+  ok(aep(repo, 'grants', under.effort).out.ask.questions[0].question.includes(' of the vision alpha') && new RegExp(`${under.effort}.* yes of `).test(pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Ask me each time')), 'one with no checkout keeps its own answer too, and the vision\'s says so');
+  pick(aep(repo, 'grants', 'alpha').out.ask.questions, 'Go on by itself');
+  pick(aep(repo, 'grants', under.effort, '--own').out.ask.questions, 'The same as its vision');
+  git(under.surface, 'checkout', '-q', under.effort);
+  // A folder deleted by hand leaves git's record of it: that is no checkout either.
+  git(repo, 'worktree', 'add', '-q', '-b', '77-gone', path.join(repo, '.aep', 'worktrees', '77-gone'), 'main');
+  write(repo, '.aep/worktrees/77-gone/.aep/efforts/77-gone/spec.md', '---\nstatus: accepted\nvision: alpha\n---\n\n# Checks\n\n- [ ] a\n');
+  git(path.join(repo, '.aep', 'worktrees', '77-gone'), 'add', '-A');
+  git(path.join(repo, '.aep', 'worktrees', '77-gone'), 'commit', '-q', '-m', 'a spec');
+  fs.rmSync(path.join(repo, '.aep', 'worktrees', '77-gone'), { recursive: true, force: true });
+  ok(/Recorded/.test(pick(aep(repo, 'grants', '77-gone', '--own').out.ask.questions, 'Go on by itself')) && /77-gone/.test(aep(repo, 'grants', 'alpha').out.still ?? ''), 'an effort whose folder was deleted by hand takes an answer, and the vision\'s names its yes');
   // What nobody would read is not kept.
   git(repo, 'update-ref', 'refs/remotes/origin/12-afar', 'HEAD');
   ok(/no open effort is called 12-afar/.test(aep(repo, 'grants', '12-afar').out.stop) && /afar is 12-afar/.test(aep(repo, 'grants', 'afar').out.stop) && /Nothing was recorded for afar/.test(pick([hook.questionFor({ effort: 'afar' })], 'Ask me each time')) && !fs.existsSync(path.join(repo, '.aep', 'scratch', 'afar')), 'an effort only the remote has takes no answer until it is open here');
@@ -6385,6 +6460,23 @@ section('kept', async () => {
   const disk = aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason));
   eq(disk.map((item) => path.relative(trees, item.path).split(path.sep).join('/')).sort(), ['46-old/notes.txt', 'litter'], 'a folder that holds a live worktree is no leftover, and what stands beside it is');
   ok(disk.every((item) => /remove it only where nothing in it is somebody's/.test(item.reason)), 'and nothing is told to be removed unread', disk);
+
+  // A build folder one of the project's own commands names, from a worktree beside it.
+  write(trees, '_long/debug/x', 'x'.repeat(3 * 1024 * 1024));
+  write(trees, '_other/x', 'x');
+  const settings = path.join(repo, '.aep', 'settings.md');
+  const left = () => aep(repo, 'status', '--json').out.boards[0].disk.leftovers.filter((item) => /no worktree/.test(item.reason)).map((item) => path.basename(item.path)).filter((name) => name.startsWith('_')).sort();
+  eq(left(), ['_long', '_other'], 'two folders no command names are leftovers');
+  const plainSettings = read(settings);
+  for (const command of ['cargo test --target-dir ../_long -- --test-threads=1', 'cargo test --target-dir="../_long"', 'cargo test --target-dir ../_long/debug', 'cargo test --target-dir ..//_long', 'bash -c "cargo test --target-dir ../_long"', 'cd crates/app && cargo test --target-dir ../../../_long', `cargo test --target-dir ${path.join(trees, '_long')}`]) {
+    fs.writeFileSync(settings, plainSettings.replace(/^long:.*\n/m, '').replace(/\n---\n/, `\nlong: ${command}\n---\n`), 'utf8');
+    eq(left(), ['_other'], `one that long: builds into is the project's, and one beside it still nobody's: ${command}`);
+  }
+  const low = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['status', '--json'], { cwd: repo, env: { ...ENV, AEP_DISK_FLOOR: '0', AEP_DISK_WARN: '999999' } }).stdout);
+  ok(low?.boards?.[0]?.disk?.warnings?.some((line) => /Using the most: .*the project's build folder .*_long/.test(line)), 'and where the disk runs low, what it takes is still named', low?.boards?.[0]?.disk?.warnings);
+  fs.writeFileSync(settings, plainSettings.replace(/^long:.*\n/m, '').replace(/\n---\n/, '\nlong: cargo test --target-dir ../_longer _long\n---\n'), 'utf8');
+  eq(left(), ['_long', '_other'], 'a longer name, or the bare word, names another folder');
+  fs.writeFileSync(settings, plainSettings, 'utf8');
 
   // The log of a gate that failed.
   const gate = await import(pathToFileURL(path.join(SCRIPTS, 'gate.mjs')).href);
