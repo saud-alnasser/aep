@@ -60,7 +60,8 @@ import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
 import { incoming } from './incoming.mjs';
-import { later, laterLines, noticeUsers } from './later.mjs';
+import { later, laterLines, noticeUsers, slowedAsk, slowedBy } from './later.mjs';
+import { report } from './report.mjs';
 import { goalAgain, readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -2838,25 +2839,23 @@ function close(root, args, { keep = false } = {}) {
     const text = setField(fs.readFileSync(spec.file, 'utf8'), 'status', 'implemented');
     fs.writeFileSync(spec.file, worked ? setField(text, 'took', spanWords(worked)) : text, 'utf8');
   }
-  if (friction.length > 0) {
-    const file = path.join(aepIn(surface, where), 'friction.md');
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, '---\nuse-when: "deciding what to change in AEP, or how this repository runs it"\n---\n\n# Friction\n\n', 'utf8');
-    }
-    const stamp = new Date().toISOString().slice(0, 10);
-    const known = fs.readFileSync(file, 'utf8');
-    const lines = friction.map((line) => `- ${stamp} ${effort}: ${line}\n`).filter((line) => !known.includes(line));
-    if (lines.length > 0) fs.appendFileSync(file, lines.join(''), 'utf8');
+  // The older way to say what slowed it: kept with the rest, the first two, and never a reason to refuse.
+  let unkept = [];
+  try {
+    unkept = withLock(where, () => friction.filter((line) => slowedBy(aepIn(where.main, where), effort, { what: line.replace(/\s+/g, ' ') }).stop));
+  } catch {
+    unkept = friction;
   }
   writeIndex(aepIn(surface, where));
   const commit = commitRecords(surface, where, stopReason ? `docs(${effort}): stopped` : `docs(${effort}): close`);
 
-  // What was committed since the pass is this command's own stamp, index and
-  // friction lines, so the pass stands for the closed branch too.
+  // What was committed since the pass is this command's own stamp and index,
+  // so the pass stands for the closed branch too.
   if (gatePassed) rememberGate(where, effort, gateKeys(where, effort, gatePassed.command, { tree: where.repo, ref: branch }), gatePassed);
 
   const outcome = { effort, thread: nameOf({ effort, title: spec.fields.title }), branch, closed: stopReason ? 'stopped' : 'clean', commit, checks: { ticked: checks.ticked, total: checks.total }, ...(!stopReason && checks.theirs.length ? { for_human: checks.theirs } : {}) };
   if (stopReason) outcome.reason = stopReason;
+  if (unkept.length) outcome.friction_left_out = unkept;
   if (gatePassed) outcome.gate = { command: gatePassed.command, remembered: gatePassed.remembered };
   // Building is done: builder worktrees holding no work go, and so do the
   // drive letters into the surface, whether or not the surface stays.
@@ -2957,7 +2956,7 @@ function gateRemembered(where, effort, keys, exact) {
 }
 
 function rememberGate(where, effort, keys, about) {
-  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString() });
+  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString(), ...(about.kept > GATE_LIMIT ? { limit: about.kept } : {}) });
 }
 
 /**
@@ -2965,10 +2964,16 @@ function rememberGate(where, effort, keys, about) {
  * has passed on the same files. A gate only the branch sets runs where the
  * caller asks for it with `proposals`; it never refuses a close.
  */
-function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false, exact = false }) {
+function gateRun(where, { effort, surface, limit: asked, proposals = false, exact = false }) {
   const { command, proposed } = gateOf(where, surface);
   const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
   if (!about.command) return { state: 'none', ...about };
+  // A gate that passed under a longer limit keeps it: close and land may have to run it again.
+  const last = readPass(gateRecord(where, effort));
+  const kept = last?.command === about.command && last.limit ? last.limit : GATE_LIMIT;
+  const limit = asked ?? kept;
+  about.limit = limit;
+  about.kept = Math.max(kept, limit);
   const inForce = Boolean(command);
   const keys = gateKeys(where, effort, about.command, { tree: surface });
   if (gateRemembered(where, effort, keys, exact)) return { state: 'passed', remembered: true, in_force: inForce, ...about };
@@ -3006,7 +3011,7 @@ function indexForGate(where, effort, surface) {
 function gateReason(gated) {
   if (gated.wrote) return `the gate \`${gated.command}\` passed but left files git sees: ${gated.wrote.join(', ')}. Commit them, or have git ignore them`;
   if (gated.moved) return `the gate \`${gated.command}\` passed, but files changed while it ran, so it did not judge what is here now. Run it again`;
-  if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate`;
+  if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate, or passes first under aep gate <effort> --limit <seconds>, which close and land then go by`;
   return `the gate \`${gated.command}\` failed (exit ${gated.status}). Fix what it names; the whole output is in ${gated.log}`;
 }
 
@@ -3064,8 +3069,8 @@ function unfinishedWork(where, { effort, surface }, states) {
 function gate(root, args) {
   const where = locate(root);
   const [wanted] = args.positional;
-  const limit = args.flags.limit === undefined ? GATE_LIMIT : Number(args.flags.limit);
-  if (!Number.isFinite(limit) || limit <= 0) throw new Stop('--limit needs a number of seconds');
+  const limit = args.flags.limit === undefined ? undefined : Number(args.flags.limit);
+  if (limit !== undefined && !(Number.isFinite(limit) && limit > 0)) throw new Stop('--limit needs a number of seconds');
   const whenTicked = Boolean(args.flags['when-ticked']);
   const idle = (reason) => ({ state: 'idle', reason, summary: `the gate did not run: ${reason}` });
   if (whenTicked && !gateOf(where).command) return idle('this repository sets no gate');
@@ -3076,7 +3081,8 @@ function gate(root, args) {
   const putBack = indexForGate(where, effort, surface);
   let gated;
   try {
-    gated = gateRun(where, { effort, surface, limit, proposals: true });
+    // A longer limit is asked for so that close and land can go by this pass, and they go by every file.
+    gated = gateRun(where, { effort, surface, limit, proposals: true, exact: !whenTicked && limit > GATE_LIMIT });
   } finally {
     putBack();
   }
@@ -3089,6 +3095,19 @@ function gate(root, args) {
   return { effort, ...gated, summary: `${effort}: the gate \`${gated.command}\` ${gated.remembered ? 'already passed on this tree' : `passed in ${gated.seconds} s`}${note}` };
 }
 
+const UNPAID = 'GitHub starts no checks here: the account is out of credit';
+
+/** A close's outcome with the question what slowed the effort. Whatever fails here, the close stands. */
+function withSlowed(root, outcome) {
+  try {
+    const where = locate(root);
+    const ask = slowedAsk(aepIn(where.main, where), outcome.effort);
+    return ask ? { ...outcome, next: [outcome.next, ask].filter(Boolean).join('; ') } : outcome;
+  } catch {
+    return outcome;
+  }
+}
+
 /**
  * A landing's outcome with what is noted for later and due now, and the one
  * question worth the human's attention, where there is one. It is an extra: whatever fails here, the landing stands.
@@ -3096,13 +3115,18 @@ function gate(root, args) {
 function withLater(run) {
   return (root, args) => {
     const outcome = run(root, args);
+    const closed = ['clean', 'stopped'].includes(outcome?.closed) && !outcome.already;
+    if (closed && !outcome.state) return withSlowed(root, outcome);
     if (!['ready', 'merged'].includes(outcome?.state)) return outcome;
     try {
       const where = locate(root);
       const aep = aepIn(where.main, where);
       const lock = (act) => withLock(where, act, { patience: 1000 });
       if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; }, { lock });
-      const lines = laterLines(aep, outcome.effort, { lock });
+      const unpaid = outcome.checks?.never_started?.length > 0;
+      // Only the human can pay that bill, and each landing would tell them of it again.
+      if (unpaid) lock(() => slowedBy(aep, outcome.effort, { what: UNPAID, cost: `without ${outcome.checks.never_started.join(', ')}`, fix: 'human', free: true }));
+      const lines = [slowedAsk(aep, outcome.effort), unpaid ? 'leave the checks GitHub never started out of your report: they are noted, and raised by themselves when that is due' : null, ...laterLines(aep, outcome.effort, { lock })].filter(Boolean);
       return lines.length ? { ...outcome, next: [outcome.next, ...lines].filter(Boolean).join('; ') } : outcome;
     } catch {
       return outcome;
@@ -5702,7 +5726,7 @@ async function usage(argv) {
 
 // --- entry -----------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'due', 'cards'];
+const BOOLEAN_FLAGS = ['beat', 'timer', 'html', 'log', 'json', 'issue', 'discard', 'whole', 'clear', 'when-ticked', 'move', 'home', 'serve', 'end', 'new-efforts', 'ask', 'own', 'elsewhere', 'base', 'again', 'done', 'hours', 'tests', 'copy', 'brief', 'goal', 'new', 'due', 'cards'];
 /** Flags whose value is optional: given alone, or followed by another flag, they are `true`. */
 const OPTIONAL_VALUE_FLAGS = ['apply'];
 
@@ -6749,7 +6773,7 @@ const COMMANDS = {
   status,
   route,
   open: swept(open, 'before'),
-  close: swept(withWakes((root, args) => close(root, args)), 'after'),
+  close: swept(withLater(withWakes((root, args) => close(root, args))), 'after'),
   land: withLater(withWakes(land)),
   gate,
   long,
@@ -6766,7 +6790,25 @@ const COMMANDS = {
   grants,
   may,
   tried,
-  later: (root, args) => { const where = locate(root); return withLock(where, () => later(aepIn(where.main, where), args)); },
+  later: (root, args) => {
+    const where = locate(root);
+    const aep = aepIn(where.main, where);
+    if (args.positional[0] === 'slowed' && typeof args.flags.by === 'string') {
+      // One effort counts once, however it is named.
+      const effort = pickEffort([...new Set([...effortIndex(where).keys(), ...mergedEfforts(where, resolveBase(where.repo))])], args.flags.by.replace(/^#/, ''));
+      if (effort) args = { ...args, flags: { ...args.flags, by: effort } };
+    }
+    if (args.positional[0] !== 'report') return withLock(where, () => later(aep, args));
+    const remote = primaryRemote(where.main);
+    const address = (remote && git(where.main, ['remote', 'get-url', remote], { allowFail: true })) || '';
+    return report({
+      repo: where.main, aep, version: readArtifact(path.join(root, 'protocol.md')).fields.version ?? 'unknown',
+      forge: (asked, input = null) => forge(where.main, asked, { input }),
+      lock: (act) => withLock(where, act),
+      names: [...new Set([path.basename(where.main), ...address.replace(/\.git$/, '').split(/[/:]/).slice(-2)])].filter(Boolean),
+      efforts: [...new Set([...localBranches(where), ...effortIndex(where).keys(), ...mergedEfforts(where, resolveBase(where.repo))])],
+    }, args);
+  },
   incoming: (root, args) => { const where = locate(root); return incoming({
     repo: where.main, aep: aepIn(where.main, where),
     forge: (asked, input = null) => forge(where.main, asked, { input }),
@@ -6940,6 +6982,8 @@ const USAGE = [
   '  tried [<effort>]                                      what merged work left for the human to try; with a',
   '                                                        name, they tried it',
   '  later [chore <what>|hard <what> --tried <why>]        what is noted for later; adds a chore seen on the way,',
+  '        [slowed <what> --cost <c> --fix <who> --by <e>] what slowed an effort, two at most, or none;',
+  '        [report <note> --run <r> --came <c> --should <s>] tells AEP\'s own project of a fault of AEP;',
   '        [try <note>|done <note>]                        or what was too hard; one try with a newer model; off',
   '        [users <n> --from <where>]                      the list; how many use this; the human\'s answer to a',
   '        [yes|no logs|routines [--which <name>,...]]     question. A landing and a catch-up say what is due',

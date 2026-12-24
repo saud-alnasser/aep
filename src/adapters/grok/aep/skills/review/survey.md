@@ -11,8 +11,8 @@ what would fix each. A survey proposes efforts; it changes no code.
 
 Start from evidence of pain: files that change together in most commits
 (`git log --name-only`), the files most bugs touch, long review threads, slow or
-flaky tests, places agents and people keep getting wrong, entries in
-`friction.md`. Then read the code there.
+flaky tests, places agents and people keep getting wrong, what `aep later` says slowed
+efforts most. Then read the code there.
 
 Common causes:
 

@@ -111,8 +111,8 @@ node .aep/scripts/aep.mjs land <effort>
 It closes the effort first, refusing an unticked check, a failing gate or an
 unanswered leftover. When
 blocked, close with
-`aep close <effort> --stop "<what is open>"` instead; add
-`--friction "<what got in the way>"` to either.
+`aep close <effort> --stop "<what is open>"` instead. Answer the `slowed:`
+either prints before the report (`[[skills/effort/later]]`).
 
 ## Report
 

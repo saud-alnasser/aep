@@ -58,7 +58,7 @@ At an install or an upgrade that finds them unset:
    the release notes and the last few merges: what does a merge do here? In some
    projects it is production; in others a release is a step of its own.
 2. Time each command once. In seconds: `quick`. Under nine minutes: `gate`. Longer:
-   `long`. Many projects have no long tests, and `long:` stays empty.
+   `long`, or a gate that `aep gate <effort> --limit <seconds>` passes first: `close` and `land` go by that. Many projects have no long tests, and `long:` stays empty.
 3. Ask one question, with what you found, what you recommend and why: `landing`
    where a merge ships, `nightly` where it does not. Skip it where there are no long
    tests, or where they already said.

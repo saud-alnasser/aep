@@ -975,7 +975,7 @@ section('guardrails', async () => {
 section('links', () => {
   const lands = new Set();
   for (const { lands: target } of shippedMarkdown()) if (target) lands.add(target.replace(/\.md$/, ''));
-  for (const derived of ['index', 'friction']) lands.add(derived);
+  for (const derived of ['index']) lands.add(derived);
   let count = 0;
   for (const { rel } of shippedMarkdown()) {
     const text = unfenced(read(path.join(SRC, ...rel.split('/'))));
@@ -1755,8 +1755,8 @@ section('close', () => {
   ok(r.out.removed === false && !r.out.leftover && /runs inside it/.test(r.out.summary ?? '') && /from the main checkout/.test(r.out.summary ?? ''), 'close from inside the surface keeps the worktree it stands in, and says what removes it', r.out);
   ok(fs.existsSync(path.join(deep, 'index.js')) && fs.existsSync(path.join(surface, '.aep', 'efforts', '1-long-path', 'spec.md')), 'and the worktree is whole: nothing in it was deleted');
   ok(/^status: implemented$/m.test(git(repo, 'show', '1-long-path:.aep/efforts/1-long-path/spec.md')), 'close stamps status: implemented on the branch');
-  const friction = git(repo, 'show', '1-long-path:.aep/friction.md');
-  ok(friction.includes('open was slow') && friction.includes('the board was terse'), 'each --friction line is appended to friction.md');
+  const noted = json(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['later'], { cwd: repo }).stdout).notes;
+  ok(noted.length === 2 && noted.every((note) => note.kind === 'slowed' && note.by[0].effort === '1-long-path') && !/friction\.md/.test(git(repo, 'ls-tree', '-r', '--name-only', '1-long-path')) && !/slowed:/.test(r.out.next ?? ''), 'each --friction line is kept with what slows agents, not in friction.md, and the close asks no more', noted);
   ok(git(repo, 'show', '1-long-path:.aep/index.md').length > 0, 'close commits a regenerated index');
   r = aep(repo, 'close', 'long-path');
   ok(r.code === 0 && r.out.removed === true && !fs.existsSync(surface), 'close from the main checkout removes the worktree holding the long path', r.out);
@@ -6472,6 +6472,197 @@ section('later', async () => {
   ok(/none is held back to save usage/.test(page_('templates/project.template.md')) && /a no is not asked again/.test(page_('templates/project.template.md')), 'the guide card has the order, usage and offers');
 });
 
+section('slowed', async () => {
+  // What slowed an effort: two at most, counted by effort, and each to whoever can fix it.
+  const lib = await import(pathToFileURL(path.join(SRC, 'scripts', 'later.mjs')).href);
+  const { report } = await import(pathToFileURL(path.join(SRC, 'scripts', 'report.mjs')).href);
+  const DAY = 86400000;
+  const T = Date.parse('2027-01-01T00:00:00Z');
+  const kept = process.env.AEP_HOME;
+  const home = tempDir('slowed-home');
+  process.env.AEP_HOME = home;
+  try {
+    const fresh = (name) => path.join(tempDir(`slowed-${name}`), 'shop', '.aep');
+    const does = (aep, at, ...cmd) => {
+      const flags = {};
+      const positional = [];
+      for (let i = 0; i < cmd.length; i += 1) if (cmd[i].startsWith('--')) flags[cmd[i].slice(2)] = cmd[(i += 1)]; else positional.push(cmd[i]);
+      return lib.later(aep, { positional, flags }, { now: at, models: [] });
+    };
+    const slow = (aep, what, by, fix = 'project', at = T) => does(aep, at, 'slowed', what, '--cost', '20 minutes', '--fix', fix, '--by', by);
+
+    // Counting.
+    const a = fresh('count');
+    ok(/slowed: before you report/.test(lib.slowedAsk(a, '1-a')), 'a finished effort is asked');
+    const first = slow(a, 'The date test is flaky', '1-a');
+    ok(first.efforts === 1 && /Slowed by: The date test is flaky\. Cost: 20 minutes\. Met by 1 effort;/.test(first.report) && lib.slowedAsk(a, '1-a') === null, 'its answer is counted, gives the line for the report, and ends the question', first);
+    ok(slow(a, first.id, '1-a').efforts === 1 && slow(a, 'the date test is  flaky.', '2-b').efforts === 2 && slow(a, first.id, '3-c').efforts === 3, 'the same effort counts once, and another counts up, by the words or by the name');
+    slow(a, 'The build is slow', '1-a');
+    ok(/named its two already/.test(slow(a, 'Old docs', '1-a').stop ?? '') && slow(a, first.id, '1-a').again, 'a third is refused, and one of the two may be given again');
+    ok(lib.slowedAsk(a, '4-d').includes(`${first.id} (3 efforts)`) && lib.slowedAsk(a, '4-d').indexOf('date test') < lib.slowedAsk(a, '4-d').indexOf('build is slow'), 'the next one is shown what is known, the worst first');
+    does(a, T, 'slowed', 'none', '--by', '4-d');
+    ok(lib.slowedAsk(a, '4-d') === null && lib.slowedIn(a).length === 2, 'none is an answer, and adds nothing');
+    ok(slow(a, 'slowed-nothing-of-that-name-0000', '5-e').stop && does(a, T, 'slowed', 'x', '--by', '5-e').stop && does(a, T, 'slowed', 'x', '--cost', 'y').stop && slow(a, 'x', '5-e', 'nobody').stop, 'a name there is not, no cost, no effort and an unknown fixer are refused');
+
+    // The project's own: the agents' work, and no question.
+    ok(lib.workDue(a, { by: 'r', now: T, models: [] })?.say.includes(first.id) && lib.offerDue(a, { by: 'r', now: T }) === null, 'one met twice is told to the agents, and the human is asked nothing');
+    const once = fresh('once');
+    slow(once, 'The build is slow', '1-a');
+    ok(lib.workDue(once, { by: 'r', now: T, models: [] }) === null, 'one met once waits');
+    for (let i = 0; i < 4; i += 1) does(once, T, 'chore', `chore ${i}`);
+    ok(/4 chores/.test(lib.workDue(once, { by: 'r', now: T, models: [] })?.say ?? ''), 'and counts with the chores');
+
+    // The human's own: after a second effort, once a week with every other question, twice at most, and a no ends it.
+    const h = fresh('human');
+    const bill = slow(h, 'The GitHub bill is unpaid', '1-a', 'human');
+    ok(/leave it out of the report/.test(bill.next) && lib.offerDue(h, { by: 'r1', now: T }) === null, 'met once, it is not raised, and stays out of the report', bill);
+    slow(h, bill.id, '2-b', 'human');
+    slow(h, 'The licence ran out', '1-a', 'human');
+    slow(h, 'The licence ran out', '2-b', 'human');
+    const asked = (aep, from, days) => Array.from({ length: days }, (_, day) => lib.offerDue(aep, { by: `r${from + day}`, now: T + (from + day) * DAY })?.offer).filter(Boolean);
+    const all = asked(h, 0, 120);
+    ok(all.length === 4 && all.filter((name) => name === bill.id).length === 2, 'two of them are raised twice each, however long nobody answers', all);
+    const gaps = fresh('gaps');
+    for (const by of ['1-a', '2-b']) for (const what of ['bill one', 'bill two']) slow(gaps, what, by, 'human');
+    ok(asked(gaps, 0, 7).length === 1 && asked(gaps, 7, 1).length === 1, 'and never two within a week');
+    const no = fresh('no');
+    for (const by of ['1-a', '2-b']) slow(no, 'The GitHub bill is unpaid', by, 'human');
+    does(no, T, 'no', bill.id);
+    for (let i = 3; i < 30; i += 1) slow(no, bill.id, `${i}-x`, 'human');
+    ok(asked(no, 0, 400).length === 0 && /the human answered these, so leave them out: The GitHub bill/.test(lib.slowedAsk(no, '40-y')) && /the human answered this one: leave it out/.test(slow(no, bill.id, '41-z', 'human').next), 'after a no it is never raised, also as its count grows, and agents are told to leave it out');
+
+    const moved = slow(no, bill.id, '50-m', 'project');
+    ok(moved.fix === 'human' && !moved.report && lib.workDue(no, { by: 'm', now: T, models: [] }) === null, 'nor does another fixer bring it back', moved);
+
+    // AEP's own, against a stand-in for GitHub.
+    const issues = [];
+    const sent = [];
+    let broken = null;
+    const forge = (args, input) => {
+      if (args[1] === 'list') return { ok: true, stdout: JSON.stringify(issues) };
+      sent.push({ args, input });
+      if (args[1] === 'create') issues.push({ number: issues.length + 1, title: args[args.indexOf('--title') + 1], state: 'OPEN', url: `https://github.com/saud-alnasser/aep/issues/${issues.length + 1}`, body: input });
+      if (broken) return { ok: false, stdout: '', stderr: broken };
+      return { ok: true, stdout: args[1] === 'create' ? `${issues.at(-1).url}\n` : '' };
+    };
+    const tell = (aep, id, flags = {}, at = forge) => report({ repo: path.dirname(aep), aep, forge: at, version: '9.9.9', names: ['shop', 'acme', 'ledger'], efforts: ['12-billing-rows', '7-invoices', 'feature/payroll', 'main'] }, { positional: ['report', id], flags });
+    const privateSaid = (said) => /not kept or sent/.test(said.stop ?? '');
+    const FAULT = { run: 'aep land on a closed effort', came: 'it ran the gate again', should: 'go by the pass it has' };
+    const mine = fresh('aep');
+    const { id } = slow(mine, 'aep land repeats a long gate', '1-a', 'aep');
+    for (const [words, what] of [['in shop', "the project's name"], ['for acme', "its owner's name"], ['see C:\\Users\\ann\\x', 'a path here'], ['mail ann@example.com', 'an address']]) {
+      const said = tell(mine, id, { ...FAULT, came: `it failed ${words}` });
+      ok(/not kept or sent/.test(said.stop ?? '') && !lib.slowedIn(mine)[0].draft && sent.length === 0, `a report with ${what} is refused`, said);
+    }
+    const longer = ['acme-api', 'acme_api', '_acme_', 'acmeShop', 'my-shop', 'secret_shop', 'ShopList', 'ACME', 'acme2', 'ACMEShop', '%20acme%20', 'myledgers', 'branch 12-Billing-Rows', 'billing-rows', '.aep/efforts/7-invoices/spec.md', 'feature/payroll', '1-a'];
+    eq(longer.filter((words) => !tell(mine, id, { ...FAULT, came: `it failed in ${words}` }).stop), [], 'also inside a longer name, a branch\'s or an effort\'s');
+    fs.mkdirSync(path.join(path.dirname(mine), '..', 'web-app', '.git'), { recursive: true });
+    const usual = ['a 10-day-old lock', 'a 3-way-merge', '24-Dec-2026', 'v5.13.0-rc-1', 'the web app', 'src/scripts/aep.mjs on main', 'HTTP 1.1', 'the workshop'];
+    eq(usual.filter((words) => privateSaid(tell(mine, id, { ...FAULT, came: `it failed in ${words}` }))), [], 'and everyday words are not taken for a name');
+    ok(tell(mine, id, { what: 'aep land repeats itself' }).line && lib.slowedIn(mine)[0].draft.title === 'report: aep land repeats itself', 'another title alone is taken once the rest is there');
+    const named = fresh('named');
+    const inShop = slow(named, 'aep land in shop repeats the gate', '1-a', 'aep');
+    ok(/--what/.test(tell(named, inShop.id, FAULT).stop ?? '') && tell(named, inShop.id, { ...FAULT, what: 'aep land repeats the gate' }).line, 'a note that names the project is reported under another title');
+    fs.mkdirSync(path.join(path.dirname(mine), '..', 'secret-shop', '.git'), { recursive: true });
+    ok(/another project/.test(tell(mine, id, { ...FAULT, came: 'as in secret-shop' }).stop ?? '') && /the name of another project, secret-shop/.test(tell(mine, id, { ...FAULT, came: 'as in secret_shop_api' }).stop ?? ''), 'and one with the name of a project beside this one');
+    const bare = fresh('bare');
+    const part = slow(bare, 'aep land repeats a long gate', '1-a', 'aep').id;
+    ok(tell(bare, part).stop && tell(bare, part, { run: 'x' }).stop && tell(mine, 'slowed-x').stop, 'one with a part missing, or about no note, is refused');
+    const waits = tell(mine, id, FAULT);
+    ok(waits.posted === false && /^AEP fault: aep land on a closed effort; .*AEP 9\.9\.9$/.test(waits.line) && sent.length === 0, 'with no yes nothing is posted', waits);
+    const ask = lib.offerDue(mine, { by: 'r', now: T });
+    ok(ask?.offer === 'reports' && /under your GitHub account/.test(ask.ask) && ask.ask.includes('Came of it: it ran the gate again'), 'and one question asks for it, with the first report in it', ask);
+    const jammed = path.join(home, 'reports.json');
+    const heldBack = fresh('held-back');
+    tell(heldBack, slow(heldBack, 'aep q repeats', '1-a', 'aep').id, FAULT);
+    fs.rmSync(jammed, { force: true });
+    fs.mkdirSync(path.join(jammed, 'x'), { recursive: true });
+    ok(lib.offerDue(heldBack, { by: 'r', now: T }) === null && !fs.existsSync(path.join(heldBack, 'scratch', 'later', 'offers.json')), 'where the count cannot be kept it is not asked, and not counted as asked');
+    fs.rmSync(jammed, { recursive: true, force: true });
+    const second = fresh('second');
+    tell(second, slow(second, 'aep z repeats', '1-a', 'aep').id, FAULT);
+    const elsewhere = Array.from({ length: 90 }, (_, day) => [mine, second].map((aep) => lib.offerDue(aep, { by: `d${day}`, now: T + day * DAY })?.offer)).flat().filter(Boolean);
+    ok(elsewhere.length === 2, 'and over all their projects together it is asked twice at most', elsewhere);
+    ok(/own yes/.test(does(mine, T, 'yes', 'reports').stop ?? ''), 'a yes carries their own words');
+
+    // Their settings name a place: it wins over a yes, and over the question.
+    does(mine, T, 'yes', 'reports', '--said', 'yes, do');
+    for (const [file, root] of [['settings.md', home], ['settings.local.md', mine]]) {
+      write(root, file, '# Settings\n\n- 2027-01-01: An `AEP fault:` line goes to my project.\n');
+      const passed = tell(mine, id);
+      for (const line of ['A fault of AEP\'s own goes to my project.', 'Send each AEP\n  fault to my project.', 'x\n\n# Where\nAn `AEP fault:` goes to my project.', 'x\n\n## AEP faults\n\n- They go to my project.', '**AEP** faults go to my project.']) {
+        write(root, file, `# Settings\n\n- 2027-01-01: ${line}\n- 2027-01-02: Else.\n`);
+        ok(/to my project\.$/.test(tell(mine, id).place ?? ''), 'also in other words, or wrapped', tell(mine, id));
+      }
+      ok(passed.posted === false && /goes to my project/.test(passed.place) && passed.line && sent.length === 0, `where ${file} says where a fault goes, nothing is posted and the line is given`, passed);
+      const quiet = fresh(`quiet-${file}`);
+      fs.rmSync(path.join(home, 'reports.json'), { force: true });
+      if (root === mine) write(quiet, file, read(path.join(mine, file)));
+      const other = slow(quiet, 'aep x repeats', '1-a', 'aep');
+      tell(quiet, other.id, FAULT);
+      ok(lib.slowedIn(quiet)[0].draft && lib.offerDue(quiet, { by: 'r', now: T }) === null, 'and no question is raised');
+      fs.rmSync(path.join(root, file));
+      does(mine, T, 'yes', 'reports', '--said', 'yes, do');
+    }
+
+    // With a yes: one issue, once, also after a run cut short.
+    broken = 'timed out';
+    ok(tell(mine, id).stop && issues.length === 1, 'GitHub took it and did not say so');
+    broken = null;
+    const posted = tell(mine, id);
+    ok(posted.url === issues[0].url && issues.length === 1 && tell(mine, id).already && issues.length === 1, 'the next run finds it and posts no second one', posted);
+    ok(issues[0].title === 'report: aep land repeats a long gate' && /AEP 9\.9\.9/.test(issues[0].body) && !/shop|acme|1-a/.test(issues[0].title + issues[0].body), 'the issue has what was run, the release, and nothing of the project', issues[0]);
+    const theirs = fresh('theirs');
+    const same = slow(theirs, 'a long gate is run twice by aep land', '7-q', 'aep');
+    const like = tell(theirs, same.id, FAULT);
+    ok(like.like?.[0].number === 1 && issues.length === 1 && sent.filter((one) => one.args[0] === 'api').length === 0, 'somebody else is shown the one like it first', like);
+    const thumb = tell(theirs, same.id, { same: '1' });
+    ok(thumb.url === issues[0].url && issues.length === 1 && sent.at(-1).args.includes('content=+1') && !sent.at(-1).input, 'the same one gets a thumbs-up and no text', thumb);
+    const third = fresh('third');
+    const other = slow(third, 'a long gate is run twice by aep land', '7-q', 'aep');
+    issues[0].state = 'CLOSED';
+    ok(/closed/.test(tell(third, other.id, { ...FAULT, same: '1' }).stop ?? '') && tell(third, other.id, { new: true }).posted && issues.length === 2, 'a closed one is not counted on, and one that is new after all is posted');
+    does(third, T, 'no', 'reports');
+    const never = slow(third, 'aep y repeats', '8-r', 'aep');
+    const before = sent.length;
+    ok(/wants no reports/.test(tell(third, never.id, FAULT).summary) && sent.length === before && asked(third, 0, 60).length === 0, 'after a no nothing is posted or asked');
+  } finally {
+    if (kept === undefined) delete process.env.AEP_HOME; else process.env.AEP_HOME = kept;
+  }
+
+  // The commands that finish an effort ask, and one unpaid check is noted without a word in the report.
+  const repo = installedRepo('slowed');
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const run = (cwd, ...cmd) => { const said = node(script, cmd, { cwd }); return json(said.stdout) ?? { failed: said.stdout + said.stderr }; };
+  draft(repo, 'done', ['works']);
+  const { surface, effort } = run(repo, 'open', 'done');
+  tick(path.join(surface, '.aep', 'efforts', effort, 'spec.md'));
+  const landed = run(repo, 'land', effort);
+  ok(landed.state === 'ready' && /slowed: before you report/.test(landed.next), 'a landing asks', landed);
+  run(surface, 'later', 'slowed', 'none', '--by', effort);
+  ok(!/slowed:/.test(run(repo, 'land', effort).next ?? ''), 'until it is answered, from any worktree');
+  run(surface, 'later', 'slowed', 'One thing', '--cost', 'an hour', '--by', 'done');
+  ok(run(surface, 'later', 'slowed', 'One thing', '--cost', 'an hour', '--by', effort).efforts === 1, 'an effort counts once, by its short name too');
+  draft(repo, 'halted', ['works']);
+  run(repo, 'open', 'halted');
+  // A note nobody can read, and a list nobody can write, stop no close.
+  write(repo, '.aep/scratch/later/slowed-odd-0000.json', '{ "kind": "slowed", "what": "odd" }');
+  draft(repo, 'stuck', ['works']);
+  run(repo, 'open', 'stuck');
+  fs.mkdirSync(path.join(repo, '.aep', 'scratch', 'later', 'said-3-stuck.json', 'x'), { recursive: true });
+  const stuck = run(repo, 'close', 'stuck', '--stop', 'a call', '--friction', 'the build');
+  ok(stuck.closed === 'stopped' && stuck.friction_left_out?.length === 1, 'a close goes on where its --friction cannot be kept', stuck);
+  ok(/slowed: before you report/.test(run(repo, 'close', 'halted', '--stop', 'a call').next ?? ''), 'and so does a close that stops');
+  const { check, unpaid, landing } = UNPAID;
+  const free = landing('slowed-unpaid', { checks: null, all: [check(5, 'build')], jobs: { 5: unpaid } });
+  ok(free.r.state === 'merged' && /leave the checks GitHub never started out of your report/.test(free.r.next ?? ''), 'a check GitHub never started is left out of the report', free.r);
+
+  // The words that make it so.
+  const words = (rel) => read(path.join(SRC, ...rel.split('/'))).replace(/\s+/g, ' ');
+  ok(/Slowed by:/.test(words('templates/project.template.md')) && /without asking the human/.test(words('templates/project.template.md')), 'the guide card has the conversation hand out the fixes');
+  ok(/Slowed by:/.test(words('skills/effort/in-a-project.md')) && /two at most/.test(words('skills/effort/later.md')) && !/friction\.md/.test(words('protocol.md')), 'the pages say it, and none sends an agent to friction.md');
+});
+
 section('lost-ref', () => {
   // A ref whose commit is missing, as after a crash, never makes AEP see no branches: its sweep would take a live builder's worktree for an orphan.
   const repo = installedRepo('lost-ref');
@@ -7578,6 +7769,28 @@ section('gate', () => {
   const stamped = fs.statSync(path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json')).mtimeMs;
   r = aep(repo, 'land', 'records');
   ok(r.code === 0 && r.out.state === 'ready' && fs.statSync(path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json')).mtimeMs === stamped, 'landing then takes that pass for the closed branch', r.out);
+
+  // A gate longer than the usual limit: its pass after a tick is one close and land go by, and its limit stays.
+  draft(repo, 'lengthy', ['works']);
+  r = aep(repo, 'open', 'lengthy');
+  const lengthy = path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md');
+  const lengthyPass = path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json');
+  r = aep(repo, 'gate', 'lengthy', '--limit', '1700');
+  tick(lengthy);
+  r = aep(repo, 'gate', 'lengthy', '--limit', '1700');
+  ok(r.out.state === 'passed' && r.out.remembered === false && json(read(lengthyPass)).limit === 1700, 'aep gate with a longer limit judges every file, so a tick has it run again', r.out);
+  r = aep(repo, 'close', 'lengthy');
+  ok(r.code === 0 && r.out.gate?.remembered === true && json(read(lengthyPass)).limit === 1700, 'and close goes by that pass, and keeps its limit for a later run', r.out);
+  draft(repo, 'short', ['works']);
+  r = aep(repo, 'open', 'short');
+  const short = r.out.surface;
+  aep(repo, 'gate', 'short', '--limit', '1700');
+  tick(path.join(short, '.aep', 'efforts', r.out.effort, 'spec.md'));
+  write(short, 'broken.txt', 'x\n');
+  ok(aep(short, 'gate', '--when-ticked', '--limit', '540').out.limit === 540 && aep(short, 'gate').out.limit === 1700, 'a caller that names a limit, as the Stop hook does, gets that one, and one that names none gets the kept one');
+  fs.rmSync(path.join(short, 'broken.txt'));
+  write(short, 'fine.txt', 'x\n');
+  ok(aep(short, 'gate', '--when-ticked', '--limit', '540').out.state === 'passed' && json(read(path.join(repo, '.aep', 'scratch', path.basename(short), 'gate.json'))).limit === 1700, 'and a pass under a shorter one does not take the kept one away');
 
   // land may make the worktree itself, and setup may change files there that the branch does not hold.
   write(repo, 'source.txt', '1\n');

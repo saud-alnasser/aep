@@ -665,7 +665,6 @@ your-project/
     ├── efforts/
     │   └── <n>-<slug>/
     │       └── spec.md     📌 one change: outcome, checks, evidence, decisions
-    ├── friction.md         📌 what got in the way, so it can be fixed
     ├── index.md            📌 generated: when to read each page
     │
     ├── settings.local.md   🔒 your own settings for this project
@@ -691,8 +690,13 @@ your-project/
 ├── references/                how this machine and its tools behave
 ├── words.md                   words you picked up, made when first used
 ├── labels.json                your own label set, optional
+├── reports.json               your answer to public reports of AEP's own faults
 └── cache/                     made when first used, safe to delete
 ```
+
+When something in AEP itself slows an agent, AEP asks you, rarely, whether it may open an issue in its public
+repository under your account. One answer holds for all your projects, nothing is posted without your yes, and a report
+holds nothing of your project. A line in `settings.md` that says where an `AEP fault` goes sends them there instead.
 
 ### This repository
 

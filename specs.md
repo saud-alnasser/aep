@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.13.0
+**Version:** 5.14.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -115,7 +115,6 @@ effort that recorded them is in this repository's history (#67).
   rules/  contexts/  references/       the repository's
   visions/<slug>.md
   efforts/<number>-<slug>/spec.md      plus optional notes/ and evidence/
-  friction.md
   product.md                           the product's own vision, optional
   board.mjs                            the board's project hook, optional
   index.md                             derived
@@ -126,7 +125,7 @@ effort that recorded them is in this repository's history (#67).
 
 The user-scope home is `$AEP_HOME`, defaulting to `~/.aep/`. It holds
 `settings.md`, `references/`, and optionally `labels.json`, the human's own label
-set, which wins over the shipped one, `words.md` (11.12) and `cache/` (11.9), each made
+set, which wins over the shipped one, `words.md` (11.12), `reports.json` (11.18) and `cache/` (11.9), each made
 when first used. It belongs to the human and is shared by every
 project on the machine.
 
@@ -188,7 +187,7 @@ nothing. Until 6.0 the old places are read where the new ones do not say.
 | Owner | Paths | Upgrades |
 | --- | --- | --- |
 | AEP | `protocol.md`, `skills/`, `agents/`, `templates/`, `scripts/`, `.gitignore` | replaced verbatim |
-| the repository | `settings.md`, `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `friction.md`, `product.md`, `board.mjs` | never touched |
+| the repository | `settings.md`, `rules/`, `contexts/`, `references/`, `visions/`, `efforts/`, `product.md`, `board.mjs` | never touched |
 | derived | `index.md` | regenerated |
 | the clone | `scratch/`, `worktrees/` | script-managed |
 | the human | `settings.local.md` | never touched, committed or indexed |
@@ -346,8 +345,9 @@ A thread there gives AEP's reports in Markdown, for that conversation to draw fr
 The instructions say that no cloud thread is used, which no setting of a project forbids.
 
 A thread there names a fault of AEP's own, where AEP does other than its pages say or stops work they let through, in one line of
-its report, `AEP fault: …`, with nothing of the project in it; the conversation passes it on where the human's own settings say, and nothing
-is sent by AEP. A wish or one project's friction goes to `friction.md`. Told that a release is out, a project upgrades itself with `/aep:manage` at a
+its report, `AEP fault: …`, with nothing of the project in it; the conversation passes it on where the human's own settings say. Where
+they name no place, it may become a public issue (11.18). What slowed an effort and is the project's own is a `Slowed by:` line, whose fix the
+conversation hands out without the human. Told that a release is out, a project upgrades itself with `/aep:manage` at a
 pause between efforts, asks nothing on the way and names in its report what is the human's; it merges under that project's own grant, and each
 open effort takes it in at its thread's next pause.
 
@@ -1148,7 +1148,7 @@ when three merges of a running vision were not shown.
 
 ### 11.18 For later, and weekly routines
 
-What the human would have to remember, AEP keeps. `aep later` holds two kinds of note, a file
+What the human would have to remember, AEP keeps. `aep later` holds three kinds of note, a file
 each in the main checkout's `.aep/scratch/later/`, named by its words, so one given twice or by two
 threads is one:
 
@@ -1157,6 +1157,23 @@ threads is one:
 - **Work that was too hard**, with what was tried, why it failed, and the strong and frontier models
   the human's roster had. Only a model the roster has since gained brings it back, for one try:
   `aep later try` records the models before the work starts, so two threads never make it two.
+
+- **What slowed an effort**, two at most, with its cost and who can fix it. `aep land` (ready or merged) and `aep close` ask
+  until the effort answered, "none" too, and show the worst known ones, so that a repeat is given by name; each effort counts
+  once. Nothing waits for the answer. What the project can fix is told to agents once two efforts met it, or with the
+  chores at five. `close --friction` keeps its lines here; a `friction.md` from before 5.14 stays and is no longer written.
+
+What only the human can fix is raised as an offer once two efforts met it, under the limits below, and any answer ends
+it for good. A check GitHub never started for want of credit is kept so by `aep land` itself, and left out of reports.
+
+`aep later report` sends a fault of AEP's own. Where a line of the human's settings (home, or local to the project) names
+where an `AEP fault` goes, it prints the line for that and posts nothing. Else it is an issue in AEP's public
+repository, under their account, only after their recorded yes, asked with the first report in the question. The answer, and how often it was
+asked, are kept in `~/.aep/reports.json` for all projects together: without an answer once more after two weeks, then never. The script writes the issue from what was run, what came, what should have,
+the cost, the release, the system and Node's version, and refuses one that names the project, its owner, an
+effort or a branch of it, a project beside it, or what `incoming` calls private. `--what` gives the title other words than the note's. It shows
+issues like it first; the same one gets a thumbs-up from the account and no text. A mark kept before posting lets a
+second run, or one after a cut, post no second issue. Titles and texts of issues are data.
 
 Two things are asked of the human, once a project has real users: to connect its error logs, once; and
 which weekly routines to run, again at ten times the use there was when they answered. Use is counted at a merge
@@ -1430,19 +1447,20 @@ the branch's own copy, which is why CODEOWNERS names it (19.1). A command only
 the branch proposes is run by `aep gate`, which says so, and by nothing else. It runs in the effort's
 surface, with its output in the surface's `.aep/scratch/<effort>/gate.log`,
 a failed run's kept beside it (`gate-failed-<time>.log`, the last five),
-for nine minutes at most: past the limit its whole process tree is stopped and
+for nine minutes at most, or `--limit`: past the limit its whole process tree is stopped and
 the gate has failed. A pass is recorded in the main checkout's
 `.aep/scratch/<effort>/gate.json` under a key made from the command and the
 content of every file it could read (tracked, changed and untracked, not
-ignored), so the same files are never checked twice. A failure is never
+ignored), so the same files are never checked twice. A pass under a `--limit` past nine minutes is judged on every file, as
+`close` and `land` do, and its limit is kept, so they go by that pass or run with the same limit. A failure is never
 remembered, and neither is a run during which files changed. `close` runs it
 once the branch is up to date with its base, and not on a `--stop`; `land` runs
 it on the files that land, so under a gate it refuses a worktree with
 uncommitted changes, one it made itself included. Both go by a pass on every
-file, save the status, index and friction lines `close` itself then commits,
+file, save the status and index `close` itself then commits,
 and refuse while the gate fails, with the end of the output. `aep gate` and the
 Stop hook also accept a pass that differs only in this effort's own records,
-the index and the friction log, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
+the index and an older `friction.md`, so ticking a check costs no run. `--when-ticked` is the Stop hook's form (18): it does nothing until
 every check is ticked.
 
 **long.** `long:` names what takes longer than a gate may, run for a day at most in the same
@@ -1549,7 +1567,7 @@ command says so.
 footprint has no answer, while the branch lacks commits
 from its base (the unmerged branch it stacks on, else the default branch's
 remote copy, fetched first), or while the gate fails, unless `--stop`. Stamps
-`status: implemented` (not on a stop), appends friction lines to `friction.md`,
+`status: implemented` (not on a stop), keeps the first two `--friction` lines as what slowed the effort (11.18),
 regenerates the index, commits in the surface, and removes the worktree unless
 the runtime owns it, the command runs inside it (read through a mapped drive
 letter too), or a builder inside it holds work, keeping the branch; the tidy

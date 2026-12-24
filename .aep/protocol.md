@@ -1,5 +1,5 @@
 ---
-version: 5.13.0
+version: 5.14.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
@@ -47,7 +47,7 @@ Six, each with its reason. The rest is guidance you weigh.
 
 Hooks and scripts enforce what they can: the repository's own `gate:` has to
 pass before an effort closes or lands. Where a rule and your judgement
-conflict, the rule holds: say why it chafed in `friction.md`.
+conflict, the rule holds: say what it cost in `aep later slowed`.
 
 ## Who decides what
 
@@ -84,7 +84,7 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 .aep/
   protocol.md  skills/  agents/  templates/  scripts/   AEP's, replaced by upgrades
   settings.md  rules/  contexts/  references/  visions/  efforts/   the repository's
-  friction.md  product.md  board.mjs                      the repository's
+  product.md  board.mjs                                   the repository's
   index.md                                                derived; regenerate, never edit
   settings.local.md  scratch/  worktrees/                 per clone, gitignored
 ~/.aep/  settings.md  references/                         the human's, shared by every project

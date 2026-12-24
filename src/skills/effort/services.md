@@ -45,5 +45,6 @@ account, or retry a failing paid call in a loop.
 
 The same holds when a service says the account is out of credit, or blocked over a
 bill: hosting, a registry, a model, a database, the forge. Finish what does not
-need it, prove the rest against the stand-in, and ask once, in your last message:
-which service, what it said, and what waits on it.
+need it and prove the rest against the stand-in. Where this effort cannot finish without it, ask
+once, in your last message: which service, what it said, and what waits on it. Otherwise
+`aep later slowed` keeps it (`[[skills/effort/later]]`), and the report leaves it out.
