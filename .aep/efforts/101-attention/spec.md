@@ -3,14 +3,15 @@ status: accepted
 title: AEP keeps the habits for you
 effort: medium
 time: "2h (one new script with its tests, two short pages, small edits to a few others, one review round and the long suite twice)"
-merge: human             # this one only, the human, 2026-12-24: "this is not a usual change [...] I need to approve it"
-bypass: never
-product: effort           # the human's usual answer for this project, written by aep open
-allow: []
+merge: auto              # the human's answer on 2026-12-24, written by a hook
+bypass: allowed          # the human's answer on 2026-12-24, written by a hook
+product: effort          # the human's answer on 2026-12-24, written by a hook
+allow: []                # the human's answer on 2026-12-24, written by a hook
 measures:
   - { name: aep status here, value: 1.5 s, run: middle of 9 runs beside the old one, which took 2.2 s }
 reviewed: 2612eeaf05cdc91333f9eda5cff11ba1a5ab4ff8
 rounds: 2
+review: 2 rounds, 9 Important, 10 Nit and 1 older fault, all fixed
 ---
 
 # Outcome
@@ -57,7 +58,7 @@ dozens of half dones. Be balanced."
 "Also, in 5.12, try to do some optimizations for performance."
 
 # Constraints
-- It stops at a ready pull request: no merge, release or plugin update before the human approved this version.
+- It stops at a ready pull request: no merge, release or plugin update before the human approved this version. They did on 2026-12-24.
 - The interview is never skipped or shortened for the rule on attention: its topics and rounds stay.
 - Nothing runs on a timer unless the human accepted that routine. No new cost for a project with nothing to raise.
 - An unmet speed target never blocks a close or a landing, and starts no tuning beyond one fix of the biggest cause.
@@ -81,7 +82,7 @@ dozens of half dones. Be balanced."
 - [x] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit: section `later`; `protocol.md` is at 1,000 of 1,000 words
 - [x] The parts of AEP that run most often, or that every thread reads, are measured; the few slowest or wordiest are made faster or shorter with nothing they do changed, before and after in `measures:`: `aep status`, which each session start reads, from 2.2 to 1.5 s and from 18 to 9 started programs, its output the same to the letter; the hooks at each tool call take 15 to 25 ms beyond starting Node and were left
 - [x] An installation of 5.10.2 upgrades straight to this release, skipping 5.11.0: 5.10.2 installed from its own commit, then this one over it: `aep check` 0 failures, the new pages and the eye there, a second run changes nothing
-- [ ] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass
+- [x] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass: over 40 faults put in on purpose, each caught, one after its test was sharpened; the whole suite on GitHub 4,832 passed, 0 failed; `aep check` 0 failures
 
 # Out of scope
 Building the error-log connection or a project's own benchmarks. Routines in the cloud. Reviewing inside other

@@ -32,6 +32,11 @@ only to what needs you, once.
 - **AEP is quicker.** `aep status`, which every session also reads as it starts, went from 2.2 to 1.5 seconds here on
   Windows, and starts another program 9 times in place of 18.
 
+### Fixed
+
+- **A damaged branch costs no work folder.** Where git could not read an open effort's branch, as after a crash, AEP took
+  the folder of a builder at work for a leftover and removed it. It is kept now, and `aep status` says why.
+
 ### Upgrading from 5.10.2 or 5.11.0
 
 Nothing to do. In a Claude project, the first thread that finishes a turn after the upgrade hands over the new
