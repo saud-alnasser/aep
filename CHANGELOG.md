@@ -20,9 +20,10 @@ picture.
   Every text and figure has its group or list, and a list is tried with one item and with fifty. A thing appears
   when it can be used. A redesign takes the old design out, its menus too, and the report names what it left.
 
-### Upgrading from 5.12.0
+### Upgrading from 5.10.1 or later
 
-Nothing to do.
+Nothing to do, also where releases between were skipped. In a Claude project, the first thread that finishes a turn after
+the upgrade hands over the new cards.
 
 ## 5.12.0
 

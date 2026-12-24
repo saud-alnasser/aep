@@ -41,7 +41,7 @@ says nothing goes". The new lines fold into them.
 - [x] Tried on an invented screen with known faults: which of them the reading finds, against the eye as it was, with tokens and time: `evidence/invented-faults.png`, nine faults put in: numbers in two sentences, counts with no unit, dots with no word, a lone "7", a loose "Updated daily", "Click here" on every row, two buttons that cannot be used, and an old menu bar. The eye as it was named 3, with the reading 8, the reading alone 9 in each of four runs, the last from the built plugin, with the finished words but for one clause on a button that is only busy: 8,140 tokens, 13.9 s. On `evidence/invented-clean.png`, without such faults, the same text doubted three things, all on the oven row, and struck nothing: 7,810 tokens, 16.5 s
 - [x] Whether ordinary screens get the reading is settled by that trial and its cost, and the pages say which do: new or redesigned ones do, once an effort, the reading alone; a small change does not
 - [x] Each new assertion fails with its words taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass: 46 phrases taken out one at a time, each caught; the whole suite green on GitHub on the last fixes, and section `gate` here; `aep check` 0 failures
-- [ ] It lands on or after 2026-12-27, with the waiting faults of `faults.md` taken in, and the new cards are handed over
+- [x] It lands on or after 2026-12-27, with the waiting faults of `faults.md` taken in, and the new cards are handed over: the day was moved to 2026-12-24 by the human, below; `faults.md` has none waiting; a new project on 5.10.1 upgraded straight to this release, `aep check` 0 failures, a second run changes nothing; the cards are written from the merged release and go with the report
 
 # Out of scope
 Judging motion or feel. A tool that finds such faults by itself. The look of AEP's own reports.
@@ -60,6 +60,8 @@ Judging motion or feel. A tool that finds such faults by itself. The look of AEP
 - Review round 2, two important findings, both fixed: more words of `ui.md` lost in the second trimming (the full state, what to judge against, whose comment it is), and the repaired tests, which still raced the clock as they started. Five small ones, fixed. The fixes had no third round.
 - One reading for all screens of an effort, when each had its first pass: showing one earlier waits for nothing, as with the look.
 - The suite here failed once on "and so is what it had started", under load: the test gave the stop 3 seconds by the clock. It now waits until the program runs, stops it, and asks whether it still does; its twin for an interrupt too. Fixed now, since a test that fails at random stops a merge.
+
+- It lands on 24 December and not the 27th. The human, 2026-12-24: "Is this UX release ready? If it's ready, then tell others to update too."
 
 # Needs you
 - Is it right that every new or redesigned screen gets the short reading, about 8,000 tokens once an effort? You chose the look for 3D and mockups, small, and every other screen was left out then. I recommend keeping it: it found what the rules had not kept out. Nothing waits on it, and taking it out is a small change over a few pages.
