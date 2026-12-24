@@ -54,9 +54,8 @@ whenever it changes (`[[skills/effort/runtimes]]`). Where `tracker:` is on, foll
 You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Subtract before you add: remove the dead code and stale references the change touches. Fix root causes. Keep
-the diff on this effort: a chore you pass is done if quick, else noted
-(`[[skills/effort/later]]`); another unrelated problem goes under `# Needs you`,
-unless their settings say fix it now.
+the diff on this effort: an unrelated problem goes under `# Needs you`,
+unless their settings say fix it now, and a chore you pass is `[[skills/effort/later]]`.
 
 Load when it applies:
 

@@ -7,6 +7,8 @@ merge: human             # this one only, the human, 2026-12-24: "this is not a 
 bypass: never
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
+measures:
+  - { name: aep status here, value: 1.5 s, run: middle of 9 runs beside the old one, which took 2.2 s }
 ---
 
 # Outcome
@@ -65,18 +67,18 @@ dozens of half dones. Be balanced."
 - No model or provider name in a file that is committed.
 
 # Checks
-- [ ] `aep later` keeps a chore and a too-hard note once however often it is given, from two worktrees into one list
-- [ ] Agents are told of a cleanup at five chores, once a week at most, and no question goes to the human
-- [ ] A too-hard note comes up again only when the roster has a strong or frontier model it had not when it failed, and gets one try for it, also when two threads ask
-- [ ] Error logs are offered once a project has real users, and never again after an answer; routines at the first real users and again at ten times as many
-- [ ] One report raises one question at most, never two within a week, and one with no answer not again for two weeks; a second run for the same effort says the same
-- [ ] `aep land` and `aep catchup` raise it; a quiet beat does not; users of a public GitHub repository are looked up at a merge, at most once a month, and a failed lookup changes nothing
-- [ ] `aep incoming` lists only others' pull requests whose current commit has no review yet, and says so in one line where there is none; it posts only where the human accepted the routine, once a commit, and refuses text with this computer's paths, an email address or another project's name
-- [ ] An effort whose measure misses its target closes, and its landed report shows the number beside the target
-- [ ] The pages say all six, with where a routine runs, what it uses, and that it posts in public under their account; `waiting` says the order of work and that finishing comes first; the guide card tells the conversation of offers, usage and order
-- [ ] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit
-- [ ] The parts of AEP that run most often, or that every thread reads, are measured; the few slowest or wordiest are made faster or shorter with nothing they do changed, before and after in `measures:`
-- [ ] An installation of 5.10.2 upgrades straight to this release, skipping 5.11.0
+- [x] `aep later` keeps a chore and a too-hard note once however often it is given, from two worktrees into one list: section `later`: one note from two worktrees, given twice
+- [x] Agents are told of a cleanup at five chores, once a week at most, and no question goes to the human: section `later`; fails with the number, the week or the line taken out
+- [x] A too-hard note comes up again only when the roster has a strong or frontier model it had not when it failed, and gets one try for it, also when two threads ask: section `later`: the try is recorded before it starts, a second one is refused
+- [x] Error logs are offered once a project has real users, and never again after an answer; routines at the first real users and again at ten times as many: section `later`: 12 users, then 119 ask nothing, 120 ask about routines again
+- [x] One report raises one question at most, never two within a week, and one with no answer not again for two weeks; a second run for the same effort says the same: section `later`, with the clock moved by days
+- [x] `aep land` and `aep catchup` raise it; a quiet beat does not; users of a public GitHub repository are looked up at a merge, at most once a month, and a failed lookup changes nothing: section `later`; the landing's lines are taken out and it fails
+- [x] `aep incoming` lists only others' pull requests whose current commit has no review yet, and says so in one line where there is none; it posts only where the human accepted the routine, once a commit, and refuses text with this computer's paths, an email address or another project's name: section `later`, against a stand-in for GitHub: seven kinds of pull request, six private texts
+- [x] An effort whose measure misses its target closes, and its landed report shows the number beside the target: section `later`: 900 ms against 500 ms closes, lands, and is in the report
+- [x] The pages say all six, with where a routine runs, what it uses, and that it posts in public under their account; `waiting` says the order of work and that finishing comes first; the guide card tells the conversation of offers, usage and order: section `later`, five assertions on the words
+- [x] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit: section `later`; `protocol.md` is at 1,000 of 1,000 words
+- [x] The parts of AEP that run most often, or that every thread reads, are measured; the few slowest or wordiest are made faster or shorter with nothing they do changed, before and after in `measures:`: `aep status`, which each session start reads, from 2.2 to 1.5 s and from 18 to 9 started programs, its output the same to the letter; the hooks at each tool call take 15 to 25 ms beyond starting Node and were left
+- [x] An installation of 5.10.2 upgrades straight to this release, skipping 5.11.0: 5.10.2 installed from its own commit, then this one over it: `aep check` 0 failures, the new pages and the eye there, a second run changes nothing
 - [ ] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass
 
 # Out of scope
@@ -86,4 +88,13 @@ forges than GitHub. The other projects.
 # Decisions
 - What is noted lives in the main checkout's scratch, not in git: efforts side by side would conflict over one file, the models are the human's own, and this may be a public repository.
 
+- Chores and hard problems never become a question: the human said both are technical. Only error logs and routines are asked.
+- One try for a newer model is recorded as it starts, so a crash loses the try rather than spending two.
+- A routine runs on the human's computer. A Claude project's own scheduled tasks run in the cloud, which they use no threads for.
+- A review is posted by a command and not by hand, since it is public and cannot be taken back: the command holds the yes, the commit that was read, and what is private.
+- The interview's line stands in the protocol, which all three ways in read, and not on three pages.
+- Making AEP faster went to `aep status`: it is the slowest thing every session waits for.
+- 5.11.0 merged first, on the human's word, and the 29 December date is gone, on theirs too: "you can release it when it's done. No need to wait."
+
 # Needs you
+- `product.md` is yours to change: should "attention is the currency" stand among its pillars? It stands in the protocol and the specification already, so nothing waits on it.
