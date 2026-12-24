@@ -2956,7 +2956,7 @@ function gateRemembered(where, effort, keys, exact) {
 }
 
 function rememberGate(where, effort, keys, about) {
-  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString(), ...(about.limit > GATE_LIMIT ? { limit: about.limit } : {}) });
+  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString(), ...(about.kept > GATE_LIMIT ? { limit: about.kept } : {}) });
 }
 
 /**
@@ -2970,8 +2970,10 @@ function gateRun(where, { effort, surface, limit: asked, proposals = false, exac
   if (!about.command) return { state: 'none', ...about };
   // A gate that passed under a longer limit keeps it: close and land may have to run it again.
   const last = readPass(gateRecord(where, effort));
-  const limit = asked ?? (last?.command === about.command && last.limit ? last.limit : GATE_LIMIT);
+  const kept = last?.command === about.command && last.limit ? last.limit : GATE_LIMIT;
+  const limit = asked ?? kept;
   about.limit = limit;
+  about.kept = Math.max(kept, limit);
   const inForce = Boolean(command);
   const keys = gateKeys(where, effort, about.command, { tree: surface });
   if (gateRemembered(where, effort, keys, exact)) return { state: 'passed', remembered: true, in_force: inForce, ...about };
@@ -6797,12 +6799,14 @@ const COMMANDS = {
       if (effort) args = { ...args, flags: { ...args.flags, by: effort } };
     }
     if (args.positional[0] !== 'report') return withLock(where, () => later(aep, args));
-    const address = git(where.main, ['remote', 'get-url', primaryRemote(where.main) ?? 'origin'], { allowFail: true }) ?? '';
+    const remote = primaryRemote(where.main);
+    const address = (remote && git(where.main, ['remote', 'get-url', remote], { allowFail: true })) || '';
     return report({
       repo: where.main, aep, version: readArtifact(path.join(root, 'protocol.md')).fields.version ?? 'unknown',
       forge: (asked, input = null) => forge(where.main, asked, { input }),
       lock: (act) => withLock(where, act),
       names: [...new Set([path.basename(where.main), ...address.replace(/\.git$/, '').split(/[/:]/).slice(-2)])].filter(Boolean),
+      efforts: [...new Set([...localBranches(where), ...effortIndex(where).keys(), ...mergedEfforts(where, resolveBase(where.repo))])],
     }, args);
   },
   incoming: (root, args) => { const where = locate(root); return incoming({

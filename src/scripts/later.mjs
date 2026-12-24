@@ -144,13 +144,30 @@ function offersOfSlow(aep) {
   ];
 }
 
+/** A settings file's entries, `{ text, heading }`: a heading, or a line with the lines it was wrapped into, without the marks for bold and code. */
+function entriesOf(file) {
+  const entries = [];
+  let open = false;
+  for (const raw of file.split(/\r?\n/)) {
+    const text = oneLine(raw).replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, '');
+    const heading = /^#/.test(text);
+    if (!text) open = false;
+    else if (heading || /^\s*[-*]\s/.test(raw) || !open) {
+      entries.push({ text: text.replace(/^(?:#+|[-*])\s*/, ''), heading });
+      open = !heading;
+    } else entries.at(-1).text += ` ${text}`;
+  }
+  return entries;
+}
+
 /** Where the human's settings send AEP's own faults: the line that names them, or null. Then nothing is public. */
 export function reportsAt(aep = null) {
   for (const file of [aep && path.join(aep, 'settings.local.md'), homeSettings()].filter(Boolean)) {
     try {
-      // A preference is one line, which may be wrapped: it ends where the next one, a heading or an empty line begins.
-      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n(?=\s*(?:[-*#]|\r?\n|$))/).map((text) => oneLine(text).replace(/^[-*]\s*/, '')).filter((text) => !text.startsWith('#'));
-      const line = lines.find((text) => /\bAEP faults?\b/i.test(text)) ?? lines.find((text) => /\bAEP(?:['’]s)?(?: own)? (?:faults?|complaints?)\b|\b(?:faults?|complaints?) (?:of|about|with|in) AEP\b/i.test(text));
+      const entries = entriesOf(fs.readFileSync(file, 'utf8'));
+      const at = [/\bAEP faults?\b/i, /\bAEP(?:['’]s)?(?: own)? (?:faults?|complaints?)\b|\b(?:faults?|complaints?) (?:of|about|with|in) AEP\b/i].map((words) => entries.findIndex(({ text }) => words.test(text))).find((found) => found >= 0);
+      // A heading that names them has the place in what follows it.
+      const line = at === undefined ? null : entries[at].heading && entries[at + 1] ? `${entries[at].text}: ${entries[at + 1].text}` : entries[at].text;
       if (line) return line;
     } catch (error) {
       // A file nobody can read may hold such a line: then nothing is public either.
@@ -246,7 +263,16 @@ export function offerDue(aep, { by, now = Date.now() }) {
   const from = `${aep} ${by}`;
   const mine = kept.asked?.by === from && now - Date.parse(kept.asked.at) < SAME;
   const free = !kept.asked || mine || (kept.asked.times < TIMES && now - Date.parse(kept.asked.at) >= AGAIN);
-  const due = raise(aep, offersOpen(aep).filter((item) => item.offer !== 'reports' || free), { by, now, again: AGAIN, key: 'offer' });
+  let open = offersOpen(aep).filter((item) => item.offer !== 'reports' || free);
+  if (open.some((item) => item.offer === 'reports')) {
+    // Where the count cannot be kept it is not raised, or every project would raise it again.
+    try {
+      writeJson(reportsFile(), kept);
+    } catch {
+      open = open.filter((item) => item.offer !== 'reports');
+    }
+  }
+  const due = raise(aep, open, { by, now, again: AGAIN, key: 'offer' });
   if (due?.offer === 'reports' && !mine) writeJson(reportsFile(), { ...kept, asked: { at: new Date(now).toISOString(), by: from, times: (kept.asked?.times ?? 0) + 1 } });
   return due;
 }

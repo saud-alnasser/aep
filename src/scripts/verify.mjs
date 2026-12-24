@@ -6545,7 +6545,8 @@ section('slowed', async () => {
       if (broken) return { ok: false, stdout: '', stderr: broken };
       return { ok: true, stdout: args[1] === 'create' ? `${issues.at(-1).url}\n` : '' };
     };
-    const tell = (aep, id, flags = {}, at = forge) => report({ repo: path.dirname(aep), aep, forge: at, version: '9.9.9', names: ['shop', 'acme'] }, { positional: ['report', id], flags });
+    const tell = (aep, id, flags = {}, at = forge) => report({ repo: path.dirname(aep), aep, forge: at, version: '9.9.9', names: ['shop', 'acme', 'ledger'], efforts: ['12-billing-rows', '7-invoices', 'feature/payroll', 'main'] }, { positional: ['report', id], flags });
+    const privateSaid = (said) => /not kept or sent/.test(said.stop ?? '');
     const FAULT = { run: 'aep land on a closed effort', came: 'it ran the gate again', should: 'go by the pass it has' };
     const mine = fresh('aep');
     const { id } = slow(mine, 'aep land repeats a long gate', '1-a', 'aep');
@@ -6553,22 +6554,35 @@ section('slowed', async () => {
       const said = tell(mine, id, { ...FAULT, came: `it failed ${words}` });
       ok(/not kept or sent/.test(said.stop ?? '') && !lib.slowedIn(mine)[0].draft && sent.length === 0, `a report with ${what} is refused`, said);
     }
-    const longer = ['acme-api', 'acme_api', '_acme_', 'acmeShop', 'my-shop', 'secret_shop', 'ShopList', 'ACME', 'branch 12-billing-rows', '1-a'];
+    const longer = ['acme-api', 'acme_api', '_acme_', 'acmeShop', 'my-shop', 'secret_shop', 'ShopList', 'ACME', 'acme2', 'ACMEShop', '%20acme%20', 'myledgers', 'branch 12-Billing-Rows', 'billing-rows', '.aep/efforts/7-invoices/spec.md', 'feature/payroll', '1-a'];
     eq(longer.filter((words) => !tell(mine, id, { ...FAULT, came: `it failed in ${words}` }).stop), [], 'also inside a longer name, a branch\'s or an effort\'s');
+    fs.mkdirSync(path.join(path.dirname(mine), '..', 'web-app', '.git'), { recursive: true });
+    const usual = ['a 10-day-old lock', 'a 3-way-merge', '24-Dec-2026', 'v5.13.0-rc-1', 'the web app', 'src/scripts/aep.mjs on main', 'HTTP 1.1', 'the workshop'];
+    eq(usual.filter((words) => privateSaid(tell(mine, id, { ...FAULT, came: `it failed in ${words}` }))), [], 'and everyday words are not taken for a name');
+    ok(tell(mine, id, { what: 'aep land repeats itself' }).line && lib.slowedIn(mine)[0].draft.title === 'report: aep land repeats itself', 'another title alone is taken once the rest is there');
     const named = fresh('named');
     const inShop = slow(named, 'aep land in shop repeats the gate', '1-a', 'aep');
     ok(/--what/.test(tell(named, inShop.id, FAULT).stop ?? '') && tell(named, inShop.id, { ...FAULT, what: 'aep land repeats the gate' }).line, 'a note that names the project is reported under another title');
     fs.mkdirSync(path.join(path.dirname(mine), '..', 'secret-shop', '.git'), { recursive: true });
     ok(/another project/.test(tell(mine, id, { ...FAULT, came: 'as in secret-shop' }).stop ?? '') && /the name of another project, secret-shop/.test(tell(mine, id, { ...FAULT, came: 'as in secret_shop_api' }).stop ?? ''), 'and one with the name of a project beside this one');
-    ok(tell(mine, id).stop && tell(mine, id, { run: 'x' }).stop && tell(mine, 'slowed-x').stop, 'one with a part missing, or about no note, is refused');
+    const bare = fresh('bare');
+    const part = slow(bare, 'aep land repeats a long gate', '1-a', 'aep').id;
+    ok(tell(bare, part).stop && tell(bare, part, { run: 'x' }).stop && tell(mine, 'slowed-x').stop, 'one with a part missing, or about no note, is refused');
     const waits = tell(mine, id, FAULT);
     ok(waits.posted === false && /^AEP fault: aep land on a closed effort; .*AEP 9\.9\.9$/.test(waits.line) && sent.length === 0, 'with no yes nothing is posted', waits);
     const ask = lib.offerDue(mine, { by: 'r', now: T });
     ok(ask?.offer === 'reports' && /under your GitHub account/.test(ask.ask) && ask.ask.includes('Came of it: it ran the gate again'), 'and one question asks for it, with the first report in it', ask);
+    const jammed = path.join(home, 'reports.json');
+    const heldBack = fresh('held-back');
+    tell(heldBack, slow(heldBack, 'aep q repeats', '1-a', 'aep').id, FAULT);
+    fs.rmSync(jammed, { force: true });
+    fs.mkdirSync(path.join(jammed, 'x'), { recursive: true });
+    ok(lib.offerDue(heldBack, { by: 'r', now: T }) === null && !fs.existsSync(path.join(heldBack, 'scratch', 'later', 'offers.json')), 'where the count cannot be kept it is not asked, and not counted as asked');
+    fs.rmSync(jammed, { recursive: true, force: true });
     const second = fresh('second');
     tell(second, slow(second, 'aep z repeats', '1-a', 'aep').id, FAULT);
     const elsewhere = Array.from({ length: 90 }, (_, day) => [mine, second].map((aep) => lib.offerDue(aep, { by: `d${day}`, now: T + day * DAY })?.offer)).flat().filter(Boolean);
-    ok(elsewhere.length === 1, 'and over all their projects together it is asked twice at most', elsewhere);
+    ok(elsewhere.length === 2, 'and over all their projects together it is asked twice at most', elsewhere);
     ok(/own yes/.test(does(mine, T, 'yes', 'reports').stop ?? ''), 'a yes carries their own words');
 
     // Their settings name a place: it wins over a yes, and over the question.
@@ -6576,7 +6590,7 @@ section('slowed', async () => {
     for (const [file, root] of [['settings.md', home], ['settings.local.md', mine]]) {
       write(root, file, '# Settings\n\n- 2027-01-01: An `AEP fault:` line goes to my project.\n');
       const passed = tell(mine, id);
-      for (const line of ['A fault of AEP\'s own goes to my project.', 'Send each AEP\n  fault to my project.']) {
+      for (const line of ['A fault of AEP\'s own goes to my project.', 'Send each AEP\n  fault to my project.', 'x\n\n# Where\nAn `AEP fault:` goes to my project.', 'x\n\n## AEP faults\n\n- They go to my project.', '**AEP** faults go to my project.']) {
         write(root, file, `# Settings\n\n- 2027-01-01: ${line}\n- 2027-01-02: Else.\n`);
         ok(/to my project\.$/.test(tell(mine, id).place ?? ''), 'also in other words, or wrapped', tell(mine, id));
       }
@@ -7774,6 +7788,9 @@ section('gate', () => {
   tick(path.join(short, '.aep', 'efforts', r.out.effort, 'spec.md'));
   write(short, 'broken.txt', 'x\n');
   ok(aep(short, 'gate', '--when-ticked', '--limit', '540').out.limit === 540 && aep(short, 'gate').out.limit === 1700, 'a caller that names a limit, as the Stop hook does, gets that one, and one that names none gets the kept one');
+  fs.rmSync(path.join(short, 'broken.txt'));
+  write(short, 'fine.txt', 'x\n');
+  ok(aep(short, 'gate', '--when-ticked', '--limit', '540').out.state === 'passed' && json(read(path.join(repo, '.aep', 'scratch', path.basename(short), 'gate.json'))).limit === 1700, 'and a pass under a shorter one does not take the kept one away');
 
   // land may make the worktree itself, and setup may change files there that the branch does not hold.
   write(repo, 'source.txt', '1\n');

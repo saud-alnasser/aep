@@ -1,7 +1,8 @@
 // What is wrong with AEP itself, told to those who can fix it: `aep later report`.
 //
 //   report(ctx, args)       ctx: { repo, aep, forge, lock, version, names }: `forge(args, input)` runs gh,
-//                           `names` are what this project is called, which no report may hold
+//                           `names` are what this project is called, and `efforts` what its efforts and
+//                           branches are, none of which a report may hold
 //
 // Where the human's settings say where an `AEP fault:` goes, it goes there: the
 // line is given to pass on, and nothing leaves by itself. Else it becomes an
@@ -46,10 +47,23 @@ function alike(title, issues) {
     .map(({ issue }) => ({ number: issue.number, title: oneLine(issue.title).slice(0, 160), state: String(issue.state).toLowerCase(), url: issue.url }));
 }
 
-/** `text` as plain words: `acmeShop`, `acme_shop` and `my-acme` each hold the word `acme`. */
-const apart = (text) => ` ${text.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim()} `;
-/** Whether `text` holds `name`, also as part of a longer name such as a package's or a branch's. */
-const holdsName = (text, name) => apart(name).trim() !== '' && (apart(text).includes(apart(name)) || apart(text.toLowerCase()).includes(apart(name.toLowerCase())));
+/** `text` as words: a space between two that stand apart, a dot where they are joined, as in `acmeShop`, `acme_shop`, `acme2` or `my-acme`. */
+const apart = (text) => ` ${text.replace(/(\p{Ll})(\p{Lu})|(\p{Lu})(?=\p{Lu}\p{Ll})|(\p{L})(?=\p{N})|(\p{N})(?=\p{L})/gu, (all, a, b) => (b ? `${a}·${b}` : `${all}·`)).replace(/[-_.·]+/g, '·').replace(/[^\p{L}\p{N}·]+/gu, ' ').toLowerCase()} `;
+/**
+ * Whether `text` holds `name`, also as part of a longer name such as a package's. This project's own is looked for in every
+ * form (`loose`); another one's only as a name is written, since `web-app` is also two everyday words.
+ */
+function holdsName(text, name, { loose = false } = {}) {
+  const plain = (value) => (loose ? apart(value).replace(/·/g, ' ') : apart(value));
+  const inside = (given, wanted) => {
+    const word = plain(wanted).trim().replace(/^·|·$/g, '');
+    return word !== '' && new RegExp(`(?<![\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, 'u').test(plain(given));
+  };
+  return inside(text, name) || inside(text.toLowerCase(), name.toLowerCase())
+    || (loose && name.length > 4 && text.toLowerCase().includes(name.toLowerCase()));
+}
+
+const titled = (what) => `${REPORT}${what.length > 100 ? `${what.slice(0, 99).trim()}…` : what}`;
 
 /** Whether AEP's own pages hold `word`: then it says nothing of a project that is called the same. */
 function saidByAep(aep, word) {
@@ -61,7 +75,7 @@ function saidByAep(aep, word) {
   }
 }
 
-export function report({ repo, aep, forge, lock = (act) => act(), version, names = [] }, { positional: [, wanted], flags = {} }) {
+export function report({ repo, aep, forge, lock = (act) => act(), version, names = [], efforts = [] }, { positional: [, wanted], flags = {} }) {
   const stop = (reason, more = {}) => ({ stop: reason, ...more, summary: `stopped: ${reason}` });
   const failed = (said) => stop(`GitHub did not take it: ${said.stderr || said.error || 'no reason given'}. The note stays; the line goes in your report`, { line: fault });
   const found = slowedIn(aep).find((note) => note.id === wanted);
@@ -86,11 +100,12 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
     const called = oneLine(flags.what) || found.what;
     const cost = found.by.map((item) => item.cost).filter(Boolean).at(-1) ?? 'not said';
     draft = {
-      title: `${REPORT}${called.length > 100 ? `${called.slice(0, 99).trim()}…` : called}`,
+      title: titled(called),
       body: `Run: ${ran}\nCame of it: ${came}\nShould have: ${should}\nCost: ${cost}\nAEP ${version}, ${process.platform}, Node ${process.versions.node.split('.')[0]}`,
       line: `AEP fault: ${ran}; ${came}; should have: ${should}. AEP ${version}`,
     };
   }
+  else if (draft && oneLine(flags.what)) draft = { ...draft, title: titled(oneLine(flags.what)) };
   if (!draft) return stop(USAGE);
   const fault = draft.line;
   const place = reportsAt(aep);
@@ -98,13 +113,15 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
   const text = `${draft.title}\n${draft.body}`;
   const says = (word) => saidByAep(aep, word);
   const known = AEP_REPO.split('/');
-  const hidden = (name) => name.length > 2 && !known.includes(name.toLowerCase()) && !PLAIN.has(name.toLowerCase()) && !says(name) && holdsName(text, name);
+  const hidden = (name) => name.length > 2 && !known.includes(name.toLowerCase()) && !PLAIN.has(name.toLowerCase()) && !says(name);
+  const written = (name) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+  // `7-invoices`, and `late-invoices` of `7-late-invoices`; one word alone, such as `main`, says nothing.
+  const works = [...new Set([...efforts, ...found.by.map((item) => item.effort)].flatMap((name) => [name, name.replace(/^\d+-/, '')]))].filter((name) => /[-/]/.test(name));
   const secret = [...new Set([
     ...privateIn(text, { repo, known, says }),
-    ...names.filter(hidden).map((name) => `this project's name, ${name}`),
-    ...besides(repo).filter(hidden).map((name) => `the name of another project, ${name}`),
-    ...(text.match(/(?<![\w-])\d{1,6}-\p{L}[\p{L}\p{N}]*(?:-[\p{L}\p{N}]+)+/gu) ?? []).map((name) => `what looks like an effort's or a branch's name, ${name}`),
-    ...found.by.filter((item) => text.includes(item.effort)).map((item) => `the name of an effort, ${item.effort}`),
+    ...names.filter((name) => hidden(name) && holdsName(text, name, { loose: true })).map((name) => `this project's name, ${name}`),
+    ...besides(repo).filter((name) => hidden(name) && holdsName(text, name)).map((name) => `the name of another project, ${name}`),
+    ...works.filter(written).map((name) => `the name of an effort or a branch, ${name}`),
   ])];
   if (secret.length) return stop(`not kept or sent, since a report is about AEP alone and this holds ${secret.join(', ')}. Say it without that: --run, --came, --should, and --what for the title${secret.length && found.by.some((item) => item.cost && text.includes(item.cost)) ? '; the cost comes from aep later slowed, given again' : ''}`);
   if (JSON.stringify(draft) !== JSON.stringify(found.draft)) keep({ draft });
@@ -113,7 +130,7 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
   if (found.reported) return { id, posted: false, already: true, url: found.reported.url, summary: `reported already: ${found.reported.url}` };
   const answer = reportsAnswer();
   if (answer === 'no') return { id, posted: false, summary: 'the human wants no reports of AEP: nothing is posted, and nothing is asked again' };
-  if (answer !== 'yes') return { id, posted: false, line: fault, summary: 'kept, and not posted: the human has not said whether AEP may report in public. A landing or a catch-up asks them once' };
+  if (answer !== 'yes') return { id, posted: false, line: fault, summary: 'kept, and not posted: the human has not said whether AEP may report in public. A landing or a catch-up asks them' };
 
   const listed = forge(['issue', 'list', '--repo', AEP_REPO, '--state', 'all', '--limit', '500', '--json', 'number,title,state,url,body']);
   const issues = listed.ok ? parsed(listed.stdout) : null;

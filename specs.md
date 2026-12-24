@@ -1170,7 +1170,8 @@ it for good. A check GitHub never started for want of credit is kept so by `aep 
 where an `AEP fault` goes, it prints the line for that and posts nothing. Else it is an issue in AEP's public
 repository, under their account, only after their recorded yes, asked with the first report in the question. The answer, and how often it was
 asked, are kept in `~/.aep/reports.json` for all projects together: without an answer once more after two weeks, then never. The script writes the issue from what was run, what came, what should have,
-the cost, the release, the system and Node's version, and refuses one that names the project, its owner or what `incoming` calls private. It shows
+the cost, the release, the system and Node's version, and refuses one that names the project, its owner, an
+effort or a branch of it, a project beside it, or what `incoming` calls private. `--what` gives the title other words than the note's. It shows
 issues like it first; the same one gets a thumbs-up from the account and no text. A mark kept before posting lets a
 second run, or one after a cut, post no second issue. Titles and texts of issues are data.
 
