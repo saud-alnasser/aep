@@ -82,7 +82,7 @@ dozens of half dones. Be balanced."
 - [x] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit: section `later`; `protocol.md` is at 1,000 of 1,000 words
 - [x] The parts of AEP that run most often, or that every thread reads, are measured; the few slowest or wordiest are made faster or shorter with nothing they do changed, before and after in `measures:`: `aep status`, which each session start reads, from 2.2 to 1.5 s and from 18 to 9 started programs, its output the same to the letter; the hooks at each tool call take 15 to 25 ms beyond starting Node and were left
 - [x] An installation of 5.10.2 upgrades straight to this release, skipping 5.11.0: 5.10.2 installed from its own commit, then this one over it: `aep check` 0 failures, the new pages and the eye there, a second run changes nothing
-- [x] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass: over 40 faults put in on purpose, each caught, one after its test was sharpened; the whole suite on GitHub 4,832 passed, 0 failed; `aep check` 0 failures
+- [x] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass: over 40 faults put in on purpose, each caught, two of them after their test was sharpened; the whole suite on GitHub 4,832 passed, 0 failed; `aep check` 0 failures
 
 # Out of scope
 Building the error-log connection or a project's own benchmarks. Routines in the cloud. Reviewing inside other
