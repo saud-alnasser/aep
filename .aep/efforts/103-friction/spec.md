@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: What slows agents down gets fixed
 effort: medium
 merge: auto             # the human's usual answer for this project, written by aep open
@@ -10,6 +10,7 @@ time: "2h 30m (a new kind of note with its public report and tests, a gate repai
 reviewed: e85c6ec58088b746a753f0b99f06ad28f699140a
 rounds: 2
 review: 2 rounds, 10 Important and 10 Nit, all fixed
+took: 45m
 ---
 
 # Outcome
