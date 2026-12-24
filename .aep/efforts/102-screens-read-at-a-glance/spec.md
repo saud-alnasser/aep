@@ -33,10 +33,10 @@ says nothing goes". The new lines fold into them.
 - Not critical: it lands on 27 December 2026 at the earliest, with what else is collected by then.
 
 # Checks
-- [ ] `ui.md` says the five rules, and settles where they pull against older lines: colour with a word or a sign, hover, screen readers, the same thing in the same place, and what the human did not mark
-- [ ] The eye reads: from the picture alone, it names each text or number whose meaning is not clear there and the words that can go, beside its three gaps, and `fresh-look.md` tells the maker what to do with that
-- [ ] Tried on an invented screen with known faults: which of them the reading finds, against the eye as it was, with tokens and time
-- [ ] Whether ordinary screens get the reading is settled by that trial and its cost, and the pages say which do
+- [x] `ui.md` says the five rules, and settles where they pull against older lines: colour with a word or a sign, hover, screen readers, the same thing in the same place, and what the human did not mark: "Let the look carry the meaning"; section `woven`, each line seen to fail with its words taken out
+- [x] The eye reads: from the picture alone, it names each text or number whose meaning is not clear there and the words that can go, beside its three gaps, and `fresh-look.md` tells the maker what to do with that: "The reading" in `agents/eye.md`, steps 3 and "The reading, on other screens" on the page; `woven`
+- [x] Tried on an invented screen with known faults: which of them the reading finds, against the eye as it was, with tokens and time: `evidence/invented-faults.png`, nine faults put in. The eye as it was named 3, with the reading 8, the reading alone 9 in both of two runs, and 9 again from the built plugin: 8,089 tokens, 10.8 s. On `evidence/invented-clean.png`, without such faults, the finished text named one thing and struck nothing: 7,707 tokens, 8.9 s
+- [x] Whether ordinary screens get the reading is settled by that trial and its cost, and the pages say which do: new or redesigned ones do, once an effort, the reading alone; a small change does not
 - [ ] Each new assertion fails with its words taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass
 - [ ] It lands on or after 2026-12-27, with the waiting faults of `faults.md` taken in, and the new cards are handed over
 
@@ -44,5 +44,13 @@ says nothing goes". The new lines fold into them.
 Judging motion or feel. A tool that finds such faults by itself. The look of AEP's own reports.
 
 # Decisions
+- What pulled against each other: a sign, colour, bar or place comes first, but a colour never stands alone, and a screen reader gets the word. Words that only explain may wait for a press or focus, never for hover alone, and what fits in the open is not hidden. A thing that is busy for a moment keeps its place, so that "appears when it can be used" makes nothing jump. What a redesign does not cover stays and is named, since what the human did not mark stays.
+- An article or an error message stays sentences: they are there to be read.
+- Other screens get the reading and not the hunt for gaps. The human wanted the look on 3D and mockups and small; the reading is one short look at about 8,000 tokens, and it found what a rule in the brief had not kept out.
+- The reading gets the pictures alone. With the human's words beside them the eye missed one of the nine faults; one run, so a hint and no proof.
+- The trial has limits: one invented screen, faults that whoever wrote the reading's words knew, and no comparison with the maker reading its own screen again.
+- The first draft had the eye strike the sign beside a red text, and always find something. It now leaves the sign, and what would slow nobody down.
+- 5.13.0 and not 5.12.1: it is no repair, and other screens get a look they had not.
+- `ui.md` made room by cutting general craft and joining lines: position with groups, space with groups, "no legend" with ornament. It went from 698 to 699 words.
 
 # Needs you
