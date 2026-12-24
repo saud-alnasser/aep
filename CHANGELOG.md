@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.13.0
+
+What agents build reads at a glance: signs before words, numbers that stand alone, and a reader who has only the
+picture.
+
+### Added
+
+- **The fresh look also reads.** The helper that looks once at 3D work and mockups now also says which text, number,
+  sign or colour it could not understand from the picture alone, what stands loose or is left over from an older design,
+  and which words can go. It is the same look and the same one pass.
+- **Every new or redesigned screen gets that reading.** Once an effort, from the pictures alone, in a few seconds.
+  A small change gets none.
+
+### Changed
+
+- **What agents are told of screens is sharper.** A number stands alone with its unit and a short label, never inside
+  a sentence. A sign, a colour, a bar or a place comes before words, and a colour still never stands alone.
+  Every text and figure has its group or list, and a list is tried with one item and with fifty. A thing appears
+  when it can be used. A redesign takes the old design out, its menus too, and the report names what it left.
+
+### Upgrading from 5.12.0
+
+Nothing to do.
+
 ## 5.12.0
 
 AEP keeps the habits you would have to remember. Your attention goes to the interview first, and after it

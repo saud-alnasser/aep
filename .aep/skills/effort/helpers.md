@@ -8,7 +8,7 @@ A helper buys time, by working beside you, or a view that is not yours. It does
 not buy a better answer: it starts cold, cannot see your reasoning, and its
 work comes back as a summary you must trust or re-check. Measured on real AEP
 runs, each one spent about 32k tokens just getting oriented, and splitting one
-design across helpers produced work nobody owned. So the default is that you do
+design across helpers produced work nobody owned. So by default you do
 the work yourself.
 
 ## When a helper pays
@@ -18,7 +18,7 @@ the work yourself.
 | scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
 | lookup | a fact stands written somewhere you can name, and fetching it would fill your context: a page, a long log | `[[agents/lookup]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
-| eye | 3D work, a mockup or a lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
+| eye | 3D work, a mockup, new screen or lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
 Do not use a helper:
