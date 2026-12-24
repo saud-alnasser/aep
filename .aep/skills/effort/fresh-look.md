@@ -12,7 +12,7 @@ what the human will object to most, so it never delays or replaces showing them 
 | | |
 | --- | --- |
 | **Run it** | on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
-| **Only the reading** | on any other screen that is new or redesigned, once an effort, when your own first pass is done and before the human first sees it |
+| **Only the reading** | on any other screen that is new or redesigned, once an effort, when the first pass of all its screens is done; showing one earlier waits for nothing |
 | **Leave it out** | for a small change, what a test can judge, and while the human gives remarks: then they are the fresh eye |
 
 ## A refinement run: one look, one pass
@@ -37,7 +37,7 @@ what the human will object to most, so it never delays or replaces showing them 
 
 ## The reading, on other screens
 
-Send the same helper the pictures alone, one for each screen in one go, with real content in them, and
+Send the same helper the pictures alone, one for each screen in one go, with real content in them, one line on what is fixed, faked or only busy, and
 ask for the reading alone; its model is picked as above. A rule does not keep a number out of a sentence, and whoever made the
 screen knows what each one means, so somebody who does not has to read it. Judge what comes back
 as above, and mend it in your second pass, with no other look after it.

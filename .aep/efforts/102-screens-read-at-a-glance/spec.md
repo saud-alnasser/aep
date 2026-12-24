@@ -9,6 +9,7 @@ product: effort           # the human's usual answer for this project, written b
 allow: []
 reviewed: 9d9e45495bfd897827d1b248c6274e199fa033f8
 rounds: 2
+review: 2 rounds, 7 Important and 10 Nit, all fixed; 1 older fault, fixed
 ---
 
 # Outcome
@@ -37,7 +38,7 @@ says nothing goes". The new lines fold into them.
 # Checks
 - [x] `ui.md` says the five rules, and settles where they pull against older lines: colour with a word or a sign, hover, screen readers, the same thing in the same place, and what the human did not mark: "Let the look carry the meaning"; section `woven`, each line seen to fail with its words taken out
 - [x] The eye reads: from the picture alone, it names each text or number whose meaning is not clear there and the words that can go, beside its three gaps, and `fresh-look.md` tells the maker what to do with that: "The reading" in `agents/eye.md`, steps 3 and "The reading, on other screens" on the page; `woven`
-- [x] Tried on an invented screen with known faults: which of them the reading finds, against the eye as it was, with tokens and time: `evidence/invented-faults.png`, nine faults put in: numbers in two sentences, counts with no unit, dots with no word, a lone "7", a loose "Updated daily", "Click here" on every row, two buttons that cannot be used, and an old menu bar. The eye as it was named 3, with the reading 8, the reading alone 9 in each of four runs, the last with the finished words from the built plugin: 8,140 tokens, 13.9 s. On `evidence/invented-clean.png`, without such faults, the finished text doubted three things, all on the oven row, and struck nothing: 7,810 tokens, 16.5 s
+- [x] Tried on an invented screen with known faults: which of them the reading finds, against the eye as it was, with tokens and time: `evidence/invented-faults.png`, nine faults put in: numbers in two sentences, counts with no unit, dots with no word, a lone "7", a loose "Updated daily", "Click here" on every row, two buttons that cannot be used, and an old menu bar. The eye as it was named 3, with the reading 8, the reading alone 9 in each of four runs, the last from the built plugin, with the finished words but for one clause on a button that is only busy: 8,140 tokens, 13.9 s. On `evidence/invented-clean.png`, without such faults, the same text doubted three things, all on the oven row, and struck nothing: 7,810 tokens, 16.5 s
 - [x] Whether ordinary screens get the reading is settled by that trial and its cost, and the pages say which do: new or redesigned ones do, once an effort, the reading alone; a small change does not
 - [ ] Each new assertion fails with its words taken out; `specs.md`, the changelog and the generated plugins agree; the whole suite and `aep check` pass
 - [ ] It lands on or after 2026-12-27, with the waiting faults of `faults.md` taken in, and the new cards are handed over
@@ -53,10 +54,12 @@ Judging motion or feel. A tool that finds such faults by itself. The look of AEP
 - The trial has limits: one invented screen, faults that whoever wrote the reading's words knew, and no comparison with the maker reading its own screen again.
 - The first draft had the eye strike the sign beside a red text, and always find something. It now leaves the sign, and what would slow nobody down.
 - 5.13.0 and not 5.12.1: it is no repair, and other screens get a look they had not.
-- `ui.md` made room by cutting general craft and joining lines, and went from 698 to 699 words. In all, what an effort with a screen reads grew by about 320 words: `fresh-look.md` 529 to 679, `eye.md` 263 to 435.
+- `ui.md` made room by cutting general craft and joining lines, and went from 698 to 699 words. In all, what an effort with a screen reads grew by about 340 words: `fresh-look.md` 529 to 691, `eye.md` 263 to 442.
 - Review round 1, five important findings, all fixed: a sentence that gave every small change a full look, an order to hide explanations that fit in the open, two rules lost in the merging (even spaces; no tab, filter, fold or hover for what fits), and the wider reading, which is now under `# Needs you`. The small ones are fixed too: the trial's figures, the order before the first showing, a runtime without a helper, and more of the words pinned by checks.
 - `.aep/skills/write/explain.md`, an older second page on explaining, is deleted here. It was never in `src/`, so no other project has it.
-- The suite here failed once on "and so is what it had started", under load: the test gave the stop 3 seconds by the clock. It now asks whether the program still runs, and its twin for an interrupt too. Fixed now, since a test that fails at random stops a merge.
+- Review round 2, two important findings, both fixed: more words of `ui.md` lost in the second trimming (the full state, what to judge against, whose comment it is), and the repaired tests, which still raced the clock as they started. Five small ones, fixed. The fixes had no third round.
+- One reading for all screens of an effort, when each had its first pass: showing one earlier waits for nothing, as with the look.
+- The suite here failed once on "and so is what it had started", under load: the test gave the stop 3 seconds by the clock. It now waits until the program runs, stops it, and asks whether it still does; its twin for an interrupt too. Fixed now, since a test that fails at random stops a merge.
 
 # Needs you
-- Is it right that every new or redesigned screen gets the short reading, about 8,000 tokens once an effort? You asked for the look on 3D and mockups, and that it stays small. I recommend keeping it: it found what the rules had not kept out. Nothing waits on it, and taking it out is one row and one section of `fresh-look.md`.
+- Is it right that every new or redesigned screen gets the short reading, about 8,000 tokens once an effort? You chose the look for 3D and mockups, small, and every other screen was left out then. I recommend keeping it: it found what the rules had not kept out. Nothing waits on it, and taking it out is a small change over a few pages.

@@ -577,7 +577,7 @@ spec has its `time:` alone.
 | scout | a wide read-only question that would flood the owner's context | `scout` |
 | lookup | a fact written in a place the owner can name, whose fetching would flood that context | `lookup` |
 | reviewer | the built effort needs eyes that did not write it (11.5) | `reviewer` |
-| eye | 3D work, a mockup, a new or redesigned screen, or a lasting proposal, before the human first sees it (11.6) | `eye` |
+| eye | 3D work, a mockup or a lasting proposal, before the human first sees it; any other new or redesigned screen, its reading (11.6) | `eye` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
 At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
@@ -668,9 +668,9 @@ goes on until a look finds nothing that matters or a pass closes no gap, each lo
 a small change, what a test can judge, or work the human is giving remarks on.
 
 The look also reads: from the picture alone, it names each text, number, sign or colour whose meaning is not
-there, what belongs to no group or is left over from an older design, and the words that can go. The reading is
+there, what belongs to no group or is left over from an older design, what shows before it can be used, and the words that can go. The reading is
 part of the one look and its one pass. Any other screen that is new or redesigned gets the reading alone, once an
-effort, from the pictures and nothing else. The reason: agents broke the rule on numbers with it in their brief, and a
+effort when all its screens had their first pass, from the pictures and a line on what is fixed, faked or busy. The reason: agents broke the rule on numbers with it in their brief, and a
 maker knows what each number means. Tried on 2026-12-24 on one invented screen with nine known faults:
 the eye as it was named three, with the reading eight, and the reading alone nine, at about
 8,000 tokens and 14 seconds.

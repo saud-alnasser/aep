@@ -9,7 +9,7 @@ picture.
 
 - **The fresh look also reads.** The helper that looks once at 3D work and mockups now also says which text, number,
   sign or colour it could not understand from the picture alone, what stands loose or is left over from an older design,
-  and which words can go. It is the same look and the same one pass.
+  what shows before it can be used, and which words can go. It is the same look and the same one pass.
 - **Every new or redesigned screen gets that reading.** Once an effort, from the pictures alone, in a few seconds.
   A small change gets none.
 

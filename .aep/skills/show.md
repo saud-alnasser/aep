@@ -17,7 +17,7 @@ answer one question. It looks the same every time, whatever the software is.
 | an effort's visible part first works, or what they asked to change in it does | its branch | goes on |
 | they ask | the one they name, else the default branch | goes on |
 
-3D work and a mockup get their fresh look before their first showing, another new screen its reading (`[[skills/effort/fresh-look]]`).
+3D work and a mockup get their fresh look before their first showing (`[[skills/effort/fresh-look]]`).
 What nobody can see or feel, a refactor or a safer build, is not shown. A new showing
 takes the place of one they have not answered; never ask about the same one twice.
 

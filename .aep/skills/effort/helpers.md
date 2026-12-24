@@ -18,7 +18,7 @@ the work yourself.
 | scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
 | lookup | a fact stands written somewhere you can name, and fetching it would fill your context: a page, a long log | `[[agents/lookup]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
-| eye | 3D work, a mockup, new screen or lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
+| eye | 3D work, a mockup, new/redesigned screen or lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
 Do not use a helper:

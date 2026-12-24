@@ -4,25 +4,28 @@ use-when: "an effort builds or changes user interface or a 3D scene: screens, co
 
 # UI: design it, then prove it in the running app
 
-The human gave you the outcome and the feel; layout, components, motion and copy are yours.
+The human gave you the outcome and the feel; the design, motion
+and copy are yours.
 
 ## Start from the outcome
 
 Read the `# Look and feel` of `.aep/product.md` where there is one: the
-product's one style, which your work extends rather than replaces. Then the
-vision's direction and taste, the product documents, what the human pointed to, and the design system.
+product's one style, to extend. Then the vision's direction and
+taste, the product documents, their references, and the design system.
 
-**Everything a person sees in one product looks made by the same artist**. Where parts are made apart, one thread holds the look: the piece
+**Everything a person sees in one product looks made by the same artist**. Where parts are made
+apart, one thread holds the look: the piece
 the human liked is the reference, and its ground, colour, line, light, shadow and type are
 written down before anyone redraws.
 
 UI requirements in a spec state the user, the job, the feel and the
-constraints: "a staff member finds a tenant's balance in one glance". Never pixel sizes, columns
+constraints: "the balance is found in one glance". Never pixel sizes, columns
 or component lists: read those as intent, unless the human marked them binding.
 
 ## Choose a direction and commit
 
-Decide hierarchy, density, type and colour, with why in `# Decisions`. Asked for a choice, sketch two or three directions that differ in substance and recommend one. Avoid what looks machine-made: default card grids, gradients, an icon on every button.
+Commit to one, with why in `# Decisions`. Asked for a choice, sketch two or three
+directions that differ in substance and recommend one. Avoid what looks machine-made: default card grids, gradients, icons on every button.
 
 ## Let the look carry the meaning
 
@@ -42,7 +45,7 @@ Unless the project's own design system says otherwise:
 - **A number stands alone**, with its unit, a short label and its picture: how many, out of
   how many. "Seats 3 / 10" over a bar, never "You have used 3 of your 10 seats". A few things
   are named, not counted.
-- **A sketch before a paragraph** where something moves.
+- **A sketch before a paragraph** where something moves from one to the next.
 - **A press earns its place.** It does something, or opens what cannot stand
   here. No tab, filter, fold or hover for what fits in the open: lay it out, or cut it. What can be pressed
   looks it, and nothing else does.
@@ -53,7 +56,7 @@ Unless the project's own design system says otherwise:
   cover stays, and your report names it.
 
 Check it: what is this, what matters and what comes next are clear before a
-label is.
+label is read.
 
 ## Rough first, then look
 
@@ -64,12 +67,13 @@ second, on another new or redesigned screen its reading alone, on a small change
 
 ## Prove it in the running app
 
-Look at every state: empty, loading, error, the longest real content, a list with one item and with fifty, the smallest supported screen.
-Judge screenshots as a critic would, fix what falls short, and look again. A check ticks with a screenshot path.
+Look at every state: empty, loading, full, error, the longest real content, a list with one item and with fifty, the smallest supported screen.
+Judge screenshots against the vision and taste as a critic would, fix what falls short, and
+look again. A check ticks with a screenshot path.
 
-Test what the user can do and see, never layout numbers or pixel sizes.
+Test what the user can do and see, never layout numbers.
 
 ## Feedback
 
-When the human reacts to a build, change that build. What they did not mark stays as it was. It goes
-into `rules/` only when they state a standing principle ("always", "never again", "across the app").
+When the human reacts to a build, change that build. Their comment belongs to
+this effort, and what they did not mark stays as it was. The comment goes into `rules/` only when they state a standing principle ("always", "across the app").
