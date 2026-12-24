@@ -106,4 +106,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
+- [[efforts/103-friction/spec]] (accepted)
 - 27 implemented, under efforts/
