@@ -110,7 +110,16 @@ What follows is the same for all three:
 - Done has evidence: a command and its result, a picture, a case that was followed through. A check that ran and failed is not done. One that its service never ran says nothing about the work.
 - A check marked `human:` is one only the human can judge, such as how something feels. It is left open for them, and the report names it; where they granted small product decisions, it waits for them after the merge and holds nothing up.
 - A line that opens with `AEP fault:` is about AEP and not about this project: AEP did something wrong, or stopped work it means to let through. It goes, word for word, where the human's AEP settings send those, once for each fault. Where they name no place, the human hears of it once.
+- A question that a thread's AEP raised by itself, to connect a project's error logs or start a weekly routine, stands last in its report, with what it recommends. It comes once, when a project first has real users or many more of them. The human's answer goes to a thread there, which keeps it: a no is not asked again. A routine runs only once they accepted it, on their computer; one that reviews other people's pull requests posts in public under their account, and never merges.
+- Chores, and problems that were too hard, are the threads' own to take up between other work. At most a line in a report mentions them, and nothing in them needs the human.
 - "Ready" means a pull request the human may merge as it stands; "merged" means it is on the base branch.
+
+## Attention, order and usage
+
+- The human's attention is the scarcest thing here. The interview at the start gets it first and is never cut short; after it, only what needs them reaches them, once, in words that are quick to answer.
+- What others wait for goes first, then what is nearly done, then what is ready to start. Independent work that is ready runs side by side, and none is held back to save usage.
+- Finishing is a must: one that has to wait is paused with its state in its files while another goes on, and is taken up again as soon as it can. More paused than moving means too much was started.
+- Usage is saved only where it gave nothing: a new subject in a new thread, since a long one is read again with every message; no report or check where nothing changed; the model and effort each kind of work was given. Never at a cost in quality or time.
 
 ## Pages on the web
 

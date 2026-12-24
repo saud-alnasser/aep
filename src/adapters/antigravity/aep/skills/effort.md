@@ -39,8 +39,6 @@ Sharpen the task (`[[skills/effort/sharpen]]`), write
 - **Checks**: each one runnable or observable by someone else.
 - **Out of scope**.
 
-Size it to the change: a fix is five lines, a feature a page.
-
 Then open it:
 
 ```
@@ -57,7 +55,7 @@ You decide the architecture, structure, naming, design and UI, inside the
 vision's direction and the repository's rules. Where a check can be a test,
 write that test first (`[[skills/effort/verify]]`). Subtract before you add: remove the dead code and stale references the change touches. Fix root causes. Keep
 the diff on this effort: an unrelated problem goes under `# Needs you`,
-unless their settings say fix it now.
+unless their settings say fix it now, and a chore you pass is `[[skills/effort/later]]`, a weekly routine `[[skills/effort/routines]]`.
 
 Load when it applies:
 

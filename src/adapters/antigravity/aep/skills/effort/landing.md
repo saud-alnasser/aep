@@ -34,6 +34,8 @@ next step and says which state it left the effort in:
 | `failing` | named the failing checks | read `checks.said`, then fix, push, land again; or `[[skills/effort/grants]]` where it never ran |
 | `merged` | merged with the head pinned, tidied | report the commit; send each thread in `wakes` its message |
 
+Where `next` ends with `for later:` or `offer:`, that is `[[skills/effort/later]]`.
+
 It refuses unticked checks the way `aep close` does, a head the
 repository's `gate:` fails on, and, where `long-when` is `landing`, work its long
 tests have not passed (`[[skills/effort/tests]]`). It merges only under a

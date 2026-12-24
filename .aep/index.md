@@ -16,7 +16,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/in-a-project]]: working in a thread that a Claude project started: before asking the human anything, giving a report, or drawing, and once the effort has its number
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
+  - [[skills/effort/later]]: you pass a chore that is not your work, a problem stays too hard, a project turns out to have real users, or a landing or catch-up prints for later: or offer:
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
+  - [[skills/effort/routines]]: offering, setting up, running or ending a weekly routine for a project with real users, or reviewing pull requests from other people
   - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in
   - [[skills/effort/services]]: a test, a tool or a check needs a service outside this machine: a paid API, a model, email, SMS, payments, cloud, or anything with a quota
   - [[skills/effort/sharpen]]: drafting an effort's spec, from a request, an issue or a vision's map, or a choice in it will not settle on paper: a technical question, or a novel design
@@ -25,7 +27,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/tracker]]: tracker is github or gitlab in settings.md, and an effort or a vision opens, closes, or stops
   - [[skills/effort/ui]]: an effort builds or changes user interface or a 3D scene: screens, components, layout, visual style, interaction, or copy
   - [[skills/effort/verify]]: verifying an effort's checks: writing a test, driving the real app for evidence, measuring something, or a check that keeps failing after fixes
-  - [[skills/effort/waiting]]: an effort needs something another one makes, two efforts change the same files, a merge of the base conflicts, or everything seems to wait for one effort
+  - [[skills/effort/waiting]]: an effort needs something another one makes, two efforts change the same files, a merge of the base conflicts, everything seems to wait for one effort, or several are open and one has to go first
 - [[skills/explain]]: an answer teaches the human something: how or why a thing works, what a change does, options, a plan; always when they say explain or did not follow. Not for a yes or no, a fact, a status, or done
 - [[skills/handoff]]: the work must move to another session, another runtime or another person, or the human asks for a handoff
 - [[skills/install]]: a repository has no .aep/ directory and should start running AEP, or a new repository should be created and set up
@@ -100,9 +102,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.11.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.12.0): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-- 25 implemented, under efforts/
+- 26 implemented, under efforts/

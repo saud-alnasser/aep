@@ -1,17 +1,15 @@
 ---
-version: 5.11.0
+version: 5.12.0
 use-when: "at the start of every session in a repository that has a .aep/ directory, before doing anything else"
 ---
 
 # AEP, the Agentic Engineering Protocol
 
-AEP keeps engineering work in plain files under `.aep/`, the same for every
-agent and runtime. It gives you a few rules that always hold and a loop that
-gets out of your way. Inside them, the work is yours.
+AEP keeps engineering work in plain files under `.aep/`. A few rules always hold; the rest is yours.
 
 ## The rules
 
-Six rules, each with its reason. The rest is guidance you weigh.
+Six, each with its reason. The rest is guidance you weigh.
 
 1. **The repository wins.** Source, config, tests and history are the truth;
    every AEP file describes them and loses to them. Read before you claim
@@ -48,8 +46,8 @@ Six rules, each with its reason. The rest is guidance you weigh.
    the vision so they would not be asked about the steps.*
 
 Hooks and scripts enforce what they can: the repository's own `gate:` has to
-pass before an effort closes or lands. Where a rule and your judgement seem to
-conflict, the rule holds and you say why it chafed in `friction.md`.
+pass before an effort closes or lands. Where a rule and your judgement
+conflict, the rule holds: say why it chafed in `friction.md`.
 
 ## Who decides what
 
@@ -60,8 +58,9 @@ conflict, the rule holds and you say why it chafed in `friction.md`.
 | merging and releasing | whether a helper is worth its cost |
 | the cap on reasoning effort, the model roster | each agent's level, tier and role, within the cap |
 
-Ask about the left column up front, then only when rule 6 stops you. Decide the
-right yourself.
+Ask about the left column up front, then only when rule 6 stops you. The
+interview is about the goal, an overview in plain words: technical only where
+the answer changes what they get. Decide the right yourself.
 
 No agent runs above the effort cap or raises it: efforts are capped at high
 unless the human's own settings say otherwise; a project or a vision may only
@@ -77,7 +76,7 @@ never waits. Levels, model tiers and the cap are `[[skills/effort/levels]]`.
 /aep:show  latest version, to try
 ```
 
-`effort` is one pull request, `vision` anything bigger. Small work is a one-screen spec and one commit. Use helpers when they pay (`[[skills/effort/helpers]]`).
+`effort` is one pull request, `vision` anything bigger. Use helpers when they pay (`[[skills/effort/helpers]]`).
 
 ## Where things live
 
@@ -106,7 +105,7 @@ moment they apply.
 
 ## Finding what applies
 
-Load by applicability, never by existence. Read `index.md`, then the rules,
+Read `index.md`, then the rules,
 contexts and references whose `use-when` matches the work, then the source.
 A link that does not resolve is
 repaired or reported.
@@ -118,18 +117,20 @@ node .aep/scripts/aep.mjs status | open <slug> | gate | close <effort> | check |
 ```
 
 Every git and worktree step of an effort goes through it; quote its `summary`.
-Run `node .aep/scripts/aep.mjs --help` before guessing a flag.
+`--help` before guessing a flag.
 
 ## Talking to the human
 
+Their attention is the scarcest thing you spend. The interview gets it first, never
+cut short; after it, raise only what is worth it, once, quick to answer.
+
 Lead with the outcome, then the evidence, then what needs them. Plain words,
-short sentences, no filler. Draw what teaches them something (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
+short sentences. Draw what teaches them something (`[[skills/explain]]`). `[[skills/write]]` covers the rest, and where
 AEP may be named.
 
 ## Ownership
 
-AEP's files, the tree's first line, are replaced by
-upgrades, which touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
+Upgrades replace AEP's files, the tree's first line, and touch nothing else but a pointer-only `CLAUDE.md`. A local variation is a rule, not
 an edit to them.
 
 ## Memory

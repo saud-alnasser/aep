@@ -869,9 +869,15 @@ export function unmapped(value) {
 
 // --- long paths ---------------------------------------------------------------------------
 
-/** Whether Windows long paths are on: true, false, or null where it cannot be read. Null off Windows. */
+/** Whether Windows long paths are on: true, false, or null where it cannot be read. Null off Windows. Read once a run: only a person changes it. */
 export function longPathsEnabled() {
   if (!windowsLike()) return null;
+  if (longPathsSaid === undefined) longPathsSaid = readLongPaths();
+  return longPathsSaid;
+}
+
+let longPathsSaid;
+function readLongPaths() {
   const answer = windowsTool('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem', '/v', 'LongPathsEnabled']);
   if (!answer.ok) return /unable to find/i.test(answer.stderr + answer.stdout) ? false : null;
   const value = /LongPathsEnabled\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(answer.stdout);
