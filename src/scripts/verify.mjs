@@ -6375,6 +6375,9 @@ section('later', async () => {
   const secret = fresh('private');
   lib.noticeUsers(secret, hub({ nameWithOwner: 'me/p', isPrivate: true, viewerPermission: 'ADMIN', stargazerCount: 900, owner: { login: 'me' } }), { now: T });
   eq(does(secret, T, []).users, {}, 'a private repository\'s numbers are not counted');
+  const said = fresh('said');
+  lib.noticeUsers(said, (args) => { if (args[0] === 'repo') does(said, T, [], 'users', '12', '--from', 'the table'); return hub({ nameWithOwner: 'me/p', isPrivate: false, viewerPermission: 'ADMIN', stargazerCount: 3, owner: { login: 'me' } })(args); }, { now: T });
+  eq(does(said, T, []).users, { users: 12, stars: 3, downloads: 1500, people: 1 }, 'a number given while the forge answers is kept');
   const forked = fresh('forked');
   lib.noticeUsers(forked, hub({ nameWithOwner: 'big/p', isPrivate: false, viewerPermission: 'READ', stargazerCount: 90000, owner: { login: 'big' } }), { now: T });
   eq(does(forked, T, []).users, {}, 'nor those of a project this one was forked from');
@@ -6420,11 +6423,13 @@ section('later', async () => {
   const home = path.join(parent, 'home', 'annsmith');
   fs.mkdirSync(path.join(home, 'Documents'), { recursive: true });
   const holds = (words, known = []) => pulls.privateIn(words, { repo: at, home, known, says: (word) => word === 'filters' });
-  const inside = ['**D:\\work\\x**', '[D:\\work\\x]', '<D:/work/x>', 'file:///D:/work/x', '"D:\\\\work\\\\x"', 'on \\\\server\\share\\x', '~/Documents/shop/a.js', '$HOME/work/x', '%USERPROFILE%\\work', '/home/annsmith/x', '/Users/annsmith', '/mnt/c/work', 'C--Users-annsmith-x', 'ask annsmith', `glpat-${'a'.repeat(20)}`, `npm_${'a'.repeat(36)}`, `xoxb-${'1'.repeat(12)}-abc`, 'ann@163.com', '<ann.b@mail.shop.dev>'];
+  const inside = ['**D:\\work\\x**', '[D:\\work\\x]', '<D:/work/x>', 'file:///D:/work/x', '"D:\\\\work\\\\x"', 'on \\\\server\\share\\x', '~/Documents/shop/a.js', '$HOME/work/x', '%USERPROFILE%\\work', '/home/annsmith/x', '/Users/annsmith', '/mnt/c/work', 'C--Users-annsmith-x', 'ask annsmith', `glpat-${'a'.repeat(20)}`, `npm_${'a'.repeat(36)}`, `xoxb-${'1'.repeat(12)}-abc`, 'ann@163.com', '<ann.b@mail.shop.dev>', '_mail ann@shop.dev_', '__ann@shop.dev__', '_D:\\work\\x_', '__D:/work/x__', '_secret-shop_', '_annsmith_', '_~/Documents/x_', `in ${home}.`];
   eq(inside.filter((words) => !holds(words).length), [], 'what is private is seen inside bold, brackets, a link or code, and in each way a path is written');
   for (const name of ['docs', 'filters']) fs.mkdirSync(path.join(parent, name, '.git'), { recursive: true });
-  const usual = ['actions/checkout@v4.1.0', 'lodash@4.17.21', 'lib@1.0.0-beta.rc', 'git@github.com:a/b.git', '`GET /users/1`', 'the route /home/settings', 'the docs say so', 'the filters', 'import x from "~/components/x"', 'https://github.com/a/b/blob/c/d.js#L3', 'npm_config_registry', 'HEAD~1', 'a regex \\d+\\w', 'at 12:30, ratio 1:2', '~~old~~', 'uses: a/b@main'];
+  const usual = ['actions/checkout@v4.1.0', 'lodash@4.17.21', 'lib@1.0.0-beta.rc', 'git@github.com:a/b.git', '`GET /users/1`', 'the route /home/settings', 'the docs say so', 'the filters', 'import x from "~/components/x"', 'https://github.com/a/b/blob/c/d.js#L3', 'npm_config_registry', 'HEAD~1', 'a regex \\d+\\w', 'at 12:30, ratio 1:2', '~~old~~', 'uses: a/b@main', 'call __init__ and _private', 'annsmithson'];
   eq(usual.filter((words) => holds(words).length), [], 'and what any review says is not taken for it');
+  const root = (words, folder) => pulls.privateIn(words, { repo: at, home: folder }).length;
+  ok(!root('src/root.tsx and /rooted', '/root') && !root('/home/annex', '/home/ann') && root('see /root/x', '/root') && root('in /home/ann.', '/home/ann'), 'a home folder is matched whole, never as part of another name');
   ok(!holds('https://github.com/annsmith/mine/pull/2', ['annsmith']).length && holds('/home/annsmith/x', ['annsmith']).length, 'an account name that is public already is no secret, and its folder still is');
   during = () => { during = null; ok(incoming('2', text, 'c1').posted === false && sent.length === 1, 'a second run while the first is posting puts none beside it'); };
   const posted = incoming('2', text, 'c1');
@@ -6471,12 +6476,29 @@ section('lost-ref', () => {
   draft(repo, 'thing', ['it works']);
   const { surface, effort } = aep(repo, 'open', 'thing').out;
   const builder = path.join(repo, '.aep', 'worktrees', `${effort}.b1`);
-  git(surface, 'worktree', 'add', '-q', '-b', `${effort}.b1`, builder);
+  git(surface, 'worktree', 'add', '-q', '--detach', builder);
+  const tip = git(surface, 'rev-parse', 'HEAD').trim();
+  write(repo, `.git/refs/remotes/origin/${effort}`, `${tip}\n`);
   write(repo, '.git/refs/remotes/origin/gone', `${'1'.repeat(40)}\n`);
   const board = aep(repo, 'status', '--json').out.boards[0];
   eq(board.efforts.map((item) => item.effort), [effort], 'with a ref to a missing commit the open effort is still seen');
   aep(repo, 'status');
   ok(fs.existsSync(builder), 'and the sweep leaves its builder\'s worktree');
+  const swept = () => aep(repo, 'status', '--json').out.boards[0].swept ?? {};
+  for (const [bad, what] of [[`${'1'.repeat(40)}\n`, 'leads to a missing commit'], ['', 'is empty']]) {
+    write(repo, `.git/refs/heads/${effort}`, bad);
+    swept();
+    ok(fs.existsSync(builder), `nor does it go where the effort's own branch ${what}`);
+  }
+  write(repo, `.git/refs/heads/${effort}`, `${tip}\n`);
+  write(repo, '.git/packed-refs', 'not a list of refs\n');
+  const { error = '' } = swept();
+  ok(fs.existsSync(builder) && /could not list the branches/.test(error), 'nor where git cannot list the branches at all, and the sweep says so', error);
+  fs.rmSync(path.join(repo, '.git', 'packed-refs'));
+  git(repo, 'worktree', 'remove', '--force', surface);
+  git(repo, 'branch', '-D', effort);
+  aep(repo, 'status');
+  ok(!fs.existsSync(builder), 'and one whose effort is really gone is still taken away');
 });
 
 section('kept', async () => {

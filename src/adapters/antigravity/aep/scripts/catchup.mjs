@@ -727,7 +727,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);
   if (unseen) steps.push(unseen);
   if (report.kind === 'heartbeat') steps.push(...permissionsOf(scope, board, efforts, aep));
-  if (!report.quiet) steps.push(...laterLines(aep, `catchup ${key}`, { lock: (act) => withLock(locate(aep), act) }));
+  if (!report.quiet) steps.push(...laterLines(aep, `catchup ${key}`, { lock: (act) => withLock(locate(aep), act, { patience: 1000 }) }));
   return {
     code: 0,
     output: {

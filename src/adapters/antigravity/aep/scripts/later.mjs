@@ -176,7 +176,7 @@ export const theirs = (repo) => ['ADMIN', 'MAINTAIN', 'WRITE'].includes(repo?.vi
  * answer as text or null. Asked at most once a month, and whatever fails is
  * left as it was: a landing never waits on this for long, nor fails by it.
  */
-export function noticeUsers(aep, ask, { now = Date.now() } = {}) {
+export function noticeUsers(aep, ask, { now = Date.now(), lock = (act) => act() } = {}) {
   const kept = readJson(usersFile(aep)) ?? {};
   if (now - (Date.parse(kept.looked ?? '') || 0) < LOOK) return;
   const parsed = (text) => {
@@ -196,7 +196,11 @@ export function noticeUsers(aep, ask, { now = Date.now() } = {}) {
     const people = new Set(lists.flatMap((list) => (Array.isArray(list) ? list : [])).filter(({ author }) => author?.login && !author.is_bot && author.login !== repo.owner?.login).map(({ author }) => author.login));
     if (lists.some(Array.isArray)) found.people = people.size;
   }
-  writeJson(usersFile(aep), { ...kept, counts: { ...kept.counts, ...found }, looked: new Date(now).toISOString() });
+  // Read again: the forge took its time, and someone may have said how many there are meanwhile.
+  lock(() => {
+    const latest = readJson(usersFile(aep)) ?? {};
+    writeJson(usersFile(aep), { ...latest, counts: { ...latest.counts, ...found }, looked: new Date(now).toISOString() });
+  });
 }
 
 const runningOf = (offers) => offers.routines?.running ?? {};

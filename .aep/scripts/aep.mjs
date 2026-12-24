@@ -868,6 +868,13 @@ function keptAnswers(where, name) {
   };
 }
 
+/** True where there is a branch `name` that leads to no commit, as an empty or cut ref does after a crash: that says nothing of what it held. */
+function damaged(where, name) {
+  if (git(where.main, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}^{commit}`], { allowFail: true }) !== null) return false;
+  const file = git(where.main, ['rev-parse', '--git-path', `refs/heads/${name}`], { allowFail: true });
+  return file === null || fs.existsSync(path.resolve(where.main, file)) || localBranches(where).includes(name);
+}
+
 function localBranches(where) {
   return refsOf(where).filter(([whole]) => whole.startsWith('refs/heads/')).map(([, name]) => name);
 }
@@ -1151,9 +1158,9 @@ let lockDepth = 0;
  * the removal record over each other or make builders past the cap together.
  * Held for file writes and git's registration only, never a checkout or a
  * deletion, so it is held for moments: one older than a minute was left by a
- * process that died. Reentrant within one process; released only by its owner.
+ * process that died. What is only an extra waits for less `patience`. Reentrant within one process; released only by its owner.
  */
-export function withLock(where, act) {
+export function withLock(where, act, { patience = 15000 } = {}) {
   if (lockDepth > 0) {
     lockDepth += 1;
     try {
@@ -1165,7 +1172,7 @@ export function withLock(where, act) {
   const file = path.join(worktreesDir(where), '.lock');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const token = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + patience;
   let fd = null;
   while (fd === null) {
     try {
@@ -1905,7 +1912,7 @@ export function sweep(where) {
     for (const tree of trees) {
       const match = same(path.dirname(tree.path), worktreesDir(where)) ? BUILDER.exec(path.basename(tree.path)) : null;
       if (!match || open.has(match[1]) || asked().has(match[1])) continue;
-      const work = workIn(where, tree, upstream);
+      const work = damaged(where, match[1]) ? `git cannot read the branch ${match[1]}, so whether its effort is open is not known` : workIn(where, tree, upstream);
       if (work) out.kept.push({ surface: tree.path, reason: work });
       else if (!standing(tree.path)) {
         const result = retireTree(where, tree);
@@ -3093,8 +3100,9 @@ function withLater(run) {
     try {
       const where = locate(root);
       const aep = aepIn(where.main, where);
-      if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; });
-      const lines = laterLines(aep, outcome.effort, { lock: (act) => withLock(where, act) });
+      const lock = (act) => withLock(where, act, { patience: 1000 });
+      if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; }, { lock });
+      const lines = laterLines(aep, outcome.effort, { lock });
       return lines.length ? { ...outcome, next: [outcome.next, ...lines].filter(Boolean).join('; ') } : outcome;
     } catch {
       return outcome;

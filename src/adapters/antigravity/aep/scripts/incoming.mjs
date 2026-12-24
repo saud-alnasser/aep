@@ -19,8 +19,8 @@ import { accepted, theirs } from './later.mjs';
 const MOST = 5;
 /** A run that began to post and never said how it went counts as dead after this. */
 const POSTING = 10 * 60000;
-/** Repository names that are everyday words in any review, and so say nothing of a project beside this one. */
-const PLAIN = new Set('admin api app apps assets backend blog build client common config core data demo dev docs examples frontend infra lib main notes playground public sandbox scripts server shared site src test tests tools utils web website work'.split(' '));
+/** Names that are everyday words in any review, and so say nothing of a project beside this one, or of whose account this is. */
+const PLAIN = new Set('admin administrator api app apps assets backend blog build client common config core data demo dev docs examples frontend infra lib main notes playground public root runner sandbox scripts server shared site src test tests tools ubuntu user utils web website work'.split(' '));
 const markOf = (commit) => `<!-- aep:review ${commit} -->`;
 const FIELDS = 'number,title,url,author,isDraft,headRefOid,changedFiles,additions,deletions,createdAt';
 
@@ -44,28 +44,32 @@ function besides(repo) {
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const slashed = (text) => text.replace(/\\/g, '/').toLowerCase();
+const forward = (text) => text.replace(/\\/g, '/');
+const slashed = (text) => forward(text).toLowerCase();
 
 /** Whether `text` holds a path of this computer. A route such as `/home/settings` or an import such as `~/components` is none. */
 function pathIn(text, { repo, home, user }) {
   // A path written in code has its backslashes doubled.
-  const flat = slashed(text).replace(/(?<!:)\/{2,}/g, '/');
+  const plain = forward(text).replace(/(?<!:)\/{2,}/g, '/');
+  const flat = plain.toLowerCase();
   const beside = slashed(path.dirname(repo));
   const there = (...parts) => fs.existsSync(path.join(...parts));
-  return flat.includes(slashed(home))
+  return new RegExp(`(?<![\\w.-])${escaped(slashed(home))}(?![\\w-]|\\.\\w)`).test(flat)
     || (beside.length > 3 && new RegExp(`(?<![\\w.-])${escaped(beside)}/`).test(flat))
     || /(?<![\p{L}\p{N}_])[a-z]:\//u.test(flat)
     || /\/mnt\/[a-z]\/|(?<![\w-])[a-z]--users-/.test(flat)
     || /(?:\$home|\$\{home\}|\$env:userprofile|%userprofile%)\/(?!\.)[^\s/]/.test(flat)
     || new RegExp(`/(?:users|home)/${escaped(user.toLowerCase())}(?![\\w-])`).test(flat)
     || /(?<![\\\w])(?:\\\\[\w.-]{2,}\\(?!\\)[\w$]|\\{4}[\w.-]{2,}\\\\(?!\\)[\w$])/.test(text)
-    // The rest looks like many things, so it counts where this computer has it.
-    || [...flat.matchAll(/(?<![\w~])~\/([\w-][\w.-]*)/g)].some(([, first]) => there(home, first))
-    || (process.platform === 'win32' && [...flat.matchAll(/(?<![\w./-])\/([a-z])\/([\w-][\w.-]*)/g)].some(([, drive, first]) => there(`${drive}:/`, first)));
+    // The rest looks like many things, so it counts where this computer has it, in the case it is written in.
+    || [...plain.matchAll(/(?<![\w~])~\/([\w-][\w.-]*)/g)].some(([, first]) => there(home, first))
+    || (process.platform === 'win32' && [...plain.matchAll(/(?<![\w./-])\/([a-zA-Z])\/([\w-][\w.-]*)/g)].some(([, drive, first]) => there(`${drive}:/`, first)));
 }
 
 /** What in `text` is private and has no place in public, each named. `known` are the names that are public already. */
-export function privateIn(text, { repo, home = os.homedir(), known = [], says = () => false }) {
+export function privateIn(given, { repo, home = os.homedir(), known = [], says = () => false }) {
+  // Read as written, and once more without the underscores Markdown takes for emphasis, which would hide a word's edge.
+  const text = `${given}\n${given.replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, ' ')}`;
   const found = [];
   const flat = slashed(text);
   const user = path.basename(home);
