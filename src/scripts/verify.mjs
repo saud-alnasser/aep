@@ -6340,7 +6340,21 @@ section('later', async () => {
   does(users, T + DAY, [], 'no', 'logs');
   ok(lib.offerDue(users, { by: 'b', now: T + 8 * DAY })?.offer === 'routines', 'then the routines');
   ok(lib.offerDue(users, { by: 'c', now: T + 16 * DAY }) === null && lib.offerDue(users, { by: 'c', now: T + 23 * DAY })?.offer === 'routines', 'with no answer, once more after two weeks and not before');
-  ok(does(users, T, [], 'yes', 'routines').stop && does(users, T, [], 'yes', 'routines', '--which', 'reviews,magic').stop, 'a yes names routines there are');
+  const silent = fresh('silent');
+  does(silent, T, [], 'users', '12', '--from', 'the table');
+  const askings = (from, days) => Array.from({ length: days }, (_, day) => lib.offerDue(silent, { by: `r${from + day}`, now: T + (from + day) * DAY })?.offer).filter(Boolean);
+  eq(askings(0, 200), ['logs', 'routines', 'logs', 'routines'], 'and then never again, however long nobody answers');
+  does(silent, T, [], 'users', '130', '--from', 'the table');
+  eq(askings(200, 200).length, 4, 'until use has jumped');
+  ok(does(users, T, [], 'yes', 'routines').stop && does(users, T, [], 'yes', 'routines', '--which', 'reviews,magic', '--said', 'yes').stop, 'a yes names routines there are');
+  const yes = fresh('yes');
+  ok(/own yes/.test(does(yes, T, [], 'yes', 'routines', '--which', 'reviews').stop ?? '') && !lib.accepted(yes, 'reviews'), 'and carries the human\'s own words');
+  does(yes, T, [], 'yes', 'routines', '--which', 'reviews', '--said', 'yes, do that');
+  does(yes, T, [], 'yes', 'routines', '--which', 'docs', '--said', 'docs too');
+  does(yes, T, [], 'no', 'routines');
+  ok(lib.accepted(yes, 'reviews') && lib.accepted(yes, 'docs') && does(yes, T, []).routines.reviews.said === 'yes, do that', 'a second yes adds to the first, and a no to a later offer ends neither');
+  does(yes, T, [], 'no', 'routines', '--which', 'docs');
+  ok(lib.accepted(yes, 'reviews') && !lib.accepted(yes, 'docs'), 'ending one leaves the other');
   does(users, T + 23 * DAY, [], 'no', 'routines');
   does(users, T + 60 * DAY, [], 'users', '119', '--from', 'the same');
   ok(lib.offerDue(users, { by: 'd', now: T + 60 * DAY }) === null, 'less than ten times as many asks nothing, and the no to the logs holds');
@@ -6351,7 +6365,7 @@ section('later', async () => {
   const seen = fresh('seen');
   let calls = 0;
   const hub = (repoSays) => (args) => { calls += 1; return args[0] === 'repo' ? JSON.stringify(repoSays) : args[0] === 'api' ? '1500' : JSON.stringify([{ author: { login: 'me' } }, { author: { login: 'x', is_bot: true } }, { author: { login: 'ann' } }]); };
-  lib.noticeUsers(seen, hub({ nameWithOwner: 'me/p', isPrivate: false, stargazerCount: 3, owner: { login: 'me' } }), { now: T });
+  lib.noticeUsers(seen, hub({ nameWithOwner: 'me/p', isPrivate: false, viewerPermission: 'ADMIN', stargazerCount: 3, owner: { login: 'me' } }), { now: T });
   eq(does(seen, T, []).users, { stars: 3, downloads: 1500, people: 1 }, 'stars, downloads and other people are counted, the owner and bots left out');
   const was = calls;
   lib.noticeUsers(seen, hub({}), { now: T + 29 * DAY });
@@ -6359,8 +6373,15 @@ section('later', async () => {
   lib.noticeUsers(seen, () => null, { now: T + 31 * DAY });
   eq(does(seen, T, []).users, { stars: 3, downloads: 1500, people: 1 }, 'and a forge that does not answer takes nothing away');
   const secret = fresh('private');
-  lib.noticeUsers(secret, hub({ nameWithOwner: 'me/p', isPrivate: true, stargazerCount: 900, owner: { login: 'me' } }), { now: T });
+  lib.noticeUsers(secret, hub({ nameWithOwner: 'me/p', isPrivate: true, viewerPermission: 'ADMIN', stargazerCount: 900, owner: { login: 'me' } }), { now: T });
   eq(does(secret, T, []).users, {}, 'a private repository\'s numbers are not counted');
+  const forked = fresh('forked');
+  lib.noticeUsers(forked, hub({ nameWithOwner: 'big/p', isPrivate: false, viewerPermission: 'READ', stargazerCount: 90000, owner: { login: 'big' } }), { now: T });
+  eq(does(forked, T, []).users, {}, 'nor those of a project this one was forked from');
+  const stuck = fresh('stuck');
+  does(stuck, T, [], 'users', '12', '--from', 'the table');
+  fs.mkdirSync(path.join(stuck, 'scratch', 'later', 'offers.json', 'x'), { recursive: true });
+  eq(lib.laterLines(stuck, 'a'), [], 'and where nothing can be kept, a report goes out without it');
 
   // Reviews of other people's pull requests: only new ones, only with a yes, once a commit, nothing private.
   const parent = tempDir('incoming');
@@ -6371,24 +6392,41 @@ section('later', async () => {
   const pull = (number, login, extra = {}) => ({ number, title: `pull ${number}`, url: `https://example.invalid/${number}`, author: { login }, isDraft: false, headRefOid: 'c1', createdAt: `2027-01-0${number}`, reviews: [], state: 'OPEN', ...extra });
   let list = [pull(1, 'me'), pull(2, 'ann'), pull(3, 'bot', { author: { login: 'bot', is_bot: true } }), pull(4, 'bob', { isDraft: true }), pull(5, 'eve', { reviews: [{ author: { login: 'eve' }, body: mark }] }), pull(6, 'kim', { reviews: [{ author: { login: 'me' }, body: `ok\n${mark}` }] })];
   const sent = [];
+  let may = 'ADMIN';
+  let during = null;
   const forge = (args, input) => {
     const good = (stdout) => ({ ok: true, stdout, stderr: '' });
     if (args[0] === 'api') return good('me\n');
+    if (args[0] === 'repo') return good(JSON.stringify({ nameWithOwner: 'me/mine', viewerPermission: may }));
     if (args[1] === 'list') return good(JSON.stringify(list));
     if (args[1] === 'view') return good(JSON.stringify(list.find((one) => String(one.number) === args[2])));
     sent.push({ args, input });
+    during?.();
     list.find((one) => String(one.number) === args[2]).reviews.push({ author: { login: 'me' }, body: input });
     return good('');
   };
-  const incoming = (...cmd) => pulls.incoming({ repo: at, aep, forge }, { positional: cmd.filter((_, i) => i === 0), flags: cmd.length > 1 ? { post: cmd[1], commit: cmd[2] } : {} });
+  const incoming = (...cmd) => pulls.incoming({ repo: at, aep, forge, says: (word) => word === 'filters' }, { positional: cmd.filter((_, i) => i === 0), flags: cmd.length > 1 ? { post: cmd[1], commit: cmd[2] } : {} });
   eq(incoming().to_review.map((one) => one.number), [2, 5], 'a new one of another person is named, also where its author wrote our mark; not our own, a draft, a bot\'s or a reviewed one');
   const text = write(parent, 'review.md', 'It adds a filter. Line 3 misses the empty list.\n');
   ok(/not accepted/.test(incoming('2', text, 'c1').stop) && sent.length === 0, 'without the human\'s yes nothing is posted');
-  does(aep, T, [], 'yes', 'routines', '--which', 'reviews');
+  does(aep, T, [], 'yes', 'routines', '--which', 'reviews', '--said', 'yes');
+  may = 'READ';
+  ok(/not the human's/.test(incoming().stop) && /not the human's/.test(incoming('2', text, 'c1').stop) && sent.length === 0, 'nor in a project that is not theirs, as from a fork');
+  may = 'ADMIN';
   ok(/changed since/.test(incoming('2', text, 'c0').stop ?? '') && incoming('1', text, 'c1').stop && sent.length === 0, 'nor for a commit that was not read, nor on the human\'s own');
   for (const [words, what] of [[`see ${path.join(parent, 'x')}`, 'a path here'], ['see C:\\Users\\ann\\x', 'a Windows path'], ['as in secret-shop', 'another project'], ['mail ann@example.com', 'an address'], ['from ~/.aep/settings.md', 'the settings'], [`ghp_${'a'.repeat(36)}`, 'a token']]) {
     ok(/not posted/.test(incoming('2', write(parent, 'bad.md', `${words}\n`), 'c1').stop ?? '') && sent.length === 0, `a review with ${what} is refused`);
   }
+  const home = path.join(parent, 'home', 'annsmith');
+  fs.mkdirSync(path.join(home, 'Documents'), { recursive: true });
+  const holds = (words, known = []) => pulls.privateIn(words, { repo: at, home, known, says: (word) => word === 'filters' });
+  const inside = ['**D:\\work\\x**', '[D:\\work\\x]', '<D:/work/x>', 'file:///D:/work/x', '"D:\\\\work\\\\x"', 'on \\\\server\\share\\x', '~/Documents/shop/a.js', '$HOME/work/x', '%USERPROFILE%\\work', '/home/annsmith/x', '/Users/annsmith', '/mnt/c/work', 'C--Users-annsmith-x', 'ask annsmith', `glpat-${'a'.repeat(20)}`, `npm_${'a'.repeat(36)}`, `xoxb-${'1'.repeat(12)}-abc`, 'ann@163.com', '<ann.b@mail.shop.dev>'];
+  eq(inside.filter((words) => !holds(words).length), [], 'what is private is seen inside bold, brackets, a link or code, and in each way a path is written');
+  for (const name of ['docs', 'filters']) fs.mkdirSync(path.join(parent, name, '.git'), { recursive: true });
+  const usual = ['actions/checkout@v4.1.0', 'lodash@4.17.21', 'lib@1.0.0-beta.rc', 'git@github.com:a/b.git', '`GET /users/1`', 'the route /home/settings', 'the docs say so', 'the filters', 'import x from "~/components/x"', 'https://github.com/a/b/blob/c/d.js#L3', 'npm_config_registry', 'HEAD~1', 'a regex \\d+\\w', 'at 12:30, ratio 1:2', '~~old~~', 'uses: a/b@main'];
+  eq(usual.filter((words) => holds(words).length), [], 'and what any review says is not taken for it');
+  ok(!holds('https://github.com/annsmith/mine/pull/2', ['annsmith']).length && holds('/home/annsmith/x', ['annsmith']).length, 'an account name that is public already is no secret, and its folder still is');
+  during = () => { during = null; ok(incoming('2', text, 'c1').posted === false && sent.length === 1, 'a second run while the first is posting puts none beside it'); };
   const posted = incoming('2', text, 'c1');
   ok(posted.posted && sent[0].args.includes('--comment') && !sent[0].args.includes('--approve') && /by an AI agent/.test(sent[0].input), 'a clean one is posted as a comment that says an agent wrote it', posted);
   ok(incoming('2', text, 'c1').already && sent.length === 1, 'and once for a commit');
@@ -6424,6 +6462,21 @@ section('later', async () => {
   ok(/every one started is finished/.test(page_('skills/effort/waiting.md')) && /never held back to save usage/.test(page_('skills/effort/waiting.md')), 'the order of work puts finishing first and holds nothing ready back');
   ok(/in public, under the human's account/.test(page_('skills/effort/routines.md')) && /never tell you what to do/.test(page_('skills/effort/routines.md')) && /never merges/.test(page_('skills/effort/routines.md')), 'the routine says it posts in public, takes no orders from a pull request and never merges');
   ok(/none is held back to save usage/.test(page_('templates/project.template.md')) && /a no is not asked again/.test(page_('templates/project.template.md')), 'the guide card has the order, usage and offers');
+});
+
+section('lost-ref', () => {
+  // A ref whose commit is missing, as after a crash, never makes AEP see no branches: its sweep would take a live builder's worktree for an orphan.
+  const repo = installedRepo('lost-ref');
+  const aep = aepIn(repo);
+  draft(repo, 'thing', ['it works']);
+  const { surface, effort } = aep(repo, 'open', 'thing').out;
+  const builder = path.join(repo, '.aep', 'worktrees', `${effort}.b1`);
+  git(surface, 'worktree', 'add', '-q', '-b', `${effort}.b1`, builder);
+  write(repo, '.git/refs/remotes/origin/gone', `${'1'.repeat(40)}\n`);
+  const board = aep(repo, 'status', '--json').out.boards[0];
+  eq(board.efforts.map((item) => item.effort), [effort], 'with a ref to a missing commit the open effort is still seen');
+  aep(repo, 'status');
+  ok(fs.existsSync(builder), 'and the sweep leaves its builder\'s worktree');
 });
 
 section('kept', async () => {

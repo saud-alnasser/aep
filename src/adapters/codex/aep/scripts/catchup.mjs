@@ -36,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { boardFor, detectRuntime, knownBase, nearPairs, outputWords, refusedOf, tendOutput } from './aep.mjs';
+import { boardFor, detectRuntime, knownBase, nearPairs, outputWords, refusedOf, tendOutput, locate, withLock } from './aep.mjs';
 import { circleIn } from './waits.mjs';
 import { mapOf, notesOf } from './board.mjs';
 import { escape } from './board-render.mjs';
@@ -727,7 +727,7 @@ export function run(root, args = { positional: [], flags: {} }) {
   const unseen = scope.type === 'effort' ? null : dueToShow((board.visions ?? []).filter((vision) => scope.type !== 'vision' || vision.slug === scope.name), aep);
   if (unseen) steps.push(unseen);
   if (report.kind === 'heartbeat') steps.push(...permissionsOf(scope, board, efforts, aep));
-  if (!report.quiet) steps.push(...laterLines(aep, `catchup ${key}`));
+  if (!report.quiet) steps.push(...laterLines(aep, `catchup ${key}`, { lock: (act) => withLock(locate(aep), act) }));
   return {
     code: 0,
     output: {

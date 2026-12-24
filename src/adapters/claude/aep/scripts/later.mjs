@@ -4,7 +4,7 @@
 //   offerDue(aep, { by, now })                the one question for the human in the report `by` writes now, or null
 //   workDue(aep, { by, now, models })         the one piece of noted work for agents, or null
 //   noticeUsers(aep, ask, { now })            how many use a public repository, asked at most once a month
-//   laterLines(aep, by)                       both, as lines for the agent
+//   laterLines(aep, by, { lock })             both, as lines for the agent
 //
 // Two kinds of note: a chore seen on the way, and work that was too hard for
 // the models there were. Agents take both up by themselves, between other work.
@@ -29,6 +29,8 @@ export const CHORES = 5;
 const APART = 7 * DAY;
 /** Until an offer nobody answered is raised once more. */
 const AGAIN = 14 * DAY;
+/** How often one is raised with no answer: then it rests until use has jumped. */
+const TIMES = 2;
 /** How long the report that raised an offer, written again, still carries it. */
 const SAME = DAY;
 /** How often the forge is asked who uses a project. */
@@ -84,6 +86,8 @@ const realUsers = (counts) => Object.keys(REAL).some((key) => (counts[key] ?? 0)
 const WORDS = { stars: 'stars', downloads: 'downloads', people: 'people who wrote issues or pull requests', users: 'users' };
 const usersWords = (counts) => Object.keys(REAL).filter((key) => (counts[key] ?? 0) >= REAL[key]).map((key) => `${counts[key]} ${WORDS[key]}`).join(', ');
 
+const jumped = (counts, before) => Object.keys(FROM).some((key) => (counts[key] ?? 0) >= JUMP * Math.max(before?.[key] ?? 0, FROM[key]));
+
 /** What only the human can say yes to, each once there are real users: `{ offer, about, ask, then }`. */
 function offersOpen(aep) {
   const offers = offersOf(aep);
@@ -96,7 +100,7 @@ function offersOpen(aep) {
       offer: 'logs', about: counts, ask: `This has real users now (${seen}). Connect its error logs, so that agents see what breaks for them?`,
       then: 'where agents can read its error logs already, answer yes yourself and ask nothing',
     }]),
-    ...(before && !Object.keys(FROM).some((key) => (counts[key] ?? 0) >= JUMP * Math.max(before[key] ?? 0, FROM[key])) ? [] : [{
+    ...(before && !jumped(counts, before) ? [] : [{
       offer: 'routines', about: counts, ask: `${before ? 'Its use has jumped' : 'This has real users now'} (${seen}). Set up a weekly routine for it?`,
       then: 'name the one or two that fit, where each runs, what it uses and what it does in public: skills/effort/routines',
     }]),
@@ -129,29 +133,43 @@ function raise(aep, open, { by, now, again, key }) {
   if (mine) return mine;
   const kinds = key === 'offer' ? OFFERS : WORK;
   if (kinds.some((name) => now - askedAt(name) < APART)) return null;
-  const next = open.find((item) => now - askedAt(item[key]) >= again);
-  if (next) writeJson(offersFile(aep), { ...offers, [next[key]]: { ...offers[next[key]], asked: { at: new Date(now).toISOString(), by } } });
+  // How often this one was raised with no answer, counted anew once use has jumped since.
+  const times = (item) => (key === 'offer' && !jumped(item.about, offers[item.offer]?.asked?.of) ? offers[item.offer]?.asked?.times ?? 0 : 0);
+  const next = open.find((item) => now - askedAt(item[key]) >= again && times(item) < TIMES);
+  if (next) writeJson(offersFile(aep), { ...offers, [next[key]]: { ...offers[next[key]], asked: { at: new Date(now).toISOString(), by, ...(key === 'offer' ? { times: times(next) + 1, of: next.about } : {}) } } });
   return next ?? null;
 }
 
 /**
  * The one question for the human in the report `by` writes now, or null: none
- * within a week of the last, and one with no answer once more after two weeks.
+ * within a week of the last, and one with no answer once more after two weeks,
+ * then not until use has jumped.
  * The same report written again within a day carries the same one.
  */
 export const offerDue = (aep, { by, now = Date.now() }) => raise(aep, offersOpen(aep), { by, now, again: AGAIN, key: 'offer' });
 /** The one piece of noted work an agent may take up now, or null: told once a week at most, so two threads do not both start it. */
 export const workDue = (aep, { by, now = Date.now(), models = strongModels() }) => raise(aep, workOpen(aep, { models }), { by, now, again: APART, key: 'work' });
 
-/** What is due in the report `by` writes now, as lines for the agent. */
-export function laterLines(aep, by, now = Date.now()) {
+/** What is due in the report `by` writes now, as lines for the agent. It is an extra: where it cannot be read or kept, the report goes out without it. `lock` keeps two threads from raising the same one. */
+export function laterLines(aep, by, { now = Date.now(), lock = (act) => act() } = {}) {
+  try {
+    return lock(() => dueLines(aep, by, now));
+  } catch {
+    return [];
+  }
+}
+
+function dueLines(aep, by, now) {
   const offer = offerDue(aep, { by, now });
   const work = workDue(aep, { by, now });
   return [
     ...(work ? [`for later: ${work.say}`] : []),
-    ...(offer ? [`offer: ask the human once, last in the report, with what you recommend: "${offer.ask}" (${offer.then}). Their answer: aep later yes|no ${offer.offer}`] : []),
+    ...(offer ? [`offer: ask the human once, last in the report, with what you recommend: "${offer.ask}" (${offer.then}). Keep their answer as skills/effort/later says`] : []),
   ];
 }
+
+/** Whether the signed-in account looks after `repo`: in a fork's clone, `gh` answers for the project it was forked from. */
+export const theirs = (repo) => ['ADMIN', 'MAINTAIN', 'WRITE'].includes(repo?.viewerPermission);
 
 /**
  * Counts who uses a public repository, through `ask(args)`, which gives `gh`'s
@@ -168,9 +186,9 @@ export function noticeUsers(aep, ask, { now = Date.now() } = {}) {
       return null;
     }
   };
-  const repo = parsed(ask(['repo', 'view', '--json', 'nameWithOwner,isPrivate,stargazerCount,owner']));
+  const repo = parsed(ask(['repo', 'view', '--json', 'nameWithOwner,isPrivate,stargazerCount,owner,viewerPermission']));
   const found = {};
-  if (repo?.nameWithOwner && repo.isPrivate === false) {
+  if (repo?.nameWithOwner && repo.isPrivate === false && theirs(repo)) {
     if (Number.isInteger(repo.stargazerCount)) found.stars = repo.stargazerCount;
     const assets = parsed(ask(['api', `repos/${repo.nameWithOwner}/releases?per_page=100`, '--jq', '[.[].assets[].download_count] | add // 0']));
     if (Number.isInteger(assets)) found.downloads = assets;
@@ -181,10 +199,11 @@ export function noticeUsers(aep, ask, { now = Date.now() } = {}) {
   writeJson(usersFile(aep), { ...kept, counts: { ...kept.counts, ...found }, looked: new Date(now).toISOString() });
 }
 
-/** Whether the human accepted the weekly routine `name`. */
-export const accepted = (aep, name) => offersOf(aep).routines?.answer?.said === 'yes' && (offersOf(aep).routines.answer.which ?? []).includes(name);
+const runningOf = (offers) => offers.routines?.running ?? {};
+/** Whether the human accepted the weekly routine `name`, and has not ended it. */
+export const accepted = (aep, name) => Object.hasOwn(runningOf(offersOf(aep)), name);
 
-const USAGE = 'usage: aep later [chore "<what, and where>" | hard "<what>" --tried "<what was tried, and why it failed>" | users <how many> --from "<where you saw it>" | yes|no <logs|routines> [--which <routine>,...] | try <note> | done <note>]';
+const USAGE = 'usage: aep later [chore "<what, and where>" | hard "<what>" --tried "<what was tried, and why it failed>" | users <how many> --from "<where you saw it>" | yes logs | yes routines --which <routine>,... --said "<their own words>" | no <logs|routines> [--which <routine to end>,...] | try <note> | done <note>]';
 
 /** `aep later`. Returns the output, with `stop` where it was asked for something it cannot do. */
 export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = Date.now(), models = strongModels() } = {}) {
@@ -194,7 +213,7 @@ export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = 
   if (verb === undefined) {
     const notes = notesIn(aep);
     return {
-      notes, users: countsOf(aep), answers: Object.fromEntries(Object.entries(offersOf(aep)).filter(([, item]) => item.answer).map(([name, item]) => [name, item.answer])), to_ask: offersOpen(aep).map(({ offer, ask }) => ({ offer, ask })), to_do: workOpen(aep, { models }).map(({ work, say }) => ({ work, say })),
+      notes, users: countsOf(aep), answers: Object.fromEntries(Object.entries(offersOf(aep)).filter(([, item]) => item.answer).map(([name, item]) => [name, item.answer])), routines: runningOf(offersOf(aep)), to_ask: offersOpen(aep).map(({ offer, ask }) => ({ offer, ask })), to_do: workOpen(aep, { models }).map(({ work, say }) => ({ work, say })),
       summary: notes.length ? notes.map((note) => `${note.id}: ${note.what}`).join('. ') : 'nothing is noted for later',
     };
   }
@@ -225,12 +244,26 @@ export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = 
     if (!OFFERS.includes(what)) return stop(`${verb} to which: ${OFFERS.join(' or ')}`);
     const which = oneLine(flags.which).split(',').map((name) => name.trim()).filter(Boolean);
     const strange = which.filter((name) => !ROUTINES.includes(name));
-    if (what === 'routines' && verb === 'yes' && (!which.length || strange.length)) return stop(`yes to which routines: --which ${ROUTINES.join(',')}${strange.length ? `; ${strange.join(', ')} is none` : ''}`);
+    if (strange.length || (what === 'routines' && verb === 'yes' && !which.length)) return stop(`${verb} to which routines: --which ${ROUTINES.join(',')}${strange.length ? `; ${strange.join(', ')} is none` : ''}`);
+    if (what === 'logs' && which.length) return stop('--which goes with routines');
+    const said = oneLine(flags.said);
+    if (what === 'routines' && verb === 'yes' && !said) return stop('a routine runs only on the human\'s own yes: --said "<their words>". Where they have not said it, ask them');
     const offers = offersOf(aep);
+    const running = { ...runningOf(offers) };
+    if (what === 'routines' && verb === 'no' && which.length) {
+      // Ending some is no answer to an offer: the others go on, and so does the count to the next one.
+      for (const name of which) delete running[name];
+      writeJson(offersFile(aep), { ...offers, routines: { ...offers.routines, running } });
+      return { offer: what, ended: which, running: Object.keys(running), summary: `ended: ${which.join(', ')}. ${Object.keys(running).length ? `still accepted: ${Object.keys(running).join(', ')}` : 'none is left'}` };
+    }
+    // A yes adds to what runs, and a no to a new offer leaves it running.
+    if (verb === 'yes') for (const name of which) running[name] = { at, said };
     // The next time they are asked about routines is measured from the users there are now.
     const basis = what === 'routines' ? countsOf(aep) : null;
-    writeJson(offersFile(aep), { ...offers, [what]: { ...offers[what], ...(basis ? { basis } : {}), answer: { said: verb, at, ...(which.length && verb === 'yes' ? { which } : {}) } } });
-    return { offer: what, answer: verb, summary: `${verb} to ${what}${which.length && verb === 'yes' ? ` (${which.join(', ')})` : ''}, kept` };
+    const { asked } = offers[what] ?? {};
+    writeJson(offersFile(aep), { ...offers, [what]: { ...offers[what], ...(asked ? { asked: { ...asked, times: 0 } } : {}), ...(basis ? { basis, running } : {}), answer: { said: verb, at } } });
+    const on = basis ? Object.keys(running) : [];
+    return { offer: what, answer: verb, ...(basis ? { running: on } : {}), summary: `${verb} to ${what}, kept${on.length ? `. accepted and running: ${on.join(', ')}` : ''}` };
   }
   if (verb === 'done' || verb === 'try') {
     const found = notesIn(aep).filter((note) => note.id === what);

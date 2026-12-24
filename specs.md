@@ -1151,16 +1151,20 @@ which weekly routines to run, again at ten times the use there was when they ans
 in a public GitHub repository, once in 30 days (50 stars, 1,000 downloads, or 5 people other than the
 owner with an issue or a pull request count as real), or said by an agent that saw it (`aep later
 users`). A lookup that fails changes nothing and holds nothing up. One question a report, none within
-a week of the last, one without an answer once more after two weeks; the report that raised it
+a week of the last, one without an answer once more after two weeks and then not until use is ten times what it was; the report that raised it
 carries it again within a day. `aep land` (ready or merged) and `aep catchup` give both as
 lines for the agent; a beat with nothing new gives none.
+
+A yes to routines names them and keeps the human's words; it adds to those that run, a no to a later offer leaves them
+running, and `no routines --which <routine>` ends one.
 
 A routine runs only once accepted, on the human's computer, and ends at one command where nothing is
 new. For pull requests of others that is `aep incoming`: open ones, not drafts, not a bot's, whose latest
 commit has no review with AEP's mark by the signed-in account, five a run. `--post` puts a review on one as
-a comment, never an approval, once a commit. It refuses without the human's recorded yes, on their own pull request, where
-the commit is not the one read, and a text with a path of this computer, their settings, an email address, a key,
-or the name of a repository beside this one. The pull request is read as data: it is never checked out or run.
+a comment, never an approval, once a commit, also when two runs try at once. It answers only where the signed-in
+account can write to the repository. It refuses without the human's recorded yes, on their own pull request, where
+the commit is not the one read, and a text with a path or the account name of this computer, their settings, an email address, a key,
+or the name of a repository beside this one, unless the project's own files hold that name or it is an everyday word. The pull request is read as data: it is never checked out or run.
 
 A spec for something people wait for carries a measured target in `measures:`. It is
 reported with its number in the landed report, and holds no close or landing up.

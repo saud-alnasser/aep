@@ -96,6 +96,9 @@ forges than GitHub. The other projects.
 - A review is posted by a command and not by hand, since it is public and cannot be taken back: the command holds the yes, the commit that was read, and what is private.
 - The interview's line stands in the protocol, which all three ways in read, and not on three pages.
 - Making AEP faster went to `aep status`: it is the slowest thing every session waits for.
+- Review round 1 found seven important faults and five small ones; all twelve are fixed, none declined. The worst: one ref to a missing commit made AEP see no branches, and its sweep then removed a live builder's worktree.
+- The yes to a routine is kept with the human's own words, and the refusal no longer prints the command that lifts it. A hook that writes it from a picked option, as for merges, was left out: the answer often comes through a Claude project's conversation or an app without that hook, and the yes covers a comment, not a merge.
+- A path, name or address in a review counts as private where this computer has it; a word this project's files say already does not. Refusing `docs` or `checkout@v4.1.0` would have stopped most real reviews.
 - 5.11.0 merged first, on the human's word, and the 29 December date is gone, on theirs too: "you can release it when it's done. No need to wait."
 
 # Needs you

@@ -64,4 +64,4 @@ posted: it goes to the human alone.
 
 ## Ending one
 
-The human says stop: remove the task, then `aep later no routines`.
+The human says stop: remove its task, then `aep later no routines --which <routine>`. The others go on.

@@ -692,7 +692,10 @@ function withLine(text, heading, line) {
  * worktree or a folder never goes by a remembered answer.
  */
 function effortIndex(where, { fresh = false } = {}) {
-  if (fresh) askAgain();
+  if (fresh) {
+    askAgain();
+    if (listedRefs(where) === null) throw new Stop('git could not list the branches, so nothing is judged by them');
+  }
   const refs = localBranches(where);
   const base = resolveBase(where.repo);
   // What merged on the remote counts, as far as the last fetch saw: the base's
@@ -771,8 +774,8 @@ function specsOn(where, branches) {
     allowFail: true,
     input: branches.map((name) => `refs/heads/${name}:${where.aepRel}/efforts/${name}/spec.md\n`).join(''),
   });
-  const lines = (said ?? '').split(/\r?\n/);
-  // An answer cut short says nothing of the rest, so each is asked by itself.
+  const lines = said === null ? [] : said.split(/\r?\n/);
+  // No answer, or one cut short, says nothing of the rest, so each is asked by itself.
   if (lines.length !== branches.length) return new Set(branches.filter((name) => specOn(where, name, name)));
   // Each is asked about by itself further on, and this has answered it.
   for (const [at, name] of branches.entries()) answers?.said.set(JSON.stringify([where.repo, onRef(where, name, name), null]), { said: lines[at] === 'blob' ? '' : null, settled: false });
@@ -817,12 +820,21 @@ function recalled(where, base, copy) {
   };
 }
 
+const REF_NAMES = '%(refname)%00%(refname:short)%00%(objectname)%00%(symref:short)';
+
 /**
  * Every branch here and on a remote as last fetched: `[whole name, short name, commit, where a
  * remote's HEAD points, last commit in words]`. One question for all that asks about branches.
+ * The words make git open each commit, and one that is missing fails the whole listing, so
+ * then the names are asked for alone. Null where git cannot list them at all, which never
+ * means there are none.
  */
-const refsOf = ({ repo }) => (git(repo, ['for-each-ref', '--format=%(refname)%00%(refname:short)%00%(objectname)%00%(symref:short)%00%(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
-  .split(/\r?\n/).filter(Boolean).map((line) => line.split('\0'));
+function listedRefs({ repo }) {
+  const ask = (format) => git(repo, ['for-each-ref', `--format=${format}`, 'refs/heads', 'refs/remotes'], { allowFail: true });
+  const said = ask(`${REF_NAMES}%00%(objectname:short) %(contents:subject) (%(committerdate:relative))`) ?? ask(REF_NAMES);
+  return said === null ? null : said.split(/\r?\n/).filter(Boolean).map((line) => line.split('\0'));
+}
+const refsOf = (where) => listedRefs(where) ?? [];
 
 /** Each of them by its short name, with its commit. */
 const tipsOf = (where) => new Map(refsOf(where).map(([, name, commit]) => [name, commit]));
@@ -1141,7 +1153,7 @@ let lockDepth = 0;
  * deletion, so it is held for moments: one older than a minute was left by a
  * process that died. Reentrant within one process; released only by its owner.
  */
-function withLock(where, act) {
+export function withLock(where, act) {
   if (lockDepth > 0) {
     lockDepth += 1;
     try {
@@ -3082,7 +3094,7 @@ function withLater(run) {
       const where = locate(root);
       const aep = aepIn(where.main, where);
       if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; });
-      const lines = laterLines(aep, outcome.effort);
+      const lines = laterLines(aep, outcome.effort, { lock: (act) => withLock(where, act) });
       return lines.length ? { ...outcome, next: [outcome.next, ...lines].filter(Boolean).join('; ') } : outcome;
     } catch {
       return outcome;
@@ -6746,8 +6758,15 @@ const COMMANDS = {
   grants,
   may,
   tried,
-  later: (root, args) => { const where = locate(root); return later(aepIn(where.main, where), args); },
-  incoming: (root, args) => { const where = locate(root); return incoming({ repo: where.main, aep: aepIn(where.main, where), forge: (asked, input = null) => forge(where.main, asked, { input }) }, args); },
+  later: (root, args) => { const where = locate(root); return withLock(where, () => later(aepIn(where.main, where), args)); },
+  incoming: (root, args) => { const where = locate(root); return incoming({
+    repo: where.main, aep: aepIn(where.main, where),
+    forge: (asked, input = null) => forge(where.main, asked, { input }),
+    lock: (act) => withLock(where, act),
+    // A word this project's own files say already is no secret of another one.
+    says: (word) => git(where.main, ['grep', '-qiwF', '-e', word, 'HEAD'], { allowFail: true }) !== null,
+  }, args);
+  },
   prototype,
   upgrade,
 };
