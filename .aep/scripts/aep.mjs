@@ -2840,7 +2840,12 @@ function close(root, args, { keep = false } = {}) {
     fs.writeFileSync(spec.file, worked ? setField(text, 'took', spanWords(worked)) : text, 'utf8');
   }
   // The older way to say what slowed it: kept with the rest, the first two, and never a reason to refuse.
-  const unkept = friction.filter((line) => slowedBy(aepIn(where.main, where), effort, { what: line.replace(/\s+/g, ' ') }).stop);
+  let unkept = [];
+  try {
+    unkept = withLock(where, () => friction.filter((line) => slowedBy(aepIn(where.main, where), effort, { what: line.replace(/\s+/g, ' ') }).stop));
+  } catch {
+    unkept = friction;
+  }
   writeIndex(aepIn(surface, where));
   const commit = commitRecords(surface, where, stopReason ? `docs(${effort}): stopped` : `docs(${effort}): close`);
 
@@ -2959,13 +2964,13 @@ function rememberGate(where, effort, keys, about) {
  * has passed on the same files. A gate only the branch sets runs where the
  * caller asks for it with `proposals`; it never refuses a close.
  */
-function gateRun(where, { effort, surface, limit: asked = GATE_LIMIT, proposals = false, exact = false }) {
+function gateRun(where, { effort, surface, limit: asked, proposals = false, exact = false }) {
   const { command, proposed } = gateOf(where, surface);
   const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
   if (!about.command) return { state: 'none', ...about };
   // A gate that passed under a longer limit keeps it: close and land may have to run it again.
   const last = readPass(gateRecord(where, effort));
-  const limit = Math.max(asked, asked === GATE_LIMIT && last?.command === about.command && last.limit ? last.limit : 0);
+  const limit = asked ?? (last?.command === about.command && last.limit ? last.limit : GATE_LIMIT);
   about.limit = limit;
   const inForce = Boolean(command);
   const keys = gateKeys(where, effort, about.command, { tree: surface });
@@ -3062,8 +3067,8 @@ function unfinishedWork(where, { effort, surface }, states) {
 function gate(root, args) {
   const where = locate(root);
   const [wanted] = args.positional;
-  const limit = args.flags.limit === undefined ? GATE_LIMIT : Number(args.flags.limit);
-  if (!Number.isFinite(limit) || limit <= 0) throw new Stop('--limit needs a number of seconds');
+  const limit = args.flags.limit === undefined ? undefined : Number(args.flags.limit);
+  if (limit !== undefined && !(Number.isFinite(limit) && limit > 0)) throw new Stop('--limit needs a number of seconds');
   const whenTicked = Boolean(args.flags['when-ticked']);
   const idle = (reason) => ({ state: 'idle', reason, summary: `the gate did not run: ${reason}` });
   if (whenTicked && !gateOf(where).command) return idle('this repository sets no gate');
@@ -6786,6 +6791,11 @@ const COMMANDS = {
   later: (root, args) => {
     const where = locate(root);
     const aep = aepIn(where.main, where);
+    if (args.positional[0] === 'slowed' && typeof args.flags.by === 'string') {
+      // One effort counts once, however it is named.
+      const effort = pickEffort([...new Set([...effortIndex(where).keys(), ...mergedEfforts(where, resolveBase(where.repo))])], args.flags.by.replace(/^#/, ''));
+      if (effort) args = { ...args, flags: { ...args.flags, by: effort } };
+    }
     if (args.positional[0] !== 'report') return withLock(where, () => later(aep, args));
     const address = git(where.main, ['remote', 'get-url', primaryRemote(where.main) ?? 'origin'], { allowFail: true }) ?? '';
     return report({

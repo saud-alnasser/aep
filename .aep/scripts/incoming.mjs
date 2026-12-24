@@ -20,7 +20,7 @@ const MOST = 5;
 /** A run that began to post and never said how it went counts as dead after this. */
 const POSTING = 10 * 60000;
 /** Names that are everyday words in any review, and so say nothing of a project beside this one, or of whose account this is. */
-const PLAIN = new Set('admin administrator api app apps assets backend blog build client common config core data demo dev docs examples frontend infra lib main notes playground public root runner sandbox scripts server shared site src test tests tools ubuntu user utils web website work'.split(' '));
+export const PLAIN = new Set('admin administrator api app apps assets backend blog build client common config core data demo dev docs examples frontend infra lib main notes playground public root runner sandbox scripts server shared site src test tests tools ubuntu user utils web website work'.split(' '));
 const markOf = (commit) => `<!-- aep:review ${commit} -->`;
 const FIELDS = 'number,title,url,author,isDraft,headRefOid,changedFiles,additions,deletions,createdAt';
 
@@ -33,7 +33,7 @@ const parsed = (text) => {
 };
 
 /** The names of the repositories beside this one, which a public review never needs. */
-function besides(repo) {
+export function besides(repo) {
   try {
     const parent = path.dirname(repo);
     return fs.readdirSync(parent, { withFileTypes: true }).filter((item) => item.isDirectory() && item.name !== path.basename(repo) && item.name.length > 2 && fs.existsSync(path.join(parent, item.name, '.git'))).map((item) => item.name);

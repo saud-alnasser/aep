@@ -86,7 +86,7 @@ function idOf(kind, what) {
 export function notesIn(aep) {
   const dir = dirOf(aep);
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /^(?:chore|hard|slowed)-.*\.json$/.test(name)) : [];
-  return files.map((name) => ({ ...readJson(path.join(dir, name)), id: name.slice(0, -5) })).filter((note) => note.what && ['chore', 'hard', 'slowed'].includes(note.kind)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  return files.map((name) => ({ ...readJson(path.join(dir, name)), id: name.slice(0, -5) })).filter((note) => note.what && (['chore', 'hard'].includes(note.kind) || (note.kind === 'slowed' && Array.isArray(note.by)))).sort((a, b) => (a.at < b.at ? -1 : 1));
 }
 
 /** The models of the human's roster that a hard problem would go to. */
@@ -138,7 +138,7 @@ function offersOfSlow(aep) {
       then: `"I can't" and "I won't" are full answers, and it is never raised again: aep later yes|no ${note.id}`,
     })),
     ...(waiting && !reportsAt(aep) && !reportsAnswer() ? [{
-      offer: 'reports', about: {}, ask: `May AEP report what is wrong with AEP itself in its public repository, as issues under your GitHub account? You are asked this once, for all your projects. The first would read: "${waiting.draft.title}. ${waiting.draft.body}"`,
+      offer: 'reports', about: {}, ask: `May AEP report what is wrong with AEP itself in its public repository, as issues under your GitHub account? One answer holds for all your projects. The first would read: "${waiting.draft.title}. ${waiting.draft.body}"`,
       then: 'nothing is posted without a yes',
     }] : []),
   ];
@@ -148,8 +148,10 @@ function offersOfSlow(aep) {
 export function reportsAt(aep = null) {
   for (const file of [aep && path.join(aep, 'settings.local.md'), homeSettings()].filter(Boolean)) {
     try {
-      const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((text) => /\bAEP faults?\b/i.test(text) && !/^\s*#/.test(text));
-      if (line) return line.replace(/^\s*[-*]\s*/, '').trim();
+      // A preference is one line, which may be wrapped: it ends where the next one, a heading or an empty line begins.
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n(?=\s*(?:[-*#]|\r?\n|$))/).map((text) => oneLine(text).replace(/^[-*]\s*/, '')).filter((text) => !text.startsWith('#'));
+      const line = lines.find((text) => /\bAEP faults?\b/i.test(text)) ?? lines.find((text) => /\bAEP(?:['’]s)?(?: own)? (?:faults?|complaints?)\b|\b(?:faults?|complaints?) (?:of|about|with|in) AEP\b/i.test(text));
+      if (line) return line;
     } catch (error) {
       // A file nobody can read may hold such a line: then nothing is public either.
       if (error.code !== 'ENOENT') return `${path.basename(file)} could not be read`;
@@ -173,7 +175,8 @@ export function slowedBy(aep, by, { what, cost = '', fix = null, free = false },
   if (!known && /^slowed-[^\s]*-[0-9a-f]{4}$/.test(what)) return { stop: `no note is named ${what}: aep later lists them` };
   const again = known?.by.some((item) => item.effort === by) ?? false;
   const { id: _, ...was } = known ?? { kind: 'slowed', what, at, by: [] };
-  const note = { ...was, fix: known && !fix ? known.fix : fix ?? 'project', by: again ? was.by.map((item) => (item.effort === by && cost ? { ...item, cost } : item)) : [...was.by, { effort: by, cost, at }] };
+  // What the human answered stays theirs, whoever counts it next.
+  const note = { ...was, fix: known && (!fix || known.answer) ? known.fix : fix ?? 'project', by: again ? was.by.map((item) => (item.effort === by && cost ? { ...item, cost } : item)) : [...was.by, { effort: by, cost, at }] };
   writeJson(path.join(dirOf(aep), `${id}.json`), note);
   if (!free) writeJson(saidFile(aep, by), { at, ids: [...new Set([...said, id])] });
   return { ...note, id, again };
@@ -237,7 +240,16 @@ function raise(aep, open, { by, now, again, key }) {
  * then not until use has jumped.
  * The same report written again within a day carries the same one.
  */
-export const offerDue = (aep, { by, now = Date.now() }) => raise(aep, offersOpen(aep), { by, now, again: AGAIN, key: 'offer' });
+export function offerDue(aep, { by, now = Date.now() }) {
+  // Their yes to reports is for every project, so how often it was asked is counted over all of them.
+  const kept = readJson(reportsFile()) ?? {};
+  const from = `${aep} ${by}`;
+  const mine = kept.asked?.by === from && now - Date.parse(kept.asked.at) < SAME;
+  const free = !kept.asked || mine || (kept.asked.times < TIMES && now - Date.parse(kept.asked.at) >= AGAIN);
+  const due = raise(aep, offersOpen(aep).filter((item) => item.offer !== 'reports' || free), { by, now, again: AGAIN, key: 'offer' });
+  if (due?.offer === 'reports' && !mine) writeJson(reportsFile(), { ...kept, asked: { at: new Date(now).toISOString(), by: from, times: (kept.asked?.times ?? 0) + 1 } });
+  return due;
+}
 /** The one piece of noted work an agent may take up now, or null: told once a week at most, so two threads do not both start it. */
 export const workDue = (aep, { by, now = Date.now(), models = strongModels() }) => raise(aep, workOpen(aep, { models }), { by, now, again: APART, key: 'work' });
 

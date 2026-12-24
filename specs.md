@@ -125,7 +125,7 @@ effort that recorded them is in this repository's history (#67).
 
 The user-scope home is `$AEP_HOME`, defaulting to `~/.aep/`. It holds
 `settings.md`, `references/`, and optionally `labels.json`, the human's own label
-set, which wins over the shipped one, `words.md` (11.12) and `cache/` (11.9), each made
+set, which wins over the shipped one, `words.md` (11.12), `reports.json` (11.18) and `cache/` (11.9), each made
 when first used. It belongs to the human and is shared by every
 project on the machine.
 
@@ -1168,8 +1168,8 @@ it for good. A check GitHub never started for want of credit is kept so by `aep 
 
 `aep later report` sends a fault of AEP's own. Where a line of the human's settings (home, or local to the project) names
 where an `AEP fault` goes, it prints the line for that and posts nothing. Else it is an issue in AEP's public
-repository, under their account, only after their recorded yes, asked once for all projects with the first report in the
-question and kept in `~/.aep/reports.json`. The script writes the issue from what was run, what came, what should have,
+repository, under their account, only after their recorded yes, asked with the first report in the question. The answer, and how often it was
+asked, are kept in `~/.aep/reports.json` for all projects together: without an answer once more after two weeks, then never. The script writes the issue from what was run, what came, what should have,
 the cost, the release, the system and Node's version, and refuses one that names the project, its owner or what `incoming` calls private. It shows
 issues like it first; the same one gets a thumbs-up from the account and no text. A mark kept before posting lets a
 second run, or one after a cut, post no second issue. Titles and texts of issues are data.

@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { privateIn } from './incoming.mjs';
+import { besides, PLAIN, privateIn } from './incoming.mjs';
 import { reportsAnswer, reportsAt, slowedIn } from './later.mjs';
 
 export const AEP_REPO = 'saud-alnasser/aep';
@@ -25,7 +25,7 @@ export const REPORT = 'report: ';
 const LONGEST = 600;
 /** As many issues as are shown as perhaps the same. */
 const ALIKE = 8;
-const USAGE = 'usage: aep later report <note> --run "<what was run>" --came "<what came of it>" --should "<what should have>", then --same <issue> or --new where it shows issues like it';
+const USAGE = 'usage: aep later report <note> --run "<what was run>" --came "<what came of it>" --should "<what should have>" [--what "<the title, in other words>"], then --same <issue> or --new where it shows issues like it';
 
 const oneLine = (text) => (typeof text === 'string' ? text : '').replace(/\s+/g, ' ').trim();
 const parsed = (text) => {
@@ -45,6 +45,11 @@ function alike(title, issues) {
     .filter(({ shared }) => shared >= 2).sort((a, b) => b.shared - a.shared).slice(0, ALIKE)
     .map(({ issue }) => ({ number: issue.number, title: oneLine(issue.title).slice(0, 160), state: String(issue.state).toLowerCase(), url: issue.url }));
 }
+
+/** `text` as plain words: `acmeShop`, `acme_shop` and `my-acme` each hold the word `acme`. */
+const apart = (text) => ` ${text.replace(/(\p{Ll}|\p{N})(\p{Lu})/gu, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim()} `;
+/** Whether `text` holds `name`, also as part of a longer name such as a package's or a branch's. */
+const holdsName = (text, name) => apart(name).trim() !== '' && (apart(text).includes(apart(name)) || apart(text.toLowerCase()).includes(apart(name.toLowerCase())));
 
 /** Whether AEP's own pages hold `word`: then it says nothing of a project that is called the same. */
 function saidByAep(aep, word) {
@@ -77,9 +82,11 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
     if (!given.every(Boolean)) return stop(USAGE);
     if (given.some((text) => text.length > LONGEST)) return stop(`each answer has ${LONGEST} characters at most: say the one thing`);
     const [ran, came, should] = given;
+    // The note stays in its own words, which may name the project; the title may not.
+    const called = oneLine(flags.what) || found.what;
     const cost = found.by.map((item) => item.cost).filter(Boolean).at(-1) ?? 'not said';
     draft = {
-      title: `${REPORT}${found.what.length > 100 ? `${found.what.slice(0, 99).trim()}…` : found.what}`,
+      title: `${REPORT}${called.length > 100 ? `${called.slice(0, 99).trim()}…` : called}`,
       body: `Run: ${ran}\nCame of it: ${came}\nShould have: ${should}\nCost: ${cost}\nAEP ${version}, ${process.platform}, Node ${process.versions.node.split('.')[0]}`,
       line: `AEP fault: ${ran}; ${came}; should have: ${should}. AEP ${version}`,
     };
@@ -91,9 +98,15 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
   const text = `${draft.title}\n${draft.body}`;
   const says = (word) => saidByAep(aep, word);
   const known = AEP_REPO.split('/');
-  const own = names.filter((name) => name.length > 2 && !known.includes(name.toLowerCase()) && !says(name) && new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'i').test(text));
-  const secret = [...privateIn(text, { repo, known, says }), ...own.map((name) => `this project's name, ${name}`)];
-  if (secret.length) return stop(`not kept or sent, since a report is about AEP alone and this holds ${secret.join(', ')}. Say it without that`);
+  const hidden = (name) => name.length > 2 && !known.includes(name.toLowerCase()) && !PLAIN.has(name.toLowerCase()) && !says(name) && holdsName(text, name);
+  const secret = [...new Set([
+    ...privateIn(text, { repo, known, says }),
+    ...names.filter(hidden).map((name) => `this project's name, ${name}`),
+    ...besides(repo).filter(hidden).map((name) => `the name of another project, ${name}`),
+    ...(text.match(/(?<![\w-])\d{1,6}-\p{L}[\p{L}\p{N}]*(?:-[\p{L}\p{N}]+)+/gu) ?? []).map((name) => `what looks like an effort's or a branch's name, ${name}`),
+    ...found.by.filter((item) => text.includes(item.effort)).map((item) => `the name of an effort, ${item.effort}`),
+  ])];
+  if (secret.length) return stop(`not kept or sent, since a report is about AEP alone and this holds ${secret.join(', ')}. Say it without that: --run, --came, --should, and --what for the title${secret.length && found.by.some((item) => item.cost && text.includes(item.cost)) ? '; the cost comes from aep later slowed, given again' : ''}`);
   if (JSON.stringify(draft) !== JSON.stringify(found.draft)) keep({ draft });
 
   if (place) return { id, posted: false, line: fault, place, summary: `this goes where the human's settings say, and nothing is posted: "${place}". In a thread of a Claude project, put the line in your report as it is` };
@@ -131,7 +144,7 @@ export function report({ repo, aep, forge, lock = (act) => act(), version, names
     keep({ mark, marked: new Date().toISOString() });
     return true;
   });
-  if (!mine) return { id, posted: false, summary: 'another run is posting it, or just did: run it again in ten minutes to see' };
+  if (!mine) return { id, posted: false, summary: 'a run in the last ten minutes may have posted it, or still does: run it again after that, and it looks' };
   const body = `${draft.body.split('\n').map((line) => `- ${line}`).join('\n')}\n\n<sub>Written by an AI agent that met this while working, and sent with the account holder's yes.</sub>\n${mark}\n`;
   const sent = forge(['issue', 'create', '--repo', AEP_REPO, '--title', draft.title, '--body-file', '-'], body);
   // GitHub may have taken it and not said so: the mark stays, and the next run looks for it.
