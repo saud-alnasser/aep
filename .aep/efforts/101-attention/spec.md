@@ -15,12 +15,14 @@ report raises it once, at the moment it is worth their attention, as one questio
 
 1. **Speed.** A change to something people wait for gets a measured target, without being asked. A missed one is
    reported with its numbers, and holds nothing up.
-2. **Chores.** Flaky tests, dead code and old docs seen on the way are noted; when enough stand there, one question
-   offers a cleanup.
+2. **Chores.** Flaky tests, dead code and old docs seen on the way are cleaned up at once where that is easy and quick.
+   What is bigger is noted, and agents take it up between other work, with no question to the human.
 3. **Error logs.** Once a project has real users, one question offers to connect its error logs.
 4. **Too hard for now.** What agents could not do is kept with what was tried, why it failed and which models there
-   were; when a newer model is in the roster, one question offers to try again.
-5. **Saving usage.** Advice to a Claude project's conversation only.
+   were. A new model by itself sets nothing off: once the human's roster names one, each gets one limited try, and
+   what comes of it may suggest a change to the roster, which stays theirs.
+5. **Usage and order.** Nothing is spent for no gain, and never at a cost in quality or time. Nothing stands still
+   while other work is ready, what others wait for goes first, and finishing comes before starting more.
 6. **Weekly routines.** When a project first has real users, and after each major jump in them, one question offers
    the routines that fit it. In open source one reviews incoming pull requests, on the pull request, drawn.
 
@@ -43,6 +45,13 @@ top. [...] It is about the goal."
 
 "build the new version. Then after you finish it, tell me the version and give me a report explained about it."
 
+"Question shouldn't be passed to me. This is a technical thing. You already know the code base, so just clean it up
+if it's easy. [...] A newer model need to be careful. This helps you adjust in the roster already established."
+"of usage, but don't compromise quality." "Be smart about how you parallelize, schedule work, which work comes before
+the other. [...] So you're always making progress." "finishing is a mandatory. Half done, you don't just go with
+dozens of half dones. Be balanced."
+"Also, in 5.12, try to do some optimizations for performance."
+
 # Constraints
 - It stops at a ready pull request: no merge, release or plugin update before the human approved this version.
 - The interview is never skipped or shortened for the rule on attention: its topics and rounds stay.
@@ -57,15 +66,17 @@ top. [...] It is about the goal."
 
 # Checks
 - [ ] `aep later` keeps a chore and a too-hard note once however often it is given, from two worktrees into one list
-- [ ] A cleanup is offered at five chores, and after a no only at five more
-- [ ] A too-hard note is offered again only when the roster has a strong or frontier model it had not when it failed; a no waits for the next one
-- [ ] Error logs are offered once a project has real users, and never again after an answer; routines at the first real users and again at five times as many
-- [ ] One report raises one offer at most, never two within a week, and one with no answer not again for two weeks; a second run for the same effort says the same
+- [ ] Agents are told of a cleanup at five chores, once a week at most, and no question goes to the human
+- [ ] A too-hard note comes up again only when the roster has a strong or frontier model it had not when it failed, and gets one try for it, also when two threads ask
+- [ ] Error logs are offered once a project has real users, and never again after an answer; routines at the first real users and again at ten times as many
+- [ ] One report raises one question at most, never two within a week, and one with no answer not again for two weeks; a second run for the same effort says the same
 - [ ] `aep land` and `aep catchup` raise it; a quiet beat does not; users of a public GitHub repository are looked up at a merge, at most once a month, and a failed lookup changes nothing
 - [ ] `aep incoming` lists only others' pull requests whose current commit has no review yet, and says so in one line where there is none; it posts only where the human accepted the routine, once a commit, and refuses text with this computer's paths, an email address or another project's name
 - [ ] An effort whose measure misses its target closes, and its landed report shows the number beside the target
-- [ ] The pages say all six, with where a routine runs, what it uses, and that it posts in public under their account; the guide card tells the conversation of offers, routines and saving usage
+- [ ] The pages say all six, with where a routine runs, what it uses, and that it posts in public under their account; `waiting` says the order of work and that finishing comes first; the guide card tells the conversation of offers, usage and order
 - [ ] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit
+- [ ] The parts of AEP that run most often, or that every thread reads, are measured; the few slowest or wordiest are made faster or shorter with nothing they do changed, before and after in `measures:`
+- [ ] An installation of 5.10.2 upgrades straight to this release, skipping 5.11.0
 - [ ] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass
 
 # Out of scope

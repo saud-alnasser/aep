@@ -59,6 +59,8 @@ import { rewrite, survey } from './upgrade.mjs';
 import { carriedBy as broughtBy, clearCarried } from './carry.mjs';
 import { beating, dropBeat, keepLog, readEnd, readPass, runGate, seenIn, writePass, treeKey } from './gate.mjs';
 import { circleIn, endWait, nearTo, readWait, waitsOn, writeWait } from './waits.mjs';
+import { incoming } from './incoming.mjs';
+import { later, laterLines, noticeUsers } from './later.mjs';
 import { goalAgain, readRun } from './runs.mjs';
 import { NO_EFFORT, runningIn as programsRunningIn, alive, deleteFiles, endOne, footprintOf, forgetGone, namedIn, saidOf, say, settle } from './footprint.mjs';
 import {
@@ -3054,6 +3056,26 @@ function gate(root, args) {
     return { effort, ...gated, stop: reason, summary: `stopped: ${reason}` };
   }
   return { effort, ...gated, summary: `${effort}: the gate \`${gated.command}\` ${gated.remembered ? 'already passed on this tree' : `passed in ${gated.seconds} s`}${note}` };
+}
+
+/**
+ * A landing's outcome with what is noted for later and due now, and the one
+ * question worth the human's attention, where there is one. It is an extra: whatever fails here, the landing stands.
+ */
+function withLater(run) {
+  return (root, args) => {
+    const outcome = run(root, args);
+    if (!['ready', 'merged'].includes(outcome?.state)) return outcome;
+    try {
+      const where = locate(root);
+      const aep = aepIn(where.main, where);
+      if (outcome.state === 'merged' && readSettings(root).tracker === 'github') noticeUsers(aep, (asked) => { const said = forge(where.main, asked, { timeout: 10000 }); return said.ok ? said.stdout : null; });
+      const lines = laterLines(aep, outcome.effort);
+      return lines.length ? { ...outcome, next: [outcome.next, ...lines].filter(Boolean).join('; ') } : outcome;
+    } catch {
+      return outcome;
+    }
+  };
 }
 
 // --- land --------------------------------------------------------------------------------
@@ -6661,7 +6683,7 @@ const COMMANDS = {
   route,
   open: swept(open, 'before'),
   close: swept(withWakes((root, args) => close(root, args)), 'after'),
-  land: withWakes(land),
+  land: withLater(withWakes(land)),
   gate,
   long,
   wait,
@@ -6677,6 +6699,8 @@ const COMMANDS = {
   grants,
   may,
   tried,
+  later: (root, args) => { const where = locate(root); return later(aepIn(where.main, where), args); },
+  incoming: (root, args) => { const where = locate(root); return incoming({ repo: where.main, aep: aepIn(where.main, where), forge: (asked, input = null) => forge(where.main, asked, { input }) }, args); },
   prototype,
   upgrade,
 };
@@ -6841,6 +6865,12 @@ const USAGE = [
   '                                                        it stands: what the hook at a turn\'s end shows',
   '  tried [<effort>]                                      what merged work left for the human to try; with a',
   '                                                        name, they tried it',
+  '  later [chore <what>|hard <what> --tried <why>]        what is noted for later; adds a chore seen on the way,',
+  '        [try <note>|done <note>]                        or what was too hard; one try with a newer model; off',
+  '        [users <n> --from <where>]                      the list; how many use this; the human\'s answer to a',
+  '        [yes|no logs|routines [--which <name>,...]]     question. A landing and a catch-up say what is due',
+  '  incoming [<n> --post <file> --commit <sha>]           pull requests of others with no review yet, for the',
+  '                                                        weekly routine; --post: puts yours on one, in public',
   '  fold <effort> [--body <file>] [--bypass <why>]       the AEP fold that ends a pull request or issue',
   '       | --vision <slug> | read [<file>|-]              body: write it from the spec, or read one',
   '  launch <effort> [--app <app>] [--again]               start its thread, the way this app does: in Claude',

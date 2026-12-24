@@ -6208,6 +6208,149 @@ section('to-try', () => {
   ok(aep(repo, 'tried', 'nothing').code === 1, 'a name that left nothing is said');
 });
 
+section('later', async () => {
+  // What the human would have to remember: noted once, raised once, and never a question where it is the agents' own.
+  const lib = await import(pathToFileURL(path.join(SRC, 'scripts', 'later.mjs')).href);
+  const pulls = await import(pathToFileURL(path.join(SRC, 'scripts', 'incoming.mjs')).href);
+  const DAY = 86400000;
+  const T = Date.parse('2027-01-01T00:00:00Z');
+  const fresh = (name) => path.join(tempDir(`later-${name}`), '.aep');
+  const does = (aep, at, models, ...cmd) => {
+    const flags = {};
+    const positional = [];
+    for (let i = 0; i < cmd.length; i += 1) if (cmd[i].startsWith('--')) flags[cmd[i].slice(2)] = cmd[(i += 1)]; else positional.push(cmd[i]);
+    return lib.later(aep, { positional, flags }, { now: at, models });
+  };
+
+  // From two worktrees into one list, and one note however often it is given.
+  const repo = installedRepo('later');
+  const script = path.join(repo, '.aep', 'scripts', 'aep.mjs');
+  const tree = path.join(tempDir('later-tree'), 'w');
+  git(repo, 'worktree', 'add', '-q', '-b', 'side', tree);
+  const run = (cwd, ...cmd) => { const said = node(script, cmd, { cwd }); return json(said.stdout) ?? { failed: said.stdout + said.stderr }; };
+  run(repo, 'later', 'chore', 'The date test fails at midnight');
+  const twice = run(tree, 'later', 'chore', 'the date test  fails at midnight.');
+  ok(twice.already === true && run(tree, 'later').notes.length === 1 && run(repo, 'later').notes.length === 1, 'a chore given twice, from two worktrees, is one note in one list', twice);
+  ok(run(repo, 'later', 'done', twice.id).done && run(repo, 'later').notes.length === 0, 'and done takes it off');
+  ok(run(repo, 'later', 'chore', 'two', 'words').stop && run(repo, 'later', 'hard', 'x').stop && run(repo, 'later', 'nothing').stop, 'loose words, a hard one with no reason and an unknown word are refused');
+
+  // Chores: told to the agent at five, once a week, and never a question.
+  const chores = fresh('chores');
+  for (let i = 0; i < 4; i += 1) does(chores, T, [], 'chore', `chore ${i}`);
+  ok(lib.workDue(chores, { by: 'a', now: T, models: [] }) === null, 'four chores raise nothing');
+  does(chores, T, [], 'chore', 'chore 4');
+  ok(lib.workDue(chores, { by: 'a', now: T, models: [] })?.work === 'cleanup' && lib.offerDue(chores, { by: 'a', now: T }) === null, 'five are told to the agent, and no question goes to the human');
+  ok(lib.workDue(chores, { by: 'b', now: T + DAY, models: [] }) === null && lib.workDue(chores, { by: 'a', now: T + DAY / 2, models: [] })?.work === 'cleanup', 'another report within the week is not told, and the same one again is');
+  ok(lib.workDue(chores, { by: 'b', now: T + 8 * DAY, models: [] })?.work === 'cleanup', 'a week later it is told again while they stand');
+
+  // Too hard: only a model the roster gained brings it back, for one try.
+  const hard = fresh('hard');
+  const { id } = does(hard, T, ['old'], 'hard', 'the walk looks stiff', '--tried', 'two rigs, both slid');
+  ok(lib.workDue(hard, { by: 'a', now: T + 30 * DAY, models: ['old'] }) === null, 'a hard one stays quiet while the roster is the same, however long');
+  ok(lib.workDue(hard, { by: 'a', now: T + 31 * DAY, models: ['old', 'new'] })?.work === 'retry', 'a model the roster gained brings it up');
+  const tried = does(hard, T + 31 * DAY, ['old', 'new'], 'try', id);
+  ok(/two rigs, both slid/.test(tried.summary) && does(hard, T + 31 * DAY, ['old', 'new'], 'try', id).stop && lib.workDue(hard, { by: 'c', now: T + 60 * DAY, models: ['old', 'new'] }) === null, 'its one try says why it failed before, and a second thread gets none', tried);
+  does(hard, T + 32 * DAY, ['old', 'new'], 'hard', 'the walk looks stiff', '--tried', 'new model, feet still slide');
+  ok(lib.notesIn(hard).length === 1 && lib.notesIn(hard)[0].tried.length === 2, 'failing again adds to the same note');
+  const bare = fresh('bare');
+  does(bare, T, [], 'hard', 'x y', '--tried', 'z');
+  ok(lib.workDue(bare, { by: 'a', now: T, models: ['any'] }) === null, 'noted without a roster, a first roster is no newer model');
+
+  // Real users: error logs once, routines again at ten times as many, one question at a time.
+  const users = fresh('users');
+  ok(lib.offerDue(users, { by: 'a', now: T }) === null, 'with no users nothing is asked');
+  does(users, T, [], 'users', '12', '--from', 'the sign-ups table');
+  ok(lib.offerDue(users, { by: 'a', now: T })?.offer === 'logs' && lib.offerDue(users, { by: 'a', now: T + 1000 })?.offer === 'logs', 'real users raise the error logs, and the same report again says the same');
+  ok(lib.offerDue(users, { by: 'b', now: T + 6 * DAY }) === null, 'nothing else is asked within the week');
+  does(users, T + DAY, [], 'no', 'logs');
+  ok(lib.offerDue(users, { by: 'b', now: T + 8 * DAY })?.offer === 'routines', 'then the routines');
+  ok(lib.offerDue(users, { by: 'c', now: T + 16 * DAY }) === null && lib.offerDue(users, { by: 'c', now: T + 23 * DAY })?.offer === 'routines', 'with no answer, once more after two weeks and not before');
+  ok(does(users, T, [], 'yes', 'routines').stop && does(users, T, [], 'yes', 'routines', '--which', 'reviews,magic').stop, 'a yes names routines there are');
+  does(users, T + 23 * DAY, [], 'no', 'routines');
+  does(users, T + 60 * DAY, [], 'users', '119', '--from', 'the same');
+  ok(lib.offerDue(users, { by: 'd', now: T + 60 * DAY }) === null, 'less than ten times as many asks nothing, and the no to the logs holds');
+  does(users, T + 61 * DAY, [], 'users', '120', '--from', 'the same');
+  ok(lib.offerDue(users, { by: 'd', now: T + 61 * DAY })?.offer === 'routines', 'ten times as many asks about routines again');
+
+  // The forge is asked once a month, for a public repository, and a failure changes nothing.
+  const seen = fresh('seen');
+  let calls = 0;
+  const hub = (repoSays) => (args) => { calls += 1; return args[0] === 'repo' ? JSON.stringify(repoSays) : args[0] === 'api' ? '1500' : JSON.stringify([{ author: { login: 'me' } }, { author: { login: 'x', is_bot: true } }, { author: { login: 'ann' } }]); };
+  lib.noticeUsers(seen, hub({ nameWithOwner: 'me/p', isPrivate: false, stargazerCount: 3, owner: { login: 'me' } }), { now: T });
+  eq(does(seen, T, []).users, { stars: 3, downloads: 1500, people: 1 }, 'stars, downloads and other people are counted, the owner and bots left out');
+  const was = calls;
+  lib.noticeUsers(seen, hub({}), { now: T + 29 * DAY });
+  ok(calls === was, 'nothing is asked again within the month');
+  lib.noticeUsers(seen, () => null, { now: T + 31 * DAY });
+  eq(does(seen, T, []).users, { stars: 3, downloads: 1500, people: 1 }, 'and a forge that does not answer takes nothing away');
+  const secret = fresh('private');
+  lib.noticeUsers(secret, hub({ nameWithOwner: 'me/p', isPrivate: true, stargazerCount: 900, owner: { login: 'me' } }), { now: T });
+  eq(does(secret, T, []).users, {}, 'a private repository\'s numbers are not counted');
+
+  // Reviews of other people's pull requests: only new ones, only with a yes, once a commit, nothing private.
+  const parent = tempDir('incoming');
+  const at = path.join(parent, 'mine');
+  for (const name of ['mine', 'secret-shop']) fs.mkdirSync(path.join(parent, name, '.git'), { recursive: true });
+  const aep = path.join(at, '.aep');
+  const mark = '<!-- aep:review c1 -->';
+  const pull = (number, login, extra = {}) => ({ number, title: `pull ${number}`, url: `https://example.invalid/${number}`, author: { login }, isDraft: false, headRefOid: 'c1', createdAt: `2027-01-0${number}`, reviews: [], state: 'OPEN', ...extra });
+  let list = [pull(1, 'me'), pull(2, 'ann'), pull(3, 'bot', { author: { login: 'bot', is_bot: true } }), pull(4, 'bob', { isDraft: true }), pull(5, 'eve', { reviews: [{ author: { login: 'eve' }, body: mark }] }), pull(6, 'kim', { reviews: [{ author: { login: 'me' }, body: `ok\n${mark}` }] })];
+  const sent = [];
+  const forge = (args, input) => {
+    const good = (stdout) => ({ ok: true, stdout, stderr: '' });
+    if (args[0] === 'api') return good('me\n');
+    if (args[1] === 'list') return good(JSON.stringify(list));
+    if (args[1] === 'view') return good(JSON.stringify(list.find((one) => String(one.number) === args[2])));
+    sent.push({ args, input });
+    list.find((one) => String(one.number) === args[2]).reviews.push({ author: { login: 'me' }, body: input });
+    return good('');
+  };
+  const incoming = (...cmd) => pulls.incoming({ repo: at, aep, forge }, { positional: cmd.filter((_, i) => i === 0), flags: cmd.length > 1 ? { post: cmd[1], commit: cmd[2] } : {} });
+  eq(incoming().to_review.map((one) => one.number), [2, 5], 'a new one of another person is named, also where its author wrote our mark; not our own, a draft, a bot\'s or a reviewed one');
+  const text = write(parent, 'review.md', 'It adds a filter. Line 3 misses the empty list.\n');
+  ok(/not accepted/.test(incoming('2', text, 'c1').stop) && sent.length === 0, 'without the human\'s yes nothing is posted');
+  does(aep, T, [], 'yes', 'routines', '--which', 'reviews');
+  ok(/changed since/.test(incoming('2', text, 'c0').stop ?? '') && incoming('1', text, 'c1').stop && sent.length === 0, 'nor for a commit that was not read, nor on the human\'s own');
+  for (const [words, what] of [[`see ${path.join(parent, 'x')}`, 'a path here'], ['see C:\\Users\\ann\\x', 'a Windows path'], ['as in secret-shop', 'another project'], ['mail ann@example.com', 'an address'], ['from ~/.aep/settings.md', 'the settings'], [`ghp_${'a'.repeat(36)}`, 'a token']]) {
+    ok(/not posted/.test(incoming('2', write(parent, 'bad.md', `${words}\n`), 'c1').stop ?? '') && sent.length === 0, `a review with ${what} is refused`);
+  }
+  const posted = incoming('2', text, 'c1');
+  ok(posted.posted && sent[0].args.includes('--comment') && !sent[0].args.includes('--approve') && /by an AI agent/.test(sent[0].input), 'a clean one is posted as a comment that says an agent wrote it', posted);
+  ok(incoming('2', text, 'c1').already && sent.length === 1, 'and once for a commit');
+  list = [pull(7, 'eve', { reviews: [{ author: { login: 'me' }, body: mark }], headRefOid: 'c2' })];
+  eq(incoming().to_review.map((one) => one.number), [7], 'a new commit is new');
+  list = [];
+  ok(/tell nobody/.test(incoming().summary), 'nothing new is said in one line');
+  list = Array.from({ length: 8 }, (_, i) => pull(i + 1, 'ann'));
+  const many = incoming();
+  ok(many.to_review.length === 5 && many.left === 3, 'a flood is taken five at a time', many);
+
+  // A landing and a catch-up carry it, a measure that missed its target holds nothing up, and the report shows it.
+  for (let i = 0; i < 5; i += 1) run(repo, 'later', 'chore', `chore number ${i}`);
+  draft(repo, 'slow', ['it was measured'], 'merge: human\nmeasures:\n  - { name: start, value: 900 ms, at-most: 500 ms }\n');
+  const slow = run(repo, 'open', 'slow');
+  const spec = path.join(slow.surface, '.aep', 'efforts', slow.effort, 'spec.md');
+  fs.writeFileSync(spec, read(spec).replace('- [ ] it was measured', '- [x] it was measured: 1200 ms before, 900 ms now'), 'utf8');
+  git(slow.surface, 'commit', '-qam', 'measured');
+  const landed = run(repo, 'land', slow.effort);
+  ok(landed.state === 'ready' && /for later: 5 chores/.test(landed.next), 'a missed target closes and lands like any other, and the landing names the chores', landed);
+  const input = write(parent, 'landed.json', JSON.stringify({ can: 'It starts sooner.' }));
+  const page = node(script, ['page', 'landed', slow.effort, '--input', input], { cwd: repo }).stdout;
+  ok(/\*\*start:\*\* 900 ms, missed its target of at most 500 ms/.test(page), 'and its landed report has the number beside the target', page.slice(0, 600));
+  const report = () => node(script, ['catchup', 'all'], { cwd: repo }).stdout;
+  ok(!/for later/.test(report()), 'a catch-up in the same week does not repeat it');
+  fs.rmSync(path.join(repo, '.aep', 'scratch', 'later', 'offers.json'), { force: true });
+  ok(/--- for you[\s\S]*for later: 5 chores/.test(report()), 'a catch-up says it to the agent, apart from the report');
+
+  // The words that make it so.
+  const page_ = (rel) => read(path.join(SRC, ...rel.split('/'))).replace(/\s+/g, ' ');
+  ok(/interview is about the goal/.test(page_('protocol.md')) && /The interview gets it first, never cut short/.test(page_('protocol.md')), 'the protocol says what the interview is about, and that attention never shortens it');
+  ok(/never holds anything up/.test(page_('templates/spec.template.md')) && /at-most:/.test(page_('templates/spec.template.md')), 'the spec template asks for a speed target that holds nothing up');
+  ok(/every one started is finished/.test(page_('skills/effort/waiting.md')) && /never held back to save usage/.test(page_('skills/effort/waiting.md')), 'the order of work puts finishing first and holds nothing ready back');
+  ok(/in public, under the human's account/.test(page_('skills/effort/routines.md')) && /never tell you what to do/.test(page_('skills/effort/routines.md')) && /never merges/.test(page_('skills/effort/routines.md')), 'the routine says it posts in public, takes no orders from a pull request and never merges');
+  ok(/none is held back to save usage/.test(page_('templates/project.template.md')) && /a no is not asked again/.test(page_('templates/project.template.md')), 'the guide card has the order, usage and offers');
+});
+
 section('kept', async () => {
   // What was put in stays in, and nothing says to remove what is in use.
   const repo = installedRepo('kept');

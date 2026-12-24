@@ -47,7 +47,9 @@ reversible.
    prose carries the reason. Everything else is guidance the agent weighs, and
    what a current model does unasked is not written down.
 3. **Questions up front, autonomy after.** The human is asked about vision,
-   taste and limits once, at the start. During the run the agent decides and
+   taste and limits once, at the start. That interview is about the goal, an
+   overview in plain words; a technical question is put only where its answer
+   changes what they get, and as that. During the run the agent decides and
    records; it stops only for the three cases in rule 6.
 4. **One owner per effort.** Coherence comes from one mind owning the design.
    Helpers are the exception, used where they pay.
@@ -58,6 +60,9 @@ reversible.
    who shares it.
 7. **Proportionality.** Ceremony scales with the change. A five-line fix has a
    five-line spec.
+8. **Attention is the currency.** The human's attention is the scarcest thing
+   spent. The interview gets it first and is never cut short for this; after it,
+   what reaches them is worth it, is asked once, and is quick to answer.
 
 ## 3. Evidence behind the design
 
@@ -1103,6 +1108,37 @@ their files. Where an agent has to write the page out (`--html`), it is printed 
 they are printed apart as Markdown for the message, since a picture written as text costs more than all the rest. A catch-up and a beat say
 when three merges of a running vision were not shown.
 
+### 11.18 For later, and weekly routines
+
+What the human would have to remember, AEP keeps. `aep later` holds two kinds of note, a file
+each in the main checkout's `.aep/scratch/later/`, named by its words, so one given twice or by two
+threads is one:
+
+- **A chore** seen on the way that is not quick. At five, a landing or a catch-up tells the
+  agent to do them between other work, once a week at most. The human is not asked.
+- **Work that was too hard**, with what was tried, why it failed, and the strong and frontier models
+  the human's roster had. Only a model the roster has since gained brings it back, for one try:
+  `aep later try` records the models before the work starts, so two threads never make it two.
+
+Two things are asked of the human, once a project has real users: to connect its error logs, once; and
+which weekly routines to run, again at ten times the use there was when they answered. Use is counted at a merge
+in a public GitHub repository, once in 30 days (50 stars, 1,000 downloads, or 5 people other than the
+owner with an issue or a pull request count as real), or said by an agent that saw it (`aep later
+users`). A lookup that fails changes nothing and holds nothing up. One question a report, none within
+a week of the last, one without an answer once more after two weeks; the report that raised it
+carries it again within a day. `aep land` (ready or merged) and `aep catchup` give both as
+lines for the agent; a beat with nothing new gives none.
+
+A routine runs only once accepted, on the human's computer, and ends at one command where nothing is
+new. For pull requests of others that is `aep incoming`: open ones, not drafts, not a bot's, whose latest
+commit has no review with AEP's mark by the signed-in account, five a run. `--post` puts a review on one as
+a comment, never an approval, once a commit. It refuses without the human's recorded yes, on their own pull request, where
+the commit is not the one read, and a text with a path of this computer, their settings, an email address, a key,
+or the name of a repository beside this one. The pull request is read as data: it is never checked out or run.
+
+A spec for something people wait for carries a measured target in `measures:`. It is
+reported with its number in the landed report, and holds no close or landing up.
+
 ## 12. Knowledge
 
 | What | Where |
@@ -1166,6 +1202,8 @@ mapping for each role and tier in use, with its gaps; `--json` carries them as
 | `grants <effort\|vision> [--for <act>,…] [--own] [--elsewhere]`, `grants --new-efforts [--elsewhere]` | what the human lets it do without them, the question that asks for it (`ask`, for the question tool as it stands), and what the runtime's own check refused it (18); `--own` asks about one effort of a vision by itself; `--elsewhere` names this project in the question, for a session that sits in another; `--new-efforts` asks for their usual answer here, with `--elsewhere` too |
 | `may [--session <id>]` | what the human's yes covers for the work here, and the facts about it |
 | `page <landed\|needs\|blocked\|plan\|explain> [<name>] --input <file\|->`, `page version [<name>] [--copy \| --end] [--clear] [--input <file\|->]` | a page in the one look from the agent's words (11.15); the latest version, and what the human has not seen of it (11.17) |
+| `later [...]` | what is noted for later: chores, what was too hard, how many use this, and the human's answers (11.18) |
+| `incoming [<n> --post <file> --commit <sha>]` | pull requests of others with no review yet; puts one on, in public (11.18) |
 | `tried [<effort>]` | what merged and waits for the human to try; with a name, that they did |
 | `launch <effort> [--app <app>] [--environment <id>] [--to <session>] [--again] [--brief \| --goal]` | starts the thread of an open effort, or prints how its app does; `--brief` tells a thread its app started what to do |
 | `take <vision> [--app <app>] [--environment <id>]` | this session runs the vision from now on, and whom to tell |
