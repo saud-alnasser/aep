@@ -3,8 +3,8 @@ status: accepted
 title: AEP keeps the habits for you
 effort: medium
 time: "2h (one new script with its tests, two short pages, small edits to a few others, one review round and the long suite twice)"
-merge: auto             # the human's usual answer for this project, written by aep open
-bypass: allowed          # the human's usual answer for this project, written by aep open
+merge: human             # this one only, the human, 2026-12-24: "this is not a usual change [...] I need to approve it"
+bypass: never
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
 ---
@@ -24,6 +24,9 @@ report raises it once, at the moment it is worth their attention, as one questio
 6. **Weekly routines.** When a project first has real users, and after each major jump in them, one question offers
    the routines that fit it. In open source one reviews incoming pull requests, on the pull request, drawn.
 
+Two rules stand over them, in what every agent reads: the human's attention is the scarcest thing spent, best
+at the interview; and the interview is about the goal, an overview in plain words.
+
 # Context
 The human, 2026-12-24, in the Claude project:
 "so by it self adds the speed it targets but i don't want that it get hang on it, chores is a good one Logs is a good
@@ -35,8 +38,14 @@ first time [...] When it's an open source project, it suggests a routine for rev
 "when accepted that it reviews PRs, it does the reviews on the PR itself, visually, like explain. Then it notifies
 about when the routine triggers, then it notifies what needs attention. One thing I will give you, like as a rule,
 today with coding with agents, attention is the currency."
+"And the interview is not technical, not too much details, like an overview, some technicalities, but not over the
+top. [...] It is about the goal."
+
+"build the new version. Then after you finish it, tell me the version and give me a report explained about it."
 
 # Constraints
+- It stops at a ready pull request: no merge, release or plugin update before the human approved this version.
+- The interview is never skipped or shortened for the rule on attention: its topics and rounds stay.
 - Nothing runs on a timer unless the human accepted that routine. No new cost for a project with nothing to raise.
 - An unmet speed target never blocks a close or a landing, and starts no tuning beyond one fix of the biggest cause.
   A regression, or a check that ran and failed, is held as before.
@@ -56,6 +65,7 @@ today with coding with agents, attention is the currency."
 - [ ] `aep incoming` lists only others' pull requests whose current commit has no review yet, and says so in one line where there is none; it posts only where the human accepted the routine, once a commit, and refuses text with this computer's paths, an email address or another project's name
 - [ ] An effort whose measure misses its target closes, and its landed report shows the number beside the target
 - [ ] The pages say all six, with where a routine runs, what it uses, and that it posts in public under their account; the guide card tells the conversation of offers, routines and saving usage
+- [ ] The protocol says both rules in a few lines, the interview's for all three ways in, within its word limit
 - [ ] Each new assertion fails with its subject broken; `specs.md`, changelog and generated plugins agree; the whole suite and `aep check` pass
 
 # Out of scope
