@@ -6529,7 +6529,7 @@ section('slowed', async () => {
     for (const by of ['1-a', '2-b']) slow(no, 'The GitHub bill is unpaid', by, 'human');
     does(no, T, 'no', bill.id);
     for (let i = 3; i < 30; i += 1) slow(no, bill.id, `${i}-x`, 'human');
-    ok(asked(no, 0, 400).length === 0 && /the human answered these, so leave them out: The GitHub bill/.test(lib.slowedAsk(no, '40-y')) && /leave it out/.test(slow(no, bill.id, '41-z', 'human').next), 'after a no it is never raised, also as its count grows, and agents are told to leave it out');
+    ok(asked(no, 0, 400).length === 0 && /the human answered these, so leave them out: The GitHub bill/.test(lib.slowedAsk(no, '40-y')) && /the human answered this one: leave it out/.test(slow(no, bill.id, '41-z', 'human').next), 'after a no it is never raised, also as its count grows, and agents are told to leave it out');
 
     const moved = slow(no, bill.id, '50-m', 'project');
     ok(moved.fix === 'human' && !moved.report && lib.workDue(no, { by: 'm', now: T, models: [] }) === null, 'nor does another fixer bring it back', moved);
@@ -6559,7 +6559,7 @@ section('slowed', async () => {
     const inShop = slow(named, 'aep land in shop repeats the gate', '1-a', 'aep');
     ok(/--what/.test(tell(named, inShop.id, FAULT).stop ?? '') && tell(named, inShop.id, { ...FAULT, what: 'aep land repeats the gate' }).line, 'a note that names the project is reported under another title');
     fs.mkdirSync(path.join(path.dirname(mine), '..', 'secret-shop', '.git'), { recursive: true });
-    ok(/another project/.test(tell(mine, id, { ...FAULT, came: 'as in secret-shop' }).stop ?? ''), 'and one with the name of a project beside this one');
+    ok(/another project/.test(tell(mine, id, { ...FAULT, came: 'as in secret-shop' }).stop ?? '') && /the name of another project, secret-shop/.test(tell(mine, id, { ...FAULT, came: 'as in secret_shop_api' }).stop ?? ''), 'and one with the name of a project beside this one');
     ok(tell(mine, id).stop && tell(mine, id, { run: 'x' }).stop && tell(mine, 'slowed-x').stop, 'one with a part missing, or about no note, is refused');
     const waits = tell(mine, id, FAULT);
     ok(waits.posted === false && /^AEP fault: aep land on a closed effort; .*AEP 9\.9\.9$/.test(waits.line) && sent.length === 0, 'with no yes nothing is posted', waits);
