@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.12.0
+**Version:** 5.13.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -577,7 +577,7 @@ spec has its `time:` alone.
 | scout | a wide read-only question that would flood the owner's context | `scout` |
 | lookup | a fact written in a place the owner can name, whose fetching would flood that context | `lookup` |
 | reviewer | the built effort needs eyes that did not write it (11.5) | `reviewer` |
-| eye | 3D work, a mockup or a lasting proposal, before the human first sees it (11.6) | `eye` |
+| eye | 3D work, a mockup or a lasting proposal, before the human first sees it; any other new or redesigned screen, its reading (11.6) | `eye` |
 | builder | a large slice with its own files and checks and no shared design decisions | `builder` |
 
 At most three at once, each at its level (11.9). Never for work a handful of tool calls finishes, to
@@ -636,9 +636,13 @@ A screen carries what it means in its look, the same on every screen: one meanin
 for a colour, a shape or a weight, what matters first and largest, few sizes of
 type that rank, even spaces, and what can be pressed looking so. A press does
 something, or opens what cannot stand on the screen: what fits in the open is never
-put behind a tab, a filter, a fold or a hover. A number stands with what it is out
-of, a few things are named rather than counted, and decoration that says nothing
-goes. A project's own design system stands before this.
+put behind a tab, a filter, a fold or a hover. A sign, a colour, a bar or a place comes before
+words; a colour still has its sign or word, and a screen reader the word. An explanation too long for the open
+comes by press or focus, never by hover alone. A number stands alone with its unit, a
+short label and what it is out of, never inside a sentence; a few things are named rather than
+counted. Every text and figure belongs to a group or a list, and a list is tried with one item and with fifty.
+A thing appears when it can be used. A redesign takes the old design out, and names what it left. A word or an
+ornament that says nothing goes. A project's own design system stands before this.
 
 Everything a person sees in one product looks made by the same artist. Where parts are made
 apart, one thread holds the look: the piece the human liked is the reference, and what makes it
@@ -660,8 +664,16 @@ to three gaps and what to leave alone, or says that nothing is worth another pas
 and compares no versions. The maker declines what is wrong, does one pass on the rest, the second of the two, undoes
 a change that closed no gap, and says with a before and an after whether the result is acceptable
 and whether another run would pay. More runs come only from the human: "again" is one, and "all the way"
-goes on until a look finds nothing that matters or a pass closes no gap, each look by a new helper. No other
-screen gets one, nor a small change, what a test can judge, or work the human is giving remarks on.
+goes on until a look finds nothing that matters or a pass closes no gap, each look by a new helper. None goes to
+a small change, what a test can judge, or work the human is giving remarks on.
+
+The look also reads: from the picture alone, it names each text, number, sign or colour whose meaning is not
+there, what belongs to no group or is left over from an older design, what shows before it can be used, and the words that can go. The reading is
+part of the one look and its one pass. Any other screen that is new or redesigned gets the reading alone, once an
+effort when all its screens had their first pass, from the pictures and a line on what is fixed, faked or busy. The reason: agents broke the rule on numbers with it in their brief, and a
+maker knows what each number means. Tried on 2026-12-24 on one invented screen with nine known faults:
+the eye as it was named three, with the reading eight, and the reading alone nine, at about
+8,000 tokens and 14 seconds.
 
 A proposal that is costly to undo or adds something lasting gets one such look before it goes to
 the human: whether it is worth it, and when. The helper is not told what the owner recommends.

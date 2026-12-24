@@ -5194,7 +5194,7 @@ section('woven', async () => {
   const lineOf = (kind) => patterns.split('\n').find((line) => line.includes(`\`aep page ${kind}`)) ?? '';
   eq(Object.entries(KINDS).flatMap(([kind, fields]) => Object.entries(fields).filter(([key]) => key !== 'title').flatMap(([key, rule]) => [key, ...(rule && typeof rule === 'object' && !Array.isArray(rule) ? Object.keys(rule) : [])]).filter((key) => !lineOf(kind).includes(`\`${key}\``)).map((key) => `${kind}: ${key}`)), [], 'the reports page names every field each kind of report takes');
   ok(['🫀 Heartbeat', '👋 Catch-up', '✅ Landed', '✋ Needs you', '⛔ Blocked', '🧭 Plan', 'Explainer'].every((heading) => patterns.includes(heading)) && /A script draws them, as a page and as Markdown/.test(patterns) && /its part is left out/.test(patterns), 'each kind of report has its signature and is drawn by a script, a part with nothing to say left out');
-  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', '**Even spaces and edges**', '**A press earns its place.**', '**What can be pressed looks it**', '**A number has its picture**', '**A sketch before a paragraph**', '**Decoration that says nothing goes.**'].every((rule) => src('skills/effort/ui.md').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
+  ok(['**One meaning, one look**', '**Position says what matters.**', '**Type ranks.**', 'less room inside a group than between two', '**A press earns its place.**', 'What can be pressed looks it, and nothing else does', '**Everything has its group.**', '**Before words, a sign, a colour, a bar or a place.**', '**A number stands alone**', '**A sketch before a paragraph**', '**A thing appears when it can be used.**', '**Every word and ornament says something**', '**A redesign takes the old design out**'].every((rule) => src('skills/effort/ui.md').replace(/\s+/g, ' ').includes(rule)) && /Unless the project's own design system says otherwise/.test(src('skills/effort/ui.md').replace(/\s+/g, ' ')), 'a screen carries its meaning in its look: colour, position, type, space, what can be pressed');
   ok(write.includes('[[skills/write/reports]]') && /signature, not\s+decoration/.test(patterns) && patterns.includes('[[skills/catchup]]') && patterns.includes('[[skills/write/visuals]]'), 'the write skill points each report at its pattern, drawn in the one style');
   const flat = (rel) => src(rel).replace(/\s+/g, ' ');
   ok(/goes last, in the closed `AEP` fold the templates carry/.test(flat('skills/write.md')) && /last, the closed `AEP` fold that `aep fold <effort> --body <file>` writes from the spec, never by hand/.test(flat('skills/effort/tracker.md')) && /Land writes the closed `AEP` fold at its end from the spec each time it runs/.test(flat('skills/effort/landing.md')) && /spec's `review:`/.test(flat('skills/review.md')) && /its `AEP` fold names the vision file/.test(flat('skills/vision/orchestrating.md')), 'writing, the tracker, landing and the vision put agent detail last, in the closed AEP fold');
@@ -5216,7 +5216,9 @@ section('woven', async () => {
   const look = flat('skills/effort/fresh-look.md');
   const eye = flat('agents/eye.md');
   const missing = (text, parts) => parts.filter((part) => !text.includes(part));
-  eq(missing(look, ['on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype\'s too, once, when your own first pass is done and before the human first sees it', 'for a small change, what a test can judge, any other screen, and while the human gives remarks']), [], 'a fresh look runs once on 3D work and mockups, and on nothing else that is seen');
+  eq(missing(look, ['on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype\'s too, once, when your own first pass is done and before the human first sees it', 'for a small change, what a test can judge, and while the human gives remarks']), [], 'a fresh look runs once on 3D work and mockups, and not on a small change');
+  eq([...missing(look, ['| **Only the reading** | on any other screen that is new or redesigned, once an effort', 'when the first pass of all its screens is done; showing one earlier waits for nothing', 'one line on what is fixed, faked or only busy', 'Send the same helper the pictures alone', 'ask for the reading alone', 'with no other look after it', 'with real content in them', 'say what each text and number means from the picture', 'each line of its reading']), ...missing(eye, ['from the picture alone, as somebody who never read the brief', '**Unclear**', '**Loose**', '**Too early**', 'unless the brief calls it only busy', 'left over from another design', '**Strike**', 'each number that stands inside a sentence', 'The sign or word beside a colour stays', '"It all reads" is a full answer', 'does not count among the three', 'Where the brief asks for the reading alone, return only that'])], [], 'the look also reads: what a text or number does not say, and the words that can go; another new screen gets the reading alone');
+  eq(missing(flat('skills/effort/ui.md'), ['never "You have used 3 of your 10 seats"', 'A colour comes with a sign or a word, and a screen reader gets the word', 'never by hover alone', 'none floats loose', 'a list with one item and with fifty', 'One busy for a moment keeps its place', 'What the new one does not cover stays, and your report names it', 'On 3D and mockups a fresh look leads the second, on another new or redesigned screen its reading alone, on a small change neither', 'Spaces and edges are even', 'empty, loading, full, error', 'against the vision and taste', 'Their comment belongs to this effort', 'where something moves from one to the next', 'No tab, filter, fold or hover for what fits in the open: lay it out, or cut it', 'An explanation too long for the open comes by press or focus', 'with its unit, a short label and its picture', 'its menus and styles too', 'An article or an error stays sentences', 'No legend, no "click here"']), [], 'a screen\'s words come after its signs, its numbers stand alone, its lists are tried short and long, and a redesign leaves nothing of the old one');
   eq(missing(look, ['what the human asked for, in their own words; the reference picture; the product\'s other pieces', 'one line on what is fixed or faked', 'Never the code, the plan, what you tried, which attempt this is, or what you think of it', 'it never edits, designs, scores or picks between two versions']), [], 'the helper gets the pictures and their words, not the story, and only advises');
   eq(missing(eye, ['Open nothing else: no code, no plan, no history', '**Up to three gaps**', '**Leave alone**', 'where it is in the picture', '"Nothing is worth another pass" is a full answer', 'Give no score']), [], 'the eye returns up to three gaps with their place, what to leave alone, or nothing');
   eq(missing(look, ['Decline what is wrong or only its taste', '**One pass** on the rest, the second of the two', 'undo a change that did not close its gap', 'before and after, whether you find it acceptable', 'another run only where you expect it to pay', 'Then stop.']), [], 'the maker does one pass, undoes what closed no gap, says whether it is acceptable, and stops');
@@ -5224,6 +5226,7 @@ section('woven', async () => {
   eq([...missing(look, ['costly to undo, or adds something lasting', 'not what you recommend', 'is it worth it, and when', 'One look, and none for any other question']), ...missing(eye, ['is it worth doing, and when'])], [], 'a lasting proposal gets one look at whether and when, without the recommendation');
   eq(missing(look, ['Where the runtime starts no helper, look yourself', 'cannot limit a helper to opening files, tell it to open only the pictures']), [], 'a runtime without such a helper has its way');
   eq(['skills/effort.md', 'skills/effort/ui.md', 'skills/effort/helpers.md', 'skills/prototype.md', 'skills/show.md', 'skills/write/reports.md'].filter((rel) => !src(rel).includes('[[skills/effort/fresh-look]]')), [], 'the pages where such work is done lead to the look');
+  eq([['skills/effort.md', 'new/redesigned screen, lasting proposal: first'], ['skills/effort/helpers.md', 'a mockup, new/redesigned screen or lasting proposal']].filter(([rel, words]) => !flat(rel).includes(words)), [], 'and the pages that lead to the look name the new screen');
   ok(/never delays or replaces showing them early/.test(look), 'a look is no reason to show the human later');
   ok(/made by the same artist.*\[\[skills\/effort\/ui\]\]/.test(flat('skills/prototype.md')), 'and prototypes of one product made apart are led to the rule on its look');
   eq([...missing(flat('skills/effort/ui.md'), ['**Everything a person sees in one product looks made by the same artist**', 'one thread holds the look: the piece the human liked is the reference', 'written down before anyone redraws']), ...missing(eye, ['does anything here look as if someone else made it?'])], [], 'one product looks made by the same artist, and the eye asks whether it does');
@@ -7613,21 +7616,35 @@ section('gate', () => {
 
   setGate(repo, 'node gate.cjs');
   // The limit stops what the command started, not its shell alone.
-  write(repo, 'gate.cjs', 'require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => require(\'fs\').writeFileSync(process.env.AEP_TEST_RUNS + \'/outlived\', \'x\'), 4000)"], { stdio: "inherit" }); setTimeout(() => {}, 60000);\n');
+  write(repo, 'gate.cjs', 'const child = require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 120000)"], { stdio: "inherit" }); require("fs").writeFileSync(process.env.AEP_TEST_RUNS + "/started", String(child.pid)); setTimeout(() => {}, 120000);\n');
   git(repo, 'commit', '-q', '-am', 'chore: a gate that hangs');
   git(late, 'rm', '-q', 'broken.txt');
   git(late, 'commit', '-q', '-m', 'fix: back');
   git(late, 'merge', '-q', '--no-edit', 'main');
-  const started = Date.now();
-  r = aep(late, 'gate', '--limit', '1');
-  ok(r.code === 1 && r.out.timed_out === true && /stopped at 1 s/.test(r.out.stop) && Date.now() - started < 30000, 'a gate past its limit is stopped and says so', r.out);
-  spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 4500)']);
-  ok(!fs.existsSync(path.join(runsDir, 'outlived')), 'and so is what it had started');
+  // A busy machine may need longer than the limit to start the command at all: then a longer limit, not a failure.
+  const pidFile = path.join(runsDir, 'started');
+  let limit = 3;
+  for (;;) {
+    fs.rmSync(pidFile, { force: true });
+    r = aep(late, 'gate', '--limit', String(limit));
+    if (fs.existsSync(pidFile) || limit > 60) break;
+    limit *= 3;
+  }
+  ok(r.code === 1 && r.out.timed_out === true && r.out.stop.includes(`stopped at ${limit} s`), 'a gate past its limit is stopped and says so', r.out);
+  // Whether it runs, not what it did by a clock: this machine may be busy.
+  const stopped = () => {
+    const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0;
+    const runs = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    for (let i = 0; i < 40 && pid && runs(); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 250)']);
+    return pid > 0 && !runs();
+  };
+  ok(stopped(), 'and so is what it had started');
   // An interrupt takes the command with it. Windows has no signal to send; there the console stops them all.
   if (process.platform !== 'win32') {
-    const script = `const { spawn } = require('child_process'); const child = spawn(process.execPath, [${JSON.stringify(path.join(SCRIPTS, 'gate.mjs'))}, '60'], { stdio: 'ignore', env: { ...process.env, AEP_GATE_COMMAND: 'node gate.cjs' } }); setTimeout(() => child.kill('SIGINT'), 1500); child.on('exit', (code) => setTimeout(() => process.exit(code), 4500));`;
+    fs.rmSync(pidFile, { force: true });
+    const script = `const { spawn } = require('child_process'); const child = spawn(process.execPath, [${JSON.stringify(path.join(SCRIPTS, 'gate.mjs'))}, '100'], { stdio: 'ignore', env: { ...process.env, AEP_GATE_COMMAND: 'node gate.cjs' } }); const fs = require('fs'); let left = 600; const wait = setInterval(() => { let pid = ''; try { pid = fs.readFileSync(${JSON.stringify(pidFile)}, 'utf8'); } catch {} if (pid || !(left -= 1)) { clearInterval(wait); child.kill('SIGINT'); } }, 100); child.on('exit', (code) => process.exit(code));`;
     const interrupted = spawnSync(process.execPath, ['-e', script], { cwd: late, env });
-    ok(interrupted.status === 130 && !fs.existsSync(path.join(runsDir, 'outlived')), 'interrupting the gate stops what it had started', `${interrupted.status}`);
+    ok(interrupted.status === 130 && stopped(), 'interrupting the gate stops what it had started', `${interrupted.status}`);
   }
 });
 

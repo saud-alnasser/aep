@@ -11,7 +11,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
   - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
-  - [[skills/effort/fresh-look]]: 3D work or a mockup is about to be seen by the human for the first time, they ask to look again or go all the way, or you are about to recommend something costly to undo or lasting
+  - [[skills/effort/fresh-look]]: 3D work or a mockup is about to be first seen by the human, a new or redesigned screen works, they ask to look again or go all the way, or you will recommend something costly to undo or lasting
   - [[skills/effort/grants]]: asking what an effort or a vision may do by itself, deciding whether a question needs the human, or a required check never ran: out of credit, a quota, an outage
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/in-a-project]]: working in a thread that a Claude project started: before asking the human anything, giving a report, or drawing, and once the effort has its number
@@ -57,14 +57,13 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
-  - [[skills/write/explain]]: explaining to the human an idea, a change, a plan with several parts, how something works, or options that differ in kind
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
   - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, card, time or heading to use
 
 ## Agents
 
 - [[agents/builder]]: a large, genuinely independent slice of an effort, with its own files and its own checks, is worth building in parallel
-- [[agents/eye]]: 3D work, a mockup or a lasting proposal needs one look from someone who saw none of the work
+- [[agents/eye]]: 3D work, a mockup, a new screen or a lasting proposal needs one look from someone who saw none of the work
 - [[agents/lookup]]: a fact stands written in a place you can name, and fetching it would fill your context: a line on a web page, the errors in a long log, the files that mention a word
 - [[agents/reviewer]]: a finished change needs judging by someone who did not write it, against what was asked
 - [[agents/scout]]: a wide read-only question can be answered beside the work: searching a large codebase, reading many documents, or comparing libraries
@@ -102,9 +101,9 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.12.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.13.0): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts
 
-- 26 implemented, under efforts/
+- 27 implemented, under efforts/
