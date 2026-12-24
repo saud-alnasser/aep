@@ -2957,7 +2957,7 @@ function gateRemembered(where, effort, keys, exact) {
 }
 
 function rememberGate(where, effort, keys, about) {
-  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString() });
+  if (keys.whole && keys.work) writePass(gateRecord(where, effort), { ...keys, command: about.command, at: new Date().toISOString(), ...(about.limit > GATE_LIMIT ? { limit: about.limit } : {}) });
 }
 
 /**
@@ -2965,10 +2965,14 @@ function rememberGate(where, effort, keys, about) {
  * has passed on the same files. A gate only the branch sets runs where the
  * caller asks for it with `proposals`; it never refuses a close.
  */
-function gateRun(where, { effort, surface, limit = GATE_LIMIT, proposals = false, exact = false }) {
+function gateRun(where, { effort, surface, limit: asked = GATE_LIMIT, proposals = false, exact = false }) {
   const { command, proposed } = gateOf(where, surface);
   const about = { command: command || (proposals ? proposed : '') || '', ...(proposed !== undefined ? { proposed } : {}) };
   if (!about.command) return { state: 'none', ...about };
+  // A gate that passed under a longer limit keeps it: close and land may have to run it again.
+  const last = readPass(gateRecord(where, effort));
+  const limit = Math.max(asked, asked === GATE_LIMIT && last?.command === about.command && last.limit ? last.limit : 0);
+  about.limit = limit;
   const inForce = Boolean(command);
   const keys = gateKeys(where, effort, about.command, { tree: surface });
   if (gateRemembered(where, effort, keys, exact)) return { state: 'passed', remembered: true, in_force: inForce, ...about };
@@ -3006,7 +3010,7 @@ function indexForGate(where, effort, surface) {
 function gateReason(gated) {
   if (gated.wrote) return `the gate \`${gated.command}\` passed but left files git sees: ${gated.wrote.join(', ')}. Commit them, or have git ignore them`;
   if (gated.moved) return `the gate \`${gated.command}\` passed, but files changed while it ran, so it did not judge what is here now. Run it again`;
-  if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate`;
+  if (gated.timed_out) return `the gate \`${gated.command}\` was stopped at ${gated.limit} s. Find what hangs; a suite that needs longer belongs in CI, with a faster command as the gate, or passes first under aep gate <effort> --limit <seconds>, which close and land then go by`;
   return `the gate \`${gated.command}\` failed (exit ${gated.status}). Fix what it names; the whole output is in ${gated.log}`;
 }
 
@@ -3076,7 +3080,8 @@ function gate(root, args) {
   const putBack = indexForGate(where, effort, surface);
   let gated;
   try {
-    gated = gateRun(where, { effort, surface, limit, proposals: true });
+    // A longer limit is asked for so that close and land can go by this pass, and they go by every file.
+    gated = gateRun(where, { effort, surface, limit, proposals: true, exact: !whenTicked && limit > GATE_LIMIT });
   } finally {
     putBack();
   }

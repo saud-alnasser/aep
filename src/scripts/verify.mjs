@@ -7579,6 +7579,18 @@ section('gate', () => {
   r = aep(repo, 'land', 'records');
   ok(r.code === 0 && r.out.state === 'ready' && fs.statSync(path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json')).mtimeMs === stamped, 'landing then takes that pass for the closed branch', r.out);
 
+  // A gate longer than the usual limit: its pass after a tick is one close and land go by, and its limit stays.
+  draft(repo, 'lengthy', ['works']);
+  r = aep(repo, 'open', 'lengthy');
+  const lengthy = path.join(r.out.surface, '.aep', 'efforts', r.out.effort, 'spec.md');
+  const lengthyPass = path.join(repo, '.aep', 'scratch', r.out.effort, 'gate.json');
+  r = aep(repo, 'gate', 'lengthy', '--limit', '1700');
+  tick(lengthy);
+  r = aep(repo, 'gate', 'lengthy', '--limit', '1700');
+  ok(r.out.state === 'passed' && r.out.remembered === false && json(read(lengthyPass)).limit === 1700, 'aep gate with a longer limit judges every file, so a tick has it run again', r.out);
+  r = aep(repo, 'close', 'lengthy');
+  ok(r.code === 0 && r.out.gate?.remembered === true && json(read(lengthyPass)).limit === 1700, 'and close goes by that pass, and keeps its limit for a later run', r.out);
+
   // land may make the worktree itself, and setup may change files there that the branch does not hold.
   write(repo, 'source.txt', '1\n');
   write(repo, 'generated.txt', '1\n');
