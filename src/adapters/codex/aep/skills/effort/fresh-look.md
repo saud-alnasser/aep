@@ -12,7 +12,7 @@ what the human will object to most, so it never delays or replaces showing them 
 | | |
 | --- | --- |
 | **Run it** | on 3D work and mockups (screens that show a look before it is built for real, to see or to click through), a prototype's too, once, when your own first pass is done and before the human first sees it; on a proposal, below |
-| **Only the reading** | on any other screen that is new or redesigned, once an effort, when your own first pass is done |
+| **Only the reading** | on any other screen that is new or redesigned, once an effort, when your own first pass is done and before the human first sees it |
 | **Leave it out** | for a small change, what a test can judge, and while the human gives remarks: then they are the fresh eye |
 
 ## A refinement run: one look, one pass
@@ -38,7 +38,7 @@ what the human will object to most, so it never delays or replaces showing them 
 ## The reading, on other screens
 
 Send the same helper the pictures alone, one for each screen in one go, with real content in them, and
-ask for the reading alone. A rule does not keep a number out of a sentence, and whoever made the
+ask for the reading alone; its model is picked as above. A rule does not keep a number out of a sentence, and whoever made the
 screen knows what each one means, so somebody who does not has to read it. Judge what comes back
 as above, and mend it in your second pass, with no other look after it.
 
@@ -62,5 +62,6 @@ One look, and none for any other question.
 ## Without such a helper
 
 Where the runtime starts no helper, look yourself: the human's words first, then the
-pictures alone, and name the three weakest things before you defend any. Where it
+pictures alone, and name the three weakest things before you defend any. For the reading, say what each text and number
+means from the picture, and strike what can go. Where it
 cannot limit a helper to opening files, tell it to open only the pictures.

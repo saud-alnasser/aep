@@ -637,8 +637,8 @@ for a colour, a shape or a weight, what matters first and largest, few sizes of
 type that rank, even spaces, and what can be pressed looking so. A press does
 something, or opens what cannot stand on the screen: what fits in the open is never
 put behind a tab, a filter, a fold or a hover. A sign, a colour, a bar or a place comes before
-words; a colour still has its sign or word, and a screen reader the word. Words that only
-explain come on demand, by press or focus and never by hover alone. A number stands alone with its unit, a
+words; a colour still has its sign or word, and a screen reader the word. An explanation too long for the open
+comes by press or focus, never by hover alone. A number stands alone with its unit, a
 short label and what it is out of, never inside a sentence; a few things are named rather than
 counted. Every text and figure belongs to a group or a list, and a list is tried with one item and with fifty.
 A thing appears when it can be used. A redesign takes the old design out, and names what it left. A word or an
@@ -672,8 +672,8 @@ there, what belongs to no group or is left over from an older design, and the wo
 part of the one look and its one pass. Any other screen that is new or redesigned gets the reading alone, once an
 effort, from the pictures and nothing else. The reason: agents broke the rule on numbers with it in their brief, and a
 maker knows what each number means. Tried on 2026-12-24 on one invented screen with nine known faults:
-the eye as it was named three, with the reading eight, and the reading alone nine, twice, at about
-7,500 tokens and 7 seconds.
+the eye as it was named three, with the reading eight, and the reading alone nine, at about
+8,000 tokens and 14 seconds.
 
 A proposal that is costly to undo or adds something lasting gets one such look before it goes to
 the human: whether it is worth it, and when. The helper is not told what the owner recommends.

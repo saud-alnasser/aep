@@ -57,7 +57,6 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/vision/running]]: a vision is running: launching a thread at its level, deciding a product call under product: vision, showing or sharing the board, taking new direction, beating its heartbeat, or recovering after a host restart or a usage limit
   - [[skills/vision/t3code]]: running /aep:vision under T3 Code, to launch each effort as its own thread and collect the results
 - [[skills/write]]: writing text people will read and keep: a README, docs, a pull request, a changelog, UI copy, a commit message, a code comment, or a report to the human
-  - [[skills/write/explain]]: explaining to the human an idea, a change, a plan with several parts, how something works, or options that differ in kind
   - [[skills/write/reports]]: reporting to the human: a heartbeat, a catch-up, a landed effort, a question, a block, a plan or an explainer
   - [[skills/write/visuals]]: showing the human a status, progress, a plan or a comparison, in the chat, on a page, in a pull request or in an issue: which colour, bar, card, time or heading to use
 
@@ -102,7 +101,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## References
 
-- [[references/build]] (5.12.0): checking, regenerating, releasing, or installing this repository's own output
+- [[references/build]] (5.13.0): checking, regenerating, releasing, or installing this repository's own output
 - [[references/github]] (2.106.1): reading or writing GitHub issues, pull requests, or checks for this repository
 
 ## Efforts

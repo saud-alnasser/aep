@@ -35,6 +35,7 @@ picture alone, as somebody who never read the brief. Then quote only what fails,
 - **Unclear**: a text, number, sign or colour whose meaning the picture does not give: what is
   counted, in what unit, out of how many. Say what you took it for.
 - **Loose**: one that belongs to no group or list, or looks left over from another design.
+- **Too early**: a thing that shows but cannot be used yet, such as a greyed-out button.
 - **Strike**: every word that could go with nothing lost, and each number that stands
   inside a sentence. The sign or word beside a colour stays: not everybody sees the colour.
 
