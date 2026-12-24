@@ -57,6 +57,7 @@ or an issue: the fold strips it (`[[templates/pull-request.template]]`).
 | --- | --- | --- |
 | `settings.md` | the file above | an agent, when the human states something; they confirm the roster |
 | `references/<tool>.md`, `references/machine.md` | how a tool or this machine behaves, anywhere | an agent (`[[skills/learn]]`) |
+| `reports.json` | their answer to public reports of AEP's own faults, for every project | `aep later yes` or `no reports` |
 | `words.md` | only once the human keeps a word: date, term, meaning, source | `aep word` |
 | `cache/` | which providers answered this session | `aep route`; delete it freely |
 

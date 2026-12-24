@@ -16,7 +16,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
   - [[skills/effort/helpers]]: deciding whether part of an effort should go to a sub-agent or a script, and briefing a sub-agent well
   - [[skills/effort/in-a-project]]: working in a thread that a Claude project started: before asking the human anything, giving a report, or drawing, and once the effort has its number
   - [[skills/effort/landing]]: an effort's checks and review are done, and its branch is to become a pull request ready to merge, or merged where the spec says merge: auto
-  - [[skills/effort/later]]: you pass a chore that is not your work, a problem stays too hard, a project turns out to have real users, or a landing or catch-up prints for later: or offer:
+  - [[skills/effort/later]]: slowed:, for later: or offer: is printed, AEP itself did something wrong, you pass a chore that is not your work, a problem stays too hard, or a project turns out to have real users
   - [[skills/effort/levels]]: choosing the reasoning effort or the model tier a spec, a thread or a sub-agent runs at, or the work turns harder or easier mid-way
   - [[skills/effort/routines]]: offering, setting up, running or ending a weekly routine for a project with real users, or reviewing pull requests from other people
   - [[skills/effort/runtimes]]: setting a level or a model, naming a thread, showing a visual, waiting on checks, or launching an agent on another provider, in the runtime you are in

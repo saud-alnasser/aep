@@ -82,6 +82,7 @@ export const PROTOCOL_FILES = [
   'scripts/look.mjs',
   'scripts/page.mjs',
   'scripts/reconcile.mjs',
+  'scripts/report.mjs',
   'scripts/runs.mjs',
   'scripts/settings.mjs',
   'scripts/shown.mjs',

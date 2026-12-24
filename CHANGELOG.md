@@ -1,5 +1,34 @@
 # Changelog
 
+## 5.14.0
+
+Agents say what slows them down, and it gets fixed.
+
+### Added
+
+- **What slowed it.** An agent that finishes an effort names at most two things that cost it the most, such as a flaky test, a
+  broken script or an old page, or none. The same one from another effort counts up, so the worst rises by itself.
+- **The project fixes its own.** In a Claude project the conversation hands out those fixes, without asking you.
+  Elsewhere agents do them between other work.
+- **AEP's own faults reach AEP.** They go where your AEP settings say. If they name no place, AEP asks you once, with the first
+  report shown, whether it may open an issue in its public repository under your account. A report holds nothing of your
+  project. The same fault from somebody else is a thumbs-up on that issue.
+- **What only you can fix is raised rarely.** A bill, for example: after two efforts met it, as one question, at most one a week.
+  "I can't" and "I won't" end it for good, and reports no longer repeat it.
+
+### Changed
+
+- `friction.md` is no longer written. One you have stays as it is, and `aep close --friction` keeps its lines with the rest.
+
+### Fixed
+
+- **A project whose tests take longer than nine minutes can land.** `aep gate <effort> --limit <seconds>` now judges every file,
+  and closing and landing go by that pass or run with the same limit. Before, they ran the tests again and stopped them.
+
+### Upgrading from 5.10.1 or later
+
+Nothing to do, also where releases between were skipped.
+
 ## 5.13.0
 
 What agents build reads at a glance: signs before words, numbers that stand alone, and a reader who has only the

@@ -5,11 +5,15 @@
 //   workDue(aep, { by, now, models })         the one piece of noted work for agents, or null
 //   noticeUsers(aep, ask, { now })            how many use a public repository, asked at most once a month
 //   laterLines(aep, by, { lock })             both, as lines for the agent
+//   slowedAsk(aep, by)                        the question what slowed `by`, until it is answered, or null
+//   slowedBy(aep, by, note)                   counts one thing that slowed an effort
 //
-// Two kinds of note: a chore seen on the way, and work that was too hard for
-// the models there were. Agents take both up by themselves, between other work.
-// The human is asked for two things alone, once a project has real users:
-// error logs, and weekly routines. Everything lies in the main
+// Three kinds of note: a chore seen on the way, work that was too hard for
+// the models there were, and what slowed an effort down, counted by the efforts
+// that met it. Agents take them up by themselves, between other work.
+// The human is asked for error logs and weekly routines once a project has real
+// users, for a thing that slows agents and that only they can fix, and for the yes
+// to report AEP's own in public. Everything lies in the main
 // checkout's `scratch/later/`, never in git: efforts side by side would
 // conflict over one file, and the models are the human's own. A note is a file
 // named by its words, so the same one given twice, or by two sessions at once, is one.
@@ -20,7 +24,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { modelRoster } from './contract.mjs';
+import { aepHome, homeSettings, modelRoster } from './contract.mjs';
 
 const DAY = 24 * 60 * 60000;
 /** As many chores as make a cleanup worth its own effort. */
@@ -43,6 +47,14 @@ const FROM = { ...REAL, users: 10 };
 /** The weekly routines there are, by the word each is accepted with. */
 const OFFERS = ['logs', 'routines'];
 const WORK = ['retry', 'cleanup'];
+/** Who can fix what slows an effort. */
+export const FIXERS = ['project', 'aep', 'human'];
+/** As many as one effort names: the worst. */
+const WORST = 2;
+/** As many efforts have to meet what only the human can fix before they are asked. */
+const MET = 2;
+/** As many known ones are shown to an agent that is asked. */
+const SHOWN = 8;
 export const ROUTINES = ['reviews', 'issues', 'errors', 'docs'];
 
 const dirOf = (aep) => path.join(aep, 'scratch', 'later');
@@ -73,8 +85,8 @@ function idOf(kind, what) {
 /** Every note, oldest first: `{ id, kind, what, at }`, a hard one with `tried` and the models `knew`. */
 export function notesIn(aep) {
   const dir = dirOf(aep);
-  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /^(?:chore|hard)-.*\.json$/.test(name)) : [];
-  return files.map((name) => ({ ...readJson(path.join(dir, name)), id: name.slice(0, -5) })).filter((note) => note.what && ['chore', 'hard'].includes(note.kind)).sort((a, b) => (a.at < b.at ? -1 : 1));
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /^(?:chore|hard|slowed)-.*\.json$/.test(name)) : [];
+  return files.map((name) => ({ ...readJson(path.join(dir, name)), id: name.slice(0, -5) })).filter((note) => note.what && ['chore', 'hard', 'slowed'].includes(note.kind)).sort((a, b) => (a.at < b.at ? -1 : 1));
 }
 
 /** The models of the human's roster that a hard problem would go to. */
@@ -90,6 +102,10 @@ const jumped = (counts, before) => Object.keys(FROM).some((key) => (counts[key] 
 
 /** What only the human can say yes to, each once there are real users: `{ offer, about, ask, then }`. */
 function offersOpen(aep) {
+  return [...offersOfUse(aep), ...offersOfSlow(aep)];
+}
+
+function offersOfUse(aep) {
   const offers = offersOf(aep);
   const counts = countsOf(aep);
   if (!realUsers(counts)) return [];
@@ -107,17 +123,91 @@ function offersOpen(aep) {
   ];
 }
 
+/** What slowed efforts down, worst first: by how many met it, then the oldest. */
+export const slowedIn = (aep) => notesIn(aep).filter((note) => note.kind === 'slowed').sort((a, b) => b.by.length - a.by.length);
+const timesOf = (note) => `${note.by.length} effort${note.by.length === 1 ? '' : 's'}`;
+const costOf = (note) => note.by.map((item) => item.cost).filter(Boolean).at(-1) ?? 'not said';
+
+/** What of it needs the human: a thing only they can fix, and their yes to a public report. */
+function offersOfSlow(aep) {
+  const slowed = slowedIn(aep);
+  const waiting = slowed.find((note) => note.fix === 'aep' && note.draft && !note.reported);
+  return [
+    ...slowed.filter((note) => note.fix === 'human' && !note.answer && note.by.length >= MET).map((note) => ({
+      offer: note.id, about: {}, ask: `${note.what}. It has slowed ${timesOf(note)}, the last by: ${costOf(note)}. Can you and do you want to fix it?`,
+      then: `"I can't" and "I won't" are full answers, and it is never raised again: aep later yes|no ${note.id}`,
+    })),
+    ...(waiting && !reportsAt(aep) && !reportsAnswer() ? [{
+      offer: 'reports', about: {}, ask: `May AEP report what is wrong with AEP itself in its public repository, as issues under your GitHub account? You are asked this once, for all your projects. The first would read: "${waiting.draft.title}. ${waiting.draft.body}"`,
+      then: 'nothing is posted without a yes',
+    }] : []),
+  ];
+}
+
+/** Where the human's settings send AEP's own faults: the line that names them, or null. Then nothing is public. */
+export function reportsAt(aep = null) {
+  for (const file of [aep && path.join(aep, 'settings.local.md'), homeSettings()].filter(Boolean)) {
+    try {
+      const line = fs.readFileSync(file, 'utf8').split(/\r?\n/).find((text) => /\bAEP faults?\b/i.test(text) && !/^\s*#/.test(text));
+      if (line) return line.replace(/^\s*[-*]\s*/, '').trim();
+    } catch (error) {
+      // A file nobody can read may hold such a line: then nothing is public either.
+      if (error.code !== 'ENOENT') return `${path.basename(file)} could not be read`;
+    }
+  }
+  return null;
+}
+const reportsFile = () => path.join(aepHome(), 'reports.json');
+/** The human's answer to public reports, in every project of theirs: `yes`, `no`, or null. */
+export const reportsAnswer = () => readJson(reportsFile())?.answer ?? null;
+
+const saidFile = (aep, by) => path.join(dirOf(aep), `said-${by.replace(/[^\w.-]+/g, '-')}.json`);
+
+/** What slowed `by`, counted: a note that is there by its name, or a new one. One effort counts once, and names two at most. */
+export function slowedBy(aep, by, { what, cost = '', fix = null, free = false }, { now = Date.now() } = {}) {
+  const at = new Date(now).toISOString();
+  const said = readJson(saidFile(aep, by))?.ids ?? [];
+  const known = slowedIn(aep).find((note) => note.id === what || note.id === idOf('slowed', what));
+  const id = known?.id ?? idOf('slowed', what);
+  if (!free && !said.includes(id) && said.length >= WORST) return { stop: `${by} named its two already: ${said.join(', ')}. The worst two are enough` };
+  if (!known && /^slowed-[^\s]*-[0-9a-f]{4}$/.test(what)) return { stop: `no note is named ${what}: aep later lists them` };
+  const again = known?.by.some((item) => item.effort === by) ?? false;
+  const { id: _, ...was } = known ?? { kind: 'slowed', what, at, by: [] };
+  const note = { ...was, fix: known && !fix ? known.fix : fix ?? 'project', by: again ? was.by.map((item) => (item.effort === by && cost ? { ...item, cost } : item)) : [...was.by, { effort: by, cost, at }] };
+  writeJson(path.join(dirOf(aep), `${id}.json`), note);
+  if (!free) writeJson(saidFile(aep, by), { at, ids: [...new Set([...said, id])] });
+  return { ...note, id, again };
+}
+
+/** What to ask the agent that finished `by`, with what is known, until it answered; or null. */
+export function slowedAsk(aep, by) {
+  if (fs.existsSync(saidFile(aep, by))) return null;
+  const slowed = slowedIn(aep);
+  const open = slowed.filter((note) => !note.answer);
+  const closed = slowed.filter((note) => note.answer);
+  return [
+    `slowed: before you report, say what slowed this effort most, two at most, or none: aep later slowed "<what, and where>" --cost "<time or runs lost>" --fix project|aep|human --by ${by}, or aep later slowed none --by ${by} (skills/effort/later)`,
+    open.length ? `known, to count again by its name: ${open.slice(0, SHOWN).map((note) => `${note.id} (${timesOf(note)}): ${note.what}`).join('; ')}` : null,
+    closed.length ? `the human answered these, so leave them out: ${closed.map((note) => note.what).join('; ')}` : null,
+  ].filter(Boolean).join('. ');
+}
+
 /** What agents take up by themselves, between other work: `{ work, about, say }`. */
 function workOpen(aep, { models }) {
   const notes = notesIn(aep);
   const again = notes.filter((note) => note.kind === 'hard' && newTo(note, models).length);
   const chores = notes.filter((note) => note.kind === 'chore');
+  const slowed = slowedIn(aep).filter((note) => note.fix === 'project');
+  const often = slowed.filter((note) => note.by.length > 1);
   return [
     ...(again.length ? [{
       work: 'retry', about: again.map(({ id, what }) => ({ id, what })),
       say: `the roster names a stronger model that ${again.length === 1 ? 'one hard problem has' : `${again.length} hard problems have`} not met: ${again.map((note) => note.id).join(', ')}. Give each one limited try when nothing ready waits (aep later try <note>, then skills/effort/later)`,
     }] : []),
-    ...(chores.length >= CHORES ? [{
+    ...(often.length || (slowed.length && chores.length + slowed.length >= CHORES) ? [{
+      work: 'cleanup', about: [...slowed, ...chores].map(({ id, what }) => ({ id, what })),
+      say: `${slowed.length} thing${slowed.length === 1 ? ' slows' : 's slow'} agents here, worst first: ${slowed.slice(0, SHOWN).map((note) => `${note.id} (${timesOf(note)})`).join(', ')}${chores.length ? `; ${chores.length} chore${chores.length === 1 ? ' is' : 's are'} noted too` : ''} (aep later). Fix them as one small effort when nothing ready waits; do not ask the human`,
+    }] : chores.length >= CHORES ? [{
       work: 'cleanup', about: chores.map(({ id, what }) => ({ id, what })),
       say: `${chores.length} chores are noted (aep later). Do them as one small effort when nothing ready waits; do not ask the human`,
     }] : []),
@@ -131,7 +221,8 @@ function raise(aep, open, { by, now, again, key }) {
   const askedAt = (name) => Date.parse(offers[name]?.asked?.at ?? '') || 0;
   const mine = open.find((item) => offers[item[key]]?.asked?.by === by && now - askedAt(item[key]) < SAME);
   if (mine) return mine;
-  const kinds = key === 'offer' ? OFFERS : WORK;
+  // An offer may be about a note, so it is every one raised but the agents' own work.
+  const kinds = key === 'offer' ? Object.keys(offers).filter((name) => !WORK.includes(name)) : WORK;
   if (kinds.some((name) => now - askedAt(name) < APART)) return null;
   // How often this one was raised with no answer, counted anew once use has jumped since.
   const times = (item) => (key === 'offer' && !jumped(item.about, offers[item.offer]?.asked?.of) ? offers[item.offer]?.asked?.times ?? 0 : 0);
@@ -207,7 +298,7 @@ const runningOf = (offers) => offers.routines?.running ?? {};
 /** Whether the human accepted the weekly routine `name`, and has not ended it. */
 export const accepted = (aep, name) => Object.hasOwn(runningOf(offersOf(aep)), name);
 
-const USAGE = 'usage: aep later [chore "<what, and where>" | hard "<what>" --tried "<what was tried, and why it failed>" | users <how many> --from "<where you saw it>" | yes logs | yes routines --which <routine>,... --said "<their own words>" | no <logs|routines> [--which <routine to end>,...] | try <note> | done <note>]';
+const USAGE = 'usage: aep later [chore "<what, and where>" | hard "<what>" --tried "<what was tried, and why it failed>" | slowed "<what, and where>" --cost "<what it cost>" --fix project|aep|human --by <effort> | slowed none --by <effort> | users <how many> --from "<where you saw it>" | yes logs | yes routines --which <routine>,... --said "<their own words>" | yes|no <note only the human can fix> | yes reports --said "<their own words>" | no reports | no <logs|routines> [--which <routine to end>,...] | try <note> | done <note>]';
 
 /** `aep later`. Returns the output, with `stop` where it was asked for something it cannot do. */
 export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = Date.now(), models = strongModels() } = {}) {
@@ -244,8 +335,42 @@ export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = 
     writeJson(usersFile(aep), { ...kept, counts: { ...kept.counts, users: count }, from });
     return { users: count, summary: `${count} users, as ${from} says` };
   }
+  if (verb === 'slowed') {
+    const by = oneLine(flags.by);
+    if (!what || !by) return stop(`slowed needs what it was, or none, and --by <effort>. ${USAGE}`);
+    if (/^(?:none|nothing)$/i.test(what)) {
+      if (!fs.existsSync(saidFile(aep, by))) writeJson(saidFile(aep, by), { at, ids: [] });
+      return { by, none: true, summary: `nothing slowed ${by}, kept` };
+    }
+    const fix = flags.fix === undefined ? null : oneLine(flags.fix);
+    if (fix !== null && !FIXERS.includes(fix)) return stop(`--fix is who can fix it: ${FIXERS.join(', ')}`);
+    const cost = oneLine(flags.cost);
+    if (!cost) return stop('say what it cost: --cost "<time or runs lost>"');
+    const note = slowedBy(aep, by, { what, cost, fix }, { now });
+    if (note.stop) return stop(note.stop);
+    const line = `Slowed by: ${note.what}. Cost: ${cost}. Met by ${timesOf(note)}; note ${note.id}`;
+    const next = note.fix === 'project' ? { report: line, next: 'in a thread of a Claude project this line goes in the report; elsewhere nothing more' }
+      : note.fix === 'aep' ? { next: note.reported ? `reported already: ${note.reported.url}` : `aep later report ${note.id} --run "<what was run>" --came "<what came of it>" --should "<what should have>"` }
+      : { next: note.answer ? 'the human answered this one: leave it out of the report' : 'leave it out of the report: a landing or a catch-up raises it when it is due' };
+    return { id: note.id, by, fix: note.fix, efforts: note.by.length, again: note.again, ...next, summary: `${note.again ? 'counted already' : 'counted'}: ${note.what} (${timesOf(note)})` };
+  }
+  if ((verb === 'yes' || verb === 'no') && what === 'reports') {
+    const said = oneLine(flags.said);
+    if (verb === 'yes' && !said) return stop('a report is public, under the human\'s account, so it needs their own yes: --said "<their words>". Where they have not said it, ask them');
+    writeJson(reportsFile(), { answer: verb, ...(said ? { said } : {}), at });
+    const waiting = slowedIn(aep).filter((note) => note.fix === 'aep' && note.draft && !note.reported).map((note) => note.id);
+    return { offer: 'reports', answer: verb, waiting, ...(verb === 'yes' && waiting.length ? { next: waiting.map((id) => `aep later report ${id}`).join('; ') } : {}), summary: `${verb} to reports, kept for every project` };
+  }
+  if ((verb === 'yes' || verb === 'no') && what.startsWith('slowed-')) {
+    const note = slowedIn(aep).find((item) => item.id === what);
+    if (!note) return stop(`no note is named ${what}: aep later lists them`);
+    if (note.fix !== 'human') return stop(`${what} is not the human's to fix`);
+    const { id, ...kept } = note;
+    writeJson(path.join(dirOf(aep), `${id}.json`), { ...kept, answer: { said: verb, at, ...(flags.said ? { words: oneLine(flags.said) } : {}) } });
+    return { id, answer: verb, summary: `${verb}, kept: ${note.what}. It is not raised again${verb === 'yes' ? `; once they fixed it, aep later done ${id}` : ''}` };
+  }
   if (verb === 'yes' || verb === 'no') {
-    if (!OFFERS.includes(what)) return stop(`${verb} to which: ${OFFERS.join(' or ')}`);
+    if (!OFFERS.includes(what)) return stop(`${verb} to which: ${[...OFFERS, 'reports'].join(', ')} or a note's name`);
     const which = oneLine(flags.which).split(',').map((name) => name.trim()).filter(Boolean);
     const strange = which.filter((name) => !ROUTINES.includes(name));
     if (strange.length || (what === 'routines' && verb === 'yes' && !which.length)) return stop(`${verb} to which routines: --which ${ROUTINES.join(',')}${strange.length ? `; ${strange.join(', ')} is none` : ''}`);
@@ -276,7 +401,7 @@ export function later(aep, { positional: [verb, ...rest], flags = {} }, { now = 
     const { id, ...note } = near[0];
     const file = path.join(dirOf(aep), `${id}.json`);
     if (verb === 'try') {
-      if (note.kind !== 'hard') return stop(`${id} is a chore: do it, then aep later done ${id}`);
+      if (note.kind !== 'hard') return stop(`${id} is no hard one: do it, then aep later done ${id}`);
       // The try is spent as it starts, so a second thread, or a crash, never makes it two.
       if (!newTo(note, models).length) return stop(`${id} was tried with every strong model the roster names: it waits for a newer one, or for the human to ask`);
       writeJson(file, { ...note, knew: [...new Set([...note.knew, ...models])] });
