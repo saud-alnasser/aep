@@ -29,7 +29,7 @@ A spec without `model:` runs the project's default tier, else strong; `aep
 check` refuses `model: fast`, so mechanical work sets `role: mechanical`. Ask for
 frontier only where strong has failed twice on the same problem, or the choice
 is hard to reverse, and say so. Go up on evidence: `xhigh` costs more and
-suits long work; `max` often spends far more for no gain, so nothing goes
+suits long work; `max` often spends more for no gain, so nothing goes
 there by itself: past `xhigh`, change the approach. A new model starts from the table again, not
 its predecessor's level.
 
@@ -37,11 +37,11 @@ its predecessor's level.
 
 Each role is a blueprint with a default tier and level
 (`[[skills/learn/models]]`): a builder at its effort's, a reviewer at high on
-strong and never below the builder it reviews, a scout or a lookup at medium on
-fast, the vision thread at medium on strong. Fast and balanced never review or
+strong and never below the builder it reviews, an eye or the vision thread at medium
+on strong, a scout or a lookup at medium on fast. Fast and balanced never review or
 design: a balanced effort switches to strong for design work.
 
-Launch every agent the same way: its role's blueprint, then the caps, then the
+Launch every agent alike: its role's blueprint, then the caps, then the
 roster's mask (`aep route`, which picks the model and logs it), then the
 runtime (`[[skills/effort/runtimes]]`). Each level is lowered to the cap where
 the cap is lower, an effort's own too: `aep open` starts a spec above the cap

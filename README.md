@@ -649,7 +649,7 @@ your-project/
 └── .aep/
     ├── protocol.md         🧭 the six rules and the loop: every agent starts here
     ├── skills/             🧭 how each kind of work is done
-    ├── agents/             🧭 the reviewer, the builder, the scout and the lookup
+    ├── agents/             🧭 the reviewer, the eye, the builder, the scout and the lookup
     ├── templates/          🧭 what a spec, a vision and the rest start from
     ├── scripts/            🧭 the aep commands and what they use
     ├── .gitignore          🧭 keeps the local files below out of git

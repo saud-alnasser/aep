@@ -18,6 +18,7 @@ the work yourself.
 | scout | a wide, read-only question can be answered while you build: searching a large codebase, reading many docs, comparing libraries | `[[agents/scout]]` |
 | lookup | a fact stands written somewhere you can name, and fetching it would fill your context: a page, a long log | `[[agents/lookup]]` |
 | reviewer | the effort is built and needs eyes that did not write it | `[[agents/reviewer]]`, through `[[skills/review]]` |
+| eye | 3D work, a mockup or a lasting proposal, once | `[[agents/eye]]`, through `[[skills/effort/fresh-look]]` |
 | builder | a large slice is genuinely independent: its own files, its own tests, no design decisions shared with the rest | `[[agents/builder]]` |
 
 Do not use a helper:
@@ -26,7 +27,8 @@ Do not use a helper:
 - to double-check your own work (verify it yourself; that is what checks are for);
 - for one item of a checklist, or one instance of a repeated pattern (do them
   together; splitting forces hand merges);
-- for design or UI. One mind owns the look and the architecture.
+- to design, UI included. One mind owns the look and the architecture; an eye only says
+  what it sees.
 
 At most three helpers at once.
 
@@ -35,8 +37,7 @@ At most three helpers at once.
 Work that repeats (the same edit across many files, a rename, a migration of
 many records, a check run by hand again and again) gets a script or codemod
 before it gets hands. Write it, run it on two cases, read the diff, then run it
-on all. A script is cheaper than a helper and exact where a helper is roughly
-right; keep it in the commit when the repository will need it again.
+on all. Commit it if it will be needed again.
 
 A script or lifecycle step that changes state converges: rerun after a crash,
 restart or retry, it reads what exists, applies only the difference, and
@@ -44,13 +45,13 @@ leaves nothing the next run cannot recognize as stale (write to a temporary
 path, then rename). Ask what happens if it runs twice.
 
 Each runs at its own reasoning effort, never above the cap: a builder at the
-effort's level and tier, a reviewer at high on strong, a scout or a
-lookup at medium on fast (`[[skills/effort/levels]]`). Pass both on every dispatch
+effort's level and tier, a reviewer at high on strong, an eye at medium on
+strong, a scout or a lookup at medium on fast (`[[skills/effort/levels]]`). Pass both on every dispatch
 (`[[skills/effort/runtimes]]`) and log each.
 
 ## Briefing
 
-A helper knows only its brief. Give it, in plain words:
+A helper knows only its brief:
 
 - **the goal of its slice**, and why it matters to the effort;
 - **where to work**: the surface's absolute path, and the files it owns;

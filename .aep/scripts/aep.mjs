@@ -4953,31 +4953,35 @@ function showAt(repo, ref, file) {
   return git(repo, ['show', `${ref}:${file}`], { allowFail: true });
 }
 
-/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
-export function settingsAt(where, ref) {
-  const files = [...OLD_SETTINGS, SETTINGS_FILE];
-  const ask = (rel) => showAt(where.repo, ref, `${where.aepRel}/${rel}`);
-  const said = git(where.repo, ['cat-file', '--batch'], { allowFail: true, input: files.map((rel) => `${ref}:${where.aepRel}/${rel}\n`).join('') });
+/** The text of each `<ref>:<path>`, null for one that is not there, read in one go; null where git's answer cannot be told apart. */
+function blobsAt(repo, names) {
+  const said = git(repo, ['cat-file', '--batch'], { allowFail: true, input: names.map((name) => `${name}\n`).join('') });
   // A size counts bytes, so where a letter was no UTF-8 the sizes no longer fit the text.
-  if (said === null || said.includes('\uFFFD')) return ask;
+  if (said === null || said.includes('\uFFFD')) return null;
   const known = new Map();
   let left = Buffer.from(`${said}\n`, 'utf8');
-  for (const rel of files) {
+  for (const name of names) {
     const end = left.indexOf(10);
     const head = left.toString('utf8', 0, Math.max(end, 0));
     left = left.subarray(end + 1);
-    if (head === `${ref}:${where.aepRel}/${rel} missing`) {
-      known.set(rel, null);
+    if (head === `${name} missing`) {
+      known.set(name, null);
       continue;
     }
     const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(head)?.[1] ?? NaN);
     // The last one lost the empty lines it ended with, as every answer of git's does here.
-    if (!Number.isFinite(size) || (left.length <= size && rel !== files.at(-1))) return ask;
-    known.set(rel, left.toString('utf8', 0, size).replace(/\s+$/, ''));
+    if (!Number.isFinite(size) || (left.length <= size && name !== names.at(-1))) return null;
+    known.set(name, left.toString('utf8', 0, size).replace(/\s+$/, ''));
     left = left.subarray(size + 1);
   }
-  if (left.toString('utf8').trim()) return ask;
-  return (rel) => (known.has(rel) ? known.get(rel) : ask(rel));
+  return left.toString('utf8').trim() ? null : known;
+}
+
+/** A reader of the settings files as a commit has them, all of them asked in one go; any other file, or an answer that is not whole, is asked by itself. */
+export function settingsAt(where, ref) {
+  const at = (rel) => `${ref}:${where.aepRel}/${rel}`;
+  const known = blobsAt(where.repo, [...OLD_SETTINGS, SETTINGS_FILE].map(at));
+  return (rel) => (known?.has(at(rel)) ? known.get(at(rel)) : showAt(where.repo, ref, `${where.aepRel}/${rel}`));
 }
 
 function frontmatterOf(text) {
@@ -5182,6 +5186,7 @@ function modelsFor(efforts, project) {
     want('reviewer', roleTier('reviewer', { builder: effort.model }));
   }
   want('reviewer', roleTier('reviewer', { project: project.model }));
+  want('eye', roleTier('eye'));
   want('scout', roleTier('scout'));
   want('lookup', roleTier('lookup'));
   want('vision', roleTier('vision'));
@@ -5240,12 +5245,13 @@ function amountOf(items) {
   return sizeText({ size_bytes: bytes, size_gb: gbOf(bytes), size_partial: sizedItems.some((item) => item.size_partial) });
 }
 
-/** The worktrees and leftovers using the most disk, largest first, as the end of a warning. */
-function culprits(efforts, leftovers) {
+/** The worktrees, leftovers and the project's own build folders using the most disk, largest first, as the end of a warning. */
+function culprits(efforts, leftovers, builds = []) {
   const users = [
     ...efforts.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: item.effort, ...item })),
     ...efforts.flatMap((item) => item.builders ?? []).filter((item) => item.size_bytes !== undefined).map((item) => ({ name: path.basename(item.path), ...item })),
     ...leftovers.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `left on disk ${item.path}`, ...item })),
+    ...builds.filter((item) => item.size_bytes !== undefined).map((item) => ({ name: `the project's build folder ${item.path}`, ...item })),
   ].filter((item) => item.size_bytes > 0).sort((a, b) => b.size_bytes - a.size_bytes).slice(0, 3);
   if (users.length === 0) return '';
   return `. Using the most: ${users.map((item) => `${item.name}${sizeText(item)}`).join(', ')}`;
@@ -5276,6 +5282,21 @@ function strays(dir, trees) {
 }
 
 /**
+ * Whether one of the project's own commands (`setup:`, `quick:`, `gate:`,
+ * `long:`) names the folder `at`, or one in it, as a worktree beside it would,
+ * however the command wraps it: `--target-dir ../_long` is then the project's,
+ * and nobody's leftover. Any `../` before the name counts, since a command may
+ * first go further in. A path a script of its own holds cannot be seen.
+ */
+function namedByCommands(where, at) {
+  const slashed = (text) => (windowsLike() ? text.replace(/\\/g, '/').toLowerCase() : text).replace(/\/{2,}/g, '/');
+  const names = [`../${path.relative(worktreesDir(where), at)}`, at].map(slashed);
+  return ['setup', 'quick', 'gate', 'long'].map((key) => judgeOf(where, key, where.main))
+    .flatMap((asked) => [asked.command, asked.proposed ?? '']).map(slashed)
+    .some((command) => names.some((name) => command.split(name).slice(1).some((rest) => !/^[\w.-]/.test(rest))));
+}
+
+/**
  * The disk part of the board. With `sizes`, it also finds the build output
  * closed efforts left outside their worktrees, and below the warning mark
  * names what uses the most.
@@ -5284,6 +5305,8 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const dir = worktreesDir(where);
   const gate = diskGate(dir, settings.disk);
   const leftovers = [];
+  // What the project's own commands build into, beside the worktrees: no leftover, but it takes room.
+  const builds = [];
   const seen = new Set();
   const add = (at, reason, extra = {}) => {
     if (seen.has(norm(at))) return;
@@ -5309,7 +5332,10 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
     if (match && !index.has(match[1])) add(tree.path, `a builder worktree of ${match[1]}, which is no longer open`);
   }
   if (fs.existsSync(dir)) {
-    for (const at of strays(dir, trees)) add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    for (const at of strays(dir, trees)) {
+      if (namedByCommands(where, at)) builds.push(at);
+      else add(at, 'no worktree of this repository, and nothing here says whose it is: look inside, and remove it only where nothing in it is somebody\'s');
+    }
   }
   const letters = driveLetters().filter((item) => (inside(item.target, where.main) || inside(actual(item.target), actual(where.main))))
     .map((item) => ({ ...item, stale: !fs.existsSync(item.target) || leftovers.some((left) => inside(item.target, left.path)) }));
@@ -5320,7 +5346,7 @@ function diskOf(where, settings, trees, index, sized, { sizes = false, efforts =
   const known = offered.length + leftovers.filter((item) => item.stays).length;
   const undeclared = sizes ? outsideUndeclared(where, settings, index, efforts) : { reach: [], made: [] };
   const warnings = [
-    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers) : '; aep status names what uses it'}` : null,
+    gate.level !== 'ok' ? `${gate.message}${sizes ? culprits(efforts, leftovers, builds.map((at) => ({ path: at, ...sized(at) }))) : '; aep status names what uses it'}` : null,
     longPathsWarning(long, settings),
     leftovers.length > known ? `${leftovers.length - known} folder${leftovers.length - known > 1 ? 's' : ''} belong${leftovers.length - known > 1 ? '' : 's'} to no open effort: aep status removes what it can` : null,
     offered.length ? `${offered.length} folder${offered.length > 1 ? 's' : ''}${amountOf(offered)} look${offered.length > 1 ? '' : 's'} left by closed efforts' builds: aep status --clear removes ${offered.length > 1 ? 'them' : 'it'}` : null,
@@ -5871,7 +5897,7 @@ export function route(root, args) {
   const fields = frontmatterOf(specText(where, effort, branchFrom(effortIndex(where), effort)) ?? '');
   const flag = (key) => (typeof args.flags[key] === 'string' ? args.flags[key] : null);
   const role = flag('role') ?? (isRole(fields.role) ? fields.role : 'builder');
-  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, scout, lookup, vision, or a specialist such as 3d or ui`);
+  if (!isRole(role)) throw new Stop(`--role ${role} is not a role word: builder, reviewer, eye, scout, lookup, vision, or a specialist such as 3d or ui`);
   const project = projectAgents(aepIn(where.main, where));
   const visionCap = visionsOf(aepIn(where.main, where)).find((item) => item.slug === fields.vision);
   const cap = effortCap({ project, ...(visionCap ? { vision: { slug: visionCap.slug, cap: visionCap.cap } } : {}) });
@@ -6434,7 +6460,7 @@ function grants(root, args) {
   if (!name) throw new Stop('usage: aep grants <effort|vision> [--for release,publish] [--elsewhere] | --new-efforts [--elsewhere]');
   const visionFile = path.join(aepDir, 'visions', `${name}.md`);
   const vision = VISION_SLUG.test(name) && fs.existsSync(visionFile) ? name : null;
-  // A vision needs no look at the branches, which is most of the time this takes.
+  // A vision needs no look at how far each branch is, which is most of the time this takes.
   const index = vision ? new Map() : effortIndex(where);
   const effort = vision ? null : pickEffort([...index.keys()], name) ?? name;
   if (effort && !/^[a-z0-9][a-z0-9-]*$/.test(effort)) throw new Stop(`${name} is not an effort or a vision here`);
@@ -6461,11 +6487,15 @@ function grants(root, args) {
     if (taken) throw new Stop(`${effort} is ${taken}, which is finished, or open on the remote alone. Open that one first, or give new work another slug`);
   }
   // Where the hook writes the answer: the checkout that has the effort's branch, whatever its folder is called.
-  const surface = open ? holderOf(where, branchFrom(index, effort))?.path : null;
-  if (open && (!surface || !fs.existsSync(surface))) throw new Stop(`${effort} has no checkout to write an answer in: open it first, aep open ${effort}`);
+  // Without one, the branch itself, where the hook commits it: an answer kept beside it could come back after a newer one.
+  // It names no `file`: a hook older than this would write one in whatever checkout it stands in.
+  const branch = open ? branchFrom(index, effort) : null;
+  const held = open ? holderOf(where, branch)?.path : null;
+  const surface = held && fs.existsSync(held) ? held : null;
   const into = vision ? { kind: 'vision', file: visionFile }
-    : open ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
-      : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
+    : surface ? { kind: 'spec', file: path.join(aepIn(surface, where), 'efforts', effort, 'spec.md') }
+      : open ? { kind: 'branch', branch, spec: `${where.aepRel}/efforts/${effort}/spec.md` }
+        : draft ? { kind: 'draft', file: draft } : { kind: 'kept', file: path.join(aepDir, 'scratch', slug, 'grants.json') };
   const asked = typeof args.flags.for === 'string' ? args.flags.for.split(',').map((act) => act.trim()).filter(Boolean) : [];
   const unknown = asked.filter((act) => !Object.hasOwn(ACTS, act));
   if (unknown.length) throw new Stop(`${unknown.join(', ')} is no act to grant: ${Object.keys(ACTS).join(', ')}`);
@@ -6494,15 +6524,21 @@ function grants(root, args) {
 /** Whether a spec's or a vision's own fields let it do anything without the human. */
 const saysYes = (fields) => fields.merge === 'auto' || ['effort', 'vision'].includes(fields.product) || fields.bypass === 'allowed' || [].concat(fields.allow ?? []).some((act) => Object.hasOwn(ACTS, String(act)));
 
-/** The open efforts of a vision whose own spec lets them do something, read in their checkouts. */
+/** The open efforts of a vision whose own spec lets them do something, read in their checkouts, or on the branch where none has it. */
 function ownYes(where, vision) {
   const found = new Set();
-  for (const tree of worktreeList(where.repo)) {
+  // A record whose folder was deleted by hand is no checkout.
+  const trees = worktreeList(where.repo).filter((tree) => fs.existsSync(tree.path));
+  const own = (name, fields) => fields.vision === vision && fields.status !== 'implemented' && saysYes(fields) && found.add(name);
+  const alone = localBranches(where).filter((item) => EFFORT_DIR.test(item) && !trees.some((tree) => tree.branch === item));
+  const at = (name) => `refs/heads/${name}:${where.aepRel}/efforts/${name}/spec.md`;
+  const texts = alone.length ? blobsAt(where.repo, alone.map(at)) : null;
+  for (const name of alone) own(name, frontmatterOf((texts ? texts.get(at(name)) : showAt(where.repo, name, `${where.aepRel}/efforts/${name}/spec.md`)) ?? ''));
+  for (const tree of trees) {
     const dir = path.join(aepIn(tree.path, where), 'efforts');
     for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       if (!fs.existsSync(path.join(dir, name, 'spec.md'))) continue;
-      const { fields } = readSpec(path.join(dir, name));
-      if (fields.vision === vision && fields.status !== 'implemented' && saysYes(fields)) found.add(name);
+      own(name, readSpec(path.join(dir, name)).fields);
     }
   }
   return [...found].sort();

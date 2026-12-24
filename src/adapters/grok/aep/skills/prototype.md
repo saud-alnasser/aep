@@ -45,6 +45,8 @@ most: when it is used up, show what there is.
 - **Tests only where they make you faster.** Never the gate or the long ones.
 - **Which of these?** Two or three prototypes that differ in substance, one slug each,
   tried side by side.
+- **Parts of one product, made apart**, look made by the same artist: the look of the piece
+  they liked is written down first, and each part follows it (`[[skills/effort/ui]]`).
 
 It ends in something the human uses themselves, the way its real users would:
 
@@ -57,7 +59,8 @@ It ends in something the human uses themselves, the way its real users would:
 | a server or a pipeline | send one real thing all the way through |
 | about speed or quality | see it measured beside what there is now |
 
-Use it once yourself, that way, from a clean start. Commit, then:
+Use it once yourself, that way, from a clean start. 3D work and a mockup get one
+fresh look before they are first ready (`[[skills/effort/fresh-look]]`), not after each remark. Commit, then:
 
 ```
 node .aep/scripts/aep.mjs prototype <slug> --ready "<how to try it: a command, an address>"

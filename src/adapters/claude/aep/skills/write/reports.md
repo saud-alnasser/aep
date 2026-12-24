@@ -35,6 +35,9 @@ with `!` first where it breaks; `draw` is one sketch's name. Give one wherever
 something passes from one place to the next: it is the part people understand
 first. The names are in `[[skills/explain]]`.
 
+A recommendation that is costly to undo or lasting gets a fresh look before it goes
+out (`[[skills/effort/fresh-look]]`).
+
 Leave out what you have nothing to say on, and its part is left out. `title`
 names a report on no effort. A landed effort's checks, how far its vision is and
 what waited for it come from the repository: never write them yourself.
