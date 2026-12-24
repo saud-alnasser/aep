@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: A fresh look for designs and proposals
 effort: medium
 build: 3
@@ -11,6 +11,7 @@ time: "1h 30m (a new small page and helper, edits to a few pages, two real looks
 reviewed: eb9bc43c1644909731a6c18fdb8ed0b1d25978cd
 rounds: 2
 review: "6 rounds over three builds, 2 Critical, 12 Important and 24 Nit; all fixed but one Nit, and one in part: a leftover elsewhere with the same name as a build folder is not listed"
+took: 1h 45m
 ---
 
 # Outcome
