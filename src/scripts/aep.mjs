@@ -308,7 +308,8 @@ export function primaryRemote(repo) {
  */
 export function resolveBase(repo) {
   const remote = primaryRemote(repo);
-  const head = remote && git(repo, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`], { allowFail: true });
+  // The list of branches says where a remote's HEAD points; where it does not name it, git is asked.
+  const head = remote && (refsOf({ repo }).find(([whole]) => whole === `refs/remotes/${remote}/HEAD`)?.[3] || git(repo, ['rev-parse', '--abbrev-ref', `${remote}/HEAD`], { allowFail: true }));
   // Some git versions echo the symref back rather than failing when it is unset.
   if (head && head !== `${remote}/HEAD`) return head;
   const configured = git(repo, ['config', 'init.defaultBranch'], { allowFail: true });
@@ -700,14 +701,15 @@ function effortIndex(where, { fresh = false } = {}) {
   // Asked once for every branch: which of them holds the spec of the effort it
   // is named for, and which efforts each base ever had. An effort no commit of
   // the base touched has not merged into it in any way, so nothing more is
-  // asked of its branch.
+  // asked of its branch. Where every branch is remembered, neither is this.
   const own = specsOn(where, refs.filter((name) => !name.includes('/')));
-  const had = new Map([...new Set([base, copy])].filter(Boolean).map((ref) => [ref, effortsEverOn(where, ref)]));
+  let had = null;
+  const everOn = () => (had ??= new Map([...new Set([base, copy])].filter(Boolean).map((ref) => [ref, effortsEverOn(where, ref)])));
   // A branch judged merged by its squash stamp alone has merged only where the
   // base carries all it changed; commits made after the squash keep it open.
   const landed = (branch, effort, late) => {
     let squashed = false;
-    for (const [ref, ever] of had) {
+    for (const [ref, ever] of everOn()) {
       if (ever && !ever.has(effort)) continue;
       const seen = {};
       const how = mergedHow(where, ref, branch, effort, seen);
@@ -772,6 +774,8 @@ function specsOn(where, branches) {
   const lines = (said ?? '').split(/\r?\n/);
   // An answer cut short says nothing of the rest, so each is asked by itself.
   if (lines.length !== branches.length) return new Set(branches.filter((name) => specOn(where, name, name)));
+  // Each is asked about by itself further on, and this has answered it.
+  for (const [at, name] of branches.entries()) answers?.said.set(JSON.stringify([where.repo, onRef(where, name, name), null]), { said: lines[at] === 'blob' ? '' : null, settled: false });
   return new Set(branches.filter((_, at) => lines[at] === 'blob'));
 }
 
@@ -813,9 +817,12 @@ function recalled(where, base, copy) {
   };
 }
 
-/** Every branch here and on a remote as last fetched, `[whole name, short name, commit]`: one question for both below. */
-const refsOf = (where) => (git(where.repo, ['for-each-ref', '--format=%(refname) %(refname:short) %(objectname)', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
-  .split(/\r?\n/).filter(Boolean).map((line) => line.split(' '));
+/**
+ * Every branch here and on a remote as last fetched: `[whole name, short name, commit, where a
+ * remote's HEAD points, last commit in words]`. One question for all that asks about branches.
+ */
+const refsOf = ({ repo }) => (git(repo, ['for-each-ref', '--format=%(refname)%00%(refname:short)%00%(objectname)%00%(symref:short)%00%(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads', 'refs/remotes'], { allowFail: true }) ?? '')
+  .split(/\r?\n/).filter(Boolean).map((line) => line.split('\0'));
 
 /** Each of them by its short name, with its commit. */
 const tipsOf = (where) => new Map(refsOf(where).map(([, name, commit]) => [name, commit]));
@@ -855,7 +862,12 @@ function localBranches(where) {
 
 /** True where `ref` carries the effort's `spec.md`. */
 function specOn(where, ref, effort) {
-  return git(where.repo, ['cat-file', '-e', `${ref}:${where.aepRel}/efforts/${effort}/spec.md`], { allowFail: true }) !== null;
+  return git(where.repo, onRef(where, ref, effort), { allowFail: true }) !== null;
+}
+
+/** The question whether `ref` carries that file. */
+function onRef(where, ref, effort) {
+  return ['cat-file', '-e', `${ref}:${where.aepRel}/efforts/${effort}/spec.md`];
 }
 
 /**
@@ -2521,7 +2533,7 @@ function remoteCopyOf(where) {
 }
 
 function remoteRefExists(where, remote) {
-  return git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
+  return refsOf(where).some(([whole]) => whole === `refs/remotes/${remote}`) || git(where.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}`], { allowFail: true }) !== null;
 }
 
 /** The base as the last fetch saw it: its remote copy where git has one, else the local base. Reads only `where.repo`. */
@@ -3742,11 +3754,10 @@ function tryOf(text, fields) {
 
 /** Every branch under the prototypes' name. One without a record is somebody's own, or half made. */
 function prototypeBranches(where, uses = null) {
-  const refs = git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname)', `refs/heads/${PROTOTYPES}`], { allowFail: true });
-  if (!refs) return [];
+  const refs = refsOf(where).filter(([whole]) => whole.startsWith(`refs/heads/${PROTOTYPES}`));
+  if (!refs.length) return [];
   const from = uses ?? builtFrom(where);
-  return refs.split(/\r?\n/).filter(Boolean).map((line) => {
-    const [branch, tip] = line.split(' ');
+  return refs.map(([, branch, tip]) => {
     const slug = branch.slice(PROTOTYPES.length);
     const tree = worktreeList(where.repo).find((item) => item.branch === branch && !item.prunable);
     const local = tree ? path.join(tree.path, ...prototypeRel(where, slug).split('/'), 'prototype.md') : null;
@@ -5092,8 +5103,7 @@ function readBoard(repoDir, { sizes = false, shared = false, output = null }) {
   const tips = tipsOf(where);
   const kept = keptAnswers(where, 'board.json');
   const onBase = (name, of) => kept.once(name, tips.get(stageBase) ? `${tips.get(stageBase)} ${where.aepRel}` : null, of);
-  const lastOf = new Map((index.size ? git(where.repo, ['for-each-ref', '--format=%(refname:short) %(objectname:short) %(contents:subject) (%(committerdate:relative))', 'refs/heads'], { allowFail: true }) ?? '' : '')
-    .split(/\r?\n/).filter(Boolean).map((line) => [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]));
+  const lastOf = new Map(refsOf(where).filter(([whole]) => whole.startsWith('refs/heads/')).map(([, name, , , last]) => [name, last]));
   const waitOf = new Map(waitsIn(where, index, stageBase).map((item) => [item.effort, { ...item, ...(item.over ? wakeMessage(where, item, stageBase) : {}) }]));
   for (const effort of [...index.keys()].sort()) {
     let branch;
@@ -5423,7 +5433,8 @@ const triedSoFar = (where) => (fs.existsSync(triedFile(where)) ? parseJson(fs.re
 /** The checks merged efforts left for the human to try, as `{ effort, checks }`, less those they have tried. */
 function toTry(where, ref = knownBase(where), once = (name, of) => of()) {
   if (!ref) return [];
-  const out = once('to try', () => git(where.repo, ['grep', '-I', '-i', '-E', '^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
+  // Each spec's status is asked for too: git says nothing found the way it says it failed, and only an answer is kept.
+  const out = once('to try', () => git(where.repo, ['grep', '-I', '-i', '-E', '^status:|^[[:space:]]*- \\[ \\] human:', ref, '--', `${where.aepRel}/efforts/`], { allowFail: true })) ?? '';
   const left = new Map();
   for (const line of out.split(/\r?\n/)) {
     const [, effort, check] = /\/efforts\/([^/:]+)\/spec\.md:\s*- \[ \] human:\s*(.+)$/i.exec(line) ?? [];

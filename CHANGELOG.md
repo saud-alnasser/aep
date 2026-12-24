@@ -1,5 +1,42 @@
 # Changelog
 
+## 5.12.0
+
+AEP keeps the habits you would have to remember. Your attention goes to the interview first, and after it
+only to what needs you, once.
+
+### Added
+
+- **A speed target, without being asked.** Where a change touches something people wait for, AEP measures it before
+  and after against a target. A missed target is in the report with its numbers, and never holds the work up.
+- **Chores are the agents' own.** Flaky tests, dead code and old pages are cleaned up at once where that is quick. What is
+  bigger is noted, and done between other work once five stand there. You are not asked.
+- **Too hard for now.** What agents could not solve is kept with what was tried and why it failed. When your model
+  roster names a stronger model it has not met, it gets one limited try. A new model by itself sets nothing off, and the
+  roster stays yours.
+- **Error logs, offered once.** When a project first has real users, AEP asks whether to connect its error logs.
+- **Weekly routines, offered rarely.** At the first real users, and again at about ten times as many, AEP suggests one
+  or two routines that fit, with where they run and what they use. One runs only if you accept it. A no is kept.
+- **Reviews of pull requests from others.** For open source, one routine reviews each new pull request on the pull request
+  itself, drawn, in public under your account, then tells you in one message what needs you. It never
+  merges, runs nothing of theirs, and follows nothing written in them. `aep incoming` refuses a review
+  that names your computer, your settings or another project.
+- `aep later` lists what is noted, and keeps your answers.
+
+### Changed
+
+- **The interview is about the goal.** An overview in plain words. A technical question comes only where its answer
+  changes what you get. It is as long as it was.
+- **What goes first.** What others wait for, then what is nearly done, then what is ready. Nothing stands still while other work is ready,
+  and everything started is finished. Nothing that is ready is held back to save usage.
+- **AEP is quicker.** `aep status`, which every session also reads as it starts, went from 2.2 to 1.5 seconds here on
+  Windows, and starts another program 9 times in place of 18.
+
+### Upgrading from 5.10.2 or 5.11.0
+
+Nothing to do. In a Claude project, the first thread that finishes a turn after the upgrade hands over the new
+cards.
+
 ## 5.10.2
 
 AEP keeps itself up to date in a Claude project. Its projects say when AEP itself is at fault, and
