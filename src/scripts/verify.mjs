@@ -4,7 +4,7 @@
 // behaviour of install, open, close, the guard, the session hooks, usage, the
 // 4.x upgrade, and the release stamps.
 //
-//   node src/scripts/verify.mjs [--section <name>] [--jobs <n>] [--verbose]
+//   node src/scripts/verify.mjs [--section <name>] [--part <n>/<of>] [--jobs <n>] [--verbose]
 //
 // Behaviour, not wording: an assertion here reads what a command did to a
 // repository, never how a shipped file phrases something. Every repository it
@@ -10966,12 +10966,25 @@ let failed = 0;
 
 // The whole suite, each section in a process of its own and several at once:
 // a third of the machine's threads, or --jobs. The longest start first, so none
-// is left running alone at the end.
-const LONGEST = ['disk', 'long', 'merged', 'gate', 'waits', 'no-credit', 'prototype', 'land', 'plugins', 'guard', 'belongs', 'grants', 'open', 'footprint', 'effort', 'board-live', 'resume', 'close'];
+// is left running alone at the end. --part runs one share of them, for CI, where
+// each share has a machine of its own.
+const LONGEST = ['long', 'disk', 'gate', 'projects', 'board-live', 'merged', 'plugins', 'no-credit', 'apps', 'waits', 'effort', 'footprint', 'prototype', 'land', 'grants', 'no-credit-cut', 'catchup', 'show', 'entrypoint', 'belongs', 'no-credit-unrequired', 'no-credit-note', 'leftovers', 'spec-fields', 'latest', 'settings', 'board-hook', 'guard', 'board', 'kept', 'carry', 'speed', 'open', 'slowed', 'to-try', 'close', 'page'];
+const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);
+/** The sections of one part of the suite, for a machine each: dealt out longest first, there and back, so the parts take about as long. */
+function partOf(names, n, of) {
+  return [...names].sort((a, b) => rank(a) - rank(b)).filter((_, at) => {
+    const turn = at % (2 * of);
+    return (turn < of ? turn : 2 * of - 1 - turn) === n - 1;
+  });
+}
+const part = args.includes('--part') ? /^([1-9]\d?)\/([1-9]\d?)$/.exec(args[args.indexOf('--part') + 1] ?? '')?.slice(1).map(Number) ?? [] : null;
+if (part && (only || !(part[0] <= part[1]))) {
+  process.stderr.write('--part takes <n>/<of>, such as 1/2, and goes without --section\n');
+  process.exit(2);
+}
 if (!only) {
   const jobs = Math.max(1, Number(args[args.indexOf('--jobs') + 1]) || 0, args.includes('--jobs') ? 0 : Math.floor(os.availableParallelism() / 3));
-  const rank = (name) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);
-  const waiting = chosen.map((s) => s.name).sort((a, b) => rank(a) - rank(b));
+  const waiting = partOf(chosen.map((s) => s.name), ...(part ?? [1, 1]));
   const env = { ...process.env, AEP_VERIFY_READY: readyRepo() };
   const one = (name) => new Promise((resolve) => {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--section', name, ...(verbose ? ['--verbose'] : [])], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });

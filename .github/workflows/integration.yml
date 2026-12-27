@@ -10,7 +10,7 @@ on:
   push:
     branches: ['main']
 
-# Nothing by default. The job below asks for the one scope it needs.
+# Nothing by default. Each job below asks for the one scope it needs.
 permissions: {}
 
 # One run per ref. A new push to a pull request cancels the run still checking
@@ -20,14 +20,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A default-branch ruleset requires a status check by this exact name. Never
-  # rename this job: once that ruleset exists, a renamed job leaves every pull
-  # request waiting on a check that never reports.
-  integration:
+  # The suite in parts, a machine each, and as many sections at once as the
+  # machine has processors. `verify.mjs --part` deals the sections out.
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      # Every part says what fails in it, not only the first one that did.
+      fail-fast: false
+      matrix:
+        part: ['1/2', '2/2']
 
     steps:
       # Full history: the upgrade fixture installs the 4.15 distribution from
@@ -43,7 +47,23 @@ jobs:
           node-version: '24'
 
       - name: '🧪 verify'
-        run: node src/scripts/verify.mjs
+        run: node src/scripts/verify.mjs --part ${{ matrix.part }} --jobs "$(nproc)"
 
       - name: '🔍 aep check'
+        if: ${{ strategy.job-index == 0 }}
         run: node .aep/scripts/aep.mjs check
+
+  # The default-branch ruleset requires a status check by this exact name. Never
+  # rename this job: a renamed job leaves every pull request waiting on a check
+  # that never reports. It runs whatever became of the parts, since a skipped
+  # job counts as passed.
+  integration:
+    needs: ['verify']
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: '✅ every part passed'
+        run: test "${{ needs.verify.result }}" = success

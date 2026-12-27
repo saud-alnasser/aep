@@ -6,6 +6,7 @@ merge: auto             # the human's usual answer for this project, written by 
 bypass: allowed          # the human's usual answer for this project, written by aep open
 product: effort           # the human's usual answer for this project, written by aep open
 allow: []
+time: "2h (five text additions with their assertions, a split CI measured on real runs, two review rounds and the long suite)"
 ---
 
 # Outcome
