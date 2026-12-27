@@ -28,6 +28,9 @@ delete the copies you made.
    UI keeps the `# Look and feel` of `.aep/product.md`, where there is one.
    Skip what a linter, formatter or type checker enforces.
 
+Where there is a `.aep/contexts/threats.md`, it says where an attack would come from. It
+tells you where to look and clears nothing: open the code each line names.
+
 Report every Important or Pre-existing finding you believe is real, including
 ones you are unsure of; the author filters. Report at most five Nits, the ones
 that matter most. Do not invent findings to have something to say.

@@ -63,3 +63,5 @@ At an install or an upgrade that finds them unset:
    where a merge ships, `nightly` where it does not. Skip it where there are no long
    tests, or where they already said.
 4. Write the answer in `.aep/settings.md`.
+5. Where the checks a merge waits for take over five minutes in CI, offer
+   `[[skills/ci/faster]]` in the report, with the time they take now.

@@ -6,6 +6,8 @@
 
 <Why it matters, in a line or two.>
 
+**Merge risk: <low, medium or high>.** <What a mistake here would cost, and how it is undone.>
+
 ## ✋ Needs you
 
 > [!IMPORTANT]

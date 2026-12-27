@@ -6,6 +6,7 @@
 //   readThread(scratch, effort), writeThread(scratch, effort, thread)  the same, for an effort's thread
 //   sameRun(run, here)                   whether this session is the one that runs it
 //   byProject(session, env)             whether a Claude project started this session
+//   projectOf(session, env)             the id of the Claude project that started that session, or null
 //   projectSaid(session, env)           the instructions saved in that project, or null
 //   openingOf(text)                      what a project is, as its AGENTS.md opens
 //   sessionsIn(env)                      Claude's own list of the sessions on this machine, or null
@@ -133,6 +134,12 @@ export function startOf(session, env = process.env) {
   const line = recordOf(session, TOLD, env).split('\n').find((item) => /"content":"<relay from=\\"coordinator\\"/.test(item)) ?? '';
   const text = /"content":"((?:[^"\\]|\\.)*)"/.exec(line)?.[1] ?? '';
   return { words: text.replace(/\\[nrt]/g, ' ').replace(/\\(.)/g, '$1'), at: Date.parse(/"timestamp":"([^"]+)"/.exec(line)?.[1] ?? '') };
+}
+
+/** The Claude project whose conversation started this session, by the id Claude gives it, or null where that cannot be read. */
+export function projectOf(session, env = process.env) {
+  const found = /<project id=\\"(chan_\w+)\\"|\(id: `(chan_\w+)`\)/.exec(recordOf(session, TOLD, env));
+  return found?.[1] ?? found?.[2] ?? null;
 }
 
 /** The instructions saved in the project that started this session, as it was given them; '' where it was given none, null where that cannot be read. */

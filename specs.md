@@ -1,6 +1,6 @@
 # Agentic Engineering Protocol (AEP): specification
 
-**Version:** 5.14.0
+**Version:** 5.15.0
 **Status:** Normative for what AEP ships; descriptive of why. It supersedes 4.x in full.
 
 This document defines AEP: what it is, what it ships, how a repository and an
@@ -341,6 +341,11 @@ the stamps the conversation named as it started the thread with today's cards, a
 that differ. So a setting changed by hand is found as the next turn of any thread ends, and one changed while none runs by the
 next thread. What was sent since the thread began is what the conversation has; before that, what it named: a card sent earlier
 and still not named was lost, and goes again. Where no card is named at all, one goes once a week.
+A project may keep cards of several folders, and a thread there works in one. So `cards.json` in the AEP home holds, for each
+Claude project, the folders whose cards it was given, with each card's stamp and release. As a turn ends with nothing of its own to send, a thread
+looks at the one other folder that was looked at longest ago, each at most every six hours, and sends its card where that is another by
+now, with that release's cards where they are new to the project. Six cards had stayed at an old release that way.
+The guide says which threads are finished, and can be resolved, and which only wait.
 A thread there gives AEP's reports in Markdown, for that conversation to draw from, since it opens no page, and puts its questions there too: only a grant is asked in the thread.
 The instructions say that no cloud thread is used, which no setting of a project forbids.
 
@@ -630,6 +635,13 @@ it closes anything. A pre-existing finding never grows a round: it goes to
 before review: orders that arrive during build are folded into the spec and
 built before the first round, and the budget starts at the freeze.
 
+**The threat page.** A project that strangers can reach, that holds data or secrets, or that acts with somebody's
+rights may keep `contexts/threats.md`: what is worth protecting, through what it is reached and what stops
+that, each from code its writer opened, in under 300 words. It is proposed once and never required. The reviewer reads it to know where to look.
+It clears nothing: a finding stands whatever the page says, since a wrong or old line would hide the hole it speaks of. As a
+context with `paths:`, `aep review` names it when what it speaks of changes. A hole nobody stops goes to the human in private, not on the page.
+Anthropic's own security scan and review plugin take such a page; no measurement of its effect was found.
+
 ### 11.6 UI
 
 A screen carries what it means in its look, the same on every screen: one meaning
@@ -643,6 +655,12 @@ short label and what it is out of, never inside a sentence; a few things are nam
 counted. Every text and figure belongs to a group or a list, and a list is tried with one item and with fifty.
 A thing appears when it can be used. A redesign takes the old design out, and names what it left. A word or an
 ornament that says nothing goes. A project's own design system stands before this.
+
+Added from the human's list of 2026-12-24, what holds in any product: one word for a thing and a fact once on a page; one
+main button, each button named for its act, and no dialog that opens another; a badge for the exception; nothing that jumps as it loads or is
+selected; an empty place that says what to do, and never shows while loading; a long list by its first; the tab and the filter in the address; and a
+change made on every sibling screen. A hint opens by press or focus, since a phone has no hover. Fonts, capitals, chart
+lines, logos and page widths are taste, and stand in a person's settings or a project's design system.
 
 Everything a person sees in one product looks made by the same artist. Where parts are made
 apart, one thread holds the look: the piece the human liked is the reference, and what makes it
@@ -718,7 +736,9 @@ names AEP or its vocabulary, except in one place: a pull request or issue body
 is written for people in a known order, each section headed by its emoji (a
 pull request: Outcome, What changed, Checks, Evidence, Needs you, Risks /
 follow-ups, Links; an issue: What happens, Expected, Seen in, Idea), a skeleton a writer
-drops from and adds to in the same style, with `code` for names, fenced code
+drops from and adds to in the same style (Outcome ends with the merge risk,
+low, medium or high and why, for the human to judge by; no script reads it,
+and it changes nothing about what may merge), with `code` for names, fenced code
 blocks with a language tag for commands, excerpts, diffs and logs, and inline
 HTML (`<details>`, `<kbd>`, `<sub>`) where Markdown has none; `aep check` never
 fails a body for a missing section. It ends with one fold,
@@ -1634,7 +1654,8 @@ when. It prints whom to tell what, each effort's thread and how it stands, and t
 read. Taken twice it is the same. `status` shows it, and `catchup --beat` elsewhere says only
 to end that timer.
 
-**project.** `project` prints the instructions of a Claude project on this repository, from `project.template`, with this
+**project.** `--cards <folder>` has another folder's own scripts make its cards, writes them here and nothing there, and
+refuses a release before 5.15. `project` prints the instructions of a Claude project on this repository, from `project.template`, with this
 computer's folder and the opening of `AGENTS.md` in them. `--cards` writes the cards to `.aep/scratch/cards/<name>.md` and
 says how they are sent. A card opens with its name, its stamp and when it applies. The project's holds what the
 human lets new efforts do there (`new-efforts`), whether GitHub shows the repository to everybody, asked once a week, the settings
@@ -1830,7 +1851,8 @@ earlier release's rules still hold settings; the run says how to move them),
 | vision | `t3code`, `claude-code`, `claude-projects`, `orchestrating`, `running`, `iteration` |
 | effort | `helpers`, `ui`, `fresh-look`, `tracker`, `landing`, `grants`, `start`, `levels`, `runtimes`, `in-a-project`, `sharpen`, `verify`, `footprint`, `services`, `tests`, `waiting`, `later`, `routines` |
 | catchup | `timers` |
-| review | `survey` |
+| review | `survey`, `threats` |
+| ci | `faster` |
 | learn | `product-docs`, `home`, `models`, `roster`, `routing` |
 | write | `visuals`, `reports` |
 | manage | `upgrade`, `upgrade-4`, `fresh`, `audit` |
@@ -2153,6 +2175,12 @@ setup brought to current practice:
   pull request, and an agent never does. Each workflow declares its own
   permissions, whatever the default token allows.
 
+**Faster CI.** The `faster` page of `/aep:ci` makes a project's CI at least twice as fast, aiming for four times. An install or
+an upgrade offers it where the checks a merge waits for take over five minutes. It measures first, uses one machine whole before it adds
+machines, and proves that the same checks still run and still stop a merge. A faster machine comes last and is the human's to
+choose, with what it costs a month. Tried on this repository on 2026-12-27: from 6m52s to 1m27s from push to verdict, on the same free machines, in 5 billed
+minutes in place of 7, with the same 4,906 assertions.
+
 The suite checks that the kit's files and its README agree, that no workflow
 lacks top-level permissions or uses `pull_request_target`, that the type
 lists match, and that every label named exists in `seed/labels.json`.
@@ -2343,6 +2371,8 @@ upgrade notes.
 - `usage` totals a fixture transcript correctly;
 - upgrades of a 4.x, a 5.3 and a 5.5 fixture remove, keep and report as
   section 19 says;
+- the suite in parts, as CI runs it, holds every section once, and the required check fails unless every part passed;
+- a card of a folder where none of a project's threads work is sent once it changed, and asking for it writes nothing there;
 - the release stamps match the content.
 
 ---

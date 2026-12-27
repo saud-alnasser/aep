@@ -5117,6 +5117,22 @@ section('effort', async () => {
   ok(/The budget is two rounds per build: `aep review` refuses a third/.test(reviewSkill) && /never renew it/.test(reviewSkill) && /A spec\s+change \(outcome,\s+constraint or check\) after the build's review started/.test(reviewSkill) && /`build:` by one/.test(reviewSkill) && /One before then joins the build/.test(reviewSkill), 'the review budget is two rounds, only a spec change after review started resets it, and one before then joins the build');
 });
 
+section('parts', () => {
+  // The suite dealt out over machines, as CI runs it: nothing twice, nothing left out.
+  const names = sections.map(({ name }) => name);
+  for (const of of [1, 2, 3, 7]) {
+    const dealt = Array.from({ length: of }, (_, at) => partOf(names, at + 1, of));
+    eq([dealt.flat().sort(), Math.max(...dealt.map((one) => one.length)) - Math.min(...dealt.map((one) => one.length)) <= 1], [[...names].sort(), true], `${of} part${of > 1 ? 's hold every section once, as many in each' : ' holds every section'}`);
+  }
+  eq(LONGEST.filter((name) => !names.includes(name)), [], 'and the longest ones named are all there');
+  const self = fileURLToPath(import.meta.url);
+  eq([['--part', '3/2'], ['--part', '0/2'], ['--part'], ['--part', '1/2', '--section', 'links']].map((more) => node(self, more, { cwd: REPO }).code), [2, 2, 2, 2], 'a part that is none is refused, so no typing mistake passes as a check');
+  const flow = read(path.join(REPO, '.github', 'workflows', 'integration.yml'));
+  const parts = [...(/part: \[([^\]]*)\]/.exec(flow)?.[1] ?? '').matchAll(/'(\d+)\/(\d+)'/g)].map(([, n, of]) => [Number(n), Number(of)]);
+  ok(parts.length > 0 && parts.every(([n, of], at) => n === at + 1 && of === parts.length), 'CI runs every part there is', parts);
+  ok(/^  integration:\n    needs: \['verify'\]\n    if: \$\{\{ always\(\) \}\}$/m.test(flow) && /run: test "\$\{\{ needs\.verify\.result \}\}" = success/.test(flow), 'and its required check fails unless all of them passed');
+});
+
 section('practice', () => {
   // What the text has to say for the scripts and limits around it to be used.
   const src = (rel) => read(path.join(SRC, ...rel.split('/'))).replace(/\s+/g, ' ');
@@ -5141,6 +5157,17 @@ section('practice', () => {
     ['skills/vision/orchestrating.md', /One session runs a vision at a time/, 'a vision is run from one place'],
   ];
   for (const [rel, pattern, what] of says) ok(pattern.test(src(rel)), `${what} (${rel})`);
+  const holds = (rel, parts, what) => eq(parts.filter((part) => !src(rel).includes(part)), [], `${what} (${rel})`);
+  holds('skills/ci/faster.md', ['the time from a push to its verdict in `measures:`', 'as many as it has (`nproc`)', 'deal it out over machines by measured time', '**The required check keeps its name.**', 'runs `if: always()`, and fails unless each `result` is `success`', 'GitHub counts a skipped job as passed', 'Break one test in one part on purpose', 'No test is dropped', 'never for a public repository', 'point no job at a paid machine before they picked it'], 'CI is made faster from a measure, by the cheapest way first, as the same check, and a paid machine is theirs to pick');
+  ok(src('skills/ci/faster.md').indexOf('one worker on a machine') < src('skills/ci/faster.md').indexOf('deal it out over machines') && src('skills/ci/faster.md').indexOf('deal it out over machines') < src('skills/ci/faster.md').indexOf('## 4. A faster machine'), 'one machine is used whole before there are more, and before a faster one');
+  for (const rel of ['skills/ci.md', 'skills/effort/tests.md']) ok(src(rel).includes('[[skills/ci/faster]]') && /over five minutes/.test(src(rel)), `an install and an upgrade offer it where the checks are slow (${rel})`);
+  holds('skills/effort/ui.md', ['before a large redesign', 'boxes in boxes', 'a control stands beside what it changes', '**One main button a view**', 'each names its act', 'A dialog never opens another', 'nothing jumps on loading, hover or selection', '**Empty says what to do**', 'never shows while loading', 'the rest on a press', 'the address keeps tab and filter', '**One word for one thing**', 'A fact stands once on a page, a badge only on an exception', 'A field has one label', '**A change reaches every sibling screen**'], 'a screen has one word for a thing, one main button, no jump, and says what to do when it is empty');
+  holds('templates/pull-request.template.md', ['**Merge risk: <low, medium or high>.**', 'what may merge is decided elsewhere', '| low | a revert undoes it', '| medium | people could meet a mistake', '| high | it cannot be undone'], 'a pull request says how risky its merge is, and how that is chosen');
+  const body = read(path.join(SRC, 'templates', 'pull-request.template.md'));
+  ok(body.indexOf('**Merge risk:') < body.indexOf('## ✋ Needs you') && body.indexOf('**Merge risk:') > body.indexOf('## 🎯 Outcome') && /\*\*Merge risk:/.test(read(path.join(REPO, '.github', 'pull_request_template.md'))) && /with its merge risk/.test(src('skills/effort.md')), 'in the part that is read first, in this repository\'s own template too, and in the report');
+  eq(['aep.mjs', 'gate.mjs', 'grants.mjs'].map((name) => [path.join(SCRIPTS, name), path.join(HOOKS, name)].find((file) => fs.existsSync(file))).concat(path.join(HOOKS, 'guard.mjs')).filter((file) => file && /merge risk/i.test(read(file))).map((file) => path.basename(file)), [], 'and nothing that merges reads it');
+  holds('skills/review/threats.md', ['`.aep/contexts/threats.md`', 'Under 300 words, each line from code you opened', 'write "not checked"', 'tell the human in private', 'A finding stands whatever the page says', 'What the page leaves out is unknown, not safe', '`aep review` names the page when a change touches its `paths:`'], 'the threat page is short, comes from the source, points and clears nothing');
+  ok(/clears nothing: open the code each line names/.test(src('agents/reviewer.md')) && src('skills/review.md').includes('[[skills/review/threats]]'), 'and the reviewer reads it so');
   for (const rel of ['seed/AGENTS.md', 'seed/contexts/repository.md', 'templates/agents.template.md', 'templates/context.template.md']) {
     ok(!/\| (Directory|Path) \|/.test(src(rel)), `${rel} asks for no tour of the folders`);
   }
@@ -8527,6 +8554,7 @@ section('projects', async () => {
   write(repo, 'AGENTS.md', agents);
   fs.rmSync(record, { force: true });
   const { guide: faults } = Object.fromEntries((aep(inProject, 'project', '--cards', '--json').out.cards ?? []).map((card) => [/^aep-[\d.]+$/.test(card.name) ? 'guide' : card.name, read(card.file)]));
+  ok(/A thread is finished when its report says that its work merged, was dropped or is answered, and nothing in it waits for the human\./.test(faults) && /A quiet thread is not always a finished one\./.test(faults) && /left a copy among the shared files, outside `cards\/`/.test(now), 'the guide says which threads are finished and which only wait, and the instructions which copies of a card can go');
   const line = /`AEP fault: [^`]+`/;
   ok(line.test(read(path.join(repo, '.aep', 'skills', 'effort', 'in-a-project.md')).replace(/\s+/g, ' ')) && /opens with `AEP fault:`/.test(faults) && /\/aep:catchup[^]*`aep-<release>-skills`/.test(now), 'a fault of AEP\'s own has one form, on the thread\'s page and in the guide, and the instructions name the card that says how things are shown');
 
@@ -8697,6 +8725,39 @@ section('projects', async () => {
   const elsewhere = stopsAt('c-elsewhere');
   ok(sent(elsewhere).includes(name) && !/the project's instructions, stamp/.test(elsewhere), 'a thread in a second project\'s folder sends that project\'s card, and leaves the instructions as they are', elsewhere);
   fs.rmSync(record, { force: true });
+  // One project may keep the cards of several folders: its threads look at the others too, and write nothing there.
+  const other = installedRepo('other-shop', { 'app.txt': 'one\n' });
+  const otherName = path.basename(other);
+  const kept_ = path.join(home, 'cards.json');
+  const inChan = (id, chan, words = naming('shop', 'guide', 'skills', 'settings')) => started(id, `<wake><project id="${chan}" type="project"></project></wake> Fix it. ${words}.`, Date.now() - hour);
+  inChan('k-1', 'chan_A1');
+  ok(stopsAt('k-1') === '' && Object.keys(json(read(kept_)).chan_A1).join() === repo.replace(/\\/g, '/'), 'a project is remembered with the folder whose cards it has', read(kept_));
+  const files = () => listFiles(path.join(other, '.aep')).join('\n');
+  const tree = () => [files(), git(other, 'status', '--porcelain')].join('\n');
+  const before = tree();
+  const had = files();
+  r = aep(mine('k-1'), 'project', '--cards', other, '--json');
+  const lent = r.out.cards?.[0];
+  ok(r.code === 0 && lent.name === otherName && lent.file.startsWith(repo.replace(/\\/g, '/')) && read(lent.file).startsWith(`# Card ${otherName} ${lent.stamp}`) && tree() === before, 'the cards of another folder are made by its own scripts and written here, with nothing written there', r);
+  const age = (chan) => { const all = json(read(kept_)); all[chan][other.replace(/\\/g, '/')].at = 1; write(home, 'cards.json', JSON.stringify(all)); };
+  ok(stopsAt('k-1') === '', 'a folder looked at lately is not looked at again');
+  age('chan_A1');
+  ok(stopsAt('k-1') === '' && json(read(kept_)).chan_A1[other.replace(/\\/g, '/')].at > 1, 'and one whose card is still today\'s sends nothing');
+  write(other, 'AGENTS.md', '# Other\n\nA shop for hats.\n\n## Start here\n');
+  age('chan_A1');
+  inChan('k-2', 'chan_B2');
+  ok(stopsAt('k-2') === '', 'another project, which has no card of that folder, hears nothing of it');
+  const changed = stopsAt('k-1');
+  ok(sent(changed).join() === otherName && /A shop for hats/.test(read(lent.file)) && stopsAt('k-1') === '', 'a card that changed in a folder where none of its threads work is sent by the next one to end a turn, once', changed);
+  const protocol = path.join(other, '.aep', 'protocol.md');
+  fs.writeFileSync(protocol, read(protocol).replace(/^version: .*$/m, 'version: 5.99.0'));
+  age('chan_A1');
+  eq(sent(stopsAt('k-1')), [otherName, 'aep-5.99.0', 'aep-5.99.0-skills'], 'with its release\'s own cards where that is new to the project');
+  fs.writeFileSync(protocol, read(protocol).replace(/^version: .*$/m, 'version: 5.14.0'));
+  age('chan_A1');
+  const early2 = aep(mine('k-1'), 'project', '--cards', other);
+  ok(stopsAt('k-1') === '' && early2.code === 1 && /make cards only in their own folder/.test(early2.text) && aep(mine('k-1'), 'project', '--cards', path.join(other, 'nowhere')).code === 1 && files() === had, 'a release that would write there is left alone, and says so', early2);
+  fs.rmSync(kept_);
   const shows = (id) => /^show: .*/m.exec(node(path.join(repo, '.aep', 'scripts', 'aep.mjs'), ['page', 'needs', '--input', '-'], { cwd: repo, env: { ...inside(id), CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, input: '{"question":"Which?","options":[{"name":"A","get":"One."}]}' }).stdout)?.[0] ?? '';
   ok(/^show: the Markdown above, whole.*no page and no artifact/.test(shows('p-1')) && /private artifact titled/.test(shows('p-2')), 'a project\'s thread gives a report in Markdown, for the conversation to draw from, and any other shows its page', [shows('p-1'), shows('p-2')]);
   const { hereIs } = await load(path.join(SCRIPTS, 'launch.mjs'));

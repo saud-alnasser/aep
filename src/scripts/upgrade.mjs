@@ -699,7 +699,7 @@ export function survey(root, { at = path.dirname(root), efforts = [], visions = 
   if (template) {
     const text = read(path.join(repo, ...template.split('/')));
     // Only one AEP wrote: it ends with the fold, or has the old style's sections.
-    if ((/<summary>AEP<\/summary>/.test(text) || /^## \u{1F64B}/mu.test(text)) && oldStyle(text)) add('repository', `${template} has an older release's sections`, 'write it again from templates/pull-request.template.md');
+    if ((/<summary>AEP<\/summary>/.test(text) || /^## \u{1F64B}/mu.test(text)) && (oldStyle(text) || !/^\*\*Merge risk:/m.test(text))) add('repository', `${template} has an older release's sections`, 'write it again from templates/pull-request.template.md');
   }
   const stale = unread(repo, pages, have);
   if (stale.length) look.push(`${plural(stale.length, 'page')} about code that changed since the page did: ${some(stale.map((page) => `.aep/${page.rel} (${page.commits} commits)`), 6)}. Reread each against the source`);

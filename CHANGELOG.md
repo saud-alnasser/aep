@@ -1,5 +1,33 @@
 # Changelog
 
+## 5.15.0
+
+CI that is several times faster for no more money, pull requests that say how risky their merge is, and calmer screens.
+
+### Added
+
+- **Faster CI.** Ask for it, or say yes when an install or an upgrade offers it. An agent measures where the time goes, uses each
+  machine whole before it adds more, and proves that the same checks still stop a bad merge. It aims for four times as fast, and at
+  least twice. A paid machine is only ever a choice it shows you, with its price. AEP's own checks went from 6m52s to 1m27s this way.
+- **Merge risk.** A pull request says near its top whether merging it is a low, medium or high risk, and why. It helps you judge, also
+  after a merge that went by itself. What may merge by itself is as before.
+- **More rules for screens.** One word for one thing, one main button, buttons that name what they do, nothing that jumps, no dialog in a
+  dialog, an empty place that says what to do, and a change made on every similar screen.
+- **Finished threads get closed.** A Claude project's conversation is told which threads are finished and which only wait.
+- **A threat page, if you want one.** One short page on where an attack on your project would come from, which reviews read. It never
+  excuses a finding.
+
+### Fixed
+
+- **A Claude project that keeps cards of several folders hears when any of them changes.** Before, only a folder where one of its own
+  threads worked was looked at, so the others stayed old. `aep project --cards <folder>` makes another folder's cards and writes nothing there.
+
+### Upgrading from 5.10.1 or later
+
+Nothing to do, also where releases between were skipped. The upgrade offers the new line for your pull request template, and
+faster CI where your checks take over five minutes. In a Claude project, the first thread that finishes a turn after it hands over
+the new instructions and cards.
+
 ## 5.14.0
 
 Agents say what slows them down, and it gets fixed.

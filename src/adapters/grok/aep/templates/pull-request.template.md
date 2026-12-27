@@ -23,6 +23,8 @@ plain sentences, one drawing that fits, and a footnote in `<sub>`.
 
 <Why it matters, in a line or two.>
 
+**Merge risk: <low, medium or high>.** <What a mistake here would cost, and how it is undone.>
+
 ## ✋ Needs you
 
 > [!IMPORTANT]
@@ -113,6 +115,15 @@ links: <links>
 - **One screen, then folds.** A section is about five lines. What is longer, or
   read only by a few, goes in a `<details>` with a summary that says what is in
   it.
+- **The merge risk** is what a mistake in this change would cost, after all that was checked. It helps
+  a person decide, or look back at a merge that went by itself; what may merge is decided
+  elsewhere. Where two fit, take the higher, and from medium up name what to look at first:
+
+  | Risk | It fits when |
+  | --- | --- |
+  | low | a revert undoes it, and the checks would have shown a mistake |
+  | medium | people could meet a mistake before a check does, or undoing takes more than a revert |
+  | high | it cannot be undone, or it touches stored data, sign-in, permissions, money, secrets, or what other software relies on |
 - **Pick the drawing by the idea**: two cards for a before and after, a table with
   its verdict last for a comparison, a `mermaid` flowchart for something handed on,
   a bar for an amount. Before stands on the left, now on the right.

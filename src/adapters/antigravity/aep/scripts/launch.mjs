@@ -4,7 +4,7 @@
 //   node .aep/scripts/aep.mjs launch <effort> [--to <session>] [--environment <id>] [--app <app>] [--again] [--brief]
 //   node .aep/scripts/aep.mjs launch <effort> --goal
 //   node .aep/scripts/aep.mjs take <vision> [--app <app>] [--environment <id>]
-//   node .aep/scripts/aep.mjs project [--cards | --due]
+//   node .aep/scripts/aep.mjs project [--cards [<another folder>] | --due]
 //
 // Who starts a thread is the app's: in Claude Code this command runs `claude
 // --bg`; in T3 Code it prints what `t3_thread_launch` takes; in a Claude
@@ -21,9 +21,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RUNTIMES, boardFor, detectRuntime, locate, route } from './aep.mjs';
-import { SETTINGS_CARD, aepOf, cardsOf, instructionsFor, makerOf, namedIn, stampIn, writeCards, writeInstructions } from './cards.mjs';
-import { sessionOf } from './contract.mjs';
-import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectSaid, readRun, readThread, sameRun, sessionsIn, startOf, threadIn, writeRun, writeThread } from './runs.mjs';
+import { SETTINGS_CARD, aepOf, cardsOf, instructionsFor, makerOf, namedIn, releaseIn, stampIn, writeCards, writeInstructions } from './cards.mjs';
+import { aepHome, sessionOf } from './contract.mjs';
+import { byProject, claudeCommand, cleanEnv, goalAgain, launchText, oneAtATime, projectOf, projectSaid, readRun, readThread, sameRun, sessionsIn, startOf, threadIn, writeRun, writeThread } from './runs.mjs';
 
 /** Any app AEP cannot start a thread in: the vision's session runs its efforts itself, one after another. */
 const OTHER = 'another app';
@@ -264,8 +264,15 @@ function savedIn(here, env, where) {
   return /\/aep:(?:vision|effort)\b/.test(said) ? 'older' : 'missing';
 }
 
-function project(root, { flags }, env) {
+function project(root, { flags, positional: [other] }, env) {
   const { where } = place(root);
+  if (flags.cards && other) {
+    const { cards, why } = borrowed(path.resolve(other), cardsAt(where), env);
+    if (!cards) return stop(why);
+    const { session } = hereIs({}, env);
+    keep(session, env, path.resolve(other), cards);
+    return { code: 0, output: { cards, next: SEND, summary: `${cards.map(cardLine).join('\n')}\n${SEND}` } };
+  }
   // The one that is asked to make them asks nobody else, whatever it takes itself for.
   const maker = (flags.cards || flags.due) && !env.AEP_MAKES_CARDS ? makerOf(where) : null;
   if (maker === '') return flags.due ? { code: 0, output: { state: 'none' } } : stop('the main checkout runs a release of AEP that makes no cards. It makes them once 5.10.1 or later has merged there');
@@ -279,21 +286,102 @@ function project(root, { flags }, env) {
   }
   if (flags.cards) {
     const cards = writeCards(where, cardsOf(where));
+    if (!env.AEP_CARDS_TO) keep(hereIs({}, env).session, env, where.main, cards);
     return { code: 0, output: { cards, next: SEND, summary: `${cards.map(cardLine).join('\n')}\n${SEND}` } };
   }
   const here = hereIs(flags, env);
   const saved = here.app === 'Claude Projects' || !flags.due ? savedIn(here, env, where) : null;
-  if (flags.due) return { code: 0, output: due(where, saved, here, env) };
+  if (flags.due) {
+    const own = due(where, saved, here, env);
+    return { code: 0, output: own.state === 'none' && ['cards', 'changed'].includes(saved) ? elsewhere(where, here, env) ?? own : own };
+  }
   const { text } = instructionsFor(where);
   return { code: 0, output: { text: `${text}\n`, characters: text.length, saved, summary: text } };
 }
 
 const cardLine = ({ name, stamp, file }) => `- ${file} (card ${name} ${stamp})`;
 /** How a card reaches the project's conversation, whoever asked for it. */
-const SEND = 'Send each file as it is, attached to a message to the project (in a Claude project\'s thread: SendUserFile, then the path it gives, attached to that message). Say in it: each replaces cards/<its name>.md among the project\'s shared files, and its line in the index: its stamp, and when it applies, from the card\'s second line. Where a project\'s card names another release of AEP than before, the cards of a release that no project\'s card names any more go. Where no file can be attached, give its text whole in a code block.';
+const SEND = 'Send each file as it is, attached to a message to the project (in a Claude project\'s thread: SendUserFile, then the path it gives, attached to that message). Say in it: each replaces cards/<its name>.md among the project\'s shared files, and its line in the index: its stamp, and when it applies, from the card\'s second line. Where a project\'s card names another release of AEP than before, the cards of a release that no project\'s card names any more go, and so does the copy that attaching a card leaves outside cards/. Where no file can be attached, give its text whole in a code block.';
 
 /** How long what was handed over is taken to have arrived, where nothing says that it did not: the human may leave it out on purpose. */
 const HANDED_MS = 7 * 86400000;
+
+// --- the cards a Claude project keeps of other folders -----------------------------------
+//
+// One project may keep cards of several folders, and a thread sees only its own. So the
+// home remembers, for each project, whose cards it was given, and the threads of that
+// project look at the others too, wherever they work.
+
+/** The first release whose scripts write a folder's cards where another one asks for them. */
+const LENDS = [5, 15];
+/** How long a folder is taken to have the same card. */
+const LOOK_MS = 6 * 3600000;
+
+const keptFile = (env) => path.join(aepHome(env), 'cards.json');
+const cardsAt = (where) => path.join(aepOf(where), 'scratch', 'cards');
+function keptIn(env) {
+  try {
+    return JSON.parse(fs.readFileSync(keptFile(env), 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remembers that the project which started this session has a folder's cards, as they are now. Another session writing at once may win: the next turn there writes it again. */
+function keep(session, env, dir, cards) {
+  const id = projectOf(session, env);
+  if (!id) return;
+  const all = keptIn(env);
+  const folder = slashed(dir);
+  const now = { stamp: cards[0].stamp, release: releaseIn(path.join(dir, '.aep', 'protocol.md')) };
+  const had = all[id]?.[folder];
+  if (had?.stamp === now.stamp && had.release === now.release) return;
+  save(env, { ...all, [id]: { ...all[id], [folder]: { ...now, at: Date.now() } } });
+}
+function save(env, all) {
+  const file = keptFile(env);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.${process.pid}`, `${JSON.stringify(all, null, 1)}\n`, 'utf8');
+  fs.renameSync(`${file}.${process.pid}`, file);
+}
+
+/** Another folder's cards, made by its own scripts and written to `to`, with nothing written there: `{ cards }`, or `{ why }` there are none. */
+function borrowed(dir, to, env) {
+  const scripts = path.join(dir, '.aep', 'scripts', 'aep.mjs');
+  if (!fs.existsSync(scripts)) return { why: `${slashed(dir)} is no folder that runs AEP` };
+  const release = releaseIn(path.join(dir, '.aep', 'protocol.md'));
+  const [major, minor] = release.split('.').map(Number);
+  if (!(major > LENDS[0] || (major === LENDS[0] && minor >= LENDS[1]))) return { why: `${slashed(dir)} runs AEP ${release}, whose scripts make cards only in their own folder. A thread there can send them, or this one once it runs ${LENDS.join('.')}` };
+  const { AEP_MAKES_CARDS: _, ...rest } = env;
+  const ran = spawnSync(process.execPath, [scripts, 'project', '--cards', '--json'], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 10000, env: { ...rest, AEP_CARDS_TO: to } });
+  try {
+    const { cards } = JSON.parse(ran.stdout);
+    if (cards?.length) return { cards };
+  } catch { /* said below */ }
+  return { why: `${slashed(dir)} made no cards: ${ran.stderr || ran.stdout || 'it gave no answer'}` };
+}
+
+/** What to send of the one other folder that was looked at longest ago, where its card is no longer the one this project has; or null. */
+function elsewhere(where, here, env) {
+  const id = projectOf(here.session, env);
+  const mine = (id && keptIn(env)[id]) || {};
+  const own = slashed(where.main);
+  const [dir, had] = Object.entries(mine).filter(([folder]) => folder !== own).sort(([, a], [, b]) => a.at - b.at)[0] ?? [];
+  if (!dir || Date.now() - had.at < LOOK_MS) return null;
+  const seen = (more) => {
+    const today = keptIn(env);
+    save(env, { ...today, [id]: { ...today[id], [dir]: { ...had, ...more, at: Date.now() } } });
+  };
+  // Noted first, so that a folder that cannot answer does not hold up every turn.
+  seen({});
+  const { cards } = borrowed(dir, cardsAt(where), env);
+  if (!cards || cards[0].stamp === had.stamp) return null;
+  const release = releaseIn(path.join(dir, '.aep', 'protocol.md'));
+  const known = Object.entries(mine).some(([folder, { release: its }]) => its === release && folder !== dir);
+  seen({ stamp: cards[0].stamp, release });
+  const files = cards.filter(({ name }, at) => at === 0 || (!known && name.startsWith(`aep-${release}`))).map(cardLine).join('\n');
+  return { state: 'cards', reason: `This Claude project keeps a card of ${dir}, which is not today's. Do this in one message of its own, with your report not told again:\n\n${files}\n\n${SEND}` };
+}
 
 /**
  * What a project's thread is asked as a turn of it ends: to hand over the instructions,
@@ -316,6 +404,7 @@ function due(where, saved, here, env) {
   const instructions = { missing: !lately, older: !last.offered, changed: last.text !== told.stamp || (last.times < 2 && !lately && start.at > last.told) }[saved] ?? false;
   if (['missing', 'older'].includes(saved) && !instructions) return { state: 'none' };
   const all = cardsOf(where);
+  keep(here.session, env, where.main, all);
   const names = /\bcards? \S+ [0-9a-f]{6}\b/i.test(start.words) || all.some((card) => namedIn(start.words, card).length);
   const cards = all.filter((card) => (instructions && saved !== 'changed') || lacks(card, last.cards?.[card.name], { ...start, names }));
   if (!cards.length && !instructions) return { state: 'none' };

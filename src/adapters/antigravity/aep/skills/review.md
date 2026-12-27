@@ -34,8 +34,8 @@ Start one `[[agents/reviewer]]`, at high reasoning effort lowered to the cap,
 on a model at least as strong as the builder's (`aep route <effort> --role
 reviewer`, `[[skills/learn/models]]`), with a short brief: the surface path, the diff
 command (`git diff <merge-base>...HEAD` plus `git status`), the spec path, and
-the repository's review rule (`rules/review.md`, or `REVIEW.md` at its root) if
-there is one. It reads the rest itself. Without sub-agents, do the pass
+the repository's review rule (`rules/review.md`, or `REVIEW.md` at its root) and
+threat page (`[[skills/review/threats]]`) if there is one. It reads the rest itself. Without sub-agents, do the pass
 yourself: the spec first, then the diff, as if someone else wrote it.
 
 The reviewer judges correctness first (does it do what was asked, and does it

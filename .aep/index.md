@@ -8,7 +8,8 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[skills/catchup]]: the human asks where things are, what changed or what needs them, comes back after a while, or wants that report on a timer; also each beat of a heartbeat
   - [[skills/catchup/timers]]: arming, changing or ending a heartbeat's timer, or a thread stopped at a usage limit, in the runtime you are in
-- [[skills/ci]]: a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings
+- [[skills/ci]]: a GitHub repository should get or update its CI/CD: checks, pull request title lint, labels, releases with changesets, dependency updates, the @claude workflow, or its merge and workflow settings; or its CI made faster or cheaper
+  - [[skills/ci/faster]]: CI is slow or costs too much, the checks a merge waits for take over five minutes, or the human asks for faster or cheaper CI, or about another runner
 - [[skills/effort]]: a change is wanted that fits one pull request: a feature, a fix, a refactor, a UI change, or one effort from a vision's map
   - [[skills/effort/footprint]]: an effort starts a server, a container or another program, or makes files outside its worktree, and when aep close or the Stop hook lists what an effort left on this machine
   - [[skills/effort/fresh-look]]: 3D work or a mockup is about to be first seen by the human, a new or redesigned screen works, they ask to look again or go all the way, or you will recommend something costly to undo or lasting
@@ -48,6 +49,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 - [[skills/repo]]: a repository should get or update its own files: the pull request template, issue forms, CODEOWNERS, a licence, SECURITY or CONTRIBUTING, guardrails against acts nobody can undo, a README skeleton, or a starting project shape
 - [[skills/review]]: a finished effort, a branch, or a diff needs judging before it goes to the human, or the human asks for a review
   - [[skills/review/survey]]: the question is where the codebase's architecture is costing time or causing bugs, rather than whether one change is right
+  - [[skills/review/threats]]: writing, checking or using a project's threat page, contexts/threats.md: who could attack it, through what, and what stops them; or the human asks for a security review
 - [[skills/show]]: a version is ready to be seen or tried: a prototype, a vision's product every three or four merges, an effort whose visible part first works; or the human asks to see or try the latest version
 - [[skills/vision]]: the human wants something bigger than one pull request: a product, a feature set, a milestone, or a direction to pursue across several efforts
   - [[skills/vision/claude-code]]: running /aep:vision in Claude Code, its desktop app or a terminal, outside a Claude project, to run each effort in a session of its own on this machine
@@ -98,6 +100,7 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 - [[contexts/decisions]]: changing the guard, landing, routing, reviews or cleanup, or asking why one of them does not take the simpler way
 - [[contexts/repository]]: orienting in this repository for the first time in a session, or deciding whether a change belongs in src/ or .aep/
+- [[contexts/threats]]: reviewing a change for security, or changing what the hooks let through, what a grant is read from, what AEP runs by itself, or what it posts in public
 
 ## References
 

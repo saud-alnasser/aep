@@ -117,14 +117,14 @@ either prints before the report (`[[skills/effort/later]]`).
 ## Report
 
 One last message: what changed and why it matters, the evidence, the branch or
-pull request, then two lists:
+pull request with its merge risk, then:
 
 - **What needs you**: each asked as a question, with what it is for, what waits
   on it, and your recommendation; what is theirs to try too.
 - **What I decided**: each small decision, and how to undo it.
 
 At most one `New word:` line (`[[skills/write]]`).
-Where the message that started you names a thread or session to report to,
+Where the message that started you names a thread to report to,
 sending the report there is your last action. Under a grant, report once `land` closed the effort, and again once it merged.
 
 ## Resuming

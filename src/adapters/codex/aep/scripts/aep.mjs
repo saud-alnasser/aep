@@ -6999,7 +6999,7 @@ const USAGE = [
   '  take <vision> [--app <app>] [--environment <id>]      run a vision from this session, in this app, and',
   '                                                        whom to tell; --app: t3code, claude-code,',
   '                                                        claude-projects or other, where AEP cannot see it',
-  '  project [--cards]                                     the instructions a Claude project is given; --cards:',
+  '  project [--cards [<folder>]]                          the instructions a Claude project is given; --cards:',
   '                                                        writes the cards it keeps, to be sent to it',
   '  route <effort> [--role <role>] [--tier <tier>]        the model for one job, by your own roster:',
   '        [--level <level>] [--when <trigger>]            the role\'s tier and level, within the cap, on a',

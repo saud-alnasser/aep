@@ -1,6 +1,6 @@
 ---
 name: aep-ci
-description: "The repository's checks, automation and settings. Use when a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings."
+description: "The repository's checks, automation and settings. Use when a GitHub repository should get or update its CI/CD: checks, pull request title lint, labels, releases with changesets, dependency updates, the @claude workflow, or its merge and workflow settings; or its CI made faster or cheaper."
 metadata:
   aep: adapter
   canonical: .aep/skills/ci.md

@@ -54,7 +54,7 @@ They stand among this project's shared files, as `cards/<name>.md`. An index in 
 - Before it starts a thread, answers one or reads its report, the conversation opens that project's card, the guide it names, and `aep-settings`. Any other it opens when its line applies.
 - As it starts a thread it names the cards it has for it with their stamps, the project's, its release's and the settings', as in "cards shop 4d5e6f, aep-5.10.1 1a2b3c, aep-5.10.1-skills 0c9d8e, aep-settings 7a8b9c". AEP compares them with the files each time a thread there ends a turn, and has the thread send a card that is out of date.
 - Where a card is missing or in doubt, any thread at work in that folder can send it: ask it to run `node .aep/scripts/aep.mjs project --cards` and attach what that writes. A project on a release before 5.10.1 has none to send: its threads answer, and /aep:manage in one of them brings it up to date.
-- A card that comes in replaces its file and its line in the index, as it is. Where a project's card then names another release, the cards of a release that no project's card names any more go, with their lines.
+- A card that comes in replaces its file and its line in the index, as it is. Where a project's card then names another release, the cards of a release that no project's card names any more go, with their lines. A card that was attached to a message also left a copy among the shared files, outside `cards/`, which can go once the card is in.
 - What a card asks of the agent that does the work is for the threads. What none says, a thread reads in the folder: one that runs /aep:catchup says what is open, what changed and what waits for me.
 - This part renews itself the same way: where it changed, a thread hands over the new one, which takes the place of this one. What I wrote myself stays as it is.
 
@@ -101,6 +101,8 @@ What follows is the same for all three:
 - A thread is named by its effort's number and what it is about, `#12 · CSV export`; a vision's is `Vision <slug> · <title>`. No project, step or state stands in a name. A `Start:` line gives the name. Work asked for in the chat has no number until its thread has opened an effort: until then its name is the subject alone, and then the thread takes the full one, or gives it in its report.
 - A thread reads AGENTS.md and the project's rules by itself, so its message needs only what is wanted and what the human settled already.
 - One effort has one thread, which keeps it until it is merged and answers what comes up about it.
+- A thread is finished when its report says that its work merged, was dropped or is answered, and nothing in it waits for the human. Reading that report is the moment to resolve it: an open thread looks like work that goes on, and nothing is lost, since its state is in the folder's files and a new thread carries on from there. A vision's is finished with its last effort. A check marked `human:` that is left to try after a merge keeps no thread open.
+- A quiet thread is not always a finished one. It may wait for the human, for another effort, for checks, for a usage limit or for a release's day, and its last report says which. One whose last report says none of these, and not that it finished, was cut off: it goes on when told to.
 - A line in a report that opens with `Start:` is a thread that can begin. It names its own model and effort, worked out for that one effort, and its message is complete. The thread that wrote it cannot build it. For any other thread, `aep-settings` has them.
 
 ## What a report says

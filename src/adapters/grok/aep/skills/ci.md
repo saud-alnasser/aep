@@ -1,5 +1,5 @@
 ---
-use-when: "a GitHub repository should get or update its CI/CD: the integration check, the pull request title lint, the label job and labeler, releases with changesets, dependency updates, the @claude workflow, or the repository's merge and workflow settings"
+use-when: "a GitHub repository should get or update its CI/CD: checks, pull request title lint, labels, releases with changesets, dependency updates, the @claude workflow, or its merge and workflow settings; or its CI made faster or cheaper"
 ---
 
 # /aep:ci: the repository's checks, automation and settings
@@ -43,6 +43,7 @@ writes:
 | dependency updates | `github/renovate.json`, or `github/dependabot.yml` | Renovate, the default; Dependabot only where the human asks for it or already runs it; never both |
 | @claude | `github/workflows/claude.yml` | only when asked; review stays in-session |
 | settings | `settings/` | yes, each call confirmed |
+| speed | `[[skills/ci/faster]]` | where the checks a merge waits for take over five minutes |
 
 A repository that has its own version of a piece keeps it: show the
 difference, and merge in what the kit adds only where the human agrees.

@@ -35,7 +35,9 @@ const POINT_MAX = 200;
 
 const slashed = (dir) => dir.replace(/\\/g, '/');
 export const aepOf = (where) => path.join(where.main, ...where.aepRel.split('/'));
-const cardFolder = (where) => path.join(aepOf(where), 'scratch', 'cards');
+const ownFolder = (where) => path.join(aepOf(where), 'scratch', 'cards');
+/** Where cards are written: `AEP_CARDS_TO` where another folder asks for this one's, so that nothing is written here. */
+const cardFolder = (where) => process.env.AEP_CARDS_TO || ownFolder(where);
 const shipped = (...parts) => path.join(path.dirname(fileURLToPath(import.meta.url)), '..', ...parts);
 const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') : '');
 const bodyOf = (file) => (fs.existsSync(file) ? readArtifact(file).body.replace(/\r\n/g, '\n') : '');
@@ -244,22 +246,24 @@ function settingLines(where, seen) {
 /** Whether GitHub shows the repository to everybody, `public`, `private` or `internal`, asked again once a week; '' where that cannot be told. */
 function seenBy(where) {
   if (!forgePages(where.main)?.('').startsWith('https://github.com/')) return '';
-  const file = path.join(cardFolder(where), '.seen.json');
+  const file = path.join(ownFolder(where), '.seen.json');
+  const lent = Boolean(process.env.AEP_CARDS_TO);
   let last = {};
   try {
     last = JSON.parse(fs.readFileSync(file, 'utf8')) ?? {};
   } catch { /* never asked */ }
-  if (Date.now() - last.at < 7 * 86400000) return last.seen;
+  if (Date.now() - last.at < 7 * 86400000 || (lent && last.at)) return last.seen;
   const asked = spawnSync('gh', ['repo', 'view', '--json', 'visibility'], { cwd: where.main, encoding: 'utf8', windowsHide: true, timeout: 8000 });
   // Not told now is what was told last, so that being offline changes no card.
   const seen = /"visibility":\s*"(\w+)"/.exec(asked.stdout ?? '')?.[1].toLowerCase() ?? last.seen ?? '';
+  if (lent) return seen;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify({ seen, at: Date.now() })}\n`, 'utf8');
   return seen;
 }
 
 /** The release that stands in a folder: this script's own, or a project's. */
-const releaseIn = (protocol) => String(readArtifact(protocol).fields.version ?? '');
+export const releaseIn = (protocol) => String(readArtifact(protocol).fields.version ?? '');
 const release = () => releaseIn(shipped('protocol.md'));
 
 /** A card with its stamp, made from its own words or from what `source` holds. */
