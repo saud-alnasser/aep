@@ -1,0 +1,63 @@
+# AEP 6: specification
+
+What AEP 6 does, one paragraph for each part, and how sure it is. The files here carry it out.
+Where the two disagree, a person decides which one is wrong. A change to one changes the other.
+
+**What it is.** Written pages that Claude Code loads by itself, and a few small programs that
+do what a page can't: bring the pages back, hold what can't be taken back, and move files. It
+never tells an agent how to think. The simplest thing that works is kept.
+
+**The core** (`pages/aep.md`) is in view from the first word of each chat and helper, and
+again after a chat is shortened. It says what waits for a yes, what a job is, when work is
+finished and where to look. It holds the list of all pages by their moment; `tools/index.mjs`
+writes that list. *Tried in small, long and real jobs.*
+
+**What waits for a yes** is what can't be undone, money, someone else's project, keys and
+access. Only the person's own message is a yes: for one act, in one version, once. *Tried.*
+
+**The walls** (`hooks/wall.mjs`, `lib/`) read each command before it runs and hold what the
+paragraph above names. They see the command and not what a script does inside. *Tried against a
+table of commands and in jobs; the gaps are named in the README above this folder.*
+
+**A job** has a page of its own when it is more than a small fix (`forms/job.md`). It comes back
+after a shortened chat. A large one lists what the person asked for, so that nothing is lost
+without a decision. *Tried in a long job, shortened three times.*
+
+**A work folder of its own** and a branch for each change to a project's files, a small one too,
+so that two chats never collide. *Not yet tried for small changes.*
+
+**Merging.** Each change says its risk. A project of the person's that nobody uses takes every
+change that passed its check, except one that can't be undone or costs money. One that is live or
+used takes them up to its `auto-merge`, and `risk-reader` says the risk before a change goes in by itself.
+Someone else's project gets nothing without the person's yes; after that its own `auto-merge`
+decides, where it uses AEP. *The rule was tried in small jobs, the reader on two invented changes.*
+
+**Readers.** `second-reader` looks once at risky or large work, `rules-reader` always at work for
+someone else's project. *The first was tried, the second not in this form.*
+
+**Wishes, principles, goals and notes.** Wishes hold everywhere, rules in one project. Principles
+decide where no rule does, the project's own before the general ones. Goals say how one sees that a project goes well; they guide and are
+never a score. A note holds one fact, with its source, its date and its moment. *Wishes were tried,
+principles and goals not yet.*
+
+**A project's stage and format.** `.aep/` is optional. `project.md` says how far along a project
+is, who uses it, and in which format its files are written. *Moving over was tried.*
+
+**Pages by their moment:** kinds of work, security, stage and ways of working. Each says how sure
+it is, where that isn't plain. *Whether an agent opens the right one was tried on the list alone.*
+
+**The private page** (`lib/shelf.mjs`) gives chats and cloud threads copies of the real files. Only
+the PC writes them; chats add wishes to a waiting list. A page that someone else changed is put
+up anew. *Tried with invented notes.*
+
+**Disk** (`lib/leftovers.mjs`, `hooks/start.mjs`). The program names what in a
+finished job's work folder is nowhere else, and removes nothing. The agent then lets Git remove
+the folder, never forced. The start of a chat says when space is short. *Tried on Windows.*
+
+**The lock on GitHub** (`lib/lock.mjs`) sets GitHub's own rules on a project after a yes. *Tried
+against a stand-in for GitHub only.*
+
+**Setup** (`setup.mjs`) puts AEP in, takes it out, moves a project from version 5 and back. It
+changes nothing it didn't make, and running it twice changes nothing more. *Tried.*
+
+**Checked by** `node --test "tests/*.test.mjs"`. A new claim that a program can check comes with its test.

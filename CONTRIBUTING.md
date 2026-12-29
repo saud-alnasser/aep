@@ -29,7 +29,7 @@ flowchart LR
   C --> D["plugins.mjs"] --> E["index.mjs"] --> F["verify.mjs<br/>and aep check"]
 ```
 
-[The README](README.md#this-repository) draws every folder here.
+[The page on version 5](VERSION-5.md#this-repository) draws every folder here.
 
 `specs.md` is the specification. A change that alters behaviour updates it in
 the same pull request.

@@ -1,0 +1,23 @@
+---
+when: something a person can see or use was changed and is to be tried, or nobody knows how to start the project or run its tests
+---
+# Try it in the running app
+
+**How sure:** written from sources and practice; no test job has used this page yet.
+
+Tests show that code does what somebody thought of. Only the running app shows what a
+person meets.
+
+- Read `.aep/app.md` first: how to start it, with which made-up data, where to look, how to
+  stop it. It is missing or wrong: find out from the project's own files, and write it down
+  in ten lines for the next one.
+- Walk the way a person walks: from the first screen to the thing you changed, once as
+  meant and once wrong. On a phone's width too, where people use one.
+- Look at the whole page, not only its first screenful. Headless, or in a window where the
+  person wants it; never over what they are doing.
+- **What is tried by hand a second time, or takes long to reach, gets a small tool** in the
+  project's own code, marked as for development: a game jumps to a level, a site shows each
+  state of a screen, a service starts with made-up data. It never reaches users.
+- Use made-up data. Never the person's own, never a live account.
+- You couldn't try it: say so, and why. "It should work" is no proof.
+- Stop what you started, by its own number, and nothing else.

@@ -1,7 +1,8 @@
 ---
 paths:
   - src/**
-use-when: "changing anything under src/, the files AEP ships"
+  - v6/**
+use-when: "changing anything under src/ or v6/, the files AEP ships"
 ---
 
 # Authoring what ships
@@ -32,6 +33,12 @@ Before adding a line to a skill, ask what goes wrong without it, and whether a
 script, a hook or a tool limit could hold it instead. General craft, emphasis
 and steps the model takes anyway cost every repository tokens and change
 nothing.
+
+## The simplest repair first
+
+This is for what guides agents, not for a project's own code. A fault gets the smallest change that ends it: a word
+taken out, then a line, then a program. The time that AEP adds to a job only shrinks: measure it before and after a
+change, and with each new model look at what can go.
 
 ## Budgets are real costs
 
