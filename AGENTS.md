@@ -26,7 +26,7 @@ This repository is both AEP's source and one of its users.
 | `src/` | what ships of version 5: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
 | `.aep/` | this repository's own installation, produced from `src/` |
 | `INSTALL.md`, `.claude-plugin/`, `.agents/`, `.grok-plugin/`, `look/` | how each plugin is installed, the marketplaces for Claude Code, Codex and Grok Build, and the style that written-out pages link to, live from `main`: generated, with the plugins, by `plugins.mjs` |
-| `.github/` | this repository's own checks, templates and owners |
+| `.github/` | this repository's own checks, templates and owners, and the README's pictures in `readme/` |
 
 **`src/` is the source; `.aep/` is output.** Change version 5 in `src/`, then
 reinstall. An edit made only under `.aep/` changes nothing that ships, and the

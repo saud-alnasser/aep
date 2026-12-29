@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { address, ask, inMain, isMain, project } from '../lib/git.mjs';
+import { named } from '../lib/check.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
 import { jobPage, key, openJobs } from '../lib/record.mjs';
@@ -30,6 +31,9 @@ function rules(root) {
   const line = (name) => new RegExp(`^(?:- *)?${name}: *(.+)$`, 'mi').exec(page)?.[1];
   const free = /^((pre-)?alpha|beta)\b/i.test(line('stage') ?? '') && /^(none|nobody)\b/i.test(line('users') ?? '');
   const said = [`This project's stage: ${line('stage') ?? 'written nowhere, so treat it as live unless it is new and empty'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${free ? 'So a change goes in by itself unless its risk is high' : `A change goes in by itself up to this risk: ${line('auto-merge') ?? 'low'}`}.`];
+  const at = project(root);
+  const check = at && named(at);
+  if (check || (at && page)) said.push(check ? `Its check before main: ${check}. Run it on the last commit with node "${slashes(path.resolve(import.meta.dirname, '../lib/check.mjs'))}" <work folder>: a merge or a push to main waits until it passed there.` : 'Its main names no check, so no program stops a merge after a failed one. Found out how it is tested? Write it into .aep/project.md, as `- check: <command>`.');
   const format = Number(line('format') ?? FORMAT);
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();

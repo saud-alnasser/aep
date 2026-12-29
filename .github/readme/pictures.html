@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The README's pictures</title>
+<!--
+  The source of letters-*.png and job-*.png beside this file. To change one: edit here, open this page in a
+  browser without a window, set data-mode="dark" on <html> for the dark ones, and take each [data-pic]
+  at 838 pixels wide, 2.5 times as fine, with a transparent ground, as <data-pic>-<mode>.png.
+  Its words stand in the README too, as each picture's alt text: change both.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&display=block">
+<style>
+:root { --ground: #FFC414; --ink: #17130A; --hand: #FFF9E8; --paper: #FFF9E8 }
+:root[data-mode=dark] { --ground: #17130A; --ink: #FFC414; --hand: #17130A }
+body { margin: 0 }
+.pic { width: 838px; background: var(--ground); border-radius: 20px; overflow: hidden }
+svg { display: block }
+text { font: 700 25px "Bricolage Grotesque"; letter-spacing: -.3px; text-anchor: middle; fill: var(--ink) }
+text.top { font-size: 34px; letter-spacing: -.6px }
+.i { fill: var(--ink) } .g { fill: var(--ground) } .p { fill: var(--paper) }
+.r { fill: none; stroke-linecap: round; stroke-linejoin: round }
+.si { stroke: var(--ink) } .sg { stroke: var(--ground) } .sd { stroke: #17130A }
+</style>
+
+<div class="pic" data-pic="letters"><svg viewBox="0 0 838 520" width=838 height=520>
+<text x=419 y=66 class="top">AI agents, by your rules.</text>
+<!-- A: an easel with your page on it -->
+<g transform="translate(44,108)">
+ <path class=i d="M88 0h64l88 300h-62L120 78 62 300H0z"/>
+ <rect class=i x=14 y=206 width=212 height=30 rx=4 />
+ <g><rect class=p x=52 y=52 width=136 height=154 rx=5 />
+ <path class="r sd" stroke-width=10 d="M74 82h60M74 110h92M74 138h92M74 166h48"/></g>
+</g>
+<!-- E: the job, line by line -->
+<g transform="translate(312,108)">
+ <path class=i d="M0 0h214v82H0zM0 109h214v82H0zM0 218h214v82H0zM0 0h62v300H0z"/>
+ <path class="r sg" stroke-width=13 d="M86 42l18 18 34-38M86 151l18 18 34-38"/>
+ <circle class="r sg" stroke-width=11 cx=112 cy=259 r=17 />
+</g>
+<!-- P: the paddle -->
+<g transform="translate(562,108)">
+ <rect class=i width=66 height=300 />
+ <circle class=i cx=126 cy=106 r=106 />
+ <g fill="var(--hand)" transform="translate(120,106)">
+  <rect x=-42 y=-48 width=19 height=74 rx=9.5 /><rect x=-20 y=-66 width=19 height=92 rx=9.5 /><rect x=2 y=-62 width=19 height=88 rx=9.5 /><rect x=24 y=-46 width=19 height=74 rx=9.5 />
+  <path d="M-42 6H43V28C43 58 26 72 2 72-22 72-42 56-42 28z"/>
+  <path d="M20 52C34 36 46 18 57 7A10.5 10.5 0 0 1 73 20C62 38 50 66 14 70z"/>
+ </g>
+</g>
+<g>
+<text x=164 y=462>keeps your</text><text x=164 y=490>rules in view</text>
+<text x=419 y=462>remembers</text><text x=419 y=490>the job</text>
+<text x=674 y=462>waits for</text><text x=674 y=490>your yes</text></g>
+</svg></div>
+
+<div class="pic" data-pic="job"><svg viewBox="0 0 838 290" width=838 height=290>
+<!-- the way of a job: one thick road, four stops -->
+<path class="r si" stroke-width=22 d="M118 126H190C226 126 236 72 272 72H376C412 72 422 126 458 126H720" />
+<g transform="translate(118,124)"><path class=i d="M-56-46a16 16 0 0 1 16-16H40a16 16 0 0 1 16 16V26a16 16 0 0 1-16 16H-8L-34 66V42H-40a16 16 0 0 1-16-16z"/><path class="r sg" stroke-width=11 d="M-28-22H28M-28 4H8"/></g>
+<g transform="translate(324,76)"><circle class=i r=54 /><path class="r sg" stroke-width=9 d="M-14 16V-16M-14 11C8 11 17 5 17-10"/><g class=g><circle cx=-14 cy=-22 r=10.5 /><circle cx=-14 cy=23 r=10.5 /><circle cx=17 cy=-16 r=10.5 /></g></g>
+<g transform="translate(522,126)"><circle class=i r=54 /><path class="r sg" stroke-width=14 d="M-24 2L-7 19 25-17"/></g>
+<g transform="translate(720,126)"><circle class=i r=54 /><path class="r sg" stroke-width=9 d="M-14 30V-28"/><path class="g sg" stroke-width=6 stroke-linejoin=round d="M-14-27H24L14-12 24 3H-14z"/></g>
+<g>
+<text x=118 y=226>you say</text><text x=118 y=254>what you want</text>
+<text x=324 y=226>it gets</text><text x=324 y=254>its own branch</text>
+<text x=522 y=226>the agent tries</text><text x=522 y=254>and checks it</text>
+<text x=720 y=226>it is</text><text x=720 y=254>in main</text></g>
+</svg></div>

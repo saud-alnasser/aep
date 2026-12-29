@@ -106,5 +106,5 @@ Start at [[protocol]]. One line per artifact: load it when its line applies.
 
 ## Efforts
 
-- [[efforts/106-aep-6/spec]] (accepted)
-- 28 implemented, under efforts/
+- [[efforts/108-readme-letters/spec]] (accepted)
+- 29 implemented, under efforts/

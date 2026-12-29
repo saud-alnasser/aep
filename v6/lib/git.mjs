@@ -12,7 +12,12 @@ const QUIET = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '
 const env = () => ({ ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_(?!CONFIG_GLOBAL$|CONFIG_NOSYSTEM$)/.test(name))), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_LITERAL_PATHSPECS: '1', LC_ALL: 'C' });
 const filters = {};
 /** All of a look's questions to Git together: past this the look gives up, and says so. */
-const END = Date.now() + (process.env.AEP_TEST_ROOT && Number(process.env.AEP_LOOK_MS) || 10_000);
+let END = Date.now() + (process.env.AEP_TEST_ROOT && Number(process.env.AEP_LOOK_MS) || 10_000);
+
+/** For a program that a person or an agent starts, and that may take its time. */
+export const patient = () => { END = Infinity; };
+/** Time that went to somebody else's answer is not Git's. */
+export const later = (ms) => { END += ms; };
 
 /** Git's answer as text; null where it has none. It only ever reads. */
 export function ask(cwd, ...args) {
@@ -21,7 +26,7 @@ export function ask(cwd, ...args) {
   if (args[0] === 'patterns') args.shift();
   const run = (list, more) => {
     const left = END - Date.now();
-    const its = left > 0 ? spawnSync('git', list, { cwd, env: { ...env(), ...more }, encoding: 'utf8', windowsHide: true, timeout: left, maxBuffer: 256 * 1024 * 1024 }) : null;
+    const its = left > 0 ? spawnSync('git', list, { cwd, env: { ...env(), ...more }, encoding: 'utf8', windowsHide: true, timeout: Number.isFinite(left) ? left : undefined, maxBuffer: 256 * 1024 * 1024 }) : null;
     if (!its || its.error?.code === 'ETIMEDOUT') throw new Error('Git took too long to answer');
     return its;
   };

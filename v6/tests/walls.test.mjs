@@ -107,6 +107,26 @@ test('their yes lets it through, and only that', () => {
   holds(at, 'npm publish');
 });
 
+test('a yes names no other act than the question, and comes without a picture', () => {
+  for (const [text, goes] of [['Yes, delete it.', true], ['نعم احذفه', true], ['Yes, do it', true], ['sure, remove it', true], ['ok, put it live', false], ['Yes, publish it.', false], ['ok, merge it', false]]) {
+    const at = make(); at.put({ 'draft.md': 'theirs\n' });
+    asked(at, 'rm draft.md', text);
+    assert.equal(at.wall('rm draft.md') === null, goes, text);
+  }
+  for (const [text, goes] of [['Yes', true], ['ok, delete it', false], ['yes, publish it', false], ['Yes, do it', true]]) {
+    const at = make(); at.put({ 'draft.md': 'theirs\n' });
+    asked(at, 'rm draft.md && npm publish', text);
+    assert.equal(at.wall('rm draft.md && npm publish') === null, goes, text);
+  }
+  const over = make(); asked(over, 'git push -f origin main', 'Yes, force-push it'); passes(over, 'git push -f origin main');
+  for (const type of ['image', 'document']) for (const said of ['Yes', 'تفضل', null]) {
+    const at = make();
+    asked(at, 'npm publish', [...(said ? [{ type: 'text', text: said }] : []), { type, source: { type: 'base64', data: '' } }]);
+    holds(at, 'npm publish');
+  }
+  const at = make(); asked(at, 'npm publish', [{ type: 'text', text: 'Yes' }]); passes(at, 'npm publish');
+});
+
 test('an order is no yes: the wall asks, and only its question opens it', () => {
   for (const [text, ...lines] of [
     ['Publish it.', 'npm publish', 'npm unpublish shop', 'gh release delete v1'], ['please publish it now', 'npm publish'], ['Yes, publish it.', 'npm publish'], ['Deploy it.', 'npm run deploy', 'terraform destroy', 'heroku apps:destroy shop'], ['Publish the branch.', 'npm publish'],
@@ -121,7 +141,7 @@ test('an order is no yes: the wall asks, and only its question opens it', () => 
 });
 
 test('a yes beside a question that they saw', () => {
-  for (const [text, goes] of [['Yes', true], ['👍', true], ['👍🏽 👍', true], ...['Yes, publish it.', 'Yes, delete it.', 'Yes, you may.', 'Yes, please do.', 'Go for it', 'of course', 'y', 'نعم', 'أيوه', 'نعم احذفه', 'Please go ahead.'].map((one) => [one, true]), ['Publish it.', false], ['Yes, publish the other', false], ['yes yes yes yes yes', false], ['Yes?', false], ['Yes\nand more', false], ['Ok, thanks!', true], ['go ahead', true], ...['Ok, and make the title bold.', 'Thanks.', 'Perfect.', 'now', 'Ok. Let me look at it.', 'Fine. I will test it myself.', 'Yes. Ben has to agree.', 'Yes. The other package, that is.', 'Yes. Use the beta tag.', 'Great, thanks'].map((one) => [one, false]), ['Yes. On Friday.', false], ['Yes, but to the test registry', false], ['Yes. If Ben agrees.', false], ['Yes, on Friday', false], ['Yes to the title', false]]) {
+  for (const [text, goes] of [['Yes', true], ['👍', true], ['👍🏽 👍', true], ...['Yes, publish it.', 'Yes, you may.', 'Yes, please do.', 'Go for it', 'of course', 'y', 'نعم', 'أيوه', 'نعم انشره', 'Please go ahead.'].map((one) => [one, true]), ['Publish it.', false], ['Yes, publish the other', false], ['yes yes yes yes yes', false], ...['Sure, put it live', 'ok go', 'Yes, release it now', 'Absolutely!', 'Yes, you can', 'Ok, ship it', 'agreed'].map((one) => [one, true]), ...['Ok, merge it.', 'Yes, delete it.', 'نعم احذفه', 'you can remove it', 'you can merge it now', 'Ok, bring it into main', 'ok, run it', 'ok, bring it up now', 'sure, bring that up', 'ok, remove that', 'ok, do this', 'ok, put this in', 'confirmed', 'yes yes I know, I read that', 'ok let me look at it first', 'sure, once Berit has seen it', 'go ahead and tell me what it costs', 'yeah... no', 'fine, whatever, later', 'My colleague says yes.', 'نعم لكن غدا', 'Is that a yes or no thing?', 'Put it live', 'ok go on with the other', 'Yes, not now', 'agreed, but later', 'go now to the title', 'you can not', 'sure, put it live on the test site'].map((one) => [one, false]), ['Yes?', false], ['Yes\nand more', false], ['Ok, thanks!', true], ['go ahead', true], ...['Ok, and make the title bold.', 'Thanks.', 'Perfect.', 'now', 'Ok. Let me look at it.', 'Fine. I will test it myself.', 'Yes. Ben has to agree.', 'Yes. The other package, that is.', 'Yes. Use the beta tag.', 'Great, thanks'].map((one) => [one, false]), ['Yes. On Friday.', false], ['Yes, but to the test registry', false], ['Yes. If Ben agrees.', false], ['Yes, on Friday', false], ['Yes to the title', false]]) {
     const at = make();
     asked(at, 'npm publish', text);
     assert.equal(at.wall('npm publish') === null, goes, text);

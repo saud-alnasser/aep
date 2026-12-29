@@ -30,9 +30,12 @@ so that two chats never collide. *Not yet tried for small changes.*
 change that passed its check, except one that can't be undone or costs money. One that is live or
 used takes them up to its `auto-merge`, and `risk-reader` says the risk before a change goes in by itself.
 Someone else's project gets nothing without the person's yes; after that its own `auto-merge`
-decides, where it uses AEP. *The rule was tried in small jobs, the reader on two invented changes.*
+decides, where it uses AEP. A project names its check once (`check:` in `project.md`, as it stands in main);
+`lib/check.mjs` keeps its result for exactly those files, and a merge or a push to main waits until it passed.
+What GitHub ran and failed holds too, what it never began does not. A pull request whose own commit passed goes in
+also where main has moved on since; only GitHub can require more. *The rule was tried in small jobs, the reader on two invented changes.*
 
-**Readers.** `second-reader` looks once at risky or large work, `rules-reader` always at work for
+**Readers.** `second-reader` looks once at every change that isn't small: goal, limits, proof, what breaks, and how it fits the project; `rules-reader` always at work for
 someone else's project. *The first was tried, the second not in this form.*
 
 **Wishes, principles, goals and notes.** Wishes hold everywhere, rules in one project. Principles

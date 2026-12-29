@@ -1,99 +1,118 @@
-# AEP
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/letters-dark.png">
+  <img src=".github/readme/letters-light.png" width="100%" alt="AI agents, by your rules. The letters A, E and P are drawn as what AEP does. A, an easel with a page on it: keeps your rules in view. E, a list with two of three points done: remembers the job. P, a sign with a raised hand: waits for your yes.">
+</picture>
+</p>
 
-AEP helps Claude Code build what you asked for, by your rules, without losing your work.
-Claude works its own way. AEP does three things:
+**AEP, the Agentic Engineering Protocol, is for anyone who hands work to AI agents and wants the last word.** It keeps
+your rules in front of the agent, brings the job back after a long chat, and has the agent wait for your yes before
+what can't be taken back: a release, money, someone else's project, a key leaving your computer, deleting the only copy.
 
-- **It keeps your rules in view.** One short page, your wishes and the project's rules are
-  there from the first word, and again after a long chat is shortened.
-- **It remembers the job.** Larger work has one page: the goal, the limits, how we will see
-  that it is right, what was decided, what is next. That page comes back too.
-- **It holds the few things that can't be taken back.** Deleting the only copy, a release,
-  money, someone else's project, a key leaving your computer: these wait for your yes.
+### Start
 
-## How a job goes
+Version 6 runs in Claude Code today. You also need Git and Node 22 or newer. In a clone of this repository:
 
-You say what you want. A small fix is simply done. For new or large work Claude asks a few
-questions first, only where your answer changes the result; "you decide" is an answer. Then
-it works in a folder and on a branch of its own, so that two chats never collide: it builds, uses it once as you wrote it,
-runs the project's own check and brings it into main. In a project that is live or that others
-use, only small, harmless changes go in by themselves; you choose up to which risk. Risky or
-large work gets one look by an agent that didn't make it.
-
-## Put it in, take it out
-
-You need Claude Code, Git and Node 22 or newer. In a clone of this repository:
-
-```
-node v6/setup.mjs           # put it in; again after an update
-node v6/setup.mjs --away    # take it out; your wishes and notes stay
+```sh
+node v6/setup.mjs
 ```
 
-It counts from your next chat on. Once a day a new chat reads one public line on GitHub to see
-whether a newer AEP is out, and tells you. It sends nothing about you, and updates nothing by itself.
+It works from your next chat on, and there are no commands to learn: say what you want. Run it again after an update.
+With `--away` it goes, and your wishes and notes stay. Tried on Windows only so far.
 
-## Where things are
+### A job, from your words to main
 
-| Place | Is |
-| --- | --- |
-| `~/.aep/wishes.md` | how you always want things, in every project |
-| `~/.aep/notes/` | what is worth knowing in every project |
-| `.aep/rules.md`, `.aep/project.md` | a project's own rules, how far along it is, and its goals |
-| `.aep/jobs/` | one page for each larger job |
-| `.aep/notes/` | what the next agent would have to find out again |
-| `.aep/scratch/`, `.aep/worktrees/` | tries and work folders of a job; gone when it is in main |
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/job-dark.png">
+  <img src=".github/readme/job-light.png" width="100%" alt="You say what you want. It gets its own branch. The agent tries and checks it. It is in main.">
+</picture>
+</p>
 
-A project needs no `.aep/` for AEP to work by its rules. Where there is one, its `format:`
-line says how the files are to be read, so that anybody's AEP can.
+A small fix is simply done. For new or large work the agent first asks what would change the result, and "you decide"
+is an answer. Each job has a folder of its own too, so two chats never collide.
 
-Two headings are worth having: `## principles` in a project's rules decides when two ways are
-possible, and only where it says nothing the one in your wishes does; `## goals` in `project.md` says how one sees that the project goes
-well. Claude drafts both when you ask, and you correct them.
+In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
+Every change that isn't small gets one look by an agent that didn't make it.
 
-These are plain text files. You can read and change every one of them.
+<details>
+<summary><b>Where your files are</b></summary>
 
-## More, if you want it
+Plain text, and you can read and change every line.
 
-- **From version 5:** `node v6/setup.mjs --from-5 <project>` moves the project over. Where files
-  outside `.aep/` name version 5, it first shows them, and moves with `--go`; `--to-5` brings it back as it was.
-  Claude then names each open issue and pull request that still speaks of version 5; labels stay.
-  A project that stays on version 5 is written down with `--stay-5 <project>`: there version 5
-  works alone, as before: 6's page doesn't count and its walls are silent. From a chat there, a file of another project named by its
-  full path is not looked after.
-- **A lock on GitHub:** `node v6/setup.mjs --lock <project>` shows which of GitHub's own
-  rules would protect the project. `--put` sets them, after your yes.
-- **A private page for chats:** chats and cloud threads can't read your computer. A page on
-  Claude that only you can see holds copies for them, and your computer keeps it true. Say
-  "set up the private page". What stands under a heading `private` never goes there.
+```
+~/.aep/                in every project
+  wishes.md              how you always want things
+  notes/                 what is worth knowing
 
-## What it can't do
+<project>/.aep/        in one project; it works without, too
+  rules.md               its own rules
+  project.md             how far along it is, its goals, its check
+  jobs/                  a page for each larger job: goal, limits, proof, decisions, what is next
+  notes/                 what the next agent would have to find out again
+  scratch/  worktrees/   tries and work folders; gone when the job is in main
+```
 
-- The stops on your computer catch the usual accidents and are no guarantee. They read the
-  command only: what a script or a program does inside itself, such as `node -e`, a formatter or
-  `sed -i`, they don't see, and nor do they know every command that costs money. Keep a copy of what you can't lose.
-- A yes counts only as a short plain answer right after the question, for that very command,
-  once. Anything else, and it asks again.
-- That a failed check stops a merge is a rule Claude follows, no program. GitHub holds it for
-  certain, with the lock, where a project's checks run there.
-- A forced push is asked about only where commits known here would be lost: what was last fetched
-  from a server with a name of its own. An address or a pattern in the push isn't followed.
+Two headings are worth having, and the agent drafts them when you ask. `## principles` in the rules decides when two
+ways are possible; where it says nothing, the one in your wishes does. `## goals` in `project.md` says how one sees that
+the project goes well. The `format:` line there tells anybody's AEP how to read the files.
+
+</details>
+
+<details>
+<summary><b>Extras: a lock on GitHub, a private page, updates</b></summary>
+
+- **A lock on GitHub.** `node v6/setup.mjs --lock <project>` shows which of GitHub's own rules would protect the
+  project. `--put` sets them, after your yes.
+- **A private page.** Chats and cloud threads can't read your computer. A page on Claude that only you can see holds
+  copies for them, and your computer keeps it true. Say "set up the private page". What stands under a heading
+  `private` never goes there.
+- **Updates.** Once a day a new chat reads one public line on GitHub to see whether a newer AEP is out, and tells you.
+  It sends nothing about you, and updates nothing by itself.
+
+</details>
+
+<details>
+<summary><b>What it can't do</b></summary>
+
+**The stops are no guarantee**
+
+- They catch the usual accidents on your computer. They read the command only: what a script does inside itself, such as
+  `node -e`, a formatter or `sed -i`, they don't see, and they don't know every command that costs money. Keep a copy of
+  what you can't lose.
+- A yes counts only as a short plain answer right after the question, for that very command, once. Anything else, and it
+  asks again. A picture that you send beside a yes in a project's own chat isn't seen.
+- A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.
+  A merge that you press on GitHub is held by GitHub's own lock only.
+- A forced push is asked about only where commits known here would be lost: what was last fetched from a server with a
+  name of its own. An address or a pattern in the push isn't followed.
 - In a cloud thread nothing stops a command. There the rules hold, and the lock on GitHub.
-- A line that somebody changed on the private page is put right when your computer next sends
-  something there, not at once.
-- The lock can be opened by whoever uses your sign-in, and so by an agent on your computer.
-- It is made for Claude Code. In another tool the pages work, since they are plain text: have it
-  read `v6/pages/aep.md` first. The programs, and so the stops and what comes back after a long
-  chat is shortened, don't.
-- Nothing is cleared away by a program. Claude removes a finished job's work folder with Git,
-  after a look at what is only there.
+- Whoever uses your sign-in can open that lock, and so can an agent on your computer.
+
+**The rest**
+
+- In another tool than Claude Code the pages work, since they are plain text: have it read `v6/pages/aep.md` first. The
+  programs don't, and so neither do the stops, nor what comes back after a long chat is shortened.
 - Your wishes and notes stand on this computer alone. AEP makes no copy of them elsewhere.
-- Tried on Windows only so far.
+- No program clears anything away. The agent removes a finished job's work folder with Git, after a look at what is only
+  there.
+- A line that somebody changed on the private page is put right when your computer next sends something there, not at once.
 
-## Version 5
+</details>
 
-Version 5 is still here and works as before, also for Codex, Antigravity and Grok Build:
-[what it is](VERSION-5.md), [how to install it](INSTALL.md). A project stays on it until
-you move it; put version 6 in beside it, and `--stay-5` above keeps the two apart.
+<details>
+<summary><b>Version 5, and moving from it</b></summary>
 
-[How version 6 is built](v6/specs.md) · [Changelog](CHANGELOG.md) · [Report a security hole](.github/SECURITY.md)
+Version 5 is still here and works as before, also for Codex, Antigravity and Grok Build: [what it is](VERSION-5.md),
+[how to install it](INSTALL.md). A project stays on it until you move it.
 
-Apache 2.0. See [LICENSE](LICENSE).
+- **Move a project:** `node v6/setup.mjs --from-5 <project>`. Where files outside `.aep/` name version 5, it shows them
+  first, and moves with `--go`. The agent then names each open issue and pull request that still speaks of version 5;
+  labels stay. `--to-5` brings the project back as it was.
+- **Keep one on 5, with version 6 beside it:** `node v6/setup.mjs --stay-5 <project>`. There version 5 works alone: 6's
+  page doesn't count, and its stops are silent. From a chat there, a file of another project named by its full path is
+  not looked after.
+
+</details>
+
+[How it is built](v6/specs.md) · [Changelog](CHANGELOG.md) · [Report a security hole](.github/SECURITY.md) · [Apache 2.0](LICENSE)

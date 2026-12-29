@@ -1,5 +1,24 @@
 # Changelog
 
+## 6.1.0
+
+### Added
+
+- **A failed check stops the merge.** A project names its check once, as `- check: npm test` in `.aep/project.md`. A merge or
+  a push to main then waits until it passed on exactly those files, also a merge on GitHub that Claude makes. A check that GitHub
+  never began, over a bill for example, holds nothing up: the check on your computer counts. No check named, nothing changes.
+
+### Changed
+
+- **A second look at every change that isn't small,** by an agent that didn't make it: are goal, limits and proof met, what would
+  break, and does it fit how the project is built? What the change makes worse is repaired in the same change.
+- **What is good enough:** the simplest code that does what was asked. A fault that ordinary use would meet is repaired; a rare and
+  harmless one may go in, and is named.
+- **More plain yeses are understood,** such as "sure, put it live" and "ok go". One with a condition still isn't.
+- **A yes is read more strictly.** Where it names an act, that has to be the one that was asked about, and a message with a
+  picture or a file asks again.
+- **The README has a new look,** with the letters A, E and P.
+
 ## 6.0.0
 
 A new, much smaller AEP for Claude Code, in `v6/`. Claude works its own way; AEP keeps your rules in view,
