@@ -60,4 +60,4 @@ against a stand-in for GitHub only.*
 **Setup** (`setup.mjs`) puts AEP in, takes it out, moves a project from version 5 and back. It
 changes nothing it didn't make, and running it twice changes nothing more. *Tried.*
 
-**Checked by** `node --test tests/`. A new claim that a program can check comes with its test.
+**Checked by** `node --test "tests/*.test.mjs"`. A new claim that a program can check comes with its test.

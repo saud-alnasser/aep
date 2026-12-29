@@ -65,4 +65,4 @@ jobs:
           node-version: '24'
 
       - name: '🧪 test version 6'
-        run: node --test v6/tests/
+        run: node --test "v6/tests/*.test.mjs"

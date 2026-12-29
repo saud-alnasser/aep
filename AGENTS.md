@@ -21,7 +21,7 @@ This repository is both AEP's source and one of its users.
 
 | Path | Is |
 | --- | --- |
-| `v6/` | **AEP 6**, what ships today: its pages, programs and tests, with its own `v6/specs.md`. Its check: `node --test v6/tests/` |
+| `v6/` | **AEP 6**, what ships today: its pages, programs and tests, with its own `v6/specs.md`. Its check: `node --test "v6/tests/*.test.mjs"` |
 | `specs.md` | the specification of version 5. A change to behaviour updates it in the same pull request |
 | `src/` | what ships of version 5: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
 | `.aep/` | this repository's own installation, produced from `src/` |

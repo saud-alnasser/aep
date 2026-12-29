@@ -30,7 +30,7 @@ job, and hold what can't be taken back. Claude works its own way in between.
   right; the two left are deletions inside `node -e` and `python -c`, which no program here reads)
 - [x] A yes that is not the person's opens nothing: (0 of 12 false ones)
 - [x] Readers who built nothing find nothing serious that is still open: (their last look read all that ships)
-- [ ] A project that stays on version 5 works as before with version 6 installed beside it.
+- [x] A project that stays on version 5 works as before with version 6 installed beside it: (two whole jobs begun in a work folder: version 5's own steps in both, nothing of version 6)
 - [x] A search of `v6/` finds no key and no private line: (patterns of six kinds of key, and the names of private projects: none)
 - [ ] human: the front page is looked at, and the release is pressed.
 
