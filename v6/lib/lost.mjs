@@ -1,0 +1,236 @@
+// What a command would throw away that exists nowhere else: unsaved work, a
+// file only this PC has, commits no other branch holds. What this chat made
+// itself and what a build makes again pass.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { deletes, expand, nameOf, posix } from './commands.mjs';
+import { ask, isMain, project } from './git.mjs';
+import { onlyReads } from './quick.mjs';
+import { key, made as doneIn } from './record.mjs';
+
+const FOLDERS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'obj', '.next', '.nuxt', '.output', '.svelte-kit', '.astro', '.turbo', '.vite', '.cache', '.parcel-cache', 'coverage', '.nyc_output', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.venv', 'venv', '.gradle', '.godot', 'test-results', 'playwright-report', 'tmp']);
+const FILES = /\.(pyc|pyo|o|obj|class|tsbuildinfo|tmp|swp|log)$|^(\.DS_Store|Thumbs\.db|desktop\.ini|\.eslintcache|\.stylelintcache|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|Cargo\.lock|uv\.lock|poetry\.lock)$/i;
+const slashes = (file) => file.replace(/\\/g, '/').replace(/\/$/, '');
+const inside = (folder, file) => key(file) === key(folder) || key(file).startsWith(`${key(folder)}/`);
+const canBeMade = (file) => file.split('/').some((bit) => FOLDERS.has(bit)) || FILES.test(file.split('/').at(-1)) || /(^|\/)\.aep\/scratch(\/|$)/.test(file);
+const stat = (file) => { try { return fs.statSync(file); } catch { return null; } };
+const passing = (file) => [os.tmpdir(), process.env.TEMP, process.env.TMPDIR, '/tmp'].filter(Boolean).some((one) => { try { return inside(fs.realpathSync.native(one), file) || inside(one, file); } catch { return false; } });
+const list = (files) => files.slice(0, 3).map((one) => slashes(one)).join(', ') + (files.length > 3 ? ` and ${files.length - 3} more` : '');
+const mark = (text) => createHash('sha256').update(text).digest('hex').slice(0, 6);
+const quoted = (files) => files.slice(0, 12).map((one) => `"${slashes(one)}"`).join(' ');
+
+/** What Git does not hold of these: `[{ state, file }]`, from the project's root. */
+const unsaved = (root, files) => stands(root, files.map((one) => slashes(path.relative(root, one)) || '.'), []);
+/** The same for places as Git reads them, such as `*.mjs` or `:/`. */
+function stands(at, specs, how = ['patterns']) {
+  if (!specs.length) return []; // asked for no file, Git would name them all
+  const said = ask(at, ...how, 'status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--ignore-submodules=dirty', '--ignored=matching', '--', ...specs);
+  return (said ?? '').split('\0').filter(Boolean).map((one) => ({ state: one.slice(0, 2), file: one.slice(3).replace(/\/$/, '') })).filter((one) => !canBeMade(one.file));
+}
+
+const SLACK = 50; // a clock and a file system don't agree to the millisecond
+const during = (did, time, fits = () => true, until = time) => did.ran.some((one) => until >= one.at - SLACK && time <= one.end + SLACK && fits(one));
+
+/** Whether this chat made the file, or all in the folder, so that nobody else misses it. In doubt it did not. */
+function ours(did, root, { state, file }) {
+  const full = path.join(root, file);
+  const its = stat(full);
+  if (its?.isDirectory()) {
+    let all = [];
+    try { all = fs.readdirSync(full, { recursive: true, withFileTypes: true }).filter((one) => !one.isDirectory()); } catch { return false; }
+    return all.length < 3000 && (all.length ? all.every((one) => ours(did, root, { state: '', file: path.relative(root, path.join(one.parentPath, one.name)) })) : made(did, its, full));
+  }
+  const wrote = did.files.get(key(full)) ?? [];
+  // Somebody else changed it since.
+  if (its && !during(did, its.mtimeMs) && !wrote.some((one) => one.at > its.mtimeMs - SLACK && one.at < its.mtimeMs + 2000)) return false;
+  if (!/^(\?\?|!!|)$/.test(state)) {
+    // Their own changes may have stood in it before this chat came to it.
+    const saved = Number(ask(root, 'log', '-1', '--format=%ct', '--', file)) * 1000;
+    const first = wrote.filter((one) => one.at > saved).sort((a, b) => a.at - b.at)[0];
+    const lines = (text) => String(text ?? '').replace(/\r\n/g, '\n');
+    return Boolean(first) && (typeof first.before !== 'string' || lines(first.before) === lines(ask(root, 'show', `HEAD:${file}`)));
+  }
+  return wrote.some((one) => one.created) || Boolean(its && made(did, its, full));
+}
+/** Made by a command: it came to be while one ran that names it, or names a folder that came to be with it. */
+const made = (did, its, full) => during(did, its.birthtimeMs, (one) => {
+  if (onlyReads(one.line)) return false;
+  for (let at = full; path.dirname(at) !== at; at = path.dirname(at)) {
+    if ((stat(at)?.birthtimeMs ?? 0) < one.at - SLACK) return false;
+    if (one.line.includes(path.basename(at))) return true;
+  }
+  return false;
+});
+
+const held = (files, how, way, more) => ({ kind: 'erase', what: `${how} ${list(files)}, and nothing else has ${files.length > 1 ? 'them' : 'it'}`, ask: `May I ${more ?? 'delete'} ${list(files)}${files.length > 3 ? ` (${mark([...files].sort().join())})` : ''} for good?`, way });
+const aside = (files) => {
+  const to = slashes(path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'held', new Date().toISOString().slice(0, 19).replace(/\D/g, '')));
+  return `keep it instead: mkdir -p "${to}" && mv ${quoted(files)} "${to}/"`;
+};
+
+/** What is lost of the files a command removes or writes over: one question for all of them, and one more for each whole project. */
+function goes(files, did, how) {
+  const out = [];
+  const all = [];
+  const alien = (file) => !ours(did(), path.parse(file).root, { state: '', file: slashes(path.relative(path.parse(file).root, file)) });
+  for (const file of files.filter((one) => fs.existsSync(one))) {
+    if (/(^|[\\/])\.git([\\/]|$)/.test(file) && !/\.lock$/.test(file)) { out.push({ kind: 'history', what: `this would remove ${slashes(file)}, Git's own store with the history`, ask: `May I delete ${slashes(file)} for good?` }); continue; }
+    const at = project(path.dirname(file));
+    const folder = stat(file)?.isDirectory();
+    if (folder && holdsProject(file) && !(passing(file) && !inside(file, process.cwd())) && alien(file)) { out.push(held([file], 'this would delete a whole project with its history:', 'leave it', 'delete')); continue; }
+    const linked = folder && project(file);
+    if (linked?.worktree && key(linked.root) === key(file)) all.push(...unsaved(file, [file]).filter((one) => !ours(did(), file, one)).map((one) => path.join(file, one.file)));
+    else if (at) all.push(...unsaved(at.root, [file]).filter((one) => one.state[1] !== 'D' && !ours(did(), at.root, one)).map((one) => path.join(at.root, one.file)));
+    else if (!passing(file) && !(folder && !fs.readdirSync(file).length) && alien(file)) all.push(file);
+  }
+  return all.length ? [...out, held(all, how, aside(all), how.includes('over') ? 'write over' : 'delete')] : out;
+}
+
+function holdsProject(folder, deep = 3) {
+  if (stat(path.join(folder, '.git'))?.isDirectory()) return true;
+  let names = [];
+  try { names = deep ? fs.readdirSync(folder, { withFileTypes: true }) : []; } catch { /* not to be read */ }
+  return names.slice(0, 300).some((one) => one.isDirectory() && one.name !== 'node_modules' && holdsProject(path.join(folder, one.name), deep - 1));
+}
+
+/** The files a plain command writes over. */
+function writesOver({ words, cwd }) {
+  const all = words.flatMap((word, i) => { const its = /^[12&]?>(?![>&])\|?(.*)$/.exec(word); return its && its[1] !== '&1' ? [its[1] || words[i + 1]] : []; });
+  const plain = words.slice(1).filter((one) => !/^-/.test(one) && !/>/.test(one));
+  const name = nameOf(words[0]);
+  if (/^(cp|mv|copy|move|copy-item|move-item)$/.test(name) && plain.length > 1 && !words.some((one) => /^-(n|-no-clobber)$/.test(one))) {
+    const to = path.resolve(cwd, posix(plain.at(-1)));
+    all.push(...(stat(to)?.isDirectory() ? plain.slice(0, -1).map((one) => path.join(to, path.basename(one))) : [to]));
+  }
+  const to = words[words.findIndex((one) => /^-(path|literalpath|filepath|lp|pspath)$/i.test(one)) + 1 || words.length] ?? plain[0];
+  if ((name === 'tee' && !words.includes('-a')) || name === 'truncate') all.push(...plain);
+  if (/^(set-content|sc|clear-content|clc|out-file)$/.test(name) && !words.some((one) => /^-append$/i.test(one))) all.push(...(to ?? '').split(',').flatMap((one) => expand(cwd, posix(one))));
+  return all.filter((one) => one && !/^\/dev\/|^nul$|[$*]/i.test(one)).map((one) => path.resolve(cwd, posix(one))).filter((one) => stat(one)?.isFile());
+}
+
+/** Commits that only this branch or stash has. */
+export const alone = (root, ref) => Number(ask(root, 'rev-list', '--count', ref, '--not', `--exclude=${ref.replace(/^refs\/(heads|remotes)\//, '')}`, '--branches', `--exclude=${ref.replace(/^refs\/(heads|remotes)\//, '')}`, '--remotes', '--tags', '--glob=refs/aep') ?? 0);
+
+/** Whether main has all that a branch changed, as after a squash merge. */
+const taken = (at, name) => ['main', 'master', 'trunk'].flatMap((one) => [`refs/heads/${one}`, `refs/remotes/origin/${one}`]).some((main) => {
+  const from = ask(at.root, 'merge-base', main, `refs/heads/${name}`)?.trim();
+  if (!from) return false;
+  const quiet = ['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty'];
+  const files = (ask(at.root, ...quiet, from, `refs/heads/${name}`, '--') ?? '').split('\0').filter(Boolean);
+  return files.length > 0 && files.length < 500 && ask(at.root, ...quiet, main, `refs/heads/${name}`, '--', ...files) === '';
+});
+
+function byGit({ sub, args, cwd }, did, stashed, fetched) {
+  // Git takes a long option by its first letters as well.
+  const has = (...names) => args.some((one) => names.includes(one) || (/^--\w/.test(one) && names.some((name) => name.startsWith(one))) || (/^-[a-zA-Z]+$/.test(one) && names.some((name) => name.length === 2 && one.includes(name[1]))));
+  const plain = args.filter((one) => !one.startsWith('-'));
+  if (/^filter-(branch|repo)$/.test(sub) || (sub === 'reflog' && (args[0] === 'delete' || args.some((one) => /^--expire(-unreachable)?=(now|all|0)/.test(one)))) || (sub === 'gc' && args.some((one) => /^--prune=(now|all|0)/.test(one)))) return { kind: 'history', what: `\`git ${sub}\` rewrites the history or throws away what could bring it back`, ask: `May I rewrite the history of ${path.basename(cwd)}?` };
+  const at = project(cwd);
+  if (!at) return null;
+  const tracked = (specs, states) => {
+    const lost = stands(cwd, specs.some((one) => UNREAD.test(one)) ? [':/'] : specs).filter((one) => states.test(one.state) && !ours(did(), at.root, one)).map((one) => path.join(at.root, one.file));
+    return lost.length ? held(lost, `\`git ${sub}\` would throw away unsaved changes in`, `set them aside first: git -C "${slashes(at.root)}" stash push -m "kept" -- ${quoted(lost.map((one) => path.relative(at.root, one)))}`, 'throw away the unsaved changes in') : null;
+  };
+  const specs = (args.includes('--') ? args.slice(args.indexOf('--') + 1) : plain).map((one) => posix(one).replace(/\\/g, '/'));
+  const named = () => specs.map((one) => path.resolve(cwd, one));
+  if (sub === 'restore') return has('--staged', '-S') && !has('--worktree', '-W') ? null : tracked(specs, has('--staged', '-S') || has('--source', '-s') || args.some((one) => one.startsWith('--source=')) ? /[MTA]/ : /^.[MT]$/);
+  if ((sub === 'checkout' || sub === 'switch') && has('--force', '-f', '--discard-changes')) return tracked([':/'], /[MTA]/);
+  if (sub === 'checkout') {
+    const files = args.includes('--') ? specs : specs.filter((one) => /^:|[*?[$]/.test(one) || fs.existsSync(path.resolve(cwd, one)));
+    const from = args.includes('--') ? args.slice(0, args.indexOf('--')).some((one) => !one.startsWith('-')) : files.length < specs.length;
+    return has('-b', '-B', '--orphan') ? null : tracked(files, from ? /[MTA]/ : /^.[MT]$/); // from a commit it takes the staged ones too
+  }
+  if (sub === 'reset') return has('--hard', '--merge') ? tracked([':/'], /[MTA]/) : null;
+  if (sub === 'rm') return has('--cached', '-n', '--dry-run') || !has('-f', '--force') ? null : goes(named(), did, 'this would delete');
+  if (sub === 'clean') {
+    if (has('-n', '--dry-run')) return null;
+    const files = (ask(cwd, 'clean', '-n', ...args) ?? '').split('\n').flatMap((one) => (/^Would remove (.+?)\/?$/.exec(one) ? [path.resolve(cwd, /^Would remove (.+?)\/?$/.exec(one)[1])] : []));
+    return goes(files, did, '`git clean` would delete');
+  }
+  // What Git itself refuses hangs on its settings, so the look is the wall's own.
+  if (sub === 'worktree' && args[0] === 'remove') return goes(plain.slice(1).map((one) => path.resolve(cwd, posix(one))), did, 'with this work folder would go');
+  if (sub === 'stash' && /^(drop|clear)$/.test(args[0])) {
+    if (stashed) return tracked([':/'], /[MTA?]/); // what the same line sets aside just before
+    const all = (ask(at.root, 'stash', 'list', '--format=%gd %ct %h') ?? '').split('\n').filter(Boolean).map((its) => its.split(' '));
+    const one = args[0] === 'clear' ? all : all.filter(([name]) => name.includes(`{${/\d+/.exec(args[1] ?? '0')?.[0]}}`));
+    // This chat's own is one that came to be while its own `git stash` ran.
+    const lost = one.filter(([name, time]) => alone(at.root, name) && !during(did(), time * 1000, (its) => /\bstash\b(?!\s+(list|show|drop|clear|pop|apply))/.test(its.line), time * 1000 + 999)).map(([name, , at]) => ({ name, at }));
+    return lost.length ? { kind: 'erase', what: `this would throw away ${lost.map((its) => its.name).join(', ')}, work somebody set aside`, ask: `May I throw away ${lost.map((its) => `${its.name} (${its.at})`).join(', ')}?`, way: `keep it under a name first: git update-ref refs/aep/kept-${Date.now()} "${lost[0].name}"` } : null;
+  }
+  if (sub === 'branch' && (has('-D') || (has('--delete', '-d') && has('--force', '-f')))) {
+    const lost = plain.filter((name) => alone(at.root, `refs/heads/${name}`) && !taken(at, name));
+    return lost.length ? { kind: 'erase', what: `commits that only the branch ${lost.join(', ')} has would be lost`, ask: `May I delete the branch ${lost.map((name) => `${name} (${ask(at.root, 'rev-parse', '--short', `refs/heads/${name}`)?.trim()})`).join(', ')} with its commits?`, way: `keep them under a name first: git update-ref refs/aep/${lost[0]} refs/heads/${lost[0]}` } : null;
+  }
+  if (sub === 'push') {
+    const refs = plain.slice(1);
+    const force = has('--force', '-f', '--mirror') || args.some((one) => /^--force-w/.test(one)) || refs.some((one) => one.startsWith('+'));
+    const drops = has('--delete', '-d') || refs.some((one) => one.startsWith(':'));
+    if ((!force && !drops) || has('--dry-run', '-n')) return null;
+    // A plain push goes where Git's settings send this branch.
+    const usual = refs.length ? null : /^refs\/remotes\/([^/]+)\/(.+)/.exec(ask(at.root, 'rev-parse', '--symbolic-full-name', '@{push}') ?? '');
+    const on = plain[0] ?? usual?.[1] ?? 'origin';
+    const named = (one) => { const its = one.replace(/^\+/, '').replace(/^(refs\/)?heads\//, ''); return /^(HEAD|@)$/.test(its) ? at.branch ?? its : its; };
+    const to = refs.length ? refs.map((one) => named(one.split(':').at(-1))) : [has('--mirror', '--all') ? 'main' : usual?.[2].trim() ?? at.branch];
+    const main = to.find((one) => isMain(at, one));
+    if (main) return { kind: 'history', what: `this would rewrite or remove the history of ${main} on the server`, ask: `May I ${drops ? 'delete' : 'force-push over'} ${main} of ${path.basename(at.root)}${drops ? ` on the server ${plain[0] ?? 'origin'}` : ` with ${(ask(at.root, 'rev-parse', '--short', '--verify', '-q', `${(refs.at(-1) ?? 'HEAD').replace(/^\+/, '').split(':')[0] || 'HEAD'}^{commit}`) ?? 'what is here').trim()} on ${plain[0] ?? 'origin'}`}?` };
+    if (force && !drops) for (const [i, one] of to.entries()) {
+      // What this branch once held here was seen, as after a rebase. The rest came from somebody else, and a push over it is its end.
+      if (ask(at.root, 'rev-parse', '--verify', '-q', `refs/remotes/${on}/${one}`) === null) continue;
+      if (fetched) return { kind: 'erase', what: `the line fetches first, so what ${one} on the server has then can't be seen yet`, ask: `May I force-push over ${one} of ${on}, whatever is there by then?`, way: 'run all before the push first, then the push in a command of its own' };
+      const from = named((refs[i] ?? at.branch ?? 'HEAD').split(':')[0]);
+      const seen = [...new Set((ask(at.root, 'reflog', 'show', '--format=%H', `refs/heads/${from}`) ?? '').split('\n').filter(Boolean))].slice(0, 500);
+      const its = (ask(at.root, 'rev-list', '--abbrev-commit', '--ignore-missing', `refs/remotes/${on}/${one}`, '--not', '--branches', '--tags', ...seen) ?? '').split('\n').filter(Boolean);
+      if (its.length) return { kind: 'erase', what: `${its.length} commit${its.length > 1 ? 's' : ''} that only ${one} on the server has would be lost`, ask: `May I force-push over ${one} of ${on} and lose ${its.slice(0, 3).join(', ')}${its.length > 3 ? ` and ${its.length - 3} more` : ''}?`, way: `take them in first: git rebase ${on}/${one}, then push again` };
+    }
+    const lost = drops ? to.filter((one) => alone(at.root, `refs/remotes/${plain[0] ?? 'origin'}/${one}`)) : [];
+    if (lost.length) return { kind: 'erase', what: `commits that only the branch ${lost[0]} on the server has would be lost`, ask: `May I delete the branch ${lost[0]} of ${plain[0] ?? 'origin'} on the server?`, way: `fetch it into a branch here first: git branch kept-${lost[0]} ${plain[0]}/${lost[0]}` };
+  }
+  return null;
+}
+
+/** A name whose value only the shell knows. */
+const UNREAD = /\$([\w{(]|$)|`|%\w+%|\{[^{}]*\.\.[^{}]*\}/;
+const DATA = /\b(drop\s+(table|database|schema)|truncate\s+(table\s+)?\w|delete\s+from\s+[\w."]+\s*(;|$))/i;
+
+/** @returns {null | object | object[]} what waits: `{ kind, what, ask, way? }` */
+export function lost(one, call, { record, powershell, skip, stashed, fetched }) {
+  let known;
+  const did = () => { if (!known) { known = doneIn(record); known.ran = known.ran.filter((its) => its.id !== skip); } return known; };
+  if (call) return byGit(call, did, stashed, fetched);
+  const line = one.words.join(' ');
+  const letter = /^(?:subst|net use) (?!.*\/d(?:elete)? )(?:.* )?(?:([a-z]:)|\*)(?= )/i.exec(`${[nameOf(one.words[0]), ...one.words.slice(1)].join(' ')} `) ?? (/^(new-psdrive|ndr) .* -pe/i.test(line) ? [] : null);
+  if (letter) return { kind: 'drive', what: 'this gives a folder a drive letter, which stays behind and piles up', ask: `May I map the drive letter ${letter[1] ?? 'that it names'}?`, way: 'use the folder by its own path. Paths too long for Git: git -c core.longpaths=true' };
+  if (/^(psql|mysql|mariadb|sqlite3|sqlcmd|mongosh|redis-cli|docker|npx|prisma|supabase|dropdb)$/.test(nameOf(one.words[0])) && (DATA.test(line) || /^dropdb |\bflush(all|db)\b|\bdropDatabase\(|migrate reset\b|\bdb push\b.*--(force-reset|accept-data-loss)|\bdb reset\b|\bvolume (rm|prune)\b|\bcompose\b.* down\b.* (-v|--volumes)\b|\bprune\b.*--volumes/i.test(line))) return { kind: 'erase', what: 'this would delete saved data', ask: 'May I delete saved data?', way: 'save a copy first and name it to them' };
+  const names = deletes(one, { powershell }) ?? [];
+  const blind = names.find((file) => UNREAD.test(file) || (one.fed && file.includes('{}'))) ?? (one.astray && names.find((file) => !path.isAbsolute(file)));
+  if (blind) return { kind: 'erase', what: `this would delete ${blind}, and which place that is can't be read here`, ask: `May I delete ${blind}, wherever that is?`, way: 'write the path out in full, and it is looked at like any other' };
+  const [none] = powershell && deletes(one, { powershell }) ? [!names.length || names.some((file) => file.startsWith('@'))] : [];
+  const empties = /^(:|true|truncate|clear-content|clc)$/i.test(nameOf(one.words[0])) && one.words.find((word, i) => i && UNREAD.test(word));
+  if (empties || (none && !one.fed)) return { kind: 'erase', what: `this would ${empties ? `empty ${empties}` : 'delete what stands in brackets'}, and which place that is can't be read here`, ask: `May I ${empties ? `empty ${empties}` : 'delete what the brackets name'}?`, way: 'write the path out in full' };
+  // `… | xargs rm`: what comes in is known only when it runs.
+  if (one.fed && !names.length && deletes(one, { powershell })) return { kind: 'erase', what: 'this would delete whatever the command before it names', ask: 'May I delete whatever the command before it names?', way: 'list the names first, and delete those by name' };
+  let files = names.flatMap((file) => expand(one.cwd, file, { hidden: powershell }));
+  const at = one.words.findIndex((word) => /^-(-?delete|exec)$/.test(word));
+  if (nameOf(one.words[0]) === 'find' && at > 0 && (one.words[at] === '-delete' || one.words[at + 1] === 'rm')) {
+    const name = one.words[one.words.indexOf('-name') + 1];
+    const form = one.words.includes('-name') ? new RegExp(`^${name.replace(/[.+^${}()|\\[\]]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`) : /./;
+    const start = one.words.slice(1, one.words.findIndex((word, i) => i && /^[-(!]/.test(word))).map(posix);
+    const unread = start.find((its) => UNREAD.test(its) || one.astray && !path.isAbsolute(its));
+    if (unread) return { kind: 'erase', what: `this would delete in ${unread}, and which place that is can't be read here`, ask: `May I delete what it finds in ${unread}?`, way: 'write the path out in full' };
+    const deep = one.words.slice(at + 1).some((word) => /^-\w*r/i.test(word)); // `rm -r` takes folders too
+    for (const from of (start.length ? start : ['.']).map((its) => path.resolve(one.cwd, its))) {
+      let all = [];
+      try { all = fs.readdirSync(from, { recursive: true }).filter((its) => form.test(path.basename(its)) && !/(^|[\\/])(\.git|node_modules)([\\/]|$)/.test(its)).map((its) => path.join(from, its)).filter((its) => deep || stat(its)?.isFile()); } catch { /* not there */ }
+      files.push(...(all.length > 100 ? [from] : all)); // too many to look at one by one
+    }
+  }
+  const plain = one.words.slice(1).filter((word) => !/^-/.test(word)).map((word) => path.resolve(one.cwd, posix(word)));
+  const tool = nameOf(one.words[0]);
+  if (tool === 'mv' && one.words.at(-1) === '/dev/null') files.push(...plain.slice(0, -1));
+  if (tool === 'shred') files.push(...plain);
+  // Making one folder like another takes away what only the second has.
+  if ((tool === 'rsync' && one.words.some((word) => /^--del/.test(word)) && !/^[^/\\]{2,}:/.test(one.words.at(-1))) || (tool === 'robocopy' && one.words.some((word) => /^\/(mir|purge)$/i.test(word)))) files.push(tool === 'rsync' ? plain.at(-1) : plain[1]);
+  return [...goes(files, did, 'this would delete'), ...goes(writesOver(one), did, 'this would write over')];
+}

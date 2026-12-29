@@ -653,7 +653,7 @@ section('adapters', async () => {
 
   const page = read(path.join(REPO, 'INSTALL.md'));
   // Windows PowerShell hands a program `~` as it is, and git clone would make a folder named that.
-  eq([...`${page}\n${read(path.join(REPO, 'README.md'))}`.matchAll(/^.*(?:git|agy) .*~\/.*$/gm)].map((m) => m[0]), [], 'no install command leaves `~` for a program to read');
+  eq([...`${page}\n${read(path.join(REPO, 'VERSION-5.md'))}`.matchAll(/^.*(?:git|agy) .*~\/.*$/gm)].map((m) => m[0]), [], 'no install command leaves `~` for a program to read');
   for (const id of ids) {
     const row = PACKAGES[id];
     const part = page.split(`\n## ${row.label}\n`)[1]?.split('\n## ')[0] ?? '';
@@ -1997,7 +1997,7 @@ section('readme', () => {
   // The README matches AEP as it ships: every command it shows names a real
   // command, flag, script, skill and adapter, and the ones that build nothing
   // run here.
-  const readme = read(path.join(REPO, 'README.md'));
+  const readme = read(path.join(REPO, 'VERSION-5.md'));
   const aepSource = read(path.join(SRC, 'scripts', 'aep.mjs'));
   const expected = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['no-such-command'], { cwd: REPO });
   const known = (/Expected: ([^"]+?)"/.exec(expected.stdout)?.[1] ?? '').split(/,\s*/).filter(Boolean);
@@ -5151,7 +5151,7 @@ section('woven', async () => {
   const src = (rel) => read(path.join(SRC, ...rel.split('/')));
   // AEP is its own text: it credits no other collection of prompts, because it takes none.
   const other = new RegExp(['pst', 'ack|lauren ', 'tan|`princ', 'iple-'].join(''), 'i');
-  const own = [...listFiles(SRC, (f) => /\.(md|mjs|json|yml)$/.test(f)).map((rel) => path.join(SRC, rel)), ...['README.md', 'INSTALL.md', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'specs.md'].map((rel) => path.join(REPO, rel))];
+  const own = [...listFiles(SRC, (f) => /\.(md|mjs|json|yml)$/.test(f)).map((rel) => path.join(SRC, rel)), ...['README.md', 'VERSION-5.md', 'INSTALL.md', 'AGENTS.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'specs.md'].map((rel) => path.join(REPO, rel))];
   eq(own.filter((file) => other.test(read(file))).map((file) => path.relative(REPO, file)), [], `no shipped file or document names another project's prompts (${own.length} files)`);
   const verifyPage = src('skills/effort/verify.md');
   ok(/## Explain the number/.test(verifyPage) && /Name what limits it/.test(verifyPage) && /give the spread/.test(verifyPage), 'the verify page explains the number');
@@ -8550,7 +8550,7 @@ section('projects', async () => {
   ok(first.guide.name === `aep-${version}` && first.skills.name === `aep-${version}-skills` && first.shop.text.includes(`It runs AEP ${version}, so its guide is the card \`aep-${version}\`.`) && first.guide.text.includes(`\`aep-${version}-skills\`, applies when `), 'a project\'s card names its release and that release\'s guide, and the guide names the release\'s other card', [first.shop.text.slice(0, 600), first.guide.text.slice(0, 900)]);
   const skillPages = listFiles(path.join(repo, '.aep', 'skills')).filter((file) => /^[\w-]+\.md$/.test(file)).map((file) => file.slice(0, -3)).filter((skill) => skill !== 'install').sort();
   eq([...first.guide.text.matchAll(/^- \/aep:([\w-]+): \S/gm)].map((match) => match[1]).sort(), skillPages, 'the guide lists every skill there is, from its own page');
-  const ways = [...read(path.join(REPO, 'README.md')).matchAll(/^ {2}I -- "([^"]+)" --> \w\["<b>\/aep:(\w+)/gm)].map(([, sure, way]) => [sure, way]);
+  const ways = [...read(path.join(REPO, 'VERSION-5.md')).matchAll(/^ {2}I -- "([^"]+)" --> \w\["<b>\/aep:(\w+)/gm)].map(([, sure, way]) => [sure, way]);
   ok(ways.length === 3 && ways.every(([sure, way]) => new RegExp(`\\*\\*${sure}: an? ${way}`, 'i').test(first.guide.text)), 'it gives the ways in as the README draws them', ways);
   // Taken over word for word: a heading that is renamed would leave a hole nobody sees.
   const holds = (card, page, ...lines) => lines.every((line) => read(path.join(repo, '.aep', page)).includes(line) && card.text.includes(line));

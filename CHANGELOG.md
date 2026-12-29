@@ -1,5 +1,31 @@
 # Changelog
 
+## 6.0.0
+
+A new, much smaller AEP for Claude Code, in `v6/`. Claude works its own way; AEP keeps your rules in view,
+remembers the job and holds what can't be taken back.
+
+### Added
+
+- **One short page, always in view,** with your wishes and the project's rules, also after a long chat is shortened.
+  31 more pages open when their moment comes.
+- **A page for each larger job:** the goal, the limits, the proof, what was decided and what is next. It comes back too.
+- **Stops for what can't be taken back:** deleting the only copy, a release, money, someone else's project, a key leaving
+  your computer. Your plain yes to the question lets that one command through, once.
+- **A work folder and a branch for every change,** so that two chats never collide.
+- **A lock on GitHub** and **a private page** that chats and cloud threads can read, both only if you want them.
+- **A word when a newer AEP is out,** at most once a day. It updates nothing by itself.
+
+### Changed
+
+- No commands to learn, no plugin and no stages. `node v6/setup.mjs` puts it in, `--away` takes it out.
+- It is for Claude Code only. Version 5 stays for the other tools.
+
+### Moving from version 5
+
+Nothing moves by itself, and version 5 works as before. `node v6/setup.mjs --from-5 <project>` moves a project over, and
+`--to-5` brings it back. The plugins of version 5 stay at 5.14.0.
+
 ## 5.14.0
 
 Agents say what slows them down, and it gets fixed.

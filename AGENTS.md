@@ -21,13 +21,14 @@ This repository is both AEP's source and one of its users.
 
 | Path | Is |
 | --- | --- |
-| `specs.md` | the specification. A change to behaviour updates it in the same pull request |
-| `src/` | what ships: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
+| `v6/` | **AEP 6**, what ships today: its pages, programs and tests, with its own `v6/specs.md`. Its check: `node --test v6/tests/` |
+| `specs.md` | the specification of version 5. A change to behaviour updates it in the same pull request |
+| `src/` | what ships of version 5: the protocol, skills, agents, templates, scripts, hooks, seeds, the repository kit, and the generated plugins in `src/adapters/` |
 | `.aep/` | this repository's own installation, produced from `src/` |
 | `INSTALL.md`, `.claude-plugin/`, `.agents/`, `.grok-plugin/`, `look/` | how each plugin is installed, the marketplaces for Claude Code, Codex and Grok Build, and the style that written-out pages link to, live from `main`: generated, with the plugins, by `plugins.mjs` |
 | `.github/` | this repository's own checks, templates and owners |
 
-**`src/` is the source; `.aep/` is output.** Change AEP in `src/`, then
+**`src/` is the source; `.aep/` is output.** Change version 5 in `src/`, then
 reinstall. An edit made only under `.aep/` changes nothing that ships, and the
 next install overwrites it. `[[contexts/repository]]` has the detail, and
 `[[references/build]]` the commands, in the order they run after any change to
@@ -43,6 +44,8 @@ restart or a retry it reads what exists and applies only the difference, as
 comes with a test that runs it twice.
 
 ## Shipping a change to AEP
+
+Version 6: after the merge, in this checkout on the default branch, `node v6/setup.mjs`. Version 5:
 
 A merged change reaches the human's other repositories only through the plugin
 installed at user scope (`aep@aep-marketplace`, from this checkout). After the

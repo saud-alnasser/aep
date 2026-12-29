@@ -63,6 +63,9 @@ is a minor one, and takes the waiting fixes in. Neither lands before its day, wh
 AEP costs, last: the slowest or the wordiest part, for a feature the words it adds, measured before and after, with nothing it does changed.
 It merges under this project's own grant.
 
+A release of version 6 raises `v6/version.txt`: an installed AEP reads that line on `main` to say that a newer one is
+out. Forgotten, nobody hears of the release.
+
 ## Finish it before anybody is told
 
 In this order, each seen to have worked. Whoever is told upgrades at once, so all of it has to be ready:

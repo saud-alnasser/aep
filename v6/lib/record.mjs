@@ -1,0 +1,180 @@
+// The chat's own record, which Claude Code keeps: what the person wrote in it,
+// what the agent asked, and what this chat made. Nothing is noted a second time.
+import fs from 'node:fs';
+import path from 'node:path';
+import { posix } from './commands.mjs';
+import { whoSaid } from './words.mjs';
+
+const PART = 4 * 1024 * 1024;
+const MOST = 96 * 1024 * 1024;
+
+/** The lines of a record from the newest back, read in parts. */
+export function* newest(file) {
+  let from;
+  let at;
+  try { from = fs.openSync(file, 'r'); at = fs.fstatSync(from).size; } catch { return; }
+  try {
+    const stop = Math.max(0, at - MOST);
+    let rest = Buffer.alloc(0);
+    while (at > stop) {
+      const size = Math.min(PART, at - stop);
+      at -= size;
+      const part = Buffer.alloc(size);
+      fs.readSync(from, part, 0, size, at);
+      const all = Buffer.concat([part, rest]);
+      const cut = at > 0 ? all.indexOf(10) + 1 : 0;
+      if (at > 0 && !cut) { rest = all; continue; }
+      rest = all.subarray(0, cut);
+      for (const line of all.toString('utf8', cut).split('\n').reverse()) if (line) yield line;
+    }
+  } finally { fs.closeSync(from); }
+}
+
+const parsed = (line) => { try { return JSON.parse(line); } catch { return null; } };
+const parts = (one) => (Array.isArray(one.message?.content) ? one.message.content : []);
+/** The tools whose text the person sees as a message. A question tool is read with its answers. */
+const SEEN = /^mcp__hearthbot__(post_message|post_widget|request_decision)$/;
+/** Every text in what a tool was handed. */
+const texts = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : []);
+
+// Claude Code says 0 where a program started the session, as `claude -p` does: an
+// agent wrote what it is asked. In a test every chat runs so, with a home of its own.
+const attended = () => process.env.CLAUDE_CODE_SESSION_ATTENDED !== '0' || Boolean(process.env.AEP_TEST_ROOT);
+
+/** How a call that never started ends: a wall, a rule or the person was before it. */
+const NEVER = /^\W*(?:PreToolUse|AEP held this|Permission|tool_use_error|The user doesn't want)/;
+/** What tools were called for and how each ended, newest first: `{ id, name, input, never, at }`; `never` where it did not start. */
+function* acts(one, ends) {
+  for (const its of parts(one)) if (its.type === 'tool_result') ends.set(its.tool_use_id, { failed: its.is_error === true, never: its.is_error === true && NEVER.test(texts(its.content).join('\n')) });
+  for (const its of one.type === 'assistant' ? parts(one).reverse() : []) if (its.type === 'tool_use') yield { who: 'act', id: its.id, name: its.name, input: its.input ?? {}, never: ends.get(its.id)?.never, at: one.timestamp };
+}
+
+/** What the helpers of this chat did since then: each has a record of its own beside it. */
+export function* helpers(file, since) {
+  const folder = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  let names = [];
+  try { names = fs.readdirSync(folder).filter((name) => name.endsWith('.jsonl') && fs.statSync(path.join(folder, name)).mtimeMs >= since); } catch { return; }
+  for (const name of names) {
+    const ends = new Map();
+    for (const line of newest(path.join(folder, name))) {
+      const one = parsed(line);
+      if (Date.parse(one?.timestamp) < since) break;
+      if (one) yield* acts(one, ends);
+    }
+  }
+}
+
+/** The talk, newest first: `{ who: 'person' | 'agent', text, at }`, `{ who: 'answers', id, pairs }` for clicks, `{ who: 'relay', rows }` for what the project's chat hands on, `{ who: 'typed' }` where a message began to wait, and between it `{ who: 'act' }` for each tool called. */
+export function* talk(file) {
+  const ends = new Map();
+  for (const line of newest(file)) {
+    if (!/"type":"(user|assistant|attachment|queue-operation)"/.test(line)) continue;
+    const one = parsed(line);
+    if (!one || one.isSidechain || one.isCompactSummary) continue;
+    const at = one.timestamp;
+    if (one.type === 'queue-operation') { if (one.operation === 'enqueue') yield { who: 'typed', text: one.content, at }; continue; }
+    yield* acts(one, ends);
+    if (one.type === 'assistant') {
+      for (const its of parts(one).reverse()) {
+        const sent = its.type === 'tool_use' && SEEN.test(its.name) && ends.get(its.id)?.failed === false;
+        const text = its.type === 'text' ? its.text : sent ? texts(its.input).join('\n') : '';
+        if (text.trim()) yield { who: 'agent', text, sent, at };
+      }
+      continue;
+    }
+    // A click on one of the answers of a question is the person's own word.
+    const { questions, answers } = one.toolUseResult ?? {};
+    if (questions && answers && attended()) {
+      yield { who: 'answers', id: parts(one)[0]?.tool_use_id, pairs: Object.entries(answers).map(([question, answer]) => [question, String(answer)]), at };
+      continue;
+    }
+    // Esc, a call they turned down, a command of the app: theirs as well, and no yes.
+    if (parts(one).some((its) => its.is_error && /^The user doesn't want/.test(texts(its.content)[0] ?? ''))) { yield { who: 'person', text: '', at }; continue; }
+    const content = one.type === 'attachment' ? (one.attachment?.type === 'queued_command' ? one.attachment.prompt : null) : one.message?.content;
+    const text = typeof content === 'string' ? content : (content ?? []).filter?.((its) => its.type === 'text').map((its) => its.text).join('\n');
+    const origin = one.origin ?? one.attachment?.origin;
+    if (!text || /^\s*(<local-command|\[auto-continue\])/.test(text)) continue;
+    if (/^\s*(<(command-|bash-)|\[Request interrupted)/.test(text)) { if (!one.isMeta) yield { who: 'person', text: '', at }; continue; }
+    // Without a mark of its own a message from a program looks typed, and a page it
+    // shows may hold any mark. Only what the chat's server handed on is read further.
+    if (origin ? origin.kind !== 'human' && origin.subkind !== 'projects-relay' : one.isMeta) continue;
+    // What the project's chat hands on: who wrote what stands in the server's own rows
+    // beside it. The text can hold anything, so it is at most a sign that they spoke.
+    if (origin?.subkind === 'projects-relay') {
+      const rows = one.hearthRelayRows ?? one.attachment?.hearthRelayRows ?? [];
+      if (rows.length || whoSaid(text, { at }).some((its) => its.who === 'person')) yield { who: 'relay', rows: attended() ? rows : [], raw: text, at };
+      continue;
+    }
+    for (const its of whoSaid(text, { id: one.uuid, at, attended: attended() }).reverse()) if (its.who === 'person') yield { ...its, raw: text, ...(its.cited || (its.id !== one.uuid && origin?.kind !== 'human') ? { text: '' } : {}) }; // the tags of the server without its mark: no yes
+  }
+}
+
+const slashes = (file) => file.replace(/\\/g, '/');
+const JOB = /[^\s"'`<>|;&()]*\.aep[\\/]+(?:outside[\\/]+[^\s"'`<>|;&()]+[\\/])?jobs[\\/]+[\w.-]+\.md/g;
+
+/** The open jobs of a project, one page for each: most stand in the work folder of their job until it is in main. */
+export function openJobs(root) {
+  const names = (folder) => { try { return fs.readdirSync(folder); } catch { return []; } };
+  const folders = [root, ...['.aep/worktrees', '.claude/worktrees'].flatMap((one) => names(path.join(root, one)).map((name) => path.join(root, one, name)))];
+  const all = folders.flatMap((folder) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(folder, '.aep', where)).filter((name) => name.endsWith('.md')).map((name) => ({ name, file: path.join(folder, '.aep', where, name), done: where !== 'jobs', own: folder !== root && path.basename(folder) === name.slice(0, -3) }))));
+  return [...new Set(all.map((one) => one.name))].flatMap((name) => {
+    // A work folder also holds copies of the other jobs' pages: the one of the job's own name decides alone.
+    const its = all.filter((one) => one.name === name);
+    const mine = its.some((one) => one.own) ? its.filter((one) => one.own) : its;
+    if (mine.some((one) => one.done)) return [];
+    return mine.map((one) => ({ name, file: one.file, at: fs.statSync(one.file).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 1);
+  });
+}
+
+/** The page of this chat's job: the last one it wrote, or else the last it named. */
+export function jobPage(file) {
+  let named = null;
+  for (const line of newest(file)) {
+    if (!line.includes('"tool_use"') || !/jobs[\\/]/.test(line)) continue;
+    const one = parsed(line);
+    for (const its of parts(one ?? {}).reverse()) {
+      if (its.type !== 'tool_use') continue;
+      const wrote = /^(Write|Edit|MultiEdit)$/.test(its.name);
+      const found = (wrote || its.name === 'Read' ? [its.input?.file_path ?? ''] : [String(its.input?.command ?? '')]).flatMap((text) => text.match(JOB) ?? []);
+      // Also from where a `cd` in the command led, the last one first.
+      const from = [one.cwd ?? '.'];
+      for (const [, to] of String(its.input?.command ?? '').matchAll(/(?:^|[(;&|\n])\s*cd\s+["']?([^"';&|)\n]+)/g)) from.push(path.resolve(from.at(-1), posix(to.trim())));
+      const page = found.flatMap((name) => from.map((at) => path.resolve(at, posix(name)))).filter((name) => fs.existsSync(name)).at(-1);
+      if (!page) continue;
+      if (wrote || />|\btee\b|\bsed -i|set-content|add-content/i.test(its.input?.command ?? '')) return slashes(page);
+      named ??= slashes(page);
+    }
+  }
+  return named;
+}
+
+export const key = (file) => { const its = slashes(path.resolve(file)); return process.platform === 'win32' ? its.toLowerCase() : its; };
+
+/** What this chat and its helpers did: files they wrote, what stood there before, and the commands they ran, each with its end. */
+export function made(file) {
+  const files = new Map();
+  const ran = [];
+  const held = new Set();
+  const ends = new Map();
+  let began = Date.now();
+  const helpers = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+  let names = [];
+  try { names = fs.readdirSync(helpers).filter((one) => one.endsWith('.jsonl')).map((one) => path.join(helpers, one)); } catch { /* no helper */ }
+  for (const its of [file, ...names]) {
+    for (const line of newest(its)) {
+      const at = Date.parse(/"timestamp":"([^"]+)"/.exec(line)?.[1] ?? '');
+      if (at < began) began = at;
+      if (!/"(tool_use|tool_result|filePath)"/.test(line)) continue;
+      const one = parsed(line);
+      if (!one) continue;
+      for (const part of parts(one)) {
+        if (part.type === 'tool_use' && part.input?.command) ran.push({ id: part.id, at, end: ends.get(part.id) ?? at, line: part.input.command });
+        if (part.type === 'tool_result') ends.set(part.tool_use_id, at);
+        if (part.type === 'tool_result' && part.is_error && JSON.stringify(part.content).includes('AEP held this')) held.add(part.tool_use_id);
+      }
+      const { filePath, type, originalFile } = one.toolUseResult ?? {};
+      if (filePath) files.set(key(filePath), [{ at, created: type === 'create', before: originalFile }, ...files.get(key(filePath)) ?? []]);
+    }
+  }
+  return { began, files, ran: ran.filter((one) => !held.has(one.id)) };
+}
