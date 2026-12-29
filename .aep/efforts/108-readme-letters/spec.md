@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: A README people like to look at
 prototype: readme-look
 effort: medium
@@ -26,7 +26,7 @@ The human on the old one: "Readme needs to be beautiful. It's not beautiful." On
 - [x] Each fact of the old README is in the new one, or named here as left out with why: (laid side by side; only "Claude works its own way" is left out, which told a stranger nothing)
 - [x] Each claim is laid beside the programs and pages of version 6, and every link and command in it exists: (all 6 links and 4 pictures exist; the 7 flags stand in `v6/setup.mjs`; the line on failed checks is the one of branch `107-failed-check` and is true only together with it)
 - [x] The tests of `v6/` pass, and the parts of `verify.mjs` that read the README: (87 of 87; sections `readme` 58 of 58 and `woven` 79 of 79)
-- [ ] human: the finished page pleases, its words too.
+- [x] human: the finished page pleases, its words too: (merged with pull request 107 on their word)
 
 # Out of scope
 The other pages (`VERSION-5.md`, `INSTALL.md`), a logo elsewhere, a site.
