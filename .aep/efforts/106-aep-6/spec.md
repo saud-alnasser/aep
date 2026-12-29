@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 title: AEP 6
 effort: medium
 time: "20h (a new version from nothing, built by several threads side by side)"
@@ -32,7 +32,7 @@ job, and hold what can't be taken back. Claude works its own way in between.
 - [x] Readers who built nothing find nothing serious that is still open: (their last look read all that ships)
 - [x] A project that stays on version 5 works as before with version 6 installed beside it: (two whole jobs begun in a work folder: version 5's own steps in both, nothing of version 6)
 - [x] A search of `v6/` finds no key and no private line: (patterns of six kinds of key, and the names of private projects: none)
-- [ ] human: the front page is looked at, and the release is pressed.
+- [x] human: the front page is looked at, and the release is pressed: (merged as pull request 105)
 
 # Out of scope
 Other tools than Claude Code. Making version 5's plugins into version 6.
@@ -42,7 +42,7 @@ Other tools than Claude Code. Making version 5's plugins into version 6.
   the small one ships.
 - What an agent has to know is written; a program is there only at the moment where a mistake can't be taken back.
 - The stops read a command, they don't understand a program. They are a help, no guarantee, and none runs in the cloud.
-- After a failed check, not merging is a rule in the text and a lock on GitHub for who wants it. A program of its own
-  for it was built and taken out again, since it had to guess too much.
+- After a failed check a program holds the merge, since 6.0.1: the project names its check once, so nothing is guessed. A
+  first one that guessed from any command was taken out again.
 - The end is written as what must be true: what the person asked was used once as they wrote it, and it is in main.
 - A project moves only when its person says so, and can go back.

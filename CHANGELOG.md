@@ -1,5 +1,13 @@
 # Changelog
 
+## 6.0.1
+
+### Added
+
+- **A failed check stops the merge.** A project names its check once, as `- check: npm test` in `.aep/project.md`. A merge or
+  a push to main then waits until it passed on exactly those files, also a merge on GitHub that Claude makes. A check that GitHub
+  never began, over a bill for example, holds nothing up: the check on your computer counts. No check named, nothing changes.
+
 ## 6.0.0
 
 A new, much smaller AEP for Claude Code, in `v6/`. Claude works its own way; AEP keeps your rules in view,
