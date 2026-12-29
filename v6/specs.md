@@ -35,7 +35,7 @@ decides, where it uses AEP. A project names its check once (`check:` in `project
 What GitHub ran and failed holds too, what it never began does not. A pull request whose own commit passed goes in
 also where main has moved on since; only GitHub can require more. *The rule was tried in small jobs, the reader on two invented changes.*
 
-**Readers.** `second-reader` looks once at risky or large work, `rules-reader` always at work for
+**Readers.** `second-reader` looks once at every change that isn't small: goal, limits, proof, what breaks, and how it fits the project; `rules-reader` always at work for
 someone else's project. *The first was tried, the second not in this form.*
 
 **Wishes, principles, goals and notes.** Wishes hold everywhere, rules in one project. Principles

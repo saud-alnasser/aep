@@ -93,11 +93,14 @@ export function* talk(file) {
     const content = one.type === 'attachment' ? (one.attachment?.type === 'queued_command' ? one.attachment.prompt : null) : one.message?.content;
     const text = typeof content === 'string' ? content : (content ?? []).filter?.((its) => its.type === 'text').map((its) => its.text).join('\n');
     const origin = one.origin ?? one.attachment?.origin;
-    if (!text || /^\s*(<local-command|\[auto-continue\])/.test(text)) continue;
+    // A picture or a file says something that is not read here.
+    const more = Array.isArray(content) && content.some((its) => /^(image|document)$/.test(its.type));
+    if ((!text && !more) || /^\s*(<local-command|\[auto-continue\])/.test(text)) continue;
     if (/^\s*(<(command-|bash-)|\[Request interrupted)/.test(text)) { if (!one.isMeta) yield { who: 'person', text: '', at }; continue; }
     // Without a mark of its own a message from a program looks typed, and a page it
     // shows may hold any mark. Only what the chat's server handed on is read further.
     if (origin ? origin.kind !== 'human' && origin.subkind !== 'projects-relay' : one.isMeta) continue;
+    if (more) { yield { who: 'person', text: '', raw: text, at }; continue; }
     // What the project's chat hands on: who wrote what stands in the server's own rows
     // beside it. The text can hold anything, so it is at most a sign that they spoke.
     if (origin?.subkind === 'projects-relay') {

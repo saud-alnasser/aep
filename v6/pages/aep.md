@@ -39,8 +39,8 @@ what they asked for. Keep it true as you go: after
 a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. Each
-changed file serves what was asked; a small clean-up close by is welcome in their own
+**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. The
+simplest code that does what was asked, and nothing beside it; a small clean-up close by is welcome in their own
 project, as a commit of its own.
 
 **New or large work begins with their answers.** Look up first what can be looked up.
@@ -59,7 +59,9 @@ what they didn't ask for is as it was; the newest main taken in, the project's o
 that, committed, brought in, its programs stopped, and its work folder gone:
 `node "<AEP>/lib/leftovers.mjs" <work folder>` names what is only there; nothing, then
 `git worktree remove <work folder>`, never forced, in a command of its own. You stand in it after all: leave it, the
-next chat clears it. A check that failed stops it. One that GitHub never started: `work/fast-checks.md`.
+next chat clears it. A check that failed stops it. One that GitHub never started: `work/fast-checks.md`. A fault
+you know of that ordinary use would meet, or that gives a wrong answer without a word, you repair; a rare and harmless
+one may go in, named in a line.
 
 Each change says in one line, in its pull request or its merge: `Merge risk: low, medium or
 high, because …`. Low: it can be taken back and nobody would notice. Medium: people could
@@ -77,10 +79,13 @@ its risk, and the higher of the two words counts.
   A new project that holds nothing yet is neither live nor used.
 - They said not to: leave it on its branch.
 
-**One look with fresh eyes, only for risky or large work,** before it goes in: saved data,
-deleting, money, sign-in, data about people, or a change of more than about 400 lines.
-Give them your answer first; then start the agent `second-reader` in the background. They
-hear of it again only if something changed.
+**One look with fresh eyes before it goes in, for every change that isn't small.** Small:
+a few lines for one purpose, and no new part; saved data, deleting, money, sign-in, data about people and what
+others build on are never small.
+The agent `second-reader` looks whether goal, limits and proof are met, what would break, and whether it fits how the
+project is built: its parts, nothing there twice, its own style. Start it beside the project's check. What this
+change makes worse you repair in the same change. An older fault of the
+same kind you repair as well, in their own project; any other you name to the person in a line, if it matters.
 
 One heavy build or test
 run at a time on this PC.

@@ -33,7 +33,7 @@ A small fix is simply done. For new or large work the agent first asks what woul
 is an answer. Each job has a folder of its own too, so two chats never collide.
 
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
-Risky or large work gets one look by an agent that didn't make it.
+Every change that isn't small gets one look by an agent that didn't make it.
 
 <details>
 <summary><b>Where your files are</b></summary>
@@ -81,7 +81,7 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
   `node -e`, a formatter or `sed -i`, they don't see, and they don't know every command that costs money. Keep a copy of
   what you can't lose.
 - A yes counts only as a short plain answer right after the question, for that very command, once. Anything else, and it
-  asks again.
+  asks again. A picture that you send beside a yes in a project's own chat isn't seen.
 - A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.
   A merge that you press on GitHub is held by GitHub's own lock only.
 - A forced push is asked about only where commits known here would be lost: what was last fetched from a server with a
