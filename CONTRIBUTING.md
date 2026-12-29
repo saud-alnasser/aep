@@ -19,14 +19,13 @@ cd aep
 
 ## Where a change goes
 
-`src/` is what ships. `.aep/` is this repository's own installation, produced
-from `src/`. Change `src/`, then reinstall: an edit made only under `.aep/` is
-overwritten by the next install.
+`v6/` is AEP 6, and `src/` is version 5. `.aep/` says how this repository is worked
+on, and nothing in it ships. A change to `v6/` updates `v6/specs.md` and its tests;
+what follows is for a change to `src/`.
 
 ```mermaid
 flowchart LR
-  A["Change <b>src/</b><br/>and specs.md"] --> B["manifest.mjs"] --> C["install.mjs<br/>into this repository"]
-  C --> D["plugins.mjs"] --> E["index.mjs"] --> F["verify.mjs<br/>and aep check"]
+  A["Change <b>src/</b><br/>and specs.md"] --> B["manifest.mjs"] --> C["plugins.mjs"] --> D["verify.mjs"]
 ```
 
 [The page on version 5](VERSION-5.md#this-repository) draws every folder here.
@@ -36,16 +35,13 @@ the same pull request.
 
 ## Checking a change
 
-Regenerate what is derived from `src/`, then run what CI runs (the last two
-lines) before you push:
+For `v6/`: `node --test "v6/tests/*.test.mjs"`. For `src/`, regenerate what is
+derived from it, then run what CI runs (the last line) before you push:
 
 ```bash
 node src/scripts/manifest.mjs
-node src/scripts/install.mjs --into . --update
 node src/scripts/plugins.mjs
-node .aep/scripts/index.mjs
 node src/scripts/verify.mjs
-node .aep/scripts/aep.mjs check
 ```
 
 The suite prints one line per section and exits non-zero on any failure. It

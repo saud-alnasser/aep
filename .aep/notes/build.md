@@ -1,6 +1,6 @@
 ---
 when: checking, regenerating, releasing, or installing this repository's own output
-checked: 2026-12-24
+checked: 2026-12-29
 version: 5.14.0
 source: src/scripts/, this repository
 ---
@@ -23,16 +23,8 @@ node src/scripts/manifest.mjs --check          # exit 1 when it is stale
 node src/scripts/plugins.mjs                   # rebuild the plugins, the marketplaces, INSTALL.md and look/
 node src/scripts/plugins.mjs --check           # exit 1 when one is stale, missing or extra
 node src/scripts/install.mjs --into <dir>      # install a distribution into a repository
-node .aep/scripts/index.mjs                    # regenerate .aep/index.md
-node .aep/scripts/aep.mjs check                # validate the installed tree
-node .aep/scripts/aep.mjs status               # visions and open efforts
-node .aep/scripts/reconcile.mjs --observed -   # which efforts tracker labels disagree with
+node --test "v6/tests/*.test.mjs"               # version 6, all of it
 ```
-
-`reconcile.mjs` fetches nothing. It reads an observation the caller already
-fetched, on stdin or from a file, and exits 1 where anything disagrees. With no
-observation it reports every effort `unobserved` and exits 0.
-`[[notes/github]]` carries the fetch that produces the observation.
 
 `verify.mjs` prints one line per section (`PASS` or `FAIL`, passed over total,
 seconds), each failing assertion under its section, and a `N passed, M failed`
@@ -43,22 +35,16 @@ summary. Exit status is 0 only when `M` is 0.
 ```sh
 node src/scripts/release.mjs <version>
 node src/scripts/manifest.mjs
-node src/scripts/install.mjs --into . --update
 node src/scripts/plugins.mjs
-node .aep/scripts/index.mjs
 node src/scripts/verify.mjs
-node .aep/scripts/aep.mjs check
 ```
 
 The order matters. The release stamps the version, and writes the look's link line into
 the explain skill, before anything copies them;
 the manifest decides what the installer treats as the protocol's, so anything
 generated against a stale one is generated from the wrong set; the suite asserts
-that the manifest, the installed tree and every plugin are current.
-
-Repository-owned files (this one, `[[notes/repository]]`,
-`[[rules/authoring]]`, the rules and references) survive the reinstall;
-protocol-owned ones are replaced.
+that the manifest and every plugin are current. This repository's own `.aep/` is
+no part of it since it runs on version 6.
 
 ## Traps
 

@@ -7,7 +7,9 @@ use-when: "changing anything under src/ or v6/, the files AEP ships"
 
 # Authoring what ships
 
-## Every change to `src/` moves the suite in the same pass
+## Every change moves its tests in the same pass
+
+For `v6/` that is `node --test "v6/tests/*.test.mjs"`. For `src/`:
 
 `node src/scripts/verify.mjs` is the only thing that catches a broken build
 here. A change that adds a checkable claim without an assertion is untested by
@@ -43,7 +45,7 @@ change, and with each new model look at what can go.
 ## Budgets are real costs
 
 `protocol.md`, every skill and every agent has a word budget (`specs.md`
-section 15), enforced by `aep check` and the suite. Every repository pays for
+section 15), enforced by the suite. Every repository pays for
 every word on every run, so cut before raising a budget.
 
 ## Generated files
@@ -54,11 +56,9 @@ every word on every run, so cut before raising a budget.
 | `node src/scripts/plugins.mjs` | anything under `src/` changes: each plugin carries a copy; `src/adapters/` is never hand-edited. It also writes `look/<hash>.css`, which pages people already have link to, so a released one is never deleted |
 | `node src/scripts/release.mjs <version>` | cutting a release: version in `protocol.md`, the plugins, and `src/stamps.json` |
 
-## `.aep/` here is output
+## `.aep/` here ships nothing
 
-Change AEP in `src/`, then reinstall with
-`node src/scripts/install.mjs --into . --update`. Editing AEP's files under
-`.aep/` changes nothing that ships.
+It says how this repository is worked on. Change version 5 in `src/` and version 6 in `v6/`.
 
 ## Borrowed shapes are not copies
 

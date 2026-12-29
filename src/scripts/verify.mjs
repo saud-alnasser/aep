@@ -2064,10 +2064,10 @@ section('readme', () => {
 
   // The commands that only read or write scratch run.
   const out = tempDir('readme-board');
-  const board = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--share', path.join(out, 'share')], { cwd: REPO });
+  const board = node(path.join(fresh, '.aep', 'scripts', 'aep.mjs'), ['board', '--out', out, '--share', path.join(out, 'share')], { cwd: fresh });
   ok(board.code === 0 && fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, 'share', 'index.html')), 'the README\'s aep board, with --out and --share, runs', board.stdout.slice(0, 400));
-  const check = node(path.join(REPO, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: REPO });
-  ok(check.code === 0, 'the README\'s aep check runs clean here', check.stdout.slice(-400));
+  const check = node(path.join(fresh, '.aep', 'scripts', 'aep.mjs'), ['check'], { cwd: fresh });
+  ok(check.code === 0, 'the README\'s aep check runs clean on a fresh install', check.stdout.slice(-400));
 });
 
 section('merged', () => {

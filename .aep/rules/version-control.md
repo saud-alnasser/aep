@@ -1,11 +1,11 @@
 ---
-use-when: "committing, branching, opening an effort, or preparing work to land"
+use-when: "committing, branching, starting a job, or bringing work into main"
 ---
 
 # Version control
 
-GitHub issues and pull requests, squash-merged into `main`, one effort per pull
-request. `aep.mjs` reads its settings from `settings.md`.
+GitHub issues and pull requests, squash-merged into `main`, one job per pull
+request.
 
 ## What an agent may do
 
@@ -13,15 +13,10 @@ request. `aep.mjs` reads its settings from `settings.md`.
 | --- | --- |
 | commit, branch, local rebase, worktrees, local tags | merge, release, publish, push tags, force-push |
 | read remotes: fetch, `gh pr view`, `gh issue list` | push to `main` |
-| **push the effort branch, open its draft pull request, mark it ready at the close** | force-pushing a branch someone else may hold |
+| **push the job's branch, open its draft pull request, mark it ready when its proof is there** | force-pushing a branch someone else may hold |
 
-For an effort the human opened, the agent pushes the effort branch and opens a
-draft pull request without asking, and marks it ready when the effort closes
-with every check ticked and the branch up to date with `main`. A draft is
-reversible; a merge is not. Merging stays with the human, unless the effort's
-spec or its vision says `merge: auto`: then the agent lands it with `aep land`
-once the required checks pass. This repository grants no `bypass:`; `--admin`
-stays the human's.
+A draft is reversible; a merge is not. Merging waits for the human's yes, and
+`--admin` stays the human's.
 
 *Why the line sits there: a commit is reversible in this clone; what leaves it
 may not be.*
@@ -29,7 +24,7 @@ may not be.*
 ## Commits
 
 Conventional Commits, `type(scope): summary`, where the scope names the surface
-changed (`protocol`, `effort`, `vision`, `write`, `tracker`, `spec`). Say what
+changed (`v6`, `readme`, or a part of version 5 such as `protocol`). Say what
 capability changed and why, never a file-by-file account. One logical change
 per commit. Never `--no-verify`; a failing hook is a finding.
 
@@ -38,10 +33,8 @@ same form, and `📝 pull request title` checks it.
 
 ## Branches
 
-An effort's branch is named for its directory, `<number>-<slug>`, and is created
-by `aep open` from `main`'s tip. An effort that needs another's work waits for
-it to merge; it stacks on unmerged work with `--on` only under the human's
-`allow: [stack]`, in its spec or its vision file.
+A branch is named for its job, with the issue's number before it where there is one,
+and begins at the tip of `main`. A job that needs another's work waits for it to merge.
 
 ## Where the closing keyword goes
 
@@ -54,8 +47,8 @@ staged.
 
 ## Pull request descriptions
 
-The shape in `[[templates/pull-request.template]]`, plus one line in the risk
+The shape in `.github/pull_request_template.md`, plus one line in the risk
 section: the release the change cuts.
 
-`[[references/github]]` has the remote and GitHub's traps, and `[[references/build]]`
+`[[notes/github]]` has the remote and GitHub's traps, and `[[notes/build]]`
 the checks that must pass before a commit.
