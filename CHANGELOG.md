@@ -21,7 +21,7 @@
 
 - **The question before deleting branches names all that would be lost.** On the server only the first was named. The same goes for a
   force-push over several branches, and for places that can't be read. Two branches that held the same commits, deleted in one
-  line, weren't asked about at all.
+  line, weren't asked about at all, and neither was a branch deleted here and on the server at once.
 - **An empty folder needs no question,** and one inside an ignored folder is asked about by its own name.
 - **A finished work folder from version 5 can be cleared** once the project has moved.
 - **`--to-5` no longer says "as it was"** of pages that were reworded by hand.

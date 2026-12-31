@@ -76,6 +76,18 @@ test('the question names all that would be lost, not only the first', () => {
   at.git('branch', 'five', 'four'); at.git('update-ref', '-d', 'refs/heads/one');
   passes(at, 'git branch -D five');
   assert.match(question(at.wall('git branch -D four five')), /^May I delete the branches four \(\w+\), five \(\w+\) with their commits/);
+  // The same over several commands of one line, here and on the server.
+  for (const line of ['git branch -D four; git branch -D five', 'git push origin --delete three && git branch -D three', 'git branch -d three && git push origin :three']) {
+    if (line.includes('three')) at.git('branch', '-f', 'three', 'origin/three');
+    assert.match(at.wall(line) ?? 'passed', /^AEP held this/, line);
+  }
+  passes(at, 'git push origin --delete three', 'git branch -D five');
+  at.git('update-ref', '-d', 'refs/heads/three');
+  // Squashed into main: tidying both away asks nothing.
+  at.git('checkout', '-qb', 'six', 'main'); at.put({ 'six.txt': '6' }); at.git('add', '-A'); at.git('commit', '-qm', 'six'); at.git('push', '-q', '-u', 'origin', 'six'); at.git('checkout', '-q', 'main');
+  holds(at, 'git push origin --delete six && git branch -D six');
+  at.git('merge', '-q', '--squash', 'six'); at.git('commit', '-qm', 'six in one');
+  passes(at, 'git push origin --delete six && git branch -D six');
   // Forced over two that somebody else went on with.
   at.git('branch', 'two', 'origin/two'); at.git('branch', 'three', 'origin/three');
   at.git('clone', '-q', far, other);

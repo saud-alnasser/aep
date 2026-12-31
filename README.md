@@ -109,8 +109,8 @@ Version 5 is still here and works as before, also for Codex, Antigravity and Gro
 - **Move a project:** `node v6/setup.mjs --from-5 <project>`. Where files outside `.aep/` name version 5, it shows them
   first, and moves with `--go`. The agent then names each open issue and pull request that still speaks of version 5;
   labels stay. It also switches version 5's plugin off, in this project's `.claude/settings.json` alone. A chat that is
-  open there keeps version 5 until you close it and start anew. `--to-5` takes back what the move wrote and switches the
-  plugin as before; what was reworded by hand since stays, until its commit is taken back.
+  open there keeps version 5 until you close it and start anew. `--to-5` takes back what the move wrote and no longer
+  switches the plugin off; what was reworded by hand since stays, until its commit is taken back.
 - **Keep one on 5, with version 6 beside it:** `node v6/setup.mjs --stay-5 <project>`. There version 5 works alone: 6's
   page doesn't count, and its stops are silent. From a chat there, a file of another project named by its full path is
   not looked after.

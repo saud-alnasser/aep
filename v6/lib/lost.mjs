@@ -126,17 +126,28 @@ export const alone = (root, ref, others = []) => {
 const branches = (root, names, ref) => `the branch${names.length > 1 ? 'es' : ''} ${names.map((name) => `${name} (${ask(root, 'rev-parse', '--short', ref(name))?.trim()})`).join(', ')}`;
 
 /** Whether main has all that a branch changed, as after a squash merge. */
-const taken = (at, name) => ['main', 'master', 'trunk'].flatMap((one) => [`refs/heads/${one}`, `refs/remotes/origin/${one}`]).some((main) => {
-  const from = ask(at.root, 'merge-base', main, `refs/heads/${name}`)?.trim();
+const taken = (at, ref) => ['main', 'master', 'trunk'].flatMap((one) => [`refs/heads/${one}`, `refs/remotes/origin/${one}`]).some((main) => {
+  const from = ask(at.root, 'merge-base', main, ref)?.trim();
   if (!from) return false;
   const quiet = ['diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty'];
-  const files = (ask(at.root, ...quiet, from, `refs/heads/${name}`, '--') ?? '').split('\0').filter(Boolean);
-  return files.length > 0 && files.length < 500 && ask(at.root, ...quiet, main, `refs/heads/${name}`, '--', ...files) === '';
+  const files = (ask(at.root, ...quiet, from, ref, '--') ?? '').split('\0').filter(Boolean);
+  return files.length > 0 && files.length < 500 && ask(at.root, ...quiet, main, ref, '--', ...files) === '';
 });
 
-function byGit({ sub, args, cwd }, did, stashed, fetched) {
-  // Git takes a long option by its first letters as well.
-  const has = (...names) => args.some((one) => names.includes(one) || (/^--\w/.test(one) && names.some((name) => name.startsWith(one))) || (/^-[a-zA-Z]+$/.test(one) && names.some((name) => name.length === 2 && one.includes(name[1]))));
+/** Whether one of these options is there. Git takes a long one by its first letters as well. */
+const option = (args) => (...names) => args.some((one) => names.includes(one) || (/^--\w/.test(one) && names.some((name) => name.startsWith(one))) || (/^-[a-zA-Z]+$/.test(one) && names.some((name) => name.length === 2 && one.includes(name[1]))));
+
+/** The branches a command takes away, here or on a server: what a whole line removes is no second home for any of it. */
+export function removed({ sub, args } = {}) {
+  const has = option(args ?? []);
+  const plain = (args ?? []).filter((one) => !one.startsWith('-'));
+  if (sub === 'branch' && has('-d', '-D', '--delete')) return plain.map((name) => `refs/${has('-r', '--remotes') ? 'remotes' : 'heads'}/${name}`);
+  if (sub !== 'push') return [];
+  return plain.slice(1).filter((one) => has('-d', '--delete') || one.startsWith(':')).map((one) => `refs/remotes/${plain[0]}/${one.replace(/^:/, '').replace(/^(refs\/)?heads\//, '')}`);
+}
+
+function byGit({ sub, args, cwd }, did, stashed, fetched, gone) {
+  const has = option(args);
   const plain = args.filter((one) => !one.startsWith('-'));
   if (/^filter-(branch|repo)$/.test(sub) || (sub === 'reflog' && (args[0] === 'delete' || args.some((one) => /^--expire(-unreachable)?=(now|all|0)/.test(one)))) || (sub === 'gc' && args.some((one) => /^--prune=(now|all|0)/.test(one)))) return { kind: 'history', what: `\`git ${sub}\` rewrites the history or throws away what could bring it back`, ask: `May I rewrite the history of ${path.basename(cwd)}?` };
   const at = project(cwd);
@@ -173,7 +184,7 @@ function byGit({ sub, args, cwd }, did, stashed, fetched) {
   }
   if (sub === 'branch' && (has('-D') || (has('--delete', '-d') && has('--force', '-f')))) {
     const ref = (name) => `refs/heads/${name}`;
-    const lost = plain.filter((name) => alone(at.root, ref(name), plain.map(ref)) && !taken(at, name));
+    const lost = plain.filter((name) => alone(at.root, ref(name), gone) && !taken(at, ref(name)));
     const its = branches(at.root, lost, ref);
     return lost.length ? { kind: 'erase', what: `commits that only ${its} ${lost.length > 1 ? 'have' : 'has'} would be lost`, ask: `May I delete ${its} with ${lost.length > 1 ? 'their' : 'its'} commits?`, way: `keep them under a name first: ${lost.map((name) => `git update-ref refs/aep/${name} ${ref(name)}`).join('; ')}` } : null;
   }
@@ -200,7 +211,7 @@ function byGit({ sub, args, cwd }, did, stashed, fetched) {
       if (its.length) out.push({ kind: 'erase', what: `${its.length} commit${its.length > 1 ? 's' : ''} that only ${one} on the server has would be lost`, ask: `May I force-push over ${one} of ${on} and lose ${its.slice(0, 3).join(', ')}${its.length > 3 ? ` and ${its.length - 3} more` : ''}?`, way: `take them in first: git rebase ${on}/${one}, then push again` });
     }
     const ref = (name) => `refs/remotes/${on}/${name}`;
-    const lost = drops ? [...new Set(to)].filter((one) => !isMain(at, one) && alone(at.root, ref(one), to.map(ref))) : [];
+    const lost = drops ? [...new Set(to)].filter((one) => !isMain(at, one) && alone(at.root, ref(one), gone) && !taken(at, ref(one))) : [];
     const its = branches(at.root, lost, ref);
     if (lost.length) out.push({ kind: 'erase', what: `commits that only ${its} on the server ${lost.length > 1 ? 'have' : 'has'} would be lost`, ask: `May I delete ${its} of ${on} on the server?`, way: `fetch them into a branch here first: ${lost.map((one) => `git branch "kept-${one}" "${on}/${one}"`).join('; ')}` });
     return out;
@@ -213,10 +224,10 @@ const UNREAD = /\$([\w{(]|$)|`|%\w+%|\{[^{}]*\.\.[^{}]*\}/;
 const DATA = /\b(drop\s+(table|database|schema)|truncate\s+(table\s+)?\w|delete\s+from\s+[\w."]+\s*(;|$))/i;
 
 /** @returns {null | object | object[]} what waits: `{ kind, what, ask, way? }` */
-export function lost(one, call, { record, powershell, skip, stashed, fetched }) {
+export function lost(one, call, { record, powershell, skip, stashed, fetched, gone = [] }) {
   let known;
   const did = () => { if (!known) { known = doneIn(record); known.ran = known.ran.filter((its) => its.id !== skip); } return known; };
-  if (call) return byGit(call, did, stashed, fetched);
+  if (call) return byGit(call, did, stashed, fetched, gone);
   const line = one.words.join(' ');
   const letter = /^(?:subst|net use) (?!.*\/d(?:elete)? )(?:.* )?(?:([a-z]:)|\*)(?= )/i.exec(`${[nameOf(one.words[0]), ...one.words.slice(1)].join(' ')} `) ?? (/^(new-psdrive|ndr) .* -pe/i.test(line) ? [] : null);
   if (letter) return { kind: 'drive', what: 'this gives a folder a drive letter, which stays behind and piles up', ask: `May I map the drive letter ${letter[1] ?? 'that it names'}?`, way: 'use the folder by its own path. Paths too long for Git: git -c core.longpaths=true' };

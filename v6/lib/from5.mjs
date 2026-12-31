@@ -121,9 +121,13 @@ function off(root, list) {
   }
   if (Object.keys(does).length) note(aep, { ...list, plugin: { ...list.plugin, ...Object.fromEntries(Object.entries(does).map(([name, { its }]) => [name, its])) } });
   for (const [name, { next }] of Object.entries(does)) save(path.join(root, name), next);
+  // In a work folder the personal settings of the project's own folder are not in sight, and they win there.
+  const its = project(root);
+  const main = its?.worktree && path.basename(its.store) === '.git' ? path.dirname(its.store).replaceAll('\\', '/') : null;
   return [
-    Object.keys(does).length && `Version 5's plugin is switched off for this project alone, in ${Object.keys(does).join(' and ')}: that file goes into the same commit. Tell the person: a chat that is open in this project keeps version 5 until it is closed, so each has to be started anew.`,
-    by.length && `${by.join(' and ')} can't be read as settings, so it stayed as it is. Put \`"enabledPlugins": { ${OURS} }\` in by hand: until then version 5's plugin stays on here.`,
+    Object.keys(does).length && `Version 5's plugin is switched off for this project alone, in ${Object.keys(does).join(' and ')}. ${PLACES[0]} goes into the same commit. Tell the person: a chat that is open in this project keeps version 5 until it is closed, so each has to be started anew.`,
+    main && plugin(raw(path.join(main, PLACES[1])) ?? '{}') === true && `${main}/${PLACES[1]} still says that the plugin is on, and there it wins. Once this is merged, run --from-5 for ${main} once more: it switches that too.`,
+    by.length && `${by.join(' and ')} can't be changed safely, so it stayed as it is. Put \`"enabledPlugins": { ${OURS} }\` in by hand: until then version 5's plugin stays on here.`,
   ].filter(Boolean).join('\n\n');
 }
 
@@ -213,5 +217,5 @@ export function to5(root) {
   for (const name of now.map((one) => path.dirname(one)).filter((one) => one !== '.').flatMap((one) => one.split('/').map((_, i, all) => all.slice(0, i + 1).join('/'))).sort((a, b) => b.length - a.length)) { try { fs.rmdirSync(path.join(aep, name)); } catch { /* something is still in it, or it is gone */ } }
   on(root, list);
   fs.rmSync(path.join(aep, LIST));
-  return `This project is on version 5 again: what the move wrote is gone, and version 5's plugin is switched as before. Start each open chat here anew. Rule pages and lines outside .aep/ that somebody reworded after the move stay reworded; taking back their commit brings the old words back.${changed.length ? ` What was written since is kept in ${kept.replaceAll('\\', '/')}: ${changed.join(', ')}.` : ''}`;
+  return `This project is on version 5 again: what the move wrote is gone, and version 5's plugin isn't switched off here any more. Start each open chat here anew. Rule pages and lines outside .aep/ that somebody reworded after the move stay reworded; taking back their commit brings the old words back.${changed.length ? ` What was written since is kept in ${kept.replaceAll('\\', '/')}: ${changed.join(', ')}.` : ''}`;
 }

@@ -7,7 +7,7 @@ import { unchecked, uncheckedTool } from './check.mjs';
 import { commands, gitCall, shown } from './commands.mjs';
 import { ask, project } from './git.mjs';
 import { key, plainly } from './keys.mjs';
-import { lost } from './lost.mjs';
+import { lost, removed } from './lost.mjs';
 import { byTool, out, thing } from './out.mjs';
 import { key as same } from './record.mjs';
 import { saidYes } from './yes.mjs';
@@ -17,10 +17,11 @@ function* walls({ tool_name: tool, tool_input: its = {}, transcript_path: record
   if (its.command === undefined) { for (const no of [byTool(tool, its), uncheckedTool(tool, its, cwd)]) if (no) yield no; return; }
   const powershell = tool === 'PowerShell';
   const all = commands(its.command, cwd, { powershell }).map((one) => ({ ...one, call: gitCall(one) }));
+  const gone = all.flatMap(({ call }) => removed(call ?? undefined));
   for (const [i, one] of all.entries()) {
     // What stands before it in the line may make a commit, or go to another branch.
     const how = { whole: its.command, fetched: all.slice(0, i).some(({ call }) => /^(fetch|pull)$/.test(call?.sub) || (call?.sub === 'remote' && call.args[0] === 'update')), stashed: all.slice(0, i).some(({ call }) => call?.sub === 'stash' && !/^(list|show|drop|clear|pop|apply|branch)$/.test(call.args[0])), moved: all.slice(0, i).some(({ call }) => /^(commit|merge|rebase|cherry-pick|revert|pull|am|reset|checkout|switch)$/.test(call?.sub)) };
-    for (const wall of [() => lost(one, one.call, { record, powershell, skip, stashed: how.stashed, fetched: how.fetched }), () => out(one, one.call, how), () => key(one, one.call, all), () => unchecked(one, one.call, all.slice(0, i))]) for (const no of [wall() ?? []].flat()) yield { ...no, cwd: one.call?.cwd ?? one.cwd, ask: shown(no.ask), what: shown(no.what) };
+    for (const wall of [() => lost(one, one.call, { record, powershell, skip, stashed: how.stashed, fetched: how.fetched, gone }), () => out(one, one.call, how), () => key(one, one.call, all), () => unchecked(one, one.call, all.slice(0, i))]) for (const no of [wall() ?? []].flat()) yield { ...no, cwd: one.call?.cwd ?? one.cwd, ask: shown(no.ask), what: shown(no.what) };
   }
 }
 

@@ -150,10 +150,20 @@ test('version 5\'s plugin goes off in this project alone, and comes back as it w
   const at = toy({ files: { ...FIVE, '.claude/settings.json': '{ "model": ' } });
   t.after(at.away);
   const go = (how) => at.run('setup.mjs', {}, [how, at.root, ...(how === '--from-5' ? ['--go'] : [])]).out;
-  assert.match(go('--from-5'), /settings\.json can't be read[\s\S]*by hand/);
+  assert.match(go('--from-5'), /settings\.json can't be changed safely[\s\S]*by hand/);
   assert.equal(fs.readFileSync(path.join(at.root, '.claude/settings.json'), 'utf8'), '{ "model": ');
   at.put({ '.claude/settings.json': '{ "model": "opus" }\n' });
   assert.match(go('--from-5'), /version 6 already\.[\s\S]*switched off/);
+  // Moved in a work folder: the project's own personal settings still say "on", and that is told and mended after the merge.
+  const own = toy({ files: FIVE });
+  t.after(own.away);
+  own.put({ '.claude/settings.local.json': '{ "enabledPlugins": { "aep@aep-marketplace": true } }\n' });
+  const folder = path.join(own.root, '.aep/worktrees/move');
+  own.git('worktree', 'add', '-q', '-b', 'move', folder);
+  assert.match(own.run('setup.mjs', {}, ['--from-5', folder, '--go']).out, /shop\/\.claude\/settings\.local\.json still says that the plugin is on[\s\S]*run --from-5 for \S+shop once more/);
+  own.git('-C', folder, 'add', '-A'); own.git('-C', folder, 'commit', '-qm', 'to version 6'); own.git('merge', '-q', 'move');
+  own.run('setup.mjs', {}, ['--from-5', own.root]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(own.root, '.claude/settings.local.json'), 'utf8')).enabledPlugins['aep@aep-marketplace'], false);
   // Somebody wrote into it since: their lines stay.
   at.put({ '.claude/settings.json': '{ "model": "opus", "enabledPlugins": { "aep@aep-marketplace": false, "lint@tools": true } }\n' });
   go('--to-5');
