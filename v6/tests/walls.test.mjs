@@ -81,7 +81,10 @@ test('the question names all that would be lost, not only the first', () => {
     if (line.includes('three')) at.git('branch', '-f', 'three', 'origin/three');
     assert.match(at.wall(line) ?? 'passed', /^AEP held this/, line);
   }
-  passes(at, 'git push origin --delete three', 'git branch -D five');
+  // Its last home may go with a prune or a forced push as well.
+  for (const line of ['git fetch -p && git branch -D three', 'git fetch --all --prune; git branch -D three', 'git remote prune origin && git branch -D three', 'git push -f origin main:three && git branch -D three', 'git branch -D three && git push origin +main:three', 'git push origin +:three && git branch -D three', 'git push -o ci.skip origin --delete three && git branch -D three']) assert.match(at.wall(line) ?? 'passed', /^AEP held this/, line);
+  at.git('branch', 'seven', 'main');
+  passes(at, 'git push origin --delete three', 'git branch -D five', 'git branch -D three', 'git push -f origin three && git branch -D three', 'git fetch -p && git branch -D seven');
   at.git('update-ref', '-d', 'refs/heads/three');
   // Squashed into main: tidying both away asks nothing.
   at.git('checkout', '-qb', 'six', 'main'); at.put({ 'six.txt': '6' }); at.git('add', '-A'); at.git('commit', '-qm', 'six'); at.git('push', '-q', '-u', 'origin', 'six'); at.git('checkout', '-q', 'main');

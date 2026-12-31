@@ -137,18 +137,30 @@ const taken = (at, ref) => ['main', 'master', 'trunk'].flatMap((one) => [`refs/h
 /** Whether one of these options is there. Git takes a long one by its first letters as well. */
 const option = (args) => (...names) => args.some((one) => names.includes(one) || (/^--\w/.test(one) && names.some((name) => name.startsWith(one))) || (/^-[a-zA-Z]+$/.test(one) && names.some((name) => name.length === 2 && one.includes(name[1]))));
 
+/** What is no option and no option's value. */
+const given = (args) => args.filter((one, i) => !one.startsWith('-') && !/^(-o|--push-option)$/.test(args[i - 1]));
+
 /** The branches a command takes away, here or on a server: what a whole line removes is no second home for any of it. */
-export function removed({ sub, args } = {}) {
+export function removed({ sub, args, cwd } = {}) {
   const has = option(args ?? []);
-  const plain = (args ?? []).filter((one) => !one.startsWith('-'));
-  if (sub === 'branch' && has('-d', '-D', '--delete')) return plain.map((name) => `refs/${has('-r', '--remotes') ? 'remotes' : 'heads'}/${name}`);
-  if (sub !== 'push') return [];
-  return plain.slice(1).filter((one) => has('-d', '--delete') || one.startsWith(':')).map((one) => `refs/remotes/${plain[0]}/${one.replace(/^:/, '').replace(/^(refs\/)?heads\//, '')}`);
+  const [first, ...rest] = given(args ?? []);
+  if (sub === 'branch' && has('-d', '-D', '--delete')) return given(args).map((name) => `refs/${has('-r', '--remotes') ? 'remotes' : 'heads'}/${name}`);
+  if (sub === 'push') {
+    const force = has('-f', '--force') || args.some((one) => /^--force-w/.test(one));
+    // A branch forced over its own name is still there afterwards.
+    return rest.map((one) => [one.startsWith('+'), ...one.replace(/^\+/, '').split(':').map((its) => its.replace(/^(refs\/)?heads\//, ''))]).filter(([plus, from, to]) => has('-d', '--delete') || from === '' || ((force || plus) && to && to !== from)).map(([, from, to]) => `refs/remotes/${first}/${to ?? from}`);
+  }
+  const prunes = sub === 'remote' ? first === 'prune' || (first === 'update' && has('-p', '--prune')) : /^(fetch|pull)$/.test(sub) && has('-p', '--prune');
+  if (!prunes) return [];
+  // Which ones go is known only then; main stays.
+  const on = sub === 'remote' ? first === 'prune' && rest[0] : !has('--all') && first;
+  const at = project(cwd);
+  return (ask(cwd, 'for-each-ref', '--format=%(refname)', `refs/remotes${on ? `/${on}` : ''}`) ?? '').split('\n').filter((ref) => ref && !isMain(at, ref.split('/').slice(3).join('/')));
 }
 
 function byGit({ sub, args, cwd }, did, stashed, fetched, gone) {
   const has = option(args);
-  const plain = args.filter((one) => !one.startsWith('-'));
+  const plain = given(args);
   if (/^filter-(branch|repo)$/.test(sub) || (sub === 'reflog' && (args[0] === 'delete' || args.some((one) => /^--expire(-unreachable)?=(now|all|0)/.test(one)))) || (sub === 'gc' && args.some((one) => /^--prune=(now|all|0)/.test(one)))) return { kind: 'history', what: `\`git ${sub}\` rewrites the history or throws away what could bring it back`, ask: `May I rewrite the history of ${path.basename(cwd)}?` };
   const at = project(cwd);
   if (!at) return null;
