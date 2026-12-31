@@ -2,8 +2,9 @@
 
 ## goal
 
-<what the person gets, in the sense of their words. It serves this goal of the project: <which
-one, or "none", which is no reason to stop>>
+<what the person gets, in the sense of their words, with the number they gave or agreed to. Only
+where a wrong guess would miss it: a few lines that are plainly true or false. They are examples,
+not the whole. It serves this goal of the project: <which one, or "none", which is no reason to stop>>
 
 <Larger than one change: the changes in their order, what each gives the person, which can run
 side by side, and what is left. Each change gets a page of its own that names this one. The
@@ -14,11 +15,12 @@ replaces one, and one that is left out says who decided it.>
 
 ## limits
 
-<what it must not do, touch or cost; the rules that matter here>
+<what it must not do, touch or cost; what must stay as it is; the rules that matter here>
 
 ## proof
 
-<how we see that it is right: what is run, what is looked at, by whom>
+<the whole, used once as they would; then what shows each line above, and who looks. One check may
+show several>
 
 ## decisions
 

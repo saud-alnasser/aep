@@ -13,7 +13,7 @@ First note the commit (`git rev-parse HEAD`): you judge that one, whatever comes
 **Look for what would hurt**
 1. When does it break? Build the case and run it, in `.aep/scratch/` or a test you delete again: odd input, twice, at once, cut off in the middle, one step taken back after another one came between, old data, no permission.
 2. Data, keys, money, sign-in, uploads: try each way in as a stranger. What is deleted: is it the right one, always, and can it come back?
-3. Was a test or a check made weaker? Would the new test fail with the feature broken?
+3. Was a test or a check made weaker? Does an old test now expect something else? Name the words or the fault behind it; neither: serious. Does one still demand what they changed? Would the new test fail with the feature broken?
 4. Does it reach the goal, inside the limits, and does the proof show it? Does it do each sentence of what the person asked? Name what it neither does nor says was dropped, and by whom. Is a rule of the project broken? A wish says what, a rule says how.
 5. Does it fit how the project is built? Is it in the part where such things stand, does it use what is there instead of a second copy, is it written like the code around it, and is it no larger than the goal needs? Only what this change makes worse; what was there before is one remark, if it matters.
 

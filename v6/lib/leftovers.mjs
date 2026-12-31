@@ -109,8 +109,7 @@ async function look(one, its) {
   const { folder, own, root } = one;
   const ask = await git();
   const why = [];
-  const job = path.basename(folder);
-  if ([root, folder].some((at) => fs.existsSync(path.join(at, '.aep/protocol.md'))) || fs.existsSync(path.join(root, '.aep/efforts', job.replace(/\.b\d+$/, '')))) return { why: ['it belongs to version 5, which looks after it'] };
+  if (fs.existsSync(path.join(root, '.aep/protocol.md'))) return { why: ['it belongs to version 5, which looks after it'] };
   if (stat(folder)?.isSymbolicLink() || key(real(its.own)) !== key(real(own)) || inside(folder, root)) return { why: ['it is no work folder of its own'] };
   if (fs.existsSync(path.join(own, 'locked'))) why.push(`it is locked${read(path.join(own, 'locked'))?.trim() ? `: ${read(path.join(own, 'locked')).trim()}` : ''}`);
   const half = ['MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG'].filter((name) => fs.existsSync(path.join(own, name)));

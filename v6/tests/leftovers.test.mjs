@@ -181,16 +181,17 @@ test('a project inside it, the project itself, and a stranger\'s folder', () => 
   at.stays(/no work folder of its own/);
 });
 
-test('version 5 keeps its own', () => {
+test('version 5 keeps its own, until the project moved', () => {
   const at = shop();
   put(at.root, { '.aep/protocol.md': 'version 5' });
   at.stays(/version 5/);
+  // The start names this folder as one to clear, so the look has to be ready for it.
   fs.renameSync(path.join(at.root, '.aep/protocol.md'), path.join(at.root, '.aep/protocol-5.md'));
   put(at.root, { [`.aep/efforts/${WORK}/spec.md`]: 'x' });
-  at.stays(/version 5/);
-  fs.rmSync(path.join(at.root, '.aep/efforts'), { recursive: true });
+  assert.match(at.start('job'), /still here: \.aep\/worktrees\/euros-/);
+  at.free();
   put(at.folder, { '.aep/protocol.md': 'version 5' });
-  at.stays(/version 5/);
+  at.stays(/only here, or not surely made again: \.aep\/protocol\.md/);
 });
 
 test('another chat in it', () => {

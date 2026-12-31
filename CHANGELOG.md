@@ -1,5 +1,32 @@
 # Changelog
 
+## 6.2.0
+
+### Added
+
+- **A changed wish and an old test.** What an old test expects changes only when your words changed it or it was wrong, and you
+  are told what it was and is. A new test is seen failing first. The second look asks for the reason behind each such change.
+- **Moving a project from version 5 switches version 5's plugin off,** for that project alone, and `--to-5` switches it back.
+  Other settings stay letter for letter. For a project that moved earlier, run `--from-5` once more.
+
+### Changed
+
+- **Goal, limits and proof are sharper.** The goal is what you get, with your number in it, and a few true-or-false lines where a
+  guess would miss it. The limits say what must stay as it is. The proof begins with the whole thing, used once.
+- **Agents on one computer take turns** with heavy builds and tests, across all chats. Their changes still go on side by side.
+- **An open question is put to you once,** and not again in each report.
+- **Low, medium and high risk** each have an example.
+
+### Fixed
+
+- **The question before deleting branches names all that would be lost.** On the server only the first was named. The same goes for a
+  force-push over several branches, and for places that can't be read. Two branches that held the same commits, deleted in one
+  line, weren't asked about at all, and neither was a branch whose last
+  other home, on the server, went in the same line.
+- **An empty folder needs no question,** and one inside an ignored folder is asked about by its own name.
+- **A finished work folder from version 5 can be cleared** once the project has moved.
+- **`--to-5` no longer says "as it was"** of pages that were reworded by hand.
+
 ## 6.1.0
 
 ### Added

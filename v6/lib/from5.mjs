@@ -85,6 +85,65 @@ function calls(root) {
   return [...new Set(files)].filter((one) => !/\.sample$|(^|[\\/])worktrees[\\/]/.test(path.relative(root, one))).flatMap((file) => (read(file) ?? '').split(/\r?\n/).flatMap((text, i) => (/\baep\.mjs\b|\.aep[\\/]+(protocol\.md|scripts\b)/.test(text) ? [`- ${path.relative(root, file).replaceAll('\\', '/')}:${i + 1}: ${text.trim().slice(0, 140)}`] : [])));
 }
 
+const PLUGIN = 'aep@aep-marketplace';
+const OURS = `"${PLUGIN}": false`;
+const PLACES = ['.claude/settings.json', '.claude/settings.local.json'];
+const raw = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
+/** Whether settings switch version 5's plugin on or off; undefined where they don't say, null where they can't be read. */
+const plugin = (text) => { try { return JSON.parse(text.replace(/^\uFEFF/, '')).enabledPlugins?.[PLUGIN]; } catch { return null; } };
+const save = (file, text) => { try { file = fs.realpathSync(file); } catch { /* not there yet */ } fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.new`, text); fs.renameSync(`${file}.new`, file); };
+
+/** `[was, now]`: the few letters of the settings that change, so that all else stays letter for letter. Null: nothing to do. */
+function switchOff(name, text) {
+  const on = text === null ? undefined : plugin(text);
+  if (on === false || on === null || (on === undefined && name !== PLACES[0])) return null;
+  if (text === null) return [null, `{\n  "enabledPlugins": {\n    ${OURS}\n  }\n}\n`];
+  const its = new RegExp(`"${PLUGIN}"\\s*:\\s*true`).exec(text);
+  if (its) return [its[0], OURS];
+  const line = text.includes('\r\n') ? '\r\n' : '\n';
+  const step = /^\uFEFF?\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? '  ';
+  const list = /"enabledPlugins"\s*:\s*\{(\s*\})?/.exec(text);
+  if (list) return [list[0], list[1] ? `"enabledPlugins": {${line}${step}${step}${OURS}${line}${step}}` : `${list[0]}${line}${step}${step}${OURS},`];
+  const [all, end] = /\{(\s*\})?/.exec(text);
+  return [all, `{${line}${step}"enabledPlugins": { ${OURS} }${end ? `${line}}` : ','}`];
+}
+
+/** Version 5's plugin off for this project alone. What it changed goes into the list first, so that the way back finds it. */
+function off(root, list) {
+  const aep = path.join(root, '.aep');
+  const does = {}, by = [];
+  for (const name of PLACES) {
+    const text = raw(path.join(root, name));
+    const its = switchOff(name, text);
+    const next = its && (text === null ? its[1] : text.replace(its[0], () => its[1]));
+    if (its && plugin(next) === false) does[name] = { its, next };
+    else if (its || (text !== null && plugin(text) === null)) by.push(name);
+  }
+  if (Object.keys(does).length) note(aep, { ...list, plugin: { ...list.plugin, ...Object.fromEntries(Object.entries(does).map(([name, { its }]) => [name, its])) } });
+  for (const [name, { next }] of Object.entries(does)) save(path.join(root, name), next);
+  // In a work folder the personal settings of the project's own folder are not in sight, and they win there.
+  const its = project(root);
+  const main = its?.worktree && path.basename(its.store) === '.git' ? path.dirname(its.store).replaceAll('\\', '/') : null;
+  return [
+    Object.keys(does).length && `Version 5's plugin is switched off for this project alone, in ${Object.keys(does).join(' and ')}. ${PLACES[0]} goes into the same commit. Tell the person: a chat that is open in this project keeps version 5 until it is closed, so each has to be started anew.`,
+    main && plugin(raw(path.join(main, PLACES[1])) ?? '{}') === true && `${main}/${PLACES[1]} still says that the plugin is on, and there it wins. Once this is merged, run --from-5 for ${main} once more: it switches that too.`,
+    by.length && `${by.join(' and ')} can't be changed safely, so it stayed as it is. Put \`"enabledPlugins": { ${OURS} }\` in by hand: until then version 5's plugin stays on here.`,
+  ].filter(Boolean).join('\n\n');
+}
+
+/** The plugin as it was before the move. */
+function on(root, list) {
+  for (const name of PLACES) {
+    const file = path.join(root, name);
+    const text = raw(file);
+    if (text === null || plugin(text) !== false) continue;
+    const [was, now] = list.plugin?.[name] ?? [];
+    if (was === null && text === now) { fs.rmSync(file); try { fs.rmdirSync(path.dirname(file)); } catch { /* something else is in it */ } continue; }
+    // Somebody wrote around it since: then it is only switched.
+    if (now) save(file, was !== null && text.includes(now) ? text.replace(now, () => was) : text.replace(new RegExp(`("${PLUGIN}"\\s*:\\s*)false`), '$1true'));
+  }
+}
+
 /** @returns {string} what was done, and what waits for the person. Where a line outside would break, only `go` moves it. */
 export function from5(root, go = false) {
   const aep = path.join(root, '.aep');
@@ -92,19 +151,21 @@ export function from5(root, go = false) {
   const [old, aside] = ['protocol.md', 'protocol-5.md'].map((name) => fs.existsSync(path.join(aep, name)));
   if (!old && !aside) stop(`${root} has no version 5: there is no .aep/protocol.md`);
   if (old && aside) stop('.aep/protocol-5.md is there beside .aep/protocol.md. Look which one is right; nothing was changed');
-  if (!old && list) return 'This project is on version 6 already.';
+  if (!old && list) return ['This project is on version 6 already.', off(root, list)].filter(Boolean).join('\n\n');
   const all = written(root);
   const files = Object.fromEntries(Object.entries(all).map(([name, text]) => [name, sha(text)]));
   // Its list was lost or broken: what was moved is known from version 5's own pages, which are all still there.
-  if (!old) { note(aep, { files, before: [] }); return `This project is on version 6 already. .aep/${LIST} could not be read and was made again, so the way back is open.`; }
+  if (!old) { note(aep, { files, before: [] }); return [`This project is on version 6 already. .aep/${LIST} could not be read and was made again, so the way back is open.`, off(root, { files, before: [] })].filter(Boolean).join('\n\n'); }
   const outside = calls(root);
   // After a crash the list is there, and what it names is ours.
   const taken = Object.keys(all).find((name) => { const now = read(path.join(aep, name)); return now !== null && now !== all[name] && list?.files[name] !== sha(now); });
   if (taken) stop(`.aep/${taken} is there already and not from this move. Nothing was changed`);
   if (outside.length && !go && !list) return `Nothing was moved yet. These lines still call version 5. After the move they find nothing, and a check on GitHub that runs one goes red, so nothing merges there:\n${outside.join('\n')}\n\nThey lie outside .aep/. Show them to the person with what each would become; with their word they are changed in the same commit as the move. Then: the same command with --go.`;
-  note(aep, { files, before: list?.before ?? within(aep) });
+  const now = { ...list, files, before: list?.before ?? within(aep) };
+  note(aep, now);
   for (const [name, text] of Object.entries(all)) { fs.mkdirSync(path.dirname(path.join(aep, name)), { recursive: true }); fs.writeFileSync(path.join(aep, name), text); }
   fs.renameSync(path.join(aep, 'protocol.md'), path.join(aep, 'protocol-5.md'));
+  const switched = off(root, now);
 
   const home = process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');
   const have = read(path.join(home, 'wishes.md')) ?? '';
@@ -113,6 +174,7 @@ export function from5(root, go = false) {
   try { for (const one of fs.readdirSync(path.join(aep, 'worktrees'))) open.add(one); } catch { /* no work folder */ }
   return [
     `This project is on version 6 now: ${Object.keys(all).length} files written in .aep/, and protocol.md is protocol-5.md. Nothing is committed. Back: --to-5.`,
+    switched,
     'Its stage is written nowhere, so it counts as live. Look at what can be seen, propose one, and write it into .aep/project.md after their answer.',
     all['rules.md'].length > 9500 && `.aep/rules.md has ${all['rules.md'].length} characters, and a chat gets 9,500 of them: shorten it.`,
     outside.length && `These have to be changed in the same commit, with their word; none was changed:\n${outside.join('\n')}`,
@@ -138,7 +200,7 @@ export function stay5(root) {
   return `${root} stays on version 5, and version 6 keeps out of its way. It ends when the project moves.`;
 }
 
-/** Exactly as it was. What was written or changed since goes to a folder of its own. */
+/** Its .aep/ and the plugin's switch exactly as they were. What was written or changed since goes to a folder of its own. */
 export function to5(root) {
   const aep = path.join(root, '.aep');
   const list = listed(aep);
@@ -153,6 +215,7 @@ export function to5(root) {
   for (const name of now) fs.rmSync(path.join(aep, name));
   if (aside) { if (old) fs.rmSync(path.join(aep, 'protocol-5.md')); else fs.renameSync(path.join(aep, 'protocol-5.md'), path.join(aep, 'protocol.md')); }
   for (const name of now.map((one) => path.dirname(one)).filter((one) => one !== '.').flatMap((one) => one.split('/').map((_, i, all) => all.slice(0, i + 1).join('/'))).sort((a, b) => b.length - a.length)) { try { fs.rmdirSync(path.join(aep, name)); } catch { /* something is still in it, or it is gone */ } }
+  on(root, list);
   fs.rmSync(path.join(aep, LIST));
-  return `This project is on version 5 again, as it was.${changed.length ? ` What was written since is kept in ${kept.replaceAll('\\', '/')}: ${changed.join(', ')}.` : ''}`;
+  return `This project is on version 5 again: what the move wrote is gone, and version 5's plugin isn't switched off here any more. Start each open chat here anew. Rule pages and lines outside .aep/ that somebody reworded after the move stay reworded; taking back their commit brings the old words back.${changed.length ? ` What was written since is kept in ${kept.replaceAll('\\', '/')}: ${changed.join(', ')}.` : ''}`;
 }

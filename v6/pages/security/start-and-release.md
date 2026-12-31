@@ -9,7 +9,7 @@ when: a project starts, a package is added or updated, a check on GitHub is chan
 
 - Files with keys are ignored by Git before the first one exists: `.env*`, `*.pem`, `*.key`. An example file without values may stand in their place.
 - Keys come from the environment or the system's own store, never from the code.
-- Keys are searched for before anything leaves: a commit and a push are looked at on this PC.
+- Keys are searched for before anything leaves: a commit and a push are looked at on this computer.
 - One lock file, committed. Checks install from it alone, such as `npm ci`.
 - New versions wait three days, set in the package manager. The one way through is a version that a public warning names as the repair.
 - GitHub's warnings and its key search are on, where the project may use them.
@@ -26,10 +26,10 @@ often the better choice.
 - Each branch that touches sign-in, permissions, money, people's data, uploads or checks had its `/security-review` before the merge. It sees only what is not merged yet.
 - At the release a fresh agent reads everything since the last tag for holes.
 - The package manager's own look at known holes. Each finding: repaired, or one line why it does not reach us.
-- What is packed is looked at itself: no keys, no maps of private code, no files of this PC.
+- What is packed is looked at itself: no keys, no maps of private code, no files of this computer.
 - What users get can be traced to one commit.
-- Once it is out, keep a copy of its words and files on this PC: an agent with access could delete a release, and nothing brings it back.
-- **Guided, not held:** GitHub lets no agent put out a release, but the right that pushes a branch also deletes one, for good: its number never comes back. On this PC a hook stops the plain commands. A cloud thread or a script gets around it.
+- Once it is out, keep a copy of its words and files on this computer: an agent with access could delete a release, and nothing brings it back.
+- **Guided, not held:** GitHub lets no agent put out a release, but the right that pushes a branch also deletes one, for good: its number never comes back. On this computer a hook stops the plain commands. A cloud thread or a script gets around it.
 
 ## Before a project goes public
 

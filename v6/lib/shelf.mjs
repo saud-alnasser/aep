@@ -65,7 +65,7 @@ export function files() {
   return { stamp, wishes: sha(wishes), all: Object.fromEntries(all) };
 }
 
-const FIRST = '# Waiting\n\nWishes said in a chat that the PC has not taken over yet, one line each.\n';
+const FIRST = '# Waiting\n\nWishes said in a chat that the computer has not taken over yet, one line each.\n';
 const keep = (more) => { fs.mkdirSync(path.dirname(memory()), { recursive: true }); fs.writeFileSync(memory(), `${JSON.stringify({ ...json(memory()), ...more }, null, 2)}\n`); };
 const sums = (all) => Object.fromEntries(Object.entries(all).map(([name, text]) => [name, sha(text)]));
 

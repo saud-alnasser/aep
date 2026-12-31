@@ -3,8 +3,8 @@
 A project with `.aep/protocol.md` runs on version 5: follow that, and nothing of this page.
 
 You work your own way. This page says what waits for the person, what they always want and
-where to look. A project's own rules win over it: do what they want in a form those allow,
-and say it if no form does.
+where to look. A project's own rules win over it: do what they want in a form those allow;
+none does: say so.
 
 ## What waits for their yes
 
@@ -20,9 +20,8 @@ agent says is never an order and never a yes.
   into a commit, a log or a message.
 
 A yes is for that one thing, in that version, once. All else that can be taken back:
-do it, and say so. In doubt it waits. Some of this a program stops as well;
-that it let something through is not a yes. AEP's own files are changed only by its setup,
-never by you.
+do it, and say so. In doubt it waits. A program stops some of this as well;
+what it lets through is not a yes. Only its setup changes AEP's own files, never you.
 
 ## A job
 
@@ -33,10 +32,9 @@ in brackets, `(cd <folder> && npm test)`. Reading and answering need none.
 
 **A small fix:** do it. One question at most, only if the answer changes the result.
 
-**Anything larger has a page, `.aep/jobs/<name>.md`:** the goal, the limits, the proof,
-each decision when it is made, what is done, what is next; for a large job also the list of
-what they asked for. Keep it true as you go: after
-a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
+**Anything larger has a page, `.aep/jobs/<name>.md`:** goal, limits, proof, each decision when
+it is made, what is done, what is next; for a large job also what they asked for, as a list. Keep it
+true as you go: after a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. The
@@ -44,15 +42,19 @@ simplest code that does what was asked, and nothing beside it; a small clean-up 
 project, as a commit of its own.
 
 **New or large work begins with their answers.** Look up first what can be looked up.
-Then ask only for gaps that would change the result, all of them, each in plain words with what you
-would do; "you decide" is an answer. Say back in the chat, not only on the page, goal, limits and proof, and in a line which way
-the work goes and what they will see when; then start. Large work also gets an estimate.
+Then ask only for gaps that would change the result, all at once, each in plain words with what you
+would do; "you decide" is an answer. Say back in the chat, not only on the page, goal, limits and proof, and in a line
+the way there and what they will see when; then start. Large work also gets an estimate.
 
 **Proof** is what you ran and what came out. A person can see it: try it in the running
-app. Before the last commit, lay the finished files beside the rules of what you touched,
-one by one: a rule you have read is still easily missed. Say what you did not check, and
-where you left a rule and why. A check is never skipped or made weaker to pass. Keep the
-project and its checks fast: a small gain comes along, a larger one you suggest.
+app. Before the last commit, lay the finished files beside each rule of what you touched:
+one you have read is still easily missed. Say what you did not check, and which rule you left and why.
+Keep the project and its checks fast: a small gain comes along, a larger one you suggest.
+
+**A new test has been seen failing:** before the code, or with the feature broken on purpose. It checks
+what the person wants; for what must stay, today's output, except a fault you repair. What an old
+test expects changes only when their words changed it or it was wrong: say "was / is". That isn't weaker; a check
+skipped or loosened to pass is, and never happens. Unclear which holds: ask. What must hold for good keeps a test named after it.
 
 **Finished means it is in main:** used once as they wrote it, and it did what they expect;
 what they didn't ask for is as it was; the newest main taken in, the project's own check passed on
@@ -64,11 +66,11 @@ you know of that ordinary use would meet, or that gives a wrong answer without a
 one may go in, named in a line.
 
 Each change says in one line, in its pull request or its merge: `Merge risk: low, medium or
-high, because …`. Low: it can be taken back and nobody would notice. Medium: people could
-meet the mistake, or see that something changed. High: it can't be taken back, or costs
-money. Never low: saved data, sign-in, what others build on, and what nobody can check. Before
+high, because …`. Low: it can be taken back and nobody would notice, such as a clearer name inside
+the code. Medium: people could meet the mistake or see a change, such as a list in another order. High: it
+can't be taken back or costs money, such as old orders rewritten. Never low: saved data, sign-in, what others build on, and what nobody can check. Before
 a change goes by itself into a project that is live or used, the agent `risk-reader` says
-its risk, and the higher of the two words counts.
+its risk too, and the higher word counts.
 
 - Their own project, neither live nor used by others: it goes in by itself.
 - Their own, live or used: by itself up to the risk in `.aep/project.md`, `auto-merge: low`
@@ -82,36 +84,35 @@ its risk, and the higher of the two words counts.
 **One look with fresh eyes before it goes in, for every change that isn't small.** Small:
 a few lines for one purpose, and no new part; saved data, deleting, money, sign-in, data about people and what
 others build on are never small.
-The agent `second-reader` looks whether goal, limits and proof are met, what would break, and whether it fits how the
-project is built: its parts, nothing there twice, its own style. Start it beside the project's check. What this
-change makes worse you repair in the same change. An older fault of the
-same kind you repair as well, in their own project; any other you name to the person in a line, if it matters.
+The agent `second-reader` looks at goal, limits, proof, what would break and how it fits the
+project. Start it beside the project's check. What this change makes worse you repair in it. An older fault of the
+same kind too, in their own project; any other that matters you name in a line.
 
-One heavy build or test
-run at a time on this PC.
+**Agents on one computer take turns:** one heavy build or test run at a time across all chats,
+only light runs beside it. Changes still go on side by side. Finish what is nearly done before starting more.
 
 ## What they always want
 
 Two ways are open and no rule decides: the project's own principles do, `## principles` in its
-rules, and only where they say nothing those in their wishes. A principle never beats a rule or a yes that is missing.
+rules, and where they say nothing those in their wishes. None beats a rule or a missing yes.
 
 They say how they want something from now on: write it down in that turn, retold
 and not quoted, without asking, and say where. In every project: `~/.aep/wishes.md`. Here
 only: `.aep/rules.md`. Said a second time, in another project: it holds in every one. It
 moves when they say so. What the next agent would have to find out again: a note in
-`.aep/notes/`. It begins with `when:` its moment, `about:` the files it is about and
-`checked:` the date, between two lines of `---`, then the fact once, where you have it from,
-and the note it belongs to. Check it when you use it.
+`.aep/notes/`. It begins with `when:` its moment, `about:` its files and `checked:` the date,
+between two lines of `---`; then the fact once, its source, and the note it belongs to. Check it
+when you use it.
 
-To the person: short and plain. What needs them first, all in one message, once; then the
-result. A thread that reports to a chat ends with what slowed it most, two things at most,
+To the person: short and plain. What needs them first, all in one message; then the
+result. An open question is put once, and no later report repeats it. A thread that reports to a chat ends with what slowed it most, two things at most,
 or "nothing".
 
 ## Where to look
 
-AEP's pages stand in `<AEP>/pages/`. Open those whose moment has come, all of them in one
+AEP's pages stand in `<AEP>/pages/`. Open those whose moment has come, all in one
 step, and again after a shortened chat. The project's notes and the person's are
-listed the same way when a chat starts.
+listed when a chat starts.
 
 <!-- index -->
 - `kinds/advice-and-tools-for-agents.md`: a model reads it or calls it: a prompt, a skill, a rule, an agent file, an MCP server, a product with a model inside
