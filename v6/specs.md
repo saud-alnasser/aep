@@ -27,7 +27,8 @@ their number, and a few lines that are true or false only where a guess would mi
 begins with the whole, used once. *This form is judgement: no study has tested it.*
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
-and the person hears what it was and is. `second-reader` asks for the words behind each such change.
+and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of
+more changed tests; neither version broke anything, so whether it breaks less is open.*
 
 **A work folder of its own** and a branch for each change to a project's files, a small one too,
 so that two chats never collide. *Not yet tried for small changes.*
