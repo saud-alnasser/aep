@@ -26,7 +26,7 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
 - **Each change to the project's files has one,** a quick one too. No Git there, or no commit
   yet: work in the folder itself.
 - **Packages only when the change or its check needs them,** and then its own, from the cache
-  that is on this PC (`npm ci --prefer-offline`, `pnpm install --prefer-offline`). Without
+  that is on this computer (`npm ci --prefer-offline`, `pnpm install --prefer-offline`). Without
   them it silently uses those of the project above it. Two branches never share a build folder: it would run the other one's code.
 - **Bringing it in** happens in the project's own folder. Somebody's unsaved work there stays
   untouched; it is in the way: say so, and leave the branch.

@@ -57,6 +57,43 @@ test('commits and stashes that nothing else holds', () => {
   passes(at, 'git branch -D old', 'git stash pop');
 });
 
+test('the question names all that would be lost, not only the first', () => {
+  const at = make();
+  const far = path.join(at.top, 'far.git'), other = path.join(at.top, 'other');
+  at.git('init', '-q', '--bare', far); at.git('remote', 'set-url', 'origin', far); at.git('push', '-q', 'origin', 'main');
+  for (const name of ['one', 'two', 'three']) { at.git('checkout', '-qb', name, 'main'); at.put({ [`${name}.txt`]: name }); at.git('add', '-A'); at.git('commit', '-qm', name); at.git('push', '-q', '-u', 'origin', name); }
+  at.git('checkout', '-q', 'main'); at.git('update-ref', '-d', 'refs/heads/two'); at.git('update-ref', '-d', 'refs/heads/three');
+  const no = at.wall('git push origin --delete one two three');
+  assert.match(question(no), /^May I delete the branches two \(\w+\), three \(\w+\) of origin on the server, in /); // `one` is here too, so it isn't lost
+  assert.match(no, /what would be lost, sent or paid, then ask them in these words/); // a plain sentence first
+  assert.match(no, /git branch "kept-two" "origin\/two"; git branch "kept-three" "origin\/three"/);
+  assert.match(question(at.wall('git push origin :two')), /^May I delete the branch two \(\w+\) of origin on the server, in /);
+  assert.match(question(at.wall('git push origin :main :two')), /^May I delete main of shop on the server origin and delete the branch two \(/);
+  at.git('push', '-q', 'origin', '--delete', 'one');
+  at.git('checkout', '-qb', 'four', 'main'); at.git('commit', '-q', '--allow-empty', '-m', 'four'); at.git('checkout', '-q', 'main');
+  assert.match(at.wall('git branch -D one four'), /May I delete the branches one \(\w+\), four \(\w+\) with their commits[\s\S]*refs\/aep\/one refs\/heads\/one; git update-ref refs\/aep\/four refs\/heads\/four/);
+  // Two that hold the same: each alone has a second home, both together have none.
+  at.git('branch', 'five', 'four'); at.git('update-ref', '-d', 'refs/heads/one');
+  passes(at, 'git branch -D five');
+  assert.match(question(at.wall('git branch -D four five')), /^May I delete the branches four \(\w+\), five \(\w+\) with their commits/);
+  // Forced over two that somebody else went on with.
+  at.git('branch', 'two', 'origin/two'); at.git('branch', 'three', 'origin/three');
+  at.git('clone', '-q', far, other);
+  for (const name of ['two', 'three']) { const its = (...args) => at.git('-C', other, ...args); its('checkout', '-q', name); its('commit', '-q', '--allow-empty', '-m', `more ${name}`); its('push', '-q', 'origin', name); }
+  at.git('fetch', '-q', 'origin');
+  assert.match(question(at.wall('git push -f origin two three')), /force-push over two of origin and lose \w+ and force-push over three of origin and lose \w+/);
+  assert.match(question(at.wall('rm -rf $ONE $TWO')), /^May I delete \$ONE, \$TWO, wherever that is/);
+});
+
+test('something empty needs no question, and one in an ignored folder is asked about by its own name', () => {
+  const at = make({ files: { '.gitignore': 'private/\n.aep/worktrees/\n' } });
+  fs.mkdirSync(path.join(at.root, '.aep/worktrees/old/deep'), { recursive: true });
+  at.put({ '.aep/worktrees/used/list.csv': 'theirs\n', 'private/a/one.csv': 'theirs\n', 'private/b/two.csv': 'theirs\n' });
+  passes(at, 'rmdir .aep/worktrees/old/deep', 'rm -rf .aep/worktrees/old');
+  assert.match(question(at.wall('rm -rf .aep/worktrees/used')), /^May I delete \S*shop\/\.aep\/worktrees\/used for good/);
+  assert.match(question(at.wall('rm private/a/one.csv')), /^May I delete \S*private\/a\/one\.csv for good/);
+});
+
 test('releases, deploys, live payments', () => {
   const at = make();
   holds(at, 'npm publish', 'npm publish --access public', 'cd . && pnpm -r publish', 'npx vsce publish', 'cargo publish', 'twine upload dist/*', 'gh release create v1.2.0', 'gh release delete v1', 'git push origin v1.2.0', 'git push --tags', 'docker push ana/shop', 'vercel --prod', 'npx wrangler deploy', 'fly deploy', 'kubectl apply -f x.yml', 'terraform apply -auto-approve', 'npm run deploy', 'npm run release', 'make deploy', 'gh repo create ana/x --public', 'gh repo delete ana/shop --yes', 'gh workflow run deploy.yml', 'gh api -X DELETE repos/ana/shop/releases/1', `curl https://api.stripe.example/v1/charges -u sk_live_${'a1'.repeat(12)}:`, 'psql -c "DROP TABLE orders"', 'docker compose down -v', 'npx prisma migrate reset');

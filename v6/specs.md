@@ -16,12 +16,18 @@ writes that list. *Tried in small, long and real jobs.*
 access. Only the person's own message is a yes: for one act, in one version, once. *Tried.*
 
 **The walls** (`hooks/wall.mjs`, `lib/`) read each command before it runs and hold what the
-paragraph above names. They see the command and not what a script does inside. *Tried against a
+paragraph above names. They see the command and not what a script does inside. The question names everything that would be lost, and a plain
+sentence stands before it. *Tried against a
 table of commands and in jobs; the gaps are named in the README above this folder.*
 
 **A job** has a page of its own when it is more than a small fix (`forms/job.md`). It comes back
 after a shortened chat. A large one lists what the person asked for, so that nothing is lost
-without a decision. *Tried in a long job, shortened three times.*
+without a decision. *Tried in a long job, shortened three times.* Its goal is the outcome in the person's own sense, with
+their number, and a few lines that are true or false only where a guess would miss it; its limits hold what must stay; its proof
+begins with the whole, used once. *This form is judgement: no study has tested it.*
+
+**Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
+and the person hears what it was and is. `second-reader` asks for the words behind each such change.
 
 **A work folder of its own** and a branch for each change to a project's files, a small one too,
 so that two chats never collide. *Not yet tried for small changes.*
@@ -50,7 +56,7 @@ is, who uses it, and in which format its files are written. *Moving over was tri
 it is, where that isn't plain. *Whether an agent opens the right one was tried on the list alone.*
 
 **The private page** (`lib/shelf.mjs`) gives chats and cloud threads copies of the real files. Only
-the PC writes them; chats add wishes to a waiting list. A page that someone else changed is put
+the computer writes them; chats add wishes to a waiting list. A page that someone else changed is put
 up anew. *Tried with invented notes.*
 
 **Disk** (`lib/leftovers.mjs`, `hooks/start.mjs`). The program names what in a
@@ -60,7 +66,11 @@ the folder, never forced. The start of a chat says when space is short. *Tried o
 **The lock on GitHub** (`lib/lock.mjs`) sets GitHub's own rules on a project after a yes. *Tried
 against a stand-in for GitHub only.*
 
-**Setup** (`setup.mjs`) puts AEP in, takes it out, moves a project from version 5 and back. It
-changes nothing it didn't make, and running it twice changes nothing more. *Tried.*
+**Setup** (`setup.mjs`) puts AEP in, takes it out, moves a project from version 5 and back. A move also switches
+version 5's plugin off, in that project's settings alone, and the way back switches it as it was. It
+changes nothing else that it didn't make, and running it twice changes nothing more. *Tried.*
+
+**Agents on one computer** take turns with heavy builds and tests, across all chats; their changes go on side by side. No program
+holds that.
 
 **Checked by** `node --test "tests/*.test.mjs"`. A new claim that a program can check comes with its test.

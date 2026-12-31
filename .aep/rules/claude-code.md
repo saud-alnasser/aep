@@ -21,8 +21,8 @@ curl -sL https://code.claude.com/docs/en/best-practices.md | sha256sum
 - **Another hash**: read the whole page, fix what AEP now does differently in
   the same job or name it to the human, and update the line below.
 
-Last checked whole: 2026-12-22,
-`2b83989f23bd8359226aa86bb0ead9d76a23d5109149703b25d963122f68af8b`.
+Last checked whole: 2026-12-31,
+`e2bcb8d2a6a30d6722ec4d7dd8b1862b8eeb8e77bd847c0afd97aa3a62b6f1eb`.
 
 Where the page and AEP differ because the human decided so, theirs holds: name
 the difference on the job's page.

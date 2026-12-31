@@ -60,7 +60,7 @@ function inChange(text) {
   return Object.entries(added).flatMap(([name, its]) => keysIn(its).map((what) => ({ name, what })));
 }
 const NO_PROGRAM = ['--ignore-submodules=dirty', '--no-ext-diff', '--no-textconv', '--no-color', '-U0'];
-const held = (found, how) => (found.length ? { kind: 'key', what: `${how} would carry ${found[0].what} from ${found[0].name} away from this PC${found.length > 1 ? ` (and ${found.length - 1} more)` : ''}`, ask: `May the key in ${found[0].name} go out with ${how}?`, way: 'take it out, keep it in a file Git ignores, and say so if it was already out: then it has to be made anew' } : null);
+const held = (found, how) => (found.length ? { kind: 'key', what: `${how} would carry ${found[0].what} from ${found[0].name} away from this computer${found.length > 1 ? ` (and ${found.length - 1} more)` : ''}`, ask: `May the key in ${found[0].name} go out with ${how}?`, way: 'take it out, keep it in a file Git ignores, and say so if it was already out: then it has to be made anew' } : null);
 
 /** @param {{ words: string[], cwd: string }[]} all the commands of the line: an `add` before the commit counts */
 export function key(one, call, all) {

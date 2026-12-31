@@ -33,7 +33,7 @@ take back what didn't. Say both times. A small test keeps it from getting slow a
 
 - **Passed:** go on. **Failed:** it stops the merge; repair the cause.
 - **Not started because of money,** when GitHub's own note speaks of payments or the spending
-  limit and no step ran: run the same checks on this PC and go on. Say so in the change, with
-  what this PC can't check, such as another system. The next change needn't wait for GitHub.
+  limit and no step ran: run the same checks on this computer and go on. Say so in the change, with
+  what this computer can't check, such as another system. The next change needn't wait for GitHub.
 - **Unclear,** such as cancelled, out of time or no answer: start it once more. Still unclear:
   it counts as failed, and you say what you saw.

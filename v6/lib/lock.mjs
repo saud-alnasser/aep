@@ -80,7 +80,7 @@ export function lock(folder, put = false) {
     [line(!main.lacks.length, `${about.default_branch} can't be deleted, and its history can't be rewritten.${checks.length ? ` Nothing goes into it before these checks passed on it: ${checks.join(', ')}. A commit pushed straight into it is refused until they did.` : ' It waits for no check: none ran on each of the last changes.'}${also(main)}`),
       line(!tags.lacks.length, `only the owner makes, moves or deletes a version tag.${also(tags)}`),
       line(fixed, 'what a release holds can\'t be exchanged once it is out. A release that is deleted then can never come back under its number.')].join('\n'),
-    'It does not hold an agent that is signed in as the owner: the walls on this PC stand there.',
+    'It does not hold an agent that is signed in as the owner: the walls on this computer stand there.',
     open.length || !fixed ? `Tell the person this in your words. After their yes for this project: the same command with --put.` : 'Nothing is missing.',
   ].join('\n\n');
 }
