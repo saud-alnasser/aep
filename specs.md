@@ -5,7 +5,9 @@ Where the two disagree, a person decides which one is wrong. A change to one cha
 
 **What it is.** Written pages that Claude Code loads by itself, and a few small programs that
 do what a page can't: bring the pages back, hold what can't be taken back, and move files. It
-never tells an agent how to think. The simplest thing that works is kept.
+never tells an agent how to think. The simplest thing that works is kept. What only Claude Code understands stands in `claude/`:
+the hooks, the agents and the page for its chats. `pages/`, `forms/` and `lib/` stand beside it for any tool, except the programs that the hooks
+call, which read Claude Code's records and stay in `lib/` with what they share. *With another tool nothing was tried.*
 
 **The core** (`pages/aep.md`) is in view from the first word of each chat and helper, and
 again after a chat is shortened. It says what waits for a yes, what a job is, when work is
@@ -15,7 +17,7 @@ writes that list. *Tried in small, long and real jobs.*
 **What waits for a yes** is what can't be undone, money, someone else's project, keys and
 access. Only the person's own message is a yes: for one act, in one version, once. *Tried.*
 
-**The walls** (`hooks/wall.mjs`, `lib/`) read each command before it runs and hold what the
+**The walls** (`claude/hooks/wall.mjs`, `lib/`) read each command before it runs and hold what the
 paragraph above names. They see the command and not what a script does inside. The question names everything that would be lost, and a plain
 sentence stands before it. What lies in an agent's own places, `scratch`, `worktrees` and `~/.aep/held`, is its to clear and no
 question (`lib/places.mjs`): unsaved work in a work folder it saves first. An original from elsewhere is held when it would be moved in, except under
@@ -43,7 +45,7 @@ features, teams and a list of sixteen wishes 6.2 handled too. A small fix costs 
 rough idea up to twice as much, for more of it built. A page for each feature was tried in three more: one changed and one removed, one lost and one hidden,
 and an old spec taken apart; all kept right. Not tried: real people, a product over months, and moving open issues and pull requests.*
 
-**The Board** (`board.mjs`, `lib/board.mjs`, the page in `lib/board/`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from
+**The Board** (`board.mjs`, `lib/board.mjs`, the page in `lib/board/`, `claude/hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from
 the finish line, the jobs' pages, Git's own files, the last checks and the chats' records; no model takes part, and it writes nothing into the
 project. Two things stand in no file, which chats are open and which helpers began and ended, so a hook notes a line for each under
 `~/.aep/state/board/`, only in a project that Git knows, and after Claude has gone on. It looks 2.5 times a second while a page is open, a little
@@ -106,7 +108,7 @@ it is, where that isn't plain. *Whether an agent opens the right one was tried o
 the computer writes them; chats add wishes to a waiting list. A page that someone else changed is put
 up anew. *Tried with invented notes.*
 
-**Disk** (`lib/leftovers.mjs`, `hooks/start.mjs`). The program names what in a
+**Disk** (`lib/leftovers.mjs`, `claude/hooks/start.mjs`). The program names what in a
 finished job's work folder is nowhere else, and removes nothing. The agent then lets Git remove
 the folder, never forced. The start of a chat says when space is short. *Tried on Windows.*
 
@@ -115,7 +117,8 @@ against a stand-in for GitHub only.*
 
 **Setup** (`setup.mjs`) puts AEP in, takes it out, moves a project from version 5 and back. A move also switches
 version 5's plugin off, in that project's settings alone, and the way back switches it as it was. It
-changes nothing else that it didn't make, and running it twice changes nothing more. *Tried.*
+changes nothing else that it didn't make, and running it twice changes nothing more. After a file moved, a chat that is open still finds its hooks at the
+old place. *Tried.* `v6/` holds two lines for a computer with 6.3.0 or older: where that looks for news, and the line it tells people to run.
 
 **Agents on one computer** take turns with heavy builds and tests, across all chats; their changes go on side by side. No program
 holds that.

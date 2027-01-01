@@ -1,15 +1,10 @@
 # The working tree's line ending is pinned so that it is a fact rather than a
-# function of each clone's `core.autocrlf`. Scripts that generate committed files
-# — the index, the runtime adapters — must emit the checkout's ending, and until
-# something pinned one there was no such value to emit.
+# function of each clone's `core.autocrlf`. A script that writes a
+# committed file, such as the index of pages, emits this ending.
 #
 # `text=auto` rather than `text`: git decides per file whether it is text, so
 # nothing binary is converted. The `eol` attribute has effect only where that
 # detection says text.
 * text=auto eol=lf
 
-# Built by plugins.mjs: folded in a pull request, and left out of the language
-# statistics.
-src/adapters/** linguist-generated
-INSTALL.md linguist-generated
 look/** linguist-generated

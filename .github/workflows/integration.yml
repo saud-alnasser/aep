@@ -1,9 +1,7 @@
 name: '✅ integration'
 
-# The kit's integration check, for a repository with no dependencies: AEP is
-# Markdown and Node scripts, so the check is the suite and this repository's own
-# `aep check`. `edited` is deliberately absent: pull-request-title.yml owns the
-# title.
+# AEP is Markdown and Node scripts without dependencies, so the check is its tests.
+# `edited` is deliberately absent: pull-request-title.yml owns the title.
 on:
   pull_request:
     types: ['opened', 'reopened', 'synchronize']
@@ -24,29 +22,7 @@ jobs:
   # rename this job: once that ruleset exists, a renamed job leaves every pull
   # request waiting on a check that never reports.
   integration:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-
-    steps:
-      # Full history: the upgrade fixture installs the 4.15 distribution from
-      # its commit.
-      - name: '☁️ checkout repository'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: '🔧 setup node'
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: '🧪 verify'
-        run: node src/scripts/verify.mjs
-
-  # Version 6. It was made and tried on Windows, so that is where it is checked.
-  six:
+    # AEP was made and tried on Windows, so that is where it is checked.
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -61,5 +37,5 @@ jobs:
         with:
           node-version: '24'
 
-      - name: '🧪 test version 6'
-        run: node --test "v6/tests/*.test.mjs"
+      - name: '🧪 test'
+        run: node --test "tests/*.test.mjs"

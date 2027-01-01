@@ -9,8 +9,7 @@
 # `flag: release` are computed from the diff on every push. `type:` and
 # `flag: breaking changes` are read from the conventional title, already
 # linted, and a `BREAKING CHANGE:` footer in the body, whenever either changes.
-# Every label named under `env:` has to exist already; `/aep:labels` creates
-# the set. Labels that take judgment (`priority:`, the other flags, `type:` on
+# Every label named under `env:` has to exist already. Labels that take judgment (`priority:`, the other flags, `type:` on
 # issues) stay with people and agents, and this never touches them.
 #
 # One writer per label family. Another job that also writes one of these

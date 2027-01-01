@@ -53,7 +53,7 @@ the open ones in, without the project's name or anything private: this repositor
 | stops work in a project, loses something, or lets through what only the human may do | alone, as soon as it is fixed |
 | any other | collected; one release at most every 3 days, and only where something waits |
 
-`git log -1 --format=%cs <remote>/main -- v6/version.txt` says when the last one merged. An upgrade interrupts every project, so
+`git log -1 --format=%cs <remote>/main -- version.txt` says when the last one merged. An upgrade interrupts every project, so
 two small releases where one would do are a fault of ours.
 
 ## Make it
@@ -63,20 +63,18 @@ is a minor one, and takes the waiting fixes in. Neither goes in before its day. 
 AEP costs, last: the slowest or the wordiest part, for a feature the words it adds, measured before and after, with nothing it does changed.
 It merges with the human's yes.
 
-A release of version 6 raises `v6/version.txt`: an installed AEP reads that line on `main` to say that a newer one is
-out. Forgotten, nobody hears of the release.
+A release raises `version.txt`, and `v6/version.txt` with it: an installed AEP reads that line on `main` to say that a newer one is
+out, and 6.3.0 or older reads the second. Forgotten, nobody hears of the release.
 
 ## Finish it before anybody is told
 
 In this order, each seen to have worked. Whoever is told upgrades at once, so all of it has to be ready:
 
 1. Merged, and the job's page and work folder are tidied up.
-2. In the main checkout, at the merged commit, `node v6/setup.mjs` brings the copy on this computer up to date. A release of
-   version 5 updates its plugins instead: for each agent program that is installed, the update commands "from a checkout" in
-   `INSTALL.md`. Its own `plugin list` shows the new release.
+2. In the main checkout, at the merged commit, `node setup.mjs` brings the copy on this computer up to date.
 3. `.aep/scratch/faults.md` has what was fixed taken out.
 4. The report says which release is out, what it fixes, and that the other projects can be told. Only then
    does the project's conversation tell them, one message each: the release and what it brings
-   that project. One on version 6 needs nothing more. One on version 5 runs `/aep:manage` at its next pause between efforts.
+   that project. It needs nothing more.
 
 They bring themselves up to date. Nothing here upgrades them.

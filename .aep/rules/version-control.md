@@ -24,7 +24,7 @@ may not be.*
 ## Commits
 
 Conventional Commits, `type(scope): summary`, where the scope names the surface
-changed (`v6`, `readme`, or a part of version 5 such as `protocol`). Say what
+changed (`board`, `walls`, `readme`). Say what
 capability changed and why, never a file-by-file account. One logical change
 per commit. Never `--no-verify`; a failing hook is a finding.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.3.1
+
+A tidier repository. AEP does the same as before.
+
+- **Only version 6 is here now,** and it stands at the top instead of in `v6/`. After `git pull`, run `node setup.mjs` once.
+- What only Claude Code understands has a folder of its own, `claude/`, so that another tool can take the rest as it is.
+- Version 5's last state is [this commit](https://github.com/saud-alnasser/aep/tree/267d7f73ffd11f865cbf526ed2557470182c2891). Its plugin for Claude Code works on, and a project still moves with
+  `node setup.mjs --from-5 <project>`.
+- The README shows the board, and says what works in somebody else's project and with another tool.
+
 ## 6.3.0
 
 ### Added
