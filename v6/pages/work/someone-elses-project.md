@@ -18,6 +18,8 @@ the Board. Each is made when there is something for it:
   Propose nothing for their product.
 - `features/` for the whole product, as if the project had AEP, made the way `work/half-built.md` says under 1. It starts with the first
   `finish.md` or when the person asks for it, never for one small fix, where it would cost more than the fix.
+- `rules.md` and `rules/` for how the person wants to work there, and for what their repository doesn't write down but their branches, commits, pull
+  requests and checks show. What they did write is read where it stands, never copied. In all that others see theirs win.
 - `project.md` beside them, with `stage`, `users`, `try`, and `seen: <commit>`, the commit of their main that the pages were last held against.
 
 Others change the product and write no page. When the start of a chat counts changes since `seen`, and you go on with more than a small fix:

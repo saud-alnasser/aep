@@ -195,6 +195,8 @@ test('a project without AEP has its board too: its threads, and the pages that s
   assert.doesNotMatch(at.start('rules'), /came into its main/);
   at.put({ 'README.md': '# Theirs, more\n' }); at.git('commit', '-qam', 'more');
   assert.match(at.start('rules'), /stage: beta[\s\S]*1 change came into its main/);
+  put(`outside/${name}/rules.md`, '- Branches are named help/<what>.\n');
+  assert.match(at.start('rules'), /outside\/[^/]+\/rules\.md, which only the person has[\s\S]*help\/<what>/);
   assert.match(at.start('notes'), /outside\/[^/]+\/notes\/odd\.md`: the door sticks/);
   const more = look();
   assert.deepEqual(more.iterations.flatMap((one) => one.cards).map((one) => one.title).sort(), ['A door opens', 'See the bread']);

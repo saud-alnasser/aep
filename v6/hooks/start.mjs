@@ -48,10 +48,12 @@ function rules(root) {
   if (since) said.push(`${since} change${since === 1 ? '' : 's'} came into its main since its pages were last held against it, at ${seen.slice(0, 9)}: work/someone-elses-project.md says what to do.`);
   const old = early(path.join(root, '.aep'));
   if (old) said.push(`In .aep/ ${old}.`);
-  const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
-  if (text) said.push(`The rules of this project, from .aep/rules.md:\n\n${text}`);
+  const from = own(root, 'rules.md');
+  const text = loaded(root) || !from ? '' : read(from);
+  const shown = from?.startsWith(path.join(root, '.aep')) ? '.aep/rules.md' : `${slashes(from ?? '')}, which only the person has: the project's own win in all that others see`;
+  if (text) said.push(`The rules of this project, from ${shown}:\n\n${text}`);
   const all = said.join('\n\n');
-  return all.length <= MOST ? all : `The rules are too long to stand here whole. Read the rest now, from the line where this breaks off: ${slashes(path.join(root, '.aep/rules.md'))}\n\n${all.slice(0, MOST - 300)}`;
+  return all.length <= MOST ? all : `The rules are too long to stand here whole. Read the rest now, from the line where this breaks off: ${slashes(from ?? path.join(root, '.aep/rules.md'))}\n\n${all.slice(0, MOST - 300)}`;
 }
 
 /** The notes by their heads, so that nobody keeps a list. What the rules name already is left out. */
