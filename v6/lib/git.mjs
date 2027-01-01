@@ -60,6 +60,14 @@ export function project(from) {
   return { root, store, own, worktree: Boolean(named), set, remotes, branch: /^ref: refs\/heads\/(.+)/.exec(read(path.join(own, 'HEAD')) ?? '')?.[1]?.trim() };
 }
 
+/** Every work folder that Git has on record for a project, whoever made it and wherever it stands: `{ own, folder }`. One may be gone. */
+export function linked(store) {
+  const at = path.join(store, 'worktrees');
+  let names = [];
+  try { names = fs.readdirSync(at); } catch { /* none was ever made */ }
+  return names.map((name) => path.join(at, name)).flatMap((own) => { const named = read(path.join(own, 'gitdir'))?.trim(); return named ? [{ own, folder: path.dirname(path.resolve(own, named)) }] : []; });
+}
+
 /** The names of the main branch here. */
 export const isMain = (its, name) => ['main', 'master', 'trunk', /refs\/remotes\/[^/]+\/(.+)/.exec(read(path.join(its.store, 'refs/remotes/origin/HEAD')) ?? '')?.[1]?.trim()].includes(name);
 
