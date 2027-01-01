@@ -11,7 +11,7 @@ are. One job, and its product isn't changed by it.
 1. **What it does:** `.aep/features.md`, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
    Helpers can each take an area.
-2. **What is still to come:** a draft of `.aep/finish.md`, under the number that comes after the last one that went out, from what the person already agreed to, open jobs and open
+2. **What is still to come:** a draft of `.aep/finish.md`, the iteration after what went out last, from what the person already agreed to, open jobs and open
    issues. What they ticked off or accepted before stays decided: ask nothing again. Points of an old spec that
    were never built go under `next` or `someday`, unless they were promised for now. Open jobs keep their page, and
    say which line they `serve`.
@@ -33,7 +33,7 @@ are. One job, and its product isn't changed by it.
 4. **Show that nothing was lost:** in the chat and on the job's page one line for each document: what in it still held and
    where it is now, or that nothing did. A fresh agent takes the old documents from Git and looks for what has no place.
    You can't tell if something still holds: keep it, as a note that says so, and ask about all of those at once.
-5. **They correct the draft.** Show the version's lines short, and what you assumed. Until they agreed it is a draft, and work
+5. **They correct the draft.** Show the iteration's lines short, and what you assumed. Until they agreed it is a draft, and work
    they already ordered goes on.
 
 Deleting a file that is committed can be taken back. One that Git doesn't have is saved first, or stays.

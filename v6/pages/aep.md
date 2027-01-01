@@ -36,7 +36,7 @@ it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, what this version must do and what comes later; `.aep/features.md`, what it does already. A wish, a new order
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, what this iteration must do and what comes later; `.aep/features.md`, what it does already. A wish, a new order
 or "how far?": `work/finish-line.md`. A small fix or try-out touches neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
@@ -46,7 +46,7 @@ you say so; your own new idea doesn't. A small clean-up close by is welcome in t
 
 **New or large work begins with their answers.** Look up what you can, then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
 would do, never on technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
-the way there and what they will see when; then start, a version once they agreed to its lines.
+the way there and what they will see when; then start, an iteration once they agreed to its lines.
 
 **Proof** is what you ran and what came out; what a person can see, in the running
 app. Before the last commit, lay the files beside each rule of what you touched. Say what you didn't check, and which rule you left and why.
@@ -139,7 +139,7 @@ step, and again after a shortened chat.
 - `work/evals.md`: a project has a model in it, or instructions for agents that keep failing the same way, and somebody has to know whether a change made it better
 - `work/fast-checks.md`: something is slow or to be made faster, the product itself, its tests, a build or the checks on GitHub, or a check on GitHub didn't start or gives no clear answer
 - `work/files-and-disk.md`: a file or a tool's output needs a place, a work folder is made or removed, a large build or install starts, or space on the disk is short
-- `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing a version, "how far is it?"
+- `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
 - `work/half-built.md`: a project that already does something gets its first finish line, or has old specs, plans and lists
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
 - `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the private page for them is made, moved or doesn't open

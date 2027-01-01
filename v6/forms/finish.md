@@ -1,5 +1,6 @@
-# <the product>: version <its real number, such as 1.3.0>, <what it is for, in a few words>
+# <the product>: iteration <n>, <what it is for, in a few words>
 
+- becomes: <the product's version it will go out as, 1.3.0. No such numbers: leave this line out>
 - agreed: <not yet, or the date and the number of lines: 2027-01-03, 9 lines>
 
 <What the person gets when this is done, in a sentence or two. For whom, and what they do with it.>
@@ -17,9 +18,9 @@ come. A ticked line without "Shown", or whose test is gone, counts as not known.
 
 ## may
 
-- [ ] <comes in if it costs little; the version closes without it>
+- [ ] <comes in if it costs little; the iteration closes without it>
 
-## not in this version
+## not in this iteration
 
 - <what somebody could expect and won't get, with the reason>
 
@@ -29,7 +30,7 @@ come. A ticked line without "Shown", or whose test is gone, counts as not known.
 
 ## next
 
-- <a wish for the version after, as it was said, and whose: "pay online (Ana, 2027-01-03)". Rough>
+- <a wish for the iteration after, as it was said, and whose: "pay online (Ana, 2027-01-03)". Rough>
 
 ## someday
 

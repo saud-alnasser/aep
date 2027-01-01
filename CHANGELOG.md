@@ -7,9 +7,9 @@
 - **From a rough idea to a finished product.** The agent asks three questions at a time at most, and none about technique. It builds
   something to try early, finds what you didn't name, adds what clearly belongs and says so, and asks about what is large,
   costs something or is a gimmick.
-- **A finish line for each version,** `.aep/finish.md`, that you agree to. A wish on the way goes to the next version, "do this first"
-  to the top, and what is left out is said. A version carries the product's real number and is what goes out. "How far are we?" is counted from it, and a tick without a proof counts as not known.
-- **A list of what the product does,** `.aep/features.md`. Before a version closes, the product is held against it: what nobody agreed
+- **A finish line for each iteration,** `.aep/finish.md`, that you agree to. A wish on the way goes to the next one, "do this first"
+  to the top, and what is left out is said. An iteration names the version of your product that it becomes. "How far are we?" is counted from it, and a tick without a proof counts as not known.
+- **A list of what the product does,** `.aep/features.md`. Before an iteration closes, the product is held against it: what nobody agreed
   to and what got lost both come up. An accepted feature changes only on purpose, and you hear what it was and is.
 - **Working with others.** In a shared project who doesn't use AEP writes nothing, and their changes are laid against the lists. Issues and
   boards aren't copied, and in someone else's project one pull request waits at a time.

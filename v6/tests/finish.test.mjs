@@ -7,8 +7,9 @@ import { HERE, toy } from './toy.mjs';
 const all = [];
 const make = (how) => { const its = toy(how); all.push(its); return its; };
 after(() => all.forEach((one) => one.away()));
-const PAGE = `# Shop: version 2, for two tills
+const PAGE = `# Shop: iteration 2, for two tills
 
+- becomes: 1.1.0
 - agreed: 2027-01-03, 4 lines
 
 Two people sell at once.
@@ -29,7 +30,7 @@ Two people sell at once.
 ## next
 
 - pay by card (Ana, 2027-01-04)
-- <a wish for the version after>
+- <a wish for the iteration after>
 
 ## someday
 
@@ -39,24 +40,24 @@ const LIST = `# What the shop does
 
 ## selling
 
-- A guest pays. v1. Shown: \`test/pay.mjs\`
+- A guest pays. i1. Shown: \`test/pay.mjs\`
 - A discount by hand. Found, not agreed: 2027-01-02, src/total.mjs
 
 ## how well
 
 - A sale takes ten seconds. Proposed
-- A sale is never counted twice. v1
+- A sale is never counted twice. i1
 
-## versions
+## iterations
 
-- v1, accepted 2027-01-01: one till
+- i1, accepted 2027-01-01, out as 1.0.0: one till
 `;
 const far = (at, folder = at.root) => at.run('lib/finish.mjs', {}, [folder]);
 
-test('how far a version is comes from its lines, and a tick without a standing proof is not known', () => {
+test('how far an iteration is comes from its lines, and a tick without a standing proof is not known', () => {
   const at = make({ files: { '.aep/finish.md': PAGE, '.aep/features.md': LIST, 'test/pay.mjs': '' } });
   const said = far(at).out;
-  assert.match(said, /Agreed 2027-01-03 with 4 lines, now 6\. Done: 2 of 5 that must, 0 of 1 that may; 2 ticked but not known; 1 in repair\. Waiting: 1 for the next version, 1 for someday\. Accepted before: 2 features, 2 not known\./);
+  assert.match(said, /Shop: iteration 2, for two tills\. Becomes 1\.1\.0\. Agreed 2027-01-03 with 4 lines, now 6\. Done: 2 of 5 that must, 0 of 1 that may; 2 ticked but not known; 1 in repair\. Waiting: 1 for the next iteration, 1 for someday\. Accepted before: 2 features, 2 not known\./);
   assert.match(said, /In repair:\n- A till opens\n/);
   assert.match(said, /The day closes once \(test\/gone\.mjs is gone\)\n- A receipt prints \(nothing shows it\)\n- A discount by hand \(nothing shows it\)\n- A sale is never counted twice/);
   assert.match(said, /Open:\n- A refund names who gave it\n- A sound when it is paid/);
@@ -69,7 +70,7 @@ test('a draft is called one, the empty form counts nothing, and a project withou
   assert.equal(far(at).code, 1);
   assert.doesNotMatch(at.start('rules'), /finish/);
   at.put({ '.aep/finish.md': fs.readFileSync(path.join(HERE, 'forms/finish.md'), 'utf8'), '.aep/features.md': fs.readFileSync(path.join(HERE, 'forms/features.md'), 'utf8') });
-  assert.match(far(at).out, /A draft: the person has not agreed to it yet\. Done: 0 of 0 that must\. Waiting: 0 for the next version, 0 for someday\.\n$/);
+  assert.match(far(at).out, /A draft: the person has not agreed to it yet\. Done: 0 of 0 that must\. Waiting: 0 for the next iteration, 0 for someday\.\n$/);
 });
 
 test('someone else\'s project: the person\'s own part stands outside, and is found', () => {
@@ -102,7 +103,7 @@ test('the private page shows a project\'s finish line, without what is private',
   const its = at.run('lib/shelf.mjs', {}, ['lay']);
   assert.equal(its.code, 0, its.err);
   const page = fs.readFileSync(path.join(at.env.AEP_HOME, 'state/page/projects/shop.md'), 'utf8');
-  assert.match(page, /## finish line\n\nShop: version 2[\s\S]*Done: 2 of 5[\s\S]*pay by card[\s\S]*## what it does[\s\S]*A guest pays/);
+  assert.match(page, /## finish line\n\nShop: iteration 2[\s\S]*Done: 2 of 5[\s\S]*pay by card[\s\S]*## what it does[\s\S]*A guest pays/);
   assert.doesNotMatch(page, /landlord/);
   for (const one of ['finish', 'features', 'job']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, `state/page/forms/${one}.md`)));
 });
