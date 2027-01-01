@@ -16,7 +16,7 @@ Who opens `.aep/` finds what AEP does, what it did before and what comes next, a
 ## decisions
 
 - 2027-01-01, the person: every project comes to this as if built with it from the beginning, with every feature, iteration and job it had.
-- 2027-01-01: versions 1 to 5 are one iteration. Each release of them stands in the changelog, and none of their features is in the product.
+- 2027-01-01: versions 1 to 5 are one iteration. Their releases stand in the changelog from 2.0.0, before that in Git, and none of their features is in the product.
 - 2027-01-01: iteration 6 is a draft. Its lines come from what was left open in 6.3 and from issues 106 and 83.
 
 ## done
@@ -33,6 +33,7 @@ Where what held in `specs.md` is now:
 
 Issues: 106 is two lines under `may`; its first half, splitting the suite of version 5, is over with that suite. 83 stands under `next` and `someday`. No pull request is open.
 
-## next
+A fresh agent listed the product by itself and laid the specification beside all this: nine pages told something wrongly, ten proofs showed less than the page
+said, seven things had no page, and nine sentences of the specification had no place any more. All are put right.
 
-- A fresh look for what has no place, then into main.
+It took about an hour, in two goes: features and iterations, then the specification. The fresh look was worth the most.

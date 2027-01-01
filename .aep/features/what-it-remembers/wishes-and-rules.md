@@ -1,7 +1,7 @@
 ---
 iteration: i2
-proof: `tests/start.test.mjs "stage, kind and rules, once"`
+proof: `tests/start.test.mjs "setup puts it in once, and takes it out as it was"`, `tests/start.test.mjs "stage, kind and rules, once"`
 ---
 # Your wishes hold everywhere, a project's rules there
 
-Said once, written down in that turn, and in view in every chat.
+In view in every chat. An agent writes down what you want from now on, in that turn.

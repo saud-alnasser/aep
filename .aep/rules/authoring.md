@@ -41,7 +41,8 @@ for every word, so cut before you add.
 
 ## Where a new file stands
 
-What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`. The list of pages in
+What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`; only the programs that
+its hooks call stay in `lib/`, since they share their parts with the rest. The list of pages in
 `pages/aep.md` is written by `node tools/index.mjs --write`. `look/<hash>.css` is linked by pages that people already have,
 so it is never changed or removed.
 

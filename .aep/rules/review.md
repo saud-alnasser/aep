@@ -6,7 +6,7 @@ use-when: "reviewing a diff in this repository"
 
 ## What failure looks like here
 
-- A page, a feature in `.aep/features/` and the programs disagree, or a claim has no test in `tests/`.
+- A page, a feature in `.aep/features/` and the programs disagree, or a claim has no test in `tests/`. Which one is wrong, the person decides.
 - A page cites something that doesn't exist in the projects where it is read.
 - A wall passes while the thing it holds is broken.
 

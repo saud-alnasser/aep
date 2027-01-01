@@ -4,4 +4,4 @@ proof: `tests/board-page.test.mjs "whatever is pressed, typed or changed on the 
 ---
 # What waits for you opens beside the cards
 
-Pictures, films, texts, the app, a question with its options. Your answers go to the chat as one message, and never count as a permission.
+Pictures, films, texts, the app, a question with its options. Also a remark on a spot of a picture. Your answers go out as one message: in a Claude project by themselves, on your computer's own board copied for you to paste. They never count as a permission.

@@ -23,10 +23,11 @@ Tests say what a program does. This says what agents made of the pages. All of i
   then others that looked near. So it reads less than all, and more than one area.
 - **A project without AEP:** once, with rules of its own. Branches, commits and text came in its form, and nothing of AEP.
 - **Whether the right page is opened:** on the list alone.
+- **Wishes, the private page (with invented notes), setup, the move from version 5, clearing work folders:** in use here, on Windows.
 - **Eight broad tasks:** `evals/results.md`.
 
 ## Not tried
 
 Real people beside the one who builds it, a product over months, a macOS or Linux computer, another tool than Claude Code, the Board with real
-data in Claude, a second computer, the lock on GitHub against GitHub itself, principles and goals. The form of goal, limits and proof is judgement: no
+data in Claude, a second computer, moving open issues and pull requests, a project's chat that leads threads, the lock on GitHub against GitHub itself, principles and goals. The form of goal, limits and proof is judgement: no
 study has tested it.
