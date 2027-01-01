@@ -51,6 +51,16 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   online.git('add', '-A'); online.git('commit', '-qm', 'a note'); assert.equal(answers(online), 'goes in, asks, asks');
   online.put({ 'src/total.mjs': 'export const total = 2;\n' }); assert.equal(answers(online), 'asks, asks, asks', 'not committed yet, and it counts');
   online.git('commit', '-qam', 'the total'); assert.equal(answers(online), 'asks, asks, asks');
+  // What others brought into main meanwhile isn't this branch's; what main has here alone would go out with it.
+  const shared = shop(live, workflow(MAIN, DEPLOY)); shared.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  shared.git('switch', '-qc', 'theirs'); shared.put({ 'src/door.mjs': '1\n' }); shared.git('add', '-A'); shared.git('commit', '-qm', 'a door'); shared.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  shared.git('switch', '-qc', 'word', 'main'); shared.put({ '.aep/notes/a.md': 'x\n' }); shared.git('add', '-A'); shared.git('commit', '-qm', 'a note'); shared.git('merge', '-q', '--no-edit', 'theirs');
+  assert.equal(shared.says('low'), 'goes in');
+  shared.git('switch', '-q', 'main'); shared.put({ 'src/window.mjs': '1\n' }); shared.git('add', '-A'); shared.git('commit', '-qm', 'never pushed'); shared.git('switch', '-qc', 'after'); shared.put({ '.aep/notes/b.md': 'x\n' }); shared.git('add', '-A'); shared.git('commit', '-qm', 'a note');
+  assert.match(shared.says('low'), /^asks/);
+  // A package goes out whatever it changes, and both say so.
+  const pack = shop(live, workflow(MAIN, 'run: npm publish')); pack.git('switch', '-qc', 'note'); pack.put({ '.aep/notes/a.md': 'x\n' }); pack.git('add', '-A'); pack.git('commit', '-qm', 'a note');
+  assert.match(pack.says('low'), /^asks/); assert.doesNotMatch(pack.says(), /goes in by itself/);
   online.git('rm', '-q', 'src/total.mjs'); online.git('commit', '-qm', 'gone'); assert.equal(answers(online), 'asks, asks, asks');
   assert.equal(answers(shop(silent, workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY))), 'goes in, asks, asks');
   // A deploy that follows the checks on main, and one beside a job that waits for a tag.
@@ -105,12 +115,20 @@ test('what nobody wrote down counts as live and used, and only an empty project 
   // Was: nothing showed a user, so all went in; with a version out, low and medium did.
   const unwritten = shop(null);
   assert.equal(answers(unwritten), 'asks, asks, asks');
-  assert.match(unwritten.start('rules'), /nobody wrote whether it is live[\s\S]*Not written in \.aep\/project\.md: stage, users, release\.[\s\S]*ask once, in larger work with what else you ask, never in a small fix/);
+  assert.match(unwritten.start('rules'), /nobody wrote whether it is live[\s\S]*Not written in \.aep\/project\.md: stage, users\.[\s\S]*ask once, in larger work with what else you ask, never in a small fix/);
   const TAGS = workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY);
   const out = shop('- check: npm test\n', TAGS); out.git('tag', 'v0.3.0');
   assert.equal(answers(out), 'asks, asks, asks', 'people have it, and nobody wrote so');
   assert.equal(answers(shop('- auto-merge: low\n', TAGS)), 'goes in, asks, asks', 'low where they allowed it');
   assert.equal(answers(shop('- auto-merge: low\n', workflow(MAIN, DEPLOY))), 'asks, asks, asks');
+  // A few things look like nothing and aren't.
+  const only = (files, tag) => { const at = shop(null, files); for (const one of ['package.json', 'src/total.mjs']) at.git('rm', '-q', one); at.git('commit', '-qm', 'only'); if (tag) at.git('tag', tag); return at; };
+  for (const [name, at] of [['a list that people read', only({ 'README.md': '- a shop in the old town\n'.repeat(40) })], ['a version is out', only({ 'README.md': '# A shop\n' }, 'v3.0.0')], ['it goes online', only({ 'README.md': '# A shop\n', ...workflow(MAIN, DEPLOY) })], ['settings', only({ '.config/shop.toml': 'a = 1\n' })]]) assert.equal(answers(at), 'asks, asks, asks', name);
+  // Main's lines count, not what a branch says of itself.
+  const sly = shop('- stage: production\n- users: two shops\n', TAGS); sly.git('switch', '-qc', 'sly'); sly.put({ '.aep/project.md': '- stage: pre-alpha\n- users: none\n' }); sly.git('commit', '-qam', 'so');
+  assert.equal(answers(sly), 'goes in, asks, asks');
+  for (const [users, want] of [['no users yet', 'goes in, goes in, goes in'], ['just me', 'goes in, goes in, goes in'], ['my sister', 'goes in, goes in, asks']]) assert.equal(answers(shop(`- stage: beta\n- users: ${users}\n`)), want, users);
+  for (const release of ['a tag', 'by hand']) assert.equal(answers(shop(`- stage: production\n- users: two shops\n- release: ${release}\n`)), 'goes in, asks, asks', release);
   // One of the two is known.
   assert.equal(answers(shop('- stage: pre-alpha\n')), 'goes in, goes in, asks');
   assert.equal(answers(shop('- users: none\n')), 'goes in, asks, asks');
