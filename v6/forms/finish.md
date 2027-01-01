@@ -7,14 +7,14 @@
 
 ## must
 
-- [ ] <what somebody can do, and how well where it matters, with a number: "A guest books a table in under a minute">
-- [x] <one that is in main>. Shown: `<the test>`, <or what was tried, where and when>
-- [ ] <one the person didn't name>. Added: <why it belongs>
-- [ ] <one that alters something accepted>. Changes: <the feature>, was <so>, is <so>
-- [x] <one that worked and no longer does>. Shown: `<the test>`. Broken: <date, what happens>
+- [ ] **<what somebody can do, in a few words: "A guest books a table">**: <what that means for them, in a plain sentence, and how well where it matters: "They pick a day and a time, without an account, in under a minute">
+- [x] **<one that is in main>**: <its sentence>. Shown: `<the test>`, <or what was tried, where and when>
+- [ ] **<one the person didn't name>**: <…>. Added: <why it belongs>
+- [ ] **<one that alters something accepted>**: <…>. Changes: <the feature>, was <so>, is <so>
+- [x] **<one that worked and no longer does>**: <…>. Shown: `<the test>`. Broken: <date, what happens>
 
 <One line is one thing a person would notice, never a layer or a task. They are in the order in which they
-come. A ticked line without "Shown", or whose test is gone, counts as not known.>
+come. The person reads the words in bold, and the sentence when they point at them. A ticked line without "Shown", or whose test is gone, counts as not known.>
 
 ## may
 

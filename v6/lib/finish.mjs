@@ -24,7 +24,7 @@ export function parts(text) {
     else if (/^[-*] +\S/.test(row)) its.push(row.replace(/^[-*] +/, ''));
     else if (/^\s+\S/.test(row) && its.length) its[its.length - 1] += ` ${row.trim()}`;
   }
-  return Object.fromEntries(Object.entries(all).map(([name, list]) => [name, list.filter((one) => !/^(\[.\] *)?</.test(one))]));
+  return Object.fromEntries(Object.entries(all).map(([name, list]) => [name, list.filter((one) => !/^(\[.\] *)?(\*\*)?</.test(one))]));
 }
 
 /** Why a proof doesn't stand, or null. Whether its test passes only a run can say. */
@@ -34,9 +34,13 @@ export function lacks(line, root) {
   const gone = [...shown.matchAll(/`([^`]+)`/g)].map(([, one]) => one.split(/[\s:#]/)[0]).find((one) => /^[\w@.()[\]/\\-]+\.\w+$/.test(one) && !fs.existsSync(path.join(root, one)));
   return gone ? `${gone} is gone` : null;
 }
-/** A line without its box and what is said about it. */
-export const bare = (line) => line.replace(/^\[.\] */, '').split(/\.? (?:Shown|Added|Changes|Broken|Found, not agreed):/)[0];
-const short = (line) => { const its = bare(line); return its.length > 90 ? `${its.slice(0, 88)}…` : its; };
+/** A line's few words in bold and the sentence after them; one without bold is all title. */
+export function named(line) {
+  const its = line.replace(/^\[.\] */, '').split(/\.? (?:Shown|Added|Changes|Broken|Found, not agreed):/)[0];
+  const [, title, text] = /^\*\*(.+?)\*\*[:.]? *(.*)$/.exec(its) ?? [null, its, ''];
+  return { title: title.replace(/[:.]$/, ''), text };
+}
+const short = (line) => { const { title } = named(line); return title.length > 90 ? `${title.slice(0, 88)}…` : title; };
 
 /** What the pages in `folder` say about the project in `root`; null where there are none. */
 export const far = (root, folder = path.join(root, '.aep')) => counted(root, ...['finish.md', 'features.md'].map((name) => read(path.join(folder, name))));

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ended } from './check.mjs';
-import { bare, counted, lacks, outside, parts } from './finish.mjs';
+import { counted, lacks, named, outside, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
 import { jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
@@ -179,10 +179,14 @@ const doing = (type, does) => (READER.test(type ?? '') ? 'check' : SEEKER.test(t
 
 // The pages.
 
-const plainly = (text) => bare(text).replace(/[`*"'“”‘’]/g, '').replace(/\s+/g, ' ').replace(/[\s.]+$/, '').trim().toLowerCase();
+const letters = (text) => text.replace(/[`*"'“”‘’]/g, '').replace(/\s+/g, ' ').replace(/[\s.:]+$/, '').trim().toLowerCase();
+/** What a line is known by: its few words, so that its sentence may be written anew. */
+const plainly = (line) => letters(named(line).title);
+/** A description as a sentence of its own; nothing where there is none. */
+const sentence = (text) => { const its = cut(plain(text ?? ''), 300); return its && !its.startsWith('<') ? (/[\p{L}\p{N})]$/u.test(its) ? `${its}.` : its) : undefined; };
 /** Which lines a job's `serves:` means: each that it names whole, or the only one it is the beginning of. */
 function served(serves, lines) {
-  let rest = ` ${plainly(serves)} `;
+  let rest = ` ${letters(serves)} `;
   const its = [];
   for (const line of [...lines].sort((a, b) => b.text.length - a.text.length)) {
     const at = line.text.length > 2 ? rest.indexOf(line.text) : -1;
@@ -305,6 +309,7 @@ export function board(from) {
     return {
       name, state: one.state, open, started,
       title: plain(/^# +(.+?)\s*$/m.exec(text)?.[1] ?? name),
+      about: sentence(text.split(/^## +goal *$/mi)[1]?.trim().replace(/^[-*] +/, '').split(/\n\s*\n|\n(?=[-*#] *)/)[0].replace(/\s+/g, ' ').replace(/^(#|[\w ]+: ).*/, '')),
       serves: line('serves') ?? '', after: (line('waits for') ?? '').replace(/[`[\]]/g, '').replace(/\.md\b.*$/, '').trim().split('/').at(-1),
       next: plain((at.next ?? [])[0] ?? ''),
       needs: needs && !/^(none|nothing|no|-)\W*$/i.test(needs) ? plain(needs) : null,
@@ -348,7 +353,7 @@ export function board(from) {
     const ticked = /^\[x\]/i.test(entry) || kind === 'was';
     const lack = ticked ? lacks(entry, root) : null;
     const fault = /\bBroken: *(.+?)(?=\. (?:Added|Changes|Shown):|$)/i.exec(entry)?.[1];
-    const its = { id: line.id, title: line.title, may: kind === 'may', added: /\bAdded:/.test(entry) };
+    const its = { id: line.id, title: line.title, about: line.about, may: kind === 'may', added: /\bAdded:/.test(entry) };
     const mine = jobs.filter((one) => one.lines.includes(text));
     const open = mine.filter((one) => one.open);
     const main = mine.length - open.length;
@@ -427,20 +432,21 @@ export function board(from) {
     const at = parts(finish ?? '');
     const all = talks();
     const seen = new Set();
-    const line = (entry, said = entry) => {
-      const text = plainly(said);
+    /** One line; `end` is what closes it, such as its iteration, and no part of what it says. */
+    const line = (entry, end = null) => {
+      let { title, text: about } = named(entry);
+      const mark = end?.exec(about || title);
+      if (mark && about) about = about.slice(0, mark.index); else if (mark) title = title.slice(0, mark.index);
+      const text = letters(title);
       let id = text;
       for (let n = 2; seen.has(id); n += 1) id = `${text} ${n}`;
       seen.add(id);
-      return { id, text, entry, title: plain(bare(said)).replace(/\.$/, '') };
+      return { id, text, entry, title: plain(title).replace(/\.$/, ''), about: sentence(about), end: mark?.[1] };
     };
     const now = [...(far?.must.all ?? []).map((one) => [line(one), 'must']), ...(far?.may.all ?? []).map((one) => [line(one), 'may'])];
     // An accepted line says its iteration, or its version where it came between two: "A guest pays. i3. Shown: ...".
-    const OF = /\.? (i\d+|v\d[\w.+-]*?)\.?$/;
-    const was = Object.entries(parts(list ?? '')).filter(([name]) => !/^(|iterations)$/.test(name)).flatMap(([, entries]) => entries).filter((one) => !/\bProposed\.?$/.test(one)).map((entry) => {
-      const head = bare(entry);
-      return { ...line(entry, head.replace(OF, '')), n: OF.exec(head)?.[1] ?? null };
-    });
+    const OF = /(?:^|\.? )(i\d+|v\d[\w.+-]*?)\.?$/;
+    const was = Object.entries(parts(list ?? '')).filter(([name]) => !/^(|iterations)$/.test(name)).flatMap(([, entries]) => entries).filter((one) => !/\bProposed\.?$/.test(one)).map((entry) => { const one = line(entry, OF); return { ...one, n: one.end ?? null }; });
     const known = [...now.map(([one]) => one), ...was];
     const pages = [...jobsOf(root), ...outside(root).flatMap((folder) => names(path.join(folder, 'jobs')).filter((one) => one.endsWith('.md')).map((name) => ({ name, file: path.join(folder, 'jobs', name), tree: null, state: 'open' })))];
     const jobs = pages.map((one) => { const job = jobNow(one, all, its); return { ...job, lines: served(job.serves, known).map((found) => found.text) }; });
@@ -464,7 +470,7 @@ export function board(from) {
     between.forEach(put);
     for (const one of was.filter((its) => its.n)) iteration(one.n).cards.push(card(one, jobs, 'was', threads));
     if (now.length) { const one = iteration(n ? `i${n}` : 'now', n ? `Iteration ${n}` : 'This iteration', 'now', far.becomes ? { tag: cut(plain(far.becomes), 20) } : {}); one.kind = 'now'; one.cards.push(...now.map(([its, kind]) => card(its, jobs, kind, threads))); }
-    const wish = (entry) => { const one = line(entry); const from = /\s*\(([^()]*\b\d{4}-\d\d-\d\d[^()]*)\)$/.exec(one.title); return { id: one.id, title: from ? one.title.slice(0, from.index) : one.title, say: from?.[1] ?? '', col: 0, state: 'next' }; };
+    const wish = (entry) => { const one = line(entry, /\s*\(([^()]*\b\d{4}-\d\d-\d\d[^()]*)\)$/); return { id: one.id, title: one.title, about: one.about, say: one.end ?? '', col: 0, state: 'next' }; };
     if (at.next?.length) iteration('next', n ? `Iteration ${Number(n) + 1}` : 'Next iteration', 'next').cards.push(...at.next.map(wish));
     if (at.someday?.length) iteration('later', 'Later', 'later').cards.push(...at.someday.map(wish));
     for (const one of iterations) { const must = one.cards.filter((its) => !its.may); one.all = must.length; one.done = must.filter((its) => its.state === 'done').length; }
@@ -484,9 +490,9 @@ export function board(from) {
     const loose = extra.map(([id, one]) => {
       const crew = {};
       for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
-      return { id: `thread ${id}`, loose: true, title: one.title, say: one.say, ask: one.ask, thread: one.state, ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
     }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
-      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), say: cut(one.needs ?? one.next), ...(one.needs ? { col: 2, state: 'need' } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
+      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...(one.needs ? { col: 2, state: 'need' } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
     })));
     return {
       id: where(root).id,

@@ -15,14 +15,18 @@ button{font:inherit}em{font-style:normal}[hidden]{display:none!important}
 header{display:flex;min-height:48px;align-items:center;gap:14px}
 h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0;overflow-wrap:anywhere}
 #num{min-height:20px;margin-top:2px;color:var(--mut);font-variant-numeric:tabular-nums}#num b{font-weight:400;display:inline-block}#num small{font-size:14px;color:var(--done);margin-inline-start:8px}
-#road{display:flex;gap:12px;margin:16px 0 0;overflow-x:auto;scrollbar-width:none;padding:2px}
-#road button{flex:0 0 auto;min-width:52px;min-height:48px;padding:10px 0;border:0;background:none;color:var(--mut);font-size:13px;text-align:start;cursor:pointer;white-space:nowrap;transition:flex-grow .7s var(--spring),color .3s}
-#road button:hover{color:var(--ink)}#road .v:hover .segs{transform:scaleY(1.5)}#road [aria-pressed=true]{flex-grow:1;color:var(--ink);font-weight:500}
+/* always: the older ones folded, one before, the one looked at in the middle, one after, the later ones folded */
+#road{display:flex;height:66px;margin:8px 0 0;padding:10px 2px 0;overflow:hidden;scrollbar-width:none}#road.open{overflow-x:auto}
+#road>div{--w:66px;flex:0 0 var(--w);margin-inline-end:12px;transition:flex .6s cubic-bezier(.3,.9,.3,1),margin .6s cubic-bezier(.3,.9,.3,1),opacity .35s,visibility .35s}#road>div:last-child{margin-inline-end:0}#road>.main{flex:1 0 200px}#road>.hid{flex:0 0 0px;margin-inline-end:0;opacity:0;visibility:hidden;overflow:hidden}#road>.no{visibility:hidden}
+#road button{width:100%;height:48px;padding:10px 0;border:0;background:none;color:var(--mut);font-size:13px;line-height:18px;text-align:start;cursor:pointer;white-space:nowrap;transition:color .3s}
+/* where the work goes on, while another one is looked at */
+#road>.live:not(.main) button::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--work);margin-inline-start:6px;vertical-align:1px}
+#road button:hover{color:var(--ink)}#road .v:hover .segs{transform:scaleY(1.5)}#road [aria-pressed=true]{color:var(--ink);font-weight:500}
 #road [aria-pressed=false] .it:not(:last-child){display:none}#road [aria-pressed=true] .it:not(:last-child){margin-inline-end:7px}
 /* the version an iteration becomes: dashed until it is out */
 .tag{display:inline-block;font-size:12px;line-height:16px;padding:0 5px;border-radius:5px;border:1px dashed color-mix(in srgb,var(--mut) 60%,transparent);color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}.tag.out{border:1px solid transparent;background:color-mix(in srgb,var(--done) 14%,transparent);color:var(--done)}
-/* the older ones lie on a pile that opens into a strip */
-#road .old{display:none}#road.all .old{display:block}.pile{display:block;position:relative;height:6px;margin-bottom:8px}.pile i{position:absolute;inset-inline:0 10px;height:6px;border-radius:3px;background:var(--done);transition:transform .5s var(--spring)}.pile i:nth-child(1){transform:translate(10px,-6px) scaleX(.8);opacity:.3}.pile i:nth-child(2){transform:translate(5px,-3px) scaleX(.9);opacity:.55}#fan:hover i:nth-child(1){transform:translate(14px,-9px) scaleX(.8)}#fan:hover i:nth-child(2){transform:translate(7px,-4.5px) scaleX(.9)}.all .pile i{transform:none!important;opacity:.35}
+.pile{display:block;position:relative;height:6px;margin-bottom:8px}.pile i{position:absolute;inset:0;margin-inline-end:10px;border-radius:3px;background:var(--done);transition:transform .5s var(--spring),opacity .3s}.pile i:nth-child(1){transform:translate(10px,-6px) scaleX(.8);opacity:.3}.pile i:nth-child(2){transform:translate(5px,-3px) scaleX(.9);opacity:.55}.fold:hover i:nth-child(1){transform:translate(14px,-9px) scaleX(.8)}.fold:hover i:nth-child(2){transform:translate(7px,-4.5px) scaleX(.9)}
+.fold.r button{text-align:end}.r .pile i{background:light-dark(#c9c9c9,#5a5a5a);margin-inline:10px 0}.r .pile i:nth-child(1){transform:translate(-10px,-6px) scaleX(.8)}.r .pile i:nth-child(2){transform:translate(-5px,-3px) scaleX(.9)}.r:hover i:nth-child(1){transform:translate(-14px,-9px) scaleX(.8)}.r:hover i:nth-child(2){transform:translate(-7px,-4.5px) scaleX(.9)}#road .fold.on .pile i{transform:none;opacity:.35}
 .segs{display:flex;gap:2px;margin-bottom:8px;transition:transform .4s var(--spring)}[aria-pressed=true] .segs{gap:4px}.segs.many{gap:1px}
 .segs i{flex:1;height:6px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}.segs .may{opacity:.5}
 #road [aria-pressed=false] .segs{gap:1px;border-radius:3px;overflow:hidden}#road [aria-pressed=false] .segs i{border-radius:0}
@@ -53,22 +57,20 @@ svg{width:18px;height:18px;flex:none;overflow:visible;fill:none;stroke:currentCo
 .sign{width:16px;height:16px;stroke-width:1.9;color:var(--mut)}.card>.sign{margin-top:2px}.s-needs{color:var(--ask)}.s-try{color:var(--work)}.s-done{color:var(--done)}
 .full{fill:currentColor;stroke:none}.haze{fill:currentColor;stroke:none;opacity:.22}.faint{fill:currentColor;stroke:none;opacity:.45}.spin{transform-origin:12px 12px}.tick{stroke-dasharray:16}.halo{opacity:0;transform-origin:12px 12px}
 .flies{position:fixed;margin:0;z-index:8;pointer-events:none}.card.m-off.flies{background:var(--lane)}.bit{position:fixed;width:5px;height:5px;border-radius:50%;pointer-events:none;z-index:9}
-footer{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;justify-content:flex-end;margin-top:12px;color:var(--mut);font-size:13px}
-footer button{color:var(--mut);min-height:40px;padding:0;border:0;background:none;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;cursor:pointer}footer button:hover{color:var(--ink)}
 #none{max-width:440px;margin:clamp(20px,8vh,80px) auto;text-align:center;color:var(--mut)}#none>svg{width:44px;height:44px;stroke-width:1.4;color:var(--mut)}#none h2{font-size:16px;font-weight:600;color:var(--ink);margin:12px 0 4px}#none p{margin:0 0 20px}
 @media(max-width:820px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}#road{gap:8px}#road button{min-width:38px}#road button{flex-basis:40px}#road [aria-pressed=false] em{display:none}}
+@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}#road>div{--w:46px;margin-inline-end:8px}#road>.main{flex-basis:132px}.fold button{font-size:12px}#road [aria-pressed=false] em{display:none}}
 @media(prefers-reduced-motion:no-preference){
-.spin{animation:spin 1.1s linear infinite}.eyes{animation:blink 3.4s infinite;transform-origin:12px 14px}.bots svg:nth-child(2) .eyes{animation-delay:1.1s}.t-paused .eyes,.t-off .eyes{animation:none}.t-paused .bots::before{animation:zz 2.8s ease-in-out infinite}
+.spin{animation:spin 1.1s linear infinite}.eyes{animation:blink 3.4s infinite;transform-origin:12px 14px}.bots svg:nth-child(2) .eyes{animation-delay:1.1s}.t-paused .eyes,.t-off .eyes{animation:none}
 .tag.stamp{animation:stamp .55s .3s both cubic-bezier(.3,1.5,.5,1)}
 .new>.s-done{animation:pop .7s .4s both var(--spring)}.new .tick{animation:tick .3s .75s both ease-out}.new .halo{animation:halo .7s .65s both ease-out}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
-@keyframes zz{0%{opacity:0;transform:translate(-4px,5px) scale(.6)}40%{opacity:1}100%{opacity:0;transform:translate(5px,-7px) scale(1.15)}}@keyframes stamp{from{transform:scale(2.6) rotate(-14deg);opacity:0}}@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes stamp{from{transform:scale(2.6) rotate(-14deg);opacity:0}}@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes blink{0%,92%,100%{transform:none}96%{transform:scaleY(.1)}}
 @keyframes pop{from{transform:scale(.2)}}@keyframes tick{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}@keyframes halo{from{opacity:.5;transform:scale(.9)}to{opacity:0;transform:scale(1.9)}}
 /* how many threads stand how; a press lights up their cards */
 #thr{margin-inline-start:auto;flex:none;min-height:40px;display:flex;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none;font-size:14px;font-variant-numeric:tabular-nums}#thr button{display:flex;gap:5px;align-items:center;min-height:40px;padding:0 9px;border:0;border-radius:8px;background:none;color:var(--mut);white-space:nowrap;cursor:pointer}#thr button:hover{background:var(--edge)}#thr [aria-pressed=true]{background:var(--lane);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}#thr b{font-weight:500;color:var(--ink)}
-#key{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--mut);font-size:12px;flex:1}#key span{display:flex;gap:5px;align-items:center}#key svg{width:14px;height:14px}
+#key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 4px 0;color:var(--mut);font-size:12px}#key span{display:flex;gap:5px;align-items:center}#key svg{width:14px;height:14px}
 
 /* the lanes keep their size whatever moves: what doesn't fit is scrolled to, and fades out at the edge */
 section{background:var(--lane);border-radius:12px;padding:10px 7px 4px;display:flex;flex-direction:column;height:clamp(340px,calc(100vh - 290px),620px)}section h2{font-size:13px;font-weight:500;margin:0 0 7px;padding:0 5px;display:flex;align-items:center;gap:7px}section h2 span{color:var(--mut);font-weight:400}section h2::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
@@ -78,12 +80,15 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 /* opens the product; its ring is how far the iteration is; blue when something waits to be tried */
 #try{flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);cursor:pointer;transition:color .25s,background .25s}#try svg{display:block;width:44px;height:44px;stroke-width:2.5}#try .base{stroke:var(--line);transition:stroke .3s}#try .bar{stroke:var(--done);stroke-dasharray:100;transform:rotate(-90deg);transform-origin:22px 22px;transition:stroke-dashoffset 1s .5s var(--spring),stroke .3s}#try .play{fill:currentColor;stroke-width:1.5;transition:opacity .3s}
 #try:enabled:hover{background:var(--edge);color:var(--ink)}#try.hot{color:var(--work)}#try.hot :is(.base,.bar){stroke:var(--work)}#try.hot:hover{color:var(--work);background:color-mix(in srgb,var(--work) 14%,transparent)}#try:disabled{cursor:default}#try:disabled .play{opacity:.35}#try:focus-visible{outline-offset:3px;border-radius:50%}
+/* one tooltip: a small label centred above exactly what is pointed at */
+#tip{position:fixed;z-index:30;left:0;top:0;width:max-content;max-width:230px;padding:4px 8px;border-radius:7px;background:light-dark(#fff,#333);color:var(--ink);font-size:12px;line-height:16px;text-wrap:balance;text-align:center;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1c),0 4px 12px light-dark(#0000001a,#00000059);overflow-wrap:anywhere;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden}#tip.on{opacity:1;visibility:visible;transition:opacity .12s ease-out}
+.card :is([data-tip],b,small){position:relative;z-index:1}.card:has(.go){cursor:pointer}
 </style></head><body><div class="wrap">
 <header><div><h1 dir="auto"></h1><div id="num" aria-live="polite"></div></div><div id="thr" role="group" aria-label="Threads"></div></header>
 <nav id="road" aria-label="Iterations"></nav>
 <div id="note" role="status"></div>
 <div id="none" hidden></div><main class="cols" id="cols"></main>
-<footer><span id="key"></span><button id="snd" aria-pressed="false" hidden></button></footer></div>
+<p id="key"></p></div><div id="tip" role="tooltip"></div>
 <script>
 // What is shown comes whole from board.mjs at each change; `take(state)` is the only way in, whoever calls it. Every text from a file is
 // set as text. What this person saw last, and what they tried, this browser keeps for each project.
@@ -110,24 +115,27 @@ const PC = { needs: 'g', works: 'g', paused: 'y', off: 'r' };
 const computer = (thread) => draw(`<path d="M13 6.5H6.5a2 2 0 0 0-2 2V16h15v-4M2.5 20h19"/><circle class="pc ${PC[thread]}" cx="19" cy="6" r="3.6"/>`);
 const KIND = { build: 'building', research: 'researching', check: 'checking', repair: 'repairing', some: 'at work' };
 const FACT = {
-  jobs: ['Jobs', '<path d="M4 7l2 2 3.5-4M4 17l2 2 3.5-4M13 7h7M13 17h7"/>'],
-  pr: ['Pull request', '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a4 4 0 0 0-4-4h-2.5M13.5 3.5L11 6l2.5 2.5"/>'],
-  added: ['Added by the agent', '<path d="M12 4l1.8 6.2L20 12l-6.2 1.8L12 20l-1.8-6.2L4 12l6.2-1.8z"/>'],
+  jobs: [(text) => { const [over, of] = String(text).split('/'); return of ? `${over} of ${many(Number(of), 'job')} done` : many(Number(over), 'job'); }, '<path d="M4 7l2 2 3.5-4M4 17l2 2 3.5-4M13 7h7M13 17h7"/>'],
+  pr: [(text) => `Pull request ${text}`, '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a4 4 0 0 0-4-4h-2.5M13.5 3.5L11 6l2.5 2.5"/>'],
+  added: [() => 'Added by the agent', '<path d="M12 4l1.8 6.2L20 12l-6.2 1.8L12 20l-1.8-6.2L4 12l6.2-1.8z"/>'],
 };
 const LANES = ['Next', 'Working', 'Checking', 'Done'].map((name) => { const lane = make('section'); const head = make('h2', name); const count = make('span'); const col = make('div', '', 'col'); head.append(count); lane.append(head, col); $('cols').append(lane); return { count, col }; });
 
 let S = null; // what is shown
 let see = null; // the version that is looked at
-let keep = { cols: null, tried: {}, sound: false };
+let keep = { cols: null, tried: {} };
 let waiting = null; // what came while nobody looked
 let offline = 0;
 let said = '';
 let noteT;
 let lit = ''; // the state whose cards are lit
 let came = 0;
-let fanned = false; // the older iterations are laid out
+let open = ''; // the folded iterations that are laid out: older ones, 'l', or later ones, 'r'
 const seenOut = new Set(); // whose version has been seen as out
 const cards = new Map();
+/** What the tooltip says of a sign; who can't see the sign hears it. */
+const hints = (el, text, heard = true) => { if (text) el.dataset.tip = text; else delete el.dataset.tip; if (heard && text) { el.setAttribute('role', 'img'); el.setAttribute('aria-label', text); } };
+const big = (text) => text && text[0].toUpperCase() + text.slice(1);
 const many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const save = () => { try { localStorage.setItem(`board ${S.id}`, JSON.stringify(keep)); } catch { /* a browser that keeps nothing */ } };
 const shown = () => S.iterations.find((one) => one.name === see) ?? S.iterations.find((one) => one.name === S.current) ?? S.iterations[0];
@@ -164,11 +172,11 @@ function paint(one, fresh) {
   const { el, card } = one;
   const how = mood(card);
   el.className = `card ${card.state} m-${how}${card.thread ? ` t-${card.thread}` : ''}${card.loose ? ' loose' : ''}${fresh ? ' new' : ''}${one.moved ? ' moved' : ''}${lit && lit !== how ? ' dim' : ''}`;
-  if (one.how !== how) { one.how = how; el.firstChild.replaceWith(sign(how)); }
+  if (one.how !== how) { one.how = how; el.firstChild.replaceWith(sign(how)); hints(el.firstChild, how === 'next' && card.state !== 'next' ? '' : big(SIGN[how][0]) || 'Next'); }
   const set = (at, text) => { if (at.textContent !== text) at.textContent = text; };
-  set(one.title, card.title); one.title.title = card.title;
+  set(one.title, card.title); hints(one.title, card.about, false);
   const say = says(card);
-  set(one.say, say); one.say.title = say; one.say.hidden = !say;
+  set(one.say, say); one.say.hidden = !say;
   // Who is at it: three faces at most, first one of each kind. A thread that rests is there with one.
   const live = card.state !== 'next' && card.state !== 'done';
   const crew = live ? card.crew ?? (/^(paused|off)$/.test(card.thread) ? { some: 1 } : {}) : {};
@@ -180,19 +188,20 @@ function paint(one, fresh) {
   if (one.key !== key) {
     one.key = key;
     one.bots.replaceChildren(...faces.map((kind) => draw(BOT, 24, `k-${kind}`)), ...(n > 3 ? [make('em', `+${n - 3}`)] : []));
-    one.bots.title = card.now ? kinds.map((kind) => `${crew[kind]} ${KIND[kind]}`).join(', ') : '';
+    hints(one.bots, card.now ? kinds.map((kind) => `${crew[kind]} ${KIND[kind]}`).join(', ') : '');
     one.dev.replaceChildren(...(typeof dev === 'number' ? [draw(BOT), String(dev)] : dev ? [computer(dev)] : []));
-    one.dev.title = typeof dev === 'number' ? `${many(dev, 'agent')} worked on it` : dev ? `${S.computer}: ${SIGN[dev][0]}` : '';
+    hints(one.dev, typeof dev === 'number' ? `${many(dev, 'agent')} worked on it` : dev ? `${S.computer}, ${{ g: 'connected', y: 'paused', r: 'not running' }[PC[dev]]}` : '');
   }
   const list = [card.jobs && ['jobs', card.over === undefined || (card.col === 0 && !card.over) ? card.jobs : `${card.over}/${card.jobs}`], card.pr && ['pr', card.pr], card.added && ['added', '']].filter(Boolean);
   // Of several threads the one that waits for the person is opened, else the one that was last at it.
   const page = card.chats?.[0]?.page;
-  const said = JSON.stringify([list, page, card.title]);
+  const said = JSON.stringify([list, page, card.title, card.about]);
   if (one.facts.dataset.key !== said) {
     one.facts.dataset.key = said;
-    one.facts.replaceChildren(...list.map(([name, text]) => { const its = make('i'); its.title = FACT[name][0]; its.append(draw(FACT[name][1]), String(text)); return its; }));
+    one.facts.replaceChildren(...list.map(([name, text]) => { const its = make('i'); hints(its, FACT[name][0](text)); its.append(draw(FACT[name][1]), String(text)); return its; }));
     one.go.replaceChildren(...(page ? [link(make('a', '', 'go'), page)] : []));
     if (page) one.go.firstChild.setAttribute('aria-label', `${card.title}: open its thread`);
+    if (card.about) (page ? one.go.firstChild : el).setAttribute('aria-description', card.about);
     if (page) el.removeAttribute('tabindex'); else el.tabIndex = 0;
   }
   one.line.hidden = !list.length && !n;
@@ -266,9 +275,6 @@ function tell() {
 function frame() {
   const version = shown();
   document.title = `${S.name} · Board`;
-  $('snd').hidden = !version;
-  $('snd').textContent = `Sound ${keep.sound ? 'on' : 'off'}`;
-  $('snd').setAttribute('aria-pressed', keep.sound);
   road(version);
   tryButton(version);
   const text = (!version ? '' : version.kind === 'none' ? 'No finish line yet' : version.kind === 'next' ? many(version.cards.length, 'wish').replace('wishs', 'wishes') : version.kind === 'later' ? many(version.cards.length, 'idea') : version.kind === 'was' && version.out ? `Version ${version.tag} is out` : `${version.done} of ${version.all} done`);
@@ -282,38 +288,46 @@ function frame() {
   tell();
 }
 
-/** The iterations side by side, each with a piece for every line. Of the accepted ones only the last stands there; older ones lie on a pile. */
+/** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays empty, so that the middle never jumps. */
 function road(version) {
-  const was = S.iterations.filter((one) => one.kind === 'was');
-  const old = was.length > 3 ? was.slice(0, -1) : [];
-  if (!old.length || old.includes(version)) fanned = old.length > 0;
-  const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag, one.cards.length, old.includes(one)]));
-  if ($('road').dataset.key !== key) {
-    $('road').dataset.key = key;
-    const pile = make('button'); pile.type = 'button'; pile.id = 'fan';
-    const sheets = make('span', '', 'pile'); sheets.append(make('i'), make('i'), make('i')); pile.append(sheets, make('span'));
-    $('road').replaceChildren(...(old.length ? [pile] : []), ...S.iterations.map((one) => {
-      const its = make('button', '', old.includes(one) ? 'v old' : 'v'); its.type = 'button'; its.dataset.name = one.name;
+  const R = $('road');
+  const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag, one.cards.length]));
+  if (R.dataset.key !== key) {
+    R.dataset.key = key;
+    const fold = (side) => { const its = make('div', '', `fold ${side}`); const press = make('button'); const pile = make('span', '', 'pile'); press.type = 'button'; press.dataset.fold = side; pile.append(make('i'), make('i'), make('i')); press.append(pile, make('span')); its.append(press); return its; };
+    R.replaceChildren(fold('l'), make('div', '', 'gap'), ...S.iterations.map((one) => {
+      const its = make('button'); its.type = 'button'; its.dataset.name = one.name;
       const segs = make('span', '', `segs${one.cards.length > 16 ? ' many' : ''}`);
       segs.append(...one.cards.map(() => make('i')));
       const [, before, last] = /^(.* )?(\S+)$/.exec(one.label) ?? [, '', one.label];
       const word = make('span', '', 'it'); word.append(make('em', before ?? ''), last);
       its.append(segs, ...(one.between ? [] : [word]), ...(one.tag ? [make('span', one.tag, 'tag')] : []));
-      its.title = one.between || !one.tag ? one.label : `${one.label}, ${one.out ? 'out as' : 'becomes'} ${one.tag}`;
-      its.setAttribute('aria-label', its.title);
-      return its;
-    }));
+      its.setAttribute('aria-label', one.between || !one.tag ? one.label : `${one.label}, ${one.out ? 'out as' : 'becomes'} ${one.tag}`);
+      if (one.tag) hints(its, its.getAttribute('aria-label'), false);
+      const box = make('div'); box.append(its); return box;
+    }), make('div', '', 'gap'), fold('r'));
   }
-  $('road').classList.toggle('all', fanned);
-  if (old.length) { $('fan').lastChild.textContent = fanned ? 'Fold' : `${old.length} older`; $('fan').setAttribute('aria-expanded', fanned); }
-  for (const its of $('road').querySelectorAll('.v')) {
-    const one = S.iterations.find((each) => each.name === its.dataset.name);
-    its.setAttribute('aria-pressed', one === version);
+  const at = S.iterations.indexOf(version); const cur = S.iterations.findIndex((one) => one.name === S.current);
+  R.classList.toggle('open', open !== '');
+  [...R.querySelectorAll('[data-name]')].forEach((its, i) => {
+    const one = S.iterations[i];
+    const hid = (i < at - 1 && open !== 'l') || (i > at + 1 && open !== 'r');
+    its.parentNode.className = `${i === at ? 'main' : ''}${hid ? ' hid' : ''}${i === cur ? ' live' : ''}`;
+    its.tabIndex = hid ? -1 : 0;
+    its.setAttribute('aria-pressed', i === at);
     const tag = its.querySelector('.tag');
     if (tag) tag.className = `tag${one.out ? ` out${seenOut.has(one.name) ? '' : ' stamp'}` : ''}`;
     const extra = one.cards.filter((card) => card.may && card.state === 'done').length;
     // One piece for each line, the optional ones at the end.
     [...its.firstChild.children].forEach((seg, k) => { const must = k < one.all; seg.className = `${must ? '' : 'may '}${k < (must ? one.done : one.all + extra) ? 'on' : ''}`; });
+  });
+  const [before, after] = R.querySelectorAll('.gap'); before.hidden = at > 0; after.hidden = at < S.iterations.length - 1;
+  for (const press of R.querySelectorAll('[data-fold]')) {
+    const left = press.dataset.fold === 'l'; const n = Math.max(0, left ? at - 1 : S.iterations.length - 2 - at); const laid = open === press.dataset.fold;
+    press.parentNode.classList.toggle('no', !n); press.parentNode.classList.toggle('on', laid);
+    press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
+    press.lastChild.textContent = laid ? 'Fold' : `${n} ${left ? 'older' : 'later'}`;
+    press.setAttribute('aria-expanded', laid); press.tabIndex = n ? 0 : -1;
   }
 }
 
@@ -453,8 +467,9 @@ function tryButton(version) {
   T.disabled = !where;
   T.className = ready.length ? 'hot' : '';
   T.querySelector('.bar').style.strokeDashoffset = 100 - (version.all ? 100 * version.done / version.all : 0);
-  T.title = where ? `${ready.length ? `Try ${ready[0].title}` : `Open ${version.label}`}${typeof where === 'string' ? `\n${where}` : ''}` : '';
-  T.setAttribute('aria-label', T.title || `${version.done} of ${version.all} done, nothing to open yet`);
+  const text = where ? `${ready.length ? `Try: ${ready[0].title}` : `Open ${version.label}`}${typeof where === 'string' ? `\n${where}` : ''}` : '';
+  hints(T, text, false);
+  T.setAttribute('aria-label', text || `${version.done} of ${version.all} done, nothing to open yet`);
 }
 T.onclick = () => {
   const version = shown();
@@ -466,7 +481,7 @@ T.onclick = () => {
   const at = T.getBoundingClientRect(); bits(at.left + 22, at.top + 22, 6, 40);
 };
 
-// Small joys: bits that fly off, a tone, a wave at the end of a version. Without them the board says the same.
+// Small joys: bits that fly off, a wave at the end of a version. Without them the board says the same.
 function bits(x, y, n, far) {
   if (still.matches) return;
   for (let i = 0; i < n; i += 1) {
@@ -475,19 +490,11 @@ function bits(x, y, n, far) {
     el.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + far * 0.35}px) scale(.3)`, opacity: 0 }], { duration: 600 + far * 3, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => el.remove();
   }
 }
-let audio;
-function tone(all) {
-  if (!keep.sound || still.matches) return;
-  audio ??= new AudioContext(); audio.resume();
-  all.forEach((pitch, i) => { const o = audio.createOscillator(); const g = audio.createGain(); const t = audio.currentTime + i * 0.09; o.type = 'sine'; o.frequency.value = pitch; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.55); });
-}
-$('snd').onclick = () => { keep.sound = !keep.sound; save(); frame(); tone([660, 880]); };
 function landed(ids, version) {
   for (const id of ids) { const at = cards.get(id)?.el.firstChild.getBoundingClientRect(); if (at) bits(at.left + 9, at.top + 9, 7, 30); }
-  tone([660, 880]);
   if (version.kind !== 'now' || version.done < version.all || ids.every((id) => cards.get(id)?.card.loose)) return;
   setTimeout(() => {
-    note(`${/\d$/.test(version.label) ? version.label : 'This iteration'} is finished.`); tone([523, 659, 784, 1047]);
+    note(`${/\d$/.test(version.label) ? version.label : 'This iteration'} is finished.`);
     const at = document.querySelector('#road [aria-pressed=true]')?.getBoundingClientRect();
     for (let i = 1; at && i < 6; i += 1) setTimeout(() => bits(at.left + at.width * i / 6, at.top + 14, 12, 130), i * 90);
     if (!still.matches) [...document.querySelectorAll('.col .card')].forEach((el, i) => el.animate([{ transform: 'none' }, { transform: 'translateY(-9px)' }, { transform: 'none' }], { duration: 480, delay: Math.min(i, 20) * 60, easing: 'ease-in-out' }));
@@ -496,16 +503,68 @@ function landed(ids, version) {
 
 $('road').onclick = (event) => {
   const one = event.target.closest('button');
-  if (one?.id === 'fan') {
-    fanned = !fanned;
-    if (!fanned && $('road').querySelector('.old[aria-pressed=true]')) { show(S.current); return; }
+  if (!one) return;
+  if (one.dataset.fold) {
+    open = open === one.dataset.fold ? '' : one.dataset.fold;
     frame();
-    if (fanned) $('road').scrollLeft = 0;
-    if (fanned && !still.matches) $('road').querySelectorAll('.old').forEach((its, i) => its.animate([{ opacity: 0, transform: `translateX(${-46 * (Math.min(i, 12) + 1)}px) scaleX(.6)` }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(i, 12) * 28, fill: 'backwards', easing: 'cubic-bezier(.2,.9,.2,1)' }));
+    const go = () => $('road').scrollTo({ left: open === 'r' ? $('road').scrollWidth : 0, behavior: still.matches ? 'auto' : 'smooth' });
+    go(); if (open) setTimeout(go, 640);
     return;
   }
-  if (one && !one.classList.contains('old')) fanned = false;
-  if (!one || one.dataset.name === shown().name) return; const index = (name) => S.iterations.findIndex((its) => its.name === name); show(one.dataset.name, index(one.dataset.name) < index(shown().name) ? -1 : 1); };
+  const index = (name) => S.iterations.findIndex((its) => its.name === name);
+  const was = shown().name; const laid = open !== '';
+  open = ''; $('road').scrollLeft = 0;
+  if (one.dataset.name !== was) show(one.dataset.name, index(one.dataset.name) < index(was) ? -1 : 1); else if (laid) frame();
+};
+
+// The one tooltip. Never on touch, where a press opens the thread.
+let tipOn = null; let tipT;
+const unhint = () => { clearTimeout(tipT); tipOn = null; $('tip').classList.remove('on'); };
+const clipped = (el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
+/** What its label says: of a title what it is about, and of words without room first the words themselves. */
+const saying = (el) => [el.matches('.card :is(b, small)') && clipped(el) ? el.textContent : '', el.dataset.tip].filter(Boolean).join('\n');
+/** Where it is; of a title only as far as its words go. */
+function spot(el) {
+  const at = el.getBoundingClientRect();
+  if (!el.matches('.card :is(b, small)')) return at;
+  const words = document.createRange(); words.selectNodeContents(el);
+  const its = words.getBoundingClientRect(); const left = Math.max(at.left, its.left);
+  return { left, top: at.top, bottom: at.bottom, width: Math.min(at.right, its.right) - left };
+}
+function hint(el) {
+  const text = saying(el);
+  if (!text) { unhint(); return; }
+  const T = $('tip');
+  if (el === tipOn && T.textContent === text) return;
+  clearTimeout(tipT);
+  const warm = T.classList.contains('on');
+  tipOn = el; T.className = '';
+  tipT = setTimeout(() => {
+    if (!el.isConnected) { unhint(); return; }
+    const at = spot(el);
+    T.style.width = ''; T.textContent = text;
+    // The box is as wide as its longest line, not as the room it had.
+    const words = document.createRange(); words.selectNodeContents(T); T.style.width = `${Math.ceil(words.getBoundingClientRect().width) + 17}px`;
+    const [w, h] = [T.offsetWidth, T.offsetHeight];
+    T.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, at.left + at.width / 2 - w / 2)))}px`;
+    T.style.top = `${Math.round(at.top - h - 6 < 4 ? at.bottom + 6 : at.top - h - 6)}px`;
+    T.className = 'on';
+    // What moves on takes its label away.
+    const watch = () => { if (tipOn !== el) return; const now = spot(el); if (!el.isConnected || Math.abs(now.left - at.left) > 1 || Math.abs(now.top - at.top) > 1) unhint(); else requestAnimationFrame(watch); };
+    requestAnimationFrame(watch);
+  }, warm ? 60 : el.matches('.card b') ? 400 : 250);
+}
+document.addEventListener('pointerover', (event) => {
+  if (event.pointerType === 'touch') return;
+  const its = event.target.closest('[data-tip], .card small');
+  if (its) hint(its); else unhint();
+});
+document.addEventListener('focusin', ({ target }) => { if (!target.matches(':focus-visible')) return; const its = target.closest('.card')?.querySelector('b') ?? target; if (saying(its)) hint(its); });
+for (const name of ['focusout', 'pointerdown', 'pointerleave']) document.addEventListener(name, unhint);
+document.addEventListener('scroll', unhint, true);
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') unhint(); });
+// A sign lies above the link of its card, and a press on it is one on the card.
+document.addEventListener('click', (event) => { if (event.target.closest('.card :is([data-tip], b, small)')) event.target.closest('.card').querySelector('.go a, a.go')?.click(); });
 // What moved while they were away keeps its dot until they leave again.
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const one of cards.values()) { one.moved = false; one.el.classList.remove('moved'); } else if (waiting) take(waiting); });
 setInterval(() => { if (!document.hidden) for (const one of cards.values()) paint(one, one.el.classList.contains('new')); }, 30000);

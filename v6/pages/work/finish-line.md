@@ -32,10 +32,12 @@ A small fix or a try-out touches neither.
    "Go on" to a part whose lines they have seen is the yes to it, even seen as the rough next one: say what you add, take the likely answer to
    what is open, and build. Only what 1 and 3 have you ask holds it.
 
-**An iteration becomes a version of the product,** the one that really goes out. `becomes:` names it, by the product's own
-numbering, else `major.minor.patch`: something new makes a minor one; a break of what people rely on, or a wholly new stage, a major
-one. You propose that number, and it is fixed when it is out; the iteration's own, 1, 2, 3, never changes. A repair in between is a patch, with no iteration of its own. A product
-without version numbers, such as a report, leaves the line out. The person may well say "version" for both.
+**An iteration becomes a version of the product,** the one that really goes out. `becomes:` names it as the product itself
+counts: look at its tags, its releases and where it keeps its number, and go on in that way. It has none yet: `major.minor.patch`. From
+1.0 on a break of what people rely on, or a wholly new stage, moves the first number, something new the middle one, a repair the last. Below 1.0 a
+break or a large step moves the middle one, all else the last. You propose that number, and it is fixed when it is out; the
+iteration's own, 1, 2, 3, never changes. A repair in between has no iteration of its own. What carries no number, such as a report,
+leaves the line out. The person may well say "version" for both.
 
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
 
@@ -48,6 +50,7 @@ so. A new idea of yours goes under `next` or `someday`, and is recommended at th
 | --- | --- |
 | a new wish | under `next`, said in a line, no question. Nobody could do the main task without it, or it isn't safe: recommend it for now |
 | "now" | a line in this iteration; say the old and the new count |
+| "do all the rest" | what they asked for themselves under `next` too, not only what is open here |
 | "do this first" | to the top, as a line of this iteration if it is none. Nearly done work is finished first; else commit it on its branch with its next step, and come back to it after |
 | it is broken | `broken` at its line, repaired before anything new; the count stays |
 | it should be different | change the line, was / is, and take its tick off |
