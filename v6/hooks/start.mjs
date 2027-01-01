@@ -89,8 +89,8 @@ function job(root, input, five) {
   const page = input.source === 'startup' || input.source === 'clear' ? null : jobPage(input.transcript_path);
   if (page && !/\/jobs\/done\//.test(page) && (!five || page.includes('/outside/'))) return whole(page);
   if (input.hook_event_name === 'SubagentStart') return '';
-  const outside = outside(root).map((one) => path.join(one, 'jobs')).flatMap((folder) => { try { return fs.readdirSync(folder).filter((one) => one.endsWith('.md')).map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs })); } catch { return []; } });
-  const names = [...(five ? [] : openJobs(root)), ...outside];
+  const away = outside(root).map((one) => path.join(one, 'jobs')).flatMap((folder) => { try { return fs.readdirSync(folder).filter((one) => one.endsWith('.md')).map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs })); } catch { return []; } });
+  const names = [...(five ? [] : openJobs(root)), ...away];
   const lines = names.sort((a, b) => b.at - a.at).slice(0, 20).map(({ file }) => {
     const text = read(file);
     const name = slashes(file.startsWith(root) ? path.relative(root, file) : file);

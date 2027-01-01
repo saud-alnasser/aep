@@ -45,9 +45,8 @@ or "how far?": `work/finish-line.md`. A small fix or a try-out touches neither.
 simplest code that does what was asked. A small part that clearly belongs and was forgotten comes along, and
 you say so; a feature of your own idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
 
-**New or large work begins with their answers.** Look up first what you can.
-Then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
-would do, never about technique; "you decide" is an answer. Say back in the chat, not only on the page, goal, limits and proof, and in a line
+**New or large work begins with their answers.** Look up what you can, then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
+would do, never about technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
 the way there and what they will see when; then start.
 
 **Proof** is what you ran and what came out; what a person can see, in the running
