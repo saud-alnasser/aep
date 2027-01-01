@@ -40,7 +40,8 @@ changes are laid against the lists (`pages/work/with-others.md`). A project on i
 *Tried against 6.2 on ten invented products, one to three runs each, the person played by another model. It agreed the lines first,
 kept what wasn't agreed out of the version, said truthfully how far things were and asked before it called one accepted. Hidden and lost
 features, teams and a list of sixteen wishes 6.2 handled too. A small fix costs the same, larger work about a fifth to a half more, a
-rough idea up to twice as much, for more of it built. Not tried: real people, and a product over months.*
+rough idea up to twice as much, for more of it built. A page for each feature was tried in three more: one changed and one removed, one lost and one hidden,
+and an old spec taken apart; all kept right. Not tried: real people, a product over months, and moving open issues and pull requests.*
 
 **The Board** (`board.mjs`, `lib/board.mjs`, the page in `lib/board/`, `hooks/note.mjs`). One page for each project, on `127.0.0.1` only, read from
 the finish line, the jobs' pages, Git's own files, the last checks and the chats' records; no model takes part, and it writes nothing into the
