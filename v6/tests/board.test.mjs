@@ -507,8 +507,8 @@ test('a chat that says it is busy and wrote nothing for long is not at work, and
   // The file is old, but the record isn't: a long piece of work.
   says('busy', 3600_000); assert.equal(at.card(ORDERS).thread, 'works');
   fs.utimesSync(at.record, quiet, quiet); assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now], ['paused', undefined]);
-  // Somebody who is waited for may be away for hours.
-  says('waiting', 3600_000); assert.equal(at.card(ORDERS).ask, 'Needs your permission');
+  // Somebody who is waited for may be away for hours, on a computer that runs that long.
+  says('waiting', Math.min(3600_000, os.uptime() * 500)); assert.equal(at.card(ORDERS).ask, 'Needs your permission');
   says('waiting', (os.uptime() + 3600) * 1000); assert.notEqual(at.card(ORDERS).thread, 'needs');
 });
 
