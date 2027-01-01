@@ -79,7 +79,7 @@ test('the features are listed by the program, by area, and what each page says c
   const { does } = await import('../lib/finish.mjs');
   const at = make({ files: { ...LIST, '.aep/iterations.md': DONE, 'test/pay.mjs': '' } });
   at.put({ '.aep/features/wall.md': page('constructor', 'A wall is built', { proof: 'tried' }) });
-  assert.match(far(at).out, /constructor 1, Selling 2/, 'an area may be called anything');
+  assert.match(far(at).out, /selling 2, constructor 1/, 'an area may be called anything');
   fs.rmSync(path.join(at.root, '.aep/features/wall.md'));
   assert.match(does(path.join(at.root, '.aep')), /^- \*\*A guest pays\*\*: At the till, by card or in cash\. i1\. Shown: `test\/pay\.mjs`$/m);
   const said = at.run('lib/finish.mjs', {}, [at.root, '--features', 'selling']).out.trim().split('\n');
