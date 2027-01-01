@@ -16,9 +16,10 @@ Repairs, and two things asked for: fewer questions, and no work that nobody sees
 **Merges**
 
 - **AEP decides by itself which merge asks you.** Whose project comes first; then whether it is live, and whether others use it. Nobody uses it and it isn't live:
-  all goes in. Used, not live: high risk asks. Live, not used: medium as well. Both: all asks, but for low risk where main only collects or `auto-merge: low` stands in `project.md`. That line counts only there now.
-- It reads from your checks on GitHub whether a merge only collects in main or is the release. The release asks. Where the stage or the users stand nowhere, it
-  goes by what it can see and what the README says, and asks once only where somebody may use it.
+  all goes in. Used, not live: high risk asks. Live, not used: medium as well. Both: all asks, but for low risk where main only collects.
+- It reads from your checks on GitHub whether a merge only collects in main or is the release. The release asks, and where each merge of a
+  live, used project goes online at once, each merge is one. `auto-merge: low` then lets in only what changes nothing but files under `.aep/`.
+- **Stage or users written nowhere count as live and used.** It asks for both once, in larger work. Write `stage` and `users` in `.aep/project.md`, and fewer merges ask.
 - High risk now means that many would meet the mistake. What can't be taken back waits everywhere, whatever its risk.
 
 **Jobs**

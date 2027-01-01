@@ -74,7 +74,7 @@ What can't be taken back is no risk: it waits, as above.
 
 - Someone else's project asks, unless its own rules let that risk in.
 - Theirs: neither live nor used by others, all goes in. Used, not live: high asks. Live, not used: medium too.
-  Both: all asks, but for low where main only collects, and what `auto-merge` in `.aep/project.md` lets in.
+  Both: all asks, but for low where main only collects. Written nowhere counts as both.
 - A release asks.
 - Not named here: ask only if it could hurt people who use it.
 - They said not to: leave it on its branch.

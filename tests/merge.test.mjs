@@ -17,8 +17,9 @@ test('their own project: the table by stage and users', () => {
     ['beta', 'a few testers', 'goes in, goes in, asks'],
     ['production', 'none yet', 'goes in, asks, asks'],
     ['production', 'two shops', 'asks, asks, asks'],
-    ['production', 'two shops\n- auto-merge: low', 'goes in, asks, asks'],
-    ['production', 'two shops\n- auto-merge: medium', 'goes in, goes in, asks'],
+    ['production', 'two shops\n- release: none', 'goes in, asks, asks'],
+    ['production', 'two shops\n- release: none\n- auto-merge: medium', 'goes in, goes in, asks'],
+    ['production', 'two shops\n- auto-merge: low', 'asks, asks, asks'],
     ['alpha', 'none\n- auto-merge: low', 'goes in, goes in, goes in'],
     ['alpha', 'none\n- auto-merge: none', 'asks, asks, asks'],
   ]) assert.equal(answers(shop(`- stage: ${stage}\n- users: ${users}\n`)), want, `${stage}, ${users}`);
@@ -39,9 +40,18 @@ test('whose project it is comes first: another one always asks, unless its own m
 test('a merge that only collects goes in, one that is the release asks', () => {
   const live = '- stage: production\n- users: two shops\n- auto-merge: low\n';
   const silent = live.replace('- auto-merge: low\n', '');
-  // Live and used: where each merge goes out, all asks but for what they allowed; where main only collects, low goes in.
+  // Live and used: where each merge goes out it is a release, and asks. Was: an allowed low went out with it. Where main only collects, low goes in.
   assert.equal(answers(shop(silent, workflow(MAIN, DEPLOY))), 'asks, asks, asks');
-  assert.equal(answers(shop(live, workflow(MAIN, DEPLOY))), 'goes in, asks, asks');
+  const online = shop(live, workflow(MAIN, DEPLOY));
+  assert.equal(answers(online), 'asks, asks, asks');
+  assert.match(online.says('low'), /goes out to people at once \(\.github\/workflows\/out\.yml\), so it is a release/);
+  // What they allowed covers what changes nothing there: files under .aep/ alone.
+  online.git('switch', '-qc', 'note'); assert.match(online.says('low'), /^asks/, 'a branch that changes nothing yet shows nothing');
+  online.put({ '.aep/notes/door.md': 'The door sticks.\n' }); assert.equal(answers(online), 'goes in, asks, asks');
+  online.git('add', '-A'); online.git('commit', '-qm', 'a note'); assert.equal(answers(online), 'goes in, asks, asks');
+  online.put({ 'src/total.mjs': 'export const total = 2;\n' }); assert.equal(answers(online), 'asks, asks, asks', 'not committed yet, and it counts');
+  online.git('commit', '-qam', 'the total'); assert.equal(answers(online), 'asks, asks, asks');
+  online.git('rm', '-q', 'src/total.mjs'); online.git('commit', '-qm', 'gone'); assert.equal(answers(online), 'asks, asks, asks');
   assert.equal(answers(shop(silent, workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY))), 'goes in, asks, asks');
   // A deploy that follows the checks on main, and one beside a job that waits for a tag.
   assert.equal(answers(shop(silent, workflow('on:\n  workflow_run:\n    workflows: [check]\n    types: [completed]', DEPLOY))), 'asks, asks, asks');
@@ -76,9 +86,11 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   assert.equal(answers(shop(silent, { ...workflow('on:\n  push:\n    tags: ["v*"]', 'run: npx wrangler deploy'), 'wrangler.toml': '' })), 'goes in, asks, asks');
   assert.equal(answers(shop(silent, { ...put('ci', job('    uses: ./.github/workflows/test.yml\n')), ...put('test', 'on: workflow_call\njobs:\n  it:\n    steps:\n      - run: npm test\n'), ...TAGGED })), 'goes in, asks, asks');
   // Names that only sound like a release.
-  for (const step of ['uses: EnricoMi/publish-unit-test-result-action@v2', 'uses: release-drafter/release-drafter@v6']) { assert.equal(answers(shop('- stage: pre-alpha\n- users: none\n', workflow(MAIN, step))), 'goes in, goes in, goes in', step); assert.match(shop(live, workflow(MAIN, step)).says('low'), /^goes in/); }
-  // Only tests run there.
-  assert.equal(answers(shop(live, workflow('on: [push, pull_request]', 'run: npm test'))), 'goes in, asks, asks');
+  for (const step of ['uses: EnricoMi/publish-unit-test-result-action@v2', 'uses: release-drafter/release-drafter@v6']) { assert.equal(answers(shop('- stage: pre-alpha\n- users: none\n', workflow(MAIN, step))), 'goes in, goes in, goes in', step); assert.match(shop(live, workflow(MAIN, step)).says('low'), /^asks, .*nothing shows that main only collects/); }
+  // Only tests run there: how it reaches people can't be seen, so it isn't taken for a main that only collects.
+  const tested = shop(live, workflow('on: [push, pull_request]', 'run: npm test'));
+  assert.equal(answers(tested), 'asks, asks, asks'); assert.match(tested.says(), /Not written in \.aep\/project\.md: release/);
+  assert.equal(answers(shop(`${live}- release: own step: the button at the host\n`, workflow('on: push', 'run: npm test'))), 'goes in, asks, asks');
   const young = '- stage: pre-alpha\n- users: none\n';
   assert.equal(answers(shop(young, workflow('on: push', DEPLOY))), 'goes in, goes in, goes in', 'it reaches nobody');
   assert.match(shop(young, workflow(MAIN, 'run: npm publish')).says('low'), /asks.*can't be taken back/, 'a version that is out stays out');
@@ -86,13 +98,22 @@ test('a merge that only collects goes in, one that is the release asks', () => {
   assert.match(shop('- stage: beta\n- users: none\n- release: own step: the merge that raises the version\n').says(), /whatever its risk[\s\S]*the release step \(the merge that raises the version\) is what reaches people, and that one waits/);
 });
 
-test('what nobody wrote down is taken from what can be seen, and asked about only where somebody may use it', () => {
-  const fresh = shop(null);
-  assert.equal(answers(fresh), 'goes in, goes in, goes in');
-  assert.match(fresh.start('rules'), /whatever its risk[\s\S]*Not written in \.aep\/project\.md: stage, users\.[\s\S]*Ask nothing about it/, 'nothing shows a user, so nobody is asked');
-  fresh.git('tag', 'v0.3.0'); assert.equal(answers(fresh), 'goes in, goes in, asks', 'a version is out, so somebody may use it');
-  assert.match(fresh.says(), /ask once, in larger work with what else you ask, never in a small fix or at a merge/);
-  fresh.git('tag', 'v1.0.0'); assert.equal(answers(fresh), 'asks, asks, asks');
+test('what nobody wrote down counts as live and used, and only an empty project is neither', () => {
+  const empty = shop(null); for (const one of ['package.json', 'src/total.mjs']) empty.git('rm', '-q', one);
+  empty.put({ 'README.md': '# A shop\n' }); empty.git('add', '-A'); empty.git('commit', '-qm', 'nothing yet');
+  assert.equal(answers(empty), 'goes in, goes in, goes in'); assert.doesNotMatch(empty.says(), /Not written/);
+  // Was: nothing showed a user, so all went in; with a version out, low and medium did.
+  const unwritten = shop(null);
+  assert.equal(answers(unwritten), 'asks, asks, asks');
+  assert.match(unwritten.start('rules'), /nobody wrote whether it is live[\s\S]*Not written in \.aep\/project\.md: stage, users, release\.[\s\S]*ask once, in larger work with what else you ask, never in a small fix/);
+  const TAGS = workflow('on:\n  push:\n    tags: ["v*"]', DEPLOY);
+  const out = shop('- check: npm test\n', TAGS); out.git('tag', 'v0.3.0');
+  assert.equal(answers(out), 'asks, asks, asks', 'people have it, and nobody wrote so');
+  assert.equal(answers(shop('- auto-merge: low\n', TAGS)), 'goes in, asks, asks', 'low where they allowed it');
+  assert.equal(answers(shop('- auto-merge: low\n', workflow(MAIN, DEPLOY))), 'asks, asks, asks');
+  // One of the two is known.
+  assert.equal(answers(shop('- stage: pre-alpha\n')), 'goes in, goes in, asks');
+  assert.equal(answers(shop('- users: none\n')), 'goes in, asks, asks');
   const host = shop('- stage: production\n- users: none\n', { 'vercel.json': '{}' });
   assert.match(host.says(), /Not written in \.aep\/project\.md: release/);
   assert.doesNotMatch(shop('- stage: beta\n- users: none\n').says(), /Not written/);
