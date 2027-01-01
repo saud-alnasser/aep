@@ -107,3 +107,10 @@ test('the private page shows a project\'s finish line, without what is private',
   assert.doesNotMatch(page, /landlord/);
   for (const one of ['finish', 'features', 'job']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, `state/page/forms/${one}.md`)));
 });
+
+test('a line has a few words in bold and a sentence; one without bold is all title', async () => {
+  const { named } = await import('../lib/finish.mjs');
+  assert.deepEqual(named('[x] **A guest pays**: At either till, by card. Shown: `test/pay.mjs`'), { title: 'A guest pays', text: 'At either till, by card' });
+  assert.deepEqual(named('[ ] **A guest pays:** At either till. Added: why'), { title: 'A guest pays', text: 'At either till' });
+  assert.deepEqual(named('[ ] A receipt prints. Shown: `test/pay.mjs`'), { title: 'A receipt prints', text: '' });
+});

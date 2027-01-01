@@ -5,7 +5,7 @@ it is accepted; then its lines move here as they are.>
 
 ## <an area, in the product's own words>
 
-- <what somebody can do>. i<the iteration it came in: i3; what came between two, its version: v1.2.1>. Shown: `<the test>`, <or what was tried, where and when>
+- **<what somebody can do>**: <its sentence>. i<the iteration it came in: i3; what came between two, its version: v1.2.1>. Shown: `<the test>`, <or what was tried, where and when>
 - <one nobody asked for, found in the product>. Found, not agreed: <date, where>
 
 ## how well
