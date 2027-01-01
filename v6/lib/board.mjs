@@ -36,6 +36,15 @@ const treesIn = (text) => [...text.matchAll(TREE)].map(([, name]) => name);
 const DOES = /"name":"(?:Write|Edit|MultiEdit|NotebookEdit|WebSearch|WebFetch)"|\bgit\b[^|;&]* commit\b/;
 const words = (one) => (typeof one.message?.content === 'string' ? one.message.content : (one.message?.content ?? []).map((its) => its.text ?? '').join('\n'));
 
+/** What a tool is used for, as far as its name or the first words of its command say it; 'other' for the rest. */
+const ACTS = { write: /^(Write|Edit|MultiEdit|NotebookEdit)$/, read: /^(Read|Grep|Glob|LSP)$/, seek: /^Web(Search|Fetch)$/, run: /^(Bash|PowerShell)$/ };
+function acting(name, command) {
+  const its = Object.keys(ACTS).find((one) => ACTS[one].test(name)) ?? 'other';
+  if (its !== 'run') return its;
+  const word = command.replace(/^(\s*(cd|export|set|timeout) [^;&\n]*(;|&&|\n))+/, '').trim();
+  return /^(git (-C \S+ )?(diff|show|log)|diff|fc)\b/.test(word) ? 'compare' : /^(cat|head|tail|less|sed -n|grep|rg|ls|find|wc|Get-Content|Get-ChildItem|Select-String)\b/.test(word) ? 'read' : 'run';
+}
+
 /** The job that is worked on in a work folder: the one of its name, or the only page that is new there. */
 function jobIn(root, tree) {
   const pages = (at) => ['jobs', 'jobs/done'].flatMap((one) => names(path.join(at, '.aep', one))).filter((one) => one.endsWith('.md'));
@@ -61,14 +70,14 @@ function asked(input) {
  * read one, `made` whose work folder it set up, `prs` it opened, and how its talk stands.
  */
 export function follow(root, file, from = 0) {
-  const its = { to: stat(file)?.size ?? from, jobs: [], last: null, named: null, made: [], prs: {}, does: null, talk: null };
+  const its = { to: stat(file)?.size ?? from, jobs: [], last: null, named: null, made: [], prs: {}, does: null, act: null, talk: null };
   const opened = {};
   let prompt = null;
   let first = true;
   const add = (list, name) => { if (!list.includes(name)) list.push(name); };
   for (const line of its.to > from ? newest(file, from) : []) {
     const talks = /"type":"(user|assistant)"/.test(line);
-    const one = (first || (talks && (!its.talk || /worktrees[\\/]|jobs[\\/]|\/pull\/\d|pull_request/.test(line) || (!its.does && DOES.test(line))))) ? parsed(line) : null;
+    const one = (first || (talks && (!its.talk || /worktrees[\\/]|jobs[\\/]|\/pull\/\d|pull_request/.test(line) || (!its.does && DOES.test(line)) || (!its.act && line.includes('"type":"tool_use"'))))) ? parsed(line) : null;
     // The last line may be half written: it is read again when it is whole.
     if (first && !one) its.to -= Buffer.byteLength(line);
     first = false;
@@ -93,6 +102,7 @@ export function follow(root, file, from = 0) {
     for (const part of uses.reverse()) {
       its.does ??= /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(part.name) || /\bgit\b[^|;&]* commit\b/.test(part.input?.command ?? '') ? 'build' : /^Web(Search|Fetch)$/.test(part.name) ? 'research' : null;
       const command = String(part.input?.command ?? '');
+      its.act ??= acting(part.name, command);
       const trees = /^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell)$/.test(part.name) ? treesIn(command || String(part.input?.file_path ?? '')) : [];
       // A command in the folder where the chat stands.
       if (!trees.length && command) trees.push(...treesIn(one.cwd ?? ''));
@@ -112,7 +122,7 @@ export function follow(root, file, from = 0) {
 }
 
 /** Two parts of one record, the older first. */
-const join = (old, more) => ({ to: more.to, jobs: [...new Set([...old.jobs ?? [], ...more.jobs])], last: more.last ?? old.last ?? null, named: more.named ?? old.named ?? null, made: [...new Set([...old.made ?? [], ...more.made])], prs: { ...old.prs, ...more.prs }, does: more.does ?? old.does ?? null, talk: more.talk ?? old.talk ?? null });
+const join = (old, more) => ({ to: more.to, jobs: [...new Set([...old.jobs ?? [], ...more.jobs])], last: more.last ?? old.last ?? null, named: more.named ?? old.named ?? null, made: [...new Set([...old.made ?? [], ...more.made])], prs: { ...old.prs, ...more.prs }, does: more.does ?? old.does ?? null, act: more.act ?? old.act ?? null, talk: more.talk ?? old.talk ?? null });
 const EMPTY = { jobs: [], made: [], prs: {}, to: 0 };
 
 /** What the hooks noted, as chats with their helpers. A line that isn't whole is passed over. */
@@ -168,6 +178,10 @@ export function running() {
 function runs(pid) { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } }
 /** After this long without a word nobody is said to be at work. A long check writes nothing either. */
 const QUIET = 30 * 60_000;
+/** After this long without a sign it is shown with its eyes closed. */
+const STILL = 5 * 60_000;
+/** One who is at work, as a card shows it: a short name of its own, its kind, and what it does now where that is known. */
+const face = ({ id, kind, act }) => ({ id: id.replace(/^agent-/, '').slice(0, 8), kind, ...(act && act !== 'other' ? { act } : {}) });
 /** How a thread stands, what matters most first. */
 const THREAD = ['needs', 'works', 'paused', 'off', 'done'];
 const READER = /reader$|review/i;
@@ -317,13 +331,14 @@ export function board(from, clean = (text) => text) {
       const spoke = (its) => Date.now() - its < QUIET;
       const jobs = did.jobs;
       const on = its?.status ? its.status !== 'idle' : Boolean(up && did.talk && did.talk.at > (chat.quiet ?? 0) && !did.talk.off && (spoke(seen) || did.talk.asks));
+      const sign = (last, act, on) => ({ on: Boolean(on && spoke(last)), act: Date.now() - last > STILL ? 'quiet' : act });
       const helpers = [...chat.helpers.entries()].map(([id, one]) => {
         const its = fresh ? catchUp(one.file, one.did) : one.did;
         // One that has shown no folder yet belongs to the chat's job, where that has only one.
         const own = its.jobs.length ? its.jobs : its.named ? [its.named] : jobs.length === 1 ? jobs : [];
-        return { id, type: one.type, kind: doing(one.type, its.does), from: one.from, jobs: own, last: its.last ?? own.at(-1), prs: its.prs, on: Boolean(up && !one.over && spoke(Math.max(one.from ?? 0, fresh ? stat(one.file)?.mtimeMs ?? 0 : 0))) };
+        return { id, type: one.type, kind: doing(one.type, its.does), from: one.from, jobs: own, last: its.last ?? own.at(-1), prs: its.prs, ...sign(Math.max(one.from ?? 0, fresh ? stat(one.file)?.mtimeMs ?? 0 : 0), its.act, up && !one.over) };
       });
-      return { id: chat.id, file: chat.file, page: its?.page ?? chat.page, name: its?.name ?? chat.name, entry: its?.entry ?? chat.entry, up: Boolean(up), seen: seen || chat.at, on, asks: Boolean(on && (its?.status ? its.status === 'waiting' : did.talk.asks)), for: its?.for, question: Array.isArray(did.talk?.asks) ? did.talk.asks : null, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, kind: doing(null, did.does), helpers, chat: fresh ? chatOf(chat.file) : null };
+      return { id: chat.id, file: chat.file, page: its?.page ?? chat.page, name: its?.name ?? chat.name, entry: its?.entry ?? chat.entry, up: Boolean(up), seen: seen || chat.at, on, asks: Boolean(on && (its?.status ? its.status === 'waiting' : did.talk.asks)), for: its?.for, question: Array.isArray(did.talk?.asks) ? did.talk.asks : null, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, kind: doing(null, did.does), act: seen && Date.now() - seen > STILL ? 'quiet' : did.act, helpers, chat: fresh ? chatOf(chat.file) : null };
     });
   }
 
@@ -360,7 +375,7 @@ export function board(from, clean = (text) => text) {
       failed: check === 'failed',
       checking: reader ? { say: 'A second look', at: reader.from } : pr && !pr.draft && open ? { say: `Pull request ${pr.number} waits to go in` } : one.state === 'finished' ? { say: 'Finished, not in main yet' } : check === 'passed' ? { say: 'Its check passed' } : null,
       ticks: new Set(ticked ? [...ticked.must.all, ...ticked.may.all].filter((entry) => /^\[x\]/i.test(entry)).map(plainly) : []),
-      pr: pr?.number, pull: pr?.url, now: now.length + busy.length, crew: [...now, ...busy].map((who) => who.kind),
+      pr: pr?.number, pull: pr?.url, now: now.length + busy.length, crew: [...now, ...busy].map(face),
       // Counted only where the chat that set its folder up was noted, so that nobody before it is missed.
       worked: mine.some((chat) => chat.made.includes(name)) ? [...mine.filter((chat) => chat.jobs.includes(name)), ...helpers].map((who) => who.id) : null,
       seen: Math.max(0, ...mine.map((chat) => chat.seen)),
@@ -417,7 +432,7 @@ export function board(from, clean = (text) => text) {
     }
     const now = open.reduce((sum, one) => sum + one.now, 0);
     if (now) its.now = now;
-    const crew = (fix) => { if (now) { its.crew = {}; for (const one of open.flatMap((job) => job.crew)) { const kind = fix && one === 'build' ? 'repair' : one; its.crew[kind] = (its.crew[kind] ?? 0) + 1; } } };
+    const crew = (fix) => { if (now) its.crew = open.flatMap((job) => job.crew).map((one) => (fix && one.kind === 'build' ? { ...one, kind: 'repair' } : one)); };
     const needs = open.find((one) => one.needs && one.sees.look !== 'ask') ?? open.find((one) => one.needs);
     const failed = under.find((one) => one.failed);
     const check = under.filter((one) => one.checking || one.ticks.has(text));
@@ -550,11 +565,9 @@ export function board(from, clean = (text) => text) {
     const beside = (job) => !job.lines.some((text) => planned.has(text));
     const extra = [...threads].filter(([, one]) => one.known && one.jobs.every(beside)).sort(([, a], [, b]) => b.at - a.at);
     const loose = extra.map(([id, one]) => {
-      const crew = {};
-      for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
-      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, thread: one.state, ...facts(one.jobs), ...one.jobs.find((job) => job.open && job.needs)?.sees, ...calls(one), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, thread: one.state, ...facts(one.jobs), ...one.jobs.find((job) => job.open && job.needs)?.sees, ...calls(one), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew: one.who.map(face) } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
     }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
-      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...one.sees } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
+      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...one.sees } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: one.crew } : {}),
     })));
     return {
       id: where(root).id,
@@ -573,7 +586,7 @@ export function board(from, clean = (text) => text) {
     const files = [...homes(root), ...trees.map((one) => path.join(one, '.aep'))].flatMap((one) => [mark(path.join(one, 'finish.md')), mark(path.join(one, 'features.md'))]).concat(mark(path.join(root, '.aep/project.md')));
     const jobs = jobsOf(root).map((one) => `${one.file} ${one.at} ${one.state}`);
     const away = outside(root).flatMap((one) => names(path.join(one, 'jobs')).map((name) => mark(path.join(one, 'jobs', name))));
-    const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.question, one.chat, one.helpers.map((helper) => helper.kind)])}`);
+    const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.act, one.question, one.chat, one.helpers.map((helper) => [helper.kind, helper.act])])}`);
     return JSON.stringify([its?.branch, mark(path.join(store, 'logs/HEAD')), mark(path.join(store, 'packed-refs')), mark(path.join(store, 'aep/checks')), new Date().getDate(), own, files, jobs, away, live]);
   }
 

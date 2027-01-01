@@ -6,7 +6,7 @@ function listen(first) {
   const rest = () => (cut ? split(all).slice(cut).join(' ') : all);
   const settle = () => { clearTimeout(timer); if (!old) return; const was = old; old = null; was.take(rest()); was.end(); cut = split(all).length; };
   const end = (why = '') => { if (over) return; over = true; settle(); if (rest()) port.take(rest()); hear = null; port.end(why); };
-  const halt = async () => { try { (await stop)?.(); } catch { /* it has ended */ } };
+  const halt = async () => { try { await (await stop)?.(); } catch { /* it has ended */ } };
   /** At once: what was heard stays as it stands there. */
   const leave = () => { if (over) return; over = true; clearTimeout(timer); old?.end(); hear = null; port.end(); halt(); };
   hear = {

@@ -72,7 +72,7 @@ function light(state) {
 document.addEventListener('click', (event) => { const one = event.target.closest('#thr button'); if (one) light(lit === one.dataset.state ? '' : one.dataset.state); else if (lit && !event.target.closest('.card, #pane, #full')) light(''); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && lit) light(''); });
 const idea = make('span', '', 'own'); idea.append(draw(OWN), 'its own idea');
-$('key').append(...Object.entries(KIND).slice(0, 4).map(([kind, word]) => { const its = make('span'); its.append(draw(BOT, 24, `k-${kind}`), word); return its; }), idea);
+$('key').append(...Object.entries(KIND).slice(0, 4).map(([kind, word]) => { const its = make('span'); its.append(bot({ kind }), word); return its; }), idea);
 
 /** Nothing stands here yet: a new project, or nothing planned after what is there. */
 function empty() {

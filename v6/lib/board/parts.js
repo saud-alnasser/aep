@@ -20,9 +20,9 @@ function bar(title, ...more) { const its = make('div', '', 'bar-top'); its.appen
 const ARROW = ['<path d="M14.5 6l-6 6 6 6"/>', '<path d="M9.5 6l6 6-6 6"/>'];
 
 /* signs */
-const BOT = '<g class="bd"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4"/><path class="eyes" d="M9 13v2M15 13v2"/><path class="tk" d="M8.5 14.2l2.4 2.3 4.6-4.8"/></g>';
+const BOT = '<g class="bd"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4"/><path class="eyes" d="M9 13v2M15 13v2"/><path class="tk" d="M8.5 14.2l2.4 2.3 4.6-4.8"/></g><circle class="rg" cx="12" cy="4" r="2"/>';
 /** What the agent added by itself: its head with a plus. */
-const OWN = '<rect x="2.5" y="9" width="14" height="11.5" rx="3.8"/><path d="M7 13.8v2M12 13.8v2"/><path class="pl" d="M19 2.5v7M15.5 6h7"/>';
+const OWN = '<rect x="2.5" y="9" width="14" height="11.5" rx="3.8"/><path class="ey" d="M7 13.8v2M12 13.8v2"/><path class="pl" d="M19 2.5v7M15.5 6h7"/>';
 /** How a card stands. The signs are all here, and what each is called. */
 const SIGN = {
   next: ['', '<circle cx="12" cy="12" r="8.5"/>'],
@@ -36,6 +36,10 @@ const sign = (mood) => draw(SIGN[mood][1], 24, `sign s-${mood}`);
 /** The computer a thread runs on, with a dot: it runs, it rests, it isn't there. */
 const PC = { needs: 'g', works: 'g', paused: 'y', off: 'r' };
 const computer = (thread) => draw(`<path d="M13 6.5H6.5a2 2 0 0 0-2 2V16h15v-4M2.5 20h19"/><circle class="pc ${PC[thread]}" cx="19" cy="6" r="3.6"/>`);
+/** How an agent of each kind moves where it isn't known what it does at the moment, and what it may be doing. */
+const WAY = { build: 'write', research: 'seek', check: 'compare', repair: 'fix', some: '' };
+const ACT = { write: 'writing', read: 'reading', run: 'running something', seek: 'looking something up', compare: 'comparing', quiet: 'quiet for a while' };
+const bot = ({ id = '', kind, act }, name = '') => { const its = draw(BOT, 24, `k-${kind} ${name}`.trim()); its.dataset.id = id; its.dataset.act = act ?? WAY[kind]; return its; };
 const KIND = { build: 'building', research: 'researching', check: 'checking', repair: 'repairing', some: 'at work' };
 /** The checklist fills as tasks get done: its first tick, then the other; blue where one is in work. */
 const jobSign = (over, all, on) => draw(`<path class="${over ? 'ok' : on ? 'go-on' : ''}" d="M4 7l2 2 3.5-4"/><path class="${over === all ? 'ok' : over && on ? 'go-on' : ''}" d="M4 17l2 2 3.5-4"/><path d="M13 7h7M13 17h7"/>`);

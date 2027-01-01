@@ -20,6 +20,23 @@ const lineOf = (card) => says(card) || { done: 'Finished', next: 'Waiting' }[car
 /** What a card's piece of the line looks like, from the furthest to the one that waits. */
 const HUES = ['h-done', 'h-check', 'h-ask', 'h-fix', 'h-work', 'h-still', ''];
 const hue = (card) => { const how = mood(card); return answered(card) ? 'h-check' : how === 'done' ? 'h-done' : how === 'needs' ? 'h-ask' : how === 'paused' || how === 'off' ? 'h-still' : { check: 'h-check', fix: 'h-fix', next: '' }[card.state] ?? 'h-work'; };
+/** The agents of a card. Each stays the one it is: a new one drops in, one that is done nods with a tick and leaves, one that fell silent just goes. */
+function robots(box, faces, more, live) {
+  const old = new Map([...box.querySelectorAll('svg[data-id]:not(.bye)')].map((its) => [its.dataset.id, its]));
+  faces.forEach((face, i) => {
+    let its = old.get(face.id); old.delete(face.id);
+    if (!its?.classList.contains(`k-${face.kind}`)) { const now = bot(face, live && !its && face.id !== 'rest' ? 'in' : ''); if (its) its.replaceWith(now); its = now; }
+    const act = face.act ?? WAY[face.kind]; if (its.dataset.act !== act) its.dataset.act = act;
+    const at = box.querySelectorAll('svg[data-id]:not(.bye)')[i]; if (at !== its) box.insertBefore(its, at ?? box.querySelector('em'));
+  });
+  for (const [id, its] of old) {
+    its.remove();
+    if (!live || more > 0 || still.matches || id === 'rest' || its.dataset.act === 'quiet' || faces.length > 2 || box.querySelector('.bye')) continue;
+    its.setAttribute('class', 'bye'); box.append(its); setTimeout(() => its.remove(), 900);
+  }
+  const rest = more > 0 ? `+${more}` : ''; const em = box.querySelector('em');
+  if ((em?.textContent ?? '') !== rest) { em?.remove(); if (rest) box.append(make('em', rest)); }
+}
 function paint(one, fresh) {
   const { el, card } = one;
   const how = mood(card);
@@ -31,15 +48,14 @@ function paint(one, fresh) {
   set(one.say, lineOf(card));
   // Who is at it: three faces at most, first one of each kind. A thread that rests is there with one.
   const live = card.state !== 'next' && card.state !== 'done';
-  const crew = live ? card.crew ?? (/^(paused|off)$/.test(card.thread) ? { some: 1 } : {}) : {};
-  const kinds = Object.keys(KIND).filter((kind) => crew[kind]);
-  const n = kinds.reduce((sum, kind) => sum + crew[kind], 0);
-  const faces = [...kinds, ...kinds.flatMap((kind) => Array(crew[kind] - 1).fill(kind))].slice(0, 3).sort((x, y) => kinds.indexOf(x) - kinds.indexOf(y));
+  const crew = live ? card.crew ?? (/^(paused|off)$/.test(card.thread) ? [{ id: 'rest', kind: 'some' }] : []) : [];
+  const first = Object.keys(KIND).flatMap((kind) => crew.find((its) => its.kind === kind) ?? []);
+  const faces = [...first, ...crew.filter((its) => !first.includes(its))].slice(0, 3).sort((x, y) => first.findIndex((its) => its.kind === x.kind) - first.findIndex((its) => its.kind === y.kind));
   const dev = card.state === 'done' ? card.worked : live && card.thread !== 'done' ? card.thread : undefined;
   // Of several threads the one that waits for the person is opened, else the one that was last at it.
   const page = card.chats?.[0]?.page;
   const look = LOOK[card.look] && card.look;
-  const key = JSON.stringify([crew, dev, look, look && [card.title, card.tries, card.files?.length, answered(card)]]);
+  const key = JSON.stringify([dev, look, look && [card.title, card.tries, card.files?.length, answered(card)]]);
   if (one.key !== key) {
     one.key = key;
     // A file of the project can be had only where board.mjs gives the page.
@@ -52,11 +68,12 @@ function paint(one, fresh) {
       press.setAttribute('aria-label', `${word}: ${card.title}`); if (away) press.setAttribute('aria-disabled', true);
       if (answered(card)) press.append(make('span', '', 'dot has'));
     }
-    one.bots.replaceChildren(...(press ? [press] : []), ...(press ? [] : faces).map((kind) => draw(BOT, 24, `k-${kind}`)), ...(n > 3 && !press ? [make('em', `+${n - 3}`)] : []));
-    hints(one.bots, card.now && !press ? kinds.map((kind) => `${crew[kind]} ${KIND[kind]}`).join(', ') : '');
+    one.bots.querySelector('.start')?.remove(); if (press) one.bots.prepend(press);
     one.dev.replaceChildren(...(typeof dev === 'number' ? [draw(BOT), String(dev)] : dev ? [computer(dev)] : []));
     hints(one.dev, typeof dev === 'number' ? `${many(dev, 'agent')} worked on it` : dev ? `${S.computer}, ${{ g: 'connected', y: 'paused', r: 'not running' }[PC[dev]]}` : '');
   }
+  robots(one.bots, look ? [] : faces, look ? 0 : crew.length - faces.length, !fresh && el.isConnected && !look);
+  hints(one.bots, card.now && !look ? [...crew.reduce((all, { kind, act }) => { const its = `${big(KIND[kind])}${ACT[act] ? `, ${ACT[act]}` : ''}`; return all.set(its, (all.get(its) ?? 0) + 1); }, new Map())].map(([its, n]) => (n > 1 ? `${n} × ${its}` : its)).join('\n') : '');
   const said = JSON.stringify([card.jobs, card.over, how === 'works', card.pr, card.pull, card.pulled, card.added, page, card.title, card.about]);
   if (one.facts.dataset.key !== said) {
     one.facts.dataset.key = said;

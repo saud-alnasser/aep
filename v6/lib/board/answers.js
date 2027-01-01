@@ -2,7 +2,7 @@
  * The way into the chat, where there is one: a second script of this page may set it to `{ send: async (text) => true | false,
  * listen: null | (onWords, onEnd) => stop }`. `onWords(text, final)` gets all that was heard since the last final words, also while it is
  * still a guess; an empty text says that it listens now. `onEnd(why)` says that it ended by itself, with a sentence for the person or with
- * none. Without a door a message is copied, for them to paste; without `listen` there is no microphone.
+ * none. What `stop` gives back may be a promise that is kept once the last words are in. Without a door a message is copied, for them to paste; without `listen` there is no microphone.
  */
 let door = null;
 const MOST = 4000; // bytes that one message into the chat may have

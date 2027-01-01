@@ -242,9 +242,10 @@ test('an agent has the colour of what it does: by its kind, or by what it last d
   at.note('SessionStart', { source: 'startup' });
   at.chat.ran(`git worktree add -q -b 12-orders ${TREE} main`);
   at.put({ [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS) });
-  assert.deepEqual(at.card(ORDERS).crew, { some: 1 });
+  const kinds = () => at.card(ORDERS).crew.map((one) => one.kind).sort();
+  assert.deepEqual(kinds(), ['some']);
   at.chat.use('WebSearch', { query: 'bread' });
-  assert.deepEqual(at.card(ORDERS).crew, { research: 1 });
+  assert.deepEqual(kinds(), ['research']);
   at.chat.write(`${TREE}/list.mjs`, '1');
   const folder = path.join(at.record.replace(/\.jsonl$/, ''), 'subagents');
   fs.mkdirSync(folder, { recursive: true });
@@ -252,7 +253,25 @@ test('an agent has the colour of what it does: by its kind, or by what it last d
     fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: `Look in ${TREE}, and search the web` } })}\n`);
     at.note('SubagentStart', { agent_id: id, agent_type: type });
   }
-  assert.deepEqual(at.card(ORDERS).crew, { build: 1, research: 1, check: 1, some: 1 });
+  assert.deepEqual(kinds(), ['build', 'check', 'research', 'some']);
+});
+
+test('what an agent does at this moment comes from the last tool it used, and one that is silent for a while is quiet', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  const act = () => at.card(ORDERS).crew[0].act;
+  at.chat.ran(`git worktree add -q -b 12-orders ${TREE} main`);
+  at.put({ [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS) });
+  assert.equal(act(), 'run');
+  const { id } = at.card(ORDERS).crew[0];
+  for (const [name, input, now] of [['WebSearch', { query: 'bread' }, 'seek'], ['Read', { file_path: 'a.mjs' }, 'read'], ['Bash', { command: `cd ${TREE} && git diff` }, 'compare'], ['Bash', { command: 'cat a.mjs' }, 'read'], ['Edit', { file_path: `${TREE}/a.mjs` }, 'write'], ['SomethingNew', {}, undefined]]) {
+    at.chat.use(name, input);
+    assert.equal(act(), now, name);
+  }
+  assert.equal(at.card(ORDERS).crew[0].id, id, 'it is the same one all the time');
+  const then = (Date.now() - 6 * 60_000) / 1000;
+  fs.utimesSync(at.record, then, then);
+  assert.equal(act(), 'quiet');
 });
 
 test('an iteration carries its version: what it becomes, what it went out as, and what came between two', async () => {
