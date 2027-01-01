@@ -525,8 +525,9 @@ export function board(from, clean = (text) => text) {
   function same(tag, its) {
     const marks = ['logs/HEAD', 'packed-refs', 'refs/tags', 'refs/heads'].map((one) => mark(path.join(its?.store ?? root, one))).join(' ');
     return once(`same ${tag}`, marks, () => {
-      const main = (ask(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').find((name) => name && isMain(its, name));
-      return Boolean(main) && [`v${tag}`, tag].some((name) => ask(root, 'rev-parse', '-q', '--verify', `refs/tags/${name}`) && ask(root, 'patterns', 'diff', '--name-only', `refs/tags/${name}`, `refs/heads/${main}`, '--', '.', ':(exclude).aep')?.trim() === '');
+      const tags = its ? [`v${tag}`, tag].filter((name) => ref(its.store, `refs/tags/${name}`)) : [];
+      const main = tags.length && (ask(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').find((name) => name && isMain(its, name));
+      return Boolean(main) && tags.some((name) => ask(root, 'patterns', 'diff', '--name-only', `refs/tags/${name}`, `refs/heads/${main}`, '--', '.', ':(exclude).aep')?.trim() === '');
     });
   }
 
