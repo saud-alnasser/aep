@@ -55,7 +55,7 @@ function notes(root) {
     return names.filter((name) => !known.includes(`${shown}${name}`)).map((name) => {
       const [, head = ''] = /^---\n([\s\S]*?)\n---/.exec(read(path.join(folder, name))) ?? [];
       const line = (its) => new RegExp(`^${its}: *(.+)$`, 'm').exec(head)?.[1];
-      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('checked') ? ` (checked ${line('checked')})` : ''}`;
+      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('about') ? `; for ${line('about').slice(0, 120)}` : ''}${line('checked') ? ` (checked ${line('checked')})` : ''}`;
     });
   };
   const home = process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');

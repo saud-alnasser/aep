@@ -67,7 +67,7 @@ test('notes stand with their moment, the person\'s too, and none twice', () => {
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(path.join(theirs, 'ovens.md'), '---\nwhen: heat\n---\n');
   const said = at.start('notes');
-  assert.match(said, /`\.aep\/notes\/till\.md`: the till is counted \(checked 2026-12-20\)/);
+  assert.match(said, /`\.aep\/notes\/till\.md`: the till is counted; for src\/total\.mjs \(checked 2026-12-20\)/);
   assert.match(said, /bare\.md`: no `when:` line[\s\S]*`~\/\.aep\/notes\/ovens\.md`: heat/);
   assert.doesNotMatch(said, /known/);
   at.put(Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`.aep/notes/n${i}.md`, `---\nwhen: ${'x'.repeat(200)}\n---\n`])));
