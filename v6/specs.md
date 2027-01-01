@@ -23,10 +23,19 @@ question (`lib/places.mjs`): unsaved work in a work folder it saves first. An or
 table of commands and in jobs; the gaps are named in the README above this folder.*
 
 **A job** has a page of its own when it is more than a small fix (`forms/job.md`). It comes back
-after a shortened chat. A large one lists what the person asked for, so that nothing is lost
+after a shortened chat. It lists the person's wishes, so that nothing is lost
 without a decision. *Tried in a long job, shortened three times.* Its goal is the outcome in the person's own sense, with
 their number, and a few lines that are true or false only where a guess would miss it; its limits hold what must stay; its proof
 begins with the whole, used once. *This form is judgement: no study has tested it.*
+
+**The finish line** (`pages/work/finish-line.md`, `forms/finish.md`, `forms/features.md`). A product, or work of several jobs, has one page for
+the version now and one for what it already does. The person agrees to the lines; a wish in between goes to the next version; done is
+done, and is changed on purpose, was / is. What a person didn't name and would expect is added and said; what is large or costs something is
+asked. Before a version closes, the product is held against the lists. Each line stands in one file at a time. `lib/finish.mjs` counts;
+a tick without a proof, or whose test is gone, is "not known". It doesn't run the tests, and the look at the product can't see how
+something behaves inside a page or a command that is listed. Others who change the project without AEP write nothing: their
+changes are laid against the lists (`pages/work/with-others.md`). A project on its way is brought there by `pages/work/half-built.md`.
+*TRIED*
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of

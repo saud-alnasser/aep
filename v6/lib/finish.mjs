@@ -48,16 +48,17 @@ export function far(root, folder = path.join(root, '.aep')) {
     const unknown = ticked.filter((one) => lacks(one, root));
     return { all, unknown, done: ticked.length - unknown.length };
   };
-  const features = Object.entries(its).filter(([name]) => name && name !== 'versions').flatMap(([, all]) => all).filter((one) => !/\bProposed\.?$/.test(one));
+  const features = Object.entries(its).filter(([name]) => !/^(|versions|how well)$/.test(name)).flatMap(([, all]) => all);
+  const held = [...features, ...its['how well'] ?? []].filter((one) => !/\bProposed\.?$/.test(one));
   const lines = [...at.must ?? [], ...at.may ?? []];
   return {
     title: /^# +(.+?)\s*$/m.exec(finish ?? '')?.[1],
     agreed: (at[''] ?? []).map((one) => /^agreed: *(.+)$/i.exec(one)?.[1]).find(Boolean),
     must: of('must'), may: of('may'),
-    broken: [...lines, ...features].filter((one) => /\bBroken:/.test(one)),
+    broken: [...lines, ...held].filter((one) => /\bBroken:/.test(one)),
     open: lines.filter((one) => /^\[ \]/.test(one)),
     next: (at.next ?? []).length, someday: (at.someday ?? []).length,
-    features, loose: features.filter((one) => lacks(one, root)),
+    features, loose: held.filter((one) => lacks(one, root)),
   };
 }
 
@@ -76,7 +77,7 @@ export function inWords(its) {
     const unknown = must.unknown.length + may.unknown.length;
     said.push(`${its.title}. ${agreed ? `Agreed ${its.agreed.slice(0, 10)}${then && then !== now ? ` with ${then} lines, now ${now}` : ''}` : 'A draft: the person has not agreed to it yet'}. Done: ${count(must)} that must${may.all.length ? `, ${count(may)} that may` : ''}${unknown ? `; ${unknown} ticked but not known` : ''}${its.broken.length ? `; ${its.broken.length} in repair` : ''}. Waiting: ${its.next} for the next version, ${its.someday} for someday.`);
   }
-  if (its.features.length) said.push(`Accepted before: ${its.features.length} feature${its.features.length === 1 ? '' : 's'}${its.loose.length ? `, ${its.loose.length} of them not known` : ''}.`);
+  if (its.features.length) said.push(`Accepted before: ${its.features.length} feature${its.features.length === 1 ? '' : 's'}${its.loose.length ? `, ${its.loose.length} not known` : ''}.`);
   return said.join(' ');
 }
 

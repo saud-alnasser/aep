@@ -45,6 +45,7 @@ const LIST = `# What the shop does
 ## how well
 
 - A sale takes ten seconds. Proposed
+- A sale is never counted twice. v1
 
 ## versions
 
@@ -55,9 +56,9 @@ const far = (at, folder = at.root) => at.run('lib/finish.mjs', {}, [folder]);
 test('how far a version is comes from its lines, and a tick without a standing proof is not known', () => {
   const at = make({ files: { '.aep/finish.md': PAGE, '.aep/features.md': LIST, 'test/pay.mjs': '' } });
   const said = far(at).out;
-  assert.match(said, /Agreed 2027-01-03 with 4 lines, now 6\. Done: 2 of 5 that must, 0 of 1 that may; 2 ticked but not known; 1 in repair\. Waiting: 1 for the next version, 1 for someday\. Accepted before: 2 features, 1 of them not known\./);
+  assert.match(said, /Agreed 2027-01-03 with 4 lines, now 6\. Done: 2 of 5 that must, 0 of 1 that may; 2 ticked but not known; 1 in repair\. Waiting: 1 for the next version, 1 for someday\. Accepted before: 2 features, 2 not known\./);
   assert.match(said, /In repair:\n- A till opens\n/);
-  assert.match(said, /The day closes once \(test\/gone\.mjs is gone\)\n- A receipt prints \(nothing shows it\)\n- A discount by hand \(nothing shows it\)/);
+  assert.match(said, /The day closes once \(test\/gone\.mjs is gone\)\n- A receipt prints \(nothing shows it\)\n- A discount by hand \(nothing shows it\)\n- A sale is never counted twice/);
   assert.match(said, /Open:\n- A refund names who gave it\n- A sound when it is paid/);
   assert.match(at.start('rules'), /finish-line\.md/);
   assert.match(at.start('rules'), /Done: 2 of 5 that must/);

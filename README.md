@@ -32,6 +32,10 @@ With `--away` it goes, and your wishes and notes stay. Tried on Windows only so 
 A small fix is simply done. For new or large work the agent first asks what would change the result, and "you decide"
 is an answer. Each job has a folder of its own too, so two chats never collide.
 
+**A product has a finish line.** From a rough idea the agent asks a little, builds something to try, and lays out what this
+version will do, with what you didn't think of. You agree to it. A wish on the way goes to the next version, "do this
+first" goes to the top, and "how far are we?" is counted, never guessed. What was accepted stays, and is changed only on purpose.
+
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
 Every change that isn't small gets one look by an agent that didn't make it.
 
@@ -48,6 +52,8 @@ Plain text, and you can read and change every line.
 <project>/.aep/        in one project; it works without, too
   rules.md               its own rules
   project.md             how far along it is, its goals, its check
+  finish.md              what this version must do, and what comes later
+  features.md            what it already does, and how that was shown
   jobs/                  a page for each larger job: goal, limits, proof, decisions, what is next
   notes/                 what the next agent would have to find out again
   scratch/  worktrees/   tries and work folders; gone when the job is in main
@@ -93,6 +99,8 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
 
 **The rest**
 
+- The list of what a product does is held against its pages, commands, settings and saved data before a version closes. How
+  something behaves inside one of them it can't see, and it can't promise to find all you forgot.
 - In another tool than Claude Code the pages work, since they are plain text: have it read `v6/pages/aep.md` first. The
   programs don't, and so neither do the stops, nor what comes back after a long chat is shortened.
 - Your wishes and notes stand on this computer alone. AEP makes no copy of them elsewhere.

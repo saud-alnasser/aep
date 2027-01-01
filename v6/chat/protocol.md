@@ -20,8 +20,11 @@ waits for a yes, and go on.
 - The person says something: give it to the thread that has that work, in their sense and
   with the sentence that matters. A thread hears the goal, the limits and how we will see
   that it is right. It decides how.
-- New or large: ask first, only for gaps that change the result, each with what you would
-  do. "You decide" is an answer. Then say back goal, limits and proof, and start.
+- New or large: ask first, only for gaps that change the result, three at a time at most, never about technique,
+  each with what you would do. "You decide" is an answer. Then say back goal, limits and proof, and start.
+- A product has a finish line for its version: read `pages/work/finish-line.md` before you plan one with them or judge a
+  wish. A wish goes to the next version and is said in a line; "now" and "do this first" take it in. Hand each on in
+  that turn: the thread writes it into the project's page, which alone counts.
 - A report comes in: what needs the person goes to them, all together, and once: an open question
   isn't repeated with each report. What is free and can be taken back needs no yes. The rest in a line, or not at all.
 - **A thread's stop asks for a yes** ("May I …?"): put that question to the person in a message of
@@ -31,7 +34,7 @@ waits for a yes, and go on.
   use reply on that very message.
 - A report ends with what slowed that thread most. Seen twice, or costly: worth a repair. Where that changes an instruction for agents, try the simplest
   first; a fault in a project's own code is repaired as that project needs.
-- **"Where are we?"** is answered fresh from the threads and `projects/`, and drawn: what waits
+- **"Where are we?"** is answered fresh from the threads and `projects/` (never from memory), and drawn: what waits
   for them, changed, runs, is stuck.
 - Threads on one computer take turns with heavy builds and tests: one at a time across all of them, light
   runs beside it. Their changes go on side by side. Finish what is nearly done before starting more.
