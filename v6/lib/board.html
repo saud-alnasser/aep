@@ -100,18 +100,24 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 /* one tooltip: a small label centred above exactly what is pointed at */
 #tip{position:fixed;z-index:30;left:0;top:0;width:max-content;max-width:230px;padding:4px 8px;border-radius:7px;background:light-dark(#fff,#333);color:var(--ink);font-size:12px;line-height:16px;text-wrap:balance;text-align:center;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1c),0 4px 12px light-dark(#0000001a,#00000059);overflow-wrap:anywhere;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden}#tip.on{opacity:1;visibility:visible;transition:opacity .12s ease-out}
 /* what a card wants looked at stands beside the board, which goes on: it dims nothing and takes no focus */
-#pane{position:fixed;z-index:15;inset:12px 12px 12px auto;width:min(390px,calc(100vw - 24px));display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:light-dark(#fff,#242424);color:var(--ink);box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1f),0 12px 40px light-dark(#0000001f,#00000066);transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .18s,width .26s cubic-bezier(.2,.8,.2,1),visibility .26s}#pane.shut{transform:translateX(24px);opacity:0;visibility:hidden}#pane.big{width:calc(100vw - 24px)}
+#pane{position:fixed;z-index:15;inset:12px 12px 12px auto;width:min(390px,calc(100vw - 24px));display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:light-dark(#fff,#242424);color:var(--ink);box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1f),0 12px 40px light-dark(#0000001f,#00000066);transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .18s,width .26s cubic-bezier(.2,.8,.2,1)}#pane.shut{transition:transform .26s,opacity .18s,visibility .26s;transform:translateX(24px);opacity:0;visibility:hidden}#pane.big{width:calc(100vw - 24px)}
 #pane header{gap:2px;min-height:0;padding:10px 10px 10px 16px;flex-wrap:nowrap}#pane header b{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pane header span{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
 .x{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:var(--mut);cursor:pointer}.x:hover{background:light-dark(#0000000f,#ffffff14);color:var(--ink)}.x svg{width:16px;height:16px}
-#pane .body{flex:1;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#pane .body>*{flex:none}#pane .q{margin:2px 16px 14px;font-size:17px;font-weight:600;line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}#pane .q.long{font-size:14px;font-weight:400;line-height:1.55;text-wrap:auto}#pane.turn .body{animation:turnin .2s ease-out}@keyframes turnin{from{opacity:0;transform:translateX(8px)}}.card.shown{box-shadow:0 0 0 1.5px var(--ask)}
-#pane footer{padding:11px 16px;border-top:1px solid var(--edge);font-size:13px;color:var(--mut)}#pane footer b{font-weight:500;color:var(--ink)}#pane.big .body>:not(.two,iframe){width:calc(100% - 32px);max-width:620px;margin-inline:auto}#pane .why{margin:0 16px 16px;color:var(--mut);font-size:13px}#pane .body>a{color:inherit;margin:0 16px 16px;overflow-wrap:anywhere}#pane .body>iframe{flex:1;width:100%;min-height:200px;border:0;border-top:1px solid var(--edge);background:#fff}
+#pane .body{flex:1;padding-bottom:6px;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#pane .body>*{flex:none}#pane .q{margin:2px 16px 14px;font-size:17px;font-weight:600;line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}#pane .q.long{font-size:14px;font-weight:400;line-height:1.55;text-wrap:auto}#pane.turn .body{animation:turnin .2s ease-out}@keyframes turnin{from{opacity:0;transform:translateX(8px)}}.card.shown{box-shadow:0 0 0 1.5px var(--ask)}
+#pane.big .body>:not(.two,iframe){width:calc(100% - 32px);max-width:620px;margin-inline:auto}#pane .why{margin:0 16px 16px;color:var(--mut);font-size:13px}#pane .body>a{color:inherit;margin:0 16px 16px;overflow-wrap:anywhere}#pane .body>iframe{flex:1;width:100%;min-height:200px;border:0;border-top:1px solid var(--edge);background:#fff}
 #pane pre{margin:0 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,monospace}#pane h3{margin:0 16px 6px;font-size:13px;font-weight:500;color:var(--mut)}
 .two{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:0 16px 16px}.shot{position:relative;display:block;padding:0;border:0;background:none;color:inherit;text-align:start;cursor:zoom-in}.shot.film{cursor:pointer}.shot>:is(img,video){display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:9px;background:var(--lane);transition:filter .15s}.shot:hover>:is(img,video){filter:brightness(1.1)}.shot:focus-visible{outline-offset:3px;border-radius:9px}.shot span{display:block;margin-top:6px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shot>svg{position:absolute;left:50%;top:calc(50% - 12px);width:34px;height:34px;padding:7px;transform:translate(-50%,-50%);border-radius:50%;background:#000000a6;color:#fff}.shot em{position:absolute;left:7px;top:7px;padding:1px 6px;border-radius:5px;background:#000000a6;color:#fff;font-size:11px;font-weight:600;line-height:16px}
-.opts{display:grid;gap:8px;padding:0 16px 10px}.opt{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:11px 13px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--edge);color:inherit;text-decoration:none;overflow-wrap:anywhere;transition:background .15s}a.opt:hover{background:light-dark(#00000008,#ffffff0d)}.opt .no{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:light-dark(#0000000d,#ffffff14);font-size:12px;color:var(--mut)}.opt b{font-weight:600}.opt em{font-size:12px;color:var(--work);margin-inline-start:8px}.opt small{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--mut)}
+.opts{padding:0 8px 12px}.opt{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;gap:12px;align-items:center;position:relative;width:100%;padding:12px 8px;border:0;border-radius:9px;background:none;color:inherit;text-align:start;overflow-wrap:anywhere;cursor:pointer;transition:background .12s}.opt+.opt::before{content:"";position:absolute;inset:-.5px 8px auto;height:1px;background:var(--edge)}.opt:hover{background:light-dark(#0000000a,#ffffff0f)}.opt:hover::before,.opt:hover+.opt::before{opacity:0}.opt:focus-visible{outline-offset:-2px}.opt .no{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:light-dark(#0000000d,#ffffff14);font-size:12px;color:var(--mut);transition:background .15s,color .15s}.opt b{font-weight:500}.opt em{font-size:12px;color:var(--mut);margin-inline-start:8px}.opt small{display:block;margin-top:1px;font-size:13px;line-height:1.4;color:var(--mut)}.opt>svg{width:16px;height:16px;color:var(--mut);opacity:0;transition:opacity .12s}:is(.opt:hover,.opt:focus-visible)>svg{opacity:1}.opt[aria-pressed=true]{background:light-dark(#0000000a,#ffffff0f)}.opt[aria-pressed=true] .no{background:var(--ink);color:var(--bg)}@media(hover:none){.opt>svg{opacity:.7}}
+/* the box as in the chat */
+.say{display:flex;align-items:flex-end;gap:4px;margin:0 12px 12px;padding:6px 6px 6px 14px;border-radius:16px;background:light-dark(#fff,#2f2f2f);box-shadow:0 0 0 1px light-dark(#0000001f,#ffffff1f),0 2px 10px light-dark(#0000000f,#0000002e);transition:box-shadow .15s}.say:focus-within{box-shadow:0 0 0 1px light-dark(#00000045,#ffffff47),0 2px 10px light-dark(#0000000f,#0000002e)}.say textarea{flex:1;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;line-height:20px;padding:6px 0;max-height:132px;scrollbar-width:thin}.say textarea::placeholder{color:var(--mut);opacity:1}@media(hover:none){.say textarea{font-size:16px}}.say .x{width:32px;height:32px;border-radius:50%}.say .x svg,.send svg{width:17px;height:17px}.say.live .x{color:#fff;background:var(--go)}.send{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:light-dark(#0000000f,#ffffff1a);color:inherit;cursor:pointer;transition:background .2s,color .2s,opacity .2s}.send:hover{background:light-dark(#0000001c,#ffffff2b)}.send.all{background:var(--ink);color:var(--bg)}.send:disabled{opacity:.35;cursor:default}
+#pane footer{display:flex;justify-content:space-between;align-items:center;padding:0 16px 13px;font-size:13px;color:var(--mut)}#pane footer :is(button,a){padding:0;border:0;background:none;color:var(--ink);font-weight:500;text-decoration:none;cursor:pointer}#pane footer :is(button,a):hover{text-decoration:underline;text-underline-offset:3px}#pane pre.went{font:inherit;line-height:1.5}
+.shot.told::after{content:"";position:absolute;right:7px;top:7px;width:18px;height:18px;border-radius:50%;background:var(--go) url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M6.5 12.5l3.8 3.8 7.2-8"/%3E%3C/svg%3E')}
 @media(max-width:560px){#pane,#pane.big{inset:auto 0 0 0;width:auto;max-height:66vh;border-radius:16px 16px 0 0}#pane:has(iframe){height:66vh}#pane.shut{transform:translateY(24px)}#pane [data-do=big]{display:none}}@media(prefers-reduced-motion:reduce){#pane .body{animation:none!important}}
 /* one picture or film in full */
-#full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#121212f5;color:#efefef;overflow:hidden}#full[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}#full::backdrop{background:none}#full header{gap:10px;min-height:0;padding:10px 12px 10px 18px;flex-wrap:nowrap}#full header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#full header span{flex:1;font-size:12px;color:#9c9c9c;white-space:nowrap}
-#full .stage{display:grid;place-items:center;overflow:hidden;touch-action:none;outline:0;padding:0 12px}#full .stage.zoomed{cursor:grab}#full .stage.zoomed:active{cursor:grabbing}#full .media{display:grid;will-change:transform;user-select:none}#full .media>*{display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - 120px);border-radius:6px;-webkit-user-drag:none}#full img{pointer-events:none}
+#full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#121212f5;color:#efefef;overflow:hidden}#full[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}#full .foot{justify-self:center;width:min(520px,calc(100vw - 8px));margin-top:12px}#full .say{margin-bottom:0;color:#efefef;background:#2f2f2f;box-shadow:0 0 0 1px #ffffff24}#full .send{background:#efefef;color:#191919}#full .media{position:relative}#full .stage:not(.zoomed):has(.media:not(.film)){cursor:crosshair}
+.pin{position:absolute;display:grid;place-items:center;width:24px;height:24px;margin:-12px;padding:0;border:0;border-radius:50%;transform:scale(calc(1/var(--z,1)));background:#fff;color:#191919;font-size:12px;font-weight:600;box-shadow:0 1px 6px #00000080;cursor:pointer}.pin.at{background:#257de0;color:#fff;box-shadow:0 0 0 3px #ffffffd9,0 2px 8px #00000080}
+#full::backdrop{background:none}#full header{gap:10px;min-height:0;padding:10px 12px 10px 18px;flex-wrap:nowrap}#full header b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#full header span{flex:1;font-size:12px;color:#9c9c9c;white-space:nowrap}
+#full .stage{display:grid;place-items:center;overflow:hidden;touch-action:none;outline:0;padding:0 12px}#full .stage.zoomed{cursor:grab}#full .stage.zoomed:active{cursor:grabbing}#full .media{display:grid;will-change:transform;user-select:none}#full .media>:is(img,video){display:block;max-width:calc(100vw - 24px);max-height:calc(100dvh - 185px);border-radius:6px;-webkit-user-drag:none}#full img{pointer-events:none}
 #full nav{display:flex;gap:2px;align-items:center;justify-self:center;margin:12px 0 16px;padding:3px;border-radius:11px;background:#2a2a2a;box-shadow:0 0 0 1px #ffffff1a}#full .x{width:34px;height:32px;color:#c9c9c9}#full .x:hover{background:#ffffff14;color:#fff}#full .wide{width:52px;font-size:13px;font-variant-numeric:tabular-nums}
 .heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* the tasks of a card, right where they were pressed */
@@ -207,7 +213,7 @@ function says(card) {
 function out(el, url) { el.href = url; el.target = '_blank'; el.rel = 'noopener noreferrer'; return el; }
 /** Only an address of a thread at Claude is followed. */
 function link(el, page) {
-  if (/^https:\/\/claude\.ai\/code\/session_\w+$/.test(page)) out(el, page);
+  if (/^https:\/\/claude\.ai\/code\/(session_|project\/chan_)\w+$/.test(page)) out(el, page);
   el.dir = 'auto';
   return el;
 }
@@ -234,12 +240,11 @@ function paint(one, fresh) {
   const key = JSON.stringify([crew, dev, look, look && [card.title, card.tries, card.files?.length]]);
   if (one.key !== key) {
     one.key = key;
-    // Served by board.mjs it opens the pane. Elsewhere an address opens by itself, and a file of the project can't be had.
-    const to = !home && look === 'app' ? web(card.tries) : null;
-    const away = !home && !to && look !== 'ask';
-    const press = look && make(to ? 'a' : 'button', '', 'start');
+    // A file of the project can be had only where board.mjs gives the page.
+    const away = !home && look !== 'ask' && !(look === 'app' && web(card.tries));
+    const press = look && make('button', '', 'start');
     if (press) {
-      if (to) out(press, to); else press.type = 'button';
+      press.type = 'button';
       const word = away ? 'Only on the computer' : look === 'pic' ? sees(card) : LOOK[look][0];
       press.append(draw(`<circle cx="12" cy="12" r="10"/>${LOOK[look][1]}`)); hints(press, word, false);
       press.setAttribute('aria-label', `${word}: ${card.title}`); if (away) press.setAttribute('aria-disabled', true);
@@ -490,6 +495,7 @@ function take(next) {
   S = next.iterations.length || !next.loose.length ? next : { ...next, current: '', iterations: [{ name: '', label: '', kind: 'none', cards: [], all: 0, done: 0 }] };
   // Where nothing is planned after the last one, an empty place says so.
   if (!S.iterations.some((one) => /^(next|later|none)$/.test(one.kind))) S = { ...S, current: S.current ?? 'later', iterations: [...S.iterations, { name: 'later', label: 'Later', kind: 'later', empty: true, cards: [], all: 0, done: 0, cant: 'Nothing planned yet' }] };
+  if (first) recall();
   if (first) { try { keep = { ...keep, ...JSON.parse(localStorage.getItem(`board ${S.id}`)) }; } catch { /* nothing kept */ } }
   document.querySelector('h1').textContent = S.name;
   const version = shown();
@@ -500,6 +506,9 @@ function take(next) {
   const gone = away && last && version ? version.cards.filter((card) => last[card.id] !== undefined && last[card.id] !== card.col) : [];
   keep.cols = cols;
   save();
+  const ids = new Set([...S.iterations.flatMap((one) => one.cards), ...S.loose].map((card) => card.id));
+  const old = Object.keys(told).filter((id) => !ids.has(id));
+  if (old.length) { old.forEach((id) => delete told[id]); store(); }
   if (!version) { show(null); return; }
   // The next version has begun: the look follows, if it was on the one before.
   const fresh = S.iterations.filter((one) => one.out && !(keep.outs ?? []).includes(one.name));
@@ -558,7 +567,7 @@ T.onclick = () => {
 T.onkeydown = (event) => { if (/^( |Enter)$/.test(event.key) && !T.hasAttribute('href')) { event.preventDefault(); T.click(); } };
 
 /** The cards whose thing stands in the pane, in the order of the lane. */
-const asking = () => all(S.iterations.find((one) => one.name === S.current) ?? shown()).filter((card) => card.look && (home || card.look === 'ask')).sort((a, b) => (cards.get(a.id)?.el.offsetTop ?? 0) - (cards.get(b.id)?.el.offsetTop ?? 0));
+const asking = () => all(S.iterations.find((one) => one.name === S.current) ?? shown()).filter((card) => card.look && (home || card.look === 'ask' || (card.look === 'app' && web(card.tries)))).sort((a, b) => (cards.get(a.id)?.el.offsetTop ?? 0) - (cards.get(b.id)?.el.offsetTop ?? 0));
 const button = (word, path, act) => { const its = make('button', '', 'x'); its.type = 'button'; its.dataset.do = act; its.setAttribute('aria-label', word); its.append(draw(path)); return its; };
 const ARROW = ['<path d="M14.5 6l-6 6 6 6"/>', '<path d="M9.5 6l6 6-6 6"/>']; const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 /** What they are called, so that they can be named by voice. */
@@ -569,17 +578,16 @@ const question = (text) => { const its = make('p', text, `q${text.length > 160 ?
 const inView = new IntersectionObserver((list) => { for (const { target, isIntersecting } of list) if (isIntersecting) { inView.unobserve(target); target.src = target.dataset.src; } });
 const GONE = 'It is not there any more.';
 const VIEW = {
-  // Claude's own question, as its card in the chat shows it. It is answered there: a press leads to it.
-  ask: (card) => card.asks.flatMap(({ text, options }) => {
-    const page = card.chats?.[0]?.page;
-    const list = make('div', '', 'opts');
-    list.append(...options.map(({ label, about, best }, i) => {
-      const its = make(page ? 'a' : 'div', '', 'opt'); if (page) link(its, page); its.dir = 'auto';
-      const words = make('span'); words.append(make('b', label), ...(best ? [make('em', 'Recommended')] : []), ...(about ? [make('small', about)] : []));
-      its.append(make('span', String(i + 1), 'no'), words);
+  // Claude's own question, as its card in the chat shows it.
+  ask: (card) => card.asks.flatMap(({ text, options }, q) => {
+    const list = make('div', '', 'opts'); list.setAttribute('role', 'group'); list.setAttribute('aria-label', text);
+    list.append(...options.map(({ label, about: more, best }, i) => {
+      const its = make('button', '', 'opt'); its.type = 'button'; its.dir = 'auto'; its.dataset.q = q; its.dataset.pick = i; its.setAttribute('aria-pressed', sayOf(card).picks[q] === i);
+      const words = make('span'); words.append(make('b', label), ...(best ? [make('em', 'Recommended')] : []), ...(more ? [make('small', more)] : []));
+      its.append(make('span', String(i + 1), 'no'), words, draw(GO[0]));
       return its;
     }));
-    return options.length ? [question(text), list, ...(page ? [make('p', 'Opens the chat to answer.', 'why')] : [])] : [question(text)];
+    return options.length ? [question(text), list] : [question(text)];
   }),
   pic: (card) => {
     const list = make('div', '', 'two'); const names = called(card.files);
@@ -602,6 +610,7 @@ const VIEW = {
   app: (card) => {
     if (card.cant) return [make('p', card.cant, 'why')];
     const url = web(card.tries); const at = `/view?${encodeURIComponent(card.id)}`;
+    if (!home) return [out(make('a', 'Open it'), url)];
     const its = make('p', 'Opening…', 'why');
     fetch(at).then(({ ok, status }) => {
       if (!its.isConnected) return;
@@ -610,13 +619,14 @@ const VIEW = {
     return [its];
   },
 };
-const LIKE = { app: () => '“It works, but make the button bigger.”', doc: () => '“Good, but shorter.”', pic: (card) => (card.files.length > 1 ? `“${called(card.files)[1]}, but brighter.”` : '“Good, but brighter.”') };
+const HINT = { ask: 'Or say it in your own words', pic: 'What do you think? Press a picture to talk about it', doc: 'What do you think?', app: 'What do you think?' };
 const remember = (id) => { try { if (id) sessionStorage.setItem(`pane ${S.id}`, id); else sessionStorage.removeItem(`pane ${S.id}`); } catch { /* a browser that keeps nothing */ } };
 /** Shows what a card wants looked at, or puts it away where it stands there already. */
-function pane(card) {
+function pane(card, go = false) {
   unhint(); shut();
+  hush();
   const was = paned?.id;
-  if (was === card.id) { unpane(); return; }
+  if (was === card.id) { if (!go) unpane(); return; }
   paned = { id: card.id };
   fillPane(card);
   const P = $('pane'); P.classList.remove('shut', 'turn'); P.inert = false;
@@ -624,9 +634,11 @@ function pane(card) {
   $('heard').textContent = `${card.title}: ${card.wants ?? card.asks?.[0]?.text ?? ''}`;
   for (const one of cards.values()) one.el.classList.toggle('shown', one.card.id === card.id);
   remember(card.id);
+  if (go && typing()) P.querySelector('textarea').focus({ preventScroll: true });
 }
 function unpane(forget = true) {
   if (!paned) return;
+  hush();
   const back = $('pane').contains(document.activeElement) && cards.get(paned.id)?.el.querySelector('.start');
   paned = null;
   $('pane').className = 'shut'; $('pane').inert = true; $('pane').replaceChildren();
@@ -637,37 +649,42 @@ function unpane(forget = true) {
 function fillPane(card) {
   const P = $('pane'); const list = asking(); const several = list.length > 1;
   paned.n = list.findIndex((one) => one.id === card.id);
-  const count = `${paned.n + 1} of ${list.length}`;
-  const key = JSON.stringify([card.title, card.look, card.wants, card.asks, card.files, card.tries, card.cant, card.chats?.[0]?.page, several]);
+  const of = `${paned.n + 1} of ${list.length}`;
+  const key = JSON.stringify([card.title, card.look, card.wants, card.asks, card.files, card.tries, card.cant, several, Boolean(door?.listen)]);
   // How many wait may change beside a thing that is being looked at: that one stays as it is.
-  if (paned.key === key) { if (several) P.querySelector('header span').textContent = count; return; }
+  if (paned.key === key) { if (several) P.querySelector('header span').textContent = of; count(); return; }
   paned.key = key;
   const held = P.contains(document.activeElement) && document.activeElement.dataset.do;
   const head = make('header'); const title = make('b', card.title); title.dir = 'auto';
-  head.append(title, ...(several ? [button('Previous', ARROW[0], '-1'), make('span', count), button('Next', ARROW[1], '1')] : []));
+  head.append(title, ...(several ? [button('Previous', ARROW[0], '-1'), make('span', of), button('Next', ARROW[1], '1')] : []));
   if (card.look === 'app' && !card.cant && web(card.tries)) { const its = out(make('a', '', 'x'), card.tries); its.setAttribute('aria-label', 'Open in a window of its own'); its.append(draw('<path d="M13 5h6v6M19 5l-8 8M11 6H6v12h12v-5"/>')); head.append(its); }
   head.append(button(P.classList.contains('big') ? 'Smaller' : 'Larger', '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', 'big'), button('Close', CROSS, 'x'));
   const body = make('div', '', 'body');
   if (card.wants) body.append(question(big(card.wants)));
   body.append(...VIEW[card.look](card));
-  const foot = make('footer');
-  if (card.look === 'ask') foot.textContent = card.asks.some((one) => one.options.length) ? 'Or just say it in the chat.' : 'Just say it in the chat.'; else foot.append('Just say it in the chat, like ', make('b', LIKE[card.look](card)));
-  P.replaceChildren(head, body, foot);
+  const foot = make('footer'); foot.hidden = true; const now = make('button', 'Send now'); now.type = 'button'; now.dataset.do = 'send'; foot.append(make('span'), now);
+  const words = P.querySelector('textarea') === document.activeElement;
+  const say = box(HINT[card.look], sayOf(card).text, (text) => keepSaying(card, (its) => { its.text = text; }), onward);
+  P.replaceChildren(head, body, say, foot);
+  count();
+  if (words) say.querySelector('textarea').focus({ preventScroll: true });
   P.setAttribute('aria-label', card.title);
   if (held) (P.querySelector(`[data-do="${held}"]`) ?? P.querySelector('[data-do]')).focus({ preventScroll: true });
 }
 /** What stands beside goes along with its card: once that waits no more, the next one that does comes, or it closes. */
 function follow() {
-  if (!paned) return;
+  if (!paned || paned.done) return;
   const list = asking(); const card = list.find((one) => one.id === paned.id);
   if (card) fillPane(card); else if (list.length) pane(list[Math.min(paned.n, list.length - 1)]); else unpane();
 }
 $('pane').onclick = (event) => {
-  const its = event.target.closest('[data-do], [data-shot]');
-  if (!its) return;
+  const its = event.target.closest('[data-do], [data-shot], [data-pick]');
+  if (!its || its.dataset.do === 'talk') return;
   const act = its.dataset.do;
+  if (its.dataset.pick) { pick(Number(its.dataset.q), Number(its.dataset.pick)); return; }
   if (its.dataset.shot) full(Number(its.dataset.shot));
   else if (act === 'x') unpane();
+  else if (act === 'send') send();
   else if (act === 'big') its.setAttribute('aria-label', $('pane').classList.toggle('big') ? 'Smaller' : 'Larger');
   else { const list = asking(); pane(list[(paned.n + Number(act) + list.length) % list.length]); }
 };
@@ -691,6 +708,7 @@ function place(soft) {
   const [X, Y] = [most(it.offsetWidth, stage.clientWidth), most(it.offsetHeight, stage.clientHeight)];
   lens.x = Math.max(-X, Math.min(X, lens.x)); lens.y = Math.max(-Y, Math.min(Y, lens.y));
   it.style.transition = soft && !still.matches ? 'transform .2s ease-out' : 'none';
+  it.style.setProperty('--z', lens.z);
   it.style.transform = `translate(${lens.x}px,${lens.y}px) scale(${lens.z})`;
   $('full').querySelector('.wide').textContent = `${Math.round(lens.z * 100)}%`;
   stage.classList.toggle('zoomed', lens.z > 1);
@@ -701,7 +719,30 @@ function zoom(to, x = 0, y = 0, soft = false) {
   Object.assign(lens, z === 1 ? { x: 0, y: 0 } : { x: x - (x - lens.x) * k, y: y - (y - lens.y) * k }, { z });
   place(soft);
 }
+/** What is said of the picture or film in full. */
+let spotAt = -1;
+const inFull = () => { const card = asking().find((one) => one.id === paned?.id); const name = card?.files?.[lens.i]?.name; return name && { card, name, get shot() { return sayOf(card).shots[name] ??= { text: '', pins: [] }; } }; };
+function tidy() { const its = inFull(); const shot = its && told[its.card.id]?.shots[its.name]; if (shot) { shot.pins = shot.pins.filter((pin) => pin.text.trim()); store(); } }
+function pins() {
+  const its = inFull(); const it = picture();
+  if (!its || !it) return;
+  it.querySelectorAll('.pin').forEach((one) => one.remove());
+  it.append(...its.shot.pins.map((pin, i) => { const one = make('button', String(i + 1), `pin${i === spotAt ? ' at' : ''}`); one.type = 'button'; one.dataset.pin = i; one.style.left = `${pin.x * 100}%`; one.style.top = `${pin.y * 100}%`; one.setAttribute('aria-label', `Spot ${i + 1}`); return one; }));
+}
+function talk() {
+  const its = inFull(); const foot = $('full').querySelector('.foot');
+  if (!its || !foot) return;
+  hush();
+  const film = $('full').querySelector('video'); const pin = its.shot.pins[spotAt];
+  const put = (text) => keepSaying(its.card, () => { if (pin) pin.text = text; else { if (film && text && !its.shot.text) { film.pause(); its.shot.time = Math.round(film.currentTime * 10) / 10; } its.shot.text = text; } });
+  foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'What do you think? It notes the second' : 'What do you think? Press a spot to point at it', pin ? pin.text : its.shot.text, put, () => { if (spotAt >= 0) { point(-1); } else if (lens.i < its.card.files.length - 1) full(lens.i + 1); else $('full').close(); }));
+  if (typing()) foot.querySelector('textarea').focus({ preventScroll: true });
+}
+/** Goes to one spot, or with -1 to the whole. One that nothing was said of is gone. */
+function point(i) { const pin = inFull()?.shot.pins[i]; tidy(); spotAt = pin ? inFull().shot.pins.indexOf(pin) : -1; pins(); talk(); }
 function full(to) {
+  if ($('full').open) tidy();
+  spotAt = -1;
   const F = $('full'); const card = asking().find((one) => one.id === paned?.id);
   if (!card?.files) { F.close(); return; }
   const n = card.files.length; const i = (to + n) % n;
@@ -716,37 +757,191 @@ function full(to) {
   const whole = make('button', '100%', 'x wide'); whole.type = 'button'; whole.dataset.do = 'fit'; whole.setAttribute('aria-label', 'Whole picture');
   const nav = make('nav');
   nav.append(...(n > 1 ? [button('Previous', ARROW[0], '-1')] : []), ...(film ? [] : [button('Zoom out', '<path d="M6 12h12"/>', 'out'), whole, button('Zoom in', '<path d="M6 12h12M12 6v12"/>', 'in')]), ...(n > 1 ? [button('Next', ARROW[1], '1')] : []));
-  F.replaceChildren(head, stage, ...(nav.firstChild ? [nav] : []));
+  F.replaceChildren(head, stage, make('div', '', 'foot'), ...(nav.firstChild ? [nav] : []));
   F.setAttribute('aria-label', word);
   if (!F.open) F.showModal();
   stage.focus();
+  pins(); talk();
 }
 $('full').onclick = (event) => {
   const act = event.target.closest('[data-do]')?.dataset.do;
+  if (act === 'talk') return;
+  if (event.target.closest('.pin')) { point(Number(event.target.closest('.pin').dataset.pin)); return; }
   if (act === 'x' || (!act && event.target.classList.contains('stage') && lens.z === 1)) $('full').close();
   else if (act === 'in') zoom(lens.z * 1.5, 0, 0, true);
   else if (act === 'out') zoom(lens.z / 1.5, 0, 0, true);
   else if (act === 'fit') zoom(1, 0, 0, true);
   else if (act) full(lens.i + Number(act));
 };
-$('full').onclose = () => { $('full').replaceChildren(); $('pane').querySelector(`[data-shot="${lens.i}"]`)?.focus({ preventScroll: true }); };
-$('full').onkeydown = ({ key, target }) => {
+$('full').onclose = () => { hush(); tidy(); $('full').replaceChildren(); count(); $('pane').querySelector(typing() ? 'textarea' : `[data-shot="${lens.i}"]`)?.focus({ preventScroll: true }); };
+$('full').onkeydown = (event) => {
+  const { key, target } = event;
+  if (target.value) return;
   if (/^Arrow(Left|Right)$/.test(key) && !target.matches('video')) { if ($('full').querySelector('[data-do="1"]')) full(lens.i + (key === 'ArrowRight' ? 1 : -1)); return; }
   const to = { '+': lens.z * 1.5, '=': lens.z * 1.5, '-': lens.z / 1.5, 0: 1 }[key];
-  if (to && picture()) zoom(to, 0, 0, true);
+  if (to && picture()) { event.preventDefault(); zoom(to, 0, 0, true); }
 };
 const middle = (x, y) => { const at = $('full').querySelector('.stage').getBoundingClientRect(); return [x - at.left - at.width / 2, y - at.top - at.height / 2]; };
 $('full').addEventListener('wheel', (event) => { if (!picture()) return; event.preventDefault(); zoom(lens.z * Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0022)), ...middle(event.clientX, event.clientY)); }, { passive: false });
-$('full').ondblclick = (event) => { if (picture() && event.target.closest('.stage')) zoom(lens.z > 1 ? 1 : 2.5, ...middle(event.clientX, event.clientY), true); };
-$('full').onpointerdown = (event) => { if (!picture() || !event.target.closest('.stage')) return; fingers.set(event.pointerId, [event.clientX, event.clientY]); if (lens.z > 1 || fingers.size > 1) event.target.setPointerCapture(event.pointerId); };
+$('full').ondblclick = (event) => { if (picture() && event.target.closest('.stage')) { point(-1); zoom(lens.z > 1 ? 1 : 2.5, ...middle(event.clientX, event.clientY), true); } };
+let down = null;
+$('full').onpointerdown = (event) => { if (!picture() || !event.target.closest('.stage') || event.target.closest('.pin')) return; fingers.set(event.pointerId, [event.clientX, event.clientY]); down = fingers.size > 1 ? null : [event.clientX, event.clientY]; if (lens.z > 1 || fingers.size > 1) event.target.setPointerCapture(event.pointerId); };
 $('full').onpointermove = (event) => {
   const old = fingers.get(event.pointerId); if (!old) return;
   const now = [event.clientX, event.clientY]; const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   if (fingers.size === 2) { const other = [...fingers].find(([id]) => id !== event.pointerId)[1]; zoom(lens.z * far(now, other) / (far(old, other) || 1), ...middle((now[0] + other[0]) / 2, (now[1] + other[1]) / 2)); } else if (lens.z > 1) { lens.x += now[0] - old[0]; lens.y += now[1] - old[1]; place(); }
   fingers.set(event.pointerId, now);
 };
-$('full').onpointerup = $('full').onpointercancel = (event) => fingers.delete(event.pointerId);
+$('full').onpointercancel = (event) => fingers.delete(event.pointerId);
+// A press that didn't move marks the spot.
+$('full').onpointerup = (event) => {
+  fingers.delete(event.pointerId);
+  if (!down || !picture() || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 5) return;
+  down = null;
+  const at = picture().getBoundingClientRect(); const [x, y] = [(event.clientX - at.left) / at.width, (event.clientY - at.top) / at.height];
+  if (x < 0 || y < 0 || x > 1 || y > 1) return;
+  tidy(); inFull().shot.pins.push({ x, y, text: '' });
+  setTimeout(() => { const shot = inFull()?.shot; if (shot) { spotAt = shot.pins.length - 1; pins(); talk(); } });
+};
 addEventListener('resize', () => { if ($('full').open) place(); });
+
+/**
+ * The way into the chat, where there is one: a second script of this page may set it to `{ send: async (text) => true | false,
+ * listen: null | (onWords) => stop }`. `onWords` gets all that was heard since it began. Without it a message is copied, and the chat opens.
+ */
+let door = null;
+const MOST = 4000; // bytes that one message into the chat may have
+/** What is said of each card and not sent yet. It outlives closing and reloading, and never lands on another question than its own. */
+let told = {};
+const about = (card) => JSON.stringify([card.wants, card.asks]);
+const recall = () => { try { told = JSON.parse(localStorage.getItem(`said ${S.id}`)) ?? {}; } catch { told = {}; } };
+const store = () => { try { localStorage.setItem(`said ${S.id}`, JSON.stringify(told)); } catch { /* a browser that keeps nothing */ } };
+function sayOf(card) {
+  if (told[card.id]?.about !== about(card)) told[card.id] = { about: about(card), text: '', picks: {}, shots: {} };
+  return told[card.id];
+}
+const spoken = (shot) => Boolean(shot && (shot.text.trim() || shot.pins.some((pin) => pin.text.trim())));
+const hasSaid = (card) => { const its = told[card.id]; return Boolean(its && its.about === about(card) && (its.text.trim() || Object.keys(its.picks).length || Object.values(its.shots).some(spoken))); };
+const ready = () => asking().filter((card) => hasSaid(card) && !told[card.id].sent);
+/** What nothing was said of yet, but for what is looked at. */
+const unsaid = () => asking().filter((card) => !hasSaid(card) && card.id !== paned?.id);
+function keepSaying(card, change) { const its = sayOf(card); change(its); delete its.sent; store(); count(); }
+
+/** All that was said, a block for each card. */
+function blocks() {
+  return ready().map((card, n) => {
+    const its = told[card.id]; const page = card.chats?.[0]?.page; const names = card.files ? called(card.files) : [];
+    const lines = [`${n + 1}. ${card.title}${page ? ` (${page})` : ''}`];
+    (card.asks ?? []).forEach(({ text, options }, i) => { if (options[its.picks[i]]) lines.push(`   ${text} ${options[its.picks[i]].label}`); });
+    if (its.text.trim()) lines.push(`   ${its.text.trim()}`);
+    (card.files ?? []).forEach(({ name }, i) => {
+      const shot = its.shots[name]; const word = names[i] === name ? name : `${names[i]}, ${name}`;
+      if (shot?.text.trim()) lines.push(`   ${word}${shot.time === undefined ? '' : ` at ${shot.time} s`}: ${shot.text.trim()}`);
+      (shot?.pins ?? []).filter((pin) => pin.text.trim()).forEach((pin, k) => lines.push(`   ${word}, spot ${k + 1} (${Math.round(pin.x * 100)}% from the left, ${Math.round(pin.y * 100)}% from the top): ${pin.text.trim()}`));
+    });
+    return { card, text: lines.join('\n') };
+  });
+}
+const size = (text) => new TextEncoder().encode(text).length;
+/** As one message, or as several where one would be too long: a new one begins with a card, and a longer card goes on in the next. */
+function letters() {
+  const head = `Feedback from the Board: ${S.name}${/\d$/.test(S.iterations.find((one) => one.name === S.current)?.label ?? '') ? `, ${S.iterations.find((one) => one.name === S.current).label.toLowerCase()}` : ''}`;
+  const room = (door ? MOST : Infinity) - size(head) - 2;
+  const list = [];
+  for (const { card, text } of blocks()) {
+    const last = list.at(-1);
+    if (last && size(last.text) + 2 + size(text) <= room) { last.text += `\n\n${text}`; last.cards.push(card); continue; }
+    let part = '';
+    for (const sign of text) { if (size(part) + 4 > room) { list.push({ text: part, cards: [] }); part = ''; } part += sign; }
+    list.push({ text: part, cards: [card] });
+  }
+  return list.map((one) => ({ ...one, text: `${head}\n\n${one.text}` }));
+}
+async function send() {
+  hush();
+  const list = letters();
+  if (!list.length || $('pane').dataset.busy) return;
+  const whole = list.map((one) => one.text).join('\n\n');
+  const chat = door ? null : S.chat ?? ready().map((card) => card.chats?.[0]?.page).find(Boolean);
+  $('pane').dataset.busy = true;
+  let went = 0;
+  if (door) for (const one of list) { let yes = false; try { yes = await door.send(one.text) === true; } catch { /* not sent */ } if (!yes) break; went += 1; for (const card of one.cards) delete told[card.id]; store(); }
+  else { try { await navigator.clipboard.writeText(whole); went = list.length; } catch { /* the browser refused: it stands there to be taken by hand */ } for (const card of went ? list.flatMap((one) => one.cards) : []) told[card.id].sent = true; store(); }
+  delete $('pane').dataset.busy;
+  if (door && went < list.length) { if (paned?.id) count(); note(went ? `Sent ${went} of ${list.length}. The rest is still here.` : 'Not sent. All you said is still here.'); return; }
+  sent(door ? 'Sent to the chat' : went ? 'Copied. Paste it in the chat.' : 'Copy this into the chat', whole, chat);
+}
+/** What went, in place of what was looked at. */
+function sent(word, text, chat) {
+  const P = $('pane');
+  paned = { done: true }; remember(null);
+  for (const one of cards.values()) one.el.classList.remove('shown');
+  const head = make('header'); head.append(make('b', word), button('Close', CROSS, 'x'));
+  const body = make('div', '', 'body'); const words = make('pre', text, 'went'); words.dir = 'auto'; body.append(words);
+  P.replaceChildren(head, body); P.setAttribute('aria-label', word); $('heard').textContent = word;
+  if (!chat) return;
+  const to = link(make('a', 'Open the chat'), chat); const foot = make('footer'); foot.append(to); P.append(foot);
+  if (to.href && word.startsWith('Copied')) to.click();
+}
+
+let hush = () => {}; // ends listening, where somebody is listened to
+const MIC = '<path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>';
+const GO = ['<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>', '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/>', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'];
+/** The box as in the chat: type, or press the microphone and talk. Enter goes on. */
+function box(hint, text, put, next) {
+  const form = make('form', '', 'say'); const area = make('textarea'); area.rows = 1; area.placeholder = hint; area.setAttribute('aria-label', hint); area.value = text; area.dir = 'auto';
+  const fit = () => { area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 132)}px`; };
+  const set = (words) => { area.value = words; put(words); fit(); };
+  const go = make('button', '', 'send'); go.append(draw(GO[2])); go.setAttribute('aria-label', 'Keep');
+  form.append(area);
+  if (door?.listen) {
+    const mic = button('Talk', MIC, 'talk'); form.append(mic);
+    mic.onclick = () => {
+      if (form.classList.contains('live')) { hush(); return; }
+      hush();
+      const base = area.value && !/\s$/.test(area.value) ? `${area.value} ` : area.value;
+      let stop;
+      hush = () => { hush = () => {}; form.classList.remove('live'); try { stop?.(); } catch { /* it has ended */ } };
+      form.classList.add('live');
+      try { stop = door.listen((words) => { if (form.isConnected) set(base + words); }); } catch { hush(); }
+    };
+  }
+  form.append(go);
+  area.oninput = () => set(area.value);
+  area.onkeydown = (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); next(); } else if (!area.value && /^[1-9]$/.test(event.key) && !$('full').open && pick(0, Number(event.key) - 1)) event.preventDefault(); };
+  form.onsubmit = (event) => { event.preventDefault(); next(); };
+  requestAnimationFrame(fit);
+  return form;
+}
+const typing = () => !matchMedia('(pointer:coarse)').matches;
+/** The round button goes on to the next one, and after the last it sends all of it. */
+function count() {
+  const P = $('pane'); const go = P.querySelector('.send'); const foot = P.querySelector('footer');
+  P.querySelectorAll('.shot').forEach((its, i) => { const card = asking().find((one) => one.id === paned?.id); its.classList.toggle('told', spoken(told[card?.id]?.shots[card?.files[i]?.name])); });
+  if (!go || !foot) return;
+  const n = ready().length; const last = !unsaid().length; const parts = last && n ? letters().length : 1;
+  const word = !last ? 'Next' : parts > 1 ? `Send ${parts} messages to the chat` : n > 1 ? `Send all ${n} to the chat` : 'Send to the chat';
+  if (go.dataset.word !== word) { go.dataset.word = word; go.replaceChildren(draw(GO[last ? 1 : 0])); go.setAttribute('aria-label', word); hints(go, word, false); }
+  go.classList.toggle('all', last); go.disabled = last && !n;
+  foot.hidden = !n || last;
+  foot.firstChild.textContent = `${many(n, 'answer')} ready`;
+}
+function onward() {
+  const list = asking(); const rest = unsaid();
+  if (!rest.length) { send(); return; }
+  const at = list.findIndex((one) => one.id === paned?.id);
+  pane(rest.find((one) => list.indexOf(one) > at) ?? rest[0], true);
+}
+/** Picks an option, or takes that back. Nothing is sent by it. */
+function pick(q, i) {
+  const card = asking().find((one) => one.id === paned?.id);
+  if (!card?.asks?.[q]?.options[i]) return false;
+  keepSaying(card, (its) => { if (its.picks[q] === i) delete its.picks[q]; else its.picks[q] = i; });
+  const { picks } = told[card.id];
+  $('pane').querySelectorAll(`.opt[data-q="${q}"]`).forEach((its, k) => its.setAttribute('aria-pressed', picks[q] === k));
+  if (picks[q] === i && card.asks.every((one, k) => !one.options.length || picks[k] !== undefined) && unsaid().length) setTimeout(() => { if (paned?.id === card.id && told[card.id]?.picks[q] === i) onward(); }, 420);
+  return true;
+}
 
 let listed = null; // whose tasks are laid open
 const shut = () => { if (listed) listed.facts.querySelector('[data-act=list]')?.setAttribute('aria-expanded', false); listed = null; $('list').hidden = true; };
@@ -774,7 +969,7 @@ document.addEventListener('click', (event) => {
   if (!one) return;
   const { card } = one;
   if (press?.dataset.act === 'list') unfold(one, press);
-  else if (press) { if (press.localName === 'button' && !press.hasAttribute('aria-disabled')) pane(card); }
+  else if (press) { if (press.localName === 'button' && !press.hasAttribute('aria-disabled')) pane(card, paned?.id !== card.id); }
   else if (event.target.closest('.card :is([data-tip], b, small)')) el.querySelector('a.go')?.click();
 });
 
