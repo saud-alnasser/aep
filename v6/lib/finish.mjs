@@ -17,7 +17,7 @@ export function outside(root) {
 
 /** The entries under each heading, a broken line put together again. What is in <…> is the form's own. */
 export function parts(text) {
-  const all = {};
+  const all = Object.create(null);
   let its = all[''] = [];
   for (const row of text.replace(/```[\s\S]*?```|<!--[\s\S]*?-->/g, '').split('\n')) {
     const head = /^## +(.+?)\s*$/.exec(row)?.[1];
