@@ -208,16 +208,16 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   started.push(other);
   const runs = (pid, sessionId, status, more = {}) => fs.writeFileSync(path.join(folder, `${pid}.json`), JSON.stringify({ pid, sessionId, cwd: at.root, status, entrypoint: 'claude-desktop', name: 'List for the baker', bridgeSessionId: 'session_01Xy', ...more }));
-  const list = () => at.see().threads.list.map((one) => [one.name, one.state, one.on]);
+  const list = () => at.see().loose.map((one) => [one.title, one.thread, one.say]);
   runs(process.pid, 's1', 'busy');
   at.note('SessionStart', { source: 'startup' }, { CLAUDE_CODE_BRIDGE_SESSION_ID: '' });
   at.begin();
-  assert.deepEqual(list(), [['List for the baker', 'works', 'The list for the baker']]);
+  // Its card is that of its line.
+  assert.deepEqual(list(), []);
   assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).chats[0].page], ['works', 1, 'https://claude.ai/code/session_01Xy']);
   // A permission prompt: the card stays where it is and raises a hand.
   runs(process.pid, 's1', 'waiting', { waitingFor: 'permission prompt' });
   assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).thread, at.card(ORDERS).ask], [[1, 'work'], 'needs', 'Needs your permission']);
-  assert.deepEqual(list(), [['List for the baker', 'needs', 'Needs your permission']]);
   runs(process.pid, 's1', 'idle');
   assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).ask], ['paused', undefined, undefined]);
   // A word that isn't known is no state of Claude Code's: what the record says counts.
@@ -225,18 +225,21 @@ test('each thread stands as Claude Code says it does, one that waits for a yes f
   assert.equal(at.card(ORDERS).thread, 'works');
   // One without a card, one in another project, and one without a screen.
   runs(other.pid, 's2', 'busy', { name: 'Which card provider' });
-  assert.deepEqual(list().map(([name]) => name).sort(), ['List for the baker', 'Which card provider']);
+  assert.deepEqual(list(), [['Which card provider', 'works', '']]);
+  runs(other.pid, 's2', 'waiting', { name: 'Which card provider', waitingFor: 'input needed' });
+  assert.deepEqual(list(), [['Which card provider', 'needs', 'Asks you something']]);
   runs(other.pid, 's2', 'busy', { name: 'Elsewhere', cwd: at.top });
-  assert.equal(list().length, 1);
+  assert.equal(list().length, 0);
   runs(other.pid, 's2', 'busy', { name: 'Headless', entrypoint: 'sdk-cli' });
-  assert.equal(list().length, 1);
+  assert.equal(list().length, 0);
   // Its program is gone without a word, as after a crash.
   at.note('SessionStart', { source: 'resume' }, { CLAUDE_PID: '999999' });
   fs.rmSync(path.join(folder, `${process.pid}.json`));
   assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now], ['off', undefined]);
   at.chat.ran(`cd ${TREE} && mkdir -p .aep/jobs/done && mv .aep/jobs/12-orders.md .aep/jobs/done/ && git add -A && git commit -qm done`);
   at.chat.ran('git merge -q 12-orders && git worktree remove --force .aep/worktrees/12-orders');
-  assert.equal(list()[0][1], 'done');
+  // The line isn't ticked, and nobody is at it any more.
+  assert.equal(at.card(ORDERS).thread, undefined);
 });
 
 test('an agent has the colour of what it does: by its kind, or by what it last did itself', async () => {
@@ -340,7 +343,7 @@ test('no number where somebody may have been missed, and nothing where nothing i
   // No chat was noted: nothing is said of who is at it.
   assert.deepEqual([cards[ORDERS].now, cards[ORDERS].rests, cards[ORDERS].chats], [undefined, undefined, undefined]);
   at.put({ '.aep/worktrees/16-odd/.aep/jobs/16-odd.md': job('A chore', 'none') });
-  assert.deepEqual(at.see().beside.map((one) => one.title), ['A chore']);
+  assert.deepEqual(at.see().loose.map((one) => one.title), ['A chore']);
 });
 
 test('a file in the middle of being written changes nothing', async () => {
@@ -374,7 +377,7 @@ test('without a finish line: no note, and the open jobs', async () => {
   assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'state')));
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
   const its = at.see();
-  assert.deepEqual([its.name, its.iterations, its.beside[0].title], ['shop', [], 'A new door']);
+  assert.deepEqual([its.name, its.iterations, its.loose[0].title], ['shop', [], 'A new door']);
 });
 
 test('the notes stay small, and a hook that gets nonsense says nothing', async () => {

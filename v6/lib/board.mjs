@@ -335,7 +335,10 @@ export function board(from) {
       if (Date.now() - one.seen > (state === 'off' && mine.length ? 7 : 1) * day && !one.up) return [];
       const ask = one.asks ? (/permission|sandbox/.test(one.for ?? '') ? 'Needs your permission' : 'Asks you something') : undefined;
       const waits = mine.find((job) => job.open && job.needs)?.needs;
-      return [[one.id, { name: cut(plain(one.name ?? mine.at(-1)?.title ?? ''), 90), state, page: one.page, at: one.seen, ask, known: Boolean(one.entry), wait: !ask && waits, on: cut(ask ?? (state === 'done' ? '' : waits || mine.find((job) => job.name === one.last)?.title || mine.at(-1)?.title || ''), 90) }]];
+      const title = cut(plain(one.name ?? mine.at(-1)?.title ?? ''), 90) || 'No name';
+      const on = cut(mine.find((job) => job.name === one.last)?.title ?? mine.at(-1)?.title ?? '', 90);
+      const who = [...(one.on ? [one] : []), ...one.helpers.filter((helper) => helper.on)];
+      return [[one.id, { title, state: waits && !ask ? 'needs' : state, own: state, page: one.page, at: one.seen, ask, known: Boolean(one.entry), say: state === 'done' ? '' : ask ?? waits ?? (on === title ? '' : on), jobs: mine, who }]];
     }));
   }
 
@@ -395,7 +398,7 @@ export function board(from) {
       its.at = lasting.get(line.id).at ?? undefined;
       const links = [...new Map(open.flatMap((one) => one.chats.slice(0, 3).map((page) => [page, { page, title: cut(one.title, 90) }]))).values()];
       if (links.length) its.chats = links;
-      const states = open.flatMap((one) => one.threads).map((id) => threads.get(id)?.state).filter(Boolean);
+      const states = open.flatMap((one) => one.threads).map((id) => threads.get(id)?.own).filter(Boolean);
       its.thread = THREAD.find((one) => states.includes(one));
       its.ask = open.flatMap((one) => one.threads).map((id) => threads.get(id)?.ask).find(Boolean);
     } else lasting.set(line.id, { state: its.state, col: 0, at: null });
@@ -474,13 +477,22 @@ export function board(from) {
     const whole = /^(?:- *)?try: *(.+)$/mi.exec(read(path.join(root, '.aep/project.md')) ?? '')?.[1];
     const tries = newest && whole ? toTry(whole, root, root) : null;
     if (tries) newest.tries = tries;
-    const beside = jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length)).map((one) => ({ title: cut(one.title, 90), next: cut(one.next), now: one.now, needs: one.needs ?? undefined, chat: one.chats[0] }));
+    // What goes on beside the plan: threads that serve no line of this iteration, and jobs that do neither and have no thread here.
+    const planned = new Set(now.map(([one]) => one.text));
+    const beside = (job) => !job.lines.some((text) => planned.has(text));
+    const extra = [...threads].filter(([, one]) => one.known && one.jobs.every(beside)).sort(([, a], [, b]) => b.at - a.at);
+    const loose = extra.map(([id, one]) => {
+      const crew = {};
+      for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
+      return { id: `thread ${id}`, loose: true, title: one.title, say: one.say, ask: one.ask, thread: one.state, ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+    }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
+      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), say: cut(one.needs ?? one.next), ...(one.needs ? { col: 2, state: 'need' } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
+    })));
     return {
       id: where(root).id,
       name: title ? plain(title.split(/:\s*iteration\b/i)[0]) : plain(/^# +What (.+?) does\s*$/m.exec(list ?? '')?.[1]?.replace(/^<.*/, '') || path.basename(root)),
       draft: Boolean(now.length && !/^\d{4}-/.test(far.agreed ?? '')),
-      torn, current: current?.name ?? null, iterations: shown, beside,
-      threads: { computer: os.hostname(), list: [...threads.values()].filter((one) => one.known).sort((a, b) => b.at - a.at).map(({ name, state, page, on, wait }) => ({ name, state: wait ? 'needs' : state, page, on })) },
+      torn, current: current?.name ?? null, iterations: shown, loose, computer: os.hostname(),
     };
   }
 
