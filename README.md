@@ -80,6 +80,8 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
 - They catch the usual accidents on your computer. They read the command only: what a script does inside itself, such as
   `node -e`, a formatter or `sed -i`, they don't see, and they don't know every command that costs money. Keep a copy of
   what you can't lose.
+- What an agent keeps for itself in `scratch`, `worktrees` and `held` it clears without asking. Something of yours that it
+  moved in there is held, where the move could be read: not one inside a script, or by another chat.
 - A yes counts only as a short plain answer right after the question, for that very command, once. Anything else, and it
   asks again. A picture that you send beside a yes in a project's own chat isn't seen.
 - A failed check stops a merge where `project.md` names the check and the merge goes through the agent on this computer.

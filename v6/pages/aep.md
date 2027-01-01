@@ -37,7 +37,8 @@ it is made, what is done, what is next; for a large job also what they asked for
 true as you go: after a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. The
+**All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. What
+you no longer need in `scratch`, `worktrees` and `~/.aep/held` you clear without asking. The
 simplest code that does what was asked, and nothing beside it; a small clean-up close by is welcome in their own
 project, as a commit of its own.
 

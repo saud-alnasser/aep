@@ -56,6 +56,8 @@ export function simple(text, cwd, { powershell = false } = {}) {
   const known = (word) => { const name = /^\$(?:\{(\w+)\}|(\w+))$/.exec(word); return values[name?.[1] ?? name?.[2]] ?? [word.replace(/\$(?:\{(\w+)\}|(\w+))/g, (all, a, b) => (values[a ?? b]?.length === 1 ? values[a ?? b][0] : all))]; };
   for (let its of all) {
     if (/^\$\w+$/.test(its[0]) && its[1] === '=') { values[its[0].slice(1)] = its.slice(2).flatMap(known); continue; }
+    const set = powershell && its.length === 1 && /^\$(\w+)=(.+)$/s.exec(its[0]); // the same without spaces
+    if (set) { values[set[1]] = known(set[2]); continue; }
     if (its[0] === 'for' && its[2] === 'in') { values[its[1]] = its.slice(3).flatMap(known); continue; }
     its = Object.assign(its.flatMap(known), { piped: its.piped });
     if (its[0] === '(') { inner.push(at); continue; }

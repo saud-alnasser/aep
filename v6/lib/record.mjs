@@ -171,7 +171,7 @@ export function made(file) {
       const one = parsed(line);
       if (!one) continue;
       for (const part of parts(one)) {
-        if (part.type === 'tool_use' && part.input?.command) ran.push({ id: part.id, at, end: ends.get(part.id) ?? at, line: part.input.command });
+        if (part.type === 'tool_use' && part.input?.command) ran.push({ id: part.id, at, end: ends.get(part.id) ?? at, line: part.input.command, cwd: one.cwd, powershell: part.name === 'PowerShell' });
         if (part.type === 'tool_result') ends.set(part.tool_use_id, at);
         if (part.type === 'tool_result' && part.is_error && JSON.stringify(part.content).includes('AEP held this')) held.add(part.tool_use_id);
       }

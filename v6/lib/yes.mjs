@@ -11,6 +11,8 @@ const YES = 'yes|yeah|yep|yup|y|sure|ok|okay|of course|absolutely|definitely|cer
 const MORE = 'please|thanks|thank you|now|(?:do|delete|remove|publish|push|force[- ]push|merge|send|deploy|release|ship) it|put it live|bring it into main|شكرا|من فضلك|احذفه|انشره|ادمجه|ارسله|ارفعه|نفذه';
 const END = '(?:[ ,.!،]+|$)';
 const PLAIN = new RegExp(`^(?:please )?(?:${YES})${END}(?:(?:${YES}|${MORE})${END}){0,3}$`, 'u');
+/** What somebody adds who was asked too often. It takes nothing back, and is no yes by itself. */
+const ENOUGH = /(?<![\p{L}\d])(?:(?:and|so) )?(?:(?:please )?(?:don['’]?t|do not|stop|no need to|you don['’]?t (?:need|have) to) ask(?:ing)? me(?: again| any ?more| about (?:it|this|that))?|why (?:do |are )?you (?:still |always )?ask(?:ing)?(?: me)?(?: again)?[?؟]?|لا تسالني(?: مره (?:اخري|اخرى|ثانيه))?)(?![\p{L}\d'’])/gu;
 /** An act named beside the yes, and how the question has to begin for it to be the same one. */
 const OUT = /^(release|publish|put|send|push|force-push|start|open|create|make|change|run|comment)\b/;
 const ACTS = [
@@ -25,7 +27,7 @@ const named = (text, ask) => {
   return ACTS.every(([said, does]) => !said.test(text) || all.every((one) => does.test(one)));
 };
 const plain = (text) => text.replace(/[\uFE0F\u064B-\u0652\u{1F3FB}-\u{1F3FF}]/gu, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ +/g, ' ').trim().toLowerCase();
-const agrees = (text, ask) => { const its = plain(text); return PLAIN.test(its) && named(its, ask); };
+const agrees = (text, ask) => { const its = plain(plain(text).replace(ENOUGH, ' ').replace(/^[ ,.!،]+/, '')); return PLAIN.test(its) && named(its, ask); };
 /** A question as it stands, without what only formats it. */
 const exact = (text) => text.replace(/[`"“”]|\*\*/g, '').replace(/\s+/g, ' ').trim();
 const asks = (text, ask) => { const its = exact(text); return its.endsWith(ask) && !/[?؟]/.test(its.slice(0, -ask.length)); };
