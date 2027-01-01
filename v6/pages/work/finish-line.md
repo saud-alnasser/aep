@@ -13,7 +13,9 @@ fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/fea
   `node "<AEP>/lib/finish.mjs" <folder> --features` writes one. Open only those you touch.
 - `.aep/iterations.md`, a line for each accepted iteration and the version it went out as.
 
-A small fix or a try-out touches neither.
+Agents work from these, the notes and the rules, and write no other spec for themselves. A README, a guide or the description of an
+interface is for people: set right in the same change. What lays down from outside what must be built, such as a contract, stays as it is and is
+read when an iteration is planned. A small fix or a try-out touches none of it.
 
 ## From an idea to an iteration they agreed to
 
