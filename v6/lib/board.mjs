@@ -231,6 +231,13 @@ export function toSee(text, root, folder) {
   return look ? { look, files: files[look], wants: cut(text, 600) } : { look: 'ask', asks: [{ text: cut(text, 1000), options: [] }] };
 }
 
+/** The page as one file, put together from its parts in lib/board/, in the order in which they need each other. `extra` stands at its end. */
+export function page(extra = '') {
+  const part = (name) => fs.readFileSync(path.join(import.meta.dirname, 'board', name), 'utf8').replace(/\r\n/g, '\n');
+  const script = ['parts.js', 'cards.js', 'line.js', 'answers.js', 'box.js', 'pane.js', 'full.js', 'live.js'].map(part).join('\n');
+  return part('page.html').replace('<style></style>', () => `<style>\n${part('look.css')}</style>`).replace('<script></script>', () => `<script>\n${script}</script>${extra}`);
+}
+
 /** A reader of one project. `look()` gives the board, or null where nothing changed since the last time. `clean` sees the
  * text of each page before anything is taken from it, for a board that others may see. */
 export function board(from, clean = (text) => text) {

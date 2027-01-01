@@ -540,7 +540,7 @@ test('the set-up brings the board and its notes in, changes nothing the second t
   const noted = () => Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).hooks ?? {}).filter(([, list]) => JSON.stringify(list).includes('note.mjs')).map(([name]) => name).sort();
   set();
   assert.deepEqual(noted(), ['SessionEnd', 'SessionStart', 'Stop', 'SubagentStart', 'SubagentStop']);
-  for (const name of ['board.mjs', 'lib/board.mjs', 'lib/board.html', 'hooks/note.mjs']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'six', name)), name);
+  for (const name of ['board.mjs', 'lib/board.mjs', 'lib/board/live.js', 'hooks/note.mjs']) assert.ok(fs.existsSync(path.join(at.env.AEP_HOME, 'six', name)), name);
   assert.match(set(), /Nothing to change/);
   set('--away');
   assert.deepEqual(noted(), []);
@@ -621,12 +621,13 @@ test('the chat of its project is known from its own wake, never from words that 
   assert.equal(chat(), 'https://claude.ai/code/project/chan_01Shop');
 });
 
-test('the page names no movement twice, and calls nothing that is not there', () => {
-  const page = fs.readFileSync(path.join(HERE, 'lib/board.html'), 'utf8');
-  const names = [...page.matchAll(/@keyframes ([\w-]+)/g)].map((one) => one[1]);
+test('the page names no movement twice, and calls nothing that is not there', async () => {
+  const { page } = await import('../lib/board.mjs');
+  const whole = page();
+  const names = [...whole.matchAll(/@keyframes ([\w-]+)/g)].map((one) => one[1]);
   assert.ok(names.length > 5);
   assert.deepEqual(names.filter((one, i) => names.indexOf(one) !== i), []);
-  const script = page.slice(page.indexOf('<script>')).replace(/\/\/ .*|\/\*[\s\S]*?\*\//g, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
+  const script = whole.slice(whole.indexOf('<script>')).replace(/\/\/ .*|\/\*[\s\S]*?\*\//g, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
   const called = new Set([...script.matchAll(/(?<![.\w$'`-])([a-z]\w*)\(/g)].map((one) => one[1]));
   const known = /^(if|for|while|switch|catch|return|typeof|await|async|function|super|calc|url|var|rgb|translate|translateX|translateY|scale|rotate|stop|go|on|take|get|set)$/;
   const missing = [...called].filter((name) => !known.test(name) && !(name in globalThis) && !/^(addEventListener|matchMedia|getSelection|getComputedStyle|requestAnimationFrame|cancelAnimationFrame)$/.test(name) && !new RegExp(`(?:function |const |let |[,(\\[{] *)${name}\\b(?! *\\()|function ${name}\\(|^ *${name}\\([^)]*\\) \\{`, 'm').test(script));

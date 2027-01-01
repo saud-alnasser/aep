@@ -11,7 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { board, inside, where } from './lib/board.mjs';
+import { board, inside, where, page as whole } from './lib/board.mjs';
 
 const test = Boolean(process.env.AEP_TEST_ROOT);
 const IDLE = test && Number(process.env.AEP_BOARD_IDLE) || 10 * 60_000;
@@ -63,7 +63,7 @@ const who = (port) => new Promise((done) => {
 const ports = Array.from({ length: 10 }, (_, i) => 20000 + (parseInt(id.slice(0, 8), 16) + i * 1013) % 20000);
 const address = (port) => `http://127.0.0.1:${port}/`;
 
-const page = fs.readFileSync(path.join(import.meta.dirname, 'lib/board.html'), 'utf8').replace(/\r\n/g, '\n');
+const page = whole();
 const sum = (tag) => `'sha256-${createHash('sha256').update(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(page)[1]).digest('base64')}'`;
 // A board that an older release started isn't taken for this one.
 const NAME = `${id} ${createHash('sha256').update(page).digest('hex').slice(0, 12)}`;
