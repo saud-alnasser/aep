@@ -34,7 +34,7 @@ A small fix or a try-out touches neither.
 
 **An iteration becomes a version of the product,** the one that really goes out. `becomes:` names it, by the product's own
 numbering, else `major.minor.patch`: something new makes a minor one; a break of what people rely on, or a wholly new stage, a major
-one. You propose the number; it is fixed when it is out. A repair in between is a patch, with no iteration of its own. A product
+one. You propose that number, and it is fixed when it is out; the iteration's own, 1, 2, 3, never changes. A repair in between is a patch, with no iteration of its own. A product
 without version numbers, such as a report, leaves the line out. The person may well say "version" for both.
 
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
