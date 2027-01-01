@@ -38,9 +38,7 @@ const stand = (urls) => new Promise((done) => {
   });
 });
 
-const safe = (text) => text.replace(/[&<>"]/g, (one) => `&#${one.charCodeAt(0)};`);
-const LOOKS = ':root{color-scheme:light dark;background:light-dark(#fff,#191919);color:light-dark(#1a1a1a,#efefef);font:14px/1.5 ui-sans-serif,system-ui,sans-serif}body{max-width:960px;margin:32px auto;padding:0 16px}h1{font-size:18px}h2{font-size:13px;font-weight:500;color:light-dark(#666,#a0a0a0);margin:24px 0 8px}img{max-width:100%;border-radius:8px;box-shadow:0 0 0 1px light-dark(#0002,#fff2)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}a{color:inherit}';
-const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf' };
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', ...Object.fromEntries(['md', 'txt', 'csv', 'log'].map((name) => [name, 'text/plain; charset=utf-8'])) };
 const type = (file) => TYPES[path.extname(file).slice(1).toLowerCase()];
 
 /** Whose board answers at a port, or null. */
@@ -56,7 +54,7 @@ const sum = (tag) => `'sha256-${createHash('sha256').update(new RegExp(`<${tag}>
 // A board that an older release started isn't taken for this one.
 const NAME = `${id} ${createHash('sha256').update(page).digest('hex').slice(0, 12)}`;
 const HEAD = {
-  'Content-Security-Policy': `default-src 'none'; script-src ${sum('script')}; style-src ${sum('style')}; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy': `default-src 'none'; script-src ${sum('script')}; style-src ${sum('style')}; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cache-Control': 'no-store', 'aep-board': NAME,
 };
 
@@ -81,8 +79,9 @@ function serve(port) {
     files.clear();
     const open = (name, { tries, files: list, ...one }) => {
       if (tries?.file || list) files.set(name, list ?? [tries.file]);
+      if (list) one.files = list.map((file) => path.basename(file));
       if (pulls.has(one.pull)) one.pulled = pulls.get(one.pull);
-      if (tries && near(tries.url) && !answers.get(tries.url)) return one.cards ? { ...one, cant: `${tries.url} doesn't answer now` } : { ...one, look: 'ask' };
+      if (tries && near(tries.url) && !answers.get(tries.url)) return one.cards ? { ...one, cant: `${tries.url} doesn't answer now` } : { ...one, look: 'ask', asks: `${one.say}\n${tries.url} doesn't answer now.` };
       return tries ? { ...one, tries: tries.url ?? true } : one;
     };
     const text = JSON.stringify({ ...state, iterations: state.iterations.map((one) => ({ ...open(`iteration ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })), loose: state.loose.map((card) => open(card.id, card)) });
@@ -113,27 +112,13 @@ function serve(port) {
   const look = (atOnce) => {
     try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
   };
-  /** What a card wants looked at: its pictures, or its texts as plain text. Only what the card names, and only from inside the project. */
-  const see = (url, answer, no) => {
-    const [, what, id, n] = /^\/(see|file)\?([^&]+)&?(\d*)$/.exec(url) ?? [];
-    let name;
-    try { name = decodeURIComponent(id); } catch { return no(404); }
-    const list = (files.get(name) ?? []).filter((one) => inside(one, root) === one);
-    if (what === 'file') {
-      const file = list[Number(n)];
-      if (!file || !type(file)) return no(404);
-      const { 'Content-Security-Policy': _, ...plain } = HEAD;
-      answer.writeHead(200, { ...(type(file) === TYPES.pdf ? plain : HEAD), 'Content-Type': type(file) });
-      return fs.createReadStream(file).on('error', () => answer.destroy()).pipe(answer);
-    }
-    if (!list.length) return no(404);
-    const rows = list.map((file, i) => {
-      const title = safe(path.relative(root, file).replace(/\\/g, '/'));
-      const at = `/file?${safe(encodeURIComponent(name))}&${i}`;
-      return `<h2 dir="auto">${type(file) === TYPES.pdf ? `<a href="${at}">${title}</a>` : title}</h2>${type(file) ? type(file) === TYPES.pdf ? '' : `<img src="${at}" alt="${title}">` : `<pre dir="auto">${safe(fs.readFileSync(file, 'utf8').slice(0, 500_000))}</pre>`}`;
-    });
-    answer.writeHead(200, { ...HEAD, 'Content-Security-Policy': `default-src 'none'; img-src 'self'; style-src 'sha256-${createHash('sha256').update(LOOKS).digest('base64')}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, 'Content-Type': 'text/html; charset=utf-8' });
-    return answer.end(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(name)}</title><style>${LOOKS}</style><h1 dir="auto">${safe(every().find((one) => one.id === name)?.title ?? name)}</h1>${rows.join('')}</html>`);
+  /** One of the files a card wants looked at, as the picture or the plain text it is. Only what the card names, and only from inside the project. */
+  const give = (url, answer, no) => {
+    let file;
+    try { const [, id, n] = /^\/file\?([^&]+)&(\d+)$/.exec(url); file = files.get(decodeURIComponent(id))?.[n]; } catch { /* no such name */ }
+    if (!file || !type(file) || inside(file, root) !== file) return no(404);
+    answer.writeHead(200, { ...HEAD, 'Content-Type': type(file) });
+    return fs.createReadStream(file, { end: 20_000_000 }).on('error', () => answer.destroy()).pipe(answer);
   };
   const rest = () => { clearInterval(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
   const server = http.createServer((ask, answer) => {
@@ -152,7 +137,7 @@ function serve(port) {
     if (ask.method !== 'GET') return no(405);
     if (ask.url === '/who') return no(204);
     if (ask.url === '/') return answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/html; charset=utf-8' }).end(page);
-    if (/^\/(see|file)\?/.test(ask.url)) return see(ask.url, answer, no);
+    if (ask.url.startsWith('/file?')) return give(ask.url, answer, no);
     if (ask.url !== '/live') return no(404);
     answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/event-stream' });
     clearTimeout(end);

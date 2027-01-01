@@ -217,7 +217,7 @@ export function toSee(text, root, folder) {
     if (file && !files[kind].includes(file)) files[kind].push(file);
   }
   const look = Object.keys(files).find((kind) => files[kind].length);
-  return look ? { look, files: files[look] } : { look: 'ask' };
+  return look ? { look, files: files[look] } : { look: 'ask', asks: text.slice(0, 4000) };
 }
 
 /** A reader of one project. `look()` gives the board, or null where nothing changed since the last time. `clean` sees the
@@ -260,26 +260,6 @@ export function board(from, clean = (text) => text) {
     const torn = both.find((_, i) => now[i] !== null && (!now[i].trim() || /^(<{7}|>{7}) /m.test(now[i])));
     if (!torn || !pages) pages = { texts: now.map((one) => (torn && one !== null && (!one.trim() || /^(<{7}|>{7}) /m.test(one)) ? null : one)), at: Date.now() };
     return { texts: pages.texts, torn: torn ? { file: torn, at: pages.at } : null, its };
-  }
-
-  /** The project at Claude whose chat began this one, as its record says near its beginning: in a message that starts with the
-   * wake itself, never in what a tool gave or somebody quoted. */
-  function projectOf(file) {
-    const size = Math.min(stat(file)?.size ?? 0, 256 * 1024);
-    return once(`project ${file}`, size, (old) => old ?? (() => {
-      const some = Buffer.alloc(size);
-      let from;
-      try { from = fs.openSync(file, 'r'); fs.readSync(from, some, 0, size, 0); } catch { return null; } finally { if (from !== undefined) fs.closeSync(from); }
-      for (const line of some.toString('utf8').split('\n')) {
-        if (!line.includes('<wake ')) continue;
-        let one;
-        try { one = JSON.parse(line); } catch { continue; }
-        const said = one.type === 'user' && !one.isSidechain ? one.message?.content : null;
-        const id = /^<wake [\s\S]{0,400}?<project id="(chan_\w+)"/.exec(typeof said === 'string' ? said : said?.[0]?.type === 'text' ? said[0].text : '')?.[1];
-        if (id) return `https://claude.ai/code/project/${id}`;
-      }
-      return null;
-    })());
   }
 
   /** The chats, each with what it does now. Only what may still go on is looked at again. */
@@ -350,7 +330,6 @@ export function board(from, clean = (text) => text) {
       seen: Math.max(0, ...mine.map((chat) => chat.seen)),
       since: head?.worktree && one.state === 'open' ? stat(path.join(one.tree, '.git'))?.mtimeMs : undefined,
       threads: (there.length ? there : mine).map((chat) => chat.id),
-      project: needs ? (there.length ? there : mine).map((chat) => projectOf(chat.file)).find(Boolean) : undefined,
       chats: (there.length ? there : mine).filter((chat) => chat.page).sort((a, b) => b.asks - a.asks || b.seen - a.seen).map((chat) => chat.page),
     };
   }
@@ -372,9 +351,6 @@ export function board(from, clean = (text) => text) {
       return [[one.id, { title, state: waits && !ask ? 'needs' : state, own: state, page: one.page, at: one.seen, ask, known: Boolean(one.entry), say: state === 'done' ? '' : ask ?? waits ?? (on === title ? '' : on), jobs: mine, who }]];
     }));
   }
-
-  /** What a job wants the person to look at, and where they answer. */
-  const looks = (job) => ({ ...job?.sees, ...(job?.project ? { project: job.project } : {}) });
 
   /** What a card says of its jobs: how many there are and how each stands, and the last pull request. */
   function facts(its) {
@@ -410,7 +386,7 @@ export function board(from, clean = (text) => text) {
     // Nothing is said of who is at it where no chat of it was ever noted.
     const rest = () => { const seen = Math.max(0, ...under.map((one) => one.seen)); return !now && seen ? { rests: seen } : {}; };
     const busy = (list) => list.find((one) => one.now) ?? list[0];
-    if (needs) put(2, 'need', needs.needs, looks(needs));
+    if (needs) put(2, 'need', needs.needs, needs.sees);
     else if (fault) put(under.length ? (work.length || !check.length ? 1 : 2) : 0, 'fix', `Repair: ${plain(fault)}`, under.length ? rest() : {});
     else if (failed) put(1, 'fix', 'Its check failed', rest());
     else if (lack) put(2, 'check', `Ticked, but ${lack}`);
@@ -537,9 +513,9 @@ export function board(from, clean = (text) => text) {
     const loose = extra.map(([id, one]) => {
       const crew = {};
       for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
-      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...facts(one.jobs), ...(one.ask ? {} : looks(one.jobs.find((job) => job.open && job.needs))), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...facts(one.jobs), ...(one.ask ? {} : one.jobs.find((job) => job.open && job.needs)?.sees), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
     }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
-      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...looks(one) } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
+      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...one.sees } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
     })));
     return {
       id: where(root).id,

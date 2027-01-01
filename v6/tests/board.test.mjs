@@ -298,7 +298,7 @@ test('a pull request counts where its command was seen, and a draft is still wor
 });
 
 
-test('what wants an answer names what to look at, and the chat of its project', async () => {
+test('what wants an answer names what to look at', async () => {
   const at = await shop({ 'new.html': '', 'a.png': '', 'b.png': '', 'notes.md': '', 'setup.exe': '' });
   fs.writeFileSync(path.join(at.top, 'out.png'), '');
   at.note('SessionStart', { source: 'startup' });
@@ -311,15 +311,7 @@ test('what wants an answer names what to look at, and the chat of its project', 
   assert.deepEqual(see('a.png or b.png, or `a.png` again?'), ['pic', ['a.png', 'b.png']]);
   assert.deepEqual(see('read notes.md'), ['doc', ['notes.md']]);
   for (const none of ['which colour?', 'see gone.png', 'run setup.exe', 'see ../../../../out.png', `see ${path.join(at.top, 'out.png')}`]) assert.deepEqual(see(none), ['ask', undefined], none);
-  // Words that only quote a project, or stand in what a tool gave, name none.
-  const wake = (id) => `<wake reason="new">\n<project id="${id}" name="Shop">\n</project></wake>`;
-  assert.equal(at.card(ORDERS).project, undefined);
-  at.chat.person(`look: ${wake('chan_quoted')}`);
-  at.chat.add({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: wake('chan_tool') }] } });
-  at.chat.add({ type: 'attachment', message: { role: 'user', content: wake('chan_file') } });
-  assert.equal(at.card(ORDERS).project, undefined);
-  at.chat.person(wake('chan_01Shop'));
-  assert.equal(at.card(ORDERS).project, 'https://claude.ai/code/project/chan_01Shop');
+  assert.equal(at.card(ORDERS).asks, `see ${path.join(at.top, 'out.png')}`);
 });
 
 test('no number where somebody may have been missed, and nothing where nothing is known', async () => {
@@ -541,4 +533,63 @@ test('the set-up brings the board and its notes in, changes nothing the second t
   set('--away');
   assert.deepEqual(noted(), []);
   assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'six/board.mjs')));
+});
+
+test('a pull request shows how it stands at GitHub: asked in one go, never guessed, and no more once it is over', async () => {
+  const at = await shop();
+  const [answer, asked] = ['answer.json', 'asked.txt'].map((name) => path.join(at.top, name));
+  // A stand-in for `gh`: what the real one prints, from a file, and each question noted.
+  fs.writeFileSync(path.join(at.top, 'gh.mjs'), `import fs from 'node:fs';\nfs.appendFileSync(${JSON.stringify(asked)}, process.argv.at(-1) + '\\n');\nconst text = fs.readFileSync(${JSON.stringify(answer)}, 'utf8');\nif (!text) process.exit(1);\nconst its = JSON.parse(text);\nconst data = {};\nfor (const [, name, number] of process.argv.at(-1).matchAll(/(p\\d+): .*?number: (\\d+)/g)) data[name] = its[number] ? { pullRequest: its[number] } : null;\nconsole.log(JSON.stringify({ data }));\n`);
+  const says = (its) => fs.writeFileSync(answer, JSON.stringify(its));
+  const questions = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').trim().split('\n') : []);
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  at.chat.use('Bash', { command: `cd ${TREE} && gh pr create --fill` }, { result: { content: 'https://github.com/ana/shop/pull/43' } });
+  at.chat.ran('git worktree add -q -b 13-pay .aep/worktrees/13-pay main');
+  at.chat.write('.aep/worktrees/13-pay/.aep/jobs/13-pay.md', job('Paying', 'Pay by card'));
+  at.chat.use('Bash', { command: 'cd .aep/worktrees/13-pay && gh pr create --draft --fill' }, { result: { content: 'https://github.com/ana/shop/pull/44' } });
+  says({ 43: { state: 'OPEN', isDraft: false }, 44: { state: 'OPEN', isDraft: true } });
+  const { port } = await open(at, { AEP_BOARD_PULLS: '300' });
+  const stands = (its) => [ORDERS, 'Pay by card'].map((name) => at.cards(its)[name].pulled);
+  const until = async (want) => { const told = await live(port, (its) => JSON.stringify(stands(its)) === JSON.stringify(want)); return told.at(-1); };
+  await until(['open', 'draft']);
+  assert.equal([...new Set(questions())].length, 1);
+  assert.match(questions()[0], /number: 43\).*number: 44\)|number: 44\).*number: 43\)/);
+  // One is merged, and the other can't be seen just now: its last state stays.
+  says({ 43: { state: 'MERGED', isDraft: false } });
+  await until(['merged', 'draft']);
+  // No answer at all: nothing changes. What is merged isn't asked again.
+  fs.writeFileSync(answer, '');
+  fs.writeFileSync(asked, '');
+  const line = http.get({ host: '127.0.0.1', port, path: '/live' }, (its) => its.resume()).on('error', () => {});
+  for (const end = Date.now() + 8000; !questions().filter(Boolean).length && Date.now() < end;) await new Promise((done) => setTimeout(done, 50));
+  line.destroy();
+  assert.ok(questions().filter(Boolean).length > 0);
+  assert.ok(questions().filter(Boolean).every((one) => one.includes('44') && !one.includes('43')), questions().join());
+  assert.deepEqual(stands((await live(port, () => true)).at(-1)), ['merged', 'draft']);
+});
+
+test('pictures and texts are shown as they are, and only those a card names', async () => {
+  const at = await shop();
+  at.begin();
+  const tree = path.join(at.root, TREE);
+  fs.writeFileSync(path.join(tree, 'a.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>');
+  fs.writeFileSync(path.join(tree, 'b.png'), 'PNG');
+  fs.writeFileSync(path.join(tree, 'notes.md'), '# Hours <img src=x onerror=alert(1)> [x](javascript:1)');
+  const needs = (text) => at.put({ [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS, `- needs you: ${text}\n`) });
+  needs('pick one of a.svg and b.png');
+  const { port } = await open(at);
+  const told = await live(port, (its) => at.cards(its)[ORDERS].look === 'pic');
+  assert.deepEqual(at.cards(told.at(-1))[ORDERS].files, ['a.svg', 'b.png']);
+  assert.doesNotMatch(JSON.stringify(told), /shop\/|worktrees/);
+  const id = encodeURIComponent(at.cards(told.at(-1))[ORDERS].id);
+  const file = await ask(port, { name: `/file?${id}&0` });
+  assert.deepEqual([file.code, file.headers['content-type']], [200, 'image/svg+xml']);
+  assert.match(file.headers['content-security-policy'], /default-src 'none'/);
+  for (const name of [`/file?${id}&2`, '/file?x&0', '/file?shop', `/file?${encodeURIComponent('../../package.json')}&0`, '/file?%&0']) assert.equal((await ask(port, { name })).code, 404, name);
+  needs('read notes.md');
+  await live(port, (its) => at.cards(its)[ORDERS].look === 'doc');
+  const text = await ask(port, { name: `/file?${id}&0` });
+  assert.deepEqual([text.headers['content-type'], text.headers['x-content-type-options']], ['text/plain; charset=utf-8', 'nosniff']);
+  assert.match(text.text, /^# Hours <img src=x/);
 });

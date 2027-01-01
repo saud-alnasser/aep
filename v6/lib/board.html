@@ -54,7 +54,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .t-paused .bots svg,.t-off .bots svg{opacity:.6}.t-paused .bots .eyes,.t-off .bots .eyes{transform:scaleY(.12);transform-origin:12px 14px}.t-paused .bots::before{content:"z";position:absolute;inset-inline-end:-3px;top:-9px;font-size:11px;font-weight:600}.t-off .bots svg{transform:rotate(90deg) translateX(2px)}
 .m-needs small{color:var(--ask)}
 /* opens what a card wants looked at; it stands where its agents stand otherwise */
-.start{position:relative;z-index:2;flex:none;width:22px;height:22px;margin:-3px -2px -3px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;transition:background .15s,color .15s}.start::after{content:"";position:absolute;inset:-11px}.start svg{display:block;width:22px;height:22px;stroke-width:1.7}.start path,.start rect{stroke-width:1.5}.start .full{stroke:currentColor;stroke-width:1}.start circle{opacity:.55}.start:hover{background:var(--ink);color:var(--card)}.start:focus-visible{border-radius:50%}
+.start{position:relative;z-index:2;flex:none;width:22px;height:22px;margin:-3px -2px -3px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;transition:background .15s,color .15s}.start::after{content:"";position:absolute;inset:-11px}.start svg{display:block;width:22px;height:22px;stroke-width:1.7}.start circle{opacity:.55}.start:hover{background:var(--ink);color:var(--card)}.start:focus-visible{border-radius:50%}
 .facts :is(a,button){position:relative;z-index:1;display:inline-flex;gap:4px;align-items:center;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer}.facts :is(a,button)::after{content:"";position:absolute;inset:-9px -6px}.facts :is(a,button):hover{color:var(--ink)}.facts path{transition:stroke .4s}.ok{stroke:var(--done)}.go-on{stroke:var(--work)}
 /* a pull request as GitHub shows it */
 .pr-open svg{color:light-dark(#1a7f37,#3fb950)}.pr-merged svg{color:light-dark(#8250df,#a371f7)}.pr-closed svg{color:light-dark(#cf222e,#f85149)}
@@ -92,6 +92,9 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 #try:not([aria-disabled=true]):hover{background:var(--edge);color:var(--ink)}#try[aria-disabled=true]{cursor:default}#try[aria-disabled=true] .play{opacity:.35}#try:focus-visible{outline-offset:3px;border-radius:50%}
 /* one tooltip: a small label centred above exactly what is pointed at */
 #tip{position:fixed;z-index:30;left:0;top:0;width:max-content;max-width:230px;padding:4px 8px;border-radius:7px;background:light-dark(#fff,#333);color:var(--ink);font-size:12px;line-height:16px;text-wrap:balance;text-align:center;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1c),0 4px 12px light-dark(#0000001a,#00000059);overflow-wrap:anywhere;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden}#tip.on{opacity:1;visibility:visible;transition:opacity .12s ease-out}
+/* what a card wants looked at, over the board */
+#pics{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px);margin:auto;padding:0;overflow:auto;border:0;border-radius:14px;background:light-dark(#fff,#242424);color:var(--ink);box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1f),0 24px 70px #0000008c}#pics::backdrop{background:#00000080}#pics .top{position:sticky;top:0;display:flex;gap:4px;align-items:center;padding:12px 12px 12px 16px;background:inherit}#pics .top b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pics .top button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:none;color:var(--mut);cursor:pointer}#pics .top button:hover{background:var(--edge);color:var(--ink)}
+#pics .all{display:flex;flex-wrap:wrap;gap:12px;padding:0 16px 16px}#pics figure{flex:1 1 240px;margin:0}#pics figure button{display:block;width:100%;padding:0;border:0;border-radius:9px;background:none;cursor:zoom-in}#pics img{display:block;width:100%;height:auto;max-height:calc(100vh - 160px);object-fit:contain;border-radius:9px}#pics figcaption{margin-top:7px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}#pics .one figure{display:none}#pics .one .big{display:block;flex-basis:100%}#pics .one button{cursor:zoom-out}#pics .turn{display:none}#pics.single .turn{display:grid}#pics pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,monospace}#pics figure:has(pre,a){flex-basis:100%}#pics a{color:inherit}#pics footer{position:sticky;bottom:0;padding:11px 16px;border-top:1px solid var(--edge);background:inherit;font-size:13px;color:var(--mut)}#pics:is(.doc,.ask){width:min(560px,calc(100vw - 32px))}#pics .ask{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 /* the tasks of a card, right where they were pressed */
 #list{position:fixed;z-index:20;min-width:190px;max-width:280px;max-height:260px;overflow:auto;scrollbar-width:none;padding:6px;border-radius:10px;background:light-dark(#fff,#2f2f2f);box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1f),0 8px 24px light-dark(#00000024,#00000073);font-size:13px;line-height:18px}#list>div{display:flex;gap:8px;align-items:center;padding:5px 8px 5px 6px}#list .sign{width:15px;height:15px}#list span{flex:1;overflow-wrap:anywhere}#list em{color:var(--mut);font-size:12px;white-space:nowrap}#list .s-works{color:var(--work)}
 .card :is([data-tip],b,small){position:relative;z-index:1}.card:has(.go){cursor:pointer}
@@ -100,7 +103,7 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 <nav id="road" aria-label="Iterations"></nav>
 <div id="note" role="status"></div>
 <div id="none" hidden></div><main class="cols" id="cols"></main>
-<p id="key"></p></div><div id="list" role="dialog" hidden></div><div id="tip" role="tooltip"></div>
+<p id="key"></p></div><dialog id="pics"></dialog><div id="list" role="dialog" hidden></div><div id="tip" role="tooltip"></div>
 <script>
 // What is shown comes whole from board.mjs at each change; `take(state)` is the only way in, whoever calls it. Every text from a file is
 // set as text. What this person saw last this browser keeps for each project.
@@ -132,9 +135,9 @@ const pullSign = (how) => draw({ draft: `${PULL}<circle cx="18" cy="18" r="2.5"/
 /** What the person is asked to look at, as the sign on its button. */
 const LOOK = {
   app: ['Open it to try', '<path class="full" d="M10 7.8v8.4l6.6-4.2z"/>'],
-  pic: ['Look at the pictures', '<rect x="6.8" y="7.5" width="10.4" height="9" rx="1.5"/><path d="M7.5 15l3-3 2.5 2.500 1.500-1.300 2.300 2.200"/>'],
-  doc: ['Read it', '<path d="M8.300 6.800h5l2.700 2.700v7.700H8.300zM10.300 11.800h3.700M10.300 14.300h3.700"/>'],
-  ask: ['Answer', '<path d="M7 8.300h10v6.400h-5.200L9.300 17v-2.300H7z"/>'],
+  pic: ['Look at the pictures', '<path class="full" fill-rule="evenodd" d="M8.2 7.3h7.6a1.5 1.5 0 0 1 1.5 1.5v6.4a1.5 1.5 0 0 1-1.5 1.5H8.2a1.5 1.5 0 0 1-1.5-1.5V8.8a1.5 1.5 0 0 1 1.5-1.5zM14.3 9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM8.2 15.2h7.4l-2-2.3-1.3 1.2-1.8-2.3z"/>'],
+  doc: ['Read it', '<path class="full" fill-rule="evenodd" d="M9 6.8h4.3l2.9 2.9v6.2a1.3 1.3 0 0 1-1.3 1.3H9a1.3 1.3 0 0 1-1.3-1.3V8.1A1.3 1.3 0 0 1 9 6.8zM9.8 11.3v1.1h4.3v-1.1zM9.8 13.7v1.1h4.3v-1.1z"/>'],
+  ask: ['See the question', '<path class="full" d="M8.3 7.5h7.4a1.5 1.5 0 0 1 1.5 1.5v4.3a1.5 1.5 0 0 1-1.5 1.5h-3.3l-2.7 2.3v-2.3H8.3a1.5 1.5 0 0 1-1.5-1.5V9a1.5 1.5 0 0 1 1.5-1.5z"/>'],
 };
 const web = (url) => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
 const github = (url) => (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url) ? url : null);
@@ -178,9 +181,9 @@ function says(card) {
 }
 /** A way out is always a real link, since a page inside another one may not open a window. */
 function out(el, url) { el.href = url; el.target = '_blank'; el.rel = 'noopener noreferrer'; return el; }
-/** Only an address of a thread or a project at Claude is followed. */
+/** Only an address of a thread at Claude is followed. */
 function link(el, page) {
-  if (/^https:\/\/claude\.ai\/code\/(session_|project\/chan_)\w+$/.test(page)) out(el, page);
+  if (/^https:\/\/claude\.ai\/code\/session_\w+$/.test(page)) out(el, page);
   el.dir = 'auto';
   return el;
 }
@@ -201,22 +204,26 @@ function paint(one, fresh) {
   const n = kinds.reduce((sum, kind) => sum + crew[kind], 0);
   const faces = [...kinds, ...kinds.flatMap((kind) => Array(crew[kind] - 1).fill(kind))].slice(0, 3).sort((x, y) => kinds.indexOf(x) - kinds.indexOf(y));
   const dev = card.state === 'done' ? card.worked : live && card.thread !== 'done' ? card.thread : undefined;
-  // A permission is given in the thread; what wants an answer is asked in the chat of its project, where there is one.
-  const page = (!card.ask && card.look && card.project) || card.chats?.[0]?.page;
-  // A question is answered in the thread: no thread known, no button.
-  const look = card.ask || (card.look === 'ask' && !page) ? null : LOOK[card.look] && card.look;
-  const key = JSON.stringify([crew, dev, look, look && [card.title, card.tries, page]]);
+  // Of several threads the one that waits for the person is opened, else the one that was last at it.
+  const page = card.chats?.[0]?.page;
+  const look = card.ask ? null : LOOK[card.look] && card.look;
+  const key = JSON.stringify([crew, dev, look, look && [card.title, card.tries]]);
   if (one.key !== key) {
     one.key = key;
-    const to = look === 'app' ? web(card.tries) : look === 'ask' ? page : look && `/see?${encodeURIComponent(card.id)}`;
+    const to = look === 'app' ? web(card.tries) : null;
     const press = look && make(to ? 'a' : 'button', '', 'start');
-    if (press) { if (!to) press.type = 'button'; else if (look === 'ask') link(press, to); else out(press, to); press.append(draw(`<circle cx="12" cy="12" r="10"/>${LOOK[look][1]}`)); hints(press, LOOK[look][0], false); press.setAttribute('aria-label', `${LOOK[look][0]}: ${card.title}`); }
+    if (press) {
+      if (to) out(press, to); else press.type = 'button';
+      // A file of the project can be shown only where board.mjs gives the page.
+      const away = !to && !home && look !== 'ask';
+      press.append(draw(`<circle cx="12" cy="12" r="10"/>${LOOK[look][1]}`)); hints(press, away ? 'Only on the computer' : LOOK[look][0], false);
+      press.setAttribute('aria-label', `${away ? 'Only on the computer' : LOOK[look][0]}: ${card.title}`); if (away) press.setAttribute('aria-disabled', true);
+    }
     one.bots.replaceChildren(...(press ? [press] : []), ...(press ? [] : faces).map((kind) => draw(BOT, 24, `k-${kind}`)), ...(n > 3 && !press ? [make('em', `+${n - 3}`)] : []));
     hints(one.bots, card.now && !press ? kinds.map((kind) => `${crew[kind]} ${KIND[kind]}`).join(', ') : '');
     one.dev.replaceChildren(...(typeof dev === 'number' ? [draw(BOT), String(dev)] : dev ? [computer(dev)] : []));
     hints(one.dev, typeof dev === 'number' ? `${many(dev, 'agent')} worked on it` : dev ? `${S.computer}, ${{ g: 'connected', y: 'paused', r: 'not running' }[PC[dev]]}` : '');
   }
-  // Of several threads the one that waits for the person is opened, else the one that was last at it.
   const said = JSON.stringify([card.jobs, card.over, how === 'works', card.pr, card.pull, card.pulled, card.added, page, card.title, card.about]);
   if (one.facts.dataset.key !== said) {
     one.facts.dataset.key = said;
@@ -229,7 +236,7 @@ function paint(one, fresh) {
       ...(card.added ? [fact(draw('<path d="M12 4l1.8 6.2L20 12l-6.2 1.8L12 20l-1.8-6.2L4 12l6.2-1.8z"/>'), '', 'Added by the agent', '')] : []));
     if (held) one.facts.querySelector(`[data-act=${held}]`)?.focus({ preventScroll: true });
     one.go.replaceChildren(...(page ? [link(make('a', '', 'go'), page)] : []));
-    if (page) one.go.firstChild.setAttribute('aria-label', `${card.title}: open its ${page.includes('/project/') ? "project's chat" : 'thread'}`);
+    if (page) one.go.firstChild.setAttribute('aria-label', `${card.title}: open its thread`);
     if (card.about) (page ? one.go.firstChild : el).setAttribute('aria-description', card.about);
     if (page) el.removeAttribute('tabindex'); else el.tabIndex = 0;
   }
@@ -440,8 +447,8 @@ function move(version, some) {
 
 /** The one way in: the whole board as it is now. */
 function take(next) {
-  // Elsewhere only an address can be tried: a page of the project is opened by board.mjs.
-  if (!home) for (const one of [...next.iterations.flatMap((its) => [its, ...its.cards]), ...next.loose]) if (one.tries === true) { delete one.tries; if (one.cards) one.cant = `Opens only on ${next.computer}`; else one.look = 'ask'; } else if (!home && /^(pic|doc)$/.test(one.look)) one.look = 'ask';
+  // Elsewhere only an address can be opened: a page of the project is opened by board.mjs.
+  if (!home) for (const one of next.iterations) if (one.tries === true) { delete one.tries; one.cant = `Opens only on ${next.computer}`; }
   if (document.hidden && S) { waiting = next; return; }
   if (S && next.id !== S.id) {
     // Another project: nothing of this one goes along.
@@ -519,6 +526,36 @@ T.onclick = () => {
 };
 T.onkeydown = (event) => { if (/^( |Enter)$/.test(event.key) && !T.hasAttribute('href')) { event.preventDefault(); T.click(); } };
 
+/** What a card names, over the board: all of it side by side, and one picture large when it is pressed. Texts are shown as plain text. */
+function display(card, press) {
+  unhint(); shut();
+  const P = $('pics'); const top = make('div', '', 'top'); const all = make('div', '', 'all'); const name = make('b', card.title); name.dir = 'auto';
+  const turn = (by) => { const rows = [...all.querySelectorAll('figure:has(img)')]; const at = rows.findIndex((row) => row.classList.contains('big')); if (at < 0) return; rows[at].classList.remove('big'); rows[(at + by + rows.length) % rows.length].classList.add('big'); };
+  const button = (word, path, go, kind) => { const its = make('button', '', kind); its.type = 'button'; its.setAttribute('aria-label', word); its.append(draw(path)); its.onclick = go; return its; };
+  top.append(name, button('Previous', '<path d="M15 5l-7 7 7 7"/>', () => turn(-1), 'turn'), button('Next', '<path d="M9 5l7 7-7 7"/>', () => turn(1), 'turn'), button('Close', '<path d="M6 6l12 12M18 6L6 18"/>', () => P.close()));
+  all.append(...(card.files ?? []).map((file, i) => {
+    const row = make('figure'); const at = `/file?${encodeURIComponent(card.id)}&${i}`; const word = make('figcaption', file); word.dir = 'auto';
+    if (card.look === 'pic') {
+      const big = make('button'); big.type = 'button'; const img = make('img'); img.src = at; img.alt = file; big.append(img);
+      big.onclick = () => { const one = all.classList.toggle('one'); row.classList.toggle('big', one); if (!one) all.querySelectorAll('.big').forEach((its) => its.classList.remove('big')); P.classList.toggle('single', one && card.files.length > 1); };
+      row.append(big, word);
+    } else if (/\.pdf$/i.test(file)) { row.append(out(make('a', file), at)); } else {
+      const text = make('pre'); text.dir = 'auto'; row.append(text);
+      if (card.files.length > 1) row.prepend(word);
+      fetch(at).then((its) => (its.ok ? its.text() : 'It is not there any more.'), () => 'It is not there any more.').then((its) => { text.textContent = its; });
+    }
+    return row;
+  }));
+  if (card.look === 'ask') { const text = make('p', card.asks, 'ask'); text.dir = 'auto'; all.append(text); }
+  P.className = card.look; P.setAttribute('aria-label', card.title); P.replaceChildren(top, all, make('footer', 'Tell Claude in the chat what you think.'));
+  P.onclick = (event) => { if (event.target === P) P.close(); };
+  P.onkeydown = (event) => { if (event.key === 'ArrowLeft') turn(-1); if (event.key === 'ArrowRight') turn(1); };
+  const id = card.id;
+  // Back to its button, also where the card was drawn anew meanwhile.
+  P.onclose = () => { P.replaceChildren(); (press.isConnected ? press : cards.get(id)?.el.querySelector('.start'))?.focus({ preventScroll: true }); };
+  P.showModal();
+}
+
 let listed = null; // whose tasks are laid open
 const shut = () => { if (listed) listed.facts.querySelector('[data-act=list]')?.setAttribute('aria-expanded', false); listed = null; $('list').hidden = true; };
 const WORD = { done: 'done', works: 'in work', begun: 'begun', next: 'next' };
@@ -545,7 +582,7 @@ document.addEventListener('click', (event) => {
   if (!one) return;
   const { card } = one;
   if (press?.dataset.act === 'list') unfold(one, press);
-  else if (press) { if (press.localName === 'button') start(card.id); }
+  else if (press) { if (press.localName === 'button' && (home || card.look === 'ask')) { if (card.look === 'app') start(card.id); else display(card, press); } }
   else if (event.target.closest('.card :is([data-tip], b, small)')) el.querySelector('a.go')?.click();
 });
 
