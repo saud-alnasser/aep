@@ -54,6 +54,15 @@ export function check(folder) {
   return [status ? 1 : 0, `${status ? 'Failed' : 'Passed'}: ${command}, on ${head.slice(0, 8)}. ${status ? 'It holds the merge until it passes.' : 'It may go into main as it is.'}`];
 }
 
+/** How the check ended on the last commit of a work folder: null where it didn't run, or where main has the same files. */
+export function ended(folder) {
+  const at = project(folder);
+  const command = at && named(at);
+  const mine = command && place(at, command, 'HEAD');
+  const mains = mine ? (ask(at.root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').filter((one) => one && isMain(at, one)) : [];
+  return mine && !mains.some((one) => place(at, command, `refs/heads/${one}`) === mine) ? read(mine) : null;
+}
+
 /** All questions to GitHub together stay inside the time a look has. */
 const TILL = Date.now() + 15_000;
 

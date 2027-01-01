@@ -8,13 +8,13 @@ import { whoSaid } from './words.mjs';
 const PART = 4 * 1024 * 1024;
 const MOST = 96 * 1024 * 1024;
 
-/** The lines of a record from the newest back, read in parts. */
-export function* newest(file) {
+/** The lines of a record from the newest back to the byte `from`, where a line begins, read in parts. */
+export function* newest(file, first = 0) {
   let from;
   let at;
   try { from = fs.openSync(file, 'r'); at = fs.fstatSync(from).size; } catch { return; }
   try {
-    const stop = Math.max(0, at - MOST);
+    const stop = Math.max(first, at - MOST);
     let rest = Buffer.alloc(0);
     while (at > stop) {
       const size = Math.min(PART, at - stop);
@@ -22,8 +22,8 @@ export function* newest(file) {
       const part = Buffer.alloc(size);
       fs.readSync(from, part, 0, size, at);
       const all = Buffer.concat([part, rest]);
-      const cut = at > 0 ? all.indexOf(10) + 1 : 0;
-      if (at > 0 && !cut) { rest = all; continue; }
+      const cut = at > first ? all.indexOf(10) + 1 : 0;
+      if (at > first && !cut) { rest = all; continue; }
       rest = all.subarray(0, cut);
       for (const line of all.toString('utf8', cut).split('\n').reverse()) if (line) yield line;
     }
@@ -115,18 +115,35 @@ export function* talk(file) {
 const slashes = (file) => file.replace(/\\/g, '/');
 const JOB = /[^\s"'`<>|;&()]*\.aep[\\/]+(?:outside[\\/]+[^\s"'`<>|;&()]+[\\/])?jobs[\\/]+[\w.-]+\.md/g;
 
-/** The open jobs of a project, one page for each: most stand in the work folder of their job until it is in main. */
-export function openJobs(root) {
+/** The jobs of a project, one for each name, with the page that counts: `state` is open, `finished` in a work folder only, or in `main`. */
+export function jobs(root) {
   const names = (folder) => { try { return fs.readdirSync(folder); } catch { return []; } };
   const folders = [root, ...['.aep/worktrees', '.claude/worktrees'].flatMap((one) => names(path.join(root, one)).map((name) => path.join(root, one, name)))];
-  const all = folders.flatMap((folder) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(folder, '.aep', where)).filter((name) => name.endsWith('.md')).map((name) => ({ name, file: path.join(folder, '.aep', where, name), done: where !== 'jobs', own: folder !== root && path.basename(folder) === name.slice(0, -3) }))));
+  const all = folders.flatMap((folder) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(folder, '.aep', where)).filter((name) => name.endsWith('.md')).map((name) => ({ name, file: path.join(folder, '.aep', where, name), done: where !== 'jobs', tree: folder === root ? null : folder, own: folder !== root && path.basename(folder) === name.slice(0, -3) }))));
   return [...new Set(all.map((one) => one.name))].flatMap((name) => {
     // A work folder also holds copies of the other jobs' pages: the one of the job's own name decides alone.
     const its = all.filter((one) => one.name === name);
     const mine = its.some((one) => one.own) ? its.filter((one) => one.own) : its;
-    if (mine.some((one) => one.done)) return [];
-    return mine.map((one) => ({ name, file: one.file, at: fs.statSync(one.file).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 1);
+    const main = its.filter((one) => one.done && !one.tree);
+    const state = !mine.some((one) => one.done) ? 'open' : main.length ? 'main' : 'finished';
+    return (state === 'main' ? main : state === 'finished' ? mine.filter((one) => one.done) : mine).flatMap((one) => { try { return [{ name, file: one.file, tree: one.tree, state, at: fs.statSync(one.file).mtimeMs }]; } catch { return []; } }).sort((a, b) => b.at - a.at).slice(0, 1);
   });
+}
+/** The open ones: most stand in the work folder of their job until it is in main. */
+export const openJobs = (root) => jobs(root).filter((one) => one.state === 'open');
+
+/** The pages of jobs that a line of a record wrote or named, the last one first. */
+export function* pagesIn(one) {
+  for (const its of parts(one ?? {}).reverse()) {
+    if (its.type !== 'tool_use') continue;
+    const wrote = /^(Write|Edit|MultiEdit)$/.test(its.name);
+    const found = (wrote || its.name === 'Read' ? [its.input?.file_path ?? ''] : [String(its.input?.command ?? '')]).flatMap((text) => text.match(JOB) ?? []);
+    // Also from where a `cd` in the command led, the last one first.
+    const from = [one.cwd ?? '.'];
+    for (const [, to] of String(its.input?.command ?? '').matchAll(/(?:^|[(;&|\n])\s*cd\s+["']?([^"';&|)\n]+)/g)) from.push(path.resolve(from.at(-1), posix(to.trim())));
+    const page = found.flatMap((name) => from.map((at) => path.resolve(at, posix(name)))).filter((name) => fs.existsSync(name)).at(-1);
+    if (page) yield { page: slashes(page), wrote: wrote || />|\btee\b|\bsed -i|set-content|add-content/i.test(its.input?.command ?? '') };
+  }
 }
 
 /** The page of this chat's job: the last one it wrote, or else the last it named. */
@@ -134,18 +151,9 @@ export function jobPage(file) {
   let named = null;
   for (const line of newest(file)) {
     if (!line.includes('"tool_use"') || !/jobs[\\/]/.test(line)) continue;
-    const one = parsed(line);
-    for (const its of parts(one ?? {}).reverse()) {
-      if (its.type !== 'tool_use') continue;
-      const wrote = /^(Write|Edit|MultiEdit)$/.test(its.name);
-      const found = (wrote || its.name === 'Read' ? [its.input?.file_path ?? ''] : [String(its.input?.command ?? '')]).flatMap((text) => text.match(JOB) ?? []);
-      // Also from where a `cd` in the command led, the last one first.
-      const from = [one.cwd ?? '.'];
-      for (const [, to] of String(its.input?.command ?? '').matchAll(/(?:^|[(;&|\n])\s*cd\s+["']?([^"';&|)\n]+)/g)) from.push(path.resolve(from.at(-1), posix(to.trim())));
-      const page = found.flatMap((name) => from.map((at) => path.resolve(at, posix(name)))).filter((name) => fs.existsSync(name)).at(-1);
-      if (!page) continue;
-      if (wrote || />|\btee\b|\bsed -i|set-content|add-content/i.test(its.input?.command ?? '')) return slashes(page);
-      named ??= slashes(page);
+    for (const { page, wrote } of pagesIn(parsed(line))) {
+      if (wrote) return page;
+      named ??= page;
     }
   }
   return named;

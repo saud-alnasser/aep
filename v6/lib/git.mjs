@@ -16,6 +16,8 @@ let END = Date.now() + (process.env.AEP_TEST_ROOT && Number(process.env.AEP_LOOK
 
 /** For a program that a person or an agent starts, and that may take its time. */
 export const patient = () => { END = Infinity; };
+/** For one that stays: each of its looks has the whole time again. */
+export const anew = () => { END = Date.now() + 10_000; };
 /** Time that went to somebody else's answer is not Git's. */
 export const later = (ms) => { END += ms; };
 

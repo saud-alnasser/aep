@@ -15,7 +15,7 @@ export function outside(root) {
 }
 
 /** The entries under each heading, a broken line put together again. What is in <…> is the form's own. */
-function parts(text) {
+export function parts(text) {
   const all = {};
   let its = all[''] = [];
   for (const row of text.replace(/```[\s\S]*?```|<!--[\s\S]*?-->/g, '').split('\n')) {
@@ -28,17 +28,20 @@ function parts(text) {
 }
 
 /** Why a proof doesn't stand, or null. Whether its test passes only a run can say. */
-function lacks(line, root) {
+export function lacks(line, root) {
   const shown = /\bShown: *(.+?)(?=\. (?:Broken|Added|Changes|Found, not agreed):|$)/i.exec(line)?.[1];
   if (!shown) return 'nothing shows it';
   const gone = [...shown.matchAll(/`([^`]+)`/g)].map(([, one]) => one.split(/[\s:#]/)[0]).find((one) => /^[\w@.()[\]/\\-]+\.\w+$/.test(one) && !fs.existsSync(path.join(root, one)));
   return gone ? `${gone} is gone` : null;
 }
-const short = (line) => { const its = line.replace(/^\[.\] */, '').split(/\.? (?:Shown|Added|Changes|Broken|Found, not agreed):/)[0]; return its.length > 90 ? `${its.slice(0, 88)}…` : its; };
+/** A line without its box and what is said about it. */
+export const bare = (line) => line.replace(/^\[.\] */, '').split(/\.? (?:Shown|Added|Changes|Broken|Found, not agreed):/)[0];
+const short = (line) => { const its = bare(line); return its.length > 90 ? `${its.slice(0, 88)}…` : its; };
 
 /** What the pages in `folder` say about the project in `root`; null where there are none. */
-export function far(root, folder = path.join(root, '.aep')) {
-  const [finish, list] = ['finish.md', 'features.md'].map((name) => read(path.join(folder, name)));
+export const far = (root, folder = path.join(root, '.aep')) => counted(root, ...['finish.md', 'features.md'].map((name) => read(path.join(folder, name))));
+/** The same from their text. */
+export function counted(root, finish, list) {
   if (finish === null && list === null) return null;
   const at = parts(finish ?? '');
   const its = parts(list ?? '');

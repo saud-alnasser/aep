@@ -1,0 +1,391 @@
+// The board: what it shows for each step of the work, and that it never says more than the files and the hooks do.
+import assert from 'node:assert';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { HERE, toy } from './toy.mjs';
+
+const all = [];
+const started = [];
+after(() => { started.forEach((one) => one.kill()); all.forEach((one) => one.away()); });
+
+const PAGE = `# Bakery shop: version 2, for the street
+
+- agreed: 2027-01-03, 5 lines
+
+## must
+
+- [x] Mail when it's ready. Shown: \`test/mail.mjs\`. Added: nobody waits in the cold
+- [ ] Pay by card
+- [ ] Orders by pickup hour
+- [ ] Cancel an order
+
+## may
+
+- [ ] A note for allergies
+
+## next
+
+- a weekly order (Ana, 2027-01-04)
+
+## someday
+
+- a second branch
+`;
+const LIST = `# What Bakery shop does
+
+## selling
+
+- See all breads. v1. Shown: \`test/mail.mjs\`
+- Order for a day. v1. Shown: \`test/gone.mjs\`
+
+## versions
+
+- v1, accepted 2027-01-01: breads and orders
+`;
+const job = (title, serves, more = '', next = 'the list by hour') => `# ${title}\n\n## goal\n\n- serves: ${serves}\n${more}\n## next\n\n- ${next}\n`;
+const ORDERS = 'Orders by pickup hour';
+const MAIL = "Mail when it's ready";
+const TREE = '.aep/worktrees/12-orders';
+
+/** An invented bakery. `card` looks anew, as a page that has just been opened does. */
+async function shop(files = {}) {
+  const at = toy({ files: { '.aep/finish.md': PAGE, '.aep/features.md': LIST, 'test/mail.mjs': '', '.aep/project.md': '- check: node check.mjs\n', 'check.mjs': '', ...files } });
+  all.push(at);
+  Object.assign(process.env, { AEP_TEST_ROOT: at.top, AEP_HOME: at.env.AEP_HOME, GIT_CONFIG_GLOBAL: at.env.GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM: '1' });
+  const { board } = await import('../lib/board.mjs');
+  const see = () => board(at.root).look(true);
+  const cards = (its = see()) => Object.fromEntries(its.versions.flatMap((one) => one.cards).map((one) => [one.title, one]));
+  const note = (event, more = {}, env = {}) => { Object.assign(at.env, { CLAUDE_PID: String(process.pid), CLAUDE_CODE_BRIDGE_SESSION_ID: 'session_01AbC' }, env); const its = at.run('hooks/note.mjs', { hook_event_name: event, session_id: 's1', transcript_path: at.record, cwd: at.root, ...more }); assert.deepEqual(its, { out: '', err: '', code: 0 }); };
+  const change = (name, from, to) => { const text = fs.readFileSync(path.join(at.root, name), 'utf8'); assert.ok(text.includes(from), from); fs.writeFileSync(path.join(at.root, name), text.replace(from, to)); };
+  /** The job begins as AEP does it: a work folder of its own, and its page in it. */
+  const begin = () => { at.chat.ran(`git worktree add -q -b 12-orders ${TREE} main`); at.chat.write(`${TREE}/.aep/jobs/12-orders.md`, job('The list for the baker', ORDERS)); };
+  return Object.assign(at, { board, see, cards, card: (name) => cards()[name], note, change, begin });
+}
+const where = (card) => [card.col, card.state];
+
+test('the versions and their counts are those of the finish line', async () => {
+  const at = await shop();
+  const its = at.see();
+  assert.equal(its.name, 'Bakery shop');
+  assert.deepEqual(its.versions.map((one) => [one.label, one.done, one.all]), [['Version 1', 1, 2], ['Version 2', 1, 4], ['Version 3', 0, 1], ['Later', 0, 1]]);
+  assert.equal(its.current, '2');
+  const cards = at.cards(its);
+  assert.deepEqual([where(cards[MAIL]), cards[MAIL].added], [[3, 'done'], true]);
+  assert.equal(cards['A note for allergies'].may, true);
+  assert.deepEqual([where(cards['Order for a day']), cards['Order for a day'].say], [[2, 'check'], 'Ticked, but test/gone.mjs is gone']);
+  assert.deepEqual([cards['a weekly order'].col, cards['a weekly order'].say], [0, 'Ana, 2027-01-04']);
+});
+
+test('a line goes its whole way: begun, at work, failed, repaired, checked, in main, and how many were at it', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  assert.deepEqual(where(at.card(ORDERS)), [0, 'next']);
+  at.begin();
+  let card = at.card(ORDERS);
+  assert.deepEqual([where(card), card.say, card.now, card.over, card.jobs], [[1, 'work'], 'the list by hour', 1, 0, 1]);
+  assert.deepEqual(card.chats, [{ page: 'https://claude.ai/code/session_01AbC', title: 'The list for the baker' }]);
+  assert.ok(card.at > Date.now() - 60_000);
+  // Its check runs on a commit and fails.
+  at.chat.ran(`cd ${TREE} && echo 'process.exit(1)' > check.mjs && git add -A && git commit -qm wip`);
+  assert.equal(at.run('lib/check.mjs', {}, [path.join(at.root, TREE)]).code, 1);
+  card = at.card(ORDERS);
+  assert.deepEqual([where(card), card.say], [[1, 'fix'], 'Its check failed']);
+  at.chat.ran(`cd ${TREE} && echo 'let x' > check.mjs && git commit -qam repaired`);
+  assert.deepEqual(where(at.card(ORDERS)), [1, 'work']);
+  assert.equal(at.run('lib/check.mjs', {}, [path.join(at.root, TREE)]).code, 0);
+  card = at.card(ORDERS);
+  assert.deepEqual([where(card), card.say], [[2, 'check'], 'Its check passed']);
+  // A tick in the work folder is not in main yet.
+  at.change(`${TREE}/.aep/finish.md`, `[ ] ${ORDERS}`, `[x] ${ORDERS}. Shown: \`test/mail.mjs\``);
+  at.chat.ran(`cd ${TREE} && mkdir -p .aep/jobs/done && mv .aep/jobs/12-orders.md .aep/jobs/done/ && git add -A && git commit -qm done`);
+  assert.deepEqual(where(at.card(ORDERS)), [2, 'check']);
+  at.chat.ran('git merge -q 12-orders');
+  at.note('Stop');
+  card = at.card(ORDERS);
+  assert.deepEqual([where(card), card.over, card.jobs, card.worked, card.now, card.chats], [[3, 'done'], 1, 1, 1, undefined, undefined]);
+  assert.equal(at.see().versions.find((one) => one.name === '2').today, 1);
+});
+
+test('what is ticked while the project stands on another branch is not done', async () => {
+  const at = await shop();
+  at.git('switch', '-qc', '12-orders');
+  at.put({ '.aep/jobs/12-orders.md': job('The list', ORDERS) });
+  at.change('.aep/finish.md', `[ ] ${ORDERS}`, `[x] ${ORDERS}. Shown: \`test/mail.mjs\``);
+  assert.notEqual(at.card(ORDERS).col, 3);
+  at.git('add', '-A'); at.git('commit', '-qm', 'done');
+  assert.notEqual(at.card(ORDERS).col, 3);
+  at.git('switch', '-q', 'main'); at.git('merge', '-q', '12-orders');
+  assert.deepEqual(where(at.card(ORDERS)), [3, 'done']);
+});
+
+test('a job waits for the person: their word, and what to try only where its place is known', async () => {
+  const at = await shop({ 'shop.html': '<p>' });
+  at.begin();
+  const page = `${TREE}/.aep/jobs/12-orders.md`;
+  const needs = (text) => { at.put({ [page]: job('The list', ORDERS, `- needs you: ${text}\n`) }); const its = at.see(); return { ...at.cards(its)[ORDERS], tries: its.versions[1].tries, hot: its.versions[1].hot }; };
+  const card = needs('try it at http://localhost:5173/day.');
+  assert.deepEqual([where(card), card.say, card.tries, card.hot], [[2, 'need'], 'try it at http://localhost:5173/day.', { url: 'http://localhost:5173/day' }, true]);
+  for (const no of ['which colour?', 'try javascript:alert(1)', 'try http://ana:secret@shop.example', 'see ../../../../../home.html', 'run setup.exe']) assert.equal(needs(no).tries, undefined, no);
+  assert.match(needs('look at `shop.html`').tries.file, /shop\.html$/);
+  fs.writeFileSync(path.join(at.top, 'outside.html'), 'x');
+  assert.equal(needs(`look at ${path.join(at.top, 'outside.html')}`).tries, undefined);
+  assert.equal(needs('<what>').state, 'work');
+  // Nothing waits: the product as it stands in main, for the version it is.
+  at.put({ '.aep/project.md': '- try: shop.html\n' });
+  const open = () => at.see().versions.map((one) => [one.label, Boolean(one.tries), Boolean(one.hot)]).filter(([, tries]) => tries);
+  assert.deepEqual(open(), [['Version 2', true, false]]);
+  at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
+  assert.deepEqual(open(), [['Version 1', true, false]]);
+  at.put({ '.aep/project.md': '- try: npm start\n' });
+  assert.deepEqual(open(), []);
+  // A question that Claude Code itself shows, and that has no answer yet.
+  at.note('SessionStart', { source: 'startup' });
+  at.chat.write(page, job('The list', ORDERS));
+  at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'q', name: 'AskUserQuestion', input: {} }] } });
+  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).say], [[2, 'need'], 'Asks you something']);
+});
+
+test('repair, a wish, a hand\'s edit and an accepted version show as the files say', async () => {
+  const at = await shop();
+  at.change('.aep/finish.md', 'Shown: `test/mail.mjs`. Added', 'Shown: `test/mail.mjs`. Broken: 2027-01-05, no mail comes. Added');
+  assert.deepEqual([where(at.card(MAIL)), at.card(MAIL).say], [[0, 'fix'], 'Repair: 2027-01-05, no mail comes']);
+  at.put({ '.aep/worktrees/13-mail/.aep/jobs/13-mail.md': job('Mail again', MAIL) });
+  assert.deepEqual(where(at.card(MAIL)), [1, 'fix']);
+  at.change('.aep/finish.md', '## someday', '- gift cards\n\n## someday');
+  assert.equal(at.card('gift cards').col, 0);
+  at.change('.aep/finish.md', '- [ ] Cancel an order\n', '');
+  assert.equal(at.card('Cancel an order'), undefined);
+  // The version is accepted: its lines move over as they are.
+  at.put({ '.aep/finish.md': '# Bakery shop: version 3, for the town\n\n## must\n\n- [ ] A weekly order\n', '.aep/features.md': `${LIST.replace('- Order for a day', '- Pay by card. v2. Shown: `test/mail.mjs`\n- Order for a day')}- v2, accepted 2027-02-01: paying\n` });
+  const its = at.see();
+  assert.deepEqual([its.current, its.draft, its.versions.map((one) => [one.label, one.done, one.all])], ['3', true, [['Version 1', 1, 2], ['Version 2', 1, 1], ['Version 3', 0, 1]]]);
+});
+
+test('a chat that was killed, stopped with Esc or has gone quiet is not at work', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  at.note('SubagentStart', { agent_id: 'a1', agent_type: 'general-purpose' });
+  assert.equal(at.card(ORDERS).now, 2);
+  const gone = spawn(process.execPath, ['-e', '']);
+  await new Promise((done) => { gone.on('exit', done); });
+  at.note('SessionStart', { source: 'compact' }, { CLAUDE_PID: String(gone.pid) });
+  let card = at.card(ORDERS);
+  assert.deepEqual([where(card), card.now], [[1, 'work'], undefined]);
+  assert.ok(card.rests > Date.now() - 60_000);
+  at.note('SessionStart', { source: 'compact' });
+  at.chat.person('[Request interrupted by user]');
+  at.note('SubagentStop', { agent_id: 'a1' });
+  assert.equal(at.card(ORDERS).now, undefined);
+  at.chat.agent('On it again.');
+  assert.equal(at.card(ORDERS).now, 1);
+  const long = new Date(Date.now() - 40 * 60_000);
+  fs.utimesSync(at.record, long, long);
+  card = at.card(ORDERS);
+  assert.deepEqual([card.now, Math.round(card.rests / 1000)], [undefined, Math.round(long / 1000)]);
+  fs.utimesSync(at.record, new Date(), new Date());
+  assert.equal(at.card(ORDERS).now, 1);
+  at.note('Stop');
+  assert.equal(at.card(ORDERS).now, undefined);
+});
+
+test('two at once: each helper counts at its own job, a reader means checking, and no note gets lost', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  at.chat.ran('git worktree add -q -b 13-pay .aep/worktrees/13-pay main');
+  at.chat.write('.aep/worktrees/13-pay/.aep/jobs/13-pay.md', job('Paying', 'Pay by card', '- waits for: 12-orders\n'));
+  const folder = path.join(at.record.replace(/\.jsonl$/, ''), 'subagents');
+  fs.mkdirSync(folder, { recursive: true });
+  const helper = (id, name) => fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${JSON.stringify({ type: 'user', isSidechain: true, timestamp: new Date().toISOString(), cwd: at.root, message: { role: 'user', content: `Work in .aep/worktrees/${name}.` } })}\n`);
+  const ids = Array.from({ length: 6 }, (_, i) => `h${i}`);
+  ids.forEach((id, i) => helper(id, i < 4 ? '12-orders' : '13-pay'));
+  await Promise.all(ids.map((id) => new Promise((done) => {
+    const its = spawn(process.execPath, [path.join(HERE, 'hooks/note.mjs')], { env: at.env });
+    its.on('exit', done);
+    its.stdin.end(JSON.stringify({ hook_event_name: 'SubagentStart', session_id: 's1', transcript_path: at.record, cwd: at.root, agent_id: id, agent_type: 'general-purpose' }));
+  })));
+  let cards = at.cards();
+  assert.deepEqual([cards[ORDERS].now, cards['Pay by card'].now], [4, 3]);
+  // The same helper once more is the same one; one that ended no longer counts.
+  at.note('SubagentStart', { agent_id: 'h0', agent_type: 'general-purpose' });
+  at.note('SubagentStop', { agent_id: 'h1' });
+  at.note('SubagentStop', { agent_id: 'nobody', agent_type: '' });
+  assert.equal(at.card(ORDERS).now, 3);
+  helper('r', '12-orders');
+  at.note('SubagentStart', { agent_id: 'r', agent_type: 'second-reader' });
+  cards = at.cards();
+  assert.deepEqual([where(cards[ORDERS]), where(cards['Pay by card'])], [[2, 'check'], [1, 'work']]);
+});
+
+test('a pull request counts where its command was seen, and a draft is still work', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  const gh = (command, number) => at.chat.use('Bash', { command: `cd ${TREE} && ${command}` }, { result: { content: `https://github.com/ana/shop/pull/${number}` } });
+  gh('gh pr view', 7);
+  assert.equal(at.card(ORDERS).pr, undefined);
+  gh('gh pr create --draft --fill', 43);
+  assert.deepEqual([at.card(ORDERS).pr, at.card(ORDERS).state], [43, 'work']);
+  gh('gh pr ready', 43);
+  at.note('Stop');
+  assert.deepEqual([at.card(ORDERS).say, at.card(ORDERS).state], ['Pull request 43 waits to go in', 'check']);
+});
+
+test('the ring is as full as the jobs in main and the steps of a task list say, and has no amount where neither is known', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  assert.equal(at.card(ORDERS).part, undefined);
+  const create = (id) => at.chat.use('TaskCreate', { subject: `step ${id}` }, { result: { content: `Task #${id} created successfully: step ${id}` } });
+  const update = (taskId, status) => at.chat.use('TaskUpdate', { taskId, status });
+  ['1', '2', '3', '4', '5'].forEach(create);
+  update('1', 'in_progress'); update('1', 'completed'); update('5', 'deleted');
+  assert.deepEqual([at.card(ORDERS).part, at.card(ORDERS).steps], [25, [1, 4]]);
+  at.note('Stop');
+  update('2', 'completed');
+  assert.equal(at.card(ORDERS).part, 50);
+  // Another job of the same line is in main already.
+  at.put({ '.aep/jobs/done/11-hours.md': job('The hours', ORDERS) });
+  assert.equal(at.card(ORDERS).part, 75);
+  at.chat.use('TodoWrite', { todos: [{ status: 'completed' }, { status: 'pending' }, { status: 'pending' }, { status: 'pending' }] });
+  assert.deepEqual([at.card(ORDERS).part, at.card(ORDERS).steps], [63, [1, 4]]);
+  // The list of a chat that is at two jobs says nothing about one of them.
+  at.chat.write('.aep/worktrees/13-pay/.aep/jobs/13-pay.md', job('Paying', 'Pay by card'));
+  assert.deepEqual([at.card(ORDERS).part, at.card('Pay by card').part], [50, undefined]);
+});
+
+test('no number where somebody may have been missed, and nothing where nothing is known', async () => {
+  const at = await shop({ '.aep/jobs/done/9-mail.md': job('Mail', MAIL), '.aep/jobs/14-cancel.md': job('Cancelling', 'Cancel an order', '- waits for: 12-orders\n'), '.aep/jobs/15-odd.md': job('Something else', 'none') });
+  at.begin();
+  const cards = at.cards();
+  assert.deepEqual([cards[MAIL].worked, cards[MAIL].over], [undefined, 1]);
+  // Planned in main, and nobody has begun it.
+  assert.deepEqual([where(cards['Cancel an order']), cards['Cancel an order'].after], [[0, 'next'], 'The list for the baker']);
+  // No chat was noted: nothing is said of who is at it.
+  assert.deepEqual([cards[ORDERS].now, cards[ORDERS].rests, cards[ORDERS].chats], [undefined, undefined, undefined]);
+  at.put({ '.aep/worktrees/16-odd/.aep/jobs/16-odd.md': job('A chore', 'none') });
+  assert.deepEqual(at.see().beside.map((one) => one.title), ['A chore']);
+});
+
+test('a file in the middle of being written changes nothing', async () => {
+  const at = await shop();
+  const its = at.board(at.root);
+  const first = its.look(true);
+  assert.equal(first.torn, null);
+  assert.equal(its.look(), null);
+  const page = path.join(at.root, '.aep/finish.md');
+  fs.writeFileSync(page, PAGE.slice(0, 120));
+  assert.equal(its.look(), null);
+  fs.writeFileSync(page, PAGE.replace('[ ] Pay by card', '[x] Pay by card. Shown: `test/mail.mjs`'));
+  assert.equal(its.look(), null);
+  assert.equal(at.cards(its.look())['Pay by card'].col, 3);
+  for (const torn of ['', `<<<<<<< HEAD\n${PAGE}\n>>>>>>> x\n`]) {
+    fs.writeFileSync(page, torn);
+    its.look();
+    const then = its.look();
+    assert.equal(then.torn.file, 'finish.md');
+    assert.equal(at.cards(then)['Pay by card'].col, 3);
+  }
+  // A place that never lies still is shown all the same.
+  const seen = [1, 2, 3].map((n) => { fs.writeFileSync(page, `${PAGE}- wish ${'x'.repeat(n)}\n`); return its.look(); });
+  assert.deepEqual(seen.map(Boolean), [false, false, true]);
+});
+
+test('without a finish line: no note, and the open jobs', async () => {
+  const at = await shop();
+  for (const one of ['finish', 'features']) fs.rmSync(path.join(at.root, `.aep/${one}.md`));
+  at.note('SessionStart', { source: 'startup' });
+  assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'state')));
+  at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
+  const its = at.see();
+  assert.deepEqual([its.name, its.versions, its.beside[0].title], ['shop', [], 'A new door']);
+});
+
+test('the notes stay small, and a hook that gets nonsense says nothing', async () => {
+  const at = await shop();
+  at.env.AEP_NOTES_MOST = '600';
+  for (let i = 0; i < 12; i += 1) at.note('SessionStart', { session_id: `s${i}` });
+  const folder = path.join(at.env.AEP_HOME, 'state/board');
+  assert.equal(fs.readdirSync(folder).length, 2);
+  for (const one of fs.readdirSync(folder)) assert.ok(fs.statSync(path.join(folder, one)).size < 1200);
+  for (const what of ['', 5, { hook_event_name: 'Stop' }]) { const its = at.run('hooks/note.mjs', what); assert.deepEqual([its.out, its.code], ['', 0]); }
+});
+
+// The page and who may read it.
+
+const ask = (port, { name = '/', method = 'GET', headers = {}, body } = {}) => new Promise((done, fail) => {
+  const its = http.request({ host: '127.0.0.1', port, path: name, method, headers }, (answer) => { let text = ''; answer.on('data', (part) => { text += part; }); answer.on('end', () => done({ code: answer.statusCode, text, headers: answer.headers })); });
+  its.on('error', fail).end(body);
+});
+const open = (at, more = {}) => new Promise((done) => {
+  const its = spawn(process.execPath, [path.join(HERE, 'board.mjs'), at.root, '--here'], { env: { ...at.env, AEP_OPENED: path.join(at.top, 'opened'), ...more } });
+  started.push(its);
+  let text = '';
+  its.stdout.on('data', (part) => { text += part; const port = /:(\d+)\/\n(.*)/.exec(text); if (port) done({ its, port: Number(port[1]), said: port[2] }); });
+});
+/** What a page is told until `seen` is true of it. */
+const live = (port, seen) => new Promise((done) => {
+  const its = http.get({ host: '127.0.0.1', port, path: '/live' }, (answer) => {
+    let text = '';
+    answer.setEncoding('utf8').on('error', () => {}).on('data', (part) => {
+      text += part;
+      const told = text.split('\n\n').slice(0, -1).filter((one) => one.startsWith('data: ')).map((one) => JSON.parse(one.slice(6)));
+      if (told.length && seen(told.at(-1))) { its.destroy(); done(told); }
+    });
+  }).on('error', () => {});
+});
+
+test('the page tells of a change by itself, to this computer and to nobody else', async () => {
+  const at = await shop({ 'shop.html': '<p>' });
+  at.begin();
+  at.put({ [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS, '- needs you: look at shop.html\n') });
+  const { port } = await open(at);
+  const page = await ask(port);
+  assert.equal(page.code, 200);
+  assert.match(page.headers['content-security-policy'], /default-src 'none'/);
+  for (const host of ['evil.example', `evil.example:${port}`, '127.0.0.1']) assert.equal((await ask(port, { headers: { host } })).code, 403, host);
+  assert.equal((await ask(port, { name: '/live', headers: { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors' } })).code, 403);
+  assert.equal((await ask(port, { name: '/../package.json' })).code, 404);
+  assert.equal((await ask(port, { method: 'PUT' })).code, 405);
+  let changed;
+  setTimeout(() => { changed = Date.now(); at.change('.aep/finish.md', '[ ] Pay by card', '[x] Pay by card. Shown: `test/mail.mjs`'); }, 300);
+  const told = await live(port, (its) => at.cards(its)['Pay by card'].col === 3);
+  assert.ok(Date.now() - changed < 5000);
+  assert.equal(told.length, 2);
+  assert.equal(told[1].versions[1].tries, true);
+  assert.doesNotMatch(JSON.stringify(told), /file:|home|shop\/shop/);
+  // Only the board's own page opens what a card names, and nothing else can be named.
+  const own = { origin: `http://127.0.0.1:${port}` };
+  assert.equal((await ask(port, { name: '/try', method: 'POST', body: '2', headers: { origin: 'https://evil.example' } })).code, 403);
+  assert.equal((await ask(port, { name: '/try', method: 'POST', body: 'C:/Windows/notepad.exe', headers: own })).code, 404);
+  assert.ok(!fs.existsSync(path.join(at.top, 'opened')));
+  assert.equal((await ask(port, { name: '/try', method: 'POST', body: '2', headers: own })).code, 204);
+  assert.match(fs.readFileSync(path.join(at.top, 'opened'), 'utf8'), /^file:\/\/.*\/shop\.html\n$/);
+});
+
+test('started twice it is the same one, from a work folder too, and it ends by itself', async () => {
+  const at = await shop();
+  at.begin();
+  const one = await open(at, { AEP_BOARD_IDLE: '1500' });
+  const two = await open({ ...at, root: path.join(at.root, TREE) });
+  assert.deepEqual([two.port, two.said], [one.port, 'It runs already.']);
+  await live(one.port, () => true);
+  if (one.its.exitCode === null) await new Promise((done) => { one.its.on('exit', done); });
+  assert.equal(one.its.exitCode, 0);
+});
+
+test('started by an agent it goes on by itself and gives the address back', async () => {
+  const at = await shop();
+  Object.assign(at.env, { AEP_BOARD_IDLE: '1500', AEP_OPENED: path.join(at.top, 'opened') });
+  const its = at.run('board.mjs', {}, [at.root]);
+  const port = Number(/^http:\/\/127\.0\.0\.1:(\d+)\/\nIt runs/.exec(its.out)?.[1]);
+  assert.equal((await ask(port)).code, 200);
+  assert.match(at.run('board.mjs', {}, [at.root]).out, /It ran already/);
+  assert.equal(fs.readFileSync(path.join(at.top, 'opened'), 'utf8'), `http://127.0.0.1:${port}/\n`.repeat(2));
+  await new Promise((done) => { setTimeout(done, 2500); });
+  await assert.rejects(ask(port));
+});
