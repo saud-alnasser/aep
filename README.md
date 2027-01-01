@@ -61,7 +61,7 @@ Say "show me the board". The cards move by themselves as the work goes on, and s
   goes to the chat as one message.
 - **Open your app** with the play button. It can also start it, once you allowed the command.
 - **Open the chat** that works on a card, with a press on it.
-- **See it in a Claude project,** under +, Custom view, on your phone too, once you allowed your computer to send it. This
+- **See it in a Claude project,** under +, Custom view, on your phone too. A chat of the project puts it there and keeps it up to date. This
   was tried with invented data only.
 
 </details>

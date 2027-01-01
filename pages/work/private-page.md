@@ -1,5 +1,5 @@
 ---
-when: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
+when: chats or cloud threads are to know the person's wishes and projects, or the Board is to be set up or seen in Claude
 ---
 # The private page
 
@@ -27,25 +27,17 @@ project's rules and open jobs go onto Claude's servers.
 
 ## The Board in Claude
 
-Seen with invented projects only.
+The page of `<AEP>/board.mjs` beside a project's chat, on the phone and on other computers. One for each project, named "Board"; the person installs nothing.
+"Set up the Board for this project" means this. It stands on Claude's servers, and only the person can open it. What is under `## private` and what opens
+on this computer alone stays here; their wishes and notes never go there.
 
-It is the page of `<AEP>/board.mjs`, for the phone, other computers and beside a project's chat. It puts what the board shows of every project
-in `~/.aep/projects.md` onto Claude's servers, on a page that only the person can open. The pages are empty when they go up, so that needs no question: nothing is sent
-before the person allows it in step 2, and what stands under `## private` never is. Their wishes and notes aren't either. A project without
-`.aep/` has a board too: its threads, and what stands for it in `~/.aep/outside/`. Nothing is written into it.
+Run `node "<AEP>/lib/feed.mjs"` in the project and do what it prints. From then on a line at the start or the end of a turn names the one call that
+brings it up to date, and only when a card moved, came, went or wants something. The data goes from a file: it costs you the call, not its contents.
 
-1. Once for all projects: `node "<AEP>/lib/feed.mjs" page` names a file. Publish it as a new artifact "Boards", private as
-   it starts, with a database that only its owner reads and writes (collection `boards`) and the desktop ability with full access. Then
-   `feed.mjs up <address>`.
-2. The person opens it in the Claude app on the computer, presses "Install on this computer", and in the app that opens
-   "Send my boards from this computer". Claude asks whether it may read there: that yes is theirs alone. The app stays open, and it sends. After a
-   new version Claude asks again. Another computer that works on the projects does the same.
-3. Once for each project that has a Claude project, in a thread of it on this computer: its line stands in `~/.aep/projects.md`, or you add it, of someone else's project only after their yes; `feed.mjs page <name>`, publish
-   the file as an artifact "Board" with the comments ability, then `feed.mjs up <address> <name>`. It stands in that project's list now. Tell the project's chat
-   its address: it watches it, so that what they answer on the Board arrives there as their comment, one prompt for all of it. Tell the person once:
-   "+ beside the chat, Custom view, Board". They don't want one: `feed.mjs up none <name>`, and without a name for none at all.
+- A thread of that Claude project makes it, so that it stands in the project's own list.
+- Someone else's project: only after the person's yes. Their project without `.aep/` has a board too.
+- They don't want one: `feed.mjs up none`. They deleted it: `feed.mjs up gone`, and a new one only when they want it.
+- It is as old as the last chat that wrote, and says so above the cards. What an answer on it says reaches the chat as their comment. It is never a yes
+  to something a stop holds.
 
-When a chat starts, a line says which page is missing or older than AEP. It names an address: publish the file there as a new version,
-then `up` again. Never a second page for the same project.
-
-A computer that is off shows when it was last heard. A chat in the cloud has no board of its own: what it does shows once it is in main.
+A chat in the cloud has no board of its own: what it does shows once it is in main.

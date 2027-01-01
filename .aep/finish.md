@@ -7,7 +7,7 @@ Somebody who isn't its maker finds AEP, puts it in on their own computer, and tr
 
 ## must
 
-- [ ] **The Board shows real projects in Claude**: after one "Allow" it is live there with their own data, also on the phone. So far only invented data was sent.
+- [ ] **The Board shows real projects in Claude**: each has its page there with its own data, with nothing to install, also on the phone. So far only this project's.
 - [ ] **It runs on macOS and Linux**: put in, a job done and the board opened on each, and GitHub's check runs there too.
 - [ ] **A project that was half built is moved without loss**: done in real ones, this one first, and what they showed is repaired in the page that says how.
 

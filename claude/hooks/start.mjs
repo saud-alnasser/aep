@@ -12,7 +12,7 @@ import { named } from '../../lib/check.mjs';
 import { all as lines, early, inWords, outside, own } from '../../lib/finish.mjs';
 import { fives } from '../../lib/look.mjs';
 import { newer } from '../../lib/newer.mjs';
-import { due } from '../../lib/pages.mjs';
+import { due } from '../../lib/feed.mjs';
 import { jobPage, key, openJobs } from '../../lib/record.mjs';
 
 const FORMAT = 1; // how the files in .aep/ are to be read; no release of AEP

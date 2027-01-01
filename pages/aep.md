@@ -141,7 +141,7 @@ step, and again after a shortened chat.
 - `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
 - `work/half-built.md`: a project that already does something gets its first finish line, moves up in AEP, or has old plans
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
-- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
+- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is to be set up or seen in Claude
 - `work/someone-elses-project.md`: the project belongs to someone else: a job there begins, its rules are read, or something is about to be sent to it
 - `work/try-the-app.md`: something a person can see or use was changed and is to be tried, or nobody knows how to start the project or run its tests
 - `work/with-others.md`: other people change the project too, or something of it goes onto a board, an issue or a pull request

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The Board in Claude needs no program any more.** Each Claude project has one page named "Board", beside its chat under +, Custom view. A chat of the
+  project makes it, and brings it up to date at the start or the end of a turn when a card moved, came, went or wants something. It says how old it is. The
+  page for all projects, "Boards", and the app that had to be installed are gone: delete that page and the app if you have them.
+- A chat that starts is told plainly to put up a missing Board, with each step; before, the line was easy to pass over, and the page's file lay where a chat may not
+  take it from.
 - The folder `v6/` is gone. AEP 6.3.0 and older looked there for news and hear of no new release any more: in the folder AEP was put in
   from, `git pull`, then `node setup.mjs`.
 
