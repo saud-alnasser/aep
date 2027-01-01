@@ -338,6 +338,11 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .shot>em{left:7px;top:7px;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:600;line-height:16px}
 .shot>.dot{position:absolute;right:8px;top:8px;width:10px;height:10px;--on:var(--top)}
 /* the options of a question */
+#pane .lefts{display:grid;gap:8px;margin:12px var(--pad) 6px;font-size:13px;line-height:1.45;color:var(--mut)}
+#pane .lefts p{margin:0;overflow-wrap:anywhere}
+.left{padding:10px 12px;border-radius:9px;background:var(--veil)}
+.left button{margin:6px 14px 0 0;padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(pointer:coarse){.left button{min-height:40px;margin-top:0}}
 #pane .body>.opts{margin:0 8px 12px}
 .opt{display:grid;grid-template-columns:24px minmax(0,1fr) 16px;gap:12px;align-items:center;position:relative;width:100%;padding:12px 8px;border-radius:9px;transition:background var(--point)}
 .opt+.opt::before{content:"";position:absolute;inset:-.5px 8px auto;height:1px;background:var(--edge)}

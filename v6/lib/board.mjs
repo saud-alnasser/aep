@@ -80,12 +80,13 @@ function asked(input) {
 
 /**
  * What a record says from the byte `from` on: `jobs` it worked on, `last` of them, `named` where it only
- * read one, `made` whose work folder it set up, `prs` it opened, and how its talk stands.
+ * read one, `made` whose work folder it set up, `prs` it opened, and how its talk stands. The board reads on while a pull request is
+ * being opened: `calls` are the commands whose answer isn't there yet, `opened` the answers whose command came before `from`.
  */
 export function follow(root, file, from = 0) {
   const rest = others(root);
-  const its = { to: stat(file)?.size ?? from, jobs: [], last: null, named: null, made: [], prs: {}, does: null, act: null, talk: null };
-  const opened = {};
+  const its = { to: stat(file)?.size ?? from, jobs: [], last: null, named: null, made: [], prs: {}, does: null, act: null, talk: null, calls: {}, opened: {} };
+  const { opened } = its;
   let prompt = null;
   let first = true;
   const add = (list, name) => { if (!list.includes(name)) list.push(name); };
@@ -125,7 +126,8 @@ export function follow(root, file, from = 0) {
       if (jobs.length) its.last ??= jobs.at(-1);
       if (/\bworktree +add\b/.test(command)) jobs.forEach((job) => add(its.made, job));
       const pull = opened[part.id];
-      if (pull && jobs.length === 1 && (/\bgh +pr +(create|ready)\b/.test(command) || /create_pull_request$/.test(part.name))) its.prs[jobs[0]] ??= { ...pull, draft: /--draft\b|\s-d\b/.test(command) };
+      if (jobs.length === 1 && (/\bgh +pr +(create|ready)\b/.test(command) || /create_pull_request$/.test(part.name))) { const draft = /--draft\b|\s-d\b/.test(command); if (pull) its.prs[jobs[0]] ??= { ...pull, draft }; else its.calls[part.id] = { job: jobs[0], draft }; }
+      delete opened[part.id];
     }
     if (one.type === 'user' && one.isSidechain && words(one)) prompt = words(one);
   }
@@ -136,7 +138,12 @@ export function follow(root, file, from = 0) {
 }
 
 /** Two parts of one record, the older first. */
-const join = (old, more) => ({ to: more.to, jobs: [...new Set([...old.jobs ?? [], ...more.jobs])], last: more.last ?? old.last ?? null, named: more.named ?? old.named ?? null, made: [...new Set([...old.made ?? [], ...more.made])], prs: { ...old.prs, ...more.prs }, does: more.does ?? old.does ?? null, act: more.act ?? old.act ?? null, talk: more.talk ?? old.talk ?? null });
+function join(old, more) {
+  const calls = { ...old.calls, ...more.calls }; const late = {};
+  for (const [id, pull] of Object.entries(more.opened ?? {})) if (calls[id]) { late[calls[id].job] = { ...pull, draft: calls[id].draft }; delete calls[id]; }
+  return { ...both(old, more), calls: Object.fromEntries(Object.entries(calls).slice(-5)), prs: { ...old.prs, ...late, ...more.prs } };
+}
+const both = (old, more) => ({ to: Math.max(old.to ?? 0, more.to ?? 0), jobs: [...new Set([...old.jobs ?? [], ...more.jobs])], last: more.last ?? old.last ?? null, named: more.named ?? old.named ?? null, made: [...new Set([...old.made ?? [], ...more.made])], does: more.does ?? old.does ?? null, act: more.act ?? old.act ?? null, talk: more.talk ?? old.talk ?? null });
 const EMPTY = { jobs: [], made: [], prs: {}, to: 0 };
 
 /** What the hooks noted, as chats with their helpers. A line that isn't whole is passed over. */
@@ -149,6 +156,12 @@ export function noted(log) {
     if (!chats.has(one.id)) chats.set(one.id, { id: one.id, file: one.file, helpers: new Map(), did: EMPTY });
     const chat = chats.get(one.id);
     Object.assign(chat, { file: one.file, pid: one.pid ?? chat.pid, page: one.page ?? chat.page, name: one.name ?? chat.name, entry: one.entry ?? chat.entry, at: one.at });
+    // What was known when the file was begun anew.
+    if (one.what === 'known') {
+      chat.did = join(one.did, chat.did); chat.quiet ??= one.quiet; chat.ended ??= one.ended;
+      for (const [id, its] of one.helpers ?? []) { const old = chat.helpers.get(id); chat.helpers.set(id, old ? { ...its, ...old, did: join(its.did, old.did) } : its); }
+      continue;
+    }
     if (one.agent) {
       const old = chat.helpers.get(one.agent) ?? { did: EMPTY };
       if (one.what === 'helper' || chat.helpers.has(one.agent)) chat.helpers.set(one.agent, { ...old, type: one.type || old.type, file: helperFile(one.file, one.agent), ...(one.what === 'helper' ? { from: one.at, over: false } : { over: true }), did: one.did ? join(old.did, one.did) : old.did });
@@ -161,6 +174,17 @@ export function noted(log) {
   }
   return chats;
 }
+/** The same in few lines, for a file that is begun anew: the newest first counted, as far as `most` bytes reach. */
+export function known(log, most) {
+  const rows = [];
+  for (const { id, file, pid, page, name, entry, at, did, quiet, ended, helpers } of [...noted(log).values()].sort((a, b) => b.at - a.at)) {
+    const { talk, ...rest } = did;
+    const row = `${JSON.stringify({ at, what: 'known', id, file, pid, page, name, entry, quiet, ended, did: rest, ...(helpers.size ? { helpers: [...helpers] } : {}) })}\n`;
+    if ((most -= Buffer.byteLength(row)) < 0) break;
+    rows.unshift(row);
+  }
+  return rows.join('');
+}
 export const helperFile = (file, id) => path.join(file.replace(/\.jsonl$/, ''), 'subagents', `${id.startsWith('agent-') ? id : `agent-${id}`}.jsonl`);
 
 /**
@@ -170,11 +194,14 @@ export const helperFile = (file, id) => path.join(file.replace(/\.jsonl$/, ''), 
 export function running() {
   const folder = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'sessions');
   const its = new Map();
+  const began = Date.now() - os.uptime() * 1000 - 60_000;
   for (const name of names(folder).filter((one) => /^\d+\.json$/.test(one))) {
-    let one; try { one = parsed(fs.readFileSync(path.join(folder, name), 'utf8')); } catch { continue; /* it has just ended */ }
+    let one; let at; try { one = parsed(fs.readFileSync(path.join(folder, name), 'utf8')); at = fs.statSync(path.join(folder, name)).mtimeMs; } catch { continue; /* it has just ended */ }
+    // Left by a crash, its number may be another program's by now: surely where it is older than the computer's last start.
+    if (at < began) continue;
     if (typeof one?.sessionId !== 'string' || !Number(one.pid) || typeof one.cwd !== 'string' || !runs(one.pid)) continue;
     its.set(one.sessionId, {
-      id: one.sessionId, pid: one.pid, cwd: one.cwd,
+      id: one.sessionId, pid: one.pid, cwd: one.cwd, at,
       file: path.join(folder, '../projects', one.cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${one.sessionId}.jsonl`),
       ...(/^(busy|waiting|idle)$/.test(one.status) ? { status: one.status } : {}),
       ...(one.status === 'waiting' && typeof one.waitingFor === 'string' ? { for: one.waitingFor } : {}),
@@ -376,7 +403,8 @@ export function board(from, clean = (text) => text) {
       const did = fresh ? catchUp(chat.file, chat.did) : chat.did;
       const spoke = (its) => Date.now() - its < QUIET;
       const jobs = did.jobs;
-      const on = its?.status ? its.status !== 'idle' : Boolean(up && did.talk && did.talk.at > (chat.quiet ?? 0) && !did.talk.off && (spoke(seen) || did.talk.asks));
+      // A chat that waits writes nothing, for a day at most. One that is said to work, and for long wrote nothing anywhere, doesn't.
+      const on = its?.status ? (its.status === 'waiting' ? Date.now() - Math.max(its.at, seen) < 24 * 3600_000 : its.status === 'busy' && (spoke(Math.max(its.at, seen)) || [...chat.helpers.values()].some((one) => !one.over && spoke(stat(one.file)?.mtimeMs ?? 0)))) : Boolean(up && did.talk && did.talk.at > (chat.quiet ?? 0) && !did.talk.off && (spoke(seen) || did.talk.asks));
       const sign = (last, act, on) => ({ on: Boolean(on && spoke(last)), act: Date.now() - last > STILL ? 'quiet' : act });
       const helpers = [...chat.helpers.entries()].map(([id, one]) => {
         const its = fresh ? catchUp(one.file, one.did) : one.did;

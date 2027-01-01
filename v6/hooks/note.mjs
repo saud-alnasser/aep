@@ -2,7 +2,7 @@
 // line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only where a project has a finish line.
 import fs from 'node:fs';
 import path from 'node:path';
-import { follow, hasLine, helperFile, noted, running, where } from '../lib/board.mjs';
+import { follow, hasLine, helperFile, known, noted, running, where } from '../lib/board.mjs';
 
 const MOST = process.env.AEP_TEST_ROOT && Number(process.env.AEP_NOTES_MOST) || 1024 * 1024;
 const WHAT = { SessionStart: 'start', Stop: 'stop', SessionEnd: 'end', SubagentStart: 'helper', SubagentStop: 'helper-end' };
@@ -27,8 +27,9 @@ try {
       one.did = did;
     }
     fs.mkdirSync(path.dirname(log), { recursive: true });
-    // Two can write at once: a line goes in whole. A full file makes room for a new one, and the one before it goes.
-    if ((fs.statSync(log, { throwIfNoEntry: false })?.size ?? 0) > MOST) try { fs.renameSync(log, `${log}.old`); } catch { /* another one just did */ }
-    fs.appendFileSync(log, `${JSON.stringify(one)}\n`);
+    // Two can write at once: a line goes in whole. A full file makes room for a new one, which begins with what was known.
+    let before = '';
+    if ((fs.statSync(log, { throwIfNoEntry: false })?.size ?? 0) > MOST) try { const some = known(log, MOST / 2); fs.renameSync(log, `${log}.old`); before = some; } catch { /* another one just did */ }
+    fs.appendFileSync(log, `${before}${JSON.stringify(one)}\n`);
   }
 } catch { /* the board knows less then; the chat goes on */ }

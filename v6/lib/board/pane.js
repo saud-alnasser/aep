@@ -1,7 +1,9 @@
 /** The cards whose thing stands in the pane, of whichever iteration: first those in the lanes, in their order. */
 const asking = () => [...S.iterations.flatMap((one) => one.cards), ...S.loose].filter((card) => card.look && (home || card.look === 'ask' || (card.look === 'app' && web(card.tries)))).map((card) => [cards.get(card.id)?.el.offsetTop ?? 1e9, card]).sort((a, b) => a[0] - b[0]).map(([, card]) => card);
-/** Its card, as long as it still wants something. */
-const current = () => asking().find((one) => one.id === paned?.id);
+/** Its card, as long as it still wants something, or as it was while somebody still answers that. */
+const current = () => paned?.held ?? asking().find((one) => one.id === paned?.id);
+/** Whether somebody is writing or talking in one of its boxes. */
+const busy = () => Boolean(hear || document.activeElement?.closest?.(':is(#pane,#full) .say')?.querySelector('textarea').value.trim());
 /** What waits still, but for what is looked at. */
 const unsaid = () => asking().filter((card) => !answered(card) && card.id !== paned?.id);
 /** What they are called, so that they can be named by voice. */
@@ -16,7 +18,7 @@ const VIEW = {
   ask: (card) => card.asks.flatMap(({ text, options }, q) => {
     const list = make('div', '', 'opts'); list.setAttribute('role', 'group'); list.setAttribute('aria-label', text);
     list.append(...options.map(({ label, about: more, best }, i) => {
-      const its = make('button', '', 'opt'); its.type = 'button'; its.dir = 'auto'; its.dataset.q = q; its.dataset.pick = i; its.setAttribute('aria-pressed', saidOf(card)?.picks[q] === i);
+      const its = make('button', '', 'opt'); its.type = 'button'; its.dir = 'auto'; its.dataset.q = q; its.dataset.pick = i; its.setAttribute('aria-pressed', saidOf(card)?.picks[q] === label);
       const words = make('span'); words.append(make('b', label), ...(best ? [make('em', 'Recommended')] : []), ...(more ? [make('small', more)] : []));
       its.append(make('span', String(i + 1), 'nr'), words, draw('<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>'));
       return its;
@@ -88,28 +90,61 @@ function unpane(forget = true) {
   if (back) back.focus({ preventScroll: true });
 }
 function fillPane(card) {
-  const P = $('pane'); const list = asking();
-  paned.n = list.findIndex((one) => one.id === card.id);
-  const key = JSON.stringify([card.title, card.look, card.wants, card.asks, card.files, card.tries, card.cant, Boolean(door?.listen)]);
+  const P = $('pane'); const list = asking(); const at = list.findIndex((one) => one.id === card.id);
+  paned.n = at < 0 ? paned.n ?? 0 : at; paned.card = card;
+  const key = JSON.stringify([card.title, card.look, card.wants, card.asks, card.files, card.tries, card.cant]);
+  const kind = JSON.stringify([about(card), card.look, Boolean(door?.listen)]);
   const top = JSON.stringify([card.title, card.tries, list.map((one) => [one.id, one.title])]);
   // How many wait may change beside a thing that is being looked at: that one stays as it is.
   if (paned.top !== top) { if (!paned.top) P.replaceChildren(); paneBar(card, list, P); paned.top = top; }
   if (paned.key !== key) {
     const other = Boolean(paned.key); paned.key = key;
-    const words = P.querySelector('textarea') === document.activeElement;
     const body = make('div', '', 'body');
     if (card.wants) body.append(question(big(card.wants)));
     body.append(...VIEW[card.look](card));
-    hear?.back(card.id);
-    const say = box(card.id, HINT[card.look], saidOf(card)?.text ?? '', (text) => change(sayOf(card), (its) => { its.text = text; }), onward);
-    const was = P.querySelector(':scope>.say')?.getBoundingClientRect().height;
-    P.querySelectorAll(':scope>:is(.body:not(.ghost),.say)').forEach((its) => its.remove()); P.querySelector('.bar-top').after(body, say);
+    P.querySelectorAll(':scope>.body:not(.ghost)').forEach((its) => its.remove()); P.querySelector('.bar-top').after(body);
     if (other) come(body, {}, 'swap');
-    say.ready(was);
-    if (words) say.querySelector('textarea').focus({ preventScroll: true });
     P.setAttribute('aria-label', card.title);
   }
+  // The box somebody writes in stays, whatever else is made anew.
+  if (paned.box !== kind && !(paned.about === about(card) && P.querySelector(':scope>.say') && busy())) {
+    paned.box = kind; paned.about = about(card);
+    const words = P.querySelector('textarea') === document.activeElement;
+    hear?.back(card.id);
+    const say = box(card.id, HINT[card.look], saidOf(card)?.text ?? '', (text) => change(sayOf(card), (its) => { its.text = text; }), onward);
+    const old = P.querySelector(':scope>.say'); const was = old?.getBoundingClientRect().height;
+    old?.remove(); P.querySelector('.body:not(.ghost)').after(say);
+    say.ready(was);
+    if (words) say.querySelector('textarea').focus({ preventScroll: true });
+  }
+  leftover(card);
   count();
+}
+/** What they said before the card asked this, or of a card that asks nothing any more: nothing of it goes or stays away unseen. */
+function leftover(card) {
+  const P = $('pane'); const body = P.querySelector('.body:not(.ghost)'); if (!paned || !body) return;
+  const list = lefts().filter(({ id, its, alone }) => unitsIn(its).some(unsent) && (id === card.id || (alone && long(its)))).sort((a, b) => (b.id === card.id) - (a.id === card.id));
+  const key = JSON.stringify([Boolean(paned.held), list.map(({ id, key: its, its: { text, shots, picks, how } }) => [id, its, text, shots, picks, how])]);
+  if (body.dataset.left === key) return;
+  body.dataset.left = key; body.querySelector('.lefts')?.remove();
+  if (!list.length && !paned.held) return;
+  const all = make('div', '', 'lefts'); all.setAttribute('role', 'status');
+  if (paned.held) all.append(make('p', 'It no longer asks this. What you write still goes with it.'));
+  for (const one of list) {
+    const own = one.id === card.id; const draft = unitsIn(one.its).some((unit) => unsent(unit) && !unit.how);
+    const row = make('div', '', 'left'); Object.assign(row.dataset, { id: one.id, key: one.key });
+    const text = make('p', `${draft ? 'You had written' : 'You had answered'}${own ? '' : ` about “${one.its.card.title}”`}: “${brevity(one.its)}”${draft ? '' : '. It goes along.'}`); text.dir = 'auto';
+    const act = (word, go) => { const its = make('button', word); its.type = 'button'; its.onclick = () => { go(); store(); leftover(card); count(); }; return its; };
+    row.append(text);
+    if (own && !paned.held) row.append(act('Use it here', () => {
+      const area = P.querySelector(':scope>.say textarea'); const more = spoken(one.its, unsent).join('\n'); unsay(one);
+      area.value = [area.value.trim(), more].filter(Boolean).join('\n'); area.setSelectionRange(area.value.length, area.value.length); area.dispatchEvent(new Event('input'));
+      if (typing()) area.focus({ preventScroll: true });
+    })); else if (draft && !own) row.append(act('Send it along', () => along(one)));
+    row.append(act('Drop it', () => unsay(one)));
+    all.append(row);
+  }
+  body.prepend(all); come(all, {}, 'swap');
 }
 /** The way to a window of its own. */
 function aside(card) {
@@ -155,26 +190,42 @@ async function onward() {
   const list = asking(); const rest = unsaid();
   if (!card) return;
   save(card);
+  // It was an answer to what the card asked before: now comes what it asks today.
+  if (paned.held) { paned.held = null; follow(true); return; }
   if (rest.length) pane(rest.find((one) => list.indexOf(one) > paned.n) ?? rest[0], true); else if (answered(card)) unpane();
 }
 /** Picks an option, or takes that back. Once each question has one, that is the answer. */
 function pick(q, i) {
   const card = current();
   if (!card?.asks?.[q]?.options[i]) return false;
-  const its = sayOf(card);
-  change(its, () => { if (its.picks[q] === i) delete its.picks[q]; else its.picks[q] = i; });
-  $('pane').querySelectorAll(`.body:not(.ghost) .opt[data-q="${q}"]`).forEach((one, k) => one.setAttribute('aria-pressed', its.picks[q] === k));
+  const its = sayOf(card); const { label } = card.asks[q].options[i];
+  change(its, () => { if (its.picks[q] === label) delete its.picks[q]; else its.picks[q] = label; });
+  $('pane').querySelectorAll(`.body:not(.ghost) .opt[data-q="${q}"]`).forEach((one, k) => one.setAttribute('aria-pressed', its.picks[q] === card.asks[q].options[k]?.label));
   const whole = card.asks.every((one, k) => !one.options.length || its.picks[k] !== undefined);
-  if (whole) { save(card); setTimeout(() => { if (current()?.id === card.id && saidOf(card)?.picks[q] === i) onward(); }, unsaid().length ? 420 : 900); } else mark();
+  if (whole) { save(card); setTimeout(() => { if (current()?.id === card.id && saidOf(card)?.picks[q] === label) onward(); }, unsaid().length ? 420 : 900); } else mark();
   return true;
 }
 /** What stands beside goes along with its card: once that waits no more, the next one that does comes, or it closes. */
-function follow() {
+/** Whoever still writes keeps what they answer before them, until they leave the box. */
+function hold() {
+  const mine = paned; mine.held = mine.card; let idle = 0;
+  const watch = setInterval(() => {
+    if (paned !== mine || !mine.held) { clearInterval(watch); return; }
+    idle = busy() ? 0 : idle + 1;
+    if (idle > 1) { clearInterval(watch); mine.held = null; follow(true); }
+  }, 300);
+}
+function follow(now = false) {
   if (!paned) { if ($('full').open) closeFull(); return; }
-  const list = asking(); const card = current();
+  const list = asking(); const live = list.find((one) => one.id === paned.id); const asks = (one) => Boolean(live && one && about(live) === about(one));
+  if (paned.held && asks(paned.held)) paned.held = null; else if (!now && !paned.held && paned.card && !asks(paned.card) && busy()) hold();
+  const card = current();
   // A picture in full goes too, where it is no longer the one that was opened.
   if ($('full').open && lens.of !== `${card?.id} ${card?.files?.[lens.i]?.name}`) closeFull();
+  const other = card && paned.about && paned.about !== about(card);
   if (card) fillPane(card); else if (list.length) pane(list[Math.max(0, Math.min(paned.n, list.length - 1))]); else unpane();
+  // A picture in full stands with what is asked of it now.
+  if (other && $('full').open) { spotAt = -1; pins(); talk(); }
 }
 $('pane').onclick = (event) => {
   const its = event.target.closest('[data-do], [data-shot], [data-pick], [data-at]');

@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { HERE, toy } from './toy.mjs';
@@ -458,6 +459,55 @@ test('without a finish line: no note, and the open jobs', async () => {
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
   const its = at.see();
   assert.deepEqual([its.name, its.iterations, its.loose[0].title], ['shop', [], 'A new door']);
+});
+
+test('a pull request that is opened while the board looks is seen, also when its command and its answer come apart', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  const reader = at.board(at.root); let seen = reader.look(true);
+  const call = (id, command) => at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command } }] } });
+  const answer = (id, content) => at.chat.add({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] } });
+  const now = () => { seen = reader.look(true) ?? seen; return at.cards(seen)[ORDERS]; };
+  call('a1', `cd ${TREE} && gh pr view`); reader.look(); answer('a1', 'https://github.com/ana/shop/pull/7');
+  assert.equal(now().pr, undefined);
+  call('a2', `cd ${TREE} && gh pr create --draft --fill`); reader.look(); answer('a2', 'https://github.com/ana/shop/pull/43');
+  assert.deepEqual([now().pr, now().pull], [43, 'https://github.com/ana/shop/pull/43']);
+  // The same where a hook noted the one and then the other.
+  call('a3', `cd ${TREE} && gh pr create --fill`); at.note('Stop'); answer('a3', 'https://github.com/ana/shop/pull/44'); at.note('Stop');
+  assert.equal(at.card(ORDERS).pr, 44);
+});
+
+test('the notes may turn over as often as they like: what a chat and its helpers did stays known', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  at.chat.use('Bash', { command: `cd ${TREE} && gh pr create --fill` }, { result: { content: 'https://github.com/ana/shop/pull/43' } });
+  at.note('SubagentStart', { agent_id: 'h1', agent_type: 'second-reader' }); at.note('SubagentStop', { agent_id: 'h1', agent_type: 'second-reader' });
+  at.note('Stop');
+  const before = at.card(ORDERS);
+  assert.equal(before.pr, 43);
+  at.env.AEP_NOTES_MOST = '4000';
+  for (let i = 0; i < 40; i += 1) { at.note('SessionStart', { session_id: `s${i % 3 + 5}`, transcript_path: path.join(at.top, 'other.jsonl') }); if (i % 6 === 0) { at.chat.agent('Going on.'); at.note('Stop'); } }
+  const after = at.card(ORDERS);
+  assert.deepEqual([after.pr, after.chats, after.tasks, after.worked], [before.pr, before.chats, before.tasks, before.worked]);
+});
+
+test('a chat that says it is busy and wrote nothing for long is not at work, and a file older than the computer\'s start is none', async () => {
+  const at = await shop();
+  const folder = path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions'); fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, `${process.pid}.json`);
+  const says = (status, ago) => { fs.writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 's1', cwd: at.root, status, entrypoint: 'claude-desktop', waitingFor: status === 'waiting' ? 'permission prompt' : undefined })); const then = new Date(Date.now() - ago); fs.utimesSync(file, then, then); };
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  const quiet = new Date(Date.now() - 3600_000);
+  says('busy', 0); assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now], ['works', 1]);
+  // The file is old, but the record isn't: a long piece of work.
+  says('busy', 3600_000); assert.equal(at.card(ORDERS).thread, 'works');
+  fs.utimesSync(at.record, quiet, quiet); assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now], ['paused', undefined]);
+  // Somebody who is waited for may be away for hours.
+  says('waiting', 3600_000); assert.equal(at.card(ORDERS).ask, 'Needs your permission');
+  says('waiting', (os.uptime() + 3600) * 1000); assert.notEqual(at.card(ORDERS).thread, 'needs');
 });
 
 test('the notes stay small, and a hook that gets nonsense says nothing', async () => {
