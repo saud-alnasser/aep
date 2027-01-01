@@ -32,6 +32,8 @@ waits for a yes, and go on.
   hand both messages on as they stand. Retold, or with a second question beside it, the thread's
   program can't know what the yes was for. It asks again although they said yes: ask them to
   use reply on that very message.
+  You see such a step coming: don't ask in words of your own. Have the thread try it first and bring you the
+  question, so that they say yes once.
 - A report ends with what slowed that thread most. Seen twice, or costly: worth a repair. Where that changes an instruction for agents, try the simplest
   first; a fault in a project's own code is repaired as that project needs.
 - **"Where are we?"** is answered fresh from the threads and `projects/` (never from memory), and drawn: what waits
