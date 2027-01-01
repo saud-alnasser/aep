@@ -45,7 +45,7 @@ function written(root) {
   for (const [from, to] of moved) {
     const { values, body } = page(read(path.join(aep, from)));
     const when = values['use-when'] || 'the work touches what its title names';
-    const top = [`when: ${when}`, values.paths && `about: ${[values.paths].flat().join(', ')}`, `checked: ${ask(root, 'log', '-1', '--format=%cs', '--', `.aep/${from}`)?.trim() || 'never'}`, values.version && `version: ${values.version}`, values.source && `source: ${[values.source].flat().join(', ')}`];
+    const top = [`when: ${when}`, `checked: ${ask(root, 'log', '-1', '--format=%cs', '--', `.aep/${from}`)?.trim() || 'never'}`, values.version && `version: ${values.version}`, values.source && `source: ${[values.source].flat().join(', ')}`];
     out[to] = `---\n${top.filter(Boolean).join('\n')}\n---\n${follow(body)}\n`;
   }
   const pages = mds(path.join(aep, 'rules')).map((name) => { const { values } = page(read(path.join(aep, 'rules', name))); return `- \`.aep/rules/${name}\`: ${[values['use-when'], values.paths && `in ${[values.paths].flat().join(', ')}`].filter(Boolean).join('; ') || 'always'}`; });

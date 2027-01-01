@@ -25,7 +25,7 @@ Before you start, and before an iteration closes, look at what came into main si
 
 - It does what a line says: try it, then tick the line.
 - It touches a line that is done or an accepted feature: try that one again.
-- It is a new feature: "Found, not agreed" on its area's page, and said once to who decides.
+- It is a new feature: a page with "Found, not agreed", and said once to who decides.
 - It is an urgent repair or upkeep: nothing to write.
 
 ## Issues, boards and pull requests

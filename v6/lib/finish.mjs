@@ -1,9 +1,10 @@
 // How far a project is, worked out from the pages that say it; no count is ever written down.
-//   node finish.mjs [<folder>]
+//   node finish.mjs [<folder>]                      how far it is
+//   node finish.mjs [<folder>] --features [<area>]  each feature with its page, a line each
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { address, project } from './git.mjs';
+import { address, ask, project } from './git.mjs';
 import { home } from './places.mjs';
 
 const read = (file) => { try { return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
@@ -27,15 +28,33 @@ function parts(text) {
   return Object.fromEntries(Object.entries(all).map(([name, list]) => [name, list.filter((one) => !/^(\[.\] *)?(\*\*)?</.test(one))]));
 }
 
-/** The pages of the areas and the one of the iterations as one text: a heading for each area, its lines, how well, and `## iterations`. */
-export function gather(areas, iterations) {
-  const own = (text) => text.replace(/^\uFEFF?---\n[\s\S]*?\n---\n/, '').replace(/^<[\s\S]*?>$/gm, '');
-  return [...areas.map((text) => own(text).replace(/^# +/m, '## ')), ...(iterations === null ? [] : [`## iterations\n${own(iterations).replace(/^# .*$/m, '')}`])].join('\n');
+const MARK = /^(Found, not agreed|Broken|Added|Changes|Proposed)\b/;
+/** One feature's page as a line: `{ area, title, line }`; null where it is only the form. */
+function feature(text) {
+  const [, head = '', body = ''] = /^\uFEFF?(?:---\n([\s\S]*?)\n---\n)?([\s\S]*)$/.exec(text.replace(/\r\n/g, '\n'));
+  const says = (name) => { const its = new RegExp(`^${name}: *(.+?)\\s*$`, 'mi').exec(head)?.[1]; return its && !its.startsWith('<') ? its.replace(/\.$/, '') : null; };
+  const title = /^# +(.+?)\s*$/m.exec(body)?.[1];
+  if (!title || title.startsWith('<')) return null;
+  const rows = [];
+  for (const row of body.replace(/^# .*$/m, '').replace(/```[\s\S]*?```|<!--[\s\S]*?-->|^<[\s\S]*?>$/gm, '').split('\n')) {
+    const its = row.replace(/^[-*] +/, '').trim();
+    if (!its || !rows.at(-1) || MARK.test(its)) rows.push(its);
+    else rows[rows.length - 1] += ` ${its}`;
+  }
+  const said = rows.filter((row) => row && !MARK.test(row)).join(' ');
+  const bits = [`**${title.replace(/\.$/, '')}**${said && `: ${said}`}`, says('iteration'), says('proof') && `Shown: ${says('proof')}`, ...rows.filter((row) => MARK.test(row))];
+  return { area: says('area') ?? 'Other', title, line: bits.filter(Boolean).map((one) => one.replace(/\.$/, '')).join('. ') };
 }
-/** What the product does, from `features/*.md` and `iterations.md` in this folder; null where there are none. */
+/** All features and iterations as one text: a heading for each area with a line for each feature, then `## iterations`. */
+export function gather(pages, iterations = null) {
+  const areas = new Map();
+  for (const its of pages.map(feature).filter(Boolean)) areas.set(its.area, [...areas.get(its.area) ?? [], `- ${its.line}`]);
+  return [...[...areas].map(([name, lines]) => `## ${name}\n${lines.join('\n')}`), ...(iterations === null ? [] : [`## iterations\n${iterations.replace(/^# .*$/m, '')}`])].join('\n\n');
+}
+const pages = (folder) => { try { return fs.readdirSync(path.join(folder, 'features')).filter((one) => one.endsWith('.md')).sort(); } catch { return []; } };
+/** What the product does, from `features/` and `iterations.md` in this folder; null where there are none. */
 export function does(folder) {
-  let names = [];
-  try { names = fs.readdirSync(path.join(folder, 'features')).filter((one) => one.endsWith('.md')).sort(); } catch { /* none yet */ }
+  const names = pages(folder);
   const iterations = read(path.join(folder, 'iterations.md'));
   return names.length || iterations !== null ? gather(names.map((one) => read(path.join(folder, 'features', one)) ?? ''), iterations) : null;
 }
@@ -55,10 +74,6 @@ export function named(line) {
 }
 const short = (line) => { const { title } = named(line); return title.length > 90 ? `${title.slice(0, 88)}…` : title; };
 
-const counted = (its) => Object.entries(its).filter(([name]) => !/^(|iterations|how well)$/.test(name)).flatMap(([, all]) => all);
-/** The features on one area's page. */
-export const features = (text) => counted(parts(gather([text], null)));
-
 /** What the pages in `folder` say about the project in `root`; null where there are none. */
 export function far(root, folder = path.join(root, '.aep')) {
   const [finish, list] = [read(path.join(folder, 'finish.md')), does(folder)];
@@ -71,7 +86,8 @@ export function far(root, folder = path.join(root, '.aep')) {
     const unknown = ticked.filter((one) => lacks(one, root));
     return { all, unknown, done: ticked.length - unknown.length };
   };
-  const features = counted(its);
+  const areas = Object.entries(its).filter(([name]) => !/^(|iterations|how well)$/.test(name));
+  const features = areas.flatMap(([, all]) => all);
   const held = [...features, ...its['how well'] ?? []].filter((one) => !/\bProposed\.?$/.test(one));
   const lines = [...at.must ?? [], ...at.may ?? []];
   return {
@@ -82,7 +98,7 @@ export function far(root, folder = path.join(root, '.aep')) {
     broken: [...lines, ...held].filter((one) => /\bBroken:/.test(one)),
     open: lines.filter((one) => /^\[ \]/.test(one)),
     next: (at.next ?? []).length, someday: (at.someday ?? []).length,
-    features, loose: held.filter((one) => lacks(one, root)),
+    features, lines: [...lines, ...at.next ?? [], ...at.someday ?? []], held, areas: areas.map(([name, all]) => [name, all.length]), loose: held.filter((one) => lacks(one, root)),
   };
 }
 
@@ -101,15 +117,49 @@ export function inWords(its) {
     const unknown = must.unknown.length + may.unknown.length;
     said.push(`${its.title}. ${its.becomes ? `Becomes ${its.becomes}. ` : ''}${agreed ? `Agreed ${its.agreed.slice(0, 10)}${then && then !== now ? ` with ${then} lines, now ${now}` : ''}` : 'A draft: the person has not agreed to it yet'}. Done: ${count(must)} that must${may.all.length ? `, ${count(may)} that may` : ''}${unknown ? `; ${unknown} ticked but not known` : ''}${its.broken.length ? `; ${its.broken.length} in repair` : ''}. Waiting: ${its.next} for the next iteration, ${its.someday} for someday.`);
   }
-  if (its.features.length) said.push(`Accepted before: ${its.features.length} feature${its.features.length === 1 ? '' : 's'}${its.loose.length ? `, ${its.loose.length} not known` : ''}.`);
+  const areas = its.areas.length > 1 ? ` (${its.areas.slice(0, 20).map(([name, n]) => `${name} ${n}`).join(', ')}${its.areas.length > 20 ? ', …' : ''})` : '';
+  if (its.features.length) said.push(`Accepted before: ${its.features.length} feature${its.features.length === 1 ? '' : 's'}${areas}${its.loose.length ? `, ${its.loose.length} not known` : ''}.`);
   return said.join(' ');
 }
 
+/**
+ * What this branch would lose without a word, held against where it left main: a line that was done and has no page now, a
+ * page that was deleted though no line takes its feature out, a proof whose test is gone. It is said and stops nothing.
+ */
+export function slips(root) {
+  const folder = path.join(root, '.aep');
+  const its = far(root);
+  const main = ['refs/remotes/origin/HEAD', 'refs/heads/main', 'refs/heads/master', 'refs/heads/trunk'].find((ref) => ask(root, 'rev-parse', '--verify', '-q', ref) !== null);
+  const base = main && ask(root, 'merge-base', main, 'HEAD')?.trim();
+  const show = (name) => ask(root, 'show', `${base}:${name}`)?.replace(/\r\n/g, '\n') ?? '';
+  const old = base ? (ask(root, 'ls-tree', '--name-only', base, '.aep/features/') ?? '').split('\n').filter((one) => one.endsWith('.md')) : [];
+  if (!its && !old.length) return [];
+  const same = (text) => text.toLowerCase().replace(/[`*]/g, '').replace(/[.:]$/, '').trim();
+  const gone = (its?.loose ?? []).map((one) => [one, lacks(one, root)]).filter(([, why]) => / is gone$/.test(why)).map(([one, why]) => `"${short(one)}" has lost its proof: ${why}`);
+  if (!base) return gone;
+  const lines = its?.lines ?? [];
+  const known = new Set([...lines, ...its?.held ?? []].map((one) => same(named(one).title)));
+  const before = parts(show('.aep/finish.md'));
+  const done = [...before.must ?? [], ...before.may ?? []].filter((one) => /^\[x\]/i.test(one)).map((one) => named(one).title).filter((one) => !known.has(same(one)) && !/^(no |without )/i.test(one));
+  const there = new Set(pages(folder));
+  const asked = [...lines, ...before.must ?? [], ...before.may ?? []].map(same);
+  const left = old.filter((one) => !there.has(path.basename(one))).map((one) => [one, feature(show(one))?.title]).filter(([, title]) => title && !known.has(same(title)) && !asked.some((one) => one.includes(same(title))));
+  return [...done.map((one) => `"${one}" was done, and now no line and no page of a feature has it`), ...left.map(([one, title]) => `${one} is deleted, and no line of finish.md takes "${title}" out or changes it`), ...gone];
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const from = path.resolve(process.argv[2] ?? '.');
+  const from = path.resolve(process.argv[2]?.startsWith('--') ? '.' : process.argv[2] ?? '.');
+  const wanted = process.argv.indexOf('--features');
   const root = project(from)?.root ?? from;
   const found = all(root);
-  const list = (name, lines, more = () => '') => (lines.length ? `\n${name}:\n${lines.map((one) => `- ${short(one)}${more(one)}`).join('\n')}` : '');
-  for (const { folder, its } of found) console.log(`${folder.replaceAll('\\', '/')}\n${inWords(its)}${list('In repair', its.broken)}${list('Not known', [...its.must.unknown, ...its.may.unknown, ...its.loose], (one) => ` (${lacks(one, root)})`)}${list('Open', its.open)}`);
+  const list = (name, lines, more = () => '') => (lines.length ? `\n${name}:\n${lines.map((one) => (more ? `- ${short(one)}${more(one)}` : `- ${one}`)).join('\n')}` : '');
+  if (wanted > 0) {
+    const area = process.argv.slice(wanted + 1).join(' ').toLowerCase();
+    for (const { folder } of found) for (const name of pages(folder)) {
+      const one = feature(read(path.join(folder, 'features', name)) ?? '');
+      const why = one && !/\bProposed$/.test(one.line) && lacks(one.line, root);
+      if (one && (!area || one.area.toLowerCase() === area)) console.log(`- ${path.join(folder, 'features', name).replaceAll('\\', '/')}: ${one.title} (${one.area})${why ? `, not known: ${why}` : ''}`);
+    }
+  } else for (const { folder, its } of found) console.log(`${folder.replaceAll('\\', '/')}\n${inWords(its)}${list('In repair', its.broken)}${list('Not known', [...its.must.unknown, ...its.may.unknown, ...its.loose], (one) => ` (${lacks(one, root)})`)}${list('Open', its.open)}${list('Would be lost', folder === path.join(root, '.aep') ? slips(root) : [], null)}`);
   if (!found.length) { console.error(`${from} has no finish line yet.`); process.exitCode = 1; }
 }

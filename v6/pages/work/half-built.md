@@ -10,7 +10,7 @@ are. One job, and its product isn't changed by it. It is the same from version 5
 Someone else's project: only read, and all of it stands outside the project (`work/someone-elses-project.md`).
 Nothing is posted, closed or labelled there.
 
-1. **What it does:** `.aep/features/`, a page for each area, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
+1. **What it does:** `.aep/features/`, a page for each feature, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
    Each one is checked and gets a clear end: it works, and has its proof; or it doesn't, or only half, and is a line in
    `finish.md` that says what is missing. Helpers can each take an area.
@@ -25,10 +25,11 @@ Nothing is posted, closed or labelled there.
 
    | It says | It goes to |
    | --- | --- |
-   | what the product does | a line on its area's page, with its proof |
+   | what the product does | the page of that feature, with its proof |
    | what it shall do | a line, `next` or `someday` in `finish.md` |
    | how it must be built or look | the project's rules, or the design page its rules name |
-   | why something was decided, or what was hard to find out | a note |
+   | why something was decided, or what was hard to find out | a note; an `about:` in it goes |
+   | what only retells the code | nowhere |
    | how something must behave in detail | a test named after it; until there is one, a note |
    | what is over, or was replaced | nowhere: Git keeps it |
 

@@ -62,30 +62,16 @@ test('open jobs are found in every work folder Git has on record, also from insi
 test('notes stand with their moment, the person\'s too, and none twice', () => {
   const at = make();
   assert.equal(at.start('notes'), '');
-  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nabout: src/total.mjs\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
+  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
   const theirs = path.join(at.root, '../home/.aep/notes');
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(path.join(theirs, 'ovens.md'), '---\nwhen: heat\n---\n');
   const said = at.start('notes');
-  assert.match(said, /`\.aep\/notes\/till\.md`: the till is counted; for src\/total\.mjs \(checked 2026-12-20\)/);
+  assert.match(said, /`\.aep\/notes\/till\.md`: the till is counted \(checked 2026-12-20\)/);
   assert.match(said, /bare\.md`: no `when:` line[\s\S]*`~\/\.aep\/notes\/ovens\.md`: heat/);
   assert.doesNotMatch(said, /known/);
   at.put(Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`.aep/notes/n${i}.md`, `---\nwhen: ${'x'.repeat(200)}\n---\n`])));
   assert.ok(at.start('notes').length < 10_000 && /more don't fit/.test(at.start('notes')));
-});
-
-test('a note follows its files: moved ones are named where they are now, gone ones are said to be gone', () => {
-  const at = make();
-  const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=a@example.com', ...args], { cwd: at.root }).status, 0, args.join(' '));
-  const body = 'export const pay = () => "a line that is long enough to be known again";\n';
-  at.put({ 'src/pay/card.mjs': body, 'src/old.mjs': 'export const old = 1;\n', '.aep/notes/pay.md': '---\nwhen: paying\nabout: src/pay/**\n---\n', '.aep/notes/old.md': '---\nwhen: old things\nabout: src/old.mjs\n---\n', '.aep/notes/here.md': '---\nwhen: totals\nabout: lib/**\n---\n', 'lib/a.mjs': '1;\n' });
-  git('add', '-A'); git('commit', '-qm', 'pay');
-  assert.match(at.start('notes'), /paying; for src\/pay\/\*\*$/m);
-  git('mv', 'src/pay', 'src/money'); git('rm', '-q', 'src/old.mjs'); git('commit', '-qm', 'move');
-  const said = at.start('notes');
-  assert.match(said, /paying; for src\/money\/\*\*, moved since/);
-  assert.match(said, /old things; its files are gone/);
-  assert.match(said, /totals; for lib\/\*\*$/m);
 });
 
 test('the job of this chat comes back after a compact', () => {

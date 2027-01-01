@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { nameOf } from './commands.mjs';
+import { slips } from './finish.mjs';
 import { address, ask, isMain, later, patient, project } from './git.mjs';
 
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
@@ -201,7 +202,9 @@ export function uncheckedTool(name, input, cwd) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   patient();
-  const [code, words] = check(path.resolve(process.argv[2] ?? '.'));
-  console.log(words);
+  const folder = path.resolve(process.argv[2] ?? '.');
+  const [code, words] = check(folder);
+  const lost = code ? [] : slips(project(folder).root);
+  console.log(`${words}${lost.length ? `\nLook at this before it goes in; it stops nothing:\n${lost.map((one) => `- ${one}`).join('\n')}` : ''}`);
   process.exitCode = code;
 }

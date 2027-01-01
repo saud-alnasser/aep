@@ -29,8 +29,9 @@ their number, and a few lines that are true or false only where a guess would mi
 begins with the whole, used once. *This form is judgement: no study has tested it.*
 
 **The finish line** (`pages/work/finish-line.md`, `forms/finish.md`, `forms/features.md`). A product, or work of several jobs, has one page for
-the iteration now, one for each area of what it already does (`.aep/features/`), and one for the iterations that were accepted. The start of a
-chat lists the areas with the number of their features, so that only the one that is touched is read. An iteration becomes a version of the product, whose number it names. The person agrees to the lines; a wish in between goes to the next iteration; done is
+the iteration now, one for each feature it has (`.aep/features/`), and one for the iterations that were accepted. A feature that is taken out loses its
+page in the same change. No list is kept: the start of a chat counts the features by area, and the program lists them. With the check,
+before a merge, it says which one would be lost without a word. What is written down never points to code: agents find that themselves. An iteration becomes a version of the product, whose number it names. The person agrees to the lines; a wish in between goes to the next iteration; done is
 done, and is changed on purpose, was / is. What a person didn't name and would expect is added and said; what is large or costs something is
 asked. Before an iteration closes, the product is held against the lists. Each line stands in one file at a time. `lib/finish.mjs` counts;
 a tick without a proof, or whose test is gone, is "not known". It doesn't run the tests, and the look at the product can't see how
