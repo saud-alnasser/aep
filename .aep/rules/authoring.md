@@ -7,7 +7,7 @@ use-when: "changing anything that AEP ships: pages, forms, programs, hooks, agen
 ## Every change moves its tests in the same pass
 
 `node --test "tests/*.test.mjs"`, or the one file for the part you work on. A change that adds a checkable claim without a
-test is untested by construction.
+test is untested by construction. What people get changes: its page in `.aep/features/` changes with it.
 
 ## Confirm a new guard would fire
 
@@ -17,7 +17,7 @@ the subject on purpose, and watch it fail by name.
 
 ## Shipped text cites only what resolves where it is read
 
-It is read in whatever repository AEP works in, so it names only what exists there. `specs.md` or this repository's
+It is read in whatever repository AEP works in, so it names only what exists there. This repository's
 own files do not resolve elsewhere. Where a citation carried a reason, state the
 reason instead.
 

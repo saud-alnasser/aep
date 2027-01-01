@@ -17,11 +17,11 @@ lib/  board.mjs      the programs
 claude/              what only Claude Code understands: its hooks, its agents, the page for its chats
 setup.mjs            puts all of it into Claude Code, and takes it out
 tests/               one file for each part
-specs.md             what each part does, and how sure it is
+.aep/features/       what AEP does, a page for each thing
 .aep/                how this repository is worked on; nothing in it ships
 ```
 
-A change to what AEP does updates `specs.md` and brings its test, seen failing first. One that
+A change to what AEP does updates its page in `.aep/features/` and brings its test, seen failing first. One that
 people notice adds a line to `CHANGELOG.md`, under the next release. A page is added or its moment
 changes: `node tools/index.mjs --write`.
 

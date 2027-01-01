@@ -11,6 +11,9 @@ check in `.aep/project.md`, and what was found out before in `.aep/notes/`.
 
 `node --test "tests/*.test.mjs"` checks a change.
 
+What AEP does stands in `.aep/features/`, a page for each, and a change to it changes its page in the same pull request. What comes
+next is in `.aep/finish.md`.
+
 Nothing about the protocol is restated here. A summary in an entrypoint is a
 second home for the rules, and it is the copy that drifts.
 
@@ -24,7 +27,6 @@ This repository is both AEP's source and one of its users. Nothing under `.aep/`
 | `claude/` | what only Claude Code understands: hooks, agents, the page for its chats |
 | `setup.mjs` | puts all of it into Claude Code |
 | `evals/` | tasks that agents do in a made-up project, to hear when AEP gets worse. Never installed, never a check |
-| `specs.md` | what each part does. A change to behaviour updates it in the same pull request |
 | `v6/` | two lines for a computer that still has 6.3.0 or older: where it looks for news and what it is told to run |
 | `look/`, `.claude-plugin/` | for projects still on version 5: the style their pages link to, and where their plugin is found. Its last state is commit `267d7f73` |
 

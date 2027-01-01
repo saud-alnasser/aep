@@ -175,4 +175,4 @@ stays, also for Codex, Antigravity and Grok Build. A project stays on it until y
 
 </details>
 
-[How it is built](specs.md) · [Changelog](CHANGELOG.md) · [Report a security hole](.github/SECURITY.md) · [Apache 2.0](LICENSE)
+[What it does, each with its proof](.aep/features) · [How it is built](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a security hole](.github/SECURITY.md) · [Apache 2.0](LICENSE)
