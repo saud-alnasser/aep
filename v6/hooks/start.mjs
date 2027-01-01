@@ -46,20 +46,48 @@ function rules(root) {
   return all.length <= MOST ? all : `The rules are too long to stand here whole. Read the rest now, from the line where this breaks off: ${slashes(path.join(root, '.aep/rules.md'))}\n\n${all.slice(0, MOST - 300)}`;
 }
 
+/**
+ * The files a note is about, as they stand today: a place that moved is found in Git's history, one that went is said so.
+ * Git is asked once at most, and only where a place is missing; without an answer the line stays as it was written.
+ */
+const places = (root) => {
+  let moves;
+  const gone = (one) => { const fixed = /^[^*?{[]*/.exec(one)[0]; return Boolean(fixed) && !fs.existsSync(path.join(root, fixed.endsWith('/') || fixed === one ? fixed : path.dirname(fixed))); };
+  return (text) => {
+    const all = text.split(/, +/);
+    if (!all.some(gone)) return `for ${text.slice(0, 120)}`;
+    moves ??= (ask(root, 'log', '-400', '--diff-filter=R', '-M', '--name-status', '--format=') ?? '').split('\n').map((row) => row.split('\t')).filter((row) => row.length === 3).map(([, from, to]) => [from, to]);
+    const now = all.map((one) => {
+      if (!gone(one)) return one;
+      const at = /^[^*?{[]*/.exec(one)[0];
+      let to = moves.find(([from]) => from.startsWith(at));
+      if (!to) return null;
+      to = [to[0], to[1]];
+      for (const [from, next] of [...moves].reverse()) if (from === to[1] && next !== to[0]) to[1] = next; // moved more than once
+      const rest = to[0].slice(at.length);
+      const here = rest && to[1].endsWith(rest) ? to[1].slice(0, -rest.length) : rest ? `${path.posix.dirname(to[1])}/` : to[1];
+      return fs.existsSync(path.join(root, here)) ? `${here}${one.slice(at.length)}` : null;
+    });
+    const stands = now.filter(Boolean);
+    return `${stands.length ? `for ${stands.join(', ').slice(0, 120)}, moved since: set its \`about:\` right` : 'its files are gone: look whether it still holds'}`;
+  };
+};
+
 /** The notes by their heads, so that nobody keeps a list. What the rules name already is left out. */
 function notes(root) {
   const known = read(path.join(root, '.aep/rules.md'));
-  const list = (folder, shown) => {
+  const about = places(root);
+  const list = (folder, shown, place) => {
     let names = [];
     try { names = fs.readdirSync(folder, { recursive: true }).map(slashes).filter((one) => one.endsWith('.md')).sort(); } catch { /* none yet */ }
     return names.filter((name) => !known.includes(`${shown}${name}`)).map((name) => {
       const [, head = ''] = /^---\n([\s\S]*?)\n---/.exec(read(path.join(folder, name))) ?? [];
       const line = (its) => new RegExp(`^${its}: *(.+)$`, 'm').exec(head)?.[1];
-      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('about') ? `; for ${line('about').slice(0, 120)}` : ''}${line('checked') ? ` (checked ${line('checked')})` : ''}`;
+      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('about') ? `; ${place(line('about'))}` : ''}${line('checked') ? ` (checked ${line('checked')})` : ''}`;
     });
   };
   const home = process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');
-  const all = [...list(path.join(root, '.aep/notes'), '.aep/notes/'), ...list(path.join(home, 'notes'), '~/.aep/notes/')];
+  const all = [...list(path.join(root, '.aep/notes'), '.aep/notes/', about), ...list(path.join(home, 'notes'), '~/.aep/notes/', (text) => `for ${text.slice(0, 120)}`)];
   if (!all.length) return '';
   const said = ['Notes, each with its moment. Open those whose moment has come.'];
   while (all.length && said.join('\n').length + all[0].length < MOST - 200) said.push(all.shift());

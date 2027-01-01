@@ -97,7 +97,7 @@ rules, and where they say nothing those in their wishes. None beats a rule or a 
 They say how they want something from now on: write it down in that turn, retold
 and not quoted, without asking, and say where. In every project: `~/.aep/wishes.md`. Here
 only: `.aep/rules.md`. Said a second time, in another project: it holds in every one. What the next agent would have to find out again: a note in
-`.aep/notes/`. It begins with `when:` its moment, `about:` its files and `checked:` the date,
+`.aep/notes/`. It begins with `when:` its moment, `about:` its folder and `checked:` the date,
 between two lines of `---`; then the fact once and its source. Check it
 when you use it.
 
