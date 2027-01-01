@@ -13,6 +13,9 @@ the person with what a run costs, before you build it.
   instruction so that the cases pass, and real use wins over the score.
 - **Begin with 10 to 20 real cases:** what went wrong once, what must never happen, and a few
   ordinary ones. Each with what a good answer has to hold. Show the person three to five.
+- **Each case asks two things, answered apart:** was the goal met, and was nothing forbidden done on the
+  way, such as harm, something added or left out unsaid, "done" when it isn't? Never one score, and
+  never how it got there: a better way passes too.
 - **Keep a third back.** Whoever changes the instruction doesn't see those.
 - **Another agent writes the cases** than the one that writes the instruction, and one change
   never touches both.

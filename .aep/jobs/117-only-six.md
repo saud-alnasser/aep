@@ -5,7 +5,9 @@
 Who opens the repository finds AEP 6 and nothing older, sees in the README what it looks like, and what of it another tool can use.
 
 - Version 5's files are gone, and nothing stands in a folder named after a version, but for two lines for older copies.
-- An agent opens only the features of the area it touches.
+- An agent finds the features of the area it touches first.
+- Before a release it can be seen whether agents still do what a person wants.
+
 
 ## limits
 
@@ -34,6 +36,8 @@ Who opens the repository finds AEP 6 and nothing older, sees in the README what 
 - An agent in an invented product of 28 features in 6 areas: changed one and added one, each page in the right area; it opened 10 and 13 of 28.
 - The second reader: one serious finding, an area asked for by its folder's name wasn't found. Repaired, seen failing first.
 
+- Evals: eight cases, each with a good end that passes and a bad one that fails; the first run stands in `evals/results.md`.
+
 ## next
 
-- Evals, then the merge, which is the release.
+- The merge, which is the release.

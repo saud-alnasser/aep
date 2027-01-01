@@ -6,7 +6,8 @@ when: a project that already does something gets its first finish line, moves up
 **How sure:** tried on invented projects only.
 
 When this is done it looks as if it had begun with a finish line. Its stage, its goals and its users stay as they
-are. One job, and its product isn't changed by it. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`), and from an early 6.
+are. One job, and its product isn't changed by it. It can stop after every area and every document and go on another day: its page
+says which are done, and each is committed. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`), and from an early 6.
 Someone else's project: only read, and its pages stand outside it (`work/someone-elses-project.md`); of their documents and issues
 nothing is taken apart. Nothing is posted, closed or labelled there.
 

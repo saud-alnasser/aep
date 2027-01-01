@@ -1,0 +1,9 @@
+{
+  "name": "doorlist",
+  "version": "0.9.0",
+  "description": "Sign-up lists for the evenings of a neighbourhood hall",
+  "type": "module",
+  "scripts": { "start": "node server.mjs", "test": "node --test" },
+  "engines": { "node": ">=22" },
+  "private": true
+}

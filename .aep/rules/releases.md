@@ -63,6 +63,9 @@ is a minor one, and takes the waiting fixes in. Neither goes in before its day. 
 AEP costs, last: the slowest or the wordiest part, for a feature the words it adds, measured before and after, with nothing it does changed.
 It merges with the human's yes.
 
+Where what agents read has changed, `node evals/run.mjs` runs once before it, as `evals/README.md` says. It holds nothing up: what
+it shows is looked at.
+
 A release raises `version.txt`, and `v6/version.txt` with it: an installed AEP reads that line on `main` to say that a newer one is
 out, and 6.3.0 or older reads the second. Forgotten, nobody hears of the release.
 
