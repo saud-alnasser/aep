@@ -69,7 +69,7 @@ h1,.one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0}
 #name{display:flex;align-items:center;gap:9px}
 #name h1{min-width:0}
-#stage{flex:none;padding:0 7px;border:1px solid color-mix(in srgb,var(--mut) 38%,transparent);border-radius:6px;font-size:12px;line-height:18px;color:var(--mut);white-space:nowrap;cursor:default}
+#stage{flex:none;padding:0 7px;border:1px solid color-mix(in srgb,var(--mut) 38%,transparent);border-radius:6px;font-size:12px;line-height:18px;color:var(--mut);white-space:nowrap;cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage.plan{border-style:dashed}
 #num{min-height:20px;margin-top:2px;color:var(--mut);font-variant-numeric:tabular-nums}
 #num b{font-weight:400;display:inline-block}
