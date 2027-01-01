@@ -1,4 +1,4 @@
-/** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays, dotted, so that the middle never jumps. */
+/** The iterations in a line: folded, one before, the one that is looked at, one after, folded. What is to come keeps its place, dotted; before the oldest there is nothing. */
 function road(version) {
   const R = $('road');
   const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag]));
@@ -11,7 +11,7 @@ function road(version) {
     R.dataset.key = key;
     const fold = (side) => { const its = make('div', '', `fold ${side}`); const press = make('button'); const pile = make('span', '', 'pile'); press.type = 'button'; press.dataset.fold = side; pile.append(make('i'), make('i'), make('i')); press.append(pile, make('span')); its.append(press); return its; };
     const gap = () => { const its = make('div', '', 'gap'); its.append(make('span', '', 'none')); return its; };
-    R.replaceChildren(fold('l'), gap(), ...S.iterations.map((one) => {
+    R.replaceChildren(fold('l'), ...S.iterations.map((one) => {
       const its = make('button'); its.type = 'button'; its.dataset.name = one.name;
       const segs = make('span', '', 'segs');
       const [, before, last] = /^(.* )?(\S+)$/.exec(one.label) ?? [, '', one.label];
@@ -41,10 +41,10 @@ function road(version) {
     for (const seg of there.splice(list.length)) { seg.classList.add('gone'); seg.card = null; const end = go(seg, [{}, { flexGrow: 0.01, opacity: 0 }], 'room', { fill: 'forwards' }); if (end) end.onfinish = () => seg.remove(); else seg.remove(); }
     there.forEach((seg, k) => { const [card, tone] = list[k]; const name = `${card.may ? 'may ' : ''}${tone}`; if (seg.className !== name) seg.className = name; seg.card = i === at ? card : null; });
   });
-  const [before, after] = R.querySelectorAll('.gap'); before.hidden = at > 0; after.hidden = at < S.iterations.length - 1;
+  R.querySelector('.gap').hidden = at < S.iterations.length - 1;
   for (const press of R.querySelectorAll('[data-fold]')) {
     const left = press.dataset.fold === 'l'; const n = Math.max(0, left ? at - 1 : S.iterations.length - 2 - at); const laid = open === press.dataset.fold;
-    press.parentNode.classList.toggle('no', !n); press.firstChild.classList.toggle('none', !n); press.parentNode.classList.toggle('hid', laid);
+    press.parentNode.classList.toggle('no', !n); press.firstChild.classList.toggle('none', !n); press.parentNode.classList.toggle('hid', laid || (left && !n));
     press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
     put(press.lastChild, n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later');
     press.setAttribute('aria-expanded', laid); press.tabIndex = n && !laid ? 0 : -1;
@@ -58,7 +58,7 @@ function road(version) {
 /** Every change of the line is one movement: each part glides from where it was to where it belongs, what folds slips into its pile, and
  * what unfolds comes out of it. Measured is only before all has changed and after. */
 let slides = [];
-const nameOf = (el) => el.firstElementChild?.dataset.name ?? (el.classList.contains('gap') ? `gap ${el.nextElementSibling ? 'l' : 'r'}` : el.classList[1]);
+const nameOf = (el) => el.firstElementChild?.dataset.name ?? (el.classList.contains('gap') ? 'gap' : el.classList[1]);
 function spots() {
   const R = $('road'); const edge = R.getBoundingClientRect(); const its = new Map();
   R.querySelectorAll(':scope>div').forEach((el, i) => { const { left, right, width } = el.getBoundingClientRect(); if (width > 4) its.set(nameOf(el), { el, i, tag: el.querySelector('.tag')?.getBoundingClientRect().left - left, x: left, w: width, main: el.classList.contains('main'), far: right < edge.left - 40 || left > edge.right + 40 }); });
