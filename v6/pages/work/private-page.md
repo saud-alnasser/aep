@@ -1,5 +1,5 @@
 ---
-when: chats or cloud threads are to know the person's wishes and projects, the private page for them is made, moved or doesn't open, or the Board is wanted in Claude or on the phone
+when: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
 ---
 # The private page
 
