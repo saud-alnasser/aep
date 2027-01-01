@@ -50,6 +50,7 @@ so. A new idea of yours goes under `next` or `someday`, and is recommended at th
 | --- | --- |
 | a new wish | under `next`, said in a line, no question. Nobody could do the main task without it, or it isn't safe: recommend it for now |
 | "now" | a line in this iteration; say the old and the new count |
+| "do all the rest" | what they asked for themselves under `next` too, not only what is open here |
 | "do this first" | to the top, as a line of this iteration if it is none. Nearly done work is finished first; else commit it on its branch with its next step, and come back to it after |
 | it is broken | `broken` at its line, repaired before anything new; the count stays |
 | it should be different | change the line, was / is, and take its tick off |
