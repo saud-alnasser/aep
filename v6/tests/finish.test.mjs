@@ -15,8 +15,8 @@ Two people sell at once.
 
 ## must
 
-- [x] A guest pays at either till. Shown: \`test/pay.mjs\`, and tried
-  in the app on 2027-01-04
+- [x] A guest pays at either till, and the bell rings.
+  Shown: \`test/pay.mjs\`, and tried in the app on 2027-01-04
 - [x] The day closes once. Shown: \`test/gone.mjs "closes"\`
 - [x] A receipt prints
 - [x] A till opens. Shown: \`test/pay.mjs\`. Broken: 2027-01-05, it stays blank

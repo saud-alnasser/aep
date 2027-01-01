@@ -29,7 +29,7 @@ their number, and a few lines that are true or false only where a guess would mi
 begins with the whole, used once. *This form is judgement: no study has tested it.*
 
 **The finish line** (`pages/work/finish-line.md`, `forms/finish.md`, `forms/features.md`). A product, or work of several jobs, has one page for
-the version now and one for what it already does. The person agrees to the lines; a wish in between goes to the next version; done is
+the version now and one for what it already does. It carries the product's real number and is what goes out. The person agrees to the lines; a wish in between goes to the next version; done is
 done, and is changed on purpose, was / is. What a person didn't name and would expect is added and said; what is large or costs something is
 asked. Before a version closes, the product is held against the lists. Each line stands in one file at a time. `lib/finish.mjs` counts;
 a tick without a proof, or whose test is gone, is "not known". It doesn't run the tests, and the look at the product can't see how

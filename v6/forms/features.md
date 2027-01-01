@@ -5,17 +5,17 @@ it is accepted; then its lines move here as they are.>
 
 ## <an area, in the product's own words>
 
-- <what somebody can do>. v<n>. Shown: `<the test>`, <or what was tried, where and when>
+- <what somebody can do>. v<the number it came with: v1.2.0>. Shown: `<the test>`, <or what was tried, where and when>
 - <one nobody asked for, found in the product>. Found, not agreed: <date, where>
 
 ## how well
 
-- <five at most, each with a number somebody can measure: "The day's list opens in a second">. v<n>. Shown: `<the test>`
+- <five at most, each with a number somebody can measure: "The day's list opens in a second">. v<number>. Shown: `<the test>`
 - <one that you only propose>. Proposed
 
 ## versions
 
-- v<n>, accepted <date>: <what it gave, in a line; what was left out>
+- v<number>, accepted <date>: <what it gave, in a line; what was left out>
 
 <How it is held against the product, before a version closes or when the list begins:
 
