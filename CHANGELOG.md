@@ -1,5 +1,20 @@
 # Changelog
 
+## 6.3.1
+
+A tidier repository, and features in folders.
+
+- **Only version 6 is here now,** and it stands at the top instead of in `v6/`. After `git pull`, run `node setup.mjs` once.
+- What only Claude Code understands has a folder of its own, `claude/`, so that another tool can take the rest as it is.
+- Version 5's last state is [this commit](https://github.com/saud-alnasser/aep/tree/267d7f73ffd11f865cbf526ed2557470182c2891). Its plugin for Claude Code works on, and a project still moves with
+  `node setup.mjs --from-5 <project>`.
+- **Features stand in a folder for each area,** `.aep/features/<area>/`, so an agent finds the part it touches first. The folder says the
+  area, and no line repeats it. Pages from 6.3.0 are still read where they are.
+- The README shows the board, and says what works in somebody else's project and with another tool.
+- For who works on AEP: `evals/`, eight tasks that agents do in a made-up project, to hear when AEP gets worse. They are not installed.
+- The page on evals, for a product with a model in it: each case asks whether the goal was met, and apart from it whether nothing forbidden was
+  done. The move of a project can stop after every part and go on another day.
+
 ## 6.3.0
 
 ### Added

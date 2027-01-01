@@ -1,20 +1,13 @@
 ---
-paths:
-  - src/**
-  - v6/**
-use-when: "changing anything under src/ or v6/, the files AEP ships"
+use-when: "changing anything that AEP ships: pages, forms, programs, hooks, agents, setup"
 ---
 
 # Authoring what ships
 
 ## Every change moves its tests in the same pass
 
-For `v6/` that is `node --test "v6/tests/*.test.mjs"`. For `src/`:
-
-`node src/scripts/verify.mjs` is the only thing that catches a broken build
-here. A change that adds a checkable claim without an assertion is untested by
-construction. The full run takes about eleven minutes on Windows, so run it in the background,
-and one section (`--section <name>`) while you work.
+`node --test "tests/*.test.mjs"`, or the one file for the part you work on. A change that adds a checkable claim without a
+test is untested by construction.
 
 ## Confirm a new guard would fire
 
@@ -24,14 +17,13 @@ the subject on purpose, and watch it fail by name.
 
 ## Shipped text cites only what resolves where it is read
 
-A file under `src/` is read in whatever repository AEP is installed in, so it
-names only what exists there. `specs.md`, a section number, or this repository's
+It is read in whatever repository AEP works in, so it names only what exists there. `specs.md` or this repository's
 own files do not resolve elsewhere. Where a citation carried a reason, state the
 reason instead.
 
 ## Write what a current model would not do unasked
 
-Before adding a line to a skill, ask what goes wrong without it, and whether a
+Before adding a line to a page, ask what goes wrong without it, and whether a
 script, a hook or a tool limit could hold it instead. General craft, emphasis
 and steps the model takes anyway cost every repository tokens and change
 nothing.
@@ -44,24 +36,21 @@ change, and with each new model look at what can go.
 
 ## Budgets are real costs
 
-`protocol.md`, every skill and every agent has a word budget (`specs.md`
-section 15), enforced by the suite. Every repository pays for
-every word on every run, so cut before raising a budget.
+`pages/aep.md` is read at every start and after every shortened chat, and has a limit that a test holds. Every project pays
+for every word, so cut before you add.
 
-## Generated files
+## Where a new file stands
 
-| Run | When |
-| --- | --- |
-| `node src/scripts/manifest.mjs` | a file enters or leaves the payload; a stale manifest fails open |
-| `node src/scripts/plugins.mjs` | anything under `src/` changes: each plugin carries a copy; `src/adapters/` is never hand-edited. It also writes `look/<hash>.css`, which pages people already have link to, so a released one is never deleted |
-| `node src/scripts/release.mjs <version>` | cutting a release: version in `protocol.md`, the plugins, and `src/stamps.json` |
+What any tool could use: `pages/`, `forms/`, `lib/`. What only Claude Code understands: `claude/`. The list of pages in
+`pages/aep.md` is written by `node tools/index.mjs --write`. `look/<hash>.css` is linked by pages that people already have,
+so it is never changed or removed.
 
 ## `.aep/` here ships nothing
 
-It says how this repository is worked on. Change version 5 in `src/` and version 6 in `v6/`.
+It says how this repository is worked on.
 
 ## Borrowed shapes are not copies
 
 Nothing shipped is vendored. If text is ever copied from another project, the
-file says so, the licence notice ships beside it, and the suite pins the
+file says so, the licence notice ships beside it, and a test pins the
 attribution. A borrowed structure is not a copy and carries no notice.

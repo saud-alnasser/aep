@@ -1,59 +1,19 @@
 ---
 when: checking, regenerating, releasing, or installing this repository's own output
-checked: 2026-12-29
-version: 5.14.0
-source: src/scripts/, this repository
+checked: 2027-01-01
+source: this repository
 ---
 # Building and checking AEP
 
-There is **no package manager, no manifest, and no dependency**. Every command is
-a bare Node invocation from the repository root.
-
-## How this repository runs it
-
-Node with ESM support, and `git` on the path. Nothing else.
+There is no package manager and no dependency: Node, and `git` on the path.
 
 ```sh
-node src/scripts/verify.mjs                    # the whole suite, sections side by side (--jobs <n>)
-node src/scripts/verify.mjs --verbose          # every passing assertion, not just failures
-node src/scripts/verify.mjs --section kit      # one section
-node src/scripts/release.mjs <version>         # stamp what changed, set the version of record
-node src/scripts/manifest.mjs                  # regenerate the shipped-path manifest
-node src/scripts/manifest.mjs --check          # exit 1 when it is stale
-node src/scripts/plugins.mjs                   # rebuild the plugins, the marketplaces, INSTALL.md and look/
-node src/scripts/plugins.mjs --check           # exit 1 when one is stale, missing or extra
-node src/scripts/install.mjs --into <dir>      # install a distribution into a repository
-node --test "v6/tests/*.test.mjs"               # version 6, all of it
+node --test "tests/*.test.mjs"     # all of it, about three minutes on Windows
+node --test tests/board.test.mjs   # one part
+node tools/index.mjs --write       # the list of pages in pages/aep.md; without --write it only says whether it fits
+node setup.mjs                     # puts it into Claude Code on this computer
+node .github/readme/board.mjs      # the README's picture of the board; pictures.html beside it says how the others are made
 ```
 
-`verify.mjs` prints one line per section (`PASS` or `FAIL`, passed over total,
-seconds), each failing assertion under its section, and a `N passed, M failed`
-summary. Exit status is 0 only when `M` is 0.
-
-## After changing anything under `src/`
-
-```sh
-node src/scripts/release.mjs <version>
-node src/scripts/manifest.mjs
-node src/scripts/plugins.mjs
-node src/scripts/verify.mjs
-```
-
-The order matters. The release stamps the version, and writes the look's link line into
-the explain skill, before anything copies them;
-the manifest decides what the installer treats as the protocol's, so anything
-generated against a stale one is generated from the wrong set; the suite asserts
-that the manifest and every plugin are current. This repository's own `.aep/` is
-no part of it since it runs on version 6.
-
-## Traps
-
-- A `links` failure names the file and the exact unresolved target. Search for
-  where the concept moved; **never create a file to satisfy a link**.
-- An `adapters` failure that says stale means `plugins.mjs` was not re-run.
-- A `manifest` failure means a file entered or left the payload without
-  `manifest.mjs` being re-run. Until it is, the installer treats the new file as
-  the repository's and preserves it rather than shipping it.
-- A `budgets` failure names the file and its word count against the limit.
-- An `install` failure quotes the fixture's own check output, which is where the
-  real diagnosis is.
+Tests and the picture open no window: they set `AEP_TEST_ROOT`. Started by hand without it, `board.mjs` opens the
+person's browser in a terminal.
