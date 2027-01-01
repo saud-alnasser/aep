@@ -212,6 +212,7 @@ test('at the end of a turn the page for chats is asked for, once', () => {
 test('a newer AEP is told once a day, and only that', async () => {
   const at = make();
   const web = http.createServer((_, its) => its.end(web.says)).listen(0, '127.0.0.1');
+  web.unref(); // a line that fails doesn't keep the run waiting
   await new Promise((done) => web.once('listening', done));
   const from = `http://127.0.0.1:${web.address().port}/`;
   // The hook runs beside this process, so that the server can answer.
