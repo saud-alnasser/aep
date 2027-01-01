@@ -379,7 +379,40 @@ pre{white-space:pre-wrap;font:13px/1.55 ui-monospace,'Cascadia Mono',Consolas,mo
 .acts .mic.on{background:light-dark(#dbe9fb,#26384d);color:light-dark(#257de0,#5aa5f0)}
 .closing .mic{pointer-events:none}
 .join .mic:not(.on) .ring{opacity:1;transition:opacity .05s .1s}
+/* a phone's own, as in the app there: a pill with round buttons. While it listens: cancel, the line, stop, send; then "Transcribing" until the last words are in */
+:is(.drop,.late,.rays){display:none}
 @media(pointer:coarse){.say{--tool:40px}.acts .icon{border-radius:11px}.mic .ring{inset:12px}.say textarea,.hears{font-size:16px}}
+@media(pointer:coarse) and (max-width:560px){
+  .say{--tool:35px;--lines:light-dark(#00000026,#ffffff38);border-radius:27.5px;background:light-dark(#fff,#1c1c1c)}
+  #full .say{--lines:#ffffff38;background:#1c1c1c}
+  .say .in,.say:is(.tall,.live) .in{padding:10px;gap:8px}
+  .say .wr{padding:6px 0 6px 10px}
+  .say:is(.tall,.live) .wr{padding:5px 6px 0}
+  .say textarea,.hears{font-size:17px;line-height:23px}
+  .acts{gap:8px}
+  .acts .icon{position:relative;border-radius:50%}
+  .acts .icon::after{content:"";position:absolute;inset:-5px -4px}
+  .acts :is(.mic:not(.on),.drop,.stop){background:light-dark(#0000000d,#2d2d2d)}
+  .acts .send,.acts .send.idle{background:light-dark(#191919,#f2f2f2);color:light-dark(#fff,#191919);opacity:1}
+  .say:not(.live) .send.idle,.busy .acts .send{opacity:.45}
+  .mic .ring{inset:9px}
+  .stop i{width:12px;height:12px;border-radius:3px}
+  .live .drop{display:grid}
+  .live .wave{height:17px;margin:0 9px 0 13px;color:light-dark(#3d3d3a,#efefef)}
+  .live.join .mic{display:none}
+  .live.join :is(.stop,.send){display:grid}
+  .live:not(.words) .in{row-gap:0}
+  .live:not(.words) .wr{position:absolute;inset:0 0 auto;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+  .live .hears,.hears i{color:light-dark(#73726c,#a3a3a3);font-style:normal}
+  .live .hears b{display:none}
+  .live.words .send{pointer-events:auto}
+  .busy .wave,.busy .send svg:not(.rays){display:none}
+  .busy .late{display:block;flex:1;text-align:center;font-size:13.5px;color:light-dark(#5e5d59,#c4c4c4)}
+  .busy .rays{display:block;stroke-width:2.4}
+  .busy :is(.stop,.send){pointer-events:none}
+  .busy .stop{opacity:.5}
+  .say .why{padding:0 20px 12px}
+}
 
 /* one picture or film in full: always dark, whatever the board is */
 #full{color-scheme:dark;--top:#121212f5;width:100vw;height:calc(100dvh - var(--kb,0px));max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--top);color:var(--ink);overflow:hidden}
@@ -420,7 +453,7 @@ button,a,.card{touch-action:manipulation}
   #full .bar-top .icon,#full nav .icon{--size:42px;border-radius:11px}
 }
 /* a card that nobody sees does not move */
-.card[data-off] *,.card[data-off] ::before,.card[data-off] ::after{animation-play-state:paused!important}
+.card[data-off]:not(.new) :is(*,::before,::after){animation-play-state:paused!important}
 
 /* everything that moves by itself */
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
@@ -454,6 +487,8 @@ button,a,.card{touch-action:manipulation}
   .new .halo{animation:halo .7s .65s both ease-out}
   .dot.has{animation:pop var(--pop)}
   .join .ring{animation:spin 1.2s linear infinite}
+  .busy .rays{animation:spin .8s steps(8) infinite}
+  .busy .late,.live .drop{animation:show var(--come)}
   .acts :is(.stop,.send:not(.idle)){animation:show var(--come)}
   .hears b{animation:caret 1.06s steps(1) infinite}
 }
