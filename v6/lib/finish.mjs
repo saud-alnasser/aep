@@ -1,4 +1,4 @@
-// How far a project is, worked out from the two pages that say it; no count is ever written down.
+// How far a project is, worked out from the pages that say it; no count is ever written down.
 //   node finish.mjs [<folder>]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,19 @@ function parts(text) {
   return Object.fromEntries(Object.entries(all).map(([name, list]) => [name, list.filter((one) => !/^(\[.\] *)?(\*\*)?</.test(one))]));
 }
 
+/** The pages of the areas and the one of the iterations as one text: a heading for each area, its lines, how well, and `## iterations`. */
+export function gather(areas, iterations) {
+  const own = (text) => text.replace(/^\uFEFF?---\n[\s\S]*?\n---\n/, '').replace(/^<[\s\S]*?>$/gm, '');
+  return [...areas.map((text) => own(text).replace(/^# +/m, '## ')), ...(iterations === null ? [] : [`## iterations\n${own(iterations).replace(/^# .*$/m, '')}`])].join('\n');
+}
+/** What the product does, from `features/*.md` and `iterations.md` in this folder; null where there are none. */
+export function does(folder) {
+  let names = [];
+  try { names = fs.readdirSync(path.join(folder, 'features')).filter((one) => one.endsWith('.md')).sort(); } catch { /* none yet */ }
+  const iterations = read(path.join(folder, 'iterations.md'));
+  return names.length || iterations !== null ? gather(names.map((one) => read(path.join(folder, 'features', one)) ?? ''), iterations) : null;
+}
+
 /** Why a proof doesn't stand, or null. Whether its test passes only a run can say. */
 function lacks(line, root) {
   const shown = /\bShown: *(.+?)(?=\. (?:Broken|Added|Changes|Found, not agreed):|$)/i.exec(line)?.[1];
@@ -42,9 +55,13 @@ export function named(line) {
 }
 const short = (line) => { const { title } = named(line); return title.length > 90 ? `${title.slice(0, 88)}…` : title; };
 
+const counted = (its) => Object.entries(its).filter(([name]) => !/^(|iterations|how well)$/.test(name)).flatMap(([, all]) => all);
+/** The features on one area's page. */
+export const features = (text) => counted(parts(gather([text], null)));
+
 /** What the pages in `folder` say about the project in `root`; null where there are none. */
 export function far(root, folder = path.join(root, '.aep')) {
-  const [finish, list] = ['finish.md', 'features.md'].map((name) => read(path.join(folder, name)));
+  const [finish, list] = [read(path.join(folder, 'finish.md')), does(folder)];
   if (finish === null && list === null) return null;
   const at = parts(finish ?? '');
   const its = parts(list ?? '');
@@ -54,7 +71,7 @@ export function far(root, folder = path.join(root, '.aep')) {
     const unknown = ticked.filter((one) => lacks(one, root));
     return { all, unknown, done: ticked.length - unknown.length };
   };
-  const features = Object.entries(its).filter(([name]) => !/^(|iterations|how well)$/.test(name)).flatMap(([, all]) => all);
+  const features = counted(its);
   const held = [...features, ...its['how well'] ?? []].filter((one) => !/\bProposed\.?$/.test(one));
   const lines = [...at.must ?? [], ...at.may ?? []];
   return {

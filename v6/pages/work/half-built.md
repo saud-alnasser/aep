@@ -10,11 +10,11 @@ are. One job, and its product isn't changed by it. It is the same from version 5
 Someone else's project: only read, and all of it stands outside the project (`work/someone-elses-project.md`).
 Nothing is posted, closed or labelled there.
 
-1. **What it does:** `.aep/features.md`, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
+1. **What it does:** `.aep/features/`, a page for each area, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
    Each one is checked and gets a clear end: it works, and has its proof; or it doesn't, or only half, and is a line in
    `finish.md` that says what is missing. Helpers can each take an area.
-   Then `## iterations`, from tags, releases and the changelog: what went out, when, and what it gave. Which version a feature
+   Then `.aep/iterations.md`, from tags, releases and the changelog: what went out, when, and what it gave. Which version a feature
    came in only where that is written somewhere.
 2. **What is still to come:** a draft of `.aep/finish.md`, the iteration after what went out last, from what the person already agreed to, open jobs and open
    issues. What they ticked off or accepted before stays decided: ask nothing again. Points of an old spec that
@@ -25,7 +25,7 @@ Nothing is posted, closed or labelled there.
 
    | It says | It goes to |
    | --- | --- |
-   | what the product does | a line in `features.md`, with its proof |
+   | what the product does | a line on its area's page, with its proof |
    | what it shall do | a line, `next` or `someday` in `finish.md` |
    | how it must be built or look | the project's rules, or the design page its rules name |
    | why something was decided, or what was hard to find out | a note |

@@ -32,7 +32,7 @@ export function named(at) {
 /** Where the result for the files of a commit stands. AEP's own pages about the work change no result. */
 function place(at, command, rev) {
   const files = ask(at.root, 'ls-tree', '-r', `${rev}^{commit}`);
-  return files === null ? null : path.join(at.store, 'aep/checks', createHash('sha256').update(`${command}\n${files.split('\n').filter((one) => !/\t\.aep\/((jobs|notes|scratch)\/|(finish|features)\.md$)/.test(one)).join('\n')}`).digest('hex'));
+  return files === null ? null : path.join(at.store, 'aep/checks', createHash('sha256').update(`${command}\n${files.split('\n').filter((one) => !/\t\.aep\/((jobs|notes|scratch|features)\/|(finish|iterations)\.md$)/.test(one)).join('\n')}`).digest('hex'));
 }
 const result = (at, command, rev) => { const file = place(at, command, rev); return file && read(file); };
 

@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ask, inMain, isMain, project } from '../lib/git.mjs';
 import { named } from '../lib/check.mjs';
-import { all as lines, inWords, outside } from '../lib/finish.mjs';
+import { all as lines, features, inWords, outside } from '../lib/finish.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
 import { jobPage, key, openJobs } from '../lib/record.mjs';
@@ -39,7 +39,7 @@ function rules(root) {
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
-  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, \`features.md\`. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, \`features/\`, a page for each area. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
   const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
   if (text) said.push(`The rules of this project, from .aep/rules.md:\n\n${text}`);
   const all = said.join('\n\n');
@@ -77,19 +77,22 @@ const places = (root) => {
 function notes(root) {
   const known = read(path.join(root, '.aep/rules.md'));
   const about = places(root);
-  const list = (folder, shown, place) => {
+  const list = (folder, shown, place, more = () => '') => {
     let names = [];
     try { names = fs.readdirSync(folder, { recursive: true }).map(slashes).filter((one) => one.endsWith('.md')).sort(); } catch { /* none yet */ }
     return names.filter((name) => !known.includes(`${shown}${name}`)).map((name) => {
-      const [, head = ''] = /^---\n([\s\S]*?)\n---/.exec(read(path.join(folder, name))) ?? [];
+      const text = read(path.join(folder, name));
+      const [, head = ''] = /^---\n([\s\S]*?)\n---/.exec(text) ?? [];
       const line = (its) => new RegExp(`^${its}: *(.+)$`, 'm').exec(head)?.[1];
-      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('about') ? `; ${place(line('about'))}` : ''}${line('checked') ? ` (checked ${line('checked')})` : ''}`;
+      return `- \`${shown}${name}\`: ${(line('when') ?? 'no `when:` line, so look inside').slice(0, 240)}${line('about') ? `; ${place(line('about'))}` : ''}${line('checked') ? ` (checked ${line('checked')})` : ''}${more(text)}`;
     });
   };
   const home = process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');
   const all = [...list(path.join(root, '.aep/notes'), '.aep/notes/', about), ...list(path.join(home, 'notes'), '~/.aep/notes/', (text) => `for ${text.slice(0, 120)}`)];
-  if (!all.length) return '';
-  const said = ['Notes, each with its moment. Open those whose moment has come.'];
+  const areas = list(path.join(root, '.aep/features'), '.aep/features/', about, (text) => ` (${features(text).length})`);
+  if (!all.length && !areas.length) return '';
+  const said = areas.length ? [`What the product does, by area, each with its number of features. Read the one you touch or are asked about.`, ...areas.slice(0, 40), ...(areas.length > 40 ? [`- ${areas.length - 40} more in .aep/features/`] : [])] : [];
+  if (all.length) said.push(`${said.length ? '\n' : ''}Notes, each with its moment. Open those whose moment has come.`);
   while (all.length && said.join('\n').length + all[0].length < MOST - 200) said.push(all.shift());
   if (all.length) said.push(`${all.length} more don't fit here: list the two folders.`);
   return said.join('\n');

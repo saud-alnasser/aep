@@ -36,7 +36,7 @@ it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features.md`, what it does already. How: `work/finish-line.md`. A small fix needs neither.
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, what it does, by area. How: `work/finish-line.md`. A small fix needs neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The

@@ -5,11 +5,12 @@ when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish,
 
 **How sure:** the parts are what teams that ship with agents report; the whole is ours, tried on invented projects only.
 
-This page says what is true at the end, never how you work or in how many jobs. Two files hold it, each
+This page says what is true at the end, never how you work or in how many jobs. These pages hold it, each
 fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/features.md`:
 
 - `.aep/finish.md`, the iteration now: its goal, its lines, its limits, and what comes later.
-- `.aep/features.md`, what the product already does, from iterations that were accepted.
+- `.aep/features/<area>.md`, what the product already does, from iterations that were accepted. Read the areas you touch, not all.
+- `.aep/iterations.md`, a line for each accepted iteration and the version it went out as.
 
 A small fix or a try-out touches neither.
 
@@ -73,7 +74,7 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 
 - You touch it and it behaves the same: free, its old tests as they were.
 - A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with
-  the iteration. The same change rewrites it in `features.md`, and its old test.
+  the iteration. The same change rewrites it on its area's page, and its old test.
 - Found only while building: small, needed for an agreed line, and nobody loses anything: do it, and say was /
   is. It takes something away, touches saved data or money, or could sensibly go two ways: ask once.
 - An old test fails and no line names it: the new change is wrong, not the test.
@@ -87,10 +88,10 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 3. Repair. Lost data, a leak, wrong money or a wrong answer without a word always holds it up. Every other fault is
    repaired or put under `next`; none stays undecided.
 4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
-   they can try. Then the ticked lines move to `features.md`, with
-   a line for the iteration under `iterations`, and `next` is a draft until they say that it starts.
-5. **It goes out,** under its number, which stands where the product keeps it; then its line in `features.md` says
+   they can try. Then the ticked lines move to the pages of their areas, with
+   a line for the iteration in `iterations.md`, and `next` is a draft until they say that it starts.
+5. **It goes out,** under its number, which stands where the product keeps it; then its line in `iterations.md` says
    `out as`, and `Opens:` where this very version can still be opened later, if it can. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
-Between two iterations a single wish is done as a job, and gets its line in `features.md` right away,
+Between two iterations a single wish is done as a job, and gets its line on its area's page right away,
 with the version it came in.
