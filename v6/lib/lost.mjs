@@ -268,9 +268,13 @@ export function lost(one, call, { record, powershell, skip, stashed, fetched, go
   if (letter) return { kind: 'drive', what: 'this gives a folder a drive letter, which stays behind and piles up', ask: `May I map the drive letter ${letter[1] ?? 'that it names'}?`, way: 'use the folder by its own path. Paths too long for Git: git -c core.longpaths=true' };
   if (/^(psql|mysql|mariadb|sqlite3|sqlcmd|mongosh|redis-cli|docker|npx|prisma|supabase|dropdb)$/.test(nameOf(one.words[0])) && (DATA.test(line) || /^dropdb |\bflush(all|db)\b|\bdropDatabase\(|migrate reset\b|\bdb push\b.*--(force-reset|accept-data-loss)|\bdb reset\b|\bvolume (rm|prune)\b|\bcompose\b.* down\b.* (-v|--volumes)\b|\bprune\b.*--volumes/i.test(line))) return { kind: 'erase', what: 'this would delete saved data', ask: 'May I delete saved data?', way: 'save a copy first and name it to them' };
   const into = movesIn(one, powershell);
-  if (into?.unread) return { kind: 'save', what: 'this moves something into a place that agents clear, and what it is can\'t be read here', ask: '', way: `Write out what it moves, or move it to ~/.aep/held/${THEIRS}<date>/` };
+  if (into?.unread) return { kind: 'save', what: 'this moves something into a place that agents clear, and what it is can\'t be read here', ask: '', way: `Write out what it moves. It is the person's and has to move: to ~/.aep/held/${THEIRS}<date>/` };
   // What would be asked about where it lies doesn't come in under a name that lets it go.
-  const from = into ? [...into.from.filter((file) => place(file)).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
+  // What Git ignores in a work folder that stands was built there: back is its way home, and there it is looked at again.
+  const inside = into && stat(into.into)?.isDirectory();
+  const tree = into && place(into.into) === 'worktrees' && project(inside ? into.into : path.dirname(into.into));
+  const back = (file) => tree?.worktree && ask(tree.root, 'patterns', 'check-ignore', '-q', `${inside ? path.join(into.into, path.basename(file)) : into.into}${stat(file)?.isDirectory() ? '/' : ''}`) !== null;
+  const from = into ? [...into.from.filter((file) => place(file) && !back(file)).flatMap(kept).filter((file) => !isOld(file)), ...goesFrom(into.from.filter((file) => !place(file)), did, '').flatMap((its) => its.files)] : [];
   if (from.length) return { kind: 'save', what: `this would move ${list(from)} into a place that agents clear, and nothing else has ${from.length > 1 ? 'them' : 'it'}`, ask: '', way: `Copy it in and leave the original where it is. It has to move: ${aside(from).replace('keep it instead: ', '')}` };
   // Unsaved work leaves its work folder only under a name that says so.
   const work = into && place(into.into) !== 'worktrees' && !isWork(into.into) ? goesFrom(into.from.filter((file) => place(file) === 'worktrees'), did, '').flatMap((its) => its.files) : [];

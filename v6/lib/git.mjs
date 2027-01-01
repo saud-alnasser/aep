@@ -16,6 +16,8 @@ let END = Date.now() + (process.env.AEP_TEST_ROOT && Number(process.env.AEP_LOOK
 
 /** For a program that a person or an agent starts, and that may take its time. */
 export const patient = () => { END = Infinity; };
+/** For one that stays: each of its looks has the whole time again. */
+export const anew = () => { END = Date.now() + 10_000; };
 /** Time that went to somebody else's answer is not Git's. */
 export const later = (ms) => { END += ms; };
 
@@ -58,6 +60,14 @@ export function project(from) {
   }
   const remotes = Object.fromEntries(Object.entries(set).filter(([key]) => /^remote\..+\.url$/.test(key)).map(([key, url]) => [key.slice(7, -4), set[key.replace(/url$/, 'pushurl')] ?? url]));
   return { root, store, own, worktree: Boolean(named), set, remotes, branch: /^ref: refs\/heads\/(.+)/.exec(read(path.join(own, 'HEAD')) ?? '')?.[1]?.trim() };
+}
+
+/** Every work folder that Git has on record for a project, whoever made it and wherever it stands: `{ own, folder }`. One may be gone. */
+export function linked(store) {
+  const at = path.join(store, 'worktrees');
+  let names = [];
+  try { names = fs.readdirSync(at); } catch { /* none was ever made */ }
+  return names.map((name) => path.join(at, name)).flatMap((own) => { const named = read(path.join(own, 'gitdir'))?.trim(); return named ? [{ own, folder: path.dirname(path.resolve(own, named)) }] : []; });
 }
 
 /** The names of the main branch here. */

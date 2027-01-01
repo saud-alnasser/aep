@@ -2,8 +2,7 @@
 
 A project with `.aep/protocol.md` runs on version 5: follow that, and nothing of this page.
 
-You work your own way. This page says what waits for the person, what they always want and
-where to look. A project's own rules win over it: do what they want in a form those allow;
+You work your own way. A project's own rules win over it: do what they want in a form those allow;
 none does: say so.
 
 ## What waits for their yes
@@ -27,42 +26,41 @@ what it lets through is not a yes. Only its setup changes AEP's own files, never
 
 **Whatever changes a project's files gets its own work folder and branch,** a small fix too:
 `git worktree add -b <job>
-.aep/worktrees/<job> <main branch>`. Work in it without moving in: `git -C <folder> …`, and all else
-in brackets, `(cd <folder> && npm test)`. Reading and answering need none.
+.aep/worktrees/<job> <main branch>`. Work in it from outside: `git -C <folder> …`, and all else
+in brackets, `(cd <folder> && npm test)`. Your chat stands in one already, also Claude Code's: use that.
 
 **A small fix:** do it. One question at most, only if the answer changes the result.
 
 **Anything larger has a page, `.aep/jobs/<name>.md`:** goal, limits, proof, each decision when
-it is made, what is done, what is next; for a large job also what they asked for, as a list. Keep it
-true as you go: after a shortened chat you get it back. Its form: `<AEP>/forms/job.md`. Commit at each
+it is made, what is done, what is next. Keep it
+true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
+
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`. A small fix needs neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The
-simplest code that does what was asked, and nothing more; a small clean-up close by is welcome in their own
-project, in its own commit.
+simplest code that does what was asked. A small part that clearly belongs and was forgotten comes along, and
+you say so; your own new idea doesn't. A small clean-up close by is welcome in their own project, in its own commit.
 
-**New or large work begins with their answers.** Look up first what you can.
-Then ask only for gaps that would change the result, all at once, each in plain words with what you
-would do; "you decide" is an answer. Say back in the chat, not only on the page, goal, limits and proof, and in a line
-the way there and what they will see when; then start. Large work gets an estimate.
+**New or large work begins with their answers.** Look up what you can, then ask only for gaps that would change the result, three at a time at most, each in plain words with what you
+would do, never on technique; "you decide" is an answer. Say back in the chat goal, limits and proof, and in a line
+the way there and what they will see when; then start, an iteration once they agreed to its lines.
 
-**Proof** is what you ran and what came out. A person can see it: try it in the running
-app. Before the last commit, lay the finished files beside each rule of what you touched:
-one you have read is still easily missed. Say what you did not check, and which rule you left and why.
-Keep the project and its checks fast: a small gain comes along, a larger one you suggest.
+**Proof** is what you ran and what came out; what a person can see, in the running
+app. Before the last commit, lay the files beside each rule of what you touched. Say what you didn't check, and which rule you left and why.
+Keep the project and its checks fast.
 
 **A new test has been seen failing:** before the code, or with the feature broken on purpose. It checks
 what the person wants; for what must stay, today's output, except a fault you repair. What an old
-test expects changes only when their words changed it or it was wrong: say "was / is". That isn't weaker; a check
-skipped or loosened to pass is, and never happens. Unclear which holds: ask. What must hold for good keeps a test named after it.
+test expects changes only when their words changed it or it was wrong: say "was / is". A check
+skipped or loosened to pass never happens. Unclear: ask.
 
 **Finished means it is in main:** used once as they wrote it, and it did what they expect;
-what they didn't ask for is as it was; the newest main taken in, the project's own check passed on
+nothing else changed but what you said you added; the newest main taken in, the project's own check passed on
 that, committed, brought in, its programs stopped, and its work folder gone:
 `node "<AEP>/lib/leftovers.mjs" <work folder>` names what is only there; nothing, then
-`git worktree remove <work folder>`, never forced, in a command of its own. You stand in it after all: leave it, the
-next chat clears it. A check that failed stops it. One that GitHub never started: `work/fast-checks.md`. A fault
+`git worktree remove <work folder>`, never forced, in its own command. A check that failed stops it. A fault
 you know of that ordinary use would meet, or that gives a wrong answer without a word, you repair; a rare and harmless
 one may go in, named in a line.
 
@@ -85,12 +83,11 @@ its risk too, and the higher word counts.
 **One look with fresh eyes before it goes in, for every change that isn't small.** Small:
 a few lines for one purpose, and no new part; saved data, deleting, money, sign-in, data about people and what
 others build on are never small.
-The agent `second-reader` looks at goal, limits, proof, what would break and how it fits the
-project. Start it beside the project's check. What this change makes worse you repair in it. An older fault of the
+The agent `second-reader` does it, beside the project's check. What this change makes worse you repair in it. An older fault of the
 same kind too, in their own project; any other that matters you name in a line.
 
 **Agents on one computer take turns:** one heavy build or test run at a time across all chats,
-only light runs beside it. Changes still go on side by side. Finish what is nearly done before starting more.
+only light runs beside it.
 
 ## What they always want
 
@@ -99,21 +96,19 @@ rules, and where they say nothing those in their wishes. None beats a rule or a 
 
 They say how they want something from now on: write it down in that turn, retold
 and not quoted, without asking, and say where. In every project: `~/.aep/wishes.md`. Here
-only: `.aep/rules.md`. Said a second time, in another project: it holds in every one. It
-moves when they say so. What the next agent would have to find out again: a note in
-`.aep/notes/`. It begins with `when:` its moment, `about:` its files and `checked:` the date,
-between two lines of `---`; then the fact once, its source, and the note it belongs to. Check it
+only: `.aep/rules.md`. Said a second time, in another project: it holds in every one. What the next agent would have to find out again: a note in
+`.aep/notes/`. It begins with `when:` its moment and `checked:` the date,
+between two lines of `---`; then the fact once, its source. Never what code shows. Check it
 when you use it.
 
 To the person: short and plain. What needs them first, all in one message; then the
-result. An open question is put once, and no later report repeats it. A thread that reports to a chat ends with what slowed it most, two things at most,
+result. An open question is put once. A thread that reports to a chat ends with what slowed it most, two things at most,
 or "nothing".
 
 ## Where to look
 
 AEP's pages stand in `<AEP>/pages/`. Open those whose moment has come, all in one
-step, and again after a shortened chat. The project's notes and the person's are
-listed when a chat starts.
+step, and again after a shortened chat.
 
 <!-- index -->
 - `kinds/advice-and-tools-for-agents.md`: a model reads it or calls it: a prompt, a skill, a rule, an agent file, an MCP server, a product with a model inside
@@ -143,8 +138,11 @@ listed when a chat starts.
 - `work/evals.md`: a project has a model in it, or instructions for agents that keep failing the same way, and somebody has to know whether a change made it better
 - `work/fast-checks.md`: something is slow or to be made faster, the product itself, its tests, a build or the checks on GitHub, or a check on GitHub didn't start or gives no clear answer
 - `work/files-and-disk.md`: a file or a tool's output needs a place, a work folder is made or removed, a large build or install starts, or space on the disk is short
+- `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
+- `work/half-built.md`: a project that already does something gets its first finish line, moves up in AEP, or has old plans
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
-- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the private page for them is made, moved or doesn't open
+- `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the Board is wanted in Claude or on the phone
 - `work/someone-elses-project.md`: the project belongs to someone else: a job there begins, its rules are read, or something is about to be sent to it
 - `work/try-the-app.md`: something a person can see or use was changed and is to be tried, or nobody knows how to start the project or run its tests
+- `work/with-others.md`: other people change the project too, or something of it goes onto a board, an issue or a pull request
 <!-- end of index -->

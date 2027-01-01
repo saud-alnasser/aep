@@ -4,6 +4,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
+import { openJobs } from '../lib/record.mjs';
 import { HERE, toy } from './toy.mjs';
 
 const all = [];
@@ -49,10 +50,19 @@ test('an open job shows from its work folder, once, and not when it is done', ()
   assert.match(said, /pause\.md`: Pause/);
   assert.doesNotMatch(said, /Labels|Next: old|older/);
 });
+test('open jobs are found in every work folder Git has on record, also from inside one', () => {
+  const at = make();
+  const far = path.join(at.root, '../elsewhere/rye');
+  at.put({ '.git/HEAD': 'ref: refs/heads/main\n', '.git/worktrees/rye/gitdir': `${path.join(far, '.git')}\n`, '.git/worktrees/rye/commondir': '../..\n', '.git/worktrees/gone/gitdir': `${path.join(at.root, '../gone/.git')}\n`, '.aep/jobs/rye.md': '# An old copy\n' });
+  fs.mkdirSync(path.join(far, '.aep/jobs'), { recursive: true });
+  fs.writeFileSync(path.join(far, '.git'), `gitdir: ${path.join(at.root, '.git/worktrees/rye')}\n`);
+  fs.writeFileSync(path.join(far, '.aep/jobs/rye.md'), '# Rye bread\n');
+  for (const from of [at.root, far]) assert.deepEqual(openJobs(from).map((one) => fs.readFileSync(one.file, 'utf8')), ['# Rye bread\n']);
+});
 test('notes stand with their moment, the person\'s too, and none twice', () => {
   const at = make();
   assert.equal(at.start('notes'), '');
-  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nabout: src/total.mjs\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
+  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
   const theirs = path.join(at.root, '../home/.aep/notes');
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(path.join(theirs, 'ovens.md'), '---\nwhen: heat\n---\n');
@@ -202,6 +212,7 @@ test('at the end of a turn the page for chats is asked for, once', () => {
 test('a newer AEP is told once a day, and only that', async () => {
   const at = make();
   const web = http.createServer((_, its) => its.end(web.says)).listen(0, '127.0.0.1');
+  web.unref(); // a line that fails doesn't keep the run waiting
   await new Promise((done) => web.once('listening', done));
   const from = `http://127.0.0.1:${web.address().port}/`;
   // The hook runs beside this process, so that the server can answer.

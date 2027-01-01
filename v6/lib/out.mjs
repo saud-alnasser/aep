@@ -77,7 +77,8 @@ function mine() {
   const page = read(path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'mine.md'));
   return [...names.filter(Boolean), ...[...page.matchAll(/^- *`?([\w./-]+)/gm)].map((one) => one[1])].map((one) => one.toLowerCase());
 }
-const isMine = (its) => { const all = mine(); return !its || all.includes(its.owner) || all.includes(`${its.owner}/${its.name}`); };
+/** Whether a project on GitHub is the person's own; one that is nowhere else is. */
+export const isMine = (its) => { const all = mine(); return !its || all.includes(its.owner) || all.includes(`${its.owner}/${its.name}`); };
 
 /** A short mark of a text, so that a changed one is another question. */
 const mark = (...texts) => createHash('sha256').update(texts.join('\n')).digest('hex').slice(0, 6);

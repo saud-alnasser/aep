@@ -32,6 +32,15 @@ With `--away` it goes, and your wishes and notes stay. Tried on Windows only so 
 A small fix is simply done. For new or large work the agent first asks what would change the result, and "you decide"
 is an answer. Each job has a folder of its own too, so two chats never collide.
 
+**A product has a finish line.** From a rough idea the agent asks a little, builds something to try, and lays out what this
+iteration will do, with what you didn't think of. You agree to it. A wish on the way goes to the next one, "do this
+first" goes to the top, and "how far are we?" is counted, never guessed. What was accepted stays, and is changed only on purpose.
+
+Say "show me the board", and a page on your computer shows each line of it as a card: Next, Working, Checking, Done. The cards
+move by themselves as the work goes on, whichever work folder it is in. What waits for you opens beside them: pictures, a page, a
+question. You answer one after the other, and it goes to the chat as one message. Showing it uses no tokens. Its play button opens your app, and can start it once you allowed the command.
+In a Claude project it stands under +, Custom view, on your phone too, once you allowed your computer to send it.
+
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
 Every change that isn't small gets one look by an agent that didn't make it.
 
@@ -48,6 +57,9 @@ Plain text, and you can read and change every line.
 <project>/.aep/        in one project; it works without, too
   rules.md               its own rules
   project.md             how far along it is, its goals, its check
+  finish.md              what this iteration must do, and what comes later
+  features/              a page for each thing it already does, and how that was shown
+  iterations.md          a line for each accepted iteration, and the version it went out as
   jobs/                  a page for each larger job: goal, limits, proof, decisions, what is next
   notes/                 what the next agent would have to find out again
   scratch/  worktrees/   tries and work folders; gone when the job is in main
@@ -93,9 +105,13 @@ the project goes well. The `format:` line there tells anybody's AEP how to read 
 
 **The rest**
 
+- The list of what a product does is held against its pages, commands, settings and saved data before an iteration closes. How
+  something behaves inside one of them it can't see, and it can't promise to find all you forgot.
 - In another tool than Claude Code the pages work, since they are plain text: have it read `v6/pages/aep.md` first. The
   programs don't, and so neither do the stops, nor what comes back after a long chat is shortened.
 - Your wishes and notes stand on this computer alone. AEP makes no copy of them elsewhere.
+- The board knows who is at work only from chats of Claude Code on this computer. What it can't know surely it leaves out.
+  Your answers there are copied for you to paste, since a page on your computer can't write into a chat. In a Claude project they go by themselves.
 - No program clears anything away. The agent removes a finished job's work folder with Git, after a look at what is only
   there.
 - A line that somebody changed on the private page is put right when your computer next sends something there, not at once.

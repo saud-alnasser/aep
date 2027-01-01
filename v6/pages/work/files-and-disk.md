@@ -13,7 +13,7 @@ desktop or in another project.
 | the job's page | `.aep/jobs/<name>.md` |
 | tries, downloads, pictures, logs of a job | `.aep/scratch/<job>/` |
 | a work folder | `.aep/worktrees/<job>/` |
-| someone else's project: the job's page and your notes on it | `~/.aep/outside/<owner-name>/jobs/<name>.md` |
+| someone else's project: the same pages as in `.aep/` | `~/.aep/outside/<owner-name>/` |
 | what you took away and may be wanted back | `~/.aep/held/<date>-<what>/` |
 | the same, where it isn't work of AEP or the project | `~/.aep/held/theirs-<date>-<what>/` |
 
@@ -56,7 +56,8 @@ Git ignores `scratch/` and `worktrees/`; all else in `.aep/` is committed.
   project that is no longer needed goes. Saved nowhere yet, it is still needed: save it first, or set it aside as
   `held/work-…`. Look what such a folder holds before you clear it. Another chat's job that still runs keeps its things.
 - Something of the person's from elsewhere comes in as a copy, and only the copy is deleted. An original
-  that has to move goes to `held/theirs-…` and from there back, never away.
+  that has to move goes to `held/theirs-…` and from there back, never away. What the
+  project built and landed there goes back into a work folder, and is deleted there.
 
 ## After a merge
 

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { does, far, inWords } from './finish.mjs';
 import { openJobs } from './record.mjs';
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,12 +34,13 @@ export function open(text) {
 const bare = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, '');
 const safe = (text) => text.replace(/[&<>]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[one]);
 
-/** One page for each project named in ~/.aep/projects.md (`- name: folder`): its rules, its facts, its open jobs. */
+/** One page for each project named in ~/.aep/projects.md (`- name: folder`): its rules, its facts, its finish line, its open jobs. */
 function projects() {
   return (read(path.join(home(), 'projects.md')) ?? '').split('\n').map((row) => /^- ([\w.-]+): (.+?)\s*$/.exec(row)).filter(Boolean).map(([, name, folder]) => {
     const its = (file) => open(bare(read(path.join(folder, '.aep', file)) ?? '')).trim();
     const jobs = openJobs(folder).sort((a, b) => (a.name < b.name ? -1 : 1)).map(({ file, name: one }) => `### ${one.slice(0, -3)}\n\n${open(bare(read(file) ?? '')).trim().replace(/^#/gm, '####')}`);
-    const parts = [`# ${name}`, its('project.md') || 'Its stage is written nowhere: treat it as live, with users.', its('rules.md') && `## rules\n\n${its('rules.md')}`, jobs.length && `## open jobs\n\n${jobs.join('\n\n')}`];
+    const how = far(folder);
+    const parts = [`# ${name}`, its('project.md') || 'Its stage is written nowhere: treat it as live, with users.', its('rules.md') && `## rules\n\n${its('rules.md')}`, how && `## finish line\n\n${inWords(how)}\n\n${its('finish.md').replace(/^#/gm, '###')}`, does(path.join(folder, '.aep')) && `## what it does\n\n${does(path.join(folder, '.aep'), open).trim().replace(/^#/gm, '##')}`, jobs.length && `## open jobs\n\n${jobs.join('\n\n')}`];
     return [`projects/${name}.md`, `${parts.filter(Boolean).join('\n\n')}\n`];
   });
 }
@@ -57,7 +59,7 @@ export function files() {
   const yes = /^## What waits[\s\S]*?(?=^## )/m.exec(core)[0].trim();
   const finished = /^\*\*Finished means[\s\S]*?(?=\n\n\*\*One look)/m.exec(core)[0];
   const when = (text) => /^when: *(.+)$/m.exec(text)?.[1];
-  all.push(['thread.md', core], ['forms/job.md', read(path.join(HERE, 'forms', 'job.md'))]);
+  all.push(['thread.md', core], ...['job.md', 'finish.md', 'features.md'].map((one) => [`forms/${one}`, read(path.join(HERE, 'forms', one))]));
   const body = [read(path.join(HERE, 'chat', 'protocol.md')).trim(), yes, `## When work is finished\n\n${finished}`, `# What the person always wants\n\n${bare(wishes).replace(/^# .*\n/, '')}`, `# Projects\n\n${all.filter(([name]) => name.startsWith('projects/')).map(([name, text]) => { const what = /^- what: *(.+)$/m.exec(text)?.[1]; return `- \`${name}\`${what ? `: ${what}` : ''}`; }).join('\n') || 'None yet.'}`, `# Their notes\n\n${all.filter(([name]) => name.startsWith('notes/')).map(([name, text]) => `- \`${name}\`${when(text) ? `: ${when(text)}` : ''}`).join('\n') || 'None yet.'}`].join('\n\n');
   const stamp = sha([...all.map(([name, text]) => name + sha(text)), body].join('\n')).slice(0, 8);
   all.push(['protocol.md', `stamp: ${stamp}\n\n${body}`]);

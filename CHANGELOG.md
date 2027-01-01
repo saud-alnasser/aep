@@ -1,5 +1,49 @@
 # Changelog
 
+## 6.3.0
+
+### Added
+
+- **From a rough idea to a finished product.** The agent asks three questions at a time at most, and none about technique. It builds
+  something to try early, finds what you didn't name, adds what clearly belongs and says so, and asks about what is large,
+  costs something or is a gimmick.
+- **A finish line for each iteration,** `.aep/finish.md`, that you agree to. A wish on the way goes to the next one, "do this first"
+  to the top, and what is left out is said. An iteration names the version of your product that it becomes. "How far are we?" is counted from it, and a tick without a proof counts as not known.
+- **A page for each feature,** `.aep/features/`, with its area, its iteration and its proof. Nobody keeps a list: a program makes it, and
+  says before a merge which feature would be lost without a word. A feature that goes takes its page along. Before an iteration closes, the product is held against it: what nobody agreed
+  to and what got lost both come up. An accepted feature changes only on purpose, and you hear what it was and is.
+- **Working with others.** In a shared project who doesn't use AEP writes nothing, and their changes are laid against the lists. Issues and
+  boards aren't copied, and in someone else's project one pull request waits at a time.
+- **Nothing comes in unsaid.** The agent that reads each larger change also names what was added or changed though you didn't ask and
+  weren't told. It is written down as the agent's own idea, and the board marks it, so nothing stays untracked.
+- **The board.** "Show me the board" opens a page on your computer where each line of the finish line is a card that goes from Next to
+  Working, Checking and Done by itself, within a second or so. It reads the project's files in every work folder and what the chats
+  leave behind, and uses no tokens. A card opens its chat. Its round button opens what waits for you, beside the board: pictures, a page,
+  a text or a question with its options. You answer one after the other, also on a spot of a picture, and it goes as one message.
+  It works by touch too. The play button opens your app, and starts it where you allowed the command it shows.
+- **The Board in Claude.** AEP brings it along: the first chat in a Claude project puts it there once, under +, Custom view, and a release
+  refreshes the same one. It is empty until you allow your computer to send. Only you can open it, and nothing private is on it.
+- **Projects without AEP** get the same pages and the same Board, and all of it stands in your own `~/.aep/outside/`. The others
+  see only work done their way.
+- **A project that is on its way** gets both pages, and old specs and plans go once what still holds in them has its place.
+
+### Changed
+
+- **A large job's list of wishes is the finish line now.** A job's page says which line it serves.
+
+### Fixed
+
+- **What a project built can leave `~/.aep/held/theirs-…` again.** Deleting it there and moving it back were both stopped, each naming the
+  other as the way. Back in a work folder, it is judged as what lies there.
+
+## 6.2.1
+
+### Fixed
+
+- **An agent's own places are its to clear.** `scratch`, `worktrees` and `~/.aep/held` need no question. Something of yours comes in
+  there as a copy, and unsaved work is saved first.
+- **A yes with "don't ask me again" beside it is a yes,** typed or handed on from a project's chat.
+
 ## 6.2.0
 
 ### Added

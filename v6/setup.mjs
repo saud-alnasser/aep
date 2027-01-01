@@ -47,11 +47,15 @@ function write(file, text) {
 const stop = (why) => { console.error(why); process.exit(1); };
 
 const hook = (name, ...more) => ({ type: 'command', command: slashes(process.execPath), args: [slashes(path.join(six, 'hooks', name)), ...more], timeout: 30 });
+// For the board alone: beside the chat, so that nobody waits for it. Only the last one of a chat is waited for, or it would be cut off.
+const note = { ...hook('note.mjs'), async: true };
 const HOOKS = {
-  SessionStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job')] }],
-  SubagentStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job')] }],
+  SessionStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job'), note] }],
+  SubagentStart: [{ hooks: [hook('start.mjs', 'rules'), hook('start.mjs', 'notes'), hook('start.mjs', 'job'), note] }],
+  SubagentStop: [{ hooks: [note] }],
   PreToolUse: [{ matcher: 'Bash|PowerShell|mcp__.*', hooks: [hook('wall.mjs')] }],
-  Stop: [{ hooks: [hook('end.mjs')] }],
+  Stop: [{ hooks: [hook('end.mjs'), note] }],
+  SessionEnd: [{ hooks: [{ ...hook('note.mjs'), timeout: 5 }] }],
 };
 const isOurs = (one) => one.args?.some((arg) => slashes(String(arg)).startsWith(`${slashes(six)}/hooks/`));
 
@@ -83,7 +87,7 @@ if (away) {
   for (const file of [core && files.core, ...readers.map((one) => one.ours && one.file)].filter(Boolean)) { fs.rmSync(file); changed.push(slashes(file)); }
   if (fs.existsSync(six)) { fs.rmSync(six, { recursive: true, maxRetries: 5, retryDelay: 100 }); changed.push(slashes(six)); }
 } else {
-  const from = ['pages', 'forms', 'chat', 'lib', 'hooks', 'agents'].flatMap((part) => fs.readdirSync(path.join(HERE, part), { recursive: true }).map((one) => path.join(part, one))).concat('setup.mjs', 'version.txt').filter((one) => fs.statSync(path.join(HERE, one)).isFile());
+  const from = ['pages', 'forms', 'chat', 'lib', 'hooks', 'agents'].flatMap((part) => fs.readdirSync(path.join(HERE, part), { recursive: true }).map((one) => path.join(part, one))).concat('setup.mjs', 'board.mjs', 'version.txt').filter((one) => fs.statSync(path.join(HERE, one)).isFile());
   for (const one of from) write(path.join(six, one), read(path.join(HERE, one)));
   for (const one of fs.readdirSync(six, { recursive: true })) if (fs.statSync(path.join(six, one)).isFile() && !from.includes(one)) { fs.rmSync(path.join(six, one)); changed.push(slashes(path.join(six, one))); }
   if (read(files.wishes) === null) write(files.wishes, '# What the person always wants\n');

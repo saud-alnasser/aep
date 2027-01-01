@@ -5,13 +5,30 @@ when: the project belongs to someone else: a job there begins, its rules are rea
 
 **How sure:** written from sources and practice; no test job has used this page yet.
 
-Their rules lead for all they see. The person's own likes count only in how you talk with
-the person. **Nothing of AEP goes into their files, branches or texts.** The job's page and
-your notes stand in `~/.aep/outside/<owner-name>/jobs/<name>.md` (as in `ana-shop` for `ana/shop`), and what they teach there
-stays there.
+Their rules lead for all they see, and the person works there as well as in a project of their own. **Nothing of AEP goes into
+their files, branches or texts.**
+
+## Where your pages stand
+
+In `~/.aep/outside/<owner-name>/` (`ana-shop` for `ana/shop`), with the same files as an `.aep/` and read by the same programs and
+the Board. Each is made when there is something for it:
+
+- `jobs/<name>.md` for a job that has a page; once theirs is merged or turned down it goes to `jobs/done/`. `notes/` for what would have to be found out again.
+- `finish.md` and `iterations.md` once the person has more than one thing to do there: only their own part, as `work/finish-line.md` says.
+  Propose nothing for their product.
+- `features/` for the whole product, as if the project had AEP, made the way `work/half-built.md` says under 1. It starts with the first
+  `finish.md` or when the person asks for it, never for one small fix, where it would cost more than the fix.
+- `rules.md` and `rules/` for how the person wants to work there, and for what their repository doesn't write down but their branches, commits, pull
+  requests and checks show. What they did write is read where it stands, never copied. In all that others see theirs win.
+- `project.md` beside them, with `stage`, `users`, `try`, and `seen: <commit>`, the commit of their main that the pages were last held against.
+
+Others change the product and write no page. When the start of a chat counts changes since `seen`, and you go on with more than a small fix:
+`git log --first-parent <seen>..<their main>`, set right the pages those touch, a new feature gets one, one that is gone loses its, then the new `seen`.
+It is their product: nothing of it is "not agreed".
 
 ## Before the first line
 
+- Read what is open and what was closed about it: issues, pull requests, their board. They have a plan: follow it.
 - Do they refuse work made with a machine, or want it told? Look in their guide for
   contributors, README, pull request form and agent files. They refuse: stop, and say so.
 - Do they want an issue first? Is somebody at it already?
@@ -38,7 +55,8 @@ Something has to be reshaped first: a pull request of its own, or a question to 
    the other, or what you think of it.
 3. Write the commit and the text in their form, and show the person both.
 4. **The person sends it,** or says yes to exactly this version and text. Every comment and
-   answer there is the same. After that, a project with AEP merges by its own `auto-merge`;
+   answer there is the same. One pull request of yours waits there at a time, unless they want
+   more. Several things found are one message, and only if it helps them. After that, a project with AEP merges by its own `auto-merge`;
    one without waits.
 
 How far along it is: unclear counts as production.
