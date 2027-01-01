@@ -34,7 +34,7 @@ The person's own saved data is data, also when they are the only one who uses it
     - users: none since 2027-01-03
     - auto-merge: low
     - check: npm test
-    - try: http://localhost:5173/
+    - try: http://localhost:5173/ with `npm run dev`
 
 - **`format`** says how the files in `.aep/` are to be read, and nothing about anybody's release of AEP. Yours is 1: write it when you make the file. Is there a `~/.aep/projects.md`, and the project is the person's own? Then add its line there, `- <name>: <folder>`, at its first job, and say so. An older or the same one is read as it stands. Only the project's owner moves a shared project to a newer one.
 - A part may be at another stage than the whole. **Users** means anyone but the person, testers too. A beta may have none.
@@ -42,7 +42,7 @@ The person's own saved data is data, also when they are the only one who uses it
 - **Unclear counts as production, with users.** Ask once; until they answered, each merge waits. A new folder with no release and nothing saved is not unclear: it is pre-alpha.
 - **`auto-merge`** is the risk up to which a change goes in by itself in a project that is live or used: `low`, which holds where nothing is written, or `medium`. Ask them once when the file is made. Only the person changes it.
 - **`check`** is the one command that says whether a change may go into main, under ten minutes. You find it out and write it yourself, once you saw it pass; it counts from main on. A change never makes it weaker; a test that follows a changed wish isn't. Run it as the start of the chat says: then a program holds a merge or a push to main until it passed on those very files. A check that GitHub never began counts for nothing, and this one decides.
-- **`try`** is where the newest state in main can be opened, for the play button of the board: a web address, or an HTML file or a picture inside the project. Leave it out where neither is there. A command does nothing here: the board starts no program.
+- **`try`** is where the newest state in main can be opened, for the play button of the board: a web address, or an HTML file or a picture inside the project. Leave it out where neither is there. An address on this computer gets the command that starts the app, in just the form above. The board shows the person that command and starts it once they allowed it, so it stays in the foreground, needs no second step and uses made-up data.
 - Look at what can be seen: tags, version number, releases, something live, stars, downloads and issues by others, saved data and migrations. When that no longer fits the lines, say so once.
 
 ## Goals

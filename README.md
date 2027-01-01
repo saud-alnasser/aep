@@ -38,7 +38,7 @@ first" goes to the top, and "how far are we?" is counted, never guessed. What wa
 
 Say "show me the board", and a page on your computer shows each line of it as a card: Next, Working, Checking, Done. The cards
 move by themselves as the work goes on, whichever work folder it is in. What waits for you opens beside them: pictures, a page, a
-question. You answer one after the other, and it goes to the chat as one message. Showing it uses no tokens.
+question. You answer one after the other, and it goes to the chat as one message. Showing it uses no tokens. Its play button opens your app, and can start it once you allowed the command.
 
 In a project that is live or that others use, only small, harmless changes go in by themselves, and you set the limit.
 Every change that isn't small gets one look by an agent that didn't make it.

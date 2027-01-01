@@ -83,6 +83,18 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 @media(hover:hover){#try:not([aria-disabled=true]):hover{background:var(--edge);color:var(--ink)}}
 #try[aria-disabled=true]{cursor:default}
 #try[aria-disabled=true] .play{opacity:.35}
+/* what starting the app would do, before it does */
+#app{z-index:25;width:min(360px,calc(100vw - 16px));padding:14px;border-radius:12px;font-size:14px;line-height:20px;transform-origin:20px 0}
+#app b{font-weight:600}
+#app pre{margin:10px 0 6px;padding:8px 10px;max-height:190px;overflow:auto;border-radius:8px;background:var(--veil);font-size:13px;line-height:19px;white-space:pre-wrap;overflow-wrap:anywhere}
+#app small{display:block;color:var(--mut);font-size:12.5px;overflow-wrap:anywhere}
+#app div{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#app button{height:32px;padding:0 14px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}
+#app .yes{background:var(--ink);color:var(--bg);box-shadow:none}
+@media(pointer:coarse){#app button{height:42px}}
+.halt{font-size:13px;color:var(--mut);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;padding:2px 0}
+@media(hover:hover){.halt:hover{color:var(--ink)}}
+#try.starts .play{opacity:.35}
 #try:focus-visible{outline-offset:3px;border-radius:50%}
 
 /* how many threads stand how; a press lights up their cards */
@@ -481,6 +493,7 @@ button,a,.card{touch-action:manipulation}
   .card:not(.done) .own .ey{animation:upthere 5.5s infinite}
   .won .segs::after{animation:light 1.1s .35s cubic-bezier(.45,.05,.35,1) both}
   .tag.settle{animation:settle .5s cubic-bezier(.2,.8,.2,1)}
+  #try.starts .base{stroke:var(--work);stroke-dasharray:30 90;transform-origin:22px 22px;animation:spin 1.2s linear infinite}
   #try.won{animation:calm 1.2s ease-out}
   .new>.s-done{animation:pop .7s .4s both var(--spring)}
   .new .tick{animation:tick .3s .75s both ease-out}

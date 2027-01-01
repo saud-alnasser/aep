@@ -2,15 +2,16 @@
 //   node board.mjs [<folder>]    opens it. Started once more it opens the one that runs
 // From a terminal it runs there until Ctrl+C. Started by a program, such as an agent, it goes on by itself
 // and gives the address back. Ten minutes after the last page closed it ends. It changes nothing in the project.
+// The play button may start the person's app: lib/app.mjs says which command, and that they have to allow it once. It ends with the board.
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { answers as answering, app, named } from './lib/app.mjs';
 import { board, inside, where, page as whole } from './lib/board.mjs';
 
 const test = Boolean(process.env.AEP_TEST_ROOT);
@@ -87,6 +88,8 @@ function serve(port) {
   let now = null;
   let timer = null;
   let end = null;
+  const runs = app(root, { tell: () => { if (can) answers.set(can.url, runs.state()?.at === 'runs'); send(); }, open, patience: test && Number(process.env.AEP_BOARD_PATIENCE) || undefined });
+  let can = null; // the app that main names, looked up again with each change
   const tell = (one) => one.write(`data: ${now}\n\n`);
   const answers = new Map(); // whether something runs at an address on this computer
   let state = null;
@@ -99,6 +102,10 @@ function serve(port) {
       if (tries) views.set(name, tries);
       if (list) one.files = list.map((file) => ({ name: path.basename(file), at: Math.round(fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) }));
       if (pulls.has(one.pull)) one.pulled = pulls.get(one.pull);
+      if (name === `iteration ${state.current}` && can && tries?.url === can.url) {
+        const at = runs.state() ?? { at: answers.get(tries.url) ? 'there' : 'off' };
+        return { ...one, ...(answers.get(tries.url) ? { tries: tries.url } : {}), app: at };
+      }
       if (tries && near(tries.url) && !answers.get(tries.url)) return { ...one, cant: `${tries.url} doesn't answer now` };
       return tries ? { ...one, tries: tries.url ?? true } : one;
     };
@@ -122,15 +129,13 @@ function serve(port) {
   const near = (url) => url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname);
   const knock = () => {
     for (const url of new Set(every().map((one) => one.tries?.url).filter(near))) {
-      const { hostname, port: at, protocol } = new URL(url);
-      const end = (yes) => { line.destroy(); if (answers.get(url) !== yes) { answers.set(url, yes); send(); } };
-      const line = net.connect({ host: hostname.replace(/[[\]]/g, ''), port: Number(at) || (protocol === 'https:' ? 443 : 80), timeout: 1000 }).on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false));
+      answering(url).then((yes) => { if (answers.get(url) !== yes) { answers.set(url, yes); send(); } });
     }
   };
   let soon = null;
   let stirred = Date.now();
   const look = (atOnce) => {
-    try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
+    try { const next = its.look(atOnce); if (next) { state = next; can = named(root); send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
     if (its.stirs) stirred = Date.now();
     if (its.stirs && timer) { clearTimeout(soon); soon = setTimeout(look, AGAIN, false); }
   };
@@ -176,19 +181,32 @@ function serve(port) {
     return pour(file, kind, { ...HEAD, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Content-Security-Policy': `sandbox allow-scripts allow-forms; default-src http://127.0.0.1:${port}/page/${key}/ http://localhost:${port}/page/${key}/ data: blob: 'unsafe-inline'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'` }, ask, answer);
   };
   const again = () => { timer = setTimeout(() => { look(false); if (timer) again(); }, Date.now() - stirred > 60_000 ? CALM : LOOK); };
-  const rest = () => { clearTimeout(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
+  const rest = () => {
+    clearTimeout(timer); timer = null; clearTimeout(end);
+    // With the app it started it stays two hours, and they end together.
+    end = setTimeout(() => { if (runs.busy) end = setTimeout(() => process.exit(0), 11 * IDLE); else process.exit(0); }, IDLE);
+  };
   const server = http.createServer((ask, answer) => {
     const no = (code) => { answer.writeHead(code, HEAD).end(); };
     // Another name for this computer is how a strange page would try to read it.
     if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(ask.headers.host)) return no(403);
     if (ask.method === 'GET' && ask.url.startsWith(`/page/${key}/`)) return own(ask, answer, no);
     if (/^(cross-site|same-site)$/.test(ask.headers['sec-fetch-site'] ?? '') && ask.headers['sec-fetch-mode'] !== 'navigate') return no(403);
-    if (ask.method === 'POST' && ask.url === '/try') {
+    if (ask.method === 'POST' && /^\/(try|start|stop)$/.test(ask.url)) {
       if (ask.headers.origin !== `http://${ask.headers.host}`) return no(403);
       let text = '';
       ask.setEncoding('utf8');
       ask.on('data', (part) => { text += part; if (text.length > 4000) ask.destroy(); });
-      ask.on('end', () => { const file = files.get(text)?.find((one) => PARTS[path.extname(one).slice(1).toLowerCase()] && !/\.m?js$/i.test(one) && inside(one, root)); if (file) open(pathToFileURL(file).href); no(file ? 204 : 404); });
+      ask.on('end', async () => {
+        if (ask.url === '/stop') { runs.stop(); return no(204); }
+        if (ask.url === '/start') {
+          const [name, word] = text.split('\n');
+          const its = name === `iteration ${state?.current}` ? await runs.press(word).catch(() => null) : null;
+          return its ? answer.writeHead(200, { ...HEAD, 'Content-Type': 'application/json' }).end(JSON.stringify(its)) : no(404);
+        }
+        const file = files.get(text)?.find((one) => PARTS[path.extname(one).slice(1).toLowerCase()] && !/\.m?js$/i.test(one) && inside(one, root)); if (file) open(pathToFileURL(file).href);
+        return no(file ? 204 : 404);
+      });
       return undefined;
     }
     if (ask.method !== 'GET') return no(405);
