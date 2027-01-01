@@ -11,7 +11,7 @@ are. One job, and its product isn't changed by it.
 1. **What it does:** `.aep/features.md`, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.
    Helpers can each take an area.
-2. **What is still to come:** a draft of `.aep/finish.md`, from what the person already agreed to, open jobs and open
+2. **What is still to come:** a draft of `.aep/finish.md`, under the number that comes after the last one that went out, from what the person already agreed to, open jobs and open
    issues. What they ticked off or accepted before stays decided: ask nothing again. Points of an old spec that
    were never built go under `next` or `someday`, unless they were promised for now. Open jobs keep their page, and
    say which line they `serve`.

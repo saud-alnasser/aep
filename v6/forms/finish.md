@@ -1,4 +1,4 @@
-# <the product>: version <n>, <what it is for, in a few words>
+# <the product>: version <its real number, such as 1.3.0>, <what it is for, in a few words>
 
 - agreed: <not yet, or the date and the number of lines: 2027-01-03, 9 lines>
 

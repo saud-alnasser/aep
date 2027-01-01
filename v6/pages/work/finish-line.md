@@ -30,6 +30,11 @@ A small fix or a try-out touches neither.
    that yes yet; only the piece of point 2 may come before it. This version exact, the next one rough, someday a list.
    Small enough to try soon: the least that is whole for its users.
 
+**A version is what really goes out,** under the product's real number: by its own scheme, else `major.minor.patch`. Something
+new makes it a minor one; a break of what people rely on, or a wholly new stage, a major one; repairs alone a patch, which has no
+finish line of its own. The first is 0.1.0, or 1.0.0 once people are to rely on it. You choose it and say it. What is never released,
+such as a report or a page for one person, counts 1, 2, 3.
+
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
 
 ## While it is built
@@ -79,5 +84,8 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
    they can try. Then the ticked lines move to `features.md` with
    the date, and `next` is a draft until they say that it starts.
+5. **It goes out under its number,** which stands where the product keeps it. Putting it out needs a yes of its own where nothing
+   lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
-Between two versions a single wish is done as a job, and gets its line in `features.md` right away.
+Between two versions a single wish is done as a job, and gets its line in `features.md` right away,
+with the number it goes out under.
