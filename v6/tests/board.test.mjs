@@ -11,8 +11,9 @@ const all = [];
 const started = [];
 after(() => { started.forEach((one) => one.kill()); all.forEach((one) => one.away()); });
 
-const PAGE = `# Bakery shop: version 2, for the street
+const PAGE = `# Bakery shop: iteration 2, for the street
 
+- becomes: 2.1.0
 - agreed: 2027-01-03, 5 lines
 
 ## must
@@ -38,12 +39,12 @@ const LIST = `# What Bakery shop does
 
 ## selling
 
-- See all breads. v1. Shown: \`test/mail.mjs\`
-- Order for a day. v1. Shown: \`test/gone.mjs\`
+- See all breads. i1. Shown: \`test/mail.mjs\`
+- Order for a day. i1. Shown: \`test/gone.mjs\`
 
-## versions
+## iterations
 
-- v1, accepted 2027-01-01: breads and orders
+- i1, accepted 2027-01-01, out as 2.0.0: breads and orders
 `;
 const job = (title, serves, more = '', next = 'the list by hour') => `# ${title}\n\n## goal\n\n- serves: ${serves}\n${more}\n## next\n\n- ${next}\n`;
 const ORDERS = 'Orders by pickup hour';
@@ -54,10 +55,10 @@ const TREE = '.aep/worktrees/12-orders';
 async function shop(files = {}) {
   const at = toy({ files: { '.aep/finish.md': PAGE, '.aep/features.md': LIST, 'test/mail.mjs': '', '.aep/project.md': '- check: node check.mjs\n', 'check.mjs': '', ...files } });
   all.push(at);
-  Object.assign(process.env, { AEP_TEST_ROOT: at.top, AEP_HOME: at.env.AEP_HOME, GIT_CONFIG_GLOBAL: at.env.GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM: '1' });
+  Object.assign(process.env, { AEP_TEST_ROOT: at.top, AEP_HOME: at.env.AEP_HOME, CLAUDE_CONFIG_DIR: at.env.CLAUDE_CONFIG_DIR, GIT_CONFIG_GLOBAL: at.env.GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM: '1' });
   const { board } = await import('../lib/board.mjs');
   const see = () => board(at.root).look(true);
-  const cards = (its = see()) => Object.fromEntries(its.versions.flatMap((one) => one.cards).map((one) => [one.title, one]));
+  const cards = (its = see()) => Object.fromEntries(its.iterations.flatMap((one) => one.cards).map((one) => [one.title, one]));
   const note = (event, more = {}, env = {}) => { Object.assign(at.env, { CLAUDE_PID: String(process.pid), CLAUDE_CODE_BRIDGE_SESSION_ID: 'session_01AbC' }, env); const its = at.run('hooks/note.mjs', { hook_event_name: event, session_id: 's1', transcript_path: at.record, cwd: at.root, ...more }); assert.deepEqual(its, { out: '', err: '', code: 0 }); };
   const change = (name, from, to) => { const text = fs.readFileSync(path.join(at.root, name), 'utf8'); assert.ok(text.includes(from), from); fs.writeFileSync(path.join(at.root, name), text.replace(from, to)); };
   /** The job begins as AEP does it: a work folder of its own, and its page in it. */
@@ -66,12 +67,12 @@ async function shop(files = {}) {
 }
 const where = (card) => [card.col, card.state];
 
-test('the versions and their counts are those of the finish line', async () => {
+test('the iterations and their counts are those of the finish line', async () => {
   const at = await shop();
   const its = at.see();
   assert.equal(its.name, 'Bakery shop');
-  assert.deepEqual(its.versions.map((one) => [one.label, one.done, one.all]), [['Version 1', 1, 2], ['Version 2', 1, 4], ['Version 3', 0, 1], ['Later', 0, 1]]);
-  assert.equal(its.current, '2');
+  assert.deepEqual(its.iterations.map((one) => [one.label, one.done, one.all]), [['Iteration 1', 1, 2], ['Iteration 2', 1, 4], ['Iteration 3', 0, 1], ['Later', 0, 1]]);
+  assert.equal(its.current, 'i2');
   const cards = at.cards(its);
   assert.deepEqual([where(cards[MAIL]), cards[MAIL].added], [[3, 'done'], true]);
   assert.equal(cards['A note for allergies'].may, true);
@@ -106,7 +107,7 @@ test('a line goes its whole way: begun, at work, failed, repaired, checked, in m
   at.note('Stop');
   card = at.card(ORDERS);
   assert.deepEqual([where(card), card.over, card.jobs, card.worked, card.now, card.chats], [[3, 'done'], 1, 1, 1, undefined, undefined]);
-  assert.equal(at.see().versions.find((one) => one.name === '2').today, 1);
+  assert.equal(at.see().iterations.find((one) => one.name === 'i2').today, 1);
 });
 
 test('what is ticked while the project stands on another branch is not done', async () => {
@@ -141,22 +142,22 @@ test('a job waits for the person: their word, and what to try only where its pla
   at.chat.agent('I make it larger.');
   at.chat.person('a program says so', { origin: { kind: 'task-notification' } });
   assert.equal(at.card(ORDERS).spoke, spoke);
-  // The product as it stands in main, for the version it is.
+  // The product as it stands in main, for the iteration it is.
   at.put({ '.aep/project.md': '- try: shop.html\n' });
-  const open = () => at.see().versions.filter((one) => one.tries).map((one) => one.label);
-  assert.deepEqual(open(), ['Version 2']);
+  const open = () => at.see().iterations.filter((one) => one.tries).map((one) => one.label);
+  assert.deepEqual(open(), ['Iteration 2']);
   at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
-  assert.deepEqual(open(), ['Version 1']);
+  assert.deepEqual(open(), ['Iteration 1']);
   at.put({ '.aep/project.md': '- try: npm start\n' });
   assert.deepEqual(open(), []);
   // A question that Claude Code itself shows, and that has no answer yet.
   at.note('SessionStart', { source: 'startup' });
   at.chat.write(page, job('The list', ORDERS));
   at.chat.add({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'q', name: 'AskUserQuestion', input: {} }] } });
-  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).say], [[2, 'need'], 'Asks you something']);
+  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).ask], [[1, 'work'], 'Asks you something']);
 });
 
-test('repair, a wish, a hand\'s edit and an accepted version show as the files say', async () => {
+test('repair, a wish, a hand\'s edit and an accepted iteration show as the files say', async () => {
   const at = await shop();
   at.change('.aep/finish.md', 'Shown: `test/mail.mjs`. Added', 'Shown: `test/mail.mjs`. Broken: 2027-01-05, no mail comes. Added');
   assert.deepEqual([where(at.card(MAIL)), at.card(MAIL).say], [[0, 'fix'], 'Repair: 2027-01-05, no mail comes']);
@@ -166,10 +167,10 @@ test('repair, a wish, a hand\'s edit and an accepted version show as the files s
   assert.equal(at.card('gift cards').col, 0);
   at.change('.aep/finish.md', '- [ ] Cancel an order\n', '');
   assert.equal(at.card('Cancel an order'), undefined);
-  // The version is accepted: its lines move over as they are.
-  at.put({ '.aep/finish.md': '# Bakery shop: version 3, for the town\n\n## must\n\n- [ ] A weekly order\n', '.aep/features.md': `${LIST.replace('- Order for a day', '- Pay by card. v2. Shown: `test/mail.mjs`\n- Order for a day')}- v2, accepted 2027-02-01: paying\n` });
+  // The iteration is accepted: its lines move over as they are.
+  at.put({ '.aep/finish.md': '# Bakery shop: iteration 3, for the town\n\n## must\n\n- [ ] A weekly order\n', '.aep/features.md': `${LIST.replace('- Order for a day', '- Pay by card. i2. Shown: `test/mail.mjs`\n- Order for a day')}- i2, accepted 2027-02-01, not out yet: paying\n` });
   const its = at.see();
-  assert.deepEqual([its.current, its.draft, its.versions.map((one) => [one.label, one.done, one.all])], ['3', true, [['Version 1', 1, 2], ['Version 2', 1, 1], ['Version 3', 0, 1]]]);
+  assert.deepEqual([its.current, its.draft, its.iterations.map((one) => [one.label, one.done, one.all])], ['i3', true, [['Iteration 1', 1, 2], ['Iteration 2', 1, 1], ['Iteration 3', 0, 1]]]);
 });
 
 test('a chat that was killed, stopped with Esc or has gone quiet is not at work', async () => {
@@ -198,6 +199,69 @@ test('a chat that was killed, stopped with Esc or has gone quiet is not at work'
   assert.equal(at.card(ORDERS).now, 1);
   at.note('Stop');
   assert.equal(at.card(ORDERS).now, undefined);
+});
+
+test('each thread stands as Claude Code says it does, one that waits for a yes first, and none is guessed', async () => {
+  const at = await shop();
+  const folder = path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions');
+  fs.mkdirSync(folder, { recursive: true });
+  const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  started.push(other);
+  const runs = (pid, sessionId, status, more = {}) => fs.writeFileSync(path.join(folder, `${pid}.json`), JSON.stringify({ pid, sessionId, cwd: at.root, status, entrypoint: 'claude-desktop', name: 'List for the baker', bridgeSessionId: 'session_01Xy', ...more }));
+  const list = () => at.see().threads.list.map((one) => [one.name, one.state, one.on]);
+  runs(process.pid, 's1', 'busy');
+  at.note('SessionStart', { source: 'startup' }, { CLAUDE_CODE_BRIDGE_SESSION_ID: '' });
+  at.begin();
+  assert.deepEqual(list(), [['List for the baker', 'works', 'The list for the baker']]);
+  assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).chats[0].page], ['works', 1, 'https://claude.ai/code/session_01Xy']);
+  // A permission prompt: the card stays where it is and raises a hand.
+  runs(process.pid, 's1', 'waiting', { waitingFor: 'permission prompt' });
+  assert.deepEqual([where(at.card(ORDERS)), at.card(ORDERS).thread, at.card(ORDERS).ask], [[1, 'work'], 'needs', 'Needs your permission']);
+  assert.deepEqual(list(), [['List for the baker', 'needs', 'Needs your permission']]);
+  runs(process.pid, 's1', 'idle');
+  assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now, at.card(ORDERS).ask], ['paused', undefined, undefined]);
+  // A word that isn't known is no state of Claude Code's: what the record says counts.
+  runs(process.pid, 's1', 'dreaming');
+  assert.equal(at.card(ORDERS).thread, 'works');
+  // One without a card, one in another project, and one without a screen.
+  runs(other.pid, 's2', 'busy', { name: 'Which card provider' });
+  assert.deepEqual(list().map(([name]) => name).sort(), ['List for the baker', 'Which card provider']);
+  runs(other.pid, 's2', 'busy', { name: 'Elsewhere', cwd: at.top });
+  assert.equal(list().length, 1);
+  runs(other.pid, 's2', 'busy', { name: 'Headless', entrypoint: 'sdk-cli' });
+  assert.equal(list().length, 1);
+  // Its program is gone without a word, as after a crash.
+  at.note('SessionStart', { source: 'resume' }, { CLAUDE_PID: '999999' });
+  fs.rmSync(path.join(folder, `${process.pid}.json`));
+  assert.deepEqual([at.card(ORDERS).thread, at.card(ORDERS).now], ['off', undefined]);
+  at.chat.ran(`cd ${TREE} && mkdir -p .aep/jobs/done && mv .aep/jobs/12-orders.md .aep/jobs/done/ && git add -A && git commit -qm done`);
+  at.chat.ran('git merge -q 12-orders && git worktree remove --force .aep/worktrees/12-orders');
+  assert.equal(list()[0][1], 'done');
+});
+
+test('an agent has the colour of what it does: by its kind, or by what it last did itself', async () => {
+  const at = await shop();
+  at.note('SessionStart', { source: 'startup' });
+  at.chat.ran(`git worktree add -q -b 12-orders ${TREE} main`);
+  at.put({ [`${TREE}/.aep/jobs/12-orders.md`]: job('The list', ORDERS) });
+  assert.deepEqual(at.card(ORDERS).crew, { some: 1 });
+  at.chat.use('WebSearch', { query: 'bread' });
+  assert.deepEqual(at.card(ORDERS).crew, { research: 1 });
+  at.chat.write(`${TREE}/list.mjs`, '1');
+  const folder = path.join(at.record.replace(/\.jsonl$/, ''), 'subagents');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const [id, type] of [['a', 'Explore'], ['b', 'second-reader'], ['c', 'general-purpose']]) {
+    fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: `Look in ${TREE}, and search the web` } })}\n`);
+    at.note('SubagentStart', { agent_id: id, agent_type: type });
+  }
+  assert.deepEqual(at.card(ORDERS).crew, { build: 1, research: 1, check: 1, some: 1 });
+});
+
+test('an iteration carries its version: what it becomes, what it went out as, and what came between two', async () => {
+  const at = await shop({ '.aep/features.md': LIST.replace('- Order for a day. i1', '- Order for a day. v2.0.1').replace('## iterations\n', '- Pick a shop. i2. Shown: `test/mail.mjs`\n\n## iterations\n').replace(/$/, '- i2, accepted 2027-01-02, out as 2.0.4: shops\n'), '.aep/finish.md': PAGE.replace('iteration 2', 'iteration 3') });
+  assert.deepEqual(at.see().iterations.map((one) => [one.label, one.tag, one.out]), [['Iteration 1', '2.0.0', true], ['Version 2.0.1', '2.0.1', true], ['Iteration 2', '2.0.4', true], ['Iteration 3', '2.1.0', undefined], ['Iteration 4', undefined, undefined], ['Later', undefined, undefined]]);
+  at.change('.aep/finish.md', '- becomes: 2.1.0\n', '');
+  assert.equal(at.see().iterations[3].tag, undefined);
 });
 
 test('two at once: each helper counts at its own job, a reader means checking, and no note gets lost', async () => {
@@ -310,7 +374,7 @@ test('without a finish line: no note, and the open jobs', async () => {
   assert.ok(!fs.existsSync(path.join(at.env.AEP_HOME, 'state')));
   at.put({ '.aep/jobs/3-door.md': job('A new door', 'none') });
   const its = at.see();
-  assert.deepEqual([its.name, its.versions, its.beside[0].title], ['shop', [], 'A new door']);
+  assert.deepEqual([its.name, its.iterations, its.beside[0].title], ['shop', [], 'A new door']);
 });
 
 test('the notes stay small, and a hook that gets nonsense says nothing', async () => {

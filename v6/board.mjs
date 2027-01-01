@@ -62,12 +62,12 @@ function serve(port) {
       if (tries?.file) files.set(name, tries.file);
       return !tries || (near(tries.url) && !answers.get(tries.url)) ? one : { ...one, tries: tries.url ?? true };
     };
-    const text = JSON.stringify({ ...state, versions: state.versions.map((one) => ({ ...open(`version ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })) });
+    const text = JSON.stringify({ ...state, iterations: state.iterations.map((one) => ({ ...open(`iteration ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })) });
     if (text !== now) { now = text; pages.forEach(tell); }
   };
   const near = (url) => url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname);
   const knock = () => {
-    for (const url of new Set((state?.versions ?? []).flatMap((one) => [one, ...one.cards]).map((one) => one.tries?.url).filter(near))) {
+    for (const url of new Set((state?.iterations ?? []).flatMap((one) => [one, ...one.cards]).map((one) => one.tries?.url).filter(near))) {
       const { hostname, port: at, protocol } = new URL(url);
       const end = (yes) => { line.destroy(); if (answers.get(url) !== yes) { answers.set(url, yes); send(); } };
       const line = net.connect({ host: hostname.replace(/[[\]]/g, ''), port: Number(at) || (protocol === 'https:' ? 443 : 80), timeout: 1000 }).on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false));
