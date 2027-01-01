@@ -69,6 +69,7 @@ less often after a minute without a change, not at all with no page open, and en
   What has no data yet says in one line what is missing. A reader that stopped lets its board grow old, never look busy.
   *Tried with invented data: sending live, a second computer and the cloud not.*
 - **A project without AEP** has the same pages in `~/.aep/outside/`, read by the same programs, and its board from there. Nothing goes into it.
+  *Tried once, on an invented project with rules of its own: branches, commits and text came in its form, and nothing of AEP.*
 
 **Tests.** A new one was seen failing. An old one's expectation changes only when the person's words changed it or it was wrong,
 and the person hears what it was and is. `second-reader` asks for the words behind each such change. *Tried on three small invented projects against 6.1: the person heard of
