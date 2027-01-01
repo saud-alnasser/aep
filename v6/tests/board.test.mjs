@@ -125,20 +125,28 @@ test('a job waits for the person: their word, and what to try only where its pla
   const at = await shop({ 'shop.html': '<p>' });
   at.begin();
   const page = `${TREE}/.aep/jobs/12-orders.md`;
-  const needs = (text) => { at.put({ [page]: job('The list', ORDERS, `- needs you: ${text}\n`) }); const its = at.see(); return { ...at.cards(its)[ORDERS], tries: its.versions[1].tries, hot: its.versions[1].hot }; };
+  const needs = (text) => { at.put({ [page]: job('The list', ORDERS, `- needs you: ${text}\n`) }); return at.card(ORDERS); };
   const card = needs('try it at http://localhost:5173/day.');
-  assert.deepEqual([where(card), card.say, card.tries, card.hot], [[2, 'need'], 'try it at http://localhost:5173/day.', { url: 'http://localhost:5173/day' }, true]);
+  assert.deepEqual([where(card), card.say, card.tries, card.spoke], [[2, 'need'], 'try it at http://localhost:5173/day.', { url: 'http://localhost:5173/day' }, undefined]);
   for (const no of ['which colour?', 'try javascript:alert(1)', 'try http://ana:secret@shop.example', 'see ../../../../../home.html', 'run setup.exe']) assert.equal(needs(no).tries, undefined, no);
   assert.match(needs('look at `shop.html`').tries.file, /shop\.html$/);
   fs.writeFileSync(path.join(at.top, 'outside.html'), 'x');
   assert.equal(needs(`look at ${path.join(at.top, 'outside.html')}`).tries, undefined);
   assert.equal(needs('<what>').state, 'work');
-  // Nothing waits: the product as it stands in main, for the version it is.
+  // Whether they wrote in that chat since: only their own words count.
+  needs('look at `shop.html`');
+  at.note('SessionStart', { source: 'startup' });
+  at.chat.person('It works, but the hour is small.');
+  const spoke = Date.parse(JSON.parse(fs.readFileSync(at.record, 'utf8').trim().split('\n').at(-1)).timestamp);
+  at.chat.agent('I make it larger.');
+  at.chat.person('a program says so', { origin: { kind: 'task-notification' } });
+  assert.equal(at.card(ORDERS).spoke, spoke);
+  // The product as it stands in main, for the version it is.
   at.put({ '.aep/project.md': '- try: shop.html\n' });
-  const open = () => at.see().versions.map((one) => [one.label, Boolean(one.tries), Boolean(one.hot)]).filter(([, tries]) => tries);
-  assert.deepEqual(open(), [['Version 2', true, false]]);
+  const open = () => at.see().versions.filter((one) => one.tries).map((one) => one.label);
+  assert.deepEqual(open(), ['Version 2']);
   at.change('.aep/finish.md', '[x] Mail', '[ ] Mail');
-  assert.deepEqual(open(), [['Version 1', true, false]]);
+  assert.deepEqual(open(), ['Version 1']);
   at.put({ '.aep/project.md': '- try: npm start\n' });
   assert.deepEqual(open(), []);
   // A question that Claude Code itself shows, and that has no answer yet.
@@ -356,14 +364,14 @@ test('the page tells of a change by itself, to this computer and to nobody else'
   const told = await live(port, (its) => at.cards(its)['Pay by card'].col === 3);
   assert.ok(Date.now() - changed < 5000);
   assert.equal(told.length, 2);
-  assert.equal(told[1].versions[1].tries, true);
+  assert.equal(at.cards(told[1])[ORDERS].tries, true);
   assert.doesNotMatch(JSON.stringify(told), /file:|home|shop\/shop/);
   // Only the board's own page opens what a card names, and nothing else can be named.
   const own = { origin: `http://127.0.0.1:${port}` };
-  assert.equal((await ask(port, { name: '/try', method: 'POST', body: '2', headers: { origin: 'https://evil.example' } })).code, 403);
+  assert.equal((await ask(port, { name: '/try', method: 'POST', body: 'orders by pickup hour', headers: { origin: 'https://evil.example' } })).code, 403);
   assert.equal((await ask(port, { name: '/try', method: 'POST', body: 'C:/Windows/notepad.exe', headers: own })).code, 404);
   assert.ok(!fs.existsSync(path.join(at.top, 'opened')));
-  assert.equal((await ask(port, { name: '/try', method: 'POST', body: '2', headers: own })).code, 204);
+  assert.equal((await ask(port, { name: '/try', method: 'POST', body: 'orders by pickup hour', headers: own })).code, 204);
   assert.match(fs.readFileSync(path.join(at.top, 'opened'), 'utf8'), /^file:\/\/.*\/shop\.html\n$/);
 });
 

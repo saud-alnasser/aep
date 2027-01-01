@@ -1,4 +1,4 @@
-// The "Project status" board of a project: a page on this computer alone, that follows the files by itself.
+// The board of a project: a page on this computer alone, that follows the files by itself.
 //   node board.mjs [<folder>]    opens it. Started once more it opens the one that runs
 // From a terminal it runs there until Ctrl+C. Started by a program, such as an agent, it goes on by itself
 // and gives the address back. Ten minutes after the last page closed it ends. It changes nothing in the project.
@@ -13,7 +13,7 @@ import { board, where } from './lib/board.mjs';
 
 const test = Boolean(process.env.AEP_TEST_ROOT);
 const IDLE = test && Number(process.env.AEP_BOARD_IDLE) || 10 * 60_000;
-const LOOK = 1000;
+const LOOK = 400;
 const here = process.argv.includes('--here');
 const folder = path.resolve(process.argv.slice(2).find((one) => !one.startsWith('--')) ?? '.');
 if (!fs.existsSync(folder)) { console.error(`${folder} is not there.`); process.exit(1); }
@@ -56,22 +56,23 @@ function serve(port) {
   /** What a page is sent: where a file lies stays here, and an address on this computer where nothing runs can't be tried. */
   const send = () => {
     files.clear();
-    const text = JSON.stringify({ ...state, versions: state.versions.map(({ tries, hot, ...one }) => {
-      if (tries?.file) files.set(one.name, tries.file);
-      return !tries || (near(tries.url) && !answers.get(tries.url)) ? one : { ...one, hot, tries: tries.url ?? true };
-    }) });
+    const open = (name, { tries, ...one }) => {
+      if (tries?.file) files.set(name, tries.file);
+      return !tries || (near(tries.url) && !answers.get(tries.url)) ? one : { ...one, tries: tries.url ?? true };
+    };
+    const text = JSON.stringify({ ...state, versions: state.versions.map((one) => ({ ...open(`version ${one.name}`, one), cards: one.cards.map((card) => open(card.id, card)) })) });
     if (text !== now) { now = text; pages.forEach(tell); }
   };
   const near = (url) => url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname);
   const knock = () => {
-    for (const url of new Set((state?.versions ?? []).map((one) => one.tries?.url).filter(near))) {
+    for (const url of new Set((state?.versions ?? []).flatMap((one) => [one, ...one.cards]).map((one) => one.tries?.url).filter(near))) {
       const { hostname, port: at, protocol } = new URL(url);
       const end = (yes) => { line.destroy(); if (answers.get(url) !== yes) { answers.set(url, yes); send(); } };
       const line = net.connect({ host: hostname.replace(/[[\]]/g, ''), port: Number(at) || (protocol === 'https:' ? 443 : 80), timeout: 1000 }).on('connect', () => end(true)).on('error', () => end(false)).on('timeout', () => end(false));
     }
   };
   const look = (atOnce) => {
-    try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 5 === 0) knock(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
+    try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
   };
   const rest = () => { clearInterval(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
   const server = http.createServer((ask, answer) => {

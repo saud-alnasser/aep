@@ -1,4 +1,4 @@
-// What the "Project status" board shows, worked out from the pages of a project and from what the
+// What the board shows, worked out from the pages of a project and from what the
 // hooks noted (hooks/note.mjs). No model is asked. How far a line is says lib/finish.mjs alone, and
 // what is not surely known is left out.
 import { createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ import { ended } from './check.mjs';
 import { bare, counted, lacks, outside, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
-import { jobs as jobsOf, key, newest, pagesIn } from './record.mjs';
+import { jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
 
 const stat = (file) => fs.statSync(file, { throwIfNoEntry: false });
 const mark = (file) => { const its = stat(file); return its ? `${its.mtimeMs}/${its.size}` : '-'; };
@@ -137,6 +137,9 @@ export function noted(log) {
 }
 export const helperFile = (file, id) => path.join(file.replace(/\.jsonl$/, ''), 'subagents', `${id.startsWith('agent-') ? id : `agent-${id}`}.jsonl`);
 
+/** When the person last wrote in a chat themselves. */
+function spokeIn(file) { for (const one of talk(file)) if (/^(person|answers)$/.test(one.who)) return Date.parse(one.at); return 0; }
+
 /** Whether the program of a chat still runs. */
 function runs(pid) { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } }
 /** After this long without a word nobody is said to be at work. A long check writes nothing either. */
@@ -236,7 +239,7 @@ export function board(from) {
         const own = its.jobs.length ? its.jobs : its.named ? [its.named] : jobs.length === 1 ? jobs : [];
         return { id, type: one.type, from: one.from, jobs: own, last: its.last ?? own.at(-1), prs: its.prs, steps: stepsOf(its), on: Boolean(up && !one.over && spoke(Math.max(one.from ?? 0, fresh ? stat(one.file)?.mtimeMs ?? 0 : 0))) };
       });
-      return { id: chat.id, page: chat.page, seen: seen || chat.at, on, asks: on && did.talk.asks, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, steps: stepsOf(did), helpers };
+      return { id: chat.id, file: chat.file, page: chat.page, seen: seen || chat.at, on, asks: on && did.talk.asks, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, steps: stepsOf(did), helpers };
     });
   }
 
@@ -271,8 +274,9 @@ export function board(from) {
       next: plain((at.next ?? [])[0] ?? ''),
       needs: needs && !/^(none|nothing|no|-)\W*$/i.test(needs) ? plain(needs) : null, asks,
       tries: needs ? toTry(needs, root, folder) : null,
+      spoke: needs ? Math.max(0, ...mine.map((chat) => once(`spoke ${chat.file}`, stat(chat.file)?.size, () => spokeIn(chat.file)))) : 0,
       failed: check === 'failed',
-      checking: reader ? { say: 'A second pair of eyes looks at it', at: reader.from } : pr && !pr.draft && open ? { say: `Pull request ${pr.number} waits to go in` } : one.state === 'finished' ? { say: 'Finished, not in main yet' } : check === 'passed' ? { say: 'Its check passed' } : null,
+      checking: reader ? { say: 'A second look', at: reader.from } : pr && !pr.draft && open ? { say: `Pull request ${pr.number} waits to go in` } : one.state === 'finished' ? { say: 'Finished, not in main yet' } : check === 'passed' ? { say: 'Its check passed' } : null,
       ticks: new Set(ticked ? [...ticked.must.all, ...ticked.may.all].filter((entry) => /^\[x\]/i.test(entry)).map(plainly) : []),
       steps: steps.length ? steps.reduce(([done, all], [more, most]) => [done + more, all + most]) : null,
       pr: pr?.number, now: now.length + busy.length,
@@ -297,10 +301,10 @@ export function board(from) {
     const under = open.filter((one) => one.started);
     if (mine.length) Object.assign(its, { jobs: mine.length, over: main });
     // How full the ring is: jobs in main, and of each running one the part of its own task list that is done. It goes back where
-    // steps are added, since that is how it stands. Nothing known: no amount.
+    // steps are added, since that is how it stands. Nothing known, or nothing open and the line not done yet: no amount.
     const steps = under.filter((one) => one.steps);
     if (steps.length) its.steps = steps.map((one) => one.steps).reduce(([done, all], [more, most]) => [done + more, all + most]);
-    if (steps.length || main) its.part = Math.round(100 * (main + steps.reduce((sum, one) => sum + one.steps[0] / one.steps[1], 0)) / mine.length);
+    if (steps.length || (main && open.length)) its.part = Math.round(100 * (main + steps.reduce((sum, one) => sum + one.steps[0] / one.steps[1], 0)) / mine.length);
     const pr = mine.filter((one) => one.pr).at(-1)?.pr;
     if (pr) its.pr = pr;
     const put = (col, state, say, more = {}) => Object.assign(its, { col, state, say: cut(say) }, more);
@@ -318,7 +322,7 @@ export function board(from) {
     // Nothing is said of who is at it where no chat of it was ever noted.
     const rest = () => { const seen = Math.max(0, ...under.map((one) => one.seen)); return !now && seen ? { rests: seen } : {}; };
     const busy = (list) => list.find((one) => one.now) ?? list[0];
-    if (needs) put(2, 'need', needs.needs ?? 'Asks you something', needs.tries ? { tries: needs.tries } : {});
+    if (needs) put(2, 'need', needs.needs ?? 'Asks you something', needs.tries ? { tries: needs.tries, spoke: needs.spoke || undefined } : {});
     else if (fault) put(under.length ? (work.length || !check.length ? 1 : 2) : 0, 'fix', `Repair: ${plain(fault)}`, under.length ? rest() : {});
     else if (failed) put(1, 'fix', 'Its check failed', rest());
     else if (lack) put(2, 'check', `Ticked, but ${lack}`);
@@ -396,16 +400,12 @@ export function board(from) {
     const shown = versions.filter((one) => one.cards.length);
     const current = shown.find((one) => one.kind === 'now') ?? shown.filter((one) => one.kind === 'was').at(-1) ?? shown[0];
     if (current?.kind === 'now') current.today = today(its, current.cards.filter((one) => !one.may));
-    // What a card waits to have tried comes first, then the product as it stands in main. That is the version now once something of
-    // it is done, and the one before until then; an older one can't be opened any more.
+    // The product as it stands in main is the version now once something of it is done, and the one before until then. An older
+    // one can't be opened any more.
     const newest = current?.kind === 'now' && !current.done ? shown.filter((one) => one.kind === 'was').at(-1) : current;
     const whole = /^(?:- *)?try: *(.+)$/mi.exec(read(path.join(root, '.aep/project.md')) ?? '')?.[1];
-    for (const one of shown) {
-      const waits = one.cards.find((its) => its.tries);
-      const tries = waits?.tries ?? (one === newest && whole ? toTry(whole, root, root) : null);
-      if (tries) Object.assign(one, { tries, hot: Boolean(waits) });
-      for (const its of one.cards) delete its.tries;
-    }
+    const tries = newest && whole ? toTry(whole, root, root) : null;
+    if (tries) newest.tries = tries;
     const beside = jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length)).map((one) => ({ title: cut(one.title, 90), next: cut(one.next), now: one.now, needs: one.needs ?? undefined, chat: one.chats[0] }));
     return {
       id: where(root).id,

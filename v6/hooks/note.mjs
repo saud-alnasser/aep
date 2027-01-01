@@ -1,4 +1,4 @@
-// What the "Project status" board can't read from files: that a chat or a helper began, stopped or ended, one
+// What the board can't read from files: that a chat or a helper began, stopped or ended, one
 // line each in ~/.aep/state/board/. It runs beside the chat, says nothing to it, and only where a project has a finish line.
 import fs from 'node:fs';
 import path from 'node:path';
