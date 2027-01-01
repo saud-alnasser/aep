@@ -39,11 +39,11 @@ function pins() {
 function talk() {
   const its = inFull(); const foot = $('full').querySelector('.foot');
   if (!its || !foot) return;
-  const film = $('full').querySelector('video'); const pin = its.pins[spotAt];
+  const film = $('full').querySelector('video'); const pin = its.pins[spotAt]; const of = its.card.files[lens.i]?.at;
   const put = (text) => {
     const unit = pin ?? its.shot;
     if (film && text && !unit.text) { film.pause(); unit.time = Math.round(film.currentTime * 10) / 10; }
-    its.shot.of = its.card.files[lens.i]?.at;
+    its.shot.of = of;
     change(unit, () => { unit.text = text; });
   };
   foot.replaceChildren(box(pin ? `What about spot ${spotAt + 1}?` : film ? 'Say something about this moment' : 'Say something, or press a spot', (pin ?? its.unit)?.text ?? '', put, async () => {

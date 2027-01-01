@@ -70,8 +70,9 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 @media(max-width:560px){#thr{margin-inline:-7px;width:calc(100% + 14px);gap:0;font-size:13px}#thr button{padding:0 7px;gap:4px}}
 
 /* the line: the older ones folded, one before, the one looked at in the middle, one after, the later ones folded */
-#road{--w:66px;--space:12px;display:flex;height:66px;margin:8px 0 0;padding:10px 0 0;overflow:hidden;scrollbar-width:none}
-#road>div{flex:0 0 var(--w);margin-inline-end:var(--space);transition:flex .6s cubic-bezier(.3,.9,.3,1),margin .6s cubic-bezier(.3,.9,.3,1),opacity .35s,visibility .35s}
+#road{--w:66px;--space:12px;display:flex;position:relative;height:66px;margin:8px 0 0;padding:10px 0 0;overflow:hidden;scrollbar-width:none;transition:--fl .3s,--fr .3s;mask-image:linear-gradient(90deg,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
+#road .ghost{position:absolute;top:10px}
+#road>div{flex:0 0 var(--w);margin-inline-end:var(--space)}
 #road>div:last-child{margin-inline-end:0}
 #road>.main{flex:1 0 200px}
 #road>.hid{flex:0 0 0px;margin-inline-end:0;opacity:0;visibility:hidden;overflow:hidden}
@@ -82,7 +83,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 #road [aria-pressed=false] .it:not(:last-child){display:none}
 #road [aria-pressed=true] .it:not(:last-child){margin-inline-end:7px}
 /* laid out it is one line from edge to edge, which fades where it goes on */
-#road.open{overflow-x:auto;cursor:grab;overscroll-behavior-x:contain;mask-image:linear-gradient(90deg,transparent,#000 var(--fl,0px),#000 calc(100% - var(--fr,0px)),transparent)}
+#road.open{overflow-x:auto;cursor:grab;overscroll-behavior-x:contain}
 #road.open [data-name]{cursor:inherit}
 #road.held,#road.held *{cursor:grabbing!important;user-select:none}
 /* where the work goes on, while another one is looked at */
@@ -107,24 +108,9 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .fold.no button{pointer-events:none;text-align:start}
 .no .pile i{display:none}
 /* each piece is a card, in the card's own colour */
-.segs{position:relative;display:flex;gap:1px;margin-bottom:8px;border-radius:3px;overflow:hidden;transition:transform .4s var(--spring),gap .5s cubic-bezier(.3,.9,.3,1)}
+.segs{position:relative;display:flex;gap:1px;margin-bottom:8px;border-radius:3px;overflow:hidden;transition:transform .4s var(--spring)}
 .segs .none{flex:1}
-.segs i{position:relative;flex:1;height:6px;overflow:hidden;background:var(--tone,var(--line));transition:background 1s,transform .18s var(--spring)}
-.segs i::after{content:"";position:absolute;inset:0;background:var(--done);transform:scaleX(0);transform-origin:left;transition:transform 1s .3s var(--ease)}
-.segs .h-done::after{transform:none}
-.segs .may{opacity:.5}
-.main .segs{gap:4px;overflow:visible}
-.main .segs.many{gap:1px}
-.main .segs i{border-radius:3px;overflow:visible}
-.main .segs i::after{border-radius:3px}
-.main .segs i::before{content:"";position:absolute;inset:-12px -2px;z-index:1}
-#road>div:not(.main) [data-name]:hover .segs{transform:scaleY(1.5)}
-.h-work{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--work)}
-.h-check{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--check)}
-.h-fix{--tone:color-mix(in srgb,var(--hue) 78%,var(--line));--hue:var(--fix)}
-.h-ask{--tone:var(--ask);--hue:var(--ask)}
-.h-done{--hue:var(--done)}
-.segs .h-still{background:repeating-linear-gradient(90deg,var(--mut) 0 3px,var(--line) 3px 6px)}
+.segs i{position:relative;flex:1;height:6px;overflow:hidden;background-color:var(--tone,var(--line));transition:background-color 1.2s cubic-bezier(.4,0,.2,1),transform .32s var(--ease)}
 /* pointing at a piece lights its card, never the other way round */
 .main .segs i:hover{transform:scaleY(1.7)}
 .card.twin{box-shadow:0 0 0 1.5px var(--hue,var(--mut))}

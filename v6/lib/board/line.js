@@ -2,6 +2,10 @@
 function road(version) {
   const R = $('road');
   const key = JSON.stringify(S.iterations.map((one) => [one.name, one.label, one.tag, one.cards.length]));
+  const at = S.iterations.indexOf(version); const cur = S.iterations.findIndex((one) => one.name === S.current);
+  const place = `${at} ${open}`; const was = R.dataset.key === key && R.dataset.place !== place && !still.matches ? spots() : null;
+  const laidOut = R.dataset.open !== open;
+  Object.assign(R.dataset, { place, open });
   if (R.dataset.key !== key) {
     R.dataset.key = key;
     const fold = (side) => { const its = make('div', '', `fold ${side}`); const press = make('button'); const pile = make('span', '', 'pile'); press.type = 'button'; press.dataset.fold = side; pile.append(make('i'), make('i'), make('i')); press.append(pile, make('span')); its.append(press); return its; };
@@ -18,7 +22,6 @@ function road(version) {
       const box = make('div'); box.append(its); return box;
     }), gap(), fold('r'));
   }
-  const at = S.iterations.indexOf(version); const cur = S.iterations.findIndex((one) => one.name === S.current);
   R.classList.toggle('open', open !== '');
   [...R.querySelectorAll('[data-name]')].forEach((its, i) => {
     const one = S.iterations[i];
@@ -39,6 +42,47 @@ function road(version) {
     press.parentNode.classList.toggle('live', !laid && (left ? cur < at - 1 : cur > at + 1));
     press.lastChild.textContent = n ? `${n} ${left ? 'older' : 'later'}` : left ? '\u00a0' : 'Later';
     press.setAttribute('aria-expanded', laid); press.tabIndex = n && !laid ? 0 : -1;
+  }
+  // Laid out, it starts where one is.
+  if (laidOut) R.scrollLeft = open === 'l' ? R.scrollWidth : 0;
+  fade();
+  if (was) slide(was);
+}
+
+/** Every change of the line is one movement: each part glides from where it was to where it belongs, what folds slips into its pile, and
+ * what unfolds comes out of it. Measured is only before all has changed and after. */
+let slides = [];
+function spots() {
+  const R = $('road'); const edge = R.getBoundingClientRect(); const its = new Map();
+  for (const el of R.querySelectorAll(':scope>div')) { const { left, right, width } = el.getBoundingClientRect(); if (width > 4) its.set(el, { x: left, w: width, main: el.classList.contains('main'), far: right < edge.left - 40 || left > edge.right + 40 }); }
+  return its;
+}
+function slide(was) {
+  const R = $('road'); const edge = R.getBoundingClientRect();
+  slides.forEach((one) => one.cancel()); slides = []; R.querySelectorAll('.ghost').forEach((one) => one.remove());
+  const now = spots(); const [left, right, main] = ['.l', '.r', '.main'].map((name) => R.querySelector(name)); const list = [...R.children];
+  const go = (el, frames, more) => { const its = el.animate(frames, { duration: 680, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'backwards', ...more }); slides.push(its); return its; };
+  const from = (x) => ({ transform: `translateX(${x}px)` }); const home = { transform: 'none' };
+  const by = was.has(main) && now.has(main) ? was.get(main).x - now.get(main).x : 0;
+  for (const [el, to] of now) {
+    const old = was.get(el);
+    if (old && !(old.far && to.far)) {
+      if (Math.abs(old.x - to.x) > 0.5) go(el, [from(old.x - to.x), home]);
+      const bar = el.querySelector('.segs, .pile, .none');
+      if (bar && Math.abs(old.w - to.w) > 1) go(bar, [{ transform: `scaleX(${old.w / to.w})`, transformOrigin: '0 50%' }, { ...home, transformOrigin: '0 50%' }]);
+      if (to.main && !old.main) go(el.querySelector('.it') ?? el, [{ opacity: 0 }, { opacity: 1 }]);
+    } else if (!old && !to.far) {
+      const pile = open === 'l' ? left : open === 'r' ? right : null; const x = was.has(pile) ? was.get(pile).x - to.x : by;
+      go(el, [{ ...from(Math.max(-edge.width, Math.min(edge.width, x))), opacity: 0 }, { opacity: 1, offset: 0.6 }, { ...home, opacity: 1 }]);
+    }
+  }
+  for (const [el, old] of was) {
+    if (now.has(el) || old.far || !el.firstElementChild) continue;
+    const ghost = make('span', '', 'ghost'); const copy = el.firstElementChild.cloneNode(true);
+    const first = list.indexOf(el) < list.indexOf(main); const to = first ? now.get(left)?.x ?? edge.left : now.get(right)?.x ?? edge.right;
+    ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; copy.removeAttribute('data-name'); copy.removeAttribute('data-fold');
+    ghost.style.left = `${old.x - edge.left + R.scrollLeft}px`; ghost.style.width = `${old.w}px`; ghost.append(copy); R.append(ghost);
+    go(ghost, [{ ...home, opacity: 1 }, { ...from(to - old.x), opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' }).onfinish = () => ghost.remove();
   }
 }
 
@@ -64,26 +108,15 @@ function leadTo(card) {
 $('road').addEventListener('pointerover', (event) => { if (event.pointerType !== 'touch' && !grab?.on) { const card = event.target.closest('.main .segs i')?.card; if (card?.id !== twin) pair(card); } });
 $('road').addEventListener('pointerleave', () => { if (twin) pair(null, 100); });
 
-// Laid out, the line starts where one is. From there it is held and pulled, runs on a little when let go, and the wheel moves it too.
-let pull = 0; let settles = 0; let grab = null; let pulled = false; let run = 0;
+// Laid out, the line is held and pulled, runs on a little when let go, and the wheel moves it too.
+let grab = null; let pulled = false; let run = 0;
 /** It fades where it goes on. */
-function fade() { const R = $('road'); R.style.setProperty('--fl', `${Math.min(56, R.scrollLeft)}px`); R.style.setProperty('--fr', `${Math.min(56, Math.max(0, R.scrollWidth - R.clientWidth - R.scrollLeft))}px`); }
-function stay() {
-  const R = $('road');
-  if (!open) return;
-  R.scrollLeft = (open === 'l' ? R.scrollWidth - R.clientWidth : 0) - pull;
-  fade();
-  if (performance.now() < settles) requestAnimationFrame(stay);
-}
+function fade() { const R = $('road'); const [left, right] = open ? [R.scrollLeft, R.scrollWidth - R.clientWidth - R.scrollLeft] : [0, 0]; R.style.setProperty('--fl', `${Math.max(0, Math.min(56, left))}px`); R.style.setProperty('--fr', `${Math.max(0, Math.min(56, right))}px`); }
 /** Lays a fold out, or puts it back. */
-function lie(side) {
-  open = side; pull = 0; cancelAnimationFrame(run); settles = performance.now() + (still.matches ? 30 : 660);
-  frame();
-  if (open) requestAnimationFrame(stay); else $('road').scrollLeft = 0;
-}
+function lie(side) { open = side; cancelAnimationFrame(run); frame(); }
 {
   const R = $('road');
-  const by = (x) => { if (performance.now() < settles) pull += x; else R.scrollLeft -= x; };
+  const by = (x) => { R.scrollLeft -= x; };
   R.ondragstart = () => false;
   R.addEventListener('scroll', fade, { passive: true });
   // Pressing anywhere else folds it again.
@@ -121,8 +154,8 @@ $('road').onclick = (event) => {
   if (piece) { leadTo(piece); return; }
   if (one.dataset.fold) { lie(open === one.dataset.fold ? '' : one.dataset.fold); return; }
   const index = (name) => S.iterations.findIndex((its) => its.name === name);
-  const was = shown().name; const laid = open !== '';
+  const was = shown().name;
   won = null;
-  if (laid) lie('');
-  if (one.dataset.name !== was) show(one.dataset.name, index(one.dataset.name) < index(was) ? -1 : 1);
+  if (one.dataset.name === was) { if (open) lie(''); return; }
+  open = ''; show(one.dataset.name, index(one.dataset.name) < index(was) ? -1 : 1);
 };
