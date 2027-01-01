@@ -19,7 +19,7 @@ request.
 **What ships is a release as soon as it is in `main`:** all that `setup.mjs` installs (`pages/`, `forms/`, `lib/`, `board.mjs`, `claude/`,
 `setup.mjs` itself) and `version.txt`. Such a merge waits for the human's yes, one for each release. All else, such as `.aep/`,
 `tests/`, `evals/`, the README and the checks on GitHub, goes in by itself, but for what the human's wishes hold back: rules about
-what waits for a yes, about keys or releases. The human, 2027-01-02. `--admin` stays the human's.
+what waits for a yes, about keys or releases, and removing what is saved nowhere else. The human, 2027-01-01 and 2027-01-02. `--admin` stays the human's.
 
 *Why the line sits there: an installed AEP hears of what is in `main`, and the human's other projects take it from there.*
 
