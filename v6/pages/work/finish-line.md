@@ -27,7 +27,7 @@ A small fix or a try-out touches neither.
    - *You ask* when it is a gimmick, nice to have, outside the goal or large, or brings one of those four.
 4. **They see the lines and agree to them before they are built:** all of this iteration, yours under "I added", and
    what you leave out, short, in one message that ends with the question whether that is it. Their answers to your questions aren't
-   that yes yet; only the piece of point 2 may come before it. This iteration exact, the next one rough, someday a list.
+   that yes yet; only the piece of point 2 may come before it. After it `finish.md` is written, committed before anything else is built. This iteration exact, the next one rough, someday a list.
    Small enough to try soon: the least that is whole for its users.
    "Go on" to a part whose lines they have seen is the yes to it, even seen as the rough next one: say what you add, take the likely answer to
    what is open, and build. Only what 1 and 3 have you ask holds it.
@@ -86,8 +86,8 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
    they can try. Then the ticked lines move to `features.md`, with
    a line for the iteration under `iterations`, and `next` is a draft until they say that it starts.
-5. **It goes out,** under its number, which stands where the product keeps it; then its line in `features.md` says `out as`. Putting it out needs a yes of its own where nothing
-   lets it go by itself: ask for both at once. Accepted and not out yet: say so.
+5. **It goes out,** under its number, which stands where the product keeps it; then its line in `features.md` says
+   `out as`. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
 Between two iterations a single wish is done as a job, and gets its line in `features.md` right away,
 with the version it came in.
