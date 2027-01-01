@@ -72,8 +72,9 @@ export function follow(root, file, from = 0) {
       asks: one.type === 'assistant' && uses.some((part) => part.name === 'AskUserQuestion'),
     };
     for (const part of content) {
-      const url = part.type === 'tool_result' && !part.is_error && /\/pull\/(\d+)/.exec(JSON.stringify(part.content ?? ''))?.[1];
-      if (url) opened[part.tool_use_id] = Number(url);
+      const said = part.type === 'tool_result' && !part.is_error ? JSON.stringify(part.content ?? '') : '';
+      const number = /\/pull\/(\d+)/.exec(said)?.[1];
+      if (number) opened[part.tool_use_id] = { number: Number(number), url: new RegExp(`https://github\\.com/[\\w.-]+/[\\w.-]+/pull/${number}\\b`).exec(said)?.[0] };
     }
     for (const { page, wrote } of pagesIn(one)) {
       const job = path.basename(page, '.md');
@@ -89,8 +90,8 @@ export function follow(root, file, from = 0) {
       jobs.forEach((job) => add(its.jobs, job));
       if (jobs.length) its.last ??= jobs.at(-1);
       if (/\bworktree +add\b/.test(command)) jobs.forEach((job) => add(its.made, job));
-      const number = opened[part.id];
-      if (number && jobs.length === 1 && (/\bgh +pr +(create|ready)\b/.test(command) || /create_pull_request$/.test(part.name))) its.prs[jobs[0]] ??= { number, draft: /--draft\b|\s-d\b/.test(command) };
+      const pull = opened[part.id];
+      if (pull && jobs.length === 1 && (/\bgh +pr +(create|ready)\b/.test(command) || /create_pull_request$/.test(part.name))) its.prs[jobs[0]] ??= { ...pull, draft: /--draft\b|\s-d\b/.test(command) };
     }
     if (one.type === 'user' && one.isSidechain && words(one)) prompt = words(one);
   }
@@ -186,6 +187,10 @@ function served(serves, lines) {
   return begins.length === 1 ? begins : [];
 }
 
+/** A file that is there and lies inside the project, whatever leads to it; else null. */
+export function inside(name, root, folder = root) {
+  try { const file = fs.realpathSync(path.resolve(folder, name)); return key(file).startsWith(`${key(fs.realpathSync(root))}/`) && fs.statSync(file).isFile() ? file : null; } catch { return null; }
+}
 const PAGE = /https?:\/\/[^\s<>"'`]+|[^\s<>"'`]+\.(?:html?|pdf|png|jpe?g|svg)\b/i;
 /** Where something to try stands: an address of the web, or a page inside the project; else null. */
 export function toTry(text, root, folder) {
@@ -194,12 +199,25 @@ export function toTry(text, root, folder) {
       try { const url = new URL(word.replace(/[).,;:!?\]]+$/, '')); if (!url.username && !url.password) return { url: url.href }; } catch { /* no address */ }
       continue;
     }
-    try {
-      const file = fs.realpathSync(path.resolve(folder, word));
-      if (key(file).startsWith(`${key(fs.realpathSync(root))}/`) && fs.statSync(file).isFile()) return { file };
-    } catch { /* not there */ }
+    const file = inside(word, root, folder);
+    if (file) return { file };
   }
   return null;
+}
+
+const SEEN = { pic: /\.(png|jpe?g|gif|webp|svg)$/i, doc: /\.(md|txt|csv|log|pdf)$/i };
+/** What there is to look at in the words `needs you`: an address or a page to open, all pictures or texts that are named, or a question. */
+export function toSee(text, root, folder) {
+  const files = { pic: [], doc: [] };
+  for (const [word] of text.matchAll(/https?:\/\/[^\s<>"'`]+|[^\s<>"'`]+\.[a-z]{2,4}\b/gi)) {
+    const its = /^https?:/i.test(word) || /\.html?$/i.test(word) ? toTry(word, root, folder) : null;
+    if (its) return { look: 'app', tries: its };
+    const kind = Object.keys(SEEN).find((name) => SEEN[name].test(word));
+    const file = kind && inside(word.replace(/^[([]+/, ''), root, folder);
+    if (file && !files[kind].includes(file)) files[kind].push(file);
+  }
+  const look = Object.keys(files).find((kind) => files[kind].length);
+  return look ? { look, files: files[look] } : { look: 'ask' };
 }
 
 /** A reader of one project. `look()` gives the board, or null where nothing changed since the last time. `clean` sees the
@@ -242,6 +260,26 @@ export function board(from, clean = (text) => text) {
     const torn = both.find((_, i) => now[i] !== null && (!now[i].trim() || /^(<{7}|>{7}) /m.test(now[i])));
     if (!torn || !pages) pages = { texts: now.map((one) => (torn && one !== null && (!one.trim() || /^(<{7}|>{7}) /m.test(one)) ? null : one)), at: Date.now() };
     return { texts: pages.texts, torn: torn ? { file: torn, at: pages.at } : null, its };
+  }
+
+  /** The project at Claude whose chat began this one, as its record says near its beginning: in a message that starts with the
+   * wake itself, never in what a tool gave or somebody quoted. */
+  function projectOf(file) {
+    const size = Math.min(stat(file)?.size ?? 0, 256 * 1024);
+    return once(`project ${file}`, size, (old) => old ?? (() => {
+      const some = Buffer.alloc(size);
+      let from;
+      try { from = fs.openSync(file, 'r'); fs.readSync(from, some, 0, size, 0); } catch { return null; } finally { if (from !== undefined) fs.closeSync(from); }
+      for (const line of some.toString('utf8').split('\n')) {
+        if (!line.includes('<wake ')) continue;
+        let one;
+        try { one = JSON.parse(line); } catch { continue; }
+        const said = one.type === 'user' && !one.isSidechain ? one.message?.content : null;
+        const id = /^<wake [\s\S]{0,400}?<project id="(chan_\w+)"/.exec(typeof said === 'string' ? said : said?.[0]?.type === 'text' ? said[0].text : '')?.[1];
+        if (id) return `https://claude.ai/code/project/${id}`;
+      }
+      return null;
+    })());
   }
 
   /** The chats, each with what it does now. Only what may still go on is looked at again. */
@@ -302,16 +340,17 @@ export function board(from, clean = (text) => text) {
       serves: line('serves') ?? '', after: (line('waits for') ?? '').replace(/[`[\]]/g, '').replace(/\.md\b.*$/, '').trim().split('/').at(-1),
       next: plain((at.next ?? [])[0] ?? ''),
       needs: needs && !/^(none|nothing|no|-)\W*$/i.test(needs) ? plain(needs) : null,
-      tries: needs ? toTry(needs, root, folder) : null,
+      sees: needs ? toSee(needs, root, folder) : null,
       failed: check === 'failed',
       checking: reader ? { say: 'A second look', at: reader.from } : pr && !pr.draft && open ? { say: `Pull request ${pr.number} waits to go in` } : one.state === 'finished' ? { say: 'Finished, not in main yet' } : check === 'passed' ? { say: 'Its check passed' } : null,
       ticks: new Set(ticked ? [...ticked.must.all, ...ticked.may.all].filter((entry) => /^\[x\]/i.test(entry)).map(plainly) : []),
-      pr: pr?.number, now: now.length + busy.length, crew: [...now, ...busy].map((who) => who.kind),
+      pr: pr?.number, pull: pr?.url, now: now.length + busy.length, crew: [...now, ...busy].map((who) => who.kind),
       // Counted only where the chat that set its folder up was noted, so that nobody before it is missed.
       worked: mine.some((chat) => chat.made.includes(name)) ? [...mine.filter((chat) => chat.jobs.includes(name)), ...helpers].map((who) => who.id) : null,
       seen: Math.max(0, ...mine.map((chat) => chat.seen)),
       since: head?.worktree && one.state === 'open' ? stat(path.join(one.tree, '.git'))?.mtimeMs : undefined,
       threads: (there.length ? there : mine).map((chat) => chat.id),
+      project: needs ? (there.length ? there : mine).map((chat) => projectOf(chat.file)).find(Boolean) : undefined,
       chats: (there.length ? there : mine).filter((chat) => chat.page).sort((a, b) => b.asks - a.asks || b.seen - a.seen).map((chat) => chat.page),
     };
   }
@@ -334,6 +373,15 @@ export function board(from, clean = (text) => text) {
     }));
   }
 
+  /** What a job wants the person to look at, and where they answer. */
+  const looks = (job) => ({ ...job?.sees, ...(job?.project ? { project: job.project } : {}) });
+
+  /** What a card says of its jobs: how many there are and how each stands, and the last pull request. */
+  function facts(its) {
+    const last = its.filter((one) => one.pr).at(-1);
+    return its.length ? { jobs: its.length, over: its.filter((one) => !one.open).length, tasks: its.map((one) => ({ title: cut(one.title, 90), state: !one.open ? 'done' : one.now ? 'works' : one.started ? 'begun' : 'next' })), ...(last ? { pr: last.pr, ...(last.pull ? { pull: last.pull } : {}) } : {}) } : {};
+  }
+
   /** One card: where a line stands and the small facts about it. */
   function card(line, jobs, kind, threads) {
     const { text, entry } = line;
@@ -345,9 +393,7 @@ export function board(from, clean = (text) => text) {
     const open = mine.filter((one) => one.open);
     const main = mine.length - open.length;
     const under = open.filter((one) => one.started);
-    if (mine.length) Object.assign(its, { jobs: mine.length, over: main });
-    const pr = mine.filter((one) => one.pr).at(-1)?.pr;
-    if (pr) its.pr = pr;
+    Object.assign(its, facts(mine));
     const put = (col, state, say, more = {}) => Object.assign(its, { col, state, say: cut(say) }, more);
     if (ticked && !lack && !fault) {
       put(3, 'done', '');
@@ -357,14 +403,14 @@ export function board(from, clean = (text) => text) {
     const now = open.reduce((sum, one) => sum + one.now, 0);
     if (now) its.now = now;
     const crew = (fix) => { if (now) { its.crew = {}; for (const one of open.flatMap((job) => job.crew)) { const kind = fix && one === 'build' ? 'repair' : one; its.crew[kind] = (its.crew[kind] ?? 0) + 1; } } };
-    const needs = open.find((one) => one.tries) ?? open.find((one) => one.needs);
+    const needs = open.find((one) => one.needs && one.sees.look !== 'ask') ?? open.find((one) => one.needs);
     const failed = under.find((one) => one.failed);
     const check = under.filter((one) => one.checking || one.ticks.has(text));
     const work = under.filter((one) => !check.includes(one));
     // Nothing is said of who is at it where no chat of it was ever noted.
     const rest = () => { const seen = Math.max(0, ...under.map((one) => one.seen)); return !now && seen ? { rests: seen } : {}; };
     const busy = (list) => list.find((one) => one.now) ?? list[0];
-    if (needs) put(2, 'need', needs.needs, needs.tries ? { tries: needs.tries } : {});
+    if (needs) put(2, 'need', needs.needs, looks(needs));
     else if (fault) put(under.length ? (work.length || !check.length ? 1 : 2) : 0, 'fix', `Repair: ${plain(fault)}`, under.length ? rest() : {});
     else if (failed) put(1, 'fix', 'Its check failed', rest());
     else if (lack) put(2, 'check', `Ticked, but ${lack}`);
@@ -488,13 +534,12 @@ export function board(from, clean = (text) => text) {
     const planned = new Set(now.map(([one]) => one.text));
     const beside = (job) => !job.lines.some((text) => planned.has(text));
     const extra = [...threads].filter(([, one]) => one.known && one.jobs.every(beside)).sort(([, a], [, b]) => b.at - a.at);
-    const facts = (its) => { const pr = its.filter((one) => one.pr).at(-1)?.pr; return its.length ? { jobs: its.length, over: its.filter((one) => !one.open).length, ...(pr ? { pr } : {}) } : {}; };
     const loose = extra.map(([id, one]) => {
       const crew = {};
       for (const { kind } of one.who) crew[kind] = (crew[kind] ?? 0) + 1;
-      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...facts(one.jobs), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
+      return { id: `thread ${id}`, loose: true, title: one.title, about: one.jobs.at(-1)?.about, say: one.say, ask: one.ask, thread: one.state, ...facts(one.jobs), ...(one.ask ? {} : looks(one.jobs.find((job) => job.open && job.needs))), ...(one.state === 'done' ? { col: 3, state: 'done' } : { col: 1, state: 'work' }), ...(one.who.length ? { now: one.who.length, crew } : {}), ...(one.page ? { chats: [{ page: one.page, title: one.title }] } : {}) };
     }).concat(jobs.filter((one) => one.open && !one.lines.length && (one.started || !shown.length) && !one.threads.some((id) => extra.some(([its]) => its === id))).map((one) => ({
-      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need' } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
+      id: `job ${one.name}`, loose: true, title: cut(one.title, 90), about: one.about, say: cut(one.needs ?? one.next), ...facts([one]), ...(one.needs ? { col: 2, state: 'need', ...looks(one) } : one.started ? { col: 1, state: 'work' } : { col: 0, state: 'next' }), ...(one.now ? { now: one.now, crew: Object.fromEntries([...new Set(one.crew)].map((kind) => [kind, one.crew.filter((its) => its === kind).length])) } : {}),
     })));
     return {
       id: where(root).id,

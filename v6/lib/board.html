@@ -7,6 +7,8 @@
 /* The colours are those of the Claude desktop app's panels; nothing is loaded from outside. */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--lane:light-dark(#f5f5f5,#1f1f1f);--card:light-dark(#fff,#2a2a2a);--edge:light-dark(#00000017,#ffffff14);--ink:light-dark(#1a1a1a,#efefef);--mut:light-dark(#666,#a0a0a0);--line:light-dark(#e2e2e2,#3d3d3d);--work:light-dark(#2373cf,#4f9bf0);--check:light-dark(#b0506f,#d98aa5);--done:light-dark(#357d31,#5fb257);--ask:light-dark(#9a5b00,#e0a345);--go:#2373cf;--seek:light-dark(#0c756d,#4fb5a9);--fix:light-dark(#b8481f,#e9774c);
 --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}
+/* a viewer may say which of the two it wants */
+:root[data-theme=dark]{color-scheme:dark}:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 'Anthropic Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
 .wrap{max-width:1120px;margin:auto;padding:clamp(20px,4vw,44px) clamp(14px,4vw,40px)}
@@ -33,6 +35,7 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .segs i::after{content:"";position:absolute;inset:0;border-radius:3px;background:var(--done);transform:scaleX(0);transform-origin:left;transition:transform .7s .5s cubic-bezier(.2,.8,.2,1)}.segs .on::after{transform:none}
 /* a version went out: its parts close into one line, and a soft light runs along it once */
 .segs{position:relative}#road .won .segs{gap:0;border-radius:3px;overflow:hidden;transition:gap .5s cubic-bezier(.3,.9,.3,1)}#road .won .segs i,#road .won .segs i::after{border-radius:0}#road .won .segs::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,light-dark(#ffffffb0,#ffffff8c),transparent);width:28%;transform:translateX(-100%)}.tag{transition:background .5s,color .5s,border-color .5s}
+.segs i{transition:background .5s}.segs .begun{background:color-mix(in srgb,var(--work) 70%,var(--line))}
 #note{height:24px;font-size:13px;line-height:20px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:stretch}
 /* a card: of one size, whatever it says */
@@ -51,7 +54,10 @@ h1{font-size:20px;font-weight:600;line-height:1.2;letter-spacing:-.01em;margin:0
 .t-paused .bots svg,.t-off .bots svg{opacity:.6}.t-paused .bots .eyes,.t-off .bots .eyes{transform:scaleY(.12);transform-origin:12px 14px}.t-paused .bots::before{content:"z";position:absolute;inset-inline-end:-3px;top:-9px;font-size:11px;font-weight:600}.t-off .bots svg{transform:rotate(90deg) translateX(2px)}
 .m-needs small{color:var(--ask)}
 /* opens what a card wants looked at; it stands where its agents stand otherwise */
-.start{position:relative;z-index:2;flex:none;width:22px;height:22px;margin:-3px -2px -3px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;transition:background .15s,color .15s}.start::after{content:"";position:absolute;inset:-11px}.start svg{display:block;width:22px;height:22px;stroke-width:1.7}.start path{fill:currentColor;stroke-width:1}.start circle{opacity:.55}.start:hover{background:var(--ink);color:var(--card)}.start:focus-visible{border-radius:50%}
+.start{position:relative;z-index:2;flex:none;width:22px;height:22px;margin:-3px -2px -3px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer;transition:background .15s,color .15s}.start::after{content:"";position:absolute;inset:-11px}.start svg{display:block;width:22px;height:22px;stroke-width:1.7}.start path,.start rect{stroke-width:1.5}.start .full{stroke:currentColor;stroke-width:1}.start circle{opacity:.55}.start:hover{background:var(--ink);color:var(--card)}.start:focus-visible{border-radius:50%}
+.facts :is(a,button){position:relative;z-index:1;display:inline-flex;gap:4px;align-items:center;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums;text-decoration:none;cursor:pointer}.facts :is(a,button)::after{content:"";position:absolute;inset:-9px -6px}.facts :is(a,button):hover{color:var(--ink)}.facts path{transition:stroke .4s}.ok{stroke:var(--done)}.go-on{stroke:var(--work)}
+/* a pull request as GitHub shows it */
+.pr-open svg{color:light-dark(#1a7f37,#3fb950)}.pr-merged svg{color:light-dark(#8250df,#a371f7)}.pr-closed svg{color:light-dark(#cf222e,#f85149)}
 .facts{flex:1;display:flex;gap:12px;font-size:12px;font-variant-numeric:tabular-nums}.facts i{font-style:normal;display:inline-flex;gap:4px;align-items:center}.facts svg{width:13px;height:13px}
 /* the whole card opens its thread */
 .go{position:absolute;inset:0;border-radius:8px}
@@ -86,13 +92,15 @@ section:nth-child(1){--c:var(--mut)}section:nth-child(2){--c:var(--work)}section
 #try:not([aria-disabled=true]):hover{background:var(--edge);color:var(--ink)}#try[aria-disabled=true]{cursor:default}#try[aria-disabled=true] .play{opacity:.35}#try:focus-visible{outline-offset:3px;border-radius:50%}
 /* one tooltip: a small label centred above exactly what is pointed at */
 #tip{position:fixed;z-index:30;left:0;top:0;width:max-content;max-width:230px;padding:4px 8px;border-radius:7px;background:light-dark(#fff,#333);color:var(--ink);font-size:12px;line-height:16px;text-wrap:balance;text-align:center;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1c),0 4px 12px light-dark(#0000001a,#00000059);overflow-wrap:anywhere;white-space:pre-line;pointer-events:none;opacity:0;visibility:hidden}#tip.on{opacity:1;visibility:visible;transition:opacity .12s ease-out}
+/* the tasks of a card, right where they were pressed */
+#list{position:fixed;z-index:20;min-width:190px;max-width:280px;max-height:260px;overflow:auto;scrollbar-width:none;padding:6px;border-radius:10px;background:light-dark(#fff,#2f2f2f);box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff1f),0 8px 24px light-dark(#00000024,#00000073);font-size:13px;line-height:18px}#list>div{display:flex;gap:8px;align-items:center;padding:5px 8px 5px 6px}#list .sign{width:15px;height:15px}#list span{flex:1;overflow-wrap:anywhere}#list em{color:var(--mut);font-size:12px;white-space:nowrap}#list .s-works{color:var(--work)}
 .card :is([data-tip],b,small){position:relative;z-index:1}.card:has(.go){cursor:pointer}
 </style></head><body><div class="wrap">
 <header><div><h1 dir="auto"></h1><div id="num" aria-live="polite"></div></div><div id="thr" role="group" aria-label="Threads"></div></header>
 <nav id="road" aria-label="Iterations"></nav>
 <div id="note" role="status"></div>
 <div id="none" hidden></div><main class="cols" id="cols"></main>
-<p id="key"></p></div><div id="tip" role="tooltip"></div>
+<p id="key"></p></div><div id="list" role="dialog" hidden></div><div id="tip" role="tooltip"></div>
 <script>
 // What is shown comes whole from board.mjs at each change; `take(state)` is the only way in, whoever calls it. Every text from a file is
 // set as text. What this person saw last this browser keeps for each project.
@@ -117,11 +125,19 @@ const sign = (mood) => draw(SIGN[mood][1], 24, `sign s-${mood}`);
 const PC = { needs: 'g', works: 'g', paused: 'y', off: 'r' };
 const computer = (thread) => draw(`<path d="M13 6.5H6.5a2 2 0 0 0-2 2V16h15v-4M2.5 20h19"/><circle class="pc ${PC[thread]}" cx="19" cy="6" r="3.6"/>`);
 const KIND = { build: 'building', research: 'researching', check: 'checking', repair: 'repairing', some: 'at work' };
-const FACT = {
-  jobs: [(text) => { const [over, of] = String(text).split('/'); return of ? `${over} of ${many(Number(of), 'job')} done` : many(Number(over), 'job'); }, '<path d="M4 7l2 2 3.5-4M4 17l2 2 3.5-4M13 7h7M13 17h7"/>'],
-  pr: [(text) => `Pull request ${text}`, '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a4 4 0 0 0-4-4h-2.5M13.5 3.5L11 6l2.5 2.5"/>'],
-  added: [() => 'Added by the agent', '<path d="M12 4l1.8 6.2L20 12l-6.2 1.8L12 20l-1.8-6.2L4 12l6.2-1.8z"/>'],
+/** The checklist fills as tasks get done: its first tick, then the other; blue where one is in work. */
+const jobSign = (over, all, on) => draw(`<path class="${over ? 'ok' : on ? 'go-on' : ''}" d="M4 7l2 2 3.5-4"/><path class="${over === all ? 'ok' : over && on ? 'go-on' : ''}" d="M4 17l2 2 3.5-4"/><path d="M13 7h7M13 17h7"/>`);
+const PULL = '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/>';
+const pullSign = (how) => draw({ draft: `${PULL}<circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 6v.1M18 11v.1"/>`, merged: `${PULL}<circle cx="18" cy="13" r="2.5"/><path d="M6 8.5v7M6.3 8.5c.8 3 4 4.5 9.2 4.5"/>`, closed: `${PULL}<circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V11M15.5 3.5l5 5M20.5 3.5l-5 5"/>` }[how] ?? `${PULL}<circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a4 4 0 0 0-4-4h-2.5M13.5 3.5L11 6l2.5 2.5"/>`);
+/** What the person is asked to look at, as the sign on its button. */
+const LOOK = {
+  app: ['Open it to try', '<path class="full" d="M10 7.8v8.4l6.6-4.2z"/>'],
+  pic: ['Look at the pictures', '<rect x="6.8" y="7.5" width="10.4" height="9" rx="1.5"/><path d="M7.5 15l3-3 2.5 2.500 1.500-1.300 2.300 2.200"/>'],
+  doc: ['Read it', '<path d="M8.300 6.800h5l2.700 2.700v7.700H8.300zM10.300 11.800h3.700M10.300 14.300h3.700"/>'],
+  ask: ['Answer', '<path d="M7 8.300h10v6.400h-5.200L9.300 17v-2.300H7z"/>'],
 };
+const web = (url) => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
+const github = (url) => (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url) ? url : null);
 const LANES = ['Next', 'Working', 'Checking', 'Done'].map((name) => { const lane = make('section'); const head = make('h2', name); const count = make('span'); const col = make('div', '', 'col'); head.append(count); lane.append(head, col); $('cols').append(lane); return { count, col }; });
 
 let S = null; // what is shown
@@ -153,17 +169,19 @@ const mood = (card) => (/^(done|next)$/.test(card.state) ? card.state : card.thr
 /** The small line of a card. */
 function says(card) {
   if (card.ask) return card.ask;
+  if (card.look || card.state === 'need') return 'Needs your feedback';
   if (card.thread === 'needs') return card.say;
-  if (card.state === 'need') return 'Needs your feedback';
   if (!card.now && card.thread === 'paused' && /^(work|fix)$/.test(card.state)) return 'Paused';
   if (!card.now && card.thread === 'off' && /^(work|fix)$/.test(card.state)) return 'Not running';
   if (card.rests && !card.now && /^(work|fix)$/.test(card.state)) return `Last seen ${clock(card.rests)}`;
   return card.say || (card.after ? `after ${card.after}` : '');
 }
-/** Only an address of a thread at Claude is followed. */
+/** A way out is always a real link, since a page inside another one may not open a window. */
+function out(el, url) { el.href = url; el.target = '_blank'; el.rel = 'noopener noreferrer'; return el; }
+/** Only an address of a thread or a project at Claude is followed. */
 function link(el, page) {
-  if (/^https:\/\/claude\.ai\/code\/session_\w+$/.test(page)) el.href = page;
-  el.target = '_blank'; el.rel = 'noopener noreferrer'; el.dir = 'auto';
+  if (/^https:\/\/claude\.ai\/code\/(session_|project\/chan_)\w+$/.test(page)) out(el, page);
+  el.dir = 'auto';
   return el;
 }
 function paint(one, fresh) {
@@ -174,7 +192,7 @@ function paint(one, fresh) {
   const set = (at, text) => { if (at.textContent !== text) at.textContent = text; };
   set(one.title, card.title); hints(one.title, card.about, false);
   const say = says(card);
-  hints(one.say, card.state === 'need' ? card.say : '', false);
+  hints(one.say, card.look && !card.ask ? card.say : '', false);
   set(one.say, say || { done: 'Finished', next: 'Waiting' }[card.state] || '');
   // Who is at it: three faces at most, first one of each kind. A thread that rests is there with one.
   const live = card.state !== 'next' && card.state !== 'done';
@@ -183,26 +201,35 @@ function paint(one, fresh) {
   const n = kinds.reduce((sum, kind) => sum + crew[kind], 0);
   const faces = [...kinds, ...kinds.flatMap((kind) => Array(crew[kind] - 1).fill(kind))].slice(0, 3).sort((x, y) => kinds.indexOf(x) - kinds.indexOf(y));
   const dev = card.state === 'done' ? card.worked : live && card.thread !== 'done' ? card.thread : undefined;
-  const asks = card.state === 'need' && Boolean(card.tries);
-  const key = JSON.stringify([crew, dev, asks && card.title]);
+  // A permission is given in the thread; what wants an answer is asked in the chat of its project, where there is one.
+  const page = (!card.ask && card.look && card.project) || card.chats?.[0]?.page;
+  // A question is answered in the thread: no thread known, no button.
+  const look = card.ask || (card.look === 'ask' && !page) ? null : LOOK[card.look] && card.look;
+  const key = JSON.stringify([crew, dev, look, look && [card.title, card.tries, page]]);
   if (one.key !== key) {
     one.key = key;
-    const press = asks && make('button', '', 'start');
-    if (press) { press.type = 'button'; press.append(draw('<circle cx="12" cy="12" r="10"/><path d="M10 7.8v8.4l6.6-4.2z"/>')); hints(press, 'Open it to try', false); press.setAttribute('aria-label', `Open ${card.title} to try`); }
+    const to = look === 'app' ? web(card.tries) : look === 'ask' ? page : look && `/see?${encodeURIComponent(card.id)}`;
+    const press = look && make(to ? 'a' : 'button', '', 'start');
+    if (press) { if (!to) press.type = 'button'; else if (look === 'ask') link(press, to); else out(press, to); press.append(draw(`<circle cx="12" cy="12" r="10"/>${LOOK[look][1]}`)); hints(press, LOOK[look][0], false); press.setAttribute('aria-label', `${LOOK[look][0]}: ${card.title}`); }
     one.bots.replaceChildren(...(press ? [press] : []), ...(press ? [] : faces).map((kind) => draw(BOT, 24, `k-${kind}`)), ...(n > 3 && !press ? [make('em', `+${n - 3}`)] : []));
     hints(one.bots, card.now && !press ? kinds.map((kind) => `${crew[kind]} ${KIND[kind]}`).join(', ') : '');
     one.dev.replaceChildren(...(typeof dev === 'number' ? [draw(BOT), String(dev)] : dev ? [computer(dev)] : []));
     hints(one.dev, typeof dev === 'number' ? `${many(dev, 'agent')} worked on it` : dev ? `${S.computer}, ${{ g: 'connected', y: 'paused', r: 'not running' }[PC[dev]]}` : '');
   }
-  const list = [card.jobs && ['jobs', card.over === undefined || (card.col === 0 && !card.over) ? card.jobs : `${card.over}/${card.jobs}`], card.pr && ['pr', card.pr], card.added && ['added', '']].filter(Boolean);
   // Of several threads the one that waits for the person is opened, else the one that was last at it.
-  const page = card.chats?.[0]?.page;
-  const said = JSON.stringify([list, page, card.title, card.about]);
+  const said = JSON.stringify([card.jobs, card.over, how === 'works', card.pr, card.pull, card.pulled, card.added, page, card.title, card.about]);
   if (one.facts.dataset.key !== said) {
     one.facts.dataset.key = said;
-    one.facts.replaceChildren(...list.map(([name, text]) => { const its = make('i'); hints(its, FACT[name][0](text)); its.append(draw(FACT[name][1]), String(text)); return its; }));
+    const fact = (svg, text, tip, name, act) => { const its = make(act === 'list' ? 'button' : act ? 'a' : 'i', '', name); its.append(svg, text); hints(its, tip, !act); if (act) { if (act === 'list') its.type = 'button'; else out(its, act); its.dataset.act = act === 'list' ? act : 'pull'; its.setAttribute('aria-label', tip); } return its; };
+    const over = card.over ?? 0; const on = how === 'works' && over < card.jobs;
+    const held = document.activeElement?.parentNode === one.facts && document.activeElement.dataset.act;
+    one.facts.replaceChildren(
+      ...(card.jobs ? [fact(jobSign(over, card.jobs, on), card.col === 0 && !over ? String(card.jobs) : `${over}/${card.jobs}`, `${over} of ${many(card.jobs, 'task')} done${on ? ', one in work' : ''}`, '', 'list')] : []),
+      ...(card.pr ? [fact(pullSign(card.pulled), String(card.pr), `Pull request ${card.pr}${card.pulled ? `, ${card.pulled}` : ''}`, `pr-${card.pulled ?? 'unknown'}`, github(card.pull))] : []),
+      ...(card.added ? [fact(draw('<path d="M12 4l1.8 6.2L20 12l-6.2 1.8L12 20l-1.8-6.2L4 12l6.2-1.8z"/>'), '', 'Added by the agent', '')] : []));
+    if (held) one.facts.querySelector(`[data-act=${held}]`)?.focus({ preventScroll: true });
     one.go.replaceChildren(...(page ? [link(make('a', '', 'go'), page)] : []));
-    if (page) one.go.firstChild.setAttribute('aria-label', `${card.title}: open its thread`);
+    if (page) one.go.firstChild.setAttribute('aria-label', `${card.title}: open its ${page.includes('/project/') ? "project's chat" : 'thread'}`);
     if (card.about) (page ? one.go.firstChild : el).setAttribute('aria-description', card.about);
     if (page) el.removeAttribute('tabindex'); else el.tabIndex = 0;
   }
@@ -250,7 +277,7 @@ function glide(was, moved) {
     if (!moved.has(id)) { one.el.animate([{ transform: `translate(${X}px,${Y}px)` }, { transform: 'none' }], { id: 'glide', duration: 650, delay: 60 + Math.min(i, 12) * 25, fill: 'backwards', easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') || 'ease-out' }); continue; }
     // A lane cuts off what is in it: a card in flight is a copy above them all.
     const flies = one.el.cloneNode(true);
-    flies.setAttribute('aria-hidden', 'true'); flies.classList.add('flies');
+    flies.setAttribute('aria-hidden', 'true'); flies.inert = true; flies.classList.add('flies');
     for (const [name, px] of Object.entries({ left: to.left, top: to.top, width: to.width, height: to.height })) flies.style[name] = `${px}px`;
     document.body.append(flies);
     one.el.style.visibility = 'hidden';
@@ -287,6 +314,7 @@ function frame() {
   }
   threads();
   tell();
+  if (listed) fill();
 }
 
 /** The iterations in a line: folded, one before, the one that is looked at, one after, folded. At either end the place stays empty, so that the middle never jumps. */
@@ -318,9 +346,10 @@ function road(version) {
     its.setAttribute('aria-pressed', i === at);
     const tag = its.querySelector('.tag');
     if (tag) tag.className = `tag${one.out && !waits(one) ? ` out${won?.name === one.name ? ' settle' : ''}` : ''}`;
+    const begun = i === cur ? one.cards.filter((card) => !card.may && /^(1|2)$/.test(card.col)).length : 0;
     const extra = one.cards.filter((card) => card.may && card.state === 'done').length;
     // One piece for each line, the optional ones at the end.
-    [...its.firstChild.children].forEach((seg, k) => { const must = k < one.all; seg.className = `${must ? '' : 'may '}${k < (must ? one.done : one.all + extra) ? 'on' : ''}`; });
+    [...its.firstChild.children].forEach((seg, k) => { const must = k < one.all; seg.className = `${must ? '' : 'may '}${k < (must ? one.done : one.all + extra) ? 'on' : must && k < one.done + begun ? 'begun' : ''}`; });
   });
   const [before, after] = R.querySelectorAll('.gap'); before.hidden = at > 0; after.hidden = at < S.iterations.length - 1;
   for (const press of R.querySelectorAll('[data-fold]')) {
@@ -412,8 +441,15 @@ function move(version, some) {
 /** The one way in: the whole board as it is now. */
 function take(next) {
   // Elsewhere only an address can be tried: a page of the project is opened by board.mjs.
-  if (!home) for (const one of next.iterations.flatMap((its) => [its, ...its.cards])) if (one.tries === true) { delete one.tries; if (one.cards) one.cant = `Opens only on ${next.computer}`; }
+  if (!home) for (const one of [...next.iterations.flatMap((its) => [its, ...its.cards]), ...next.loose]) if (one.tries === true) { delete one.tries; if (one.cards) one.cant = `Opens only on ${next.computer}`; else one.look = 'ask'; } else if (!home && /^(pic|doc)$/.test(one.look)) one.look = 'ask';
   if (document.hidden && S) { waiting = next; return; }
+  if (S && next.id !== S.id) {
+    // Another project: nothing of this one goes along.
+    shut(); unhint(); clearTimeout(noteT);
+    S = see = won = waiting = null; lit = open = said = ''; offline = 0;
+    keep = { cols: null, outs: null };
+    cards.clear(); LANES.forEach(({ col }) => col.replaceChildren());
+  }
   const first = !S;
   const before = S?.current;
   // No finish line: what goes on is shown all the same.
@@ -458,13 +494,14 @@ function catchUp(gone, from) {
 
 // The play button opens the iteration that is looked at: one that is out, that very version; the one being worked on, what of it is
 // in main. Never a single line that isn't: that opens from its own card. Where nothing can be opened, its label says why.
-const T = make('button'); T.type = 'button'; T.id = 'try';
+const T = make('a'); T.id = 'try'; T.tabIndex = 0;
 T.append(draw('<circle class="base" cx="22" cy="22" r="19"/><circle class="bar" cx="22" cy="22" r="19" pathLength="100"/><path class="play" d="M18 14.5v15l12-7.5z"/>', 44));
 function tryButton(version) {
   if (!version || version.kind === 'none') { T.remove(); return; }
   if (!T.isConnected) document.querySelector('header').prepend(T);
   const can = version.tries;
   T.setAttribute('aria-disabled', !can && !version.how);
+  if (web(can)) { out(T, can); T.removeAttribute('role'); } else { T.removeAttribute('href'); T.setAttribute('role', 'button'); }
   T.className = won?.out && won.name === version.name ? 'won' : '';
   T.querySelector('.bar').style.strokeDashoffset = 100 - (version.all ? 100 * version.done / version.all : 0);
   const name = version.tag ?? version.label;
@@ -472,20 +509,44 @@ function tryButton(version) {
   hints(T, text, false);
   T.setAttribute('aria-label', text);
 }
-/** Opens what stands in a card or an iteration: an address here, a page of the project through board.mjs. */
-function start(one, id) {
-  if (typeof one.tries === 'string') { if (/^https?:\/\//i.test(one.tries)) window.open(one.tries, '_blank', 'noopener,noreferrer'); }
-  else fetch('/try', { method: 'POST', body: id }).then((its) => { if (!its.ok) note('That page is not there any more.'); }, () => {});
-}
+/** A page of the project: only board.mjs can open it. */
+const start = (id) => fetch('/try', { method: 'POST', body: id }).then((its) => { if (!its.ok) note('That page is not there any more.'); }, () => {});
 T.onclick = () => {
   const version = shown();
-  if (version.tries) start(version, `iteration ${version.name}`);
+  if (T.hasAttribute('href')) return;
+  if (version.tries) start(`iteration ${version.name}`);
   else if (version.how) navigator.clipboard.writeText(version.how).then(() => note(`Copied: ${version.how}`), () => note(version.how));
 };
+T.onkeydown = (event) => { if (/^( |Enter)$/.test(event.key) && !T.hasAttribute('href')) { event.preventDefault(); T.click(); } };
+
+let listed = null; // whose tasks are laid open
+const shut = () => { if (listed) listed.facts.querySelector('[data-act=list]')?.setAttribute('aria-expanded', false); listed = null; $('list').hidden = true; };
+const WORD = { done: 'done', works: 'in work', begun: 'begun', next: 'next' };
+function fill() {
+  $('list').setAttribute('aria-label', `Tasks of ${listed.card.title}`);
+  $('list').replaceChildren(...(listed.card.tasks ?? []).map(({ title, state }) => { const row = make('div'); const name = make('span', title); name.dir = 'auto'; row.append(sign(state === 'begun' ? 'next' : state), name, make('em', WORD[state])); return row; }));
+}
+function unfold(one, press) {
+  if (listed === one) { shut(); return; }
+  shut(); unhint(); listed = one; fill();
+  press.setAttribute('aria-expanded', true);
+  const L = $('list'); L.hidden = false;
+  const at = press.getBoundingClientRect(); const was = one.el.getBoundingClientRect(); const h = L.offsetHeight;
+  L.style.left = `${Math.max(8, Math.min(innerWidth - L.offsetWidth - 8, at.left - 9))}px`;
+  L.style.top = `${at.bottom + h + 14 > innerHeight ? Math.max(8, at.top - h - 8) : at.bottom + 8}px`;
+  const watch = () => { if (listed !== one) return; const now = one.el.getBoundingClientRect(); if (!one.el.isConnected || Math.abs(now.top - was.top) > 2 || Math.abs(now.left - was.left) > 2) shut(); else requestAnimationFrame(watch); };
+  requestAnimationFrame(watch);
+}
+// Each sign that can be pressed opens its own; the rest of the card opens its thread.
 document.addEventListener('click', (event) => {
-  const el = event.target.closest('.card .start')?.closest('.card');
+  const el = event.target.closest('.card'); const press = event.target.closest('.card :is(button, .facts a, a.start)');
   const one = el && [...cards.values()].find((its) => its.el === el);
-  if (one?.card.tries) start(one.card, one.card.id);
+  if (listed && !event.target.closest('#list') && press?.dataset.act !== 'list') shut();
+  if (!one) return;
+  const { card } = one;
+  if (press?.dataset.act === 'list') unfold(one, press);
+  else if (press) { if (press.localName === 'button') start(card.id); }
+  else if (event.target.closest('.card :is([data-tip], b, small)')) el.querySelector('a.go')?.click();
 });
 
 $('road').onclick = (event) => {
@@ -549,9 +610,7 @@ document.addEventListener('pointerover', (event) => {
 document.addEventListener('focusin', ({ target }) => { if (!target.matches(':focus-visible')) return; const its = target.closest('.card')?.querySelector('b') ?? target; if (saying(its)) hint(its); });
 for (const name of ['focusout', 'pointerdown', 'pointerleave']) document.addEventListener(name, unhint);
 document.addEventListener('scroll', unhint, true);
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') unhint(); });
-// A sign lies above the link of its card, and a press on it is one on the card.
-document.addEventListener('click', (event) => { if (!event.target.closest('.start') && event.target.closest('.card :is([data-tip], b, small)')) event.target.closest('.card').querySelector('.go a, a.go')?.click(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { unhint(); shut(); } });
 // What moved while they were away keeps its dot until they leave again.
 document.addEventListener('visibilitychange', () => { if (document.hidden) for (const one of cards.values()) { one.moved = false; one.el.classList.remove('moved'); } else if (waiting) take(waiting); });
 setInterval(() => { if (!document.hidden) for (const one of cards.values()) paint(one, one.el.classList.contains('new')); }, 30000);

@@ -290,11 +290,37 @@ test('a pull request counts where its command was seen, and a draft is still wor
   assert.equal(at.card(ORDERS).pr, undefined);
   gh('gh pr create --draft --fill', 43);
   assert.deepEqual([at.card(ORDERS).pr, at.card(ORDERS).state], [43, 'work']);
+  assert.equal(at.card(ORDERS).pull, 'https://github.com/ana/shop/pull/43');
+  assert.deepEqual(at.card(ORDERS).tasks, [{ title: 'The list for the baker', state: 'works' }]);
   gh('gh pr ready', 43);
   at.note('Stop');
   assert.deepEqual([at.card(ORDERS).say, at.card(ORDERS).state], ['Pull request 43 waits to go in', 'check']);
 });
 
+
+test('what wants an answer names what to look at, and the chat of its project', async () => {
+  const at = await shop({ 'new.html': '', 'a.png': '', 'b.png': '', 'notes.md': '', 'setup.exe': '' });
+  fs.writeFileSync(path.join(at.top, 'out.png'), '');
+  at.note('SessionStart', { source: 'startup' });
+  at.begin();
+  const page = path.join(at.root, TREE, '.aep/jobs/12-orders.md');
+  const see = (needs) => { fs.writeFileSync(page, job('The list', ORDERS, `- needs you: ${needs}\n`)); const { look, tries, files } = at.card(ORDERS); return [look, tries?.url ?? (tries ? path.basename(tries.file) : files?.map((file) => path.basename(file)))]; };
+  for (const name of ['new.html', 'a.png', 'b.png', 'notes.md']) fs.writeFileSync(path.join(at.root, TREE, name), '');
+  assert.deepEqual(see('try it at http://localhost:5173/day'), ['app', 'http://localhost:5173/day']);
+  assert.deepEqual(see('look at new.html and a.png'), ['app', 'new.html']);
+  assert.deepEqual(see('a.png or b.png, or `a.png` again?'), ['pic', ['a.png', 'b.png']]);
+  assert.deepEqual(see('read notes.md'), ['doc', ['notes.md']]);
+  for (const none of ['which colour?', 'see gone.png', 'run setup.exe', 'see ../../../../out.png', `see ${path.join(at.top, 'out.png')}`]) assert.deepEqual(see(none), ['ask', undefined], none);
+  // Words that only quote a project, or stand in what a tool gave, name none.
+  const wake = (id) => `<wake reason="new">\n<project id="${id}" name="Shop">\n</project></wake>`;
+  assert.equal(at.card(ORDERS).project, undefined);
+  at.chat.person(`look: ${wake('chan_quoted')}`);
+  at.chat.add({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: wake('chan_tool') }] } });
+  at.chat.add({ type: 'attachment', message: { role: 'user', content: wake('chan_file') } });
+  assert.equal(at.card(ORDERS).project, undefined);
+  at.chat.person(wake('chan_01Shop'));
+  assert.equal(at.card(ORDERS).project, 'https://claude.ai/code/project/chan_01Shop');
+});
 
 test('no number where somebody may have been missed, and nothing where nothing is known', async () => {
   const at = await shop({ '.aep/jobs/done/9-mail.md': job('Mail', MAIL), '.aep/jobs/14-cancel.md': job('Cancelling', 'Cancel an order', '- waits for: 12-orders\n'), '.aep/jobs/15-odd.md': job('Something else', 'none') });

@@ -8,7 +8,7 @@ not the whole. Larger than one change: it has a finish line, and each change a p
 
 - serves: <the line of `.aep/finish.md`, or the goal of the project, or "none", which is no reason to stop>
 - waits for: <a job that has to be in main first; else leave this out>
-- needs you: <only while the person has to do something, such as: try the payment at http://localhost:5173/pay>
+- needs you: <only while the person has to do something, and what to look at by its address or its file, such as: try the payment at http://localhost:5173/pay; or: pick one of sign-a.png and sign-b.png>
 
 <The person named several wishes: each is a line. A new wish is a new line, a changed mind
 replaces one, and one that is left out says who decided it.>
