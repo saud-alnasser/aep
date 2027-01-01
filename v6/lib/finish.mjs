@@ -15,6 +15,9 @@ export function outside(root) {
   return [...names].map((name) => path.join(home(), 'outside', name));
 }
 
+/** A page of the project in `.aep/`; where it has none, the person's own of that name in `~/.aep/outside/`. */
+export const own = (root, name) => [path.join(root, '.aep'), ...fs.existsSync(path.join(root, '.aep')) ? [] : outside(root)].map((folder) => path.join(folder, name)).find((file) => fs.existsSync(file)) ?? null;
+
 /** The entries under each heading, a broken line put together again. What is in <…> is the form's own. */
 export function parts(text) {
   const all = Object.create(null);

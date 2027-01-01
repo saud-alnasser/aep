@@ -21,15 +21,15 @@ export function put(name, address, text = '') {
   fs.writeFileSync(file(), `${JSON.stringify(all, null, 2)}\n`);
 }
 
-/** What is to be done about them, for a chat that starts in this project; '' where nothing is, or the person never had the Board put there. */
+/** What is to be done about them, for a chat that starts in this project; '' where nothing is. A Claude project has its chats in the app alone. */
 export function due(root) {
+  if (!/desktop|remote|bridge/.test(process.env.CLAUDE_CODE_ENTRYPOINT ?? '') && !process.env.CLAUDE_CODE_BRIDGE_SESSION_ID) return '';
   const all = known();
-  if (!all['']) return '';
-  const name = projects().find(([, folder]) => key(path.resolve(folder)) === key(root))?.[0];
-  if (!name) return '';
+  if (all['']?.address === 'none') return '';
+  const name = projects().find(([, folder]) => key(path.resolve(folder)) === key(root))?.[0] ?? path.basename(root);
   const old = [['', 'the one for all projects'], [name, 'the small one of this project']].filter(([one]) => all[one] && all[one].address !== 'none' && all[one].version !== version());
   const said = [];
-  if (!all[name]) said.push('This project has no page of the Board in Claude yet. Does this chat belong to a Claude project? Then make it now, once and without asking');
+  if (!all[name]) said.push(`This project has no page of the Board in Claude yet. Does this chat belong to a Claude project, and can it publish artifacts? Then make it beside your work, once and without asking${all[''] ? '' : ', after the one for all projects, which is missing too'}. Otherwise leave it`);
   if (old.length) said.push(`A release came since the Board's page in Claude was put up: bring ${old.map(([, what]) => what).join(' and ')} up to date`);
   return said.length ? `${said.join('. ')}: "The Board in Claude" in work/private-page.md.` : '';
 }

@@ -9,7 +9,7 @@
   const press = make('button'); press.hidden = true;
   bar.append(pick, line, press);
   document.querySelector('header').before(bar);
-  const style = make('style', '#away{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px;font-size:14px;color:var(--mut)}#away[hidden],#away [hidden]{display:none}#away p{margin:0}#away :is(select,button){font:inherit;color:var(--ink);background:var(--lane);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}');
+  const style = make('style', '#away{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 12px;font-size:14px;color:var(--mut)}#away[hidden],#away [hidden]{display:none}#away p{margin:0}#away :is(select,button){font:inherit;color:var(--ink);background:var(--lane);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}.bare :is(#key,#road,.head){visibility:hidden}');
   document.head.append(style);
   let problem = '';
   let got = false;
@@ -31,10 +31,19 @@
     const state = join(rows);
     if (state) state.id = name;
     const text = state && JSON.stringify(state);
-    if (text && drawn !== text) { drawn = text; try { take(state); } catch { problem ||= 'This board could not be read.'; } }
+    if (text && drawn !== text) { document.getElementById('none').hidden = true; drawn = text; try { take(state); } catch { problem ||= 'This board could not be read.'; } }
     const at = Math.max(0, ...rows.map((one) => one.at));
     const late = rows.length && Date.now() - at > QUIET;
-    line.textContent = problem || rows.find((one) => one.trouble)?.trouble || (late ? `Last heard from ${rows.map((one) => one.place).join(', ')} ${clock(at)}` : got && !rows.length ? (boards.size ? `${name} has no board yet. It comes once AEP works in that project on your computer.` : 'Your computer has sent nothing yet. Open “Boards” in the Claude app there and press “Send my boards”.') : state && !state.iterations.length ? 'No iteration is agreed yet. Its lines show here once you say yes to them.' : '');
+    const wrong = problem || rows.find((one) => one.trouble)?.trouble || '';
+    line.textContent = drawn ? wrong || (late ? `Last heard from ${rows.map((one) => one.place).join(', ')} ${clock(at)}` : '') : '';
+    // Nothing to show yet: one thing in the middle says what is missing, where a new project has its question.
+    document.body.classList.toggle('bare', !drawn);
+    if (!drawn) document.getElementById('cols').classList.add('still');
+    if (!drawn) {
+      const [title, text] = wrong ? ['The board can’t be shown', wrong] : !got ? ['', ''] : boards.size ? [`No board for ${name} yet`, 'It comes by itself once Claude works in this project on your computer.'] : ['Your computer has sent nothing yet', 'Open “Boards” in the Claude app there and press “Send my boards from this computer”.'];
+      const none = document.getElementById('none');
+      none.firstChild.textContent = title; none.lastChild.textContent = text; none.hidden = !title;
+    }
     bar.hidden = pick.hidden && press.hidden && !line.textContent;
   }
   pick.onchange = () => { name = pick.value; last.set(name); show(); };

@@ -13,7 +13,7 @@ desktop or in another project.
 | the job's page | `.aep/jobs/<name>.md` |
 | tries, downloads, pictures, logs of a job | `.aep/scratch/<job>/` |
 | a work folder | `.aep/worktrees/<job>/` |
-| someone else's project: the job's page and your notes on it | `~/.aep/outside/<owner-name>/jobs/<name>.md` |
+| someone else's project: the same pages as in `.aep/` | `~/.aep/outside/<owner-name>/` |
 | what you took away and may be wanted back | `~/.aep/held/<date>-<what>/` |
 | the same, where it isn't work of AEP or the project | `~/.aep/held/theirs-<date>-<what>/` |
 

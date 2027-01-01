@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ended, standing } from './check.mjs';
-import { counted, gather, lacks, named, outside, parts } from './finish.mjs';
+import { counted, gather, lacks, named, outside, own as ownPage, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
 import { folders, jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
@@ -559,7 +559,7 @@ export function board(from, clean = (text) => text) {
     if (own) return { tries: own };
     const now = one.kind === 'now' || (newest && !one.out);
     if (!now && !(one.out && unchanged(one.tag, its))) return { cant: `${one.tag ?? one.label} can't be opened any more` };
-    const whole = /^(?:- *)?try: *([^<\s].*)$/mi.exec(said(path.join(root, '.aep/project.md')) ?? '')?.[1].trim();
+    const whole = /^(?:- *)?try: *([^<\s].*)$/mi.exec(said(ownPage(root, 'project.md') ?? '') ?? '')?.[1].trim();
     if (!whole) return { cant: now && !one.done ? 'Not built yet' : 'Nothing to open yet' };
     const where = toTry(whole, root, root);
     if (where) return { tries: where };
@@ -588,7 +588,7 @@ export function board(from, clean = (text) => text) {
     const OF = /(?:^|\.? )(i\d+|v\d[\w.+-]*?)\.?$/;
     const was = Object.entries(parts(list ?? '')).filter(([name]) => !/^(|iterations)$/.test(name)).flatMap(([, entries]) => entries).filter((one) => !/\bProposed\.?$/.test(one)).map((entry) => { const one = line(entry, OF); return { ...one, n: one.end ?? null }; });
     const known = [...now.map(([one]) => one), ...was];
-    const pages = [...jobPages(), ...outside(root).flatMap((folder) => names(path.join(folder, 'jobs')).filter((one) => one.endsWith('.md')).map((name) => ({ name, file: path.join(folder, 'jobs', name), tree: null, state: 'open' })))];
+    const pages = [...jobPages(), ...outside(root).flatMap((folder) => [['jobs', 'open'], ['jobs/done', 'main']].flatMap(([where, state]) => names(path.join(folder, where)).filter((one) => one.endsWith('.md')).map((name) => ({ name, file: path.join(folder, where, name), tree: null, state }))))];
     const jobs = pages.map((one) => { const job = jobNow(one, all, its); return { ...job, lines: served(job.serves, known).map((found) => found.text) }; });
     const threads = threadsOf(all, jobs);
     const title = far?.title && !far.title.startsWith('<') ? far.title : null;
@@ -642,9 +642,9 @@ export function board(from, clean = (text) => text) {
     const all = folders(root); const trees = all.slice(1);
     const store = its?.store ?? root;
     const own = names(path.join(store, 'worktrees')).map((name) => mark(path.join(store, 'worktrees', name, 'logs/HEAD')));
-    const files = [...homes(root).flatMap((one) => ['finish.md', 'iterations.md', ...names(path.join(one, 'features')).map((name) => `features/${name}`)].map((name) => `${name} ${mark(path.join(one, name))}`)), ...trees.map((one) => mark(path.join(one, '.aep/finish.md'))), mark(path.join(root, '.aep/project.md'))];
+    const files = [...homes(root).flatMap((one) => ['finish.md', 'iterations.md', ...names(path.join(one, 'features')).map((name) => `features/${name}`)].map((name) => `${name} ${mark(path.join(one, name))}`)), ...trees.map((one) => mark(path.join(one, '.aep/finish.md'))), mark(ownPage(root, 'project.md') ?? '')];
     const jobs = jobsOf(root, all).map((one) => `${one.file} ${one.at} ${one.state}`);
-    const away = outside(root).flatMap((one) => names(path.join(one, 'jobs')).map((name) => mark(path.join(one, 'jobs', name))));
+    const away = outside(root).flatMap((one) => ['jobs', 'jobs/done'].flatMap((where) => names(path.join(one, where)).map((name) => `${where} ${name} ${mark(path.join(one, where, name))}`)));
     const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.act, one.question, one.chat, one.helpers.map((helper) => [helper.kind, helper.act])])}`);
     return JSON.stringify([its?.branch, mark(path.join(store, 'logs/HEAD')), mark(path.join(store, 'packed-refs')), ['main', 'master', 'trunk'].map((one) => mark(path.join(store, 'refs/remotes/origin', one))), trees, mark(path.join(store, 'aep/checks')), new Date().getDate(), own, files, jobs, away, live]);
   }

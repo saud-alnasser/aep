@@ -7,8 +7,8 @@ when: a project that already does something gets its first finish line, moves up
 
 When this is done it looks as if it had begun with a finish line. Its stage, its goals and its users stay as they
 are. One job, and its product isn't changed by it. It is the same from version 5, after its move (`node <AEP>/setup.mjs --from-5 <project>`), and from an early 6.
-Someone else's project: only read, and all of it stands outside the project (`work/someone-elses-project.md`).
-Nothing is posted, closed or labelled there.
+Someone else's project: only read, and its pages stand outside it (`work/someone-elses-project.md`); of their documents and issues
+nothing is taken apart. Nothing is posted, closed or labelled there.
 
 1. **What it does:** `.aep/features/`, a page for each feature, from the product and its code as the end of `<AEP>/forms/features.md` says. An old list
    or spec is a hint where to look and no proof: what it calls done is tried, or has a test that you read and that passes.

@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ask, inMain, isMain, project } from '../lib/git.mjs';
 import { named } from '../lib/check.mjs';
-import { all as lines, early, inWords, outside } from '../lib/finish.mjs';
+import { all as lines, early, inWords, outside, own } from '../lib/finish.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
 import { due } from '../lib/pages.mjs';
@@ -29,7 +29,7 @@ function loaded(root) {
 }
 
 function rules(root) {
-  const page = read(path.join(root, '.aep/project.md'));
+  const page = read(own(root, 'project.md') ?? '');
   const line = (name) => new RegExp(`^(?:- *)?${name}: *(.+)$`, 'mi').exec(page)?.[1];
   const free = /^((pre-)?alpha|beta)\b/i.test(line('stage') ?? '') && /^(none|nobody)\b/i.test(line('users') ?? '');
   const said = [`This project's stage: ${line('stage') ?? 'written nowhere, so treat it as live unless it is new and empty'}. Its users: ${line('users') ?? 'written nowhere'}. Its kind: ${line('kind') ?? 'written nowhere'}. ${free ? 'So a change goes in by itself unless its risk is high' : `A change goes in by itself up to this risk: ${line('auto-merge') ?? 'low'}`}.`];
@@ -41,6 +41,11 @@ function rules(root) {
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
   for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, a page for each feature in \`features/\`: open only those you touch. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
+  // In a project without AEP others change what it does and write no page: said from where somebody last looked.
+  const seen = !fs.existsSync(path.join(root, '.aep')) && /^(?:- *)?seen: *([0-9a-f]{7,40})\b/mi.exec(page)?.[1];
+  const head = seen && ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'].find((ref) => ask(root, 'rev-parse', '--verify', '-q', ref) !== null);
+  const since = head && Number(ask(root, 'rev-list', '--count', '--first-parent', `${seen}..${head}`) ?? 0);
+  if (since) said.push(`${since} change${since === 1 ? '' : 's'} came into its main since its pages were last held against it, at ${seen.slice(0, 9)}: work/someone-elses-project.md says what to do.`);
   const old = early(path.join(root, '.aep'));
   if (old) said.push(`In .aep/ ${old}.`);
   const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
@@ -62,7 +67,7 @@ function notes(root) {
     });
   };
   const home = process.env.AEP_HOME ?? path.join(os.homedir(), '.aep');
-  const all = [...list(path.join(root, '.aep/notes'), '.aep/notes/'), ...list(path.join(home, 'notes'), '~/.aep/notes/')];
+  const all = [...list(path.join(root, '.aep/notes'), '.aep/notes/'), ...outside(root).flatMap((one) => list(path.join(one, 'notes'), `~/.aep/outside/${slashes(path.relative(path.join(home, 'outside'), one))}/notes/`)), ...list(path.join(home, 'notes'), '~/.aep/notes/')];
   if (!all.length) return '';
   const said = ['Notes, each with its moment. Open those whose moment has come.'];
   while (all.length && said.join('\n').length + all[0].length < MOST - 200) said.push(all.shift());
@@ -145,7 +150,7 @@ function started(root, input, five) {
   if (five || input.hook_event_name === 'SubagentStart') return job(root, input, five);
   const its = project(root);
   maybe(() => { if (its) keepOut(its); });
-  return [maybe(() => room(root)), maybe(() => its && finished(its)), maybe(() => (input.source === 'startup' ? due(root) : '')), job(root, input, five)].filter(Boolean).join('\n\n');
+  return [maybe(() => room(root)), maybe(() => its && finished(its)), maybe(() => (input.source === 'startup' && its ? due(its.root) : '')), job(root, input, five)].filter(Boolean).join('\n\n');
 }
 
 /** What must not keep the job from coming back. */

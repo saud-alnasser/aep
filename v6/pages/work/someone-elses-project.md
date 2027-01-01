@@ -5,12 +5,24 @@ when: the project belongs to someone else: a job there begins, its rules are rea
 
 **How sure:** written from sources and practice; no test job has used this page yet.
 
-Their rules lead for all they see. The person's own likes count only in how you talk with
-the person. **Nothing of AEP goes into their files, branches or texts.** The job's page and
-your notes stand in `~/.aep/outside/<owner-name>/jobs/<name>.md` (as in `ana-shop` for `ana/shop`), and what they teach there
-stays there. Several jobs: your own part has a finish line there too, `finish.md` beside `jobs/`, as `work/finish-line.md`
-says. It holds only what the person wants done there; what the product does is theirs to list, and
-you add no feature of your own.
+Their rules lead for all they see, and the person works there as well as in a project of their own. **Nothing of AEP goes into
+their files, branches or texts.**
+
+## Where your pages stand
+
+In `~/.aep/outside/<owner-name>/` (`ana-shop` for `ana/shop`), with the same files as an `.aep/` and read by the same programs and
+the Board. Each is made when there is something for it:
+
+- `jobs/<name>.md` for a job that has a page; once theirs is merged or turned down it goes to `jobs/done/`. `notes/` for what would have to be found out again.
+- `finish.md` and `iterations.md` once the person has more than one thing to do there: only their own part, as `work/finish-line.md` says.
+  Propose nothing for their product.
+- `features/` for the whole product, as if the project had AEP, made the way `work/half-built.md` says under 1. It starts with the first
+  `finish.md` or when the person asks for it, never for one small fix, where it would cost more than the fix.
+- `project.md` beside them, with `stage`, `users`, `try`, and `seen: <commit>`, the commit of their main that the pages were last held against.
+
+Others change the product and write no page. When the start of a chat counts changes since `seen`, and you go on with more than a small fix:
+`git log --first-parent <seen>..<their main>`, set right the pages those touch, a new feature gets one, one that is gone loses its, then the new `seen`.
+It is their product: nothing of it is "not agreed".
 
 ## Before the first line
 

@@ -73,9 +73,12 @@ test('each page of the Board is put up once, and a chat hears when one is missin
   const at = toy(); all.push(at);
   const feed = (...args) => at.run('lib/feed.mjs', {}, args);
   const hears = (source = 'startup') => at.start('job', { source });
+  Object.assign(at.env, { CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_BRIDGE_SESSION_ID: '' });
   fs.mkdirSync(at.env.AEP_HOME, { recursive: true });
   fs.writeFileSync(path.join(at.env.AEP_HOME, 'projects.md'), `- shop: ${at.root.replaceAll('\\', '/')}\n`);
-  assert.doesNotMatch(hears(), /Board/, 'never put there: nothing is said');
+  assert.doesNotMatch(hears(), /Board/, 'a terminal has no Claude project');
+  at.env.CLAUDE_CODE_ENTRYPOINT = 'claude-desktop';
+  assert.match(hears(), /once and without asking, after the one for all projects/);
   assert.equal(feed('page', 'shop').code, 1);
   assert.ok(fs.existsSync(feed('page').out.trim()));
   assert.equal(feed('up', 'https://example.com/x').code, 1);
@@ -92,6 +95,10 @@ test('each page of the Board is put up once, and a chat hears when one is missin
   assert.doesNotMatch(hears('compact'), /Board/);
   feed('page'); feed('page', 'shop');
   assert.doesNotMatch(hears(), /Board/, 'a release that left the page as it was asks for nothing');
+  fs.writeFileSync(path.join(at.env.AEP_HOME, 'projects.md'), ''); fs.writeFileSync(notes, '{}');
+  assert.match(hears(), /no page of the Board/, 'a project that stands in no list has one too');
+  feed('up', 'none');
+  assert.doesNotMatch(hears(), /Board/, 'they want none');
 });
 
 /** away.js as the page runs it, with Claude, the clock and the reader played. */
@@ -100,10 +107,10 @@ async function sender() {
   const beats = []; const wrote = []; const child = { stdout: {}, stderr: {} }; let heard; const told = [];
   const on = (its) => (what, then) => { its[what] = then; };
   const its = { on: on(child), stdout: { on: on(child.stdout) }, stderr: { on: on(child.stderr) } };
-  const element = () => ({ setAttribute() {}, append() {}, before() {}, replaceChildren() {}, options: [], hidden: false });
+  const element = () => ({ setAttribute() {}, append() {}, before() {}, replaceChildren() {}, options: [], hidden: false, classList: { toggle() {}, add() {} }, firstChild: {}, lastChild: {} });
   const waits = [];
   const play = {
-    make: element, clock: String, take() {}, document: { querySelector: element, head: element() }, location: { hash: '' }, localStorage: { getItem: () => null }, addEventListener() {}, Option: Object,
+    make: element, clock: String, take() {}, document: { querySelector: element, head: element(), body: element(), getElementById: element }, location: { hash: '' }, localStorage: { getItem: () => null }, addEventListener() {}, Option: Object,
     setInterval: (then, every) => { if (every === 60_000) beats.push(then); }, setTimeout: (then, after) => { waits.push([then, after]); return waits.length; }, clearTimeout: (one) => { if (one) waits[one - 1] = null; },
     Date: class extends Date { static now() { return clock; } }, crypto: { randomUUID: () => 'one' },
     claude: { use: async (what) => ({ db: { collection: () => ({ onSnapshot() {} }), doc: (name) => ({ set: async (one) => { wrote.push({ name, ...one }); }, delete: async () => {} }) }, desktop: { permissions: { state: async () => 'granted' }, childProcess: { spawn: () => its } }, embed: { input: () => ({}), onInput: (then) => { heard = then; }, emit: (one) => told.push(one) } })[what] },
@@ -145,4 +152,45 @@ test('what the person said goes once: without a word from the small page it stay
   its.door().send('no').then((ok) => { end = ok; });
   its.waits.findLast((one) => one?.[1] === 15_000)[0]();
   await null; await null; assert.equal(end, false);
+});
+
+test('before anything was sent, the page says what is missing, and for which project', () => {
+  const away = fs.readFileSync(path.join(HERE, 'lib/board/away.js'), 'utf8');
+  for (const one of ['Your computer has sent nothing yet', 'No board for ${name} yet', 'Last heard from']) assert.ok(away.includes(one), one);
+});
+
+test('a project without AEP has its board too: its threads, and the pages that stand for it in ~/.aep, with nothing written into it', async () => {
+  const at = toy({ files: { 'README.md': '# Theirs\n' } }); all.push(at);
+  Object.assign(process.env, { AEP_TEST_ROOT: at.top, AEP_HOME: at.env.AEP_HOME, CLAUDE_CONFIG_DIR: at.env.CLAUDE_CONFIG_DIR, GIT_CONFIG_GLOBAL: at.env.GIT_CONFIG_GLOBAL });
+  const { feed } = await import('../lib/feed.mjs');
+  Object.assign(at.env, { CLAUDE_PID: String(process.pid), CLAUDE_CODE_BRIDGE_SESSION_ID: 'session_01AbC' });
+  for (const event of ['SessionStart', 'UserPromptSubmit']) assert.equal(at.run('hooks/note.mjs', { hook_event_name: event, session_id: 's1', transcript_path: at.record, cwd: at.root, source: 'startup', prompt: 'hello' }).code, 0);
+  const put = (file, text) => { const its = path.join(at.env.AEP_HOME, file); fs.mkdirSync(path.dirname(its), { recursive: true }); fs.writeFileSync(its, text); };
+  fs.mkdirSync(path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions'), { recursive: true });
+  fs.writeFileSync(path.join(at.env.CLAUDE_CONFIG_DIR, 'sessions', `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: 's1', cwd: at.root, status: 'busy', entrypoint: 'claude-desktop', name: 'A question', bridgeSessionId: 'session_01Xy' }));
+  put('projects.md', `- theirs: ${at.root.replaceAll('\\', '/')}\n`);
+  put('wishes.md', '# WISH\n'); put('notes/one.md', '---\nwhen: NOTE\n---\n');
+  const said = []; const look = () => { said.length = 0; feed((one) => said.push(one))(); return said[0].state; };
+  const alone = look();
+  assert.deepEqual([alone.iterations.length, alone.loose.length], [0, 1]);
+  const name = path.basename(at.root);
+  put(`outside/${name}/finish.md`, '# Theirs: iteration 1, a door\n\n- agreed: 2027-01-01, 1 line\n\n## must\n\n- [ ] A door opens\n');
+  put(`outside/${name}/jobs/1-door.md`, '# The door\n\n## goal\n\n- serves: A door opens\n');
+  put(`outside/${name}/features/see.md`, '---\narea: shop\niteration: i1\n---\n# See the bread\n');
+  put(`outside/${name}/iterations.md`, '# Iterations\n\n- i1, accepted 2026-12-01, out as 1.0.0: bread\n');
+  put(`outside/${name}/jobs/done/0-sign.md`, '# The sign\n\n## goal\n\n- serves: nothing\n');
+  const first = at.git('rev-parse', 'HEAD').trim();
+  put(`outside/${name}/project.md`, `- stage: beta\n- seen: ${first}\n`);
+  put(`outside/${name}/notes/odd.md`, '---\nwhen: the door sticks\n---\n');
+  assert.doesNotMatch(at.start('rules'), /came into its main/);
+  at.put({ 'README.md': '# Theirs, more\n' }); at.git('commit', '-qam', 'more');
+  assert.match(at.start('rules'), /stage: beta[\s\S]*1 change came into its main/);
+  assert.match(at.start('notes'), /outside\/[^/]+\/notes\/odd\.md`: the door sticks/);
+  const more = look();
+  assert.deepEqual(more.iterations.flatMap((one) => one.cards).map((one) => one.title).sort(), ['A door opens', 'See the bread']);
+  assert.ok(!more.loose.some((one) => one.title === 'The sign' && one.state !== 'done'));
+  assert.equal(more.iterations.find((one) => /i1|iteration 1/i.test(one.name))?.cards.length > 0, true);
+  assert.doesNotMatch(JSON.stringify([alone, more]), /WISH|NOTE/);
+  assert.ok(!fs.existsSync(path.join(at.root, '.aep')));
+  assert.equal(at.git('status', '--porcelain'), '');
 });

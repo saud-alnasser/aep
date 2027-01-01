@@ -113,7 +113,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (what === 'page' || what === 'up') {
     const [name = ''] = what === 'up' ? more.slice(1) : more;
     const address = what === 'up' ? more[0] : known()['']?.address;
-    const wrong = name && !projects().some(([one]) => one === name) ? `${name} is no project in ~/.aep/projects.md: write its line there first.` : what === 'up' && !/^(none|https:\/\/claude\.ai\/artifact\/[\w-]+)$/.test(address ?? '') ? 'Use: feed.mjs up <https://claude.ai/artifact/...> [<project>]' : name && !known()[''] && what === 'page' ? 'The page for all projects comes first: feed.mjs page' : '';
+    const wrong = name && address !== 'none' && !projects().some(([one]) => one === name) ? `${name} is no project in ~/.aep/projects.md: write its line there first.` : what === 'up' && !/^(none|https:\/\/claude\.ai\/artifact\/[\w-]+)$/.test(address ?? '') ? 'Use: feed.mjs up <https://claude.ai/artifact/...> [<project>]' : name && !known()[''] && what === 'page' ? 'The page for all projects comes first: feed.mjs page' : '';
     if (wrong) { console.error(wrong); process.exit(1); }
     const text = name ? small(name, known()['']?.address) : page();
     if (what === 'up') { put(name, address, text); console.log('noted'); } else {
