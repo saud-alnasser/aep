@@ -67,7 +67,8 @@ Where what agents read has changed, `node evals/run.mjs` runs once before it, as
 it shows is looked at.
 
 A release raises `version.txt`: an installed AEP reads that line on `main` to say that a newer one is out. Forgotten, nobody hears of
-the release.
+the release. The file never moves and is never renamed: copies that are out ask for it there, and a second one for the older copies is a
+stand-in that the first move of a folder once made necessary.
 
 ## Finish it before anybody is told
 

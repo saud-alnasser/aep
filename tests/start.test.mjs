@@ -225,6 +225,13 @@ test('at the end of a turn the page for chats is asked for, once', () => {
   assert.equal(at.end(), null);
 });
 
+test('each AEP that is out asks one address for news, and it never moves', () => {
+  // Installed copies can't be told of another place. So it lies in no folder, and whatever is moved around it needs no stand-in.
+  const [, name] = /'https:\/\/raw\.githubusercontent\.com\/saud-alnasser\/aep\/main\/([^']+)'/.exec(fs.readFileSync(path.join(HERE, 'lib/newer.mjs'), 'utf8'));
+  assert.equal(name, 'version.txt');
+  assert.match(fs.readFileSync(path.join(HERE, name), 'utf8'), /^\d+\.\d+\.\d+\n$/);
+});
+
 test('a newer AEP is told once a day, and only that', async () => {
   const at = make();
   const web = http.createServer((_, its) => its.end(web.says)).listen(0, '127.0.0.1');

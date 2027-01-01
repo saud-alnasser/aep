@@ -12,6 +12,10 @@
 ## decisions
 
 - Read by nothing else: 6.3.1 and later ask for `version.txt` at the top. The hooks' old places inside an install stay, for chats that are open.
+- Why it was needed: the address for news lay inside a folder that moved. It is `version.txt` at the top since 6.3.1, outside every folder,
+  and a test holds it there. Not a tag or a release on GitHub: that is a second public step at each release, and forgotten it is silent.
+- Other stand-ins: the old hook places in an install, `six/hooks/`, stay for now. Chats opened before 6.3.1 still call their walls there; they
+  go with a later release. `look/` and `.claude-plugin/` are what projects on version 5 use.
 - The branches, looked through before they went from GitHub. None holds what is needed and stands nowhere else:
 
 | Branch | Last commit on GitHub | What it was |
