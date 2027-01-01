@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ended } from './check.mjs';
+import { ended, standing } from './check.mjs';
 import { counted, lacks, named, outside, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
@@ -392,7 +392,9 @@ export function board(from, clean = (text) => text) {
     const started = one.state !== 'open' || Boolean(one.tree && (path.basename(one.tree) === name || !fs.existsSync(path.join(root, '.aep/jobs', one.name)))) || !its || !isMain(its, its.branch) || all.some((chat) => chat.made.includes(name));
     const pr = [...all.map((chat) => chat.prs[name]), ...helpers.map((helper) => helper.prs[name])].filter(Boolean).at(-1);
     const head = one.tree && fs.existsSync(path.join(one.tree, '.git')) ? project(one.tree) : null;
-    const check = open && head?.worktree ? once(`check ${one.tree}`, `${mark(path.join(head.own, 'logs/HEAD'))} ${mark(path.join(head.store, 'aep/checks'))} ${mark(path.join(head.store, 'logs/HEAD'))}`, () => { try { return ended(one.tree); } catch { return null; } }) : null;
+    const ran = open && head?.worktree ? mark(path.join(head.store, 'aep/checks')) : '-'; // none ever ran: nothing to ask
+    const heads = ran === '-' ? '' : `${ran} ${mark(path.join(head.store, 'logs/HEAD'))} ${mark(path.join(head.store, 'packed-refs'))} ${['main', 'master', 'trunk'].map((name) => mark(path.join(head.store, 'refs/heads', name)))}`;
+    const check = heads && once(`check ${one.tree}`, `${mark(path.join(head.own, 'logs/HEAD'))} ${heads}`, () => { try { return ended(one.tree, once('standing', heads, () => standing(head))); } catch { return null; } });
     const ticked = one.tree && open ? counted(root, said(path.join(one.tree, '.aep/finish.md')), null) : null;
     const reader = busy.find((helper) => READER.test(helper.type ?? ''));
     const needs = open ? line('needs you') : null;

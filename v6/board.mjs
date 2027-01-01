@@ -16,6 +16,7 @@ import { board, inside, where, page as whole } from './lib/board.mjs';
 const test = Boolean(process.env.AEP_TEST_ROOT);
 const IDLE = test && Number(process.env.AEP_BOARD_IDLE) || 10 * 60_000;
 const LOOK = 400;
+const CALM = 800; // and where nothing has changed for a minute
 const AGAIN = 90; // after a change, until it is looked at whether the files have settled
 const here = process.argv.includes('--here');
 const folder = path.resolve(process.argv.slice(2).find((one) => !one.startsWith('--')) ?? '.');
@@ -127,8 +128,10 @@ function serve(port) {
     }
   };
   let soon = null;
+  let stirred = Date.now();
   const look = (atOnce) => {
     try { const next = its.look(atOnce); if (next) { state = next; send(); } if (next || (turn += 1) % 12 === 0) knock(); if (next) wait = Math.min(wait, PULLS / 10); if (Date.now() - asked > wait) pull(); } catch (error) { console.error(`The board could not read the project just now: ${error.message}`); }
+    if (its.stirs) stirred = Date.now();
     if (its.stirs && timer) { clearTimeout(soon); soon = setTimeout(look, AGAIN, false); }
   };
   /** A file as it is, or the part of it that a film player asks for. */
@@ -172,7 +175,8 @@ function serve(port) {
     if (!kind) return no(404);
     return pour(file, kind, { ...HEAD, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Content-Security-Policy': `sandbox allow-scripts allow-forms; default-src http://127.0.0.1:${port}/page/${key}/ http://localhost:${port}/page/${key}/ data: blob: 'unsafe-inline'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'` }, ask, answer);
   };
-  const rest = () => { clearInterval(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
+  const again = () => { timer = setTimeout(() => { look(false); if (timer) again(); }, Date.now() - stirred > 60_000 ? CALM : LOOK); };
+  const rest = () => { clearTimeout(timer); timer = null; clearTimeout(end); end = setTimeout(() => process.exit(0), IDLE); };
   const server = http.createServer((ask, answer) => {
     const no = (code) => { answer.writeHead(code, HEAD).end(); };
     // Another name for this computer is how a strange page would try to read it.
@@ -195,7 +199,7 @@ function serve(port) {
     if (ask.url !== '/live') return no(404);
     answer.writeHead(200, { ...HEAD, 'Content-Type': 'text/event-stream' });
     clearTimeout(end);
-    if (!timer) { look(true); timer = setInterval(look, LOOK, false); }
+    if (!timer) { look(true); stirred = Date.now(); again(); }
     pages.add(answer);
     if (now) tell(answer);
     answer.on('close', () => { pages.delete(answer); if (!pages.size) rest(); });

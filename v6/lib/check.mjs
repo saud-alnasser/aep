@@ -54,13 +54,16 @@ export function check(folder) {
   return [status ? 1 : 0, `${status ? 'Failed' : 'Passed'}: ${command}, on ${head.slice(0, 8)}. ${status ? 'It holds the merge until it passes.' : 'It may go into main as it is.'}`];
 }
 
-/** How the check ended on the last commit of a work folder: null where it didn't run, or where main has the same files. */
-export function ended(folder) {
-  const at = project(folder);
+/** What counts for every work folder of a project: its check, and where the results for what main holds stand. */
+export function standing(at) {
   const command = at && named(at);
-  const mine = command && place(at, command, 'HEAD');
-  const mains = mine ? (ask(at.root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').filter((one) => one && isMain(at, one)) : [];
-  return mine && !mains.some((one) => place(at, command, `refs/heads/${one}`) === mine) ? read(mine) : null;
+  const heads = command ? (ask(at.root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').filter((one) => one && isMain(at, one)) : [];
+  return { command, mains: heads.map((one) => place(at, command, `refs/heads/${one}`)) };
+}
+/** How the check ended on the last commit of a work folder: null where it didn't run, or where main has the same files. */
+export function ended(folder, its = standing(project(folder))) {
+  const mine = its.command && place(project(folder), its.command, 'HEAD');
+  return mine && !its.mains.includes(mine) ? read(mine) : null;
 }
 
 /** All questions to GitHub together stay inside the time a look has. */
