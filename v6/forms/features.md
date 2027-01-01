@@ -15,7 +15,7 @@ it is accepted; then its lines move here as they are.>
 
 ## iterations
 
-- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>
+- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>. Opens: <where this very version can still be opened: its own address, its download, a build kept in the project. It can't: leave this out>
 
 <How it is held against the product, before an iteration closes or when the list begins:
 

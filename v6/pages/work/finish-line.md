@@ -90,7 +90,7 @@ What was accepted is a promise; its code isn't. Its tests hold it.
    they can try. Then the ticked lines move to `features.md`, with
    a line for the iteration under `iterations`, and `next` is a draft until they say that it starts.
 5. **It goes out,** under its number, which stands where the product keeps it; then its line in `features.md` says
-   `out as`. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
+   `out as`, and `Opens:` where this very version can still be opened later, if it can. Putting it out needs a yes of its own where nothing lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
 Between two iterations a single wish is done as a job, and gets its line in `features.md` right away,
 with the version it came in.
