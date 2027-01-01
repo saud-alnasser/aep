@@ -1,0 +1,38 @@
+# <the product>: version <n>, <what it is for, in a few words>
+
+- agreed: <not yet, or the date and the number of lines: 2027-01-03, 9 lines>
+
+<What the person gets when this is done, in a sentence or two. For whom, and what they do with it.>
+
+## must
+
+- [ ] <what somebody can do, and how well where it matters, with a number: "A guest books a table in under a minute">
+- [x] <one that is in main>. Shown: `<the test>`, <or what was tried, where and when>
+- [ ] <one the person didn't name>. Added: <why it belongs>
+- [ ] <one that alters something accepted>. Changes: <the feature>, was <so>, is <so>
+- [x] <one that worked and no longer does>. Shown: `<the test>`. Broken: <date, what happens>
+
+<One line is one thing a person would notice, never a layer or a task. They are in the order in which they
+come. A ticked line without "Shown", or whose test is gone, counts as not known.>
+
+## may
+
+- [ ] <comes in if it costs little; the version closes without it>
+
+## not in this version
+
+- <what somebody could expect and won't get, with the reason>
+
+## limits
+
+- <what it must not do, touch or cost>
+
+## next
+
+- <a wish for the version after, as it was said, and whose: "pay online (Ana, 2027-01-03)". Rough>
+
+## someday
+
+- <an idea nobody has promised>
+
+<No count and no state is written here: `lib/finish.mjs` works them out.>

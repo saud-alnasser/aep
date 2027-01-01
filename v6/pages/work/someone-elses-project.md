@@ -8,10 +8,13 @@ when: the project belongs to someone else: a job there begins, its rules are rea
 Their rules lead for all they see. The person's own likes count only in how you talk with
 the person. **Nothing of AEP goes into their files, branches or texts.** The job's page and
 your notes stand in `~/.aep/outside/<owner-name>/jobs/<name>.md` (as in `ana-shop` for `ana/shop`), and what they teach there
-stays there.
+stays there. Several jobs: your own part has a finish line there too, `finish.md` beside `jobs/`, as `work/finish-line.md`
+says. It holds only what the person wants done there; what the product does is theirs to list, and
+you add no feature of your own.
 
 ## Before the first line
 
+- Read what is open and what was closed about it: issues, pull requests, their board. They have a plan: follow it.
 - Do they refuse work made with a machine, or want it told? Look in their guide for
   contributors, README, pull request form and agent files. They refuse: stop, and say so.
 - Do they want an issue first? Is somebody at it already?
@@ -38,7 +41,8 @@ Something has to be reshaped first: a pull request of its own, or a question to 
    the other, or what you think of it.
 3. Write the commit and the text in their form, and show the person both.
 4. **The person sends it,** or says yes to exactly this version and text. Every comment and
-   answer there is the same. After that, a project with AEP merges by its own `auto-merge`;
+   answer there is the same. One pull request of yours waits there at a time, unless they want
+   more. Several things found are one message, and only if it helps them. After that, a project with AEP merges by its own `auto-merge`;
    one without waits.
 
 How far along it is: unclear counts as production.

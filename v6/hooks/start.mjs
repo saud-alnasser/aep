@@ -1,5 +1,5 @@
 // When a chat starts and after it was shortened: what the core page can't know.
-//   start.mjs rules   the project's stage and kind, and its rules where nothing else loads them
+//   start.mjs rules   the project's stage and kind, how far its version is, and its rules where nothing else loads them
 //   start.mjs notes   the project's notes and the person's, each with its moment
 //   start.mjs job     the page of this chat's job; in a new chat a line for each open one.
 //                     It also says when the disk is nearly full or a newer AEP is out, and keeps AEP's own folders out of Git
@@ -7,8 +7,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { address, ask, inMain, isMain, project } from '../lib/git.mjs';
+import { ask, inMain, isMain, project } from '../lib/git.mjs';
 import { named } from '../lib/check.mjs';
+import { all as lines, inWords, outside } from '../lib/finish.mjs';
 import { fives } from '../lib/look.mjs';
 import { newer } from '../lib/newer.mjs';
 import { jobPage, key, openJobs } from '../lib/record.mjs';
@@ -38,6 +39,7 @@ function rules(root) {
   if (format > FORMAT) said.push(`This project's .aep/ has format ${format}, and this AEP knows up to ${FORMAT}. Read there what you can, write nothing in it, and tell the person that an update of AEP would help.`);
   const goals = /^## goals\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/mi.exec(page)?.[1].trim();
   if (goals) said.push(`The goals of this project, a guide and no score:\n\n${goals.slice(0, 1200)}`);
+  for (const { folder, its } of maybe(() => lines(root)) || []) said.push(`${slashes(folder)}/ holds its finish line, \`finish.md\`, and what it already does, \`features.md\`. ${inWords(its)} A wish, a change of plan, "how far?" or a new feature: work/finish-line.md.`);
   const text = loaded(root) ? '' : read(path.join(root, '.aep/rules.md'));
   if (text) said.push(`The rules of this project, from .aep/rules.md:\n\n${text}`);
   const all = said.join('\n\n');
@@ -83,19 +85,11 @@ function whole(file) {
   return `${head}${cut || short ? ` It is too long to stand here whole: ${cut ? `the ${cut} oldest lines of what is done and decided are left out` : ''}${cut && short ? ', and ' : ''}${short ? 'its end is missing' : ''}. Read it there before you go on.` : ''}\n\n${text.slice(0, MOST - 400)}`;
 }
 
-/** Where jobs in someone else's project stand. */
-function places(root) {
-  const home = path.join(process.env.AEP_HOME ?? path.join(os.homedir(), '.aep'), 'outside');
-  const its = Object.values(project(root)?.remotes ?? {}).map(address).filter(Boolean);
-  const names = new Set([path.basename(root), ...its.flatMap(({ owner, name }) => [name, `${owner}-${name}`, `${owner}/${name}`])].map((one) => one.toLowerCase()));
-  return [...names].map((name) => path.join(home, name, 'jobs'));
-}
-
 function job(root, input, five) {
   const page = input.source === 'startup' || input.source === 'clear' ? null : jobPage(input.transcript_path);
   if (page && !/\/jobs\/done\//.test(page) && (!five || page.includes('/outside/'))) return whole(page);
   if (input.hook_event_name === 'SubagentStart') return '';
-  const outside = places(root).flatMap((folder) => { try { return fs.readdirSync(folder).filter((one) => one.endsWith('.md')).map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs })); } catch { return []; } });
+  const outside = outside(root).map((one) => path.join(one, 'jobs')).flatMap((folder) => { try { return fs.readdirSync(folder).filter((one) => one.endsWith('.md')).map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs })); } catch { return []; } });
   const names = [...(five ? [] : openJobs(root)), ...outside];
   const lines = names.sort((a, b) => b.at - a.at).slice(0, 20).map(({ file }) => {
     const text = read(file);

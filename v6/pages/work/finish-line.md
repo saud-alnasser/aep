@@ -1,0 +1,80 @@
+---
+when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing a version, "how far is it?"
+---
+# The finish line
+
+**How sure:** the parts are what teams that ship with agents report; the whole is ours, tried on invented projects only.
+
+This page says what is true at the end, never how you work or in how many jobs. Two files hold it, each
+fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/features.md`:
+
+- `.aep/finish.md`, the version now: its goal, its lines, its limits, and what comes later.
+- `.aep/features.md`, what the product already does, from versions that were accepted.
+
+A small fix or a try-out touches neither.
+
+## From an idea to a version they agreed to
+
+1. **Ask little.** Three questions at a time at most, about who it is for, what they do with it, how it feels
+   and what is out. Only where two answers make clearly different products and you can't find it out,
+   each with what you would do. Technique is yours. The rest you say: "I assumed …".
+2. **Something to try, early:** the riskiest part, real from start to end. They learn from it what they want,
+   and it sets the pattern for the rest. It isn't the size of the product.
+3. **Find what they didn't name.** Go through it as each kind of user, from the first day to the last; look at
+   comparable products and at what this kind always needs.
+   - *You add it yourself* when a user would expect it, it fits goal and limits, it is small, and it brings no new
+     cost, permission, data about people or outside service. Each stands under "I added", with its reason.
+   - *You ask* when it is a gimmick, nice to have, outside the goal or large, or brings one of those four.
+4. **They agree to the lines,** yours among them, before the rest is built. This version exact, the next one
+   rough, someday a list. Small enough to try soon: the least that is whole for its users.
+
+What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
+
+## While it is built
+
+No new feature comes in by your own hand any more. A forgotten small part of an agreed line you make, and say
+so. A new idea of yours goes under `next` or `someday`, and is recommended at the next look.
+
+| They say, or you find | You do |
+| --- | --- |
+| a new wish | under `next`, said in a line, no question. Nobody could do the main task without it, or it isn't safe: recommend it for now |
+| "now" | a line in this version; say the old and the new count |
+| "do this first" | to the top, as a line of this version if it is none. Nearly done work is finished first; else commit it on its branch with its next step, and come back to it after |
+| it is broken | `broken` at its line, repaired before anything new; the count stays |
+| it should be different | change the line, was / is, and take its tick off |
+| leave it out, or close now | to `next` or `someday` with the reason; say what will be missing |
+| "how far are we?" | `node "<AEP>/lib/finish.mjs" <folder>`, then what is in repair, what comes next and what waits for them. Never from memory |
+
+- A wish is in the file in the turn it was said. The change goes in at once by itself, or, where main is
+  protected, with the next pull request; drop no branch that holds one.
+- **Jobs:** each can go into main alone and somebody can see it work, so cut by what people get, never by
+  layers. The riskiest first, then what others wait for; side by side where they don't touch the same
+  files. Only the next few have a page; it says which line it `serves`.
+- A line is ticked in the change that brings it into main, with what showed it. Two changes met there:
+  take the newest main and keep both.
+- **After each part they can try,** show it, and propose at most a few changes: in, out or swapped, with the
+  reason. More was added than finished since the last look: say so, and recommend to close, swap or go on.
+
+## Done is done, and is changed on purpose
+
+What was accepted is a promise; its code isn't. Its tests hold it.
+
+- You touch it and it behaves the same: free, its old tests as they were.
+- A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with
+  the version. The same change rewrites it in `features.md`, and its old test.
+- Found only while building: small, needed for an agreed line, and nobody loses anything: do it, and say was /
+  is. It takes something away, touches saved data or money, or could sensibly go two ways: ask once.
+- An old test fails and no line names it: the new change is wrong, not the test.
+- Somebody uses it: they are told. Others build on it: a new number, and a warning before the old way goes.
+
+## Closing a version
+
+1. Nothing new comes in. Fresh agents use it as its people would, from the first day on, and try again each
+   accepted feature that was touched. What has a test isn't tried by hand.
+2. Hold the product against the lists, as `<AEP>/forms/features.md` says.
+3. Repair. Lost data, a leak, wrong money or a wrong answer without a word always holds it up. Every other fault is
+   repaired or put under `next`; none stays undecided.
+4. **They try it and accept it.** You never accept for them. Then the ticked lines move to `features.md` with
+   the date, and `next` is a draft until they say that it starts.
+
+Between two versions a single wish is done as a job, and gets its line in `features.md` right away.

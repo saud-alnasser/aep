@@ -4,13 +4,12 @@
 
 <what the person gets, in the sense of their words, with the number they gave or agreed to. Only
 where a wrong guess would miss it: a few lines that are plainly true or false. They are examples,
-not the whole. It serves this goal of the project: <which one, or "none", which is no reason to stop>>
+not the whole. Larger than one change: it has a finish line, and each change a page like this one>
 
-<Larger than one change: the changes in their order, what each gives the person, which can run
-side by side, and what is left. Each change gets a page of its own that names this one. The
-first one shows them something.>
+- serves: <the line of `.aep/finish.md`, or the goal of the project, or "none", which is no reason to stop>
+- waits for: <a job that has to be in main first; else leave this out>
 
-<A large job: each wish of the person as a line. A new wish is a new line, a changed mind
+<The person named several wishes: each is a line. A new wish is a new line, a changed mind
 replaces one, and one that is left out says who decided it.>
 
 ## limits
