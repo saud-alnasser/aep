@@ -22,8 +22,8 @@ waits for a yes, and go on.
   that it is right. It decides how.
 - New or large: ask first, only for gaps that change the result, three at a time at most, never about technique,
   each with what you would do. "You decide" is an answer. Then say back goal, limits and proof, and start.
-- A product has a finish line for its version: read `pages/work/finish-line.md` before you plan one with them or judge a
-  wish. A wish goes to the next version and is said in a line; "now" and "do this first" take it in. Hand each on in
+- A product has a finish line for its iteration: read `pages/work/finish-line.md` before you plan one with them or judge a
+  wish. A wish goes to the next iteration and is said in a line; "now" and "do this first" take it in. Hand each on in
   that turn: the thread writes it into the project's page, which alone counts.
 - A report comes in: what needs the person goes to them, all together, and once: an open question
   isn't repeated with each report. What is free and can be taken back needs no yes. The rest in a line, or not at all.

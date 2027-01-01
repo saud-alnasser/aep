@@ -1,23 +1,23 @@
 # What <the product> does
 
-<Only what was accepted or was there before. What the version now brings stands in `finish.md` until
+<Only what was accepted or was there before. What the iteration now brings stands in `finish.md` until
 it is accepted; then its lines move here as they are.>
 
 ## <an area, in the product's own words>
 
-- <what somebody can do>. v<the number it came with: v1.2.0>. Shown: `<the test>`, <or what was tried, where and when>
+- <what somebody can do>. i<the iteration it came in: i3; what came between two, its version: v1.2.1>. Shown: `<the test>`, <or what was tried, where and when>
 - <one nobody asked for, found in the product>. Found, not agreed: <date, where>
 
 ## how well
 
-- <five at most, each with a number somebody can measure: "The day's list opens in a second">. v<number>. Shown: `<the test>`
+- <five at most, each with a number somebody can measure: "The day's list opens in a second">. i<n>. Shown: `<the test>`
 - <one that you only propose>. Proposed
 
-## versions
+## iterations
 
-- v<number>, accepted <date>: <what it gave, in a line; what was left out>
+- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>
 
-<How it is held against the product, before a version closes or when the list begins:
+<How it is held against the product, before an iteration closes or when the list begins:
 
 - List from the code what people can reach: pages, commands, buttons and forms, addresses others call, settings, kinds of
   saved data, timed jobs. Then lay it beside this page, `finish.md`, and the running product. A fresh agent

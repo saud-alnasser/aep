@@ -1,5 +1,5 @@
 ---
-when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing a version, "how far is it?"
+when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
 ---
 # The finish line
 
@@ -8,12 +8,12 @@ when: a product or work of several jobs begins, or has `.aep/finish.md`: a wish,
 This page says what is true at the end, never how you work or in how many jobs. Two files hold it, each
 fact in one of them, in the form of `<AEP>/forms/finish.md` and `<AEP>/forms/features.md`:
 
-- `.aep/finish.md`, the version now: its goal, its lines, its limits, and what comes later.
-- `.aep/features.md`, what the product already does, from versions that were accepted.
+- `.aep/finish.md`, the iteration now: its goal, its lines, its limits, and what comes later.
+- `.aep/features.md`, what the product already does, from iterations that were accepted.
 
 A small fix or a try-out touches neither.
 
-## From an idea to a version they agreed to
+## From an idea to an iteration they agreed to
 
 1. **Ask little.** Three questions at a time at most, about who it is for, what they do with it, how it feels
    and what is out. Only where two answers make clearly different products and you can't find it out,
@@ -25,17 +25,17 @@ A small fix or a try-out touches neither.
    - *You add it yourself* when a user would expect it, it fits goal and limits, it is small, and it brings no new
      cost, permission, data about people or outside service. Each stands under "I added", with its reason.
    - *You ask* when it is a gimmick, nice to have, outside the goal or large, or brings one of those four.
-4. **They see the lines and agree to them before they are built:** all of this version, yours under "I added", and
+4. **They see the lines and agree to them before they are built:** all of this iteration, yours under "I added", and
    what you leave out, short, in one message that ends with the question whether that is it. Their answers to your questions aren't
-   that yes yet; only the piece of point 2 may come before it. This version exact, the next one rough, someday a list.
+   that yes yet; only the piece of point 2 may come before it. This iteration exact, the next one rough, someday a list.
    Small enough to try soon: the least that is whole for its users.
    "Go on" to a part whose lines they have seen is the yes to it, even seen as the rough next one: say what you add, take the likely answer to
    what is open, and build. Only what 1 and 3 have you ask holds it.
 
-**A version is what really goes out,** under the product's real number: by its own scheme, else `major.minor.patch`. Something
-new makes it a minor one; a break of what people rely on, or a wholly new stage, a major one; repairs alone a patch, which has no
-finish line of its own. The first is 0.1.0, or 1.0.0 once people are to rely on it. You choose it and say it. What is never released,
-such as a report or a page for one person, counts 1, 2, 3.
+**An iteration becomes a version of the product,** the one that really goes out. `becomes:` names it, by the product's own
+numbering, else `major.minor.patch`: something new makes a minor one; a break of what people rely on, or a wholly new stage, a major
+one. You propose the number; it is fixed when it is out. A repair in between is a patch, with no iteration of its own. A product
+without version numbers, such as a report, leaves the line out. The person may well say "version" for both.
 
 What they can't say yet is no stop: take the likely answer, say so, and let the first piece show it.
 
@@ -47,8 +47,8 @@ so. A new idea of yours goes under `next` or `someday`, and is recommended at th
 | They say, or you find | You do |
 | --- | --- |
 | a new wish | under `next`, said in a line, no question. Nobody could do the main task without it, or it isn't safe: recommend it for now |
-| "now" | a line in this version; say the old and the new count |
-| "do this first" | to the top, as a line of this version if it is none. Nearly done work is finished first; else commit it on its branch with its next step, and come back to it after |
+| "now" | a line in this iteration; say the old and the new count |
+| "do this first" | to the top, as a line of this iteration if it is none. Nearly done work is finished first; else commit it on its branch with its next step, and come back to it after |
 | it is broken | `broken` at its line, repaired before anything new; the count stays |
 | it should be different | change the line, was / is, and take its tick off |
 | leave it out, or close now | to `next` or `someday` with the reason; say what will be missing |
@@ -70,13 +70,13 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 
 - You touch it and it behaves the same: free, its old tests as they were.
 - A new line has to change it: the line says `Changes: <feature>, was …, is …`, and they agree to it with
-  the version. The same change rewrites it in `features.md`, and its old test.
+  the iteration. The same change rewrites it in `features.md`, and its old test.
 - Found only while building: small, needed for an agreed line, and nobody loses anything: do it, and say was /
   is. It takes something away, touches saved data or money, or could sensibly go two ways: ask once.
 - An old test fails and no line names it: the new change is wrong, not the test.
 - Somebody uses it: they are told. Others build on it: a new number, and a warning before the old way goes.
 
-## Closing a version
+## Closing an iteration
 
 1. Nothing new comes in. Fresh agents use it as its people would, from the first day on, and try again each
    accepted feature that was touched. What has a test isn't tried by hand.
@@ -84,10 +84,10 @@ What was accepted is a promise; its code isn't. Its tests hold it.
 3. Repair. Lost data, a leak, wrong money or a wrong answer without a word always holds it up. Every other fault is
    repaired or put under `next`; none stays undecided.
 4. **They try it and accept it.** "Close it" starts all this and accepts nothing: they first hear what was found, and what
-   they can try. Then the ticked lines move to `features.md` with
-   the date, and `next` is a draft until they say that it starts.
-5. **It goes out under its number,** which stands where the product keeps it. Putting it out needs a yes of its own where nothing
+   they can try. Then the ticked lines move to `features.md`, with
+   a line for the iteration under `iterations`, and `next` is a draft until they say that it starts.
+5. **It goes out,** under its number, which stands where the product keeps it; then its line in `features.md` says `out as`. Putting it out needs a yes of its own where nothing
    lets it go by itself: ask for both at once. Accepted and not out yet: say so.
 
-Between two versions a single wish is done as a job, and gets its line in `features.md` right away,
-with the number it goes out under.
+Between two iterations a single wish is done as a job, and gets its line in `features.md` right away,
+with the version it came in.

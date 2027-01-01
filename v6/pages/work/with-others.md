@@ -20,7 +20,7 @@ project. The project's rules win over anybody's wishes.
 
 ## What the others brought in
 
-Before you start, and before a version closes, look at what came into main since the pages were last right:
+Before you start, and before an iteration closes, look at what came into main since the pages were last right:
 `git log --first-parent --since=<the last change to them> <main>`. Each change that isn't in them:
 
 - It does what a line says: try it, then tick the line.

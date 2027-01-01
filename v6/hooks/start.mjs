@@ -1,5 +1,5 @@
 // When a chat starts and after it was shortened: what the core page can't know.
-//   start.mjs rules   the project's stage and kind, how far its version is, and its rules where nothing else loads them
+//   start.mjs rules   the project's stage and kind, how far its iteration is, and its rules where nothing else loads them
 //   start.mjs notes   the project's notes and the person's, each with its moment
 //   start.mjs job     the page of this chat's job; in a new chat a line for each open one.
 //                     It also says when the disk is nearly full or a newer AEP is out, and keeps AEP's own folders out of Git

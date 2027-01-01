@@ -48,7 +48,7 @@ The person's own saved data is data, also when they are the only one who uses it
 Under `## goals` in the same file: three to five lines on how one sees that the project goes well, and where useful its parts. Such as: "A guest orders in under a minute." "The shop never sells what it doesn't have."
 
 - Draft them from what is there, and the person corrects them. A change to them waits for the person.
-- A guide, never a score: nobody works so that the number looks good. What one version must do stands in its finish line, `work/finish-line.md`.
+- A guide, never a score: nobody works so that the number looks good. What one iteration must do stands in its finish line, `work/finish-line.md`.
 - A job says which goal it serves. It serves none: say so in a line, and go on.
 
 ## When it goes live
