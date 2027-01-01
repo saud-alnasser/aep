@@ -12,7 +12,7 @@ person meets.
   stop it. It is missing or wrong: find out from the project's own files, and write it down
   in ten lines for the next one.
 - **Asked to try the iteration, or whether all of it works:** the lines in `.aep/finish.md` say what it must do and how each is
-  shown, those in `.aep/features.md` what worked before. Run the tests they name, then use by hand, as somebody new, what a
+  shown, those in `.aep/features/` what worked before. Run the tests they name, then use by hand, as somebody new, what a
   person can see or what has no test. Say for each line what came out. No such page: the job's goal and proof.
 - Walk the way a person walks: from the first screen to the thing you changed, once as
   meant and once wrong. On a phone's width too, where people use one.

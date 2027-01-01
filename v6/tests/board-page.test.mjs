@@ -2,8 +2,12 @@
 // Here it is short. Long, by hand: AEP_STEPS=20000 AEP_SEED=7 node --test v6/tests/board-page.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { browser } from './browser.mjs';
+import { HERE, toy } from './toy.mjs';
 
 const STEPS = Number(process.env.AEP_STEPS) || 500;
 const SEED = Number(process.env.AEP_SEED) || 1;
@@ -142,3 +146,48 @@ async function wild(t, touch) {
 
 test('whatever is pressed, typed or changed on the page, nothing breaks, each card has its place and no answer is lost', (t) => wild(t, false));
 test('the same by touch, on a phone', (t) => wild(t, true));
+
+test('a whole round on the open page: a job begins, needs the person, goes in, the iteration is accepted, a feature goes, the next begins', async (t) => {
+  const PAGE = (n, lines, next = '') => `# Bakery shop: iteration ${n}, for the street\n\n- agreed: 2027-01-03, ${lines.length} lines\n\n## must\n\n${lines.map((one) => `- ${one}\n`).join('')}\n## next\n\n${next}`;
+  const feature = (title, n) => `---\narea: selling\niteration: i${n}\nproof: \`test/a.mjs\`\n---\n# ${title}\n\nA sentence on it.\n`;
+  const job = (serves, more = '') => `# The list for the baker\n\n## goal\n\n- serves: ${serves}\n${more}\n## next\n\n- List by hour\n`;
+  const at = toy({ files: { '.aep/finish.md': PAGE(2, ['[x] Pay by card. Shown: `test/a.mjs`', '[ ] Orders by hour'], '- a weekly order\n'), '.aep/features/see.md': feature('See all breads', 1), '.aep/features/old.md': feature('A paper list', 1), '.aep/iterations.md': '# Iterations\n\n- i1, accepted 2027-01-01, out as 2.0.0: breads\n', '.aep/project.md': '- check: node check.mjs\n', 'check.mjs': '', 'test/a.mjs': '', 'shop.html': '<h1>shop' } });
+  const its = await browser();
+  if (!its) { at.away(); t.skip('no browser on this computer'); return; }
+  const server = spawn(process.execPath, [path.join(HERE, 'board.mjs'), at.root, '--here'], { env: { ...at.env, AEP_OPENED: path.join(at.top, 'opened') } });
+  try {
+    const url = await new Promise((done) => { server.stdout.on('data', (text) => { const found = /http\S+/.exec(text); if (found) done(found[0]); }); });
+    await its.send('Page.navigate', { url });
+    /** The page shows it by itself, the same page all along; what it shows is where each card stands. */
+    const shows = async (what, want) => {
+      const look = '(typeof cards === "undefined" ? null : { same: window.still ?? 0, name: document.querySelector("#road [aria-pressed=true]")?.textContent ?? "", lanes: Object.fromEntries([...document.querySelectorAll(".col > .card:not(.ghost)")].map((el) => [el.querySelector("b").textContent, `${el.closest("section").querySelector("h2").textContent.replace(/[^A-Za-z].*/, "")}: ${el.querySelector("small")?.textContent ?? ""}`])) })';
+      let now; const from = Date.now();
+      do { now = await its.run(look).catch(() => null); if (now && Object.entries(want).every(([title, where]) => (where ? where.test(now.lanes[title] ?? '') : !(title in now.lanes)))) { if (what === 'it opens') await its.run('window.still = 1'); else assert.equal(now.same, 1, 'the page was loaded again'); return; } await new Promise((done) => { setTimeout(done, 50); }); } while (Date.now() - from < 8000);
+      assert.fail(`${what}: ${JSON.stringify(now)}; ${its.errors.join('; ')}`);
+    };
+    const TREE = '.aep/worktrees/12-orders'; const write = (name, text) => at.chat.write(name, text); const main = (words) => { at.git('add', '-A'); at.git('commit', '-qm', words); };
+    await shows('it opens', { 'Orders by hour': /^Next/, 'Pay by card': /^Done/ });
+    at.chat.ran(`git worktree add -q -b 12-orders ${TREE} main`); write(`${TREE}/.aep/jobs/12-orders.md`, job('Orders by hour'));
+    await shows('a job begins', { 'Orders by hour': /^Working: List by hour/ });
+    write(`${TREE}/.aep/jobs/12-orders.md`, job('Orders by hour', '- needs you: look at the list in shop.html\n'));
+    await shows('it needs the person', { 'Orders by hour': /^Checking: Needs your feedback/ });
+    write(`${TREE}/.aep/finish.md`, PAGE(2, ['[x] Pay by card. Shown: `test/a.mjs`', '[x] Orders by hour. Shown: `test/a.mjs`'], '- a weekly order\n'));
+    write(`${TREE}/.aep/jobs/12-orders.md`, job('Orders by hour'));
+    at.chat.ran(`cd ${TREE} && mkdir -p .aep/jobs/done && mv .aep/jobs/12-orders.md .aep/jobs/done/ && git add -A && git commit -qm done`);
+    await shows('it is finished, not in yet', { 'Orders by hour': /^Checking: Finished, not in main yet/ });
+    at.chat.ran('git merge -q 12-orders'); at.git('worktree', 'remove', '--force', TREE);
+    await shows('it went in', { 'Orders by hour': /^Done/, 'Pay by card': /^Done/ });
+    // Accepted: its lines become pages, a line says so, and a paper list is no longer needed.
+    at.put({ '.aep/finish.md': PAGE(3, ['[ ] A weekly order']), '.aep/features/pay.md': feature('Pay by card', 2), '.aep/features/orders.md': feature('Orders by hour', 2) });
+    fs.appendFileSync(path.join(at.root, '.aep/iterations.md'), '- i2, accepted 2027-02-01, not out yet: paying\n'); fs.rmSync(path.join(at.root, '.aep/jobs/done/12-orders.md')); main('accepted');
+    await shows('the next iteration begins', { 'A weekly order': /^Next/, 'Orders by hour': null });
+    const old = () => its.run('S.iterations.filter((one) => one.cards.length).map((one) => `${one.label}: ${one.cards.map((card) => card.title).sort().join(", ")}`).join("; ")');
+    assert.equal(await old(), 'Iteration 1: A paper list, See all breads; Iteration 2: Orders by hour, Pay by card; Iteration 3: A weekly order');
+    fs.rmSync(path.join(at.root, '.aep/features/old.md')); main('no more paper');
+    for (const until = Date.now() + 8000; /paper/.test(await old()) && Date.now() < until;) await new Promise((done) => { setTimeout(done, 50); });
+    assert.equal(await old(), 'Iteration 1: See all breads; Iteration 2: Orders by hour, Pay by card; Iteration 3: A weekly order');
+    at.chat.ran('git worktree add -q -b 13-week .aep/worktrees/13-week main'); write('.aep/worktrees/13-week/.aep/jobs/13-week.md', job('A weekly order'));
+    await shows('its first job begins', { 'A weekly order': /^Working: List by hour/ });
+    assert.deepEqual(its.errors, []);
+  } finally { server.kill(); await its.end(); at.away(); }
+});

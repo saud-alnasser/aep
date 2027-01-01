@@ -36,7 +36,7 @@ it is made, what is done, what is next. Keep it
 true: it comes back after a shortened chat. Its form: `<AEP>/forms/job.md`. Commit at each
 finished step, on the job's branch. Finished: move the page to `.aep/jobs/done/`.
 
-**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features.md`, what it does already. How: `work/finish-line.md`. A small fix needs neither.
+**A product, or work of several jobs, has a finish line:** `.aep/finish.md`, this iteration and what comes later; `.aep/features/`, a page for each it has. How: `work/finish-line.md`. A small fix needs neither.
 
 **All a job makes stays in the project.** Tries go to `.aep/scratch/<job>/`. `scratch`,
 `worktrees` and `~/.aep/held` you clear without asking. The
@@ -97,8 +97,8 @@ rules, and where they say nothing those in their wishes. None beats a rule or a 
 They say how they want something from now on: write it down in that turn, retold
 and not quoted, without asking, and say where. In every project: `~/.aep/wishes.md`. Here
 only: `.aep/rules.md`. Said a second time, in another project: it holds in every one. What the next agent would have to find out again: a note in
-`.aep/notes/`. It begins with `when:` its moment, `about:` its files and `checked:` the date,
-between two lines of `---`; then the fact once and its source. Check it
+`.aep/notes/`. It begins with `when:` its moment and `checked:` the date,
+between two lines of `---`; then the fact once, its source. Never what code shows. Check it
 when you use it.
 
 To the person: short and plain. What needs them first, all in one message; then the
@@ -139,7 +139,7 @@ step, and again after a shortened chat.
 - `work/fast-checks.md`: something is slow or to be made faster, the product itself, its tests, a build or the checks on GitHub, or a check on GitHub didn't start or gives no clear answer
 - `work/files-and-disk.md`: a file or a tool's output needs a place, a work folder is made or removed, a large build or install starts, or space on the disk is short
 - `work/finish-line.md`: a product or work of several jobs begins, or has `.aep/finish.md`: a wish, another order, something to leave out, closing an iteration, "how far is it?"
-- `work/half-built.md`: a project that already does something gets its first finish line, or has old specs, plans and lists
+- `work/half-built.md`: a project that already does something gets its first finish line, moves up in AEP, or has old plans
 - `work/helpers.md`: a helper or a thread is about to start and needs a model, a model failed twice, large work gets its estimate, or usage runs low
 - `work/private-page.md`: chats or cloud threads are to know the person's wishes and projects, or the private page for them is made, moved or doesn't open
 - `work/someone-elses-project.md`: the project belongs to someone else: a job there begins, its rules are read, or something is about to be sent to it

@@ -45,7 +45,7 @@ function written(root) {
   for (const [from, to] of moved) {
     const { values, body } = page(read(path.join(aep, from)));
     const when = values['use-when'] || 'the work touches what its title names';
-    const top = [`when: ${when}`, values.paths && `about: ${[values.paths].flat().join(', ')}`, `checked: ${ask(root, 'log', '-1', '--format=%cs', '--', `.aep/${from}`)?.trim() || 'never'}`, values.version && `version: ${values.version}`, values.source && `source: ${[values.source].flat().join(', ')}`];
+    const top = [`when: ${when}`, `checked: ${ask(root, 'log', '-1', '--format=%cs', '--', `.aep/${from}`)?.trim() || 'never'}`, values.version && `version: ${values.version}`, values.source && `source: ${[values.source].flat().join(', ')}`];
     out[to] = `---\n${top.filter(Boolean).join('\n')}\n---\n${follow(body)}\n`;
   }
   const pages = mds(path.join(aep, 'rules')).map((name) => { const { values } = page(read(path.join(aep, 'rules', name))); return `- \`.aep/rules/${name}\`: ${[values['use-when'], values.paths && `in ${[values.paths].flat().join(', ')}`].filter(Boolean).join('; ') || 'always'}`; });
@@ -179,7 +179,7 @@ export function from5(root, go = false) {
     all['rules.md'].length > 9500 && `.aep/rules.md has ${all['rules.md'].length} characters, and a chat gets 9,500 of them: shorten it.`,
     outside.length && `These have to be changed in the same commit, with their word; none was changed:\n${outside.join('\n')}`,
     left(root).length && `Of .aep/settings.md this was not taken over. Tell them, and put into .aep/rules.md what still holds:\n${left(root).join('\n')}`,
-    'If it is on GitHub: look through its open issues and pull requests, name to them each one that still speaks of efforts, visions or version 5, and say what you would do with it. Labels stay.',
+    `The rest of the way is ${path.join(import.meta.dirname, '../pages/work/half-built.md').replaceAll('\\', '/')}, in the same job: what the product does, each feature checked, what is still to come, the old documents, its open issues and pull requests. In someone else's project only read, and nothing is posted there.`,
     open.size && `Still open in version 5: ${[...open].join(', ')}. Their work folders keep version 5 until they take this in.`,
     ...wishes.filter(([, its]) => its.length).map(([file, its]) => `Show them these lines from ${file.replaceAll('\\', '/')} and ask which hold on; write only those, into ~/.aep/wishes.md${file.includes('local') ? `, each with "in ${path.basename(root)}:" before it, since they are theirs alone and .aep/rules.md is for everybody` : ''}:\n${its.join('\n')}`),
   ].filter(Boolean).join('\n\n');

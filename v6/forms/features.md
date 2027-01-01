@@ -1,33 +1,34 @@
-# What <the product> does
+---
+area: <a word or two, in the product's own words: Selling. What is measured of the whole: How well>
+iteration: <the one it came in: i3. What came between two: its version, v1.2.1>
+proof: <the test, `test/pay.mjs "both tills"`, or what was tried, where and when>
+---
+# <What somebody can do, in few words>
 
-<Only what was accepted or was there before. What the iteration now brings stands in `finish.md` until
-it is accepted; then its lines move here as they are.>
+<A sentence or two on what they get, as they would say it; for "How well" a number somebody can measure. Never where
+in the code: that is found there.>
 
-## <an area, in the product's own words>
+<Only where it holds, a line of its own: "Found, not agreed: <date>" for one nobody asked for. "Broken: <date>, what". "Proposed" for
+a measure that only you want.>
 
-- **<what somebody can do>**: <its sentence>. i<the iteration it came in: i3; what came between two, its version: v1.2.1>. Shown: `<the test>`, <or what was tried, where and when>
-- <one nobody asked for, found in the product>. Found, not agreed: <date, where>
+<Each feature is one page, `.aep/features/<short-name>.md`, and only what was accepted or was there before. What the iteration
+now brings stands in `finish.md` until it is accepted; then each line becomes a page here. Nobody keeps a list:
+`node "<AEP>/lib/finish.mjs" <folder> --features [area]` writes one.
 
-## how well
+The accepted iterations have one page, `.aep/iterations.md`, a line each:
 
-- <five at most, each with a number somebody can measure: "The day's list opens in a second">. i<n>. Shown: `<the test>`
-- <one that you only propose>. Proposed
+- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>. Opens: <where this very version can still be opened: its own address, its download, a build kept in the project. It can't: leave this out>.
 
-## iterations
-
-- i<n>, accepted <date>, out as <1.3.0, or not out yet>: <what it gave, in a line; what was left out>. Opens: <where this very version can still be opened: its own address, its download, a build kept in the project. It can't: leave this out>
-
-<How it is held against the product, before an iteration closes or when the list begins:
+How the features are held against the product, before an iteration closes or when they are first written:
 
 - List from the code what people can reach: pages, commands, buttons and forms, addresses others call, settings, kinds of
-  saved data, timed jobs. Then lay it beside this page, `finish.md`, and the running product. A fresh agent
+  saved data, timed jobs. Then lay it beside these pages, `finish.md`, and the running product. A fresh agent
   does it, without being told what you expect.
 - There and not listed: it stays, as "Found, not agreed". Ask only where it matters to them.
 - Listed and gone: a fault, repaired like one.
 - Listed without a proof: try it, and write down what you saw.
 - Say what this can't see: how something behaves inside a page or a command that is listed.
 
-By what people get, not by file: a shop has some twenty lines, not two hundred. Its kind decides what a
-line is: for a library each thing others can call, for a compiler groups of the language, for data and models the
-numbers under "how well" come first, for servers what runs and how it comes back. Research, a text or a
-film has no such list.>
+By what people get, not by file: a shop has some twenty features, not two hundred. Its kind decides what one
+is: for a library each thing others can call, for a compiler groups of the language, for data and models "How well" comes
+first, for servers what runs and how it comes back. Research, a text or a film has none.>

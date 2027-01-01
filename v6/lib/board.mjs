@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ended, standing } from './check.mjs';
-import { counted, lacks, named, outside, parts } from './finish.mjs';
+import { counted, gather, lacks, named, outside, parts } from './finish.mjs';
 import { anew, ask, isMain, project } from './git.mjs';
 import { home } from './places.mjs';
 import { folders, jobs as jobsOf, key, newest, pagesIn, talk } from './record.mjs';
@@ -276,7 +276,7 @@ export function board(from, clean = (text) => text) {
   const lasting = new Map(); // since when a line is where it is, where that was seen
   let before = null;
   let early = false; // the finish line came from the server's main: what its lines name as proof isn't here yet
-  let pages = null; // the two pages as they were last whole
+  let pages = null; // the pages as they were last whole
   let chats = new Map();
   let logged = null;
 
@@ -292,40 +292,52 @@ export function board(from, clean = (text) => text) {
 
   /** The commit of a branch, from Git's own files. */
   const ref = (store, name) => (read(path.join(store, name)) ?? '').trim() || new RegExp(`^(\\w+) ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').exec(read(path.join(store, 'packed-refs')) ?? '')?.[1] || null;
-  /** What main holds on the server and was fetched, but isn't brought in here yet, as the texts of both pages; null where there is no such thing.
+  /** The pages that say what it is for and what it does, by their path in `.aep`: here, or in a commit, which Git tells in one go. */
+  const here = (folder) => new Map(['finish.md', 'iterations.md', ...names(path.join(folder, 'features')).filter((one) => one.endsWith('.md')).sort().map((one) => `features/${one}`)].map((one) => [one, said(path.join(folder, one))]).filter(([, text]) => text !== null));
+  function pagesAt(rev) {
+    const all = new Map();
+    for (const row of (ask(root, 'grep', '--no-color', '--no-line-number', '--no-column', '--no-heading', '--full-name', '--text', '-z', '-F', '-e', '', rev, '--', '.aep/finish.md', '.aep/iterations.md', '.aep/features') ?? '').split('\n')) {
+      const [, name, text] = /^[^\0]*?:\.aep\/(finish\.md|iterations\.md|features\/[^/\0]+\.md)\0(.*)$/.exec(row.replace(/\r$/, '')) ?? [];
+      if (name) all.set(name, [...all.get(name) ?? [], text]);
+    }
+    return new Map([...all].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, rows]) => [name, clean(`${rows.join('\n')}\n`)]));
+  }
+  const same = (a, b) => a.size === b.size && [...a].every(([name, text]) => b.get(name)?.trimEnd() === text.trimEnd());
+  /** What main holds on the server and was fetched, but isn't brought in here yet, as those pages; null where there is no such thing.
    * Without it a card would go back once its folder is gone, and come again with the next pull. */
-  function fetched(its, name, here) {
+  function fetched(its, name, mine) {
     const [local, server] = ['heads', 'remotes/origin'].map((one) => ref(its.store, `refs/${one}/${name}`));
     if (!local || !server || local === server) return null;
-    return once('fetched', `${local} ${server} ${here?.join('\n')}`, () => {
+    return once('fetched', `${local} ${server} ${mine && JSON.stringify([...mine])}`, () => {
       if (ask(root, 'merge-base', '--is-ancestor', local, server) === null) return null;
-      const both = (at) => ['finish.md', 'features.md'].map((one) => ask(root, 'show', `${at}:.aep/${one}`)?.replace(/\r\n/g, '\n') ?? null);
       // Somebody writes in them here: that counts.
-      if (here && JSON.stringify(both(local)) !== JSON.stringify(here)) return null;
-      return both(server).map((one) => one && clean(one));
+      return mine && !same(pagesAt(local), mine) ? null : pagesAt(server);
     });
   }
 
-  /** The finish line as it stands in main. */
+  /** The finish line and what it does, as they stand in main. */
   function texts() {
     const its = project(root);
-    const folder = homes(root).find((one) => fs.existsSync(path.join(one, 'finish.md'))) ?? homes(root).find((one) => fs.existsSync(path.join(one, 'features.md'))) ?? path.join(root, '.aep');
-    const both = ['finish.md', 'features.md'];
+    const has = (...some) => homes(root).find((one) => some.some((name) => fs.existsSync(path.join(one, name))));
+    const folder = has('finish.md') ?? has('features', 'iterations.md') ?? path.join(root, '.aep');
     const other = its?.branch && !isMain(its, its.branch) && folder.startsWith(root);
     const moved = other ? `${mark(path.join(its.store, 'refs/remotes/origin'))} ${['main', 'master', 'trunk'].map((one) => mark(path.join(its.store, 'refs/remotes/origin', one)))} ${mark(path.join(its.store, 'packed-refs'))} ${['main', 'master', 'trunk'].map((one) => mark(path.join(its.store, 'refs/heads', one)))}` : '';
     // The project's own folder stands on another branch: what is ticked there is not in main yet.
     const main = other && once('main', moved, () => {
       const name = (ask(root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads') ?? '').split('\n').find((one) => one && isMain(its, one));
-      return name ? fetched(its, name) ?? both.map((one) => ask(root, 'show', `refs/heads/${name}:.aep/${one}`)?.replace(/\r\n/g, '\n') ?? null).map((one) => one && clean(one)) : null;
+      return name ? fetched(its, name) ?? pagesAt(`refs/heads/${name}`) : null;
     });
-    const here = both.map((one) => path.join(folder, one));
-    const later = !other && its?.branch && folder.startsWith(root) && here.every((one) => !read(one)?.includes('<<<<<<<')) ? fetched(its, its.branch, here.map(read)) : null;
-    early = Boolean(later);
-    const now = main && main.some((one) => one !== null) ? main : later ?? here.map(said);
+    const mine = here(folder);
     // Empty, or in the middle of a merge: the last whole ones stand until it is whole again.
-    const torn = both.find((_, i) => now[i] !== null && (!now[i].trim() || /^(<{7}|>{7}) /m.test(now[i])));
-    if (!torn || !pages) pages = { texts: now.map((one) => (torn && one !== null && (!one.trim() || /^(<{7}|>{7}) /m.test(one)) ? null : one)), at: Date.now() };
-    return { texts: pages.texts, torn: torn ? { file: torn, at: pages.at } : null, its };
+    const half = (text) => !text.trim() || /^(<{7}|>{7}) /m.test(text);
+    const later = !other && its?.branch && folder.startsWith(root) && ![...mine.values()].some(half) ? fetched(its, its.branch, mine) : null;
+    early = Boolean(later);
+    const now = main?.size ? main : later ?? mine;
+    const torn = [...now].find(([, text]) => half(text))?.[0];
+    if (!torn || !pages) pages = { texts: new Map([...now].filter(([, text]) => !half(text))), at: Date.now() };
+    const { texts: all } = pages;
+    const features = [...all].filter(([name]) => name.startsWith('features/')).map(([, text]) => text);
+    return { texts: [all.get('finish.md') ?? null, features.length || all.has('iterations.md') ? gather(features, all.get('iterations.md') ?? null) : null], torn: torn ? { file: torn, at: pages.at } : null, its };
   }
 
   /** The chat of the Claude project that a thread came from, as its record says near its beginning: in a message that starts with
@@ -374,6 +386,15 @@ export function board(from, clean = (text) => text) {
       });
       return { id: chat.id, file: chat.file, page: its?.page ?? chat.page, name: its?.name ?? chat.name, entry: its?.entry ?? chat.entry, up: Boolean(up), seen: seen || chat.at, on, asks: Boolean(on && (its?.status ? its.status === 'waiting' : did.talk.asks)), for: its?.for, question: Array.isArray(did.talk?.asks) ? did.talk.asks : null, jobs, last: did.last ?? did.named, made: did.made, prs: did.prs, kind: doing(null, did.does), act: seen && Date.now() - seen > STILL ? 'quiet' : did.act, helpers, chat: fresh ? chatOf(chat.file) : null };
     });
+  }
+
+  /** The jobs, without one that main had and let go of: an older work folder still holds its page, and that is no job any more. */
+  function jobPages(all) {
+    const its = jobsOf(root, all);
+    const away = (one) => one.tree && path.basename(one.tree) !== one.name.slice(0, -3) && !['jobs', 'jobs/done'].some((where) => fs.existsSync(path.join(root, '.aep', where, one.name)));
+    if (!its.some(away)) return its;
+    const had = once('had', mark(path.join(project(root)?.store ?? root, 'logs/HEAD')), () => new Set((ask(root, 'log', '--no-renames', '--diff-filter=A', '--name-only', '--format=', 'HEAD', '--', '.aep/jobs') ?? '').split('\n').map((name) => path.posix.basename(name))));
+    return its.filter((one) => !away(one) || !had.has(one.name));
   }
 
   /** One job with all that is known of it. */
@@ -522,7 +543,7 @@ export function board(from, clean = (text) => text) {
   }
 
   /** Whether main is still what went out as `tag`: nothing but AEP's own pages changed since. */
-  function same(tag, its) {
+  function unchanged(tag, its) {
     const marks = ['logs/HEAD', 'packed-refs', 'refs/tags', 'refs/heads'].map((one) => mark(path.join(its?.store ?? root, one))).join(' ');
     return once(`same ${tag}`, marks, () => {
       const tags = its ? [`v${tag}`, tag].filter((name) => ref(its.store, `refs/tags/${name}`)) : [];
@@ -537,7 +558,7 @@ export function board(from, clean = (text) => text) {
     const own = opens && toTry(opens, root, root);
     if (own) return { tries: own };
     const now = one.kind === 'now' || (newest && !one.out);
-    if (!now && !(one.out && same(one.tag, its))) return { cant: `${one.tag ?? one.label} can't be opened any more` };
+    if (!now && !(one.out && unchanged(one.tag, its))) return { cant: `${one.tag ?? one.label} can't be opened any more` };
     const whole = /^(?:- *)?try: *([^<\s].*)$/mi.exec(said(path.join(root, '.aep/project.md')) ?? '')?.[1].trim();
     if (!whole) return { cant: now && !one.done ? 'Not built yet' : 'Nothing to open yet' };
     const where = toTry(whole, root, root);
@@ -567,7 +588,7 @@ export function board(from, clean = (text) => text) {
     const OF = /(?:^|\.? )(i\d+|v\d[\w.+-]*?)\.?$/;
     const was = Object.entries(parts(list ?? '')).filter(([name]) => !/^(|iterations)$/.test(name)).flatMap(([, entries]) => entries).filter((one) => !/\bProposed\.?$/.test(one)).map((entry) => { const one = line(entry, OF); return { ...one, n: one.end ?? null }; });
     const known = [...now.map(([one]) => one), ...was];
-    const pages = [...jobsOf(root), ...outside(root).flatMap((folder) => names(path.join(folder, 'jobs')).filter((one) => one.endsWith('.md')).map((name) => ({ name, file: path.join(folder, 'jobs', name), tree: null, state: 'open' })))];
+    const pages = [...jobPages(), ...outside(root).flatMap((folder) => names(path.join(folder, 'jobs')).filter((one) => one.endsWith('.md')).map((name) => ({ name, file: path.join(folder, 'jobs', name), tree: null, state: 'open' })))];
     const jobs = pages.map((one) => { const job = jobNow(one, all, its); return { ...job, lines: served(job.serves, known).map((found) => found.text) }; });
     const threads = threadsOf(all, jobs);
     const title = far?.title && !far.title.startsWith('<') ? far.title : null;
@@ -609,7 +630,7 @@ export function board(from, clean = (text) => text) {
     })));
     return {
       id: where(root).id,
-      name: title ? plain(title.split(/:\s*iteration\b/i)[0]) : plain(/^# +What (.+?) does\s*$/m.exec(list ?? '')?.[1]?.replace(/^<.*/, '') || path.basename(root)),
+      name: title ? plain(title.split(/:\s*iteration\b/i)[0]) : path.basename(root),
       draft: Boolean(now.length && !/^\d{4}-/.test(far.agreed ?? '')),
       torn, current: current?.name ?? null, iterations: shown, loose, computer: os.hostname(), chat: all.filter((one) => one.chat).sort((a, b) => b.seen - a.seen)[0]?.chat,
     };
@@ -621,7 +642,7 @@ export function board(from, clean = (text) => text) {
     const all = folders(root); const trees = all.slice(1);
     const store = its?.store ?? root;
     const own = names(path.join(store, 'worktrees')).map((name) => mark(path.join(store, 'worktrees', name, 'logs/HEAD')));
-    const files = [...homes(root), ...trees.map((one) => path.join(one, '.aep'))].flatMap((one) => [mark(path.join(one, 'finish.md')), mark(path.join(one, 'features.md'))]).concat(mark(path.join(root, '.aep/project.md')));
+    const files = [...homes(root).flatMap((one) => ['finish.md', 'iterations.md', ...names(path.join(one, 'features')).map((name) => `features/${name}`)].map((name) => `${name} ${mark(path.join(one, name))}`)), ...trees.map((one) => mark(path.join(one, '.aep/finish.md'))), mark(path.join(root, '.aep/project.md'))];
     const jobs = jobsOf(root, all).map((one) => `${one.file} ${one.at} ${one.state}`);
     const away = outside(root).flatMap((one) => names(path.join(one, 'jobs')).map((name) => mark(path.join(one, 'jobs', name))));
     const live = talks().map((one) => `${one.id} ${one.on} ${one.asks}${one.for} ${one.up} ${one.name} ${one.page} ${one.last} ${one.jobs} ${one.helpers.map((helper) => `${helper.on}${helper.last}`)} ${JSON.stringify([one.prs, one.kind, one.act, one.question, one.chat, one.helpers.map((helper) => [helper.kind, helper.act])])}`);

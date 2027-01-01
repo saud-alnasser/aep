@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { nameOf } from './commands.mjs';
+import { slips } from './finish.mjs';
 import { address, ask, isMain, later, patient, project } from './git.mjs';
 
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
@@ -32,7 +33,7 @@ export function named(at) {
 /** Where the result for the files of a commit stands. AEP's own pages about the work change no result. */
 function place(at, command, rev) {
   const files = ask(at.root, 'ls-tree', '-r', `${rev}^{commit}`);
-  return files === null ? null : path.join(at.store, 'aep/checks', createHash('sha256').update(`${command}\n${files.split('\n').filter((one) => !/\t\.aep\/((jobs|notes|scratch)\/|(finish|features)\.md$)/.test(one)).join('\n')}`).digest('hex'));
+  return files === null ? null : path.join(at.store, 'aep/checks', createHash('sha256').update(`${command}\n${files.split('\n').filter((one) => !/\t\.aep\/((jobs|notes|scratch|features)\/|(finish|iterations)\.md$)/.test(one)).join('\n')}`).digest('hex'));
 }
 const result = (at, command, rev) => { const file = place(at, command, rev); return file && read(file); };
 
@@ -213,7 +214,9 @@ export function uncheckedTool(name, input, cwd) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   patient();
-  const [code, words] = check(path.resolve(process.argv[2] ?? '.'));
-  console.log(words);
+  const folder = path.resolve(process.argv[2] ?? '.');
+  const [code, words] = check(folder);
+  const lost = code ? [] : slips(project(folder).root);
+  console.log(`${words}${lost.length ? `\nLook at this before it goes in; it stops nothing:\n${lost.map((one) => `- ${one}`).join('\n')}` : ''}`);
   process.exitCode = code;
 }

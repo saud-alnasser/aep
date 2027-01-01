@@ -62,7 +62,7 @@ test('open jobs are found in every work folder Git has on record, also from insi
 test('notes stand with their moment, the person\'s too, and none twice', () => {
   const at = make();
   assert.equal(at.start('notes'), '');
-  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nabout: src/total.mjs\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
+  at.put({ '.aep/rules.md': '- `.aep/notes/known.md`: something\n', '.aep/notes/known.md': '---\nwhen: something\n---\n', '.aep/notes/till.md': '---\nwhen: the till is counted\nchecked: 2026-12-20\n---\n# Till\n', '.aep/notes/bare.md': '# Bare\n' });
   const theirs = path.join(at.root, '../home/.aep/notes');
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(path.join(theirs, 'ovens.md'), '---\nwhen: heat\n---\n');
