@@ -324,6 +324,10 @@ test('what AEP made for a try needs no yes, what may be real does', () => {
   holds(at, 'docker volume rm shop-data', 'mysql -e "drop database shop"', 'dropdb shop');
   // AEP's name on one thing says nothing of another beside it, nor of what lies on a server.
   holds(at, 'psql shop -c "drop database aep_try; drop table orders"', 'psql -c "drop database aep_try; drop database shop"', 'dropdb -h db.example.com aep_shop', 'dropdb --host=db.example.com aep_shop', 'docker exec aep-tools psql -h db.example.com -d shop -c "drop table orders"', 'psql -d aep_try -c "\\c shop" -c "drop table orders"', 'mysql -hdb.example.com -e "drop database aep_try"');
+  // The server stands in a variable, or the line is given two databases.
+  holds(at, 'PGHOST=db.example.com dropdb aep_shop', 'export PGHOST=db.example.com; dropdb aep_shop', 'PGHOST=db.example.com psql -c "drop database aep_shop"', 'DOCKER_HOST=ssh://ana@db.example.com docker volume rm aep-data', 'source prod.env && dropdb aep_shop', 'docker context use prod && docker volume rm aep-data', 'psql -d aep_try -d shop -c "drop table orders"', 'psql -d shop -d aep_try -c "drop table orders"');
+  at.env.PGHOST = 'db.example.com'; holds(at, 'dropdb aep_shop'); delete at.env.PGHOST;
+  passes(at, 'PGHOST=localhost dropdb aep_try', 'export PGHOST=127.0.0.1; dropdb aep_try', 'PGPASSWORD=x dropdb aep_try');
   passes(at, 'mysql -h localhost -e "drop database aep_try; drop database `aep_two`"', 'psql -h 127.0.0.1 -d aep_try -c "drop table x"');
   assert.match(question(at.wall('dropdb shop')), /^May I delete the saved data in shop\? /);
   // Notes that agents keep for themselves.

@@ -56,6 +56,23 @@ test('a merge that only collects goes in, one that is the release asks', () => {
     assert.equal(answers(at), 'goes in, asks, asks', name);
     assert.match(at.says(), /main only collects: the release step \(\.github\/workflows\/out\.yml\).*waits for their yes/, name);
   }
+  // What looks like a release step and isn't, or hides one that goes out at each merge.
+  const PREVIEW = workflow('on: pull_request', 'run: netlify deploy --dir=dist');
+  const TAGGED = workflow('on:\n  push:\n    tags: ["v*"]', 'run: npm publish');
+  const put = (name, text) => ({ [`.github/workflows/${name}.yml`]: text });
+  const job = (body) => `on:\n  push:\n    branches: [main]\n    tags: ["v*"]\njobs:\n  out:\n${body}`;
+  for (const [name, files] of [
+    ['a preview of a pull request', PREVIEW],
+    ['a host that takes main, beside a tag', { ...TAGGED, 'vercel.json': '{}' }],
+    ['main or a tag', put('out', job("    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')\n    steps:\n      - run: ./deploy.sh production\n"))],
+    ['a workflow that main calls', { ...put('ci', job('    uses: ./.github/workflows/last.yml\n')), ...put('last', 'on: workflow_call\njobs:\n  it:\n    steps:\n      - run: npm publish\n') }],
+    ['an action of its own', { ...put('ci', job('    steps:\n      - uses: ./tools/last\n')), 'tools/last/action.yml': 'runs:\n  steps:\n    - run: wrangler deploy\n' }],
+    ['a deploy beside the tool that collects', put('out', job('    steps:\n      - uses: changesets/action@v1\n      - run: ./deploy.sh production\n'))],
+    ['each night', workflow('on:\n  schedule:\n    - cron: "0 3 * * *"', DEPLOY)],
+  ]) assert.equal(answers(shop(silent, files)), 'asks, asks, asks', name);
+  // The step at a tag is the host's own: nothing else takes main.
+  assert.equal(answers(shop(silent, { ...workflow('on:\n  push:\n    tags: ["v*"]', 'run: npx wrangler deploy'), 'wrangler.toml': '' })), 'goes in, asks, asks');
+  assert.equal(answers(shop(silent, { ...put('ci', job('    uses: ./.github/workflows/test.yml\n')), ...put('test', 'on: workflow_call\njobs:\n  it:\n    steps:\n      - run: npm test\n'), ...TAGGED })), 'goes in, asks, asks');
   // Only tests run there.
   assert.equal(answers(shop(live, workflow('on: [push, pull_request]', 'run: npm test'))), 'goes in, asks, asks');
   const young = '- stage: pre-alpha\n- users: none\n';

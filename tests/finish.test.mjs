@@ -145,7 +145,7 @@ test('a proof that says there is none, or names a test its file doesn\'t hold, s
   const at = make({ files: { 'test/pay.mjs': "test('both tills', x);\ntest('it\\'s paid', x);\nfor (const way of ALL) test(`paid by ${way} twice`, x);\n", 'test_pay.py': 'class TestPay:\n  def test_tills(self): pass\n' } });
   const { lacks } = await import('../lib/finish.mjs');
   const of = (shown) => lacks(`[x] A guest pays. Shown: ${shown}`, at.root);
-  for (const none of ['none', 'None yet', '`none`', 'nothing, no test fits', 'not yet', 'n/a', '-', 'TBD']) assert.equal(of(none), 'nothing shows it', none);
+  for (const none of ['none', 'None yet', '`none`', 'nothing, no test fits', 'not yet', 'n/a', '-', 'TBD', 'none so far, 2027-01-03', 'nobody tried it, 2027-01-03', 'could not be tried, 2027-01-03']) assert.equal(of(none), 'nothing shows it', none);
   for (const fine of ['none of the tills failed, tried on 2027-01-04', 'nothing was lost in ten tries', 'no-sale drill on 2027-01-04', '`test/pay.mjs "both tills"`', '`test/pay.mjs "it\'s paid"`', '`test/pay.mjs "paid by card twice"`', '`node --test test/pay.mjs`', '`test_pay.py::TestPay::test_tills`', '`test/pay.mjs:12`']) assert.equal(of(fine), null, fine);
   assert.equal(of('`test/pay.mjs "three tills"`'), 'the test "three tills" in test/pay.mjs is gone');
   assert.match(of('`test/pay.mjs "both tills"`, `test/pay.mjs "a refund"`'), /"a refund"/);
@@ -162,6 +162,7 @@ test('a proof that is written or touched says what came out and when; an older o
   const proved = old.replace('At either till.', 'At each of three tills.').replace(/proof: .*/, 'proof: two sales at once at two tills came out as 2 and 4 in the app, 2027-01-04');
   assert.doesNotMatch(said(proved), /Before it goes in|features, \d not known/);
   assert.match(said(proved.replace(', 2027-01-04', '')), /"A guest pays": its proof has no day/);
+  assert.match(said(proved.replace(/proof: .*/, 'proof: all 12 tests passed on Windows, 2027-01-04')), /that tests passed says nothing/);
   assert.match(said(`${proved}\nNot shown: three tills at once\n`), /1 not known[\s\S]*A guest pays \(not shown: three tills at once\)/);
   at.put({ '.aep/features/pay.md': proved }); at.git('add', '-A'); at.git('commit', '-qm', 'pay'); at.git('switch', '-q', 'main'); at.git('merge', '-q', 'job'); at.git('switch', '-qc', 'next');
   assert.match(said(proved.replace('three tills', 'four tills')), /it says something else now, and its proof is from before/);

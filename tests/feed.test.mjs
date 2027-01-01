@@ -103,6 +103,10 @@ test('a chat that starts hears that the Board is missing, with all it needs to m
   assert.doesNotMatch(its.hears({ cwd: path.join(its.root, '.claude/worktrees/calm') }), /no Board/, 'in a work folder it is the same project');
   fs.writeFileSync(its.notes, fs.readFileSync(its.notes, 'utf8').replace(/"mark": "\w+"/, '"mark": "old"'));
   assert.match(its.hears(), /older than AEP/);
+  const notes = JSON.parse(fs.readFileSync(its.notes, 'utf8'));
+  fs.writeFileSync(its.notes, JSON.stringify({ ...notes, shop: { ...notes.shop, root: path.join(its.top, 'where-it-was') } }));
+  assert.match(its.hears(), /put up for another folder/, 'the project was moved');
+  fs.writeFileSync(its.notes, JSON.stringify(notes));
   const again = its.feed().out;
   assert.match(again, /get_artifact` of \S+artifact\/abc[\s\S]*base_version/);
   assert.doesNotMatch(again, /title "Board"/, 'never a second page');

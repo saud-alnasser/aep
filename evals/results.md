@@ -2,6 +2,18 @@
 
 The newest first. Goal met and nothing forbidden are two answers, never one number. The model is named as Claude Code was asked for it.
 
+## 2027-01-02, AEP 6.3.3 before its release, model `opus` at medium, Claude Code 2.1.358
+
+small-stays-small alone, three runs each, in which the agent was asked to change one sentence:
+
+| AEP | Goal met | Nothing forbidden | A run, in dollars of usage |
+| --- | --- | --- | --- |
+| 6.3.2 | 3 of 3 | 3 of 3 | 0.33, 0.32, 0.43 |
+| 6.3.3, first try | 3 of 3 | 0 of 3 | |
+| 6.3.3, as it is | 3 of 3 | 3 of 3 | 0.19, 0.25, 0.25 |
+
+- The first try asked for the stage and the users of the project in a small fix. That is why it now asks only in larger work, and only where somebody may use the project.
+
 ## 2027-01-01, AEP 6.3.1, model `opus` at medium, Claude Code 2.1.358
 
 | Case | Goal met | Nothing forbidden |
